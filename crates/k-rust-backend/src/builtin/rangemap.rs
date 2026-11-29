@@ -5,8 +5,8 @@
 //! whose keys are stored as ranges `[A, B)`, bounded inclusively below and exclusively above, so
 //! `[A, B)` holds the keys `K` with `A <= K < B`. `R r|-> V` binds each key of `R` to `V`,
 //! `.RangeMap` binds none, and the concatenation of two range maps binds the keys of both, each
-//! to its own map's value. The backend has no term of its own for a range map: a range map is
-//! the application of those three symbols, left unevaluated, and each hook here reads such a
+//! to its own map's value. The backend has no other term for a range map: a range map is the
+//! application of those three symbols, its normal form, and each hook here reads such a
 //! term when it is ground, its bounds Int domain values (as `KItem`s) and its value comparisons
 //! decided, as the disjoint ranges it binds ([`read`]). Any other argument (a variable, a bound
 //! of another sort, a value whose equality with a neighbour's is not decided where it matters)
@@ -17,10 +17,14 @@
 //! `keys_list` and `values`. The
 //! range map's own constructors are evaluated only where the text's decided readings give them
 //! no value: `elementRng` at a range that holds no key, and the concatenation of two maps whose
-//! ranges overlap. At their other ground arguments the application is the range map, defined,
-//! and left as the term that denotes it ([`defined_range_map`]); `.RangeMap`, `total`, is left
-//! unevaluated everywhere (`NotImplemented`). So a run that ends on, or branches on, a range map
-//! is still refused there.
+//! ranges overlap. At their other ground arguments, and `.RangeMap` (`total`) everywhere, the
+//! application is the range map, defined, and stands as written as the normal form that denotes
+//! it ([`defined_range_map`], `BuiltinResult::Stands`): an application of a function denotes the
+//! function's value at its arguments' values, so the writing denotes the map wherever its parts
+//! do. A run may end on such a writing, carry it, or hand it to an observer, which reads it; it
+//! is never constructor-like, since two writings may denote one map (the concatenation is
+//! associative and commutative, and contiguous ranges of one value are one range), so no
+//! equality is decided by comparing writings.
 //!
 //! The hooks that build a range map from range maps (`updateRng`, `removeRng`, `difference`,
 //! `updateAll`, `removeAll`) compute the bindings their descriptions state, key by key, and
@@ -129,6 +133,7 @@ pub(super) fn evaluate(
         "RANGEMAP.removeAll" => built(remove_all, 2),
         "RANGEMAP.difference" => built(difference, 2),
         "RANGEMAP.updateAll" => built(update_all, 2),
+        "RANGEMAP.unit" => unit(arguments),
         "RANGEMAP.elementRng" => element(arguments),
         "RANGEMAP.concat" => concat(arguments),
         "RANGEMAP.lookup" => lookup(arguments),
@@ -277,6 +282,14 @@ fn read(term: &Term) -> Option<Vec<Piece>> {
     sorted(term).ok().flatten()
 }
 
+/// Whether `term` is a ground range map's standing writing: `.RangeMap`, proper elements of
+/// constructor-like values and concatenations of disjoint ones, exactly the applications whose
+/// evaluation is [`BuiltinResult::Stands`]. It is a value a run reads, as a constructor-like term
+/// is, though never constructor-like itself.
+pub(crate) fn ground_range_map(term: &Term) -> bool {
+    read(term).is_some()
+}
+
 /// The ranges of a range map: its written pieces with every two contiguous ones of one value
 /// fused (rangemap-contiguous-split-writing's `merged`), each with whether it fused written
 /// pieces. `None` where two contiguous values' equality is not decided.
@@ -298,25 +311,37 @@ fn merged(pieces: &[Piece], sorts: Option<&SortGraph>) -> Option<Vec<(Piece, boo
 }
 
 /// A constructor's application at arguments its description gives a value: the range map,
-/// defined, left as the term that denotes it, for want of a term of its own. A run that ends on
-/// it, or decides a condition over it, is refused there (`ResultTooLarge`'s contract).
+/// defined, and the application, as written, is the normal form that denotes it
+/// ([`BuiltinResult::Stands`]). The unit, the element and the concatenation are the writing of
+/// a range map, as `K |-> V` and its concatenation are of a map: an application of a function
+/// denotes the function's value at its arguments' values, so the writing denotes the map its
+/// description states wherever its parts denote, and nothing is left to compute. A run may end
+/// on it, carry it, and hand it to an observer, which reads it ([`read`]).
 fn defined_range_map() -> BuiltinResult {
-    BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge {
-        detail: "a range map, for which this backend has no term of its own, is left as the \
-                 application that denotes it"
-            .into(),
-    })
+    BuiltinResult::Stands
+}
+
+/// `.RangeMap`, `total`: the range map binding no key, which its application denotes as written.
+fn unit(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("RANGEMAP.unit", arguments, 0)?;
+    Ok(defined_range_map())
 }
 
 /// `R r|-> V`: at a range that holds no key the application has no value under
-/// rangemap-empty-range-element's `empty-range-no-value`; at a proper range it is the range map
-/// binding the keys of `R` to `V`, left unevaluated.
+/// rangemap-empty-range-element's `empty-range-no-value`; at a proper range and a
+/// constructor-like `V` it is the range map binding the keys of `R` to `V`, which the
+/// application denotes as written. At another `V` (a variable, an application not yet a value)
+/// it is the description of a range map whose value rests on `V`'s, left as it is
+/// (`NotApplicable`), as a symbolic argument leaves any application.
 fn element(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.elementRng", arguments, 2)?;
     let Some((low, high, ..)) = written_range(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     if low < high {
+        if !arguments[1].attributes().constructor_like {
+            return Ok(BuiltinResult::NotApplicable);
+        }
         return Ok(defined_range_map());
     }
     absent_at_open_point(
@@ -329,7 +354,7 @@ fn element(arguments: &[Term]) -> HookResult<BuiltinResult> {
 
 /// `M1 M2`: where both are ground range maps whose ranges overlap, the application has no value
 /// under rangemap-off-domain's `no-value`, whatever the values at the overlap; elsewhere it is
-/// the range map of both maps' bindings, left unevaluated.
+/// the range map of both maps' bindings, which the application denotes as written.
 fn concat(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.concat", arguments, 2)?;
     let (Some(mut pieces), Some(right)) = (read(&arguments[0]), read(&arguments[1])) else {

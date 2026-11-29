@@ -21,6 +21,7 @@ mod list;
 mod map;
 mod mint;
 mod rangemap;
+pub(crate) use rangemap::ground_range_map;
 mod result_collection;
 mod set;
 mod string;
@@ -145,6 +146,18 @@ pub enum BuiltinResult {
     /// The evaluator's `\bottom`, with what makes it one ([`Undefinedness`]).
     Bottom(Undefinedness),
     Effect(BuiltinEffect),
+    /// The application is defined and is itself the normal form that denotes its value: the
+    /// value has no other term in this backend, and the application, left as written, is it.
+    /// A range map is the one such value (`rangemap`): `.RangeMap`, `R r|-> V` at a proper Int
+    /// range and the concatenation of two ground range maps whose ranges do not overlap are the
+    /// writings of the map they denote, as a map's `K |-> V` entries are of a map. An application
+    /// of a function symbol denotes the value of the function at its arguments' values, so it
+    /// denotes something wherever its arguments do and its description gives a value there.
+    /// The simplifier keeps it, scanning the symbol's equations as for any application, and
+    /// neither warns nor refuses a run for holding it; its `\ceil` holds. It is never
+    /// constructor-like: two different writings may denote one map (the concatenation is
+    /// associative and commutative, and contiguous ranges of one value are one range).
+    Stands,
     Unsupported(UnsupportedHookReason),
 }
 
@@ -217,11 +230,6 @@ pub enum UnsupportedHookReason {
     /// An evaluator reports it only where the hook is defined (after its undefinedness checks),
     /// so the simplifier takes the application's `\ceil` to hold, unlike a partial
     /// [`NotImplemented`](Self::NotImplemented) application's.
-    ///
-    /// The `RANGEMAP` constructors report it too, at arguments their description gives a value
-    /// (`r|->` at a proper Int range, the concatenation of two ground range maps whose ranges do
-    /// not overlap): the value is a range map, for which the backend has no term of its own, so
-    /// the application is left as the term that denotes it (`builtin::rangemap`).
     ResultTooLarge {
         detail: String,
     },
@@ -1248,6 +1256,7 @@ pub(crate) fn evaluated_definedness(
         crate::path_facts::suspend(|| evaluate_in_definition(term, definition))?.map(|result| {
             match result {
                 BuiltinResult::Value(_)
+                | BuiltinResult::Stands
                 | BuiltinResult::Unsupported(
                     UnsupportedHookReason::ResultTooLarge { .. }
                     | UnsupportedHookReason::Unspecified { defined: true, .. },

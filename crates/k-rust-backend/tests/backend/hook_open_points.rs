@@ -568,6 +568,11 @@ fn range_map_element_at_an_empty_range_has_no_value() {
     for (wrap, application) in [
         ("goR", range_element(3, 3, 1)),
         ("goR", range_element(5, 3, 1)),
+        // Beside a proper element that stands, the improper one still answers its own point.
+        (
+            "goR",
+            range_concat(&range_element(0, 2, 1), &range_element(3, 3, 1)),
+        ),
         ("doneI", format!("rangeSize{{}}({})", range_element(3, 3, 1))),
         ("doneK", range_lookup(&range_element(5, 3, 1))),
     ] {
@@ -750,8 +755,8 @@ fn range_map_keys_list_and_values_at_one_pair_are_determined() {
 /// `values(M)` is not stated, and it is no registry point. A default-mode execution takes krust's
 /// order, ascending by lower bound whatever the writing, records no reading, and marks the class
 /// `rangemap-order`, which names no registry row and cites t566. A strict execution takes no
-/// order: the application is left unevaluated, with no reading and no mark, as outside an
-/// execution, and its final state, which still holds the range map, is refused at it.
+/// order: the application is left unevaluated, defined, with no reading and no mark, as outside
+/// an execution, and its final state holds it over the standing range map, with no refusal.
 #[test]
 fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
     use k_rust_backend::builtin::ChosenClass;
@@ -820,15 +825,17 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
             "{application}: strict"
         );
         // The withheld application's detail names t566 (`builtin`'s
-        // `the_range_map_order_cites_its_ruling`); the leaf, a final state still holding the
-        // range map argument, is refused there as the range map's own unsupported hook.
-        let halt = match &leaf.halt_reason {
-            HaltReason::Simplification(error) => error.to_string(),
-            other => format!("{other:?}").chars().take(200).collect(),
-        };
+        // `the_range_map_order_cites_its_ruling`); the leaf, a final state holding it over the
+        // range map argument, which stands as the map's writing, is no refusal (before, it was
+        // refused at the element).
         assert!(
-            halt.starts_with("unsupported hook 'RANGEMAP.elementRng'"),
-            "{application}: strict halt: {halt}"
+            matches!(leaf.halt_reason, HaltReason::Stuck),
+            "{application}: strict halt: {:?}",
+            leaf.halt_reason
+        );
+        assert!(
+            !reports_an_unevaluated_hook(leaf),
+            "{application}: strict: {leaf:#?}"
         );
     }
 }
@@ -1149,21 +1156,12 @@ fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
         assert!(message.contains("unsupported hook"), "{message}");
         assert!(message.contains(rows), "{application}: {message}");
     }
-    // A range map in a final state: the step is taken, and the successor, whose element is left
-    // as the defined application that denotes the range map, is refused there, naming no row.
-    let (depth, message) = halt_message("goR", &range_element(0, 2, 1));
-    let message = message.expect("the refusal of the final state");
-    assert_eq!(depth, 1, "{message}");
-    assert!(
-        message.contains("unsupported hook 'RANGEMAP.elementRng'") && !message.contains("row"),
-        "{message}"
-    );
-    // `.RangeMap`, still without an evaluator, names no row either.
-    let (_, message) = halt_message("goR", &range_remove(RANGE_UNIT, 0, 2));
-    let message = message.expect("the refusal at the unit");
-    assert!(
-        message.contains("unsupported hook 'RANGEMAP.unit'") && !message.contains("row"),
-        "{message}"
+    // A range map in a final state is no refusal: its writing, `.RangeMap` included, is the
+    // map's normal form (`range_map_writings_stand_in_a_final_state`).
+    assert_eq!(halt_message("goR", &range_element(0, 2, 1)), (1, None));
+    assert_eq!(
+        halt_message("goR", &range_remove(RANGE_UNIT, 0, 2)),
+        (1, None)
     );
     // In range, with an evaluator: the step is taken, no refusal, no row.
     assert_eq!(
@@ -1173,6 +1171,143 @@ fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
         ),
         (1, None)
     );
+}
+
+/// Whether `leaf` carries an `unsupported-hook-unevaluated` diagnostic.
+fn reports_an_unevaluated_hook(leaf: &k_rust_backend::rewrite::ExecutionLeaf) -> bool {
+    leaf.diagnostics.iter().any(|diagnostic| {
+        matches!(
+            diagnostic,
+            k_rust_backend::diagnostic::BackendDiagnostic::UnsupportedHookUnevaluated { .. }
+        )
+    })
+}
+
+/// A range map written with `.RangeMap`, `r|->` at proper Int ranges and constructor-like values,
+/// and the concatenation of disjoint ones is the map's normal form (k-rust-a8's ruling of
+/// 2026-11-29): an application of a function denotes the function's value at its arguments'
+/// values, so the writing denotes the map wherever its parts do, and nothing is left to compute.
+/// A run whose final state holds one ends there, the writing kept as it is (no order imposed:
+/// `[5, 7) r|-> 2` before `[0, 2) r|-> 1`), with no refusal and no unsupported-hook report, in
+/// both reading modes and taking no reading. Before, the final state was refused at the element
+/// or the unit.
+#[test]
+fn range_map_writings_stand_in_a_final_state() {
+    for map in [
+        RANGE_UNIT.to_owned(),
+        range_element(0, 2, 1),
+        range_concat(&range_element(5, 7, 2), &range_element(0, 2, 1)),
+        range_concat(RANGE_UNIT, &range_element(0, 2, 1)),
+    ] {
+        let definition = definition(&go("go{}()", "goR", &map));
+        let printed = format!(
+            "{:?}",
+            internal_term(&definition, &format!("goR{{}}({map})"))
+        );
+        for mode in MODES {
+            let result = run(&definition, "go{}()", mode);
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("{map} {mode:?}: {:#?}", result.leaves);
+            };
+            assert_eq!(
+                format!("{:?}", leaf.pattern.term),
+                printed,
+                "{map} {mode:?}"
+            );
+            assert!(
+                matches!(leaf.halt_reason, HaltReason::Stuck),
+                "{map} {mode:?}: {:?}",
+                leaf.halt_reason
+            );
+            assert!(leaf.readings().is_empty(), "{map} {mode:?}");
+            assert!(
+                !reports_an_unevaluated_hook(leaf),
+                "{map} {mode:?}: {leaf:#?}"
+            );
+        }
+    }
+}
+
+/// An observer reads a range map that stands in the configuration: `go() => goR(M)` with `M`
+/// written by `elementRng` and `concat`, then `goR(M) => wrap(observe(M))`. The run ends on the
+/// observer's value in both modes, with no unsupported-hook report on the way.
+#[test]
+fn an_observer_reads_a_range_map_standing_in_the_configuration() {
+    let map = range_concat(&range_element(5, 7, 2), &range_element(0, 2, 1));
+    for (wrap, observe, value) in [
+        ("doneI", "rangeSize{}(M:SortRangeMap{})".to_owned(), int(2)),
+        (
+            "doneK",
+            format!("rangeLookup{{}}(M:SortRangeMap{{}}, {})", item(6)),
+            item(2),
+        ),
+        (
+            "doneK",
+            format!(
+                "rangeLookupOrDefault{{}}(M:SortRangeMap{{}}, {}, {})",
+                item(3),
+                item(9)
+            ),
+            item(9),
+        ),
+    ] {
+        let axioms = format!(
+            r#"{}
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(goR{{}}(M:SortRangeMap{{}}), \top{{SortC{{}}}}()),
+                {wrap}{{}}({observe})
+            ) [label{{}}("observe")]"#,
+            go("go{}()", "goR", &map)
+        );
+        let definition = definition(&axioms);
+        let printed = format!(
+            "{:?}",
+            internal_term(&definition, &format!("{wrap}{{}}({value})"))
+        );
+        for mode in MODES {
+            let result = run(&definition, "go{}()", mode);
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("{observe} {mode:?}: {:#?}", result.leaves);
+            };
+            assert_eq!(
+                format!("{:?}", leaf.pattern.term),
+                printed,
+                "{observe} {mode:?}"
+            );
+            assert_eq!(leaf.depth, 2, "{observe} {mode:?}");
+            assert!(leaf.readings().is_empty(), "{observe} {mode:?}");
+            assert!(
+                !reports_an_unevaluated_hook(leaf),
+                "{observe} {mode:?}: {leaf:#?}"
+            );
+        }
+    }
+}
+
+/// A standing range map is read as a value (`simplify::read_as_value`), so an observer that meets
+/// one and gives no value is still uncomputed and refused, as on constructor-like arguments: here
+/// a key that is no Int (a range injected into `KItem`), which the evaluators do not read. The
+/// partial `lookup` is refused at the step; the total `lookupOrDefault`, left unevaluated, is
+/// refused where the final state holds it.
+#[test]
+fn an_observer_that_gives_no_value_at_a_standing_range_map_is_still_refused() {
+    let map = range_concat(&range_element(5, 7, 2), &range_element(0, 2, 1));
+    let key = format!("inj{{SortRange{{}}, SortKItem{{}}}}({})", range(0, 1));
+    for (application, hook) in [
+        (format!("rangeLookup{{}}({map}, {key})"), "RANGEMAP.lookup"),
+        (
+            format!("rangeLookupOrDefault{{}}({map}, {key}, {})", item(9)),
+            "RANGEMAP.lookupOrDefault",
+        ),
+    ] {
+        let (depth, message) = halt_message("doneK", &application);
+        let message =
+            message.unwrap_or_else(|| panic!("{application}: expected the refusal ({depth})"));
+        assert!(
+            message.contains(&format!("unsupported hook '{hook}'")),
+            "{application} ({depth}): {message}"
+        );
+    }
 }
 
 /// On a symbolic operand each of these hooks is a partial function with no equation: the step

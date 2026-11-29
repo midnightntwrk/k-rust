@@ -178,6 +178,7 @@ implemented = [
   "RANGEMAP.removeAll",
   "RANGEMAP.removeRng",
   "RANGEMAP.size",
+  "RANGEMAP.unit",
   "RANGEMAP.updateAll",
   "RANGEMAP.updateRng",
   "RANGEMAP.values",
@@ -336,10 +337,6 @@ hooks = [
   "MINT.umax",
   "MINT.umin",
 ]
-
-[[unsupported]]
-reason = "range-map values have no in-process backend term: .RangeMap is left unevaluated"
-hooks = ["RANGEMAP.unit"]
 
 [[unsupported]]
 reason = "Unicode properties, floating conversion, and UUID generation are not implemented"

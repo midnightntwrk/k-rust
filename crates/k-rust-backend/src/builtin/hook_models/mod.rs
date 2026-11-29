@@ -664,6 +664,7 @@ fn outcome(result: &BuiltinResult, env: &Env) -> Result<Option<Option<Val>>, Str
         BuiltinResult::Bottom(_) => Ok(Some(None)),
         BuiltinResult::NotApplicable | BuiltinResult::Unsupported(_) => Ok(None),
         BuiltinResult::Effect(effect) => Err(format!("unexpected effect {effect:?}")),
+        BuiltinResult::Stands => Err("unexpected standing writing (a range map's)".to_owned()),
     }
 }
 

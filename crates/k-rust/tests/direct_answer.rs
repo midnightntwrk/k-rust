@@ -1545,9 +1545,8 @@ fn control_default_finals(control: &str) -> Vec<String> {
 /// A strict run of each now stops at that point, its end's open reading. c1403's default run
 /// answers end.toml's `[default_end]`: `[3, 3) r|-> 1` holds no key, so under the decided
 /// default `empty-range-no-value` it has no value, and the start has no final. The default runs
-/// of the others, and both runs of the settled c1400 and c1401, are refused where a range map
-/// built by `elementRng`, `concat` or `.RangeMap` is left as the application that denotes it
-/// (the backend has no term of its own for a range map), and are not pinned here.
+/// of the others, and both runs of the settled c1400 and c1401, are pinned by
+/// `rangemap_controls_reach_their_ends`.
 #[test]
 fn rangemap_controls_at_an_int_sort_of_another_name_stop_at_their_open_points() {
     for (control, point) in [
@@ -1595,6 +1594,77 @@ fn rangemap_controls_at_an_int_sort_of_another_name_stop_at_their_open_points() 
         "{:?}",
         record.readings
     );
+}
+
+/// The finals end.toml states for `control` in `mode`: the one `[[end]]`'s where it states
+/// finals (both modes), else `[default_end]`'s in the default mode; `None` where the end is open
+/// in that mode.
+fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    let finals = |table: &toml::Value| {
+        table.get("finals").map(|finals| {
+            finals
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|final_| compact(final_.as_str().unwrap()))
+                .collect()
+        })
+    };
+    finals(&end["end"].as_array().unwrap()[0]).or_else(|| match mode {
+        ReadingModeArg::Default => end.get("default_end").and_then(finals),
+        _ => None,
+    })
+}
+
+/// The native RANGEMAP controls whose runs hold a range map built by `elementRng`, `concat` or
+/// `.RangeMap` reach their ends: such a writing is the range map's normal form (k-rust-a8's
+/// ruling of 2026-11-29), which stands in a configuration, in an argument and in a final as the
+/// map it denotes, and which the observers read. Before, a run that held one was refused there.
+/// Each pinned mode's end is end.toml's: its one `[[end]]` where it states finals (c1400, c1401,
+/// c1406, c1407 and c1411 in both modes), else `[default_end]` in the default mode, the others'
+/// strict runs stopping at their open points (`rangemap_controls_at_an_int_sort_of_another_name_stop_at_their_open_points`).
+///
+/// Not pinned: c1409's strict run stops at rangemap-remove-improper-range, which its end.toml
+/// reads as settled by the text; c1413's default run lists `keys_list` and `values` in krust's
+/// order (class `rangemap-order`), refused as a chosen value; c1415's default run takes krust's
+/// pick `least-first` (`t(0)`), where end.toml's `[default_end]` keeps the application under
+/// `rest`.
+#[test]
+fn rangemap_controls_reach_their_ends() {
+    let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
+    let default = [ReadingModeArg::Default];
+    for (control, modes) in [
+        ("c1400-rangebuf-rangemap-in-keys-or-default", &both[..]),
+        ("c1401-rangebuf-rangemap-lookup-find-range", &both[..]),
+        ("c1402-rangebuf-t469-merged-find-range", &default[..]),
+        ("c1403-rangebuf-t469-empty-range-element", &default[..]),
+        ("c1404-rangebuf-t355-lookup-off-domain", &default[..]),
+        ("c1405-rangebuf-t355-concat-overlap", &default[..]),
+        ("c1406-rangebuf-t565-update", &both[..]),
+        ("c1407-rangebuf-t359-remove", &both[..]),
+        ("c1408-rangebuf-t717-update-improper", &default[..]),
+        ("c1409-rangebuf-t717-remove-improper", &default[..]),
+        ("c1410-rangebuf-t355-find-range-off-domain", &default[..]),
+        ("c1411-rangebuf-rangemap-stands", &both[..]),
+        ("c1412-range4-rangemap-two-maps", &default[..]),
+        ("c1414-range5-t469-choice-empty", &default[..]),
+    ] {
+        for &mode in modes {
+            let expected = control_end_in(control, mode)
+                .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
+            match control_record(control, mode).answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(&finals), expected, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+    }
 }
 
 /// c56-h3-keq-true: `KEQUAL.eq` at `(K, K) : B`, `B` hooked `BOOL.Bool` under another name than

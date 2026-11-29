@@ -76,9 +76,6 @@ const NOT_EVALUATED: &[&str] = &[
     "MINT.smin",
     "MINT.umax",
     "MINT.umin",
-    // A range map has no term of its own: `.RangeMap` is left as the range map it is
-    // (`rangemap`).
-    "RANGEMAP.unit",
     "STRING.category",
     "STRING.directionality",
     "STRING.findChar",
