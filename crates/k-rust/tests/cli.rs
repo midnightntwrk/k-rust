@@ -17080,16 +17080,16 @@ endmodule
 /// GAP A2: a nonzero Float literal rounding to a zero names the zero of its sign, so the zero
 /// `-1.0e-400` rounds to is negative and `tiny` is proven.
 ///
-/// float-literal-above-range re-pin (krust's pick): `1.0e400`, where IEEE 754 overflows, is the
-/// open point float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses
-/// of the value sentence part there (the format's nearest value, the largest finite one, against
-/// +Infinity). A default-mode proof takes krust's pick `overflow-to-infinity` where it separates
-/// such a literal from another Float, and says so: `g(1.0e400) = 1` does not apply at the
-/// largest finite value, so `gidx`, `grhs` and `gctor` are proven under the pick, each naming
-/// it, and not saved (`tiny` is not saved either: its circularities are those proofs). The
-/// destination check at `r(1.0e400)` against `r(Infinity)`, which the pick reads as one
-/// infinity but the term layer does not identify, stays undecided (`big-inf`, `eq-inf`,
-/// `id-lit`).
+/// float-literal-above-range: `1.0e400`, where IEEE 754 overflows, is the open point
+/// float-literal-above-range (kk:t90-float-literal-forms): the senses of the value sentence part
+/// there (the format's nearest value, the largest finite one, against +Infinity). A default-mode
+/// proof takes the reading `overflow-to-infinity` where it separates such a literal from another
+/// Float: `g(1.0e400) = 1` does not apply at the largest finite value, so `gidx`, `grhs` and
+/// `gctor` are proven under it, and the readings report lists it. Moved: it was krust's pick at
+/// the row's `rest`, warned of and not saved (cause: KCore's rel51 makes it the row's default, a
+/// decided reading, which is warned of nowhere). The destination check at `r(1.0e400)` against
+/// `r(Infinity)`, which the reading makes one infinity but the term layer does not identify,
+/// stays undecided (`big-inf`, `eq-inf`, `id-lit`).
 #[test]
 fn kprove_proves_claims_through_every_float_literal_on_its_one_element() {
     let source = format!(
@@ -17106,7 +17106,7 @@ module LIT-SPEC
 endmodule
 "
     );
-    let (verdicts, output) = order_claim_verdicts(&source, "LIT", "LIT-SPEC");
+    let (verdicts, output, readings) = claim_verdicts_and_readings(&source, "LIT", "LIT-SPEC", &[]);
     assert_eq!(
         claim_verdict(&verdicts, "tiny", &output),
         "proven",
@@ -17121,14 +17121,12 @@ endmodule
             "proven",
             "{claim}: {output}"
         );
-        assert!(
-            output.contains(&format!(
-                "the proof of claim LIT-SPEC.{claim} took the reading overflow-to-infinity of \
-                 the open parameter float-literal-above-range"
-            )),
-            "{claim}: {output}"
-        );
     }
+    assert!(
+        readings.contains(&"float-literal-above-range=overflow-to-infinity".to_owned()),
+        "{readings:?}"
+    );
+    assert!(!output.contains("took the reading"), "{output}");
 }
 
 /// GAP K3 fix round 1: two rewrite rules holding an open literal, beside rules that hold none,
@@ -27678,8 +27676,9 @@ fn the_catalogue_texts_capitalized_name_in_a_rule_is_a_variable() {
 
 /// A configuration variable's text is read with the syntax module's grammar first, then the main
 /// module's. Where the syntax module's parse stops at a halt of lexing, that grammar's reading of
-/// the text is undecided (`kk:t433-literal-own-prec-before-regex`: `abc`, a literal token at
-/// `prec(1)`, beside the syntax module's `Name ::= r"[a-c]+"` at `prec(2)`), so the bind stops
+/// the text is one krust does not compute (`kk:t433-literal-own-prec-before-regex`: `abc`, a
+/// literal token at `prec(1)`, beside the syntax module's `Name ::= r"[a-c]+"` at `prec(2)`,
+/// whose rel51 default `literal-first` krust refuses, naming its ticket), so the bind stops
 /// there with the halt, though the main module's grammar, which holds no such regex, would read
 /// `kw(abc)`: trying it would decide the point without saying so. With the syntax module's regex
 /// at `prec(0)`, below the literal, both readings give the literal and the value binds.
@@ -27715,12 +27714,11 @@ fn a_configuration_value_whose_syntax_module_parse_halts_is_not_read_by_the_main
         assert_eq!(output.status.success(), !halts, "prec({prec}): {stderr}");
         if halts {
             assert!(
-                stderr.contains(
+                stderr.contains(&format!(
                     "configuration variable `$V` at sort Val: program as Val with module \
                      \"MAIN-SYNTAX\": stopped at the token \"abc\" (1:4), whose lexing may depend \
-                     on literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, \
-                     decided rest)"
-                ),
+                     on {LITERAL_BELOW_REGEX_ENTRY}"
+                )),
                 "{stderr}"
             );
             assert!(!stderr.contains("could not parse"), "{stderr}");
