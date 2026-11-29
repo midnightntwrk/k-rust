@@ -6148,8 +6148,9 @@ module KORE-NATIVE
   //     STRING.uuid (t468 itself), the IO hooks but remove (kk:t787-io-world-results (4)), KREFLECTION's
   //     argv, configuration, fresh, getenv and kompiledDir (kk:t775-kreflection-world (8)), FFI's
   //     address, alloc, bytes_address, call, call_variadic, read and write (kk:t788-ffi-world-results
-  //     (4)), TIMER's two (kk:t781-timer-world (5)), UNIFICATION's seven (kk:t789-unification-world-results
-  //     (5)), and IO.remove declared without its one-value fact (t771 (13)).
+  //     (4)), TIMER's two (kk:t781-timer-world (5)), and IO.remove declared without its one-value fact
+  //     (t771 (13)); UNIFICATION's seven (kk:t789-unification-world-results (5)) the same, by a rule of
+  //     their own (rule [t789-unification-rest]).
   // Signatures. Except FFI.free, no signature is tested: K's text states no value of these hooks at
   // any argument, so at the sorts where it states them the symbol convention adds nothing
   // (kk:t405-hook-attribute [ruling.kore] (2), its last sentence), as it adds nothing at any other

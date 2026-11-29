@@ -510,7 +510,7 @@ Classes and entries, by family:
 - **Total, or with a stated one-value fact, and no stated value.** The application is an unnamed value: the term itself, as for t14's and t296's silent points. Examples are `#remove` (declared total; `.K` or an IOError, which one unnamed, kk:t771-io-world-hooks (11)), `#log` (kk:t524-io-log-string) and `#time` if a one-value fact is written. Where a match inspects it, `KK-EQ-SILENT` answers.
 - **Otherwise** (not total, no one-value fact, no stated value). Every world-dependent library hook of this section that is not total and has no stated value is ruled by one of the entries above, so no library hook falls here (e5's sweep, 2026-11-29: all 42 W hooks ruled).
 
-**Answered in kore.k** (KKWORLD, 2026-11-29; kore.k section 11, KKWORLD). The explicit set `worldClass` holds the 42 hooks N1.json's hook rows class W (`rows[].detail.class`), each under the entry N1's row names; `native/tools/undescribed.ts --check` compares it with N1's W rows and checks it disjoint from `undClass`. At a declaration with no sort parameters that carries `function{}()`, each argument one element:
+**Answered in kore.k** (KKWORLD, 2026-11-29; kore.k section 11, KKWORLD). The explicit set `worldClass` holds the 42 hooks N1.json's hook rows class W (`rows[].detail.class`), each under the entry N1's row names; `native/tools/undescribed.ts --check` compares it with N1's W rows and checks it disjoint from `undClass`. At a declaration that carries `function{}()`, with no sort parameters or, since KDPARAM, at each instance of one with them (section 16, `silentParamApp`; FFI.free apart), each argument one element:
 
 | Hooks (N1 W rows) | Ruling entry | Total in K | Decided answer | Rule, control |
 |---|---|---|---|---|
@@ -519,7 +519,7 @@ Classes and entries, by family:
 | KREFLECTION: argv, configuration, fresh, getenv, kompiledDir (5) | t775 | no | rest | t468-world-rest |
 | FFI: address, alloc, bytes_address, call, call_variadic, read, write (7) | t788 (t778 (10)) | no | rest | t468-world-rest |
 | TIMER: timerStart, timerStop (2) | t781 | no | rest | t468-world-rest |
-| UNIFICATION: freezeVariables, metaVariables, rename, renameVariables, unifiable, variables, variablesMap (7) | t789 (t782 (3)) | no | rest | t468-world-rest |
+| UNIFICATION: freezeVariables, metaVariables, rename, renameVariables, unifiable, variables, variablesMap (7) | t789 (t782 (3)) | no | rest | t789-unification-rest, c1200 (rename at {Sort}) |
 | FFI.free (1) | t778 (2), settled | no | `.K`, `dotk{}()` (t104) | t778-ffi-free-unit, c998 |
 | IO.remove (1) | t771 (11), settled | yes | the unnamed application | t771-remove-unnamed, c996 |
 
@@ -533,7 +533,7 @@ Counts: 40 rest (registry row random-and-uuid-results), 1 `.K`, 1 unnamed; no W 
 
 **Origin.** It was queued on 2026-11-25 behind T19-REWORK ("a8/KCore L29"). Its point is a symbol with `hook{}(H)`, where H is described nowhere in K's text, at an argument that nothing values.
 
-**Answered** (KKUNDESC; native/TICKETS.toml, KK-HOOK-UNDESCRIBED). kk:t405-hook-attribute reason (14) rules it: such a symbol is at every argument of t405 B's third kind, so declared total it has one value no sentence names (kk:t296-total-silent-hook), and declared a function and not total it takes kk:t468-rand-uuid-results's point (kk:t792-kreflection-sort-getsymbol, kk:t793-string-category-results), decided rest. kore.k reads the library hooks K's text describes nowhere through its explicit set `undClass` (kore.k section 11), at a declaration with no sort parameters that carries `function{}()`:
+**Answered** (KKUNDESC; native/TICKETS.toml, KK-HOOK-UNDESCRIBED). kk:t405-hook-attribute reason (14) rules it: such a symbol is at every argument of t405 B's third kind, so declared total it has one value no sentence names (kk:t296-total-silent-hook), and declared a function and not total it takes kk:t468-rand-uuid-results's point (kk:t792-kreflection-sort-getsymbol, kk:t793-string-category-results), decided rest. kore.k reads the library hooks K's text describes nowhere through its explicit set `undClass` (kore.k section 11), at a declaration that carries `function{}()`, with no sort parameters or, since KDPARAM, at each instance of one with them (section 16, `silentParamApp`):
 - where a one-value fact is written, the unnamed application (rule t296-undescribed-unnamed, control c992);
 - otherwise a residual (rules t792-kreflection-rest, t793-string-category-rest, t468-undescribed-rest; controls c990, c991, c993).
 
