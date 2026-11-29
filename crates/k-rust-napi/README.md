@@ -394,10 +394,14 @@ written (`injection-composition-axiom`), and a sort's no-junk axiom takes a disj
 symbol declared as kompile declares an overloading symbol (`anywhere{}()`, `functional{}()`,
 `injective{}()`, no `constructor` or `total`) gets every axiom a constructor gets and no mark, and
 an axiom whose `symbol-overload` attribute names it must be kompile's overload equation
-`f(K0, inj(K1), …) = g(K0, K1, …)`. It throws,
+`f(K0, inj(K1), …) = g(K0, K1, …)`. A function marked `idem{}()` or `unit{}(u())` gets the law
+axioms those marks state (`idem-axiom`, `unit-axiom`, before its functional axiom), and one marked
+`assoc{}()` the associativity axiom (`assoc-axiom`); kompile writes no `assoc` mark, so that axiom
+is never inferred. It throws,
 naming the sentence, for a text of other than one module, a symbol of another class (hooked,
 collection laws, macros, an injection or anywhere symbol declared otherwise; `unit` or `idem` on
-a symbol not marked function, whose law kompile writes only for functions), an axiom equating a
+a symbol not marked function, whose law kompile writes only for functions; a law on a function
+not of one sort `S × S → S`, or with a unit not a constant of `S`), an axiom equating a
 constructor's applications, another axiom carrying an anywhere symbol's overload attribute, and a
 subsort relation kompile would not state (a `subsort` attribute
 off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named as an

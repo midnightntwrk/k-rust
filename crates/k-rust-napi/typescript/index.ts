@@ -4061,6 +4061,10 @@ export interface KoreShapeAdded {
    * `injection-composition-axiom`: kompile's `inj{S2, S3}(inj{S1, S2}(T)) = inj{S1, S3}(T)`
    * `[simplification{}()]`, written where the text declares the sort injection;
    * `simplification-attribute`: that attribute added to the text's own composition axiom.
+   * `assoc-axiom`, `idem-axiom`, `unit-axiom`: the law a function's `assoc{}()`, `idem{}()` or
+   * `unit{}(u())` mark states (`f(f(K1, K2), K3) = f(K1, f(K2, K3))`, `f(K, K) = K`,
+   * `f(K, u()) = K` and `f(u(), K) = K`); `assoc-attribute`, `idem-attribute`, `unit-attribute`:
+   * that attribute added to the text's own law axiom.
    */
   added:
     | 'constructor-mark'
@@ -4074,6 +4078,12 @@ export interface KoreShapeAdded {
     | 'constructor-attribute'
     | 'injection-composition-axiom'
     | 'simplification-attribute'
+    | 'assoc-axiom'
+    | 'idem-axiom'
+    | 'unit-axiom'
+    | 'assoc-attribute'
+    | 'idem-attribute'
+    | 'unit-attribute'
 }
 
 /** A sort with constructors or subsorts that `kompileShape` gave no no-junk axiom, and why. */

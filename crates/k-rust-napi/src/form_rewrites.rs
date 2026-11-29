@@ -124,9 +124,11 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 ///   composition axiom, `null` for a no-junk axiom), `other` (the other constructor of a
 ///   no-confusion axiom, else `null`), `sort`, and `added`: `constructor-mark`,
 ///   `functional-mark`, `injective-mark`, `functional-axiom`, `injectivity-axiom`,
-///   `no-confusion-axiom`, `no-junk-axiom`, `injection-composition-axiom`, or
-///   `functional-attribute` / `constructor-attribute` / `simplification-attribute` for an axiom
-///   the text already stated, given kompile's attribute;
+///   `no-confusion-axiom`, `no-junk-axiom`, `injection-composition-axiom`, `assoc-axiom`,
+///   `idem-axiom`, `unit-axiom` (a function's law its mark states), or `functional-attribute` /
+///   `constructor-attribute` / `simplification-attribute` / `assoc-attribute` /
+///   `idem-attribute` / `unit-attribute` for an axiom the text already stated, given kompile's
+///   attribute;
 /// - `skipped`: one object per sort with constructors or subsorts given no no-junk axiom:
 ///   `module`, `sort`, and `reason` (`domain-values`, `dv-in-text` or `not-declared`).
 ///

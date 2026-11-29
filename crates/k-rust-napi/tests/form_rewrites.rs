@@ -478,6 +478,8 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                     "overload-form"
                 } else if error.contains("kompile writes these laws only for functions") {
                     "law-on-constructor"
+                } else if error.contains("whose law axioms kompile writes for a function of one") {
+                    "law-form"
                 } else if error.contains("it equates applications of") {
                     "equated-constructor"
                 } else if error.contains("shows its applications evaluated") {

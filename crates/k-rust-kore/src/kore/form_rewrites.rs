@@ -695,6 +695,20 @@ pub enum ShapeAddition {
     /// `simplification{}()` at the end of an axiom of the text that states the injection
     /// composition axiom.
     SimplificationAttribute,
+    /// A new axiom: a function marked `assoc{}()` is associative,
+    /// `f(f(K1, K2), K3) = f(K1, f(K2, K3))`.
+    AssocAxiom,
+    /// A new axiom: a function marked `idem{}()` is idempotent, `f(K, K) = K`.
+    IdemAxiom,
+    /// A new axiom: the unit `u` of a function marked `unit{}(u())` is its right unit,
+    /// `f(K, u()) = K`, or its left unit, `f(u(), K) = K`.
+    UnitAxiom,
+    /// `assoc{}()` at the end of an axiom of the text that states an associativity axiom.
+    AssocAttribute,
+    /// `idem{}()` at the end of an axiom of the text that states an idempotence axiom.
+    IdemAttribute,
+    /// `unit{}()` at the end of an axiom of the text that states a unit axiom.
+    UnitAttribute,
 }
 
 impl ShapeAddition {
@@ -713,6 +727,12 @@ impl ShapeAddition {
             Self::ConstructorAttribute => "constructor-attribute",
             Self::InjectionCompositionAxiom => "injection-composition-axiom",
             Self::SimplificationAttribute => "simplification-attribute",
+            Self::AssocAxiom => "assoc-axiom",
+            Self::IdemAxiom => "idem-axiom",
+            Self::UnitAxiom => "unit-axiom",
+            Self::AssocAttribute => "assoc-attribute",
+            Self::IdemAttribute => "idem-attribute",
+            Self::UnitAttribute => "unit-attribute",
         }
     }
 }
@@ -726,7 +746,7 @@ pub struct ShapeAdded {
     /// written. Marks and attributes are added to sentences of the input, which keep their
     /// positions; new axioms follow the module's last sentence.
     pub sentence: usize,
-    /// The constructor or total function it is about, `inj` for the injection composition axiom;
+    /// The constructor or function it is about, `inj` for the injection composition axiom;
     /// `None` for a no-junk axiom, which is about a sort.
     pub symbol: Option<String>,
     /// For a no-confusion axiom, the other constructor; otherwise `None`.
@@ -771,6 +791,7 @@ const SYMBOL_OVERLOAD: &str = "symbol-overload";
 const ANYWHERE: &str = "anywhere";
 const UNIT: &str = "unit";
 const IDEM: &str = "idem";
+const ASSOC: &str = "assoc";
 
 /// `text`, a one-module KORE definition, converted into the control kompile writes for the same
 /// declarations, as far as its constructors and total functions go: every byte of the input kept,
@@ -821,7 +842,20 @@ const IDEM: &str = "idem";
 /// for hooked total functions as well (PEANO 126 for 26, `_List_`), and for no function lacking
 /// `total{}()`; a total function takes part in no injectivity, no-confusion or no-junk axiom (its
 /// applications are values of the sort, not further elements, PEANO 226 for `SortNat{}` names `z`
-/// and `s` alone). A function without `total{}()` is left as it is.
+/// and `s` alone). A function without `total{}()` gets no functional axiom.
+///
+/// A function marked `idem{}()` or `unit{}(u())`, total or not, gets the law axioms those marks
+/// state, each `axiom{R}` over `K:S` at its sort `S`: `\equals{S, R}(f(K, K), K) [idem{}()]`, then
+/// `\equals{S, R}(f(K, u()), K) [unit{}()]` and `\equals{S, R}(f(u(), K), K) [unit{}()]`, at its
+/// place in the declaration-order run, before its functional axiom where it is total (peano PEANO
+/// 124-126 for 26, `_List_`, total; 137-139 for 45, `_Set_`, not total). Kompile also writes the
+/// associativity axiom `\equals{S, R}(f(f(K1, K2), K3), f(K1, f(K2, K3))) [assoc{}()]` before them
+/// (PEANO 123, 136) but no `assoc{}()` mark on the declaration (PEANO 26, 45), so whether a function
+/// is associative cannot be read off a text kompile writes: the axiom is written here only for a
+/// function the text marks `assoc{}()`, never inferred. Nor is a commutativity axiom written for
+/// `comm{}()`: kompile writes none in any fixture. Each law is that `u` is a unit of `f`, or that
+/// `f` is idempotent or associative, as its mark states; kompile writes the marks and laws on the
+/// hooked concatenations of collections.
 ///
 /// The sort injection is the declaration `symbol inj{From, To}(From) : To [sortInjection{}()]`,
 /// which kompile writes. The subsort relation is the one the text states, as kompile states it: an
@@ -872,8 +906,9 @@ const IDEM: &str = "idem";
 /// marked function carrying `unit` or `idem` (its law, `f(K, u) = K` or `f(K, K) = K`, equates
 /// applications of a symbol that would be shaped a free constructor, which its injectivity and
 /// no-confusion axioms deny; kompile writes these laws only for functions, the hooked
-/// concatenations of collections), a symbol carrying an attribute the classification does not
-/// know, a constructor with
+/// concatenations of collections), a function marked with a law that is not of one sort
+/// `S × S → S` with no sort parameter, or whose unit is not a constant the module declares at
+/// `S`, a symbol carrying an attribute the classification does not know, a constructor with
 /// sort parameters or a sort holding a sort variable, a total function with a sort parameter named
 /// `R` (the variable its functional axiom binds for the result sort), or an axiom with an `\equals` on its spine
 /// an operand of which is headed by a constructor, neither being headed by a function or an
@@ -993,6 +1028,11 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         }
         let missing: Vec<(&str, ShapeAddition)> = if let SymbolClass::Function = class {
             evaluated.push(symbol.name.as_str());
+            // The laws its attributes state, written for any function, total or not (PEANO
+            // 136-139 for `_Set_`, not marked total).
+            if let Some(laws) = function_laws(module, index, sentence)? {
+                declared.push(laws);
+            }
             // A function with no `total{}()` gets nothing: kompile writes the functional axiom
             // for the functions it marks total and for no other (KSEQ's `append`, marked
             // `function` and `functional` alone, has none in every fixture).
@@ -1154,6 +1194,23 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
     }
     for declaration in &declared {
         let position = match *declaration {
+            Declared::Laws {
+                name,
+                sort,
+                assoc,
+                idem,
+                unit,
+            } => {
+                for (axiom, added) in law_axioms(name, sort, assoc, idem, unit) {
+                    let attribute_name = match added {
+                        ShapeAddition::AssocAxiom => ASSOC,
+                        ShapeAddition::IdemAxiom => IDEM,
+                        _ => UNIT,
+                    };
+                    axioms.push((axiom, entry(Some(name), None, sort, added), attribute_name));
+                }
+                continue;
+            }
             Declared::Total {
                 name,
                 parameters,
@@ -1312,6 +1369,9 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             added.added = match attribute_name {
                 FUNCTIONAL => ShapeAddition::FunctionalAttribute,
                 SIMPLIFICATION => ShapeAddition::SimplificationAttribute,
+                ASSOC => ShapeAddition::AssocAttribute,
+                IDEM => ShapeAddition::IdemAttribute,
+                UNIT => ShapeAddition::UnitAttribute,
                 _ => ShapeAddition::ConstructorAttribute,
             };
             applied.push(added);
@@ -1404,6 +1464,169 @@ enum Declared<'a> {
         arguments: &'a [Sort],
         sort: &'a Sort,
     },
+    /// A function of `sort` marked `assoc{}()`, `idem{}()` or `unit{}(u())` (`unit` its unit
+    /// `u()`): the law axioms its marks state, before its functional axiom if it is total.
+    Laws {
+        name: &'a str,
+        sort: &'a Sort,
+        assoc: bool,
+        idem: bool,
+        unit: Option<&'a Pattern>,
+    },
+}
+
+/// The laws a function's declaration, the sentence at `index` of `module`, states with its marks
+/// `assoc{}()`, `idem{}()` and `unit{}(u())`; `None` where it carries none of them.
+///
+/// # Errors
+///
+/// [`FormRewriteError::Refused`], naming the declaration, where it carries one and is not of one
+/// sort, `S × S → S` with no sort parameter, or where its unit is not `u()`, a constant the module
+/// declares at `S` with no sort parameter: the law axioms kompile writes are then not determined.
+fn function_laws<'a>(
+    module: &'a Module,
+    index: usize,
+    sentence: &'a Sentence,
+) -> Result<Option<Declared<'a>>, FormRewriteError> {
+    let Sentence::SymbolDeclaration {
+        symbol,
+        argument_sorts,
+        result_sort,
+        attributes,
+        ..
+    } = sentence
+    else {
+        return Ok(None);
+    };
+    let assoc = attribute(attributes, ASSOC).is_some();
+    let idem = attribute(attributes, IDEM).is_some();
+    let unit = attribute(attributes, UNIT);
+    if !(assoc || idem || unit.is_some()) {
+        return Ok(None);
+    }
+    let refused = || {
+        let laws: Vec<&str> = [(ASSOC, assoc), (IDEM, idem), (UNIT, unit.is_some())]
+            .iter()
+            .filter(|(_, carried)| *carried)
+            .map(|(law, _)| *law)
+            .collect();
+        FormRewriteError::Refused {
+            module: module.name.clone(),
+            sentence: index,
+            reason: format!(
+                "function {} carries {}, whose law axioms kompile writes for a function of one \
+                 sort, S × S → S with no sort parameter, and with a unit a constant declared at \
+                 S, so its law axioms are not determined",
+                symbol.name,
+                laws.join(" and ")
+            ),
+        }
+    };
+    if !symbol.sort_parameters.is_empty()
+        || !is_ground(result_sort)
+        || *argument_sorts != [result_sort.clone(), result_sort.clone()]
+    {
+        return Err(refused());
+    }
+    let laws = |unit| {
+        Ok(Some(Declared::Laws {
+            name: symbol.name.as_str(),
+            sort: result_sort,
+            assoc,
+            idem,
+            unit,
+        }))
+    };
+    let Some(unit) = unit else {
+        return laws(None);
+    };
+    let Pattern::Application { arguments, .. } = unit else {
+        return Err(refused());
+    };
+    let [
+        constant @ Pattern::Application {
+            symbol: constant_symbol,
+            arguments: constant_arguments,
+        },
+    ] = arguments.as_slice()
+    else {
+        return Err(refused());
+    };
+    let declared = module.sentences.iter().any(|sentence| {
+        matches!(sentence, Sentence::SymbolDeclaration {
+                symbol: declared, argument_sorts, result_sort: sort, ..
+            } if declared.name == constant_symbol.name
+                && declared.sort_parameters.is_empty()
+                && argument_sorts.is_empty()
+                && sort == result_sort)
+    });
+    if !declared || !constant_symbol.sort_parameters.is_empty() || !constant_arguments.is_empty() {
+        return Err(refused());
+    }
+    laws(Some(constant))
+}
+
+/// `axiom{R} \equals{S, R}(left, right) [attribute_name{}()]`.
+fn equation(sort: &Sort, left: Pattern, right: Pattern, attribute_name: &str) -> Sentence {
+    axiom(
+        &["R"],
+        Pattern::Equals {
+            operand_sort: Box::new(sort.clone()),
+            result_sort: Sort::Variable("R".to_owned()),
+            left: Box::new(left),
+            right: Box::new(right),
+        },
+        attribute_name,
+    )
+}
+
+/// The law axioms of the function `name` of `sort`, in kompile's order (peano PEANO 123-125 for
+/// `_List_`, 136-139 for `_Set_`):
+///
+/// - for `assoc`, `\equals{S, R}(f(f(K1, K2), K3), f(K1, f(K2, K3))) [assoc{}()]`;
+/// - for `idem`, `\equals{S, R}(f(K, K), K) [idem{}()]`;
+/// - for `unit` `u()`, `\equals{S, R}(f(K, u()), K) [unit{}()]`, then
+///   `\equals{S, R}(f(u(), K), K) [unit{}()]`;
+///
+/// each `axiom{R}`, every variable at `S`.
+fn law_axioms(
+    name: &str,
+    sort: &Sort,
+    assoc: bool,
+    idem: bool,
+    unit: Option<&Pattern>,
+) -> Vec<(Sentence, ShapeAddition)> {
+    let k = |suffix: &str| element(format!("K{suffix}"), sort);
+    let f = |left: Pattern, right: Pattern| application(name, vec![left, right]);
+    let mut axioms = Vec::new();
+    if assoc {
+        axioms.push((
+            equation(
+                sort,
+                f(f(k("1"), k("2")), k("3")),
+                f(k("1"), f(k("2"), k("3"))),
+                ASSOC,
+            ),
+            ShapeAddition::AssocAxiom,
+        ));
+    }
+    if idem {
+        axioms.push((
+            equation(sort, f(k(""), k("")), k(""), IDEM),
+            ShapeAddition::IdemAxiom,
+        ));
+    }
+    if let Some(unit) = unit {
+        axioms.push((
+            equation(sort, f(k(""), unit.clone()), k(""), UNIT),
+            ShapeAddition::UnitAxiom,
+        ));
+        axioms.push((
+            equation(sort, f(unit.clone(), k("")), k(""), UNIT),
+            ShapeAddition::UnitAxiom,
+        ));
+    }
+    axioms
 }
 
 /// `axiom{R, P…} \exists{R}(Val:S, \equals{S, R}(Val:S, c{P…}(K0:S0, …))) [functional{}()]`, `P…`
@@ -3555,6 +3778,124 @@ endmodule []
                     );
                 }
                 other => panic!("{marks}: expected a refusal, got {other:?}"),
+            }
+        }
+    }
+
+    /// The peano fixture's list and set concatenations and their units, as kompile declares them
+    /// (PEANO 26 and 45; the units' declarations shortened), the labels shortened.
+    const PEANO_LAWS: &str = "  hooked-sort SortList{} [hook{}(\"LIST.List\")]\n  \
+        hooked-sort SortSet{} [hook{}(\"SET.Set\")]\n  \
+        hooked-symbol LblList{}(SortList{}, SortList{}) : SortList{} [element{}(LblListItem{}()), function{}(), functional{}(), hook{}(\"LIST.concat\"), total{}(), unit{}(LbldotList{}())]\n  \
+        hooked-symbol LbldotList{}() : SortList{} [function{}(), functional{}(), hook{}(\"LIST.unit\"), total{}()]\n  \
+        hooked-symbol LblSet{}(SortSet{}, SortSet{}) : SortSet{} [element{}(LblSetItem{}()), function{}(), hook{}(\"SET.concat\"), idem{}(), unit{}(LbldotSet{}())]\n  \
+        hooked-symbol LbldotSet{}() : SortSet{} [function{}(), functional{}(), hook{}(\"SET.unit\"), total{}()]";
+
+    /// What kompile wrote for them (PEANO 124-127 and 137-140), the labels shortened: no
+    /// associativity axiom, as no declaration is marked assoc, and no functional axiom for the set
+    /// concatenation, not marked total.
+    const PEANO_LAWS_KOMPILED: &str = r"[]
+module M
+  axiom{R} \equals{SortList{}, R}(LblList{}(K:SortList{}, LbldotList{}()), K:SortList{}) [unit{}()]
+  axiom{R} \equals{SortList{}, R}(LblList{}(LbldotList{}(), K:SortList{}), K:SortList{}) [unit{}()]
+  axiom{R} \exists{R}(Val:SortList{}, \equals{SortList{}, R}(Val:SortList{}, LblList{}(K0:SortList{}, K1:SortList{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortList{}, \equals{SortList{}, R}(Val:SortList{}, LbldotList{}())) [functional{}()]
+  axiom{R} \equals{SortSet{}, R}(LblSet{}(K:SortSet{}, K:SortSet{}), K:SortSet{}) [idem{}()]
+  axiom{R} \equals{SortSet{}, R}(LblSet{}(K:SortSet{}, LbldotSet{}()), K:SortSet{}) [unit{}()]
+  axiom{R} \equals{SortSet{}, R}(LblSet{}(LbldotSet{}(), K:SortSet{}), K:SortSet{}) [unit{}()]
+  axiom{R} \exists{R}(Val:SortSet{}, \equals{SortSet{}, R}(Val:SortSet{}, LbldotSet{}())) [functional{}()]
+endmodule []
+";
+
+    #[test]
+    fn functions_marked_unit_or_idem_get_kompiles_law_axioms_before_their_functional_axiom() {
+        let text = module(PEANO_LAWS);
+        let result = shaped(&text);
+        let written = sentences(&result.text);
+        let input = sentences(&text);
+        assert_eq!(written[..input.len()], input[..]);
+        assert_eq!(written[input.len()..], sentences(PEANO_LAWS_KOMPILED)[..]);
+        let added: Vec<_> = kinds(&result)
+            .into_iter()
+            .map(|(_, symbol, _, kind)| (symbol, kind))
+            .collect();
+        assert_eq!(
+            added,
+            [
+                (Some("LblList"), "unit-axiom"),
+                (Some("LblList"), "unit-axiom"),
+                (Some("LblList"), "functional-axiom"),
+                (Some("LbldotList"), "functional-axiom"),
+                (Some("LblSet"), "idem-axiom"),
+                (Some("LblSet"), "unit-axiom"),
+                (Some("LblSet"), "unit-axiom"),
+                (Some("LbldotSet"), "functional-axiom"),
+            ]
+        );
+        let again = shaped(&result.text);
+        assert_eq!(again.text, result.text);
+        assert!(again.applied.is_empty(), "{:?}", again.applied);
+    }
+
+    /// A function the text marks assoc gets PEANO 123's associativity axiom before its other laws;
+    /// a law the text states without its attribute gets the attribute (c101 states its idem axiom
+    /// with it, and is unchanged).
+    #[test]
+    fn a_function_marked_assoc_gets_the_associativity_axiom_and_a_stated_law_its_attribute() {
+        let text = module(
+            "  sort SortList{} []\n  symbol LbldotList{}() : SortList{} []\n  \
+             symbol LblList{}(SortList{}, SortList{}) : SortList{} [function{}(), assoc{}(), idem{}(), unit{}(LbldotList{}())]\n  \
+             axiom{R} \\equals{SortList{}, R}(LblList{}(K:SortList{}, K:SortList{}), K:SortList{}) []",
+        );
+        let result = shaped(&text);
+        let written = sentences(&result.text);
+        let laws: Vec<Sentence> = result
+            .applied
+            .iter()
+            .filter(|added| added.symbol.as_deref() == Some("LblList"))
+            .map(|added| written[added.sentence].clone())
+            .collect();
+        let expected = sentences(
+            r"[]
+module M
+  axiom{R} \equals{SortList{}, R}(LblList{}(K:SortList{}, K:SortList{}), K:SortList{}) [idem{}()]
+  axiom{R} \equals{SortList{}, R}(LblList{}(LblList{}(K1:SortList{}, K2:SortList{}), K3:SortList{}), LblList{}(K1:SortList{}, LblList{}(K2:SortList{}, K3:SortList{}))) [assoc{}()]
+  axiom{R} \equals{SortList{}, R}(LblList{}(K:SortList{}, LbldotList{}()), K:SortList{}) [unit{}()]
+  axiom{R} \equals{SortList{}, R}(LblList{}(LbldotList{}(), K:SortList{}), K:SortList{}) [unit{}()]
+endmodule []
+",
+        );
+        assert_eq!(laws, expected);
+        let added = kinds(&result);
+        assert!(added.contains(&(3, Some("LblList"), None, "idem-attribute")));
+        // After the input's four sentences and the unit constant's functional axiom.
+        assert!(added.contains(&(4 + 1, Some("LblList"), None, "assoc-axiom")));
+        assert_eq!(shaped(&result.text).text, result.text);
+    }
+
+    #[test]
+    fn a_law_on_a_function_kompile_would_not_write_it_for_is_refused_naming_the_reason() {
+        let head =
+            "  sort S{} []\n  sort T{} []\n  symbol e{}() : S{} []\n  symbol t{}() : T{} []\n";
+        for declaration in [
+            "symbol f{}(S{}, T{}) : S{} [function{}(), idem{}()]",
+            "symbol f{}(S{}) : S{} [function{}(), assoc{}()]",
+            "symbol f{}(S{}, S{}) : S{} [function{}(), unit{}(u{}())]",
+            "symbol f{}(S{}, S{}) : S{} [function{}(), unit{}(t{}())]",
+            "symbol f{}(S{}, S{}) : S{} [function{}(), unit{}()]",
+            "symbol f{X}(X, X) : X [function{}(), idem{}()]",
+        ] {
+            match kompile_shape(&module(&format!("{head}  {declaration}"))) {
+                Err(FormRewriteError::Refused {
+                    sentence, reason, ..
+                }) => {
+                    assert_eq!(sentence, 4, "{declaration}");
+                    assert!(
+                        reason.contains("whose law axioms kompile writes for a function of one"),
+                        "{declaration}: {reason}"
+                    );
+                }
+                other => panic!("{declaration}: expected a refusal, got {other:?}"),
             }
         }
     }
