@@ -235,7 +235,6 @@ t427-no-value-taken = ["defaults"]
 t427-rest-taken = ["defaults"]
 t441-rest-taken = ["defaults"]
 t441-some-value-taken = ["defaults"]
-t441-no-value-taken = ["defaults"]
 t441-modulus-dividend-taken = ["defaults"]
 # BYTESSLICE's decided points (kcore/open-points.toml rows replaceat-end-bound, memset-bounds,
 # bytes-negative-start, memset-value-range, bytes-to-int-empty): each -taken mutant edits a labelled
@@ -286,7 +285,7 @@ t142-rest-taken = ["defaults"]
 t90-literal-forms-prose-form-taken = ["defaults"]
 t90-literal-forms-productions-taken = ["defaults"]
 float-literal-underflow-range-taken = ["hooks"]
-t140-rest-taken = ["defaults"]
+t804-rest-taken = ["defaults"]
 t145-no-value-taken = ["defaults"]
 t145-rest-taken = ["defaults"]
 t143-zero-divisor-signed-limits-taken = ["defaults"]
@@ -472,6 +471,11 @@ t476-uncovered-argument-uncovered-rest-taken = ["defaults"]
 t476-capture-not-prevented = ["hooks"]
 t476-bound-replaced = ["hooks"]
 t796-middle-bound = ["hooks"]
+# DEFCITE-B: kk:t796-binder-middle-nonterminals's point kvar-position (row
+# binder-middle-variable-position), off its default variable-last, at the one rule both t796's and
+# t476's kvar-position meet (t476-variable-last).
+t796-kvar-position-variable-first-taken = ["defaults"]
+t796-kvar-position-position-rest-taken = ["defaults"]
 t770-exhaustive-taken = ["defaults"]
 # Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
 # from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at
@@ -509,6 +513,8 @@ buffer-equal-as-written = ["hooks"]
 # FLOATHOST (kore.k, fRnd): t143's point floor-infinity, decided signed-limits; its two other readings.
 t143-floor-infinity-nan-and-negative-zero-taken = ["defaults"]
 t143-floor-infinity-rest-taken = ["defaults"]
+# KDDEFCITE-A (kore.k, fF2i): t143's point float2int-non-finite, decided rest; LLVM's no-value column.
+t143-float2int-non-finite-no-value-taken = ["defaults"]
 # FLOATHOST2 (kore.k, FLOATHOST): the guards before the host is called, each a settled entry's scope
 # (t247, t522, t523, t535, t536, t537) or the exactness argument at fRootFar; no registry row.
 t247-zero-tested-on-operand = ["hooks"]
@@ -539,6 +545,10 @@ t538-signed-taken-length = ["defaults"]
 # variables (kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-bool-unchecked = ["hooks"]
 hook-eq-bool-ticket-kept = ["hooks"]
+# HOOKEQC: a collection concatenation's own order sentences, decided against the hook by their form
+# (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
+hook-eq-coll-order-ticket-kept = ["hooks"]
+hook-eq-coll-unit-unchecked = ["hooks"]
 # KDCOLL: misreadings of kk:t38-collection-patterns (settled, no readings) at the Map matcher (kore.k
 # section 12) and the step (section 5): one successor only, a frame of one pair, no empty frame.
 t38-one-substitution-taken = ["collections"]
@@ -563,3 +573,5 @@ t470-mpfr-read-evidence = ["hooks"]
 t38-list-order-ignored-taken = ["collections"]
 t38-list-frame-wrong-end-taken = ["collections"]
 t38-list-no-frame-prefix-taken = ["collections"]
+# KDDEFGAPS: t307's evaluates-to-true at a predicate requires at Bool (the requires never holds).
+t307-evaluates-to-true-taken = ["defaults"]

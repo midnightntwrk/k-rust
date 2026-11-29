@@ -11,8 +11,8 @@
 #                                      the KORE `label` attribute of each choice rule, as kore.k's
 #                                      `rule [<label>]: ...` compiles in module KORE-NATIVE
 #
-# A policy default (a8, graph v79; registry rows of `policy` and `picks`: t424, t425, t202, t208,
-# t441 today) mirrors the registry, `policy` and `picks` in place of `reading`, with a table of
+# A policy default (a8, graph v79; registry rows of `policy` and `picks`: t424, t425, t202, t208
+# today) mirrors the registry, `policy` and `picks` in place of `reading`, with a table of
 # the controls that exercise each pick:
 #
 #   [[default]]
@@ -395,6 +395,18 @@ parameter = "chrchar-surrogate-number"
 reading = "kk:t712-chrchar-surrogate#no-value"
 labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 
+# KDDEFCITE-A, chrDom: kk:t802-string-surrogate-characters, decided scalar-values-only (registry
+# string-surrogate-code-points): no String holds a surrogate code point, so no character has a
+# surrogate's number and chrChar (not total) has none there, the one rule of kore.k the point meets,
+# t712's no-value. Alternative: rest, t802-rest-taken (the edit of that rule to the residual),
+# killed by c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} taken).
+# surrogates-are-characters has no mutant (native/UNMUTATED.toml).
+[[default]]
+entry = "kk:t802-string-surrogate-characters"
+parameter = "string-surrogate-code-points"
+reading = "kk:t802-string-surrogate-characters#scalar-values-only"
+labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
+
 # t468's point at further hooks (rel32, 2026-11-29): each family entry has a registry row of its own,
 # decided rest as t468's random-and-uuid-results is, and a row here citing the rule that answers it.
 # kk:t741-kreflection-unparsekore's unparsekore-results has none: kore.k answers no rule at printKORE
@@ -593,18 +605,26 @@ parameter = "mint-literal-out-of-range"
 reading = "kk:t427-mint-literal-width#residue"
 labels = ["KORE-NATIVE.t427-mint-literal-residue"]
 
+# KDDEFCITE-A (kore.k section 11, MINTSLICE, marksPart and resultWidth; MINTWIDTH): the width of
+# SortMInt{X} is the one X's name writes, Sort followed by its numeral, whatever nat{}() X carries,
+# at an argument's sort and at a result's. Alternatives: by-nat, t800-by-nat-taken; rest (both
+# marks, agreeing), t800-rest-taken; each killed by c1588-mintwidth-t800-name-only-parts and
+# c1589-mintwidth-t800-name-parts-nat.
+[[default]]
+entry = "kk:t800-mint-kore-width"
+parameter = "mint-kore-width"
+reading = "kk:t800-mint-kore-width#by-name"
+labels = ["KORE-NATIVE.t800-mint-width-by-name", "KORE-NATIVE.t800-result-width-by-name"]
+
 # MINTSLICE: the four MInt divisions at a zero divisor (kore.k section 11, MINTSLICE, mintDivZero).
-# Alternatives: rest, t441-rest-taken; some-value, t441-some-value-taken; no-value at the moduli,
-# t441-no-value-taken; modulus-dividend at the quotients, t441-modulus-dividend-taken.
+# Default no-value at all four. Alternatives: rest, t441-rest-taken; some-value,
+# t441-some-value-taken; modulus-dividend, t441-modulus-dividend-taken. Controls:
+# native/controls/c342-mintslice-t441-rem-zero (the moduli), c343-mintslice-t441-div-zero (a quotient).
 [[default]]
 entry = "kk:t441-mint-division-by-zero"
 parameter = "mint-division-by-zero"
-policy = "stated-value-else-none"
-picks = ["modulus-dividend", "no-value"]
-labels = ["KORE-NATIVE.t441-mint-rem-zero-dividend", "KORE-NATIVE.t441-mint-div-zero-no-value"]
-[default.controls]
-modulus-dividend = ["c342-mintslice-t441-rem-zero"]
-no-value = ["c343-mintslice-t441-div-zero"]
+reading = "kk:t441-mint-division-by-zero#no-value"
+labels = ["KORE-NATIVE.t441-mint-div-zero-no-value"]
 
 # FLOATSLICE, increment 1: absFloat at a zero is the positive zero of its format (kore.k, FLOATSLICE,
 # fAbs). Control: native/controls/c321-floatslice-t143-abs-zero.
@@ -647,9 +667,9 @@ reading = "kk:t532-float-atan2#ordinate-first"
 labels = ["KORE-NATIVE.t532-ordinate-first"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
-# host's, nearest with ties to even, a departure on an implementation's alternative (the entry holds
-# it as a [[note]]). Alternative: the text's rest, t142-rest-taken (the residual), killed by
-# native/controls/c327-floatslice-t142-int2float-inexact. down and up are probe mutants, not written.
+# host's, nearest with ties to even, the entry's reading nearest-even. Alternatives: rest,
+# t142-rest-taken (the residual), killed by native/controls/c327-floatslice-t142-int2float-inexact;
+# down and up, no mutant written yet (the host rounds to nearest only).
 [[default]]
 entry = "kk:t142-float-inexact-rounding"
 parameter = "float-inexact-conversion"
@@ -658,14 +678,13 @@ labels = ["KORE-NATIVE.t142-inexact-conversion-nearest-even"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fArithCls): +Float, -Float, *Float and /Float at an exact result that
 # is no datum of the format are the host's, nearest with ties to even (overflow and underflow of the
-# exact result's sign), a departure on an implementation's alternative (the entry's [[note]]).
-# Alternative: the text's rest, t140-rest-taken (the residual), killed by
-# native/controls/c505-floatslice-t140-inexact-sum.
+# exact result's sign), the entry's reading nearest-even. Alternative: the reading rest,
+# t804-rest-taken (the residual), killed by native/controls/c505-floatslice-t140-inexact-sum.
 [[default]]
-entry = "kk:t140-float-ieee-references"
+entry = "kk:t804-float-inexact-arithmetic"
 parameter = "float-inexact-arithmetic-rounding"
-reading = "kk:t140-float-ieee-references#nearest-even"
-labels = ["KORE-NATIVE.t140-inexact-arithmetic-rounding"]
+reading = "kk:t804-float-inexact-arithmetic#nearest-even"
+labels = ["KORE-NATIVE.t804-inexact-arithmetic-rounding"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fArithFmt): the four operations at operands of two formats have a value
 # of a format the text does not name, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED).
@@ -732,6 +751,18 @@ point = "floor-infinity"
 reading = "kk:t143-float-special-operands/floor-infinity#signed-limits"
 labels = ["KORE-NATIVE.t143-floor-infinity-signed-limits"]
 
+# KDDEFCITE-A (kore.k, fF2i): Float2Int at a NaN literal and at a token Infinity is one integer no
+# sentence names (Float2Int is total, kk:t296-total-silent-hook): the unnamed application. The
+# point's one reading is rest; LLVM's abort, no value, is the registry row's departing column, the
+# mutant t143-float2int-non-finite-no-value-taken (both rules to hNoValue), killed by
+# native/controls/c1005-float-float2int-nan ({c(f2i(NaN))}; {} taken).
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-to-int-non-finite"
+point = "float2int-non-finite"
+reading = "kk:t143-float-special-operands/float2int-non-finite#rest"
+labels = ["KORE-NATIVE.t143-float2int-non-finite-rest", "KORE-NATIVE.t143-float2int-infinity-rest"]
+
 # FLOAT5 (kore.k, FLOATSLICE, fZeroLit): a Float literal of value 0 names the zero of its written
 # sign, -0.0 the negative zero, which the writer spells -0.0pNxM. Alternative: rest, t290-rest-taken,
 # killed by native/controls/c511-floatslice-t290-written-sign.
@@ -769,6 +800,20 @@ labels = ["KORE-NATIVE.t90-literal-forms-productions", "KORE-NATIVE.t90-literal-
 [default.controls]
 productions = ["c502-floatslice-t90-no-point"]
 prose-form = ["c503-floatslice-t90-signed-fraction"]
+
+# KDDEFCITE-A (kore.k, fNum, dvMatchBy; KDT90, KDINF): a literal at or above its format's overflow
+# threshold names the infinity of its format with its sign (fOvf), one element with the token of
+# that sign and format and with another such literal, apart from every other. Alternatives: rest,
+# t90-out-of-range-literal-rest-taken, and LLVM's finite value outside the format,
+# t90-out-of-range-finite-outside-format-taken, each killed by c832-kdfloat8-range-match-range,
+# c1590-kdt90-overflow-binary64 and c1591-kdt90-overflow-p24x8; the probe
+# t90-out-of-range-match-token-unread by c1821 and c1822.
+[[default]]
+entry = "kk:t90-float-literal-forms"
+parameter = "float-literal-above-range"
+point = "out-of-range-literal"
+reading = "kk:t90-float-literal-forms/out-of-range-literal#overflow-to-infinity"
+labels = ["KORE-NATIVE.t90-out-of-range-overflow-to-infinity", "KORE-NATIVE.t90-out-of-range-match-token", "KORE-NATIVE.t90-out-of-range-match-infinity"]
 
 # FLOATSLICE, increment 2 (kore.k, FLOATSLICE, fField): maxValueFloat and Int2Float at a precision or
 # an exponent width not positive have no value. Alternatives: some-value, t442-some-value-taken; rest
@@ -865,6 +910,14 @@ labels = ["KORE-NATIVE.t245-direction-at-or-before"]
 # rules [t245-search-at-length-occurs-at-length] and [t184-find-negative-from-start] give the text's
 # value. Their mutants (t245-length-rest-taken, -not-at-length-taken, -un-rebased-offset-taken;
 # t184-rest-taken, t184-no-value-taken) are `hooks` in PREMISES.toml, killed by c279 and c268.
+# KDDEFCITE-A: the registry row search-at-length is still a decided row at 17a369278e, so its rule is
+# cited here, c279-strslice-search-at-length killing the three t245-length mutants.
+[[default]]
+entry = "kk:t245-rfind-direction"
+parameter = "search-at-length"
+point = "length"
+reading = "kk:t245-rfind-direction/length#occurs-at-length"
+labels = ["KORE-NATIVE.t245-search-at-length-occurs-at-length"]
 
 # rfindBelowZero: rfindString and rfindChar at I < 0, decided bound-at-or-before (a8's ruling on
 # KCore's rel47, 2026-11-29: the text's -1 under rfind-direction's at-or-before), a value.
@@ -1030,6 +1083,20 @@ point = "choice-empty"
 reading = "kk:t469-rangemap-element-choice-writings/choice-empty#empty-no-value"
 labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
 
+# DEFCITE-B (kore.k section 3, injFunctionOneWay): injective{}() on r|-> (hook{}("RANGEMAP.elementRng"))
+# states nothing beyond r|->'s equations, which the hook convention adds at every proper range
+# (kk:t405-hook-attribute [ruling.kore] (2)): the rule's hook operand (hookOf(At, F) ==String "") reads
+# no one-way fact from the attribute at a hooked symbol, r|-> among them, and t493's scope leaves
+# function symbols out. Alternatives: injective-word has no mutation yet, since no run shows that
+# any answer asks r|->'s one-way fact (a function symbol in a left side answers KK-WAVE0-S2-FN-LHS
+# first); injective-gloss adds nothing, as the default does at r|->, so no edit expresses it.
+[[default]]
+entry = "kk:t469-rangemap-element-choice-writings"
+parameter = "rangemap-element-injective"
+point = "injective-attribute"
+reading = "kk:t469-rangemap-element-choice-writings/injective-attribute#injectivity-unless-equated"
+labels = ["KORE-NATIVE.t801-unless-equated-one-way"]
+
 # RANGE3: the update at a range that holds no key has no value (kore.k section 12 (d), rmUpd).
 # Alternatives: update-unchanged, t717-update-improper-range-update-unchanged-taken; rest,
 # t717-update-improper-range-rest-taken. Control: native/controls/c1408-rangebuf-t717-update-improper.
@@ -1068,6 +1135,19 @@ entry = "kk:t476-substitution-capture-aware"
 parameter = "substitution-variable-position"
 point = "kvar-position"
 reading = "kk:t476-substitution-capture-aware/kvar-position#variable-last"
+labels = ["KORE-NATIVE.t476-variable-last"]
+
+# DEFCITE-B (kore.k section 16, substOneBy): kk:t796-binder-middle-nonterminals's kvar-position is
+# t476's at a binder of three nonterminals (t796 (5), (6)). Which argument of T[A / B] is the KVar is
+# chosen once per application, before the walk meets any binder, so the one rule
+# t476-variable-last answers both rows. Alternatives: variable-first,
+# t796-kvar-position-variable-first-taken; position-rest, t796-kvar-position-position-rest-taken;
+# each t476's edit under t796's name (native/controls/c1490-kdsubst-t476-substone).
+[[default]]
+entry = "kk:t796-binder-middle-nonterminals"
+parameter = "binder-middle-variable-position"
+point = "kvar-position"
+reading = "kk:t796-binder-middle-nonterminals/kvar-position#variable-last"
 labels = ["KORE-NATIVE.t476-variable-last"]
 
 [[default]]
@@ -1113,3 +1193,14 @@ entry = "kk:t803-json-sort-subsort-only"
 parameter = "json-subsort-extension"
 reading = "kk:t803-json-sort-subsort-only#own-sort-productions"
 labels = ["KORE-NATIVE.t803-json-subsort-own-sort-productions"]
+
+# KDDEFGAPS (kore.k section 5, reqJdg; k-rust-a8's ruling 2, 2026-11-30): a rule's requires that is
+# a predicate E at Bool, \equals(E, true) (section 2, reqAtBool), holds where E holds, true being
+# among what E then denotes. The row was exempt as equivalence until KDDEFGAPS; the readings part on
+# such a requires (c1721, c1722). Alternative evaluates-to-true: t307-evaluates-to-true-taken
+# (c1721-kddefgaps-t307-top-at-bool and c1722-kddefgaps-t307-ceil-defined, {c} taken against {b}).
+[[default]]
+entry = "kk:t307-req-predicate-at-bool"
+parameter = "requires-predicate-at-bool"
+reading = "kk:t307-req-predicate-at-bool#can-evaluate-to-true"
+labels = ["KORE-NATIVE.t307-req-predicate-default"]

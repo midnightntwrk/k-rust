@@ -182,7 +182,7 @@ text = "KCore (kcore-spec 915a09c07, KcoreSpec/Hooks.lean, silentTable) keeps RA
 parameter = "rangemap-off-domain"
 reading = "no-value"
 decided_by = "KCore"
-reason = "At kk:t355-rangemap-off-domain the point is open at lookup and find_range off the map and at the concatenation of overlapping range maps, and no-value, the entry's reading of \"only defined on\" as definedness, chooses no value no sentence names; the default names a hypothesis and discharges nothing."
+reason = '''Lookup and find_range give "the value associated with a key" and "the range that a key ... is stored in" (domains.md:533-535, 554-556), so at a key no range of the map holds, 5 in [0, 2) r|-> 1, there is no associated value and no range, and each is declared function and not total (538, 559). The module offers the lookup with a default "also", as "a total function that assigns a specific default value if the key is not present" (543-549), which is what a caller who wants a value there writes; and Map's lookup, whose prose RangeMap's follows sentence for sentence though without its #False (kk:t355-rangemap-off-domain (2)), is #False at the same point (265-268). Concatenation constructs the range map of two maps' range/value pairs (502-504), and where their ranges overlap, binding key 1 to 1 and to 2, those pairs make no range map: updateRangeMap's sentence calls concatenation "a partial function only defined on range maps with non overlapping ranges" (600-602), as Map's concatenation is #False at keys in common (227-229).'''
 
 [rules]
 hook = ["RANGEMAP.concat"]

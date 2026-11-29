@@ -19,28 +19,29 @@ rewrite axiom go => c(add(0.1, 0.2)), each literal a \dv of F. No name is read
 sum is 10808639105689191 * 2^-55, between 1/4 and 1/2, where binary64's data are the multiples of
 2^-54; the numerator is odd, so the sum is midway between the data 5404319552844595 * 2^-54 and
 5404319552844596 * 2^-54 and is no datum. +Float's sentence computes the sum and names no rounding
-(1559; kk:t140-float-ieee-references (3)), so the text states no value here. The registry decides
-the point as a departure (parameter float-inexact-arithmetic-rounding, default nearest-even, an
-implementation's alternative, the entry's [[note]]): round to nearest, ties to even. At the tie the
-even neighbour is 5404319552844596 * 2^-54 = 1351079888211149 * 2^-52, whose exact decimal expansion
-is 0.3000000000000000444089209850062616169452667236328125. So the end under the decision is
-{c(0.3000000000000000444089209850062616169452667236328125p53x11)}: the [default_end], under the
-departure row float-inexact-arithmetic-rounding at its decided reading nearest-even.
-The strict end. kk:t140-float-ieee-references is settled: the text's answer is its column rest, no
-stated value at an inexact result, so each interpretation gives add(0.1, 0.2) its own Float or none
-and the application stays a residual of unknown definedness. go's rule has no requires and applies at
-go; where add(0.1, 0.2) is one element v, c(v) is go's one successor, final; where it is none, go has
-no final. So in every model c(add(0.1, 0.2)) denotes exactly the finals, its definedness condition
-absorbed (../SCHEMA.md 2.3, CONDNF), each operand in its one spelling, the exact decimal of its datum:
-the strict end, the text's settled answer from which the registry row departs (CONTROL_DEPART_END).
-The operands' spellings are measured: krust krun of kore.k under t140-rest-taken at this control
-(kdbatch2, 2026-11-29) answers that final.
-What this control tells. Under the text's own column rest (mutation t140-rest-taken) the
-application stays a residual, the strict end's c(add(0.1, 0.2)), not the rounded datum.
+(1559; kk:t140-float-ieee-references (3)), so the text leaves the value open: that is
+kk:t804-float-inexact-arithmetic's point, its readings nearest-even and rest.
+The end under nearest-even: round to nearest, ties to even. At the tie the even neighbour is
+5404319552844596 * 2^-54 = 1351079888211149 * 2^-52, whose exact decimal expansion is
+0.3000000000000000444089209850062616169452667236328125, so the end is
+{c(0.3000000000000000444089209850062616169452667236328125p53x11)}.
+The end under rest: each interpretation gives add(0.1, 0.2) its own Float or none, and the application
+stays a residual of unknown definedness. go's rule has no requires and applies at go; where
+add(0.1, 0.2) is one element v, c(v) is go's one successor, final; where it is none, go has no final.
+So in every model c(add(0.1, 0.2)) denotes exactly the finals, its definedness condition absorbed
+(../SCHEMA.md 2.3, CONDNF), each operand in its one spelling, the exact decimal of its datum. The
+operands' spellings are measured: krust krun of kore.k under the rest mutant at this control
+(kdbatch2, 2026-11-29, then named t140-rest-taken) answers that final.
+The strict end. The two readings give different ends, so the strict block is open on
+kk:t804-float-inexact-arithmetic (../SCHEMA.md 2.3, the open set).
+The default end. The registry's row float-inexact-arithmetic-rounding decides t804's point at its
+reading nearest-even, so the [default_end] is nearest-even's end above.
+What this control tells. Under rest (mutation t804-rest-taken) the application stays a residual,
+c(add(0.1, 0.2)), not the rounded datum, so the control kills it.
 '''
 
 [[end]]
-finals = ['Lblc{}(Lbladd{}(\dv{SortF{}}("0.1000000000000000055511151231257827021181583404541015625p53x11"), \dv{SortF{}}("0.200000000000000011102230246251565404236316680908203125p53x11")))']
+open = "kk:t804-float-inexact-arithmetic"
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("0.3000000000000000444089209850062616169452667236328125p53x11"))']

@@ -1,0 +1,71 @@
+id = "t804-float-inexact-arithmetic"
+kind = "text"
+family = "float"
+subject = "+Float, -Float, *Float and /Float at two operands of one format whose exact sum, difference, product or quotient is no datum of that format: 0.1 +Float 0.2, whose exact sum lies midway between two binary64 data; M *Float 2.0 with M binary64's largest finite value; u /Float 2.0 with u its smallest positive subnormal."
+rests_on = ["kk:t140-float-ieee-references", "kk:t90-float-literal-forms"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1569 (K 7.1.337)", quote = 'Float "+Float" Float [function, left, smt-hook((fp.add roundNearestTiesToEven #1 #2)), hook(FLOAT.add)]' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["FLOAT.add", "FLOAT.sub", "FLOAT.mul", "FLOAT.div"]
+reason = '''
+What is stated, under every reading. The four sentences compute the sum, difference, product and quotient of two floats (domains.md:1556-1559) and name no rounding, and the four operations are declared function and not total (1565-1570), so the text states neither which value an application has where the exact result is no datum of the operands' format nor whether it has one (kk:t140-float-ieee-references (3), (7), settled: the section's naming of IEEE 754 and the smt-hooks' roundNearestTiesToEven state no value). Where the exact result is a datum of the format, the sentence gives that datum; this entry is about the other results. 0.1 and 0.2 are binary64 literals (no suffix, 1484-1486), 3602879701896397 * 2^-55 and 3602879701896397 * 2^-54 (kk:t90-float-literal-forms (2)); their exact sum, 10808639105689191 * 2^-55, lies between 1/4 and 1/2, where binary64's data are the multiples of 2^-54, and its numerator is odd, so it is midway between the data 5404319552844595 * 2^-54 and 5404319552844596 * 2^-54 and is no datum. M *Float 2.0 exceeds every finite datum of binary64, and u /Float 2.0 lies midway between 0 and u.
+The one sentence of FLOAT that puts an exact value into a format is the literal sentence: the rational "is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" with the suffix's precision and exponent (1481-1483). A Float is of a format and keeps it "when performing further computation" (1579-1582), and no sentence says how a computed value that is no datum of its format is brought into it.
+Where the readings part: the value at an inexact result. nearest-even carries the literal sentence to the operation's result at the operands' format, in the sense kk:t90-float-literal-forms's reading overflow-to-infinity gives its words: IEEE 754's rounding to nearest, ties to even, an overflow giving the infinity and an underflow the zero of the exact result's sign. rest keeps the choice open per interpretation. No sentence says that the operations round as a literal is rounded: that is the choice nearest-even makes.
+Not ruled here. Operands of two formats (kk:t145-float-arith-two-formats); an infinite or NaN operand, a zero divisor, and the sign of an exact zero difference of equal operands (kk:t143-float-special-operands); %Float's quotient tie (kk:t146-float-rem-tie) and Int2Float and roundFloat (kk:t142-float-inexact-rounding).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1552-1559 (K 7.1.337)"
+quote = "* Compute the unary negation `--Float` of a float. `--Float X` is distinct from `0.0 -Float X`. For example, `0.0 -Float 0.0` is positive zero. `--Float 0.0` is negative zero. * Compute the exponentation `^Float` of two floats. * Compute the product `*Float`, quotient `/Float`, or remainder `%Float` of two floats. The remainder is computed based on rounding the quotient of the two floats to the nearest integer. * Compute the sum `+Float` or difference `-Float` of two floats."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1562-1570 (K 7.1.337)"
+quote = 'syntax Float ::= "--Float" Float [function, total, smt-hook(fp.neg), hook(FLOAT.neg)] > Float "^Float" Float [function, left, hook(FLOAT.pow)] > left: Float "*Float" Float [function, left, smt-hook((fp.mul roundNearestTiesToEven #1 #2)), hook(FLOAT.mul)] | Float "/Float" Float [function, left, smt-hook((fp.div roundNearestTiesToEven #1 #2)), hook(FLOAT.div)] | Float "%Float" Float [function, left, smt-hook((fp.rem roundNearestTiesToEven #1 #2)), hook(FLOAT.rem)] > left: Float "+Float" Float [function, left, smt-hook((fp.add roundNearestTiesToEven #1 #2)), hook(FLOAT.add)] | Float "-Float" Float [function, left, smt-hook((fp.sub roundNearestTiesToEven #1 #2)), hook(FLOAT.sub)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = "The value of a floating-point literal is computed as follows: First the mantissa is read as a rational number. Then it is multiplied by 10 to the power of the exponent, which is interpreted as an integer, and defaults to zero if it is not present. Finally, it is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix. A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d` or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of `pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and `M` bits of exponent. The number of bits of precision is assumed to include any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8` is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE `binary64` format."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1579-1588 (K 7.1.337)"
+quote = "* Round a floating-point number to a specified precision and exponent range (`roundFloat`). The resulting `Float` will yield the specified values when calling `precisionFloat` and `exponentBitsFloat` and when performing further computation. * Round a float to the next lowest floating-point value which is an integer (`floorFloat`). * Round a float to the next highest floating-point value which is an integer (`ceilFloat`). * Round a float to the next closest floating-point value which is an integer, in the direction of zero (`truncFloat`)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
+quote = "You can check whether a `Float` value is infinite or Not-a-Number."
+
+[[reading]]
+name = "nearest-even"
+statement = "Where the exact sum, difference, product or quotient of two floats of one format is no datum of that format, the operation's value is that exact result rounded as the literal sentence rounds a literal's rational, \"to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type\" (domains.md:1481-1483), at the operands' precision and exponent, read as IEEE 754's rounding to nearest, ties to even, in the sense kk:t90-float-literal-forms's reading overflow-to-infinity gives those words: the exact result rounded to the nearest datum of the format, its subnormals included, the even datum at a tie; a result that this rounding takes past the largest finite value MAX an overflow, which gives the infinity of the exact result's sign (a value of the format, 1541): at or above MAX plus half a unit in MAX's last place where MAX is normal, and at a thin format where overflow-to-infinity places the threshold (kk:t90-float-literal-forms (3); kk:t525-float-bounds-no-positive-datum (5), (8)); and a result that so rounds to zero the zero of the exact result's sign. The four sentences compute the exact result and name no rounding (1556-1559), and FLOAT's one sentence that brings an exact value into a format is the literal sentence: this reading carries it to the operations. No sentence says that they round as a literal is rounded."
+answer = "0.1 +Float 0.2 is 5404319552844596 * 2^-54, the even of the two data its exact sum lies midway between, whose exact decimal is 0.3000000000000000444089209850062616169452667236328125. M *Float 2.0 is Infinity and (--Float M) *Float 2.0 is -Infinity. u /Float 2.0, midway between 0 and u, is 0.0, the even one, and (--Float u) /Float 2.0 is -0.0."
+consequence = "Every application of the four operations at operands of one finite format and finite values, its exact result nonzero, has one value of that format: a consumer computes them as IEEE 754's correctly rounded operations, ties to even, at that format."
+value = "some"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation an application whose exact result is no datum of the operands' format is some Float or has no value (the four operations are not total), and the text holds of it only what holds under every choice."
+answer = "0.1 +Float 0.2, M *Float 2.0 and u /Float 2.0 are what each interpretation gives: a datum of the format, another Float, or none; the text names no value."
+consequence = "A consumer may compute +Float, -Float, *Float and /Float only where the exact result is a datum of the operands' format; elsewhere a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[[note]]
+implementation = "llvm"
+text = "K 7.1.337's LLVM backend gives nearest-even's answer at every inexact result measured (PROBE3, job 20261128-074641; crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.llvm.out, on q-probe3 at 213903f914, not on main at cb4c84fcce), at binary32 and binary64 alike: case 107, 2^P +Float 1.0, gives 2^P (lines 49-56); case 108, (2^(P-1)+1) *Float 3.0, gives the even upper neighbour 3*2^(P-1)+4 (lines 57-64); case 206, (u *Float 3.0) /Float 2.0 with u the smallest subnormal, gives 2u, the even of u and 2u (lines 105-112). At the limits of the format it takes the infinity or the zero of the exact result's sign: cases 301-302, M *Float 2.0 and (--Float M) *Float 2.0 with M the largest finite value, give Infinity and -Infinity, signFloat false and true; cases 303-306, u /Float 2.0, (--Float u) /Float 2.0, u /Float 3.0 and (--Float u) /Float 3.0, give 0.0, -0.0, 0.0, -0.0, signFloat false, true, false, true (lines 121-168). These limits are no point of kk:t143-float-special-operands: its zero-result-sign is the sign of an exact zero difference of equal finite operands and its zero-divisor the quotient by a zero, and none of its readings speaks of an overflow or an underflow; they are this entry's point, the sign of an underflowed zero included. Evidence for the reading nearest-even, not a reason for it."
+
+[[note]]
+implementation = "krust"
+text = "Default-mode krust (built at e5188f125f), where it has an evaluator, gives the results LLVM gives (above): cases 107, 108 and 206 nearest, ties to even, and cases 301-306 the infinity or zero of the exact result's sign (PROBE3 README table, crates/k-rust/tests/fixtures/reference/hooks/README.md, 'PROBE3', on q-probe3; evidence-float3-cases.krust.out there). krust picks for itself here, so it is no evidence for the text; the Lean model leaves these points open (evidence-float3-cases.lean.out)."
+
+[default]
+parameter = "float-inexact-arithmetic-rounding"
+reading = "nearest-even"
+decided_by = "KCore"
+reason = '''+Float, -Float, *Float and /Float compute the sum, difference, product and quotient of two floats (domains.md:1556-1559), and their result is a Float of the operands' format, so where the exact result is no datum of that format the operation has to put it into the format, or a computation as plain as 0.1 +Float 0.2 would have no value and the operations would not do what they exist for (kk:t804-float-inexact-arithmetic). FLOAT's one way of putting an exact value into a format is "the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" (1481-1483), and in that representation nearest is IEEE 754's roundTiesToEven, with overflow to the infinity and underflow to the zero of the exact result's sign: the sense row float-literal-above-range gives the same words at a literal (kk:t90-float-literal-forms/out-of-range-literal#overflow-to-infinity), carried over to an operation's result. The section's naming of IEEE 754 and the smt-hooks' roundNearestTiesToEven state no value (kk:t140-float-ieee-references (2), (6)), so the ground is the literal sentence and what the operations are for. LLVM gives these results at the cases measured (PROBE3, evidence-float3-cases, cases 107-108, 206 and 301-306), as evidence only.'''
