@@ -269,6 +269,15 @@ pub fn definition_digest(definition: &Definition, spec_module: &str) -> String {
 ///   encoding under a negation, a stuck one that does not), a strict proof leaving that leaf
 ///   open; and a circularity or trusted lemma whose `requires` or `ensures` reads one applies
 ///   only in default mode, which lists the reading.
+/// - `equation-requires-readings-recorded-8`: a claim records the frontend claim readings it was
+///   written under, `claim-all-path` of `claim-without-path-attribute` for a claim with no path
+///   attribute and `counter-any` of `claim-unmentioned-counter` for one leaving the generated
+///   counter to the path (`k_rust_backend::claim::ReachabilityClaim::frontend_readings`): a
+///   default-mode proof lists them and a strict one stops at the claim's start unless the run
+///   grants them. A proof saved before lacks them, so it would list no reading where a fresh
+///   proof lists them, and serve `proven` to a strict run where a fresh proof stops; a cache
+///   must give what a fresh run gives, so every proof saved under the previous reading is set
+///   aside.
 ///
 /// The backend gives a claim its reading when it internalizes it
 /// (`k_rust_backend::claim::internalize_reachability_claim` and
@@ -279,7 +288,7 @@ pub fn definition_digest(definition: &Definition, spec_module: &str) -> String {
 /// solver's reading of a predicate, or to the facts the solver is given. A change that only
 /// proves more (a completeness gain) need not, since every answer the previous reading gave
 /// still holds.
-const CLAIM_READING: &str = "equation-requires-readings-recorded-7";
+const CLAIM_READING: &str = "equation-requires-readings-recorded-8";
 
 /// The provider of a definition's hook table that computes some of its provided hooks
 /// (`k_rust_backend::hook_table`), by its identity: what a proof that evaluated one of its hooks
