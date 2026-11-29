@@ -603,6 +603,12 @@ pub(crate) fn run_session(
                         leads.push(job);
                     }
                 }
+                #[cfg(test)]
+                if let Some(settle) = crate::results::SETTLE_BEFORE_TAKE
+                    .with(|settles| settles.borrow().get(&position).copied())
+                {
+                    leads.settle(position, settle);
+                }
                 search.lead = leads.take(position);
             }
             let (mut row, corpus_error) = match resolution {
