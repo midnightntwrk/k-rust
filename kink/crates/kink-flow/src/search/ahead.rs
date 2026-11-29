@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::jobs::{Admission, AheadPlace, Drawn, LeadRuns};
+use kink_native::execution::CancelHandle;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
@@ -50,6 +51,9 @@ pub(super) struct WorkerParts<'a> {
     /// calling thread.
     #[cfg(test)]
     pub(super) hooks: Vec<crate::results::AheadHook>,
+    /// A test's rest jobs read as killing ([`crate::results::FALSE_AHEAD_KILLS`]).
+    #[cfg(test)]
+    pub(super) false_kills: Vec<(usize, String)>,
 }
 
 /// One job's campaign call of the mutant of `generation` over `tests` (of the programs
@@ -58,6 +62,12 @@ pub(super) struct WorkerParts<'a> {
 /// running at most `limit` tests of the call's own order (the witness order under first-kill,
 /// the given order under `--full`) and, under a limit, keeping its load; what the call gave ([`CallRead`], `None` when the call was
 /// refused) and the session, or `None` when no runner was made.
+///
+/// Under `cancel` the call's mutant runs are stopped from outside once it is cancelled
+/// (kink-campaign `BaselineSession::with_cancel`: a job placed after a kill its call found,
+/// [`Search::run_ahead`]); a call the handle was cancelled during gives `None`, its session
+/// dropped here unread, so nothing it made is read, kept or adopted.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn worker_call<'a>(
     parts: &WorkerParts<'a>,
     generation: &CandidateGeneration<'_>,
@@ -66,6 +76,7 @@ pub(super) fn worker_call<'a>(
     stops: &BTreeMap<String, BTreeSet<String>>,
     session: kink_campaign::BaselineSession<'a>,
     limit: Option<usize>,
+    cancel: Option<&CancelHandle>,
 ) -> Option<(Option<CallRead>, kink_campaign::BaselineSession<'a>)> {
     // A lead keeps the mutant's load and check, which the call it leads takes in place of
     // loading again where it is shareable (kink-campaign `BaselineSession::with_mutant_load_kept`).
@@ -73,6 +84,14 @@ pub(super) fn worker_call<'a>(
         Some(limit) => session
             .with_mutant_test_limit(limit)
             .with_mutant_load_kept(),
+        None => session,
+    };
+    // A job stopped before it began makes nothing, not even its mutant's load.
+    if cancel.is_some_and(CancelHandle::is_cancelled) {
+        return None;
+    }
+    let session = match cancel {
+        Some(cancel) => session.with_cancel(cancel.clone()),
         None => session,
     };
     let worker = BaselineRunner::with_depth(parts.spec, parts.manifest, parts.depth)
@@ -99,6 +118,9 @@ pub(super) fn worker_call<'a>(
             stops,
         )
         .ok();
+    if cancel.is_some_and(CancelHandle::is_cancelled) {
+        return None;
+    }
     let read = run.and_then(|run| {
         let mutant = run.mutants.first()?;
         let plan = &mutant.plan;
@@ -142,12 +164,22 @@ pub(super) struct Lead<'a> {
     pub(super) drawn: Option<Drawn>,
     /// The rest jobs of the call made by its turn ([`Rest`]).
     pub(super) rests: Vec<Rest<'a>>,
-    /// The rest jobs in flight when the turn took the lead: each one's program and where its
-    /// worker gives it once made ([`Leads::take`]); a job that was not made gives nothing.
-    pub(super) late: Vec<(String, Receiver<Rest<'a>>)>,
+    /// The rest jobs in flight when the turn took the lead ([`Late`]).
+    pub(super) late: Vec<Late<'a>>,
     /// Under first-kill, the earliest place of the call's order (`read`'s) at which a rest job
     /// made ahead killed.
     pub(super) kill: Option<usize>,
+}
+
+/// A rest job in flight when its turn took the lead ([`Leads::take`]): its program, its place in
+/// the call's order, the handle that stops its runs from outside ([`Search::run_ahead`] cancels it
+/// once the call's pool finds a kill before it), and where its worker gives it once made; a job
+/// that was not made, or was cancelled, gives nothing.
+pub(super) struct Late<'a> {
+    pub(super) id: String,
+    pub(super) place: usize,
+    pub(super) cancel: CancelHandle,
+    pub(super) given: Receiver<Rest<'a>>,
 }
 
 /// One program of the rest of a lead's call, made ahead ([`Leads`]): its place in the call's
@@ -188,6 +220,9 @@ struct State<'a, 'r> {
     /// By turn, then by place ([`AheadPlace`]): a worker takes the least.
     waiting: BTreeMap<AheadPlace, Job<'a, 'r>>,
     running: BTreeSet<AheadPlace>,
+    /// The handle of each rest job in flight that stops its runs from outside: cancelled once a
+    /// rest job of its turn made ahead, or the turn's call's pool, kills at an earlier place.
+    cancels: BTreeMap<AheadPlace, CancelHandle>,
     made: BTreeMap<usize, Lead<'a>>,
     rests: BTreeMap<AheadPlace, Rest<'a>>,
     /// The rest jobs in flight when their turn took its lead, and where each is given once made.
@@ -206,6 +241,9 @@ struct State<'a, 'r> {
     /// How many rest jobs were not started for a kill made ahead before them.
     #[cfg(test)]
     not_started: usize,
+    /// Every rest job that reached its run ([`crate::results::Wait::Run`]): its turn and program.
+    #[cfg(test)]
+    started: Vec<(usize, String)>,
 }
 
 impl State<'_, '_> {
@@ -313,6 +351,7 @@ impl Drop for Running<'_, '_, '_> {
         let mut state = self.leads.lock();
         let turn = self.at.turn;
         state.running.remove(&self.at);
+        state.cancels.remove(&self.at);
         let late = state.late.remove(&self.at);
         match std::mem::replace(&mut self.landed, Landed::Nothing) {
             Landed::Lead(lead, rests) if state.to_come(turn) => {
@@ -339,6 +378,11 @@ impl Drop for Running<'_, '_, '_> {
                     }
                     state.waiting.retain(|at, _| !past(at));
                     state.rests.retain(|at, _| !past(at));
+                    // Those in flight are stopped: the call never reads past its first kill, so
+                    // their runs are waste ([`Search::run_ahead`], "Cancelling past a kill").
+                    for (_, cancel) in state.cancels.iter().filter(|(at, _)| past(at)) {
+                        cancel.cancel();
+                    }
                 }
                 if !state.past_kill(turn, rest.place) {
                     match late {
@@ -368,6 +412,7 @@ impl<'a, 'r> Leads<'a, 'r> {
             state: Mutex::new(State {
                 waiting: BTreeMap::new(),
                 running: BTreeSet::new(),
+                cancels: BTreeMap::new(),
                 made: BTreeMap::new(),
                 rests: BTreeMap::new(),
                 late: BTreeMap::new(),
@@ -379,6 +424,8 @@ impl<'a, 'r> Leads<'a, 'r> {
                 finished: Vec::new(),
                 #[cfg(test)]
                 not_started: 0,
+                #[cfg(test)]
+                started: Vec::new(),
             }),
             changed: Condvar::new(),
         }
@@ -473,9 +520,17 @@ impl<'a, 'r> Leads<'a, 'r> {
                 let Some(id) = lead.read.as_ref().and_then(|read| read.order.get(place)) else {
                     continue;
                 };
+                let Some(cancel) = state.cancels.get(&at).cloned() else {
+                    continue;
+                };
                 let (sent, given) = channel();
                 state.late.insert(at, sent);
-                lead.late.push((id.clone(), given));
+                lead.late.push(Late {
+                    id: id.clone(),
+                    place,
+                    cancel,
+                    given,
+                });
             }
         }
         #[cfg(test)]
@@ -529,6 +584,10 @@ impl<'a, 'r> Leads<'a, 'r> {
     #[cfg(test)]
     fn hold(&self, parts: &WorkerParts<'_>, at: AheadPlace, id: &str, wait: crate::results::Wait) {
         use crate::results::After;
+        if wait == crate::results::Wait::Run {
+            self.lock().started.push((at.turn, id.to_owned()));
+            self.changed.notify_all();
+        }
         let hooks = parts
             .hooks
             .iter()
@@ -546,6 +605,10 @@ impl<'a, 'r> Leads<'a, 'r> {
                     .finished
                     .iter()
                     .any(|(made, made_id, _)| made == turn && made_id == program),
+                After::Started(turn, program) => !state
+                    .started
+                    .iter()
+                    .any(|(at, started)| at == turn && started == program),
             });
             let left = deadline.saturating_duration_since(std::time::Instant::now());
             if !held || state.closed || left.is_zero() {
@@ -606,7 +669,7 @@ impl<'a, 'r> Leads<'a, 'r> {
                 cap,
                 budget: self.runs.budget,
             });
-            let (at, job) = {
+            let (at, job, cancel) = {
                 let mut state = self.lock();
                 if state.closed {
                     return;
@@ -616,7 +679,12 @@ impl<'a, 'r> Leads<'a, 'r> {
                     continue;
                 };
                 state.running.insert(at);
-                (at, job)
+                // A rest job's runs can be stopped from outside once a kill before it is found.
+                let cancel = CancelHandle::new();
+                if matches!(job, Job::Rest(_)) {
+                    state.cancels.insert(at, cancel.clone());
+                }
+                (at, job, cancel)
             };
             let mut running = Running {
                 leads: self,
@@ -642,8 +710,26 @@ impl<'a, 'r> Leads<'a, 'r> {
                         }
                         continue;
                     }
-                    let made = make_rest(parts, job, drawn);
+                    #[cfg(test)]
+                    self.hold(parts, at, id, crate::results::Wait::Run);
+                    let made = make_rest(parts, job, drawn, &cancel);
                     drop(entered);
+                    // Stopped in flight past a kill: it gives nothing, and its slot is free.
+                    if cancel.is_cancelled() {
+                        self.admission.note_cancelled();
+                        continue;
+                    }
+                    #[cfg(test)]
+                    let made = match made {
+                        Landed::Rest(rest, killed) => {
+                            let false_kill = parts
+                                .false_kills
+                                .iter()
+                                .any(|(turn, program)| *turn == at.turn && *program == rest.id);
+                            Landed::Rest(rest, killed || false_kill)
+                        }
+                        made => made,
+                    };
                     #[cfg(test)]
                     if let Landed::Rest(..) = &made {
                         self.hold(parts, at, id, crate::results::Wait::Land);
@@ -692,6 +778,7 @@ impl<'a, 'r> Leads<'a, 'r> {
             &job.call.stops,
             job.session,
             Some(drawn.runs()),
+            None,
         ) else {
             return Landed::Nothing;
         };
@@ -745,6 +832,7 @@ fn make_rest<'a, 'r>(
     parts: &WorkerParts<'a>,
     job: RestJob<'a, 'r>,
     mut drawn: Drawn,
+    cancel: &CancelHandle,
 ) -> Landed<'a, 'r> {
     let Ok(generation) = job
         .call
@@ -762,6 +850,7 @@ fn make_rest<'a, 'r>(
         &job.call.stops,
         job.session,
         None,
+        Some(cancel),
     ) else {
         return Landed::Nothing;
     };
@@ -792,6 +881,8 @@ impl<'a> Search<'a, '_> {
             options: self.call_options(),
             #[cfg(test)]
             hooks: crate::results::AHEAD_HOOKS.with(|hooks| hooks.borrow().clone()),
+            #[cfg(test)]
+            false_kills: crate::results::FALSE_AHEAD_KILLS.with(|kills| kills.borrow().clone()),
         }
     }
 

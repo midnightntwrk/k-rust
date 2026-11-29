@@ -162,6 +162,10 @@ pub struct AheadStats {
     pub most: usize,
     /// Mutant runs made ahead that calls adopted (leads' and rests').
     pub adopted: u64,
+    /// Jobs stopped in flight because a kill was found at an earlier place of their call's
+    /// order under first-kill (a call's own pool's and the rests' made ahead,
+    /// [`Admission::note_cancelled`]): their runs are never taken, and their slots free up.
+    pub cancelled: u64,
     pub call_first: u64,
     pub budget: u64,
     pub ceiling: u64,
@@ -360,6 +364,15 @@ impl Admission {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         in_flight.stats.adopted = in_flight.stats.adopted.saturating_add(runs as u64);
+    }
+
+    /// Counts a job stopped in flight past a kill its call found ([`AheadStats::cancelled`]).
+    pub fn note_cancelled(&self) {
+        let mut in_flight = self
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        in_flight.stats.cancelled = in_flight.stats.cancelled.saturating_add(1);
     }
 
     /// Admits a job of a call's own pool (`ahead` `None`) or a lead, and the runs the lead drew.

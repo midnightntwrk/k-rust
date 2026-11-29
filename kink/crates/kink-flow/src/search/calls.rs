@@ -1,6 +1,7 @@
 //! The search's calls: the outcome cache, a candidate's call, its records and witnesses.
 
-use super::ahead::{CallRead, Made, worker_call};
+use super::ahead::{CallRead, Late, Made, worker_call};
+use kink_native::execution::CancelHandle;
 use super::*;
 
 /// Whether a worker's mutant run is inside k-rust's promise that an execute result is the same on
@@ -283,7 +284,7 @@ impl Search<'_, '_> {
                 // The rest of the call made ahead: each program whose run was taken is made.
                 let mut made = Made {
                     made: BTreeSet::new(),
-                    late: lead.late.iter().map(|(id, _)| id.clone()).collect(),
+                    late: lead.late.iter().map(|late| late.id.clone()).collect(),
                     kill: lead.kill,
                 };
                 let mut drawn = lead.drawn.into_iter().collect::<Vec<_>>();
@@ -310,13 +311,15 @@ impl Search<'_, '_> {
                 &stops,
                 led.clone().flatten(),
                 &ahead.0,
+                &ahead.1,
             );
         });
         // The rest jobs ahead in flight at the turn, waited for once the call's own pool has run
-        // what was not made ahead ([`super::ahead::Leads::take`]); one that was not made gives
-        // nothing, and the call makes its program here, as the serial call does.
-        for (_, late) in std::mem::take(&mut ahead.1) {
-            if let Ok(rest) = late.recv() {
+        // what was not made ahead ([`super::ahead::Leads::take`]); one that was not made, or was
+        // cancelled past a kill ([`Search::run_ahead`]), gives nothing, and the call makes its
+        // program here, as the serial call does.
+        for late in std::mem::take(&mut ahead.1) {
+            if let Ok(rest) = late.given.recv() {
                 self.adopt_rest(rest.session, true);
                 held.1.push(rest.drawn);
             }
@@ -1297,32 +1300,6 @@ impl<'a> Search<'a, '_> {
             .filter(|_| order.len() > 1 && self.starts.is_empty() && self.tier1.is_some())
     }
 
-    /// The mutant runs of the call over `order` (its tests `tests`, under the search's call
-    /// options and the stop sets `stops`) made on worker threads, admitted by `admission`, each worker's taken into the command's session
-    /// where it is inside k-rust's promise ([`mutant_run_inside_promise`]), for the call to take
-    /// in place of making them (kink-campaign `BaselineSession::adopt_mutant_runs`).
-    ///
-    /// Each job is a campaign call of the mutant on a worker's runner whose session is a fork of
-    /// the command's (kink-campaign `BaselineSession::fork`: the stored baseline runs of the
-    /// job's programs, so that no baseline runs again, and no count). The first job, the lead,
-    /// is the call over all of `order` that runs only the first test of the call's own order
-    /// (the witness order under first-kill, `order` under `--full`), so its plan names that
-    /// order; `led` is the reading of the lead made ahead for this call ([`super::ahead::Leads`]),
-    /// whose runs were already taken, in place of it: it ran the first tests of that order, as
-    /// many as it drew or fewer. Once the lead has run, the rest of the order past the tests it
-    /// ran is queued, one program per job, less what `ahead` says was made ahead or is in flight
-    /// there, and under first-kill less what comes after a kill made ahead (each such program's
-    /// run is the run its job here would make, under the same key),
-    /// unless the mutant was refused before any test ran (every job would be refused alike) or,
-    /// under first-kill, a test the lead ran killed: then the call runs no other test. Under
-    /// first-kill a job whose program comes after a kill a job found, in the call's order, is not
-    /// made, so what runs past the call's first kill is at most what was in flight when that
-    /// kill was found; whatever ran there is never taken by the call, which stops at its first
-    /// kill.
-    ///
-    /// Nothing here writes a record, a row, a statistic or a progress line, and the command's
-    /// session gains only the mutant runs, never a baseline run or a count, so the call that
-    /// follows is the serial call: every run it takes is the run it would make.
     /// Takes a lead's session (a worker's fork that ran the first test of a call): its mutant
     /// runs inside k-rust's promise, and its mutant load where every run kept from it is
     /// (kink-campaign `BaselineSession::adopt_mutant_runs`). Returns how many runs were taken.
@@ -1354,6 +1331,56 @@ impl<'a> Search<'a, '_> {
         taken > 0
     }
 
+    /// The mutant runs of the call over `order` (its tests `tests`, under the search's call
+    /// options and the stop sets `stops`) made on worker threads, admitted by `admission`, each worker's taken into the command's session
+    /// where it is inside k-rust's promise ([`mutant_run_inside_promise`]), for the call to take
+    /// in place of making them (kink-campaign `BaselineSession::adopt_mutant_runs`).
+    ///
+    /// Each job is a campaign call of the mutant on a worker's runner whose session is a fork of
+    /// the command's (kink-campaign `BaselineSession::fork`: the stored baseline runs of the
+    /// job's programs, so that no baseline runs again, and no count). The first job, the lead,
+    /// is the call over all of `order` that runs only the first test of the call's own order
+    /// (the witness order under first-kill, `order` under `--full`), so its plan names that
+    /// order; `led` is the reading of the lead made ahead for this call ([`super::ahead::Leads`]),
+    /// whose runs were already taken, in place of it: it ran the first tests of that order, as
+    /// many as it drew or fewer. Once the lead has run, the rest of the order past the tests it
+    /// ran is queued, one program per job, less what `ahead` says was made ahead or is in flight
+    /// there, and under first-kill less what comes after a kill made ahead (each such program's
+    /// run is the run its job here would make, under the same key),
+    /// unless the mutant was refused before any test ran (every job would be refused alike) or,
+    /// under first-kill, a test the lead ran killed: then the call runs no other test. Under
+    /// first-kill a job whose program comes after a kill a job found, in the call's order, is not
+    /// made, so what runs past the call's first kill is at most what was in flight when that
+    /// kill was found; whatever ran there is never taken by the call, which stops at its first
+    /// kill.
+    ///
+    /// Nothing here writes a record, a row, a statistic or a progress line, and the command's
+    /// session gains only the mutant runs, never a baseline run or a count, so the call that
+    /// follows is the serial call: every run it takes is the run it would make.
+    ///
+    /// Cancelling past a kill. Under first-kill, once a job finds a kill at a place of the call's
+    /// order, every job of the call placed strictly after it and still in flight is stopped
+    /// (kink-native `CancelHandle`, kink-campaign `BaselineSession::with_cancel`): the pool's own,
+    /// and the rest jobs made ahead that were in flight at the turn ([`Late`]), whose handles the
+    /// turn took with them. The rest jobs made ahead stop one another the same way while they run
+    /// ([`super::ahead::Leads`]). A place at or before the kill is never stopped: it may kill
+    /// too, and be the call's first. Under `--full` no kill is read, so nothing is stopped. A job
+    /// stopped gives nothing: its call gives `None` ([`worker_call`]), its session is dropped
+    /// unread, and a session whose handle was cancelled is never adopted (kink-campaign
+    /// `BaselineSession::adopt_mutant_runs`), so no run it made, cancelled or complete, reaches
+    /// the command's session, and through it no record, row, store or count.
+    ///
+    /// Why that costs work, never a row. The call itself is the calling thread's
+    /// `call_ordered`, which takes a stored run only where one of its own key was adopted, and
+    /// makes every other run of its order live, at its turn, as the serial call does. A kill
+    /// read by a worker need not hold there: its run is adopted only inside k-rust's promise
+    /// ([`mutant_run_inside_promise`]), so a kill whose run was outside it (a stack stop, a
+    /// judgement left unjudged) is made again by the call, which may then find no kill at that
+    /// place. The call then goes on past it, and each program a job was stopped for has no run
+    /// adopted under its key, so the call makes it itself, live. Stopping a job only withdraws
+    /// a run the call would otherwise take, never adds one, and a run withdrawn is made again
+    /// where it is needed; which jobs were stopped, and when, changes no verdict, killer,
+    /// record, document or lock.
     #[allow(clippy::too_many_arguments)]
     fn run_ahead(
         &self,
@@ -1364,15 +1391,17 @@ impl<'a> Search<'a, '_> {
         stops: &BTreeMap<String, BTreeSet<String>>,
         led: Option<CallRead>,
         ahead: &Made,
+        late: &[Late<'_>],
     ) {
         let parts = self.worker_parts();
         let candidates = &self.candidates;
         let schedule = self.schedule;
         // One job: the call over `positions` (indices into `order`), on a fresh runner with
-        // `session`, running at most `limit` tests ([`worker_call`]).
+        // `session`, running at most `limit` tests, its runs stopped by `cancel` ([`worker_call`]).
         let call = |positions: &[usize],
                     session: kink_campaign::BaselineSession<'a>,
-                    limit: Option<usize>| {
+                    limit: Option<usize>,
+                    cancel: Option<&CancelHandle>| {
             let job_candidates = positions
                 .iter()
                 .map(|&p| &candidates[order[p]])
@@ -1386,6 +1415,7 @@ impl<'a> Search<'a, '_> {
                 stops,
                 session,
                 limit,
+                cancel,
             )
         };
         let ids = self.ids(order);
@@ -1407,7 +1437,7 @@ impl<'a> Search<'a, '_> {
                 let all = (0..order.len()).collect::<Vec<_>>();
                 let lead_session = self.runner.fork_session(&ids);
                 let lead = crate::jobs::run_admitted(admission, vec![lead_session], &|session| {
-                    call(&all, session, Some(1))
+                    call(&all, session, Some(1), None)
                 })
                 .pop()
                 .flatten();
@@ -1439,17 +1469,37 @@ impl<'a> Search<'a, '_> {
         let queued = rest
             .iter()
             .filter(|&&(place, _)| ahead.kill.is_none_or(|kill| place <= kill))
-            .map(|&(place, p)| (place, p, self.runner.fork_session(&[ids[p]])))
+            .map(|&(place, p)| {
+                let session = self.runner.fork_session(&[ids[p]]);
+                (place, p, CancelHandle::new(), session)
+            })
             .collect::<Vec<_>>();
-        let answers = crate::jobs::run_admitted(admission, queued, &|(place, p, session)| {
+        // Every job of the call in flight that a kill before it stops ("Cancelling past a
+        // kill"): the pool's, and the rest jobs ahead in flight at the turn.
+        let cancels = queued
+            .iter()
+            .map(|(place, _, cancel, _)| (*place, cancel.clone()))
+            .chain(late.iter().map(|late| (late.place, late.cancel.clone())))
+            .collect::<Vec<_>>();
+        let answers = crate::jobs::run_admitted(admission, queued, &|(place, p, cancel, session)| {
             if earliest.load(std::sync::atomic::Ordering::SeqCst) < place {
                 return None;
             }
-            let answer = call(&[p], session, None);
+            let answer = call(&[p], session, None, Some(&cancel));
+            // Stopped in flight past a kill: it gives nothing, and its slot is free.
+            if cancel.is_cancelled() {
+                admission.note_cancelled();
+                return None;
+            }
             if schedule == ScheduleMode::FirstKill
                 && let Some((Some(CallRead { killed: true, .. }), _)) = &answer
             {
-                earliest.fetch_min(place, std::sync::atomic::Ordering::SeqCst);
+                let kill = earliest
+                    .fetch_min(place, std::sync::atomic::Ordering::SeqCst)
+                    .min(place);
+                for (_, past) in cancels.iter().filter(|(at, _)| *at > kill) {
+                    past.cancel();
+                }
             }
             answer
         });
