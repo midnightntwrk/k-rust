@@ -3900,6 +3900,44 @@ misunderstanding = "a sentence of a collection concatenation's right unit form, 
     => ccUnit(Sy, At, F, U) andBool ccVar(V)'''
 
 [[mutation]]
+id = "hook-eq-coll-unit-left-unchecked"
+misunderstanding = "a sentence of a collection concatenation's left unit form, concat(unit(), K) = R, is taken as the unit sentence of kk:t34-collection-values [ruling.kore] (2)(b) whatever its right side R, so it is dropped as adding no value even where R is not K and the sentence is false of the hook, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model; its point (3): the list of one element is not the list of none). The edit is at the labelled rule t34-hook-eq-unit-left (kore.k, section 9, HOOKEQC), hook-eq-coll-unit-unchecked's mirror. native/controls/c1621-hookeqc2-t34-list-unit-left-false-kept kills it: concat(unit(), K) = unit() kept on concat's list, the interim ticket (waived to nomodel(kk:t340-hook-eq-values) in FLOW.toml), against the final b(1, elem(2)) (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-unit-left]: ccUnitL(At, Sy, F:KoreSymbolId, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), V:KorePattern, Q:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q'''
+  replace = '''rule [t34-hook-eq-unit-left]: ccUnitL(At, Sy, F:KoreSymbolId, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), V:KorePattern, _:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V)'''
+
+[[mutation]]
+id = "hook-eq-coll-assoc-places-unchecked"
+misunderstanding = "a sentence of a collection concatenation's associativity shape, concat(concat(X, Y), Z) = concat(X2, concat(Y2, Z2)) with variables at the six places, is taken as the associativity sentence of kk:t34-collection-values [ruling.kore] (2)(b) whichever variable stands at each place, so it is dropped as adding no value even where the right side's variables are not the left side's in their order and the sentence is false of the hook, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model) and t34 [ruling.kore] (2)(c) (two lists are one exactly where they have the same items in the same order). An equality applying concat on both sides is two entries of concat's list, one per direction (bareEquality), so the edit is at both labelled rules, t34-hook-eq-assoc-left and t34-hook-eq-assoc-right (kore.k, section 9, HOOKEQC), each dropping its place tests. native/controls/c1622-hookeqc2-t34-list-assoc-permuted-kept kills it: concat(concat(K1, K2), K3) = concat(K2, concat(K1, K3)) kept, the interim ticket (waived to nomodel(kk:t340-hook-eq-values) in FLOW.toml), against the final b(1, elem(2)) (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-assoc-left]: ccAssocL(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), Z:KorePattern,
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y2:KorePattern, `kore'Patterns`(Z2:KorePattern, .KorePatterns))), .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2'''
+  replace = '''rule [t34-hook-eq-assoc-left]: ccAssocL(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), Z:KorePattern,
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y2:KorePattern, `kore'Patterns`(Z2:KorePattern, .KorePatterns))), .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool ccVar(X2) andBool ccVar(Y2) andBool ccVar(Z2)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2'''
+  replace = '''rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool ccVar(X2) andBool ccVar(Y2) andBool ccVar(Z2)'''
+
+[[mutation]]
+id = "hook-eq-coll-map-unread-taken"
+misunderstanding = "MAP.concat's own associativity and unit sentences (as kompile writes them for _Map_ in every text's prelude) are not decided against the hook, as if kk:t34-collection-values [ruling.kore] (2)(b) wrote its order sentences for LIST.List and SET.Set only: every application of a Map concatenation answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though (2)(b) names MAP.Map among the sorts whose unit and concatenation hooks the sentences are written at, true of the hook also where one side has no value (the other then having none, kk:t36-map-concat), so they add no value (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)). The edit is at the labelled rule t34-hook-eq-concat-hooks (kore.k, section 9, HOOKEQC), which leaves MAP.concat out. native/controls/c1620-hookeqc2-t34-map-order-eqs kills it: the finals b(1, elem(3, 4)) and b(3, elem(1, 2)) against the ticket (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"'''
+  replace = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat"'''
+
+[[mutation]]
 id = "t38-one-substitution-taken"
 misunderstanding = "a rule whose left side holds a collection pattern gives one successor, at one of the valuations under which its pattern denotes the configuration's collection, as a matcher that stops at the first match does (against kk:t38-collection-patterns, settled: [ruling] \"a rule gives a successor for each such substitution\", reason (2): the rule is an axiom that holds at every valuation, and at each every element the left side denotes has a successor among those the right side denotes). The edit is at the labelled rule t38-successor-each-substitution (kore.k section 5, resOf), which keeps the first valuation of matchedAll and drops the others. native/controls/c1900-kdcoll-t38-elem-beside-frame kills it: a(K |-> V M) => b(K, M) at a((1 |-> 2) (3 |-> 4)) ends {b(1, 3 |-> 4), b(3, 1 |-> 2)}, taken only the first; native/controls/c1903-kdcoll-t39-cell-elem-frame (the same at a cell collection) and c278-n16-map-two-frames (four splits) too (krust krun of the mutant's own kcompile, diff.ts, KDCOLL) [premise: collections]"
   [[mutation.edit]]

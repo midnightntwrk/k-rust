@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c1620-hookeqc2-t34-map-order-eqs (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKEQC2); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries kk:t34-collection-values [ruling.kore] (2)(b)'s order sentences
+# at a Map sort: Map's associativity and two unit sentences, true of MAP.concat wherever either side has
+# a value.
+module = "C1620-HOOKEQC2-T34-MAP-ORDER-EQS"
+argument = '''
+The text: c1900-kdcoll-t38-elem-beside-frame's, with three sentences added in the form kompile 7.1.337
+writes for _Map_ in every text's prelude (cases/c30-list-positions, its kompiled text's lines 723-734):
+\equals(concat(concat(K1, K2), K3), concat(K1, concat(K2, K3))) [assoc], \equals(concat(unit(), K), K)
+[unit] and \equals(concat(K, unit()), K) [unit], K1, K2, K3 and K element variables of M. KItem declared
+with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element symbol elem declared at (KItem, KItem);
+unit, elem and concat by their MAP hooks at () : M, (KItem, KItem) : M and (M, M) : M, which pass
+kk:t405-hook-attribute [ruling.kore] (2)'s test; a at M and b at (KItem, M); their one-value,
+no-confusion, apart and no-junk axioms; the rewrite axiom a(concat(elem(K, V), M)) => b(K, M). The start
+is a(concat(elem(1, 2), elem(3, 4))). No name is read, and the sentences' attributes are not read either.
+The three sentences. By the hook attributes, M's elements are the finite maps from KItem's elements to
+KItem's, unit the empty one, elem the map of one pair, and concat the union of two maps with no key in
+common, with no value at two with a key in common (kk:t405-hook-attribute A and D;
+kk:t34-collection-values; kk:t36-map-concat [ruling]). The unit sentences hold at every map: the empty
+map shares no key with any. Both sides of the associativity sentence have a value exactly where K1, K2
+and K3 have pairwise no key in common, and there they are the one union; elsewhere neither side has a
+value, so the equality holds there too (kk:t34-collection-values [ruling.kore] (2)(b): "for SET.Set and
+MAP.Map they hold also where one side has no value, the other then having none"). So each is one of
+(2)(b)'s own sentences at M, which the hook attribute already adds, and states nothing beside the hook
+(kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)).
+The start, the match and the step are then c1900's (kk:t38-collection-patterns [ruling] and [ruling.kore]
+(2), kk:t36-map-concat [ruling.kore] (3), kk:t02-step-successors, kk:t06-final-configuration): the keys 1
+and 3 are apart, so the start is a(m), m the map of 1 |-> 2 and 3 |-> 4, with two successors,
+b(1, elem(3, 4)) and b(3, elem(1, 2)), both final.
+The end: the finals b(1, elem(3, 4)) and b(3, elem(1, 2)), each one-pair map written as its elem term
+(../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled entry
+bears.
+What this control kills. hook-eq-coll-order-ticket-kept (MUTATIONS.toml), kore.k before HOOKEQC, decides
+no such sentence (rule t34-hook-eq-order-sifted), and hook-eq-coll-map-unread-taken leaves MAP.concat out
+of the concatenation hooks whose order sentences are decided (ccConcatHook): under each the run answers
+concat's KK-WAVE0-S2-HOOK-EQ.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(\dv{SortKItem{}}("1"), Lblelem{}(\dv{SortKItem{}}("3"), \dv{SortKItem{}}("4")))''',
+  '''Lblb{}(\dv{SortKItem{}}("3"), Lblelem{}(\dv{SortKItem{}}("1"), \dv{SortKItem{}}("2")))''',
+]

@@ -550,6 +550,11 @@ hook-eq-bool-ticket-kept = ["hooks"]
 # (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-coll-order-ticket-kept = ["hooks"]
 hook-eq-coll-unit-unchecked = ["hooks"]
+# HOOKEQC2: the form test's other guards (the left unit's right side, the associativity's places) and
+# the concatenation hooks it reads (MAP.concat left out).
+hook-eq-coll-unit-left-unchecked = ["hooks"]
+hook-eq-coll-assoc-places-unchecked = ["hooks"]
+hook-eq-coll-map-unread-taken = ["hooks"]
 # KDCOLL: misreadings of kk:t38-collection-patterns (settled, no readings) at the Map matcher (kore.k
 # section 12) and the step (section 5): one successor only, a frame of one pair, no empty frame.
 t38-one-substitution-taken = ["collections"]
