@@ -2164,8 +2164,18 @@ id = "float-match-zero-sign-unread"
 misunderstanding = "Two Float literals are matched as one element by ==Float alone, so the two zeros of a format are one datum, against kk:t290-float-literal-neg-zero (4): the format has two data of value 0, which the text tells apart (a sign bit, signFloat, 1532-1536), and under the decided written-sign -0.0 and 0.0 name the two; literals of different data are apart (kk:t405-hook-attribute [ruling.kore] (3)). The edit is at fSame (kore.k, FLOATSLICE). native/controls/c511-floatslice-t290-written-sign kills it: d(-0.0, true) does not meet d(0.0, X) and the end is {d(-0.0p53x11, true)}; unread, it steps to e"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''andBool signFloat(A) ==Bool signFloat(B)'''
+  find = '''andBool (signFloat(A) ==Bool signFloat(B))'''
   replace = '''andBool true'''
+
+[[mutation]]
+id = "float-match-sign-eq-unbracketed"
+misunderstanding = "fSame's sign conjunct is read with BOOL's priorities as written unbracketed: ==Bool stands below andBool (domains.md:1120-1129), so the rule is (precision ==Int andBool exponent bits ==Int andBool ==Float andBool signFloat(A)) ==Bool signFloat(B), true wherever the first four conjuncts are false and B is positive. Two positive Float literals are then one element whatever their values and formats, against kk:t90-float-literal-forms (2) (1.0, 2.0 and 1.0f name 1 and 2 of binary64 and 1 of binary32, two numbers and two formats, which ==Float and precisionFloat, functions, tell apart, 1511, 1631-1638) and literals of different data being apart (kk:t405-hook-attribute [ruling.kore] (3)). The edit removes the brackets at fSame (kore.k, FLOATSLICE), the text main had before BOOLPREC. native/controls/c1960-boolprec-float-value-format-apart kills it: from d(1.0) only d(1.0) => g applies and the end is {g}; unbracketed, d(2.0) => e and d(1.0f) => f apply too and the end is {e, f, g}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
+                      andBool (signFloat(A) ==Bool signFloat(B))'''
+  replace = '''rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
+                      andBool signFloat(A) ==Bool signFloat(B)'''
 
 [[mutation]]
 id = "t143-neg-zero-neg-keeps-zero-taken"

@@ -11896,7 +11896,7 @@ module KORE-NATIVE
   rule dvMatchBy(false, dvLitFloat(fVal(A)), dvLitFloat(fVal(B))) => #if fSame(A, B) #then matched(.Map) #else apart #fi [priority(40)]
   syntax Bool ::= fSame(Float, Float) [function, total, symbol(fSame)]
   rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
-                      andBool signFloat(A) ==Bool signFloat(B)
+                      andBool (signFloat(A) ==Bool signFloat(B))   // bracketed: BOOL's ==Bool is below andBool
 
   // The Float case of litOf and dvRead (as STRSLICE's String case, tried first). A sort whose hook
   // is FLOAT.Float carries no other hook (hookIs), so it is neither String's sort, nor Bytes's, nor a
