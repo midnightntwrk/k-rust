@@ -13958,7 +13958,7 @@ module KORE-NATIVE
   //
   // kk:t742-kvar-sort (settled); kk:t476-substitution-capture-aware (unsettled; registry rows
   // substitution-variable-position, default variable-last, and substitution-uncovered-argument,
-  // default uncovered-rest); kk:t454-sort-parametric-hook-signature; HOOK-PLAN gap G13. k-rust-a8's
+  // default uncovered-no-value); kk:t454-sort-parametric-hook-signature; HOOK-PLAN gap G13. k-rust-a8's
   // ruling (2026-11-29): the value is computed by kore.k in K over the text's own terms, as RANGEMAP's
   // and BUFFER's are; no host evaluator is called.
   //
@@ -14008,10 +14008,11 @@ module KORE-NATIVE
   //     F{S}(Vs) itself, one element (rule t476-capture-unnamed), as section 11's unnamed values are.
   //     So no bound variable is renamed, and every value without a capture is the walk's term.
   //   - Uncovered (a KVar place or key holding no KVar, or an ill-sorted replacement at an occurrence):
-  //     t476 (7), registry default uncovered-rest: none or one element, as each interpretation gives;
-  //     the application stays a residual of unknown definedness (rule t476-uncovered-rest), as
-  //     [t13-rest] leaves an uncovered function. An uncovered argument decides before a capture or a
-  //     part not read: the description names no term of T's sort there, whatever else the walk meets.
+  //     t476 (7), registry default uncovered-no-value (KCore's rel58): T[A / B] and T[M] substitute a
+  //     KItem for a KVar and are not total, so where there is no KVar to substitute for, or the term
+  //     the description names is no term of T's sort, the partial operation has no value (rule
+  //     t476-uncovered-no-value). An uncovered argument decides before a capture or a part not
+  //     read: the description names no term of T's sort there, whatever else the walk meets.
   // Not read (ticketSubstUnread): a value the walk meets that is no constructor application,
   // injection or \dv (an unnamed or residual application, a collection term), a binder of fewer than
   // two arguments or whose first argument is no KVar \dv (t796 (7) rules neither), a KVar
@@ -14104,7 +14105,7 @@ module KORE-NATIVE
   rule substBy(_, false, H, _) => evStop(unsupported(eqTicket(H)))
   rule substBy(_, true, _, sOk(V:KorePattern)) => vals(ListItem(V))
   rule [t476-capture-unnamed]: substBy(P:KorePattern, true, _, sCapture) => vals(ListItem(P))
-  rule [t476-uncovered-rest]: substBy(P:KorePattern, true, _, sUncov) => evNeeds(pResid(P), ListItem(resUnknown))
+  rule [t476-uncovered-no-value]: substBy(_, true, _, sUncov) => vals(.List)
   rule substBy(_, true, _, sUnread(T)) => evStop(unsupported(T))
   rule substBy(_, true, _, sStop(E)) => E
   rule substBy(_, true, _, sOks(_)) => evStop(unsupported(ticketUnbuilt()))   // the walk of one value gives one
