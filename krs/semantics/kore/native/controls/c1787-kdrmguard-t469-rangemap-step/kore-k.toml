@@ -30,7 +30,8 @@
 #   alone, and answered KK-WAVE0-L3-UNSTATED at this step (lane FOLLOWD's diagnosis). The guarded fact
 #   (rule t469-rangemap-guarded-fact, with t469-element-proper-range-one-value and
 #   t355-concat-disjoint-one-value) gives each term its one value exactly where kore.k computes one range
-#   map from it, and the run reaches this end. A definition without that rule gives the ticket here.
+#   map from it, and the run reaches this end. A definition without that rule gives the ticket here
+#   (both answers derived from the rules; to be measured by krust krun and answer.ts).
 
 [inputs]
 DEF = { "$file" = "c1787-kdrmguard-t469-rangemap-step.kore" }
