@@ -389,7 +389,7 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 # point at, with t468's readings and this row) and IO.remove declared without its one-value fact
 # (kk:t771-io-world-hooks (13)); the application stays a residual (the gate's KK-WAVE0-S2-HOOK it
 # answered before). Alternatives: closure-none, t468-closure-none-taken-world (c995 and the world
-# controls c1120, c1122 to c1126 and c1430), {} in place of the residual final; any-member,
+# controls c1120, c1122 to c1126), {} in place of the residual final; any-member,
 # t468-any-member-taken-world (the same controls), KK-WAVE0-L3-UNSTATED in place of it (by meaning
 # any-member's end is the residual's pattern there; kore.k stops at the unnamed value's missing
 # one-value fact).
