@@ -975,10 +975,11 @@ mod tests {
             Ok(i32::MAX)
         );
 
-        let two_tokens = "literal-two-token-productions (kk:t430-literal-two-prec, decided rest)";
+        let two_tokens =
+            "literal-two-token-productions (kk:t430-literal-two-prec, decided per-production)";
         let keyword_and_token = "literal-keyword-and-token-production \
-                                 (kk:t431-literal-keyword-and-token, decided rest, which rests on \
-                                 kk:t430-literal-two-prec)";
+                                 (kk:t431-literal-keyword-and-token, decided \
+                                 per-production-token, which rests on kk:t430-literal-two-prec)";
         let one_undeclared = format!(
             "one production gives the literal \"ab\" precedence -1 and another none (krust reads a \
              literal without prec at the largest precedence, {})",
@@ -1128,9 +1129,14 @@ mod tests {
             (
                 1,
                 "2",
-                "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest)",
+                "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided \
+                 literal-first)",
             ),
-            (2, "2", "kk:t434-literal-equal-prec-regex (unsettled"),
+            (
+                2,
+                "2",
+                "literal-equal-prec-regex (kk:t434-literal-equal-prec-regex, decided literal-first)",
+            ),
         ] {
             let message = crate::inner::beside_regex_halt_message(
                 "abc",

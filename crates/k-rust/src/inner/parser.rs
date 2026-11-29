@@ -128,8 +128,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use k_rust_backend::registry_rows::{
-    LITERAL_KEYWORD_AND_TOKEN_PRODUCTION, LITERAL_OWN_PREC_BELOW_REGEX,
-    LITERAL_TWO_TOKEN_PRODUCTIONS,
+    LITERAL_EQUAL_PREC_REGEX, LITERAL_KEYWORD_AND_TOKEN_PRODUCTION, LITERAL_OWN_PREC_BELOW_REGEX,
+    LITERAL_OWN_PREC_IN_RULE_VIEW, LITERAL_TWO_TOKEN_PRODUCTIONS,
 };
 use k_rust_kore::measure::{self, Algorithm, Counter};
 
@@ -988,8 +988,10 @@ pub(crate) struct LiteralMention {
 /// token productions at two precedences (`literal-two-token-productions`,
 /// `kk:t430-literal-two-prec`), and a keyword beside a literal token production
 /// (`literal-keyword-and-token-production`, `kk:t431-literal-keyword-and-token`, which rests on
-/// the first). Both rows are decided `rest`, and the frontend's choice there is to refuse: it
-/// halts at the token, the same answer for every program that reaches the halt.
+/// the first). The rows are decided `per-production` and `per-production-token`, which order
+/// the two by the precedences written, a keyword's being the default zero; krust does not take
+/// that reading at this token yet, and stops, answering fewer programs than the default,
+/// contradicting none.
 pub(crate) fn two_precedences_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
@@ -1014,31 +1016,33 @@ pub(crate) fn two_precedences_halt_message(
     };
     let entry = match (first.token, second.token) {
         (true, true) => {
-            format!("{LITERAL_TWO_TOKEN_PRODUCTIONS} (kk:t430-literal-two-prec, decided rest)")
+            format!(
+                "{LITERAL_TWO_TOKEN_PRODUCTIONS} (kk:t430-literal-two-prec, decided \
+                 per-production)"
+            )
         }
         (true, false) | (false, true) => format!(
             "{LITERAL_KEYWORD_AND_TOKEN_PRODUCTION} (kk:t431-literal-keyword-and-token, decided \
-             rest, which rests on kk:t430-literal-two-prec)"
+             per-production-token, which rests on kk:t430-literal-two-prec)"
         ),
         // A `prec` on an ordinary production is ignored (`kk:t436-nontoken-prec`), so two
         // keywords give a literal one precedence and never meet here.
         (false, false) => format!(
             "{LITERAL_TWO_TOKEN_PRODUCTIONS} and {LITERAL_KEYWORD_AND_TOKEN_PRODUCTION} \
-             (kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token, both decided rest)"
+             (kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token, both decided)"
         ),
     };
     let at = location.map_or_else(String::new, |(line, column)| format!(" ({line}:{column})"));
     format!(
         "stopped at the token {token:?}{at}, whose lexing may depend on {entry}: {given}; \
-         {REFUSE_AS_KOMPILE}"
+         {NOT_TAKEN_HERE}"
     )
 }
 
-/// The close of a halt at a registry row decided `rest` whose answer the frontend gives as a
-/// refusal ([`two_precedences_halt_message`], and [`beside_regex_halt_message`] in a program
-/// view where the regex's precedence is the higher): the frontend's choice at that row.
-const REFUSE_AS_KOMPILE: &str =
-    "the frontend's choice there is to refuse, as kompile refuses the row's text";
+/// The close of a halt at a decided registry row whose default krust does not take at the
+/// token ([`two_precedences_halt_message`], [`beside_regex_halt_message`]): krust stops there,
+/// answering fewer texts than the default, contradicting none.
+const NOT_TAKEN_HERE: &str = "krust does not take the decided reading at this token and stops";
 
 /// The parser whose view a [`LexingHalt`] is judged in, which names the basis of the open
 /// point's reach.
@@ -1075,10 +1079,10 @@ pub struct LexingHalt {
 #[derive(Debug, Default)]
 struct LexingWalk {
     halt: Option<LexingHalt>,
-    /// Whether a token is a literal token production's literal that a regex at its own
-    /// precedence matches at its whole length, taken by literal-first
-    /// ([`scanner::TokenLexing::LiteralFirstTie`]).
-    literal_first_tie: bool,
+    /// The registry rows whose literal-first took a token of the stream, a literal token
+    /// production's literal that a regex at its own precedence or above matches at its whole
+    /// length ([`scanner::TokenLexing::LiteralFirst`]), in the order first met.
+    literal_first: Vec<&'static str>,
     /// The literals of the stream whose stop the parse's outcome decides
     /// ([`scanner::TokenLexing::DecidedByParse`]), one entry per literal, in the order of their
     /// first tokens.
@@ -1140,21 +1144,21 @@ impl LexingWalk {
     }
 
     /// The readings the parse's answer rests on, whether it succeeds or fails: the token
-    /// stream it reads is literal-first's, and under the row's other reading, prec-order, the
+    /// stream it reads is literal-first's, and under each row's other reading, prec-order, the
     /// lexer may give the regex's token instead, so a success and a failure alike may differ.
     fn readings(&self) -> Vec<ParameterReading> {
-        if self.literal_first_tie {
-            vec![ParameterReading {
-                parameter: k_rust_backend::registry_rows::LITERAL_EQUAL_PREC_REGEX,
+        self.literal_first
+            .iter()
+            .map(|parameter| ParameterReading {
+                parameter,
                 reading: LITERAL_FIRST,
-            }]
-        } else {
-            Vec::new()
-        }
+            })
+            .collect()
     }
 }
 
-/// The reading of the registry row `literal-equal-prec-regex` krust takes, its decided default.
+/// The reading krust takes of the registry rows `literal-equal-prec-regex` and
+/// `literal-own-prec-below-regex`, their decided default.
 pub const LITERAL_FIRST: &str = "literal-first";
 
 /// Why lexing stopped at a token ([`LexingHalt`]).
@@ -1212,34 +1216,31 @@ pub(crate) fn beside_regex_halt_message(
             ", with kk:t438-id-syntax-program-view as the view's basis"
         }
         LexingView::RuleOrConfiguration => {
-            ", with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view"
+            ", with kk:t437-lexemes-in-rule-view as the view's basis"
         }
     };
-    let (relation, entry, close) = if effective <= literal_precedence {
+    let (relation, row, entry) = if effective <= literal_precedence {
         (
             "the same precedence",
-            format!(
-                "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
-                 kk:t433-literal-own-prec-before-regex{basis})"
-            ),
-            "krust takes no reading of it",
-        )
-    } else if view == LexingView::RuleOrConfiguration {
-        (
-            "a higher precedence",
-            format!("kk:t433-literal-own-prec-before-regex (unsettled{basis})"),
-            "krust takes no reading of it",
+            LITERAL_EQUAL_PREC_REGEX,
+            "kk:t434-literal-equal-prec-regex",
         )
     } else {
         (
             "a higher precedence",
-            format!(
-                "{LITERAL_OWN_PREC_BELOW_REGEX} (kk:t433-literal-own-prec-before-regex, decided \
-                 rest{basis})"
-            ),
-            REFUSE_AS_KOMPILE,
+            LITERAL_OWN_PREC_BELOW_REGEX,
+            "kk:t433-literal-own-prec-before-regex",
         )
     };
+    let entry = if view == LexingView::RuleOrConfiguration {
+        format!(
+            "{LITERAL_OWN_PREC_IN_RULE_VIEW} (kk:t435-literal-rule-view, decided literal-first, \
+             at {entry}'s pairing{basis})"
+        )
+    } else {
+        format!("{row} ({entry}, decided literal-first{basis})")
+    };
+    let close = NOT_TAKEN_HERE;
     let at = location.map_or_else(String::new, |(line, column)| format!(" ({line}:{column})"));
     format!(
         "stopped at the token {token:?}{at}, whose lexing may depend on {entry}: a literal token \
@@ -2646,7 +2647,8 @@ impl Grammar {
     /// follow-up ticket `krust-literal-open-precise`).
     ///
     /// A token the walk lexes by a decided reading's default, a literal token production's
-    /// literal level with a regex in a program view ([`TokenLexing::LiteralFirstTie`]), is no
+    /// literal beside a regex at its precedence or above in a program view
+    /// ([`TokenLexing::LiteralFirst`]), is no
     /// halt; the walk notes it, and the parse records the reading ([`LexingWalk::readings`]).
     /// A token of a literal that two token productions give two precedences, where the walk
     /// cannot tell the readings apart but the parse's outcome can
@@ -2723,7 +2725,13 @@ impl Grammar {
                         });
                     }
                 }
-                Some(TokenLexing::LiteralFirstTie) => walk.literal_first_tie = true,
+                Some(TokenLexing::LiteralFirst(rows)) => {
+                    for row in rows {
+                        if !walk.literal_first.contains(&row) {
+                            walk.literal_first.push(row);
+                        }
+                    }
+                }
                 None => {}
             }
             position = end;

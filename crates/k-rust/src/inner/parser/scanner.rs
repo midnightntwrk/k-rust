@@ -26,6 +26,7 @@ use std::sync::{Mutex, PoisonError};
 
 use regex_automata::{Anchored, Input, MatchKind, meta::Regex as LongestRegex};
 
+use k_rust_backend::registry_rows::{LITERAL_EQUAL_PREC_REGEX, LITERAL_OWN_PREC_BELOW_REGEX};
 use k_rust_kore::measure::{self, Counter};
 
 use crate::definition::{ProductionItem, Regex as KRegex, parse_regex};
@@ -219,11 +220,12 @@ pub(super) enum TokenLexing {
     /// stops there is the parse's outcome ([`Lexeme::only_top_sort`]), and `halt` is the stop
     /// it takes when it does.
     DecidedByParse { halt: HaltReason, top_sort: Sort },
-    /// A literal token production that writes `prec(p)` spells the token, a regex at `p`
-    /// matches it at its whole length and none at a higher precedence does, and the literal is
-    /// the scanner's winner: the token is the literal by literal-first, the reading
-    /// `literal-equal-prec-regex` decides, which the parse records.
-    LiteralFirstTie,
+    /// A literal token production that writes `prec(p)` spells the token, in a program view, and
+    /// a regex at `p` or above matches it at its whole length: the token is the literal by
+    /// literal-first, the reading of the registry rows given, `literal-own-prec-below-regex`
+    /// where a regex above `p` matches and `literal-equal-prec-regex` where one at `p` does,
+    /// which the parse records.
+    LiteralFirst(Vec<&'static str>),
 }
 
 impl Lexeme {
@@ -254,9 +256,20 @@ impl Lexeme {
         sorts.next().is_none().then_some(sort)
     }
 
-    /// The order in which lexemes matching from one position win: the longer match, then the
-    /// higher precedence, then a lexeme of K's own rule syntax over one the definition declares,
-    /// then the lexeme whose key is smaller.
+    /// The order in which lexemes matching from one position win: the longer match, then a
+    /// literal over a regex, then the higher precedence, then a lexeme of K's own rule syntax over
+    /// one the definition declares, then the lexeme whose key is smaller.
+    ///
+    /// A literal is taken ahead of a regex that matches it at equal length, whatever their
+    /// precedences: `kk:t432-literal-before-regex` (settled) for a literal whose productions
+    /// write no `prec`, and, for a literal token production that writes `prec`, the registry
+    /// rows `literal-own-prec-below-regex` (a regex at a higher precedence,
+    /// `kk:t433-literal-own-prec-before-regex`), `literal-equal-prec-regex` (one at the same,
+    /// `kk:t434-literal-equal-prec-regex`) and `literal-own-prec-in-rule-view` (either, where
+    /// K's lexemes are in view, `kk:t435-literal-rule-view`), all decided literal-first. The
+    /// prec order does not place a literal against a regex (`kk:t432-literal-before-regex` (5)),
+    /// and against a regex at a lower precedence every reading gives the literal; so precedence
+    /// orders a literal only against a literal of the same text.
     ///
     /// The K user manual (`prec` attribute) orders tokens by length and then precedence only, and
     /// says the lexer "chooses an arbitrary sort" among the rest. A rule is K text over the
@@ -267,7 +280,9 @@ impl Lexeme {
     /// where the arbitrary order would have read every K string of a rule as the definition's.
     /// Lexemes otherwise tied are ordered by key, which is arbitrary but fixed.
     fn wins_over(&self, end: usize, other: &Self, other_end: usize) -> Ordering {
+        let literal = |lexeme: &Self| matches!(lexeme.item, Item::Terminal(_));
         end.cmp(&other_end)
+            .then_with(|| literal(self).cmp(&literal(other)))
             .then_with(|| self.precedence.cmp(&other.precedence))
             .then_with(|| self.kernel.cmp(&other.kernel))
             .then_with(|| other.key.cmp(&self.key))
@@ -445,34 +460,25 @@ impl Scanner {
     /// for it is that reading ([`token_precedence`]). A literal token production that writes
     /// `prec(p)` is another case: K's text does not settle whether such a literal is still taken
     /// ahead of a regex of equal length or is ordered by `p` as a token production
-    /// (`kk:t433-literal-own-prec-before-regex`, a regex at a higher precedence, and
-    /// `kk:t434-literal-equal-prec-regex`, at the same one, both unsettled; KCore's registry
-    /// decides the first's row, `literal-own-prec-below-regex`, `rest`, and in a program view
-    /// the frontend's choice there is this stop, whose headline names the row). The text is valid
-    /// under each reading, which differ only in how such a string lexes, so the point bears only
-    /// on a parse that meets the string: lexing stops at a token that such a literal spells, at
-    /// the longest length any token reaches there, where a regex lexeme at a precedence of `p`
-    /// or more matches the same text at the same length. Under both readings a regex at a lower
-    /// precedence gives the literal, and a regex whose match from there is longer wins by
-    /// length, so neither stops. A `prec` written on an ordinary production is ignored
-    /// (`kk:t436-nontoken-prec`, settled), so its keywords write none and never stop.
+    /// (`kk:t433-literal-own-prec-before-regex`, a regex at a higher precedence,
+    /// `kk:t434-literal-equal-prec-regex`, at the same one, and `kk:t435-literal-rule-view`,
+    /// either where K's lexemes are in view, all unsettled). KCore's registry decides their rows,
+    /// `literal-own-prec-below-regex`, `literal-equal-prec-regex` and
+    /// `literal-own-prec-in-rule-view`, literal-first, and the scanner takes it
+    /// ([`Lexeme::wins_over`]): the literal is the winner, and no such token stops lexing. In a
+    /// program view the parse records the reading of each row whose case the token stands in
+    /// ([`TokenLexing::LiteralFirst`]), a regex lexeme at a precedence above `p`, or at `p`,
+    /// matching the same text at the same length; a rule or configuration parse carries no
+    /// record to its caller. Under both readings a regex at a lower precedence gives the
+    /// literal, and a regex whose match from there is longer wins by length, so neither is
+    /// recorded. A `prec` written on an ordinary production is ignored (`kk:t436-nontoken-prec`,
+    /// settled), so its keywords write none.
     ///
     /// A regex lexeme competes only where some production of it is in `view`: one whose
     /// productions are all of `unruled` sorts (K's `#LowerId` and `#UpperId` in a program grammar
     /// whose view the ruling leaves open, [`super::Grammar`]'s `unruled_halt_sorts`) is passed
-    /// over, so no halt rests on a lexeme the view may not hold, and the token lexes as before.
-    ///
-    /// The regex reported is the competing one at the highest precedence, then of the smallest
-    /// canonical form, so a regex at a higher precedence is reported before one at the same.
-    ///
-    /// Where every competing regex is at `p` itself (`kk:t434-literal-equal-prec-regex`), the
-    /// registry row `literal-equal-prec-regex` decides the default literal-first: the literal is
-    /// taken ahead. In a program view, where the literal is `winner`, the scanner's winner there
-    /// (the key order puts a literal ahead of a regex at equal length and precedence, and only a
-    /// lexeme of K's own rule syntax goes before it), the token is the literal and the parse
-    /// records the reading ([`TokenLexing::LiteralFirstTie`]). In the rule and configuration
-    /// view, whose parses carry no record of a reading to their caller, and where a regex of K's
-    /// own syntax would win the tie, lexing stops there as before.
+    /// over, so no record rests on a lexeme the view may not hold; the literal wins over it
+    /// whether or not the view holds it.
     ///
     /// A literal two productions give two precedences stops lexing at a token it spells
     /// (`kk:t430-literal-two-prec`, two token productions, and
@@ -520,8 +526,8 @@ impl Scanner {
                 _ => TokenLexing::Halt(halt),
             });
         }
-        let literal_site = literal.token_precedence_site.as_ref()?;
-        let regex = self
+        literal.token_precedence_site.as_ref()?;
+        let competing = self
             .unindexed
             .iter()
             .map(|index| &self.lexemes[*index])
@@ -531,25 +537,30 @@ impl Scanner {
                     && lexeme.sorts.iter().any(|sort| !unruled.contains(sort))
                     && match_lexeme(&lexeme.item, input, position) == Some(end)
             })
-            .max_by(|left, right| {
-                left.precedence
-                    .cmp(&right.precedence)
-                    .then_with(|| right.key.cmp(&left.key))
-            })?;
-        if regex.precedence == literal.precedence
-            && view != LexingView::RuleOrConfiguration
-            && winner == literal_index
-        {
-            return Some(TokenLexing::LiteralFirstTie);
+            .map(|lexeme| lexeme.precedence)
+            .collect::<BTreeSet<_>>();
+        if competing.is_empty() {
+            return None;
         }
-        Some(TokenLexing::Halt(HaltReason::BesideRegex {
-            view,
-            literal_declaration: literal_site.declaration(Some(literal.precedence)),
-            regex: regex.item.description(),
-            regex_declaration: regex
-                .declaration
-                .declaration(regex.declared.then_some(regex.precedence)),
-        }))
+        // The scanner takes a literal ahead of a regex of equal length ([`Lexeme::wins_over`]),
+        // so the literal is the winner.
+        debug_assert_eq!(
+            winner, literal_index,
+            "a literal wins over a regex of its length"
+        );
+        if view == LexingView::RuleOrConfiguration {
+            // literal-own-prec-in-rule-view's literal-first; a rule or configuration parse
+            // carries no record of a reading to its caller.
+            return None;
+        }
+        let mut rows = Vec::new();
+        if competing.last() > Some(&literal.precedence) {
+            rows.push(LITERAL_OWN_PREC_BELOW_REGEX);
+        }
+        if competing.contains(&literal.precedence) {
+            rows.push(LITERAL_EQUAL_PREC_REGEX);
+        }
+        Some(TokenLexing::LiteralFirst(rows))
     }
 
     /// The literal lexeme that spells `input[position..end]`, with its id, when lexing may halt
