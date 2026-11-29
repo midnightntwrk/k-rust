@@ -1,0 +1,54 @@
+# 1 sample(1) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: PID Aborted                 (core dumped) "$@"
+[Error] krun: t467.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t467.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 2 sample(2) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: PID Aborted                 (core dumped) "$@"
+[Error] krun: t467.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t467.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 3 sample(3) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: PID Aborted                 (core dumped) "$@"
+[Error] krun: t467.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t467.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 4 sample(4) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [inserted]: Insert empty range in range map
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: PID Aborted                 (core dumped) "$@"
+[Error] krun: t467.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t467.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 5 sample(5) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [inserted]: Insert empty range in range map
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: PID Aborted                 (core dumped) "$@"
+[Error] krun: t467.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t467.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 8 sample(8) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_RANGEMAP_lookup]: Key not found for range map lookup
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: PID Aborted                 (core dumped) "$@"
+[Error] krun: t467.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t467.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off

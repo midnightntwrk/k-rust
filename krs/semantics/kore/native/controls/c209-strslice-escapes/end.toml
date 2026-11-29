@@ -28,6 +28,12 @@ What this control tells. A decoder that leaves an escape undecoded, or reads its
 gives another string and another length; a writer that spells one of the five code points another
 way gives a final that is not the canonical pattern; at U+1F600, a decoder or length by UTF-16
 units gives 6.
+The departing reference, weighed (owner, 2026-11-30). The measured LLVM leg gives the length 10, the
+bytes of L's UTF-8 encoding (1 + 1 + 1 + 3 + 4): its KORE scanner appends the UTF-8 bytes of each u
+and U escape (KOREScanner.l:85-86, 132-167) and its STRING.length counts the bytes stored
+(strings.cpp:68-70, bytes.cpp:317-321). It does not carry (kk:t713-string-code-point-above-255 (8)
+and its notes): K's text gives a String no stored form, and a byte count is a fact of the stored form,
+not of the sequence of code points. The L2 leg could not apply. {c(L, 5)} stands.
 '''
 
 [[end]]

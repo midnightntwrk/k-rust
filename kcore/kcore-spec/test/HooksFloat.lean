@@ -19,8 +19,12 @@
   names no operation and is taken to state no value; a value it alone would give is unstated. An
   `smt-hook` attribute (`smt-hook((fp.add roundNearestTiesToEven #1 #2))` and its like on `*Float`,
   `/Float`, `%Float`, `+Float`, `-Float`, DOM 1565-1570) is how a solver query encodes the
-  production and states no value either (kk:t140-float-ieee-references, settled), so the text gives
-  no operation a rounding direction.
+  production and states no value either (kk:t140-float-ieee-references, settled), so neither gives
+  an operation a rounding direction. The rounding of `+Float`, `-Float`, `*Float`, `/Float`,
+  `roundFloat` and `Int2Float` is read from the literal sentence, "the nearest possible value"
+  (1481-1483), and from what those operations are for: nearest, ties to even, with signed overflow
+  and underflow (the decided rows of kk:t804-float-inexact-arithmetic and
+  kk:t142-float-inexact-rounding).
   FLOAT's prose writes no `#False` and no `#Bottom`: no row has a point where it states that there
   is no value. "Unstated" is DOM 14-16.
 
@@ -99,7 +103,8 @@
   unprovable:
   1. Thin formats have the same operations over the data of their format. At p1x1, admission
      constrains the maximum to one of its two zero encodings.
-  2. The t140 and t142 rows require nearest-even finite arithmetic and conversions. The t90
+  2. The decided rows of kk:t804-float-inexact-arithmetic and kk:t142-float-inexact-rounding
+     require nearest-even finite arithmetic and conversions. The t90
      reader rounds the finite band above MAX to MAX, overflow to signed infinity, and tiny values to signed zero.
   3. Special data. The measured readings of kk:t143-float-special-operands supply the zero-result
      signs of addition and subtraction, division at a zero divisor, floor at an infinity, and abs

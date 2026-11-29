@@ -25,7 +25,7 @@ The items. \dv{I}("2") and \dv{I}("1") are literals of two integers, apart (kk:t
 [ruling.kore] (3) and D; reason (11)). x(2) and x(1) are one element each by functional{}()
 (kk:t397-functional-attribute-alone's decided default functional-axiom, as at c230). x carries
 constructor{}(), the one symbol of XCell to do so: kk:t396-ctor-attribute-alone's registry default
-constructors-for-sort states x one way, and so does every reading of t396 here, no sentence of the
+constructors-unless-equated states x one way, and so does every reading of t396 here, no sentence of the
 text equating terms of x (t396 reason (4), as at c124). So x(2) and x(1) share no element: their meet
 is in x of \and(2, 1), and that conjunction is empty. They are two instances, apart.
 The value. xitem(x(2)) and xitem(x(1)) are the collections of one instance each; with no instance in

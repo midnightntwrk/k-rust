@@ -170,13 +170,13 @@ def gHeads : List (String × List Kore.KSort) :=
    ("LblisEndianness", []), ("LblisSignedness", []), ("LblisGeneratedTopCell", []),
    ("LblisGeneratedTopCellFragment", []), ("LblisKCell", []), ("LblisKCellOpt", []),
    ("LblisGeneratedCounterCell", []), ("LblisGeneratedCounterCellOpt", []),
-   ("LblnotBool'Unds'", []), ("Lbl'Unds'andBool'Unds'", []), ("Lbl'Unds'andThenBool'Unds'", []),
-   ("Lbl'Unds'orBool'Unds'", []), ("Lbl'Unds'orElseBool'Unds'", []),
-   ("Lbl'Unds'xorBool'Unds'", []), ("Lbl'Unds'impliesBool'Unds'", []),
-   ("Lbl'UndsEqlsEqls'Bool'Unds'", []), ("Lbl'UndsEqlsSlshEqls'Bool'Unds'", []),
-   ("Lbl'UndsPlus'Int'Unds'", []), ("Lbl'Unds'-Int'Unds'", []), ("Lbl'UndsStar'Int'Unds'", []),
-   ("Lbl'UndsSlsh'Int'Unds'", []), ("Lbl'UndsPerc'Int'Unds'", []), ("Lbl'Unds'divInt'Unds'", []),
-   ("Lbl'Unds'modInt'Unds'", []),
+   ("Lblite", [.ctor ⟨⟨"SortK"⟩⟩ []]), ("LblnotBool'Unds'", []), ("Lbl'Unds'andBool'Unds'", []),
+   ("Lbl'Unds'andThenBool'Unds'", []), ("Lbl'Unds'orBool'Unds'", []),
+   ("Lbl'Unds'orElseBool'Unds'", []), ("Lbl'Unds'xorBool'Unds'", []),
+   ("Lbl'Unds'impliesBool'Unds'", []), ("Lbl'UndsEqlsEqls'Bool'Unds'", []),
+   ("Lbl'UndsEqlsSlshEqls'Bool'Unds'", []), ("Lbl'UndsPlus'Int'Unds'", []),
+   ("Lbl'Unds'-Int'Unds'", []), ("Lbl'UndsStar'Int'Unds'", []), ("Lbl'UndsSlsh'Int'Unds'", []),
+   ("Lbl'UndsPerc'Int'Unds'", []), ("Lbl'Unds'divInt'Unds'", []), ("Lbl'Unds'modInt'Unds'", []),
    ("LblminInt'LParUndsCommUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int'Unds'Int", []),
    ("LblmaxInt'LParUndsCommUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int'Unds'Int", []),
    ("Lbl'Unds-LT-'Int'Unds'", []), ("Lbl'Unds-LT-Eqls'Int'Unds'", []),
@@ -191,15 +191,12 @@ def gHeads : List (String × List Kore.KSort) :=
    ("LblsignExtendBitRangeInt'LParUndsCommUndsCommUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int'Unds'Int'Unds'Int", []),
    ("Lbl'UndsXor-'Int'Unds'", []), ("Lbl'UndsEqlsEqls'K'Unds'", []),
    ("Lbl'UndsEqlsSlshEqls'K'Unds'", []), ("Lbl'Stop'Map", []), ("Lbl'UndsPipe'-'-GT-Unds'", []),
-   ("Lbl'Unds'Map'Unds'", []), ("LblMap'Coln'update", []),
-   ("Lbl'UndsLSqBUnds-LT-'-undef'RSqB'", []), ("LblMap'Coln'lookup", []),
-   ("LblMap'Coln'lookupOrDefault", []),
+   ("Lbl'Unds'Map'Unds'", []), ("LblMap'Coln'update", []), ("Lbl'UndsLSqBUnds-LT-'-undef'RSqB'", []),
+   ("LblMap'Coln'lookup", []), ("LblMap'Coln'lookupOrDefault", []),
    ("Lbl'Unds'in'Unds'keys'LParUndsRParUnds'MAP'Unds'Bool'Unds'KItem'Unds'Map", []),
-   ("LblsizeMap", []),
-   ("LblremoveAll'LParUndsCommUndsRParUnds'MAP'Unds'Map'Unds'Map'Unds'Set", []),
-   ("Lblkeys'LParUndsRParUnds'MAP'Unds'Set'Unds'Map", []), ("Lbl'Stop'Set", []),
-   ("LblSetItem", []), ("Lbl'Unds'Set'Unds'", []),
-   ("Lbl'UndsPipe'Set'UndsUnds'SET'Unds'Set'Unds'Set'Unds'Set", []),
+   ("LblsizeMap", []), ("LblremoveAll'LParUndsCommUndsRParUnds'MAP'Unds'Map'Unds'Map'Unds'Set", []),
+   ("Lblkeys'LParUndsRParUnds'MAP'Unds'Set'Unds'Map", []), ("Lbl'Stop'Set", []), ("LblSetItem", []),
+   ("Lbl'Unds'Set'Unds'", []), ("Lbl'UndsPipe'Set'UndsUnds'SET'Unds'Set'Unds'Set'Unds'Set", []),
    ("LblintersectSet'LParUndsCommUndsRParUnds'SET'Unds'Set'Unds'Set'Unds'Set", []),
    ("LblSet'Coln'difference", []), ("LblSet'Coln'in", []),
    ("Lbl'Unds-LT-Eqls'Set'UndsUnds'SET'Unds'Bool'Unds'Set'Unds'Set", []),
@@ -259,6 +256,7 @@ def gHeads : List (String × List Kore.KSort) :=
    ("LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int", []),
    ("LblInt2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int", []),
    ("LblBool2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Bool", []),
+   ("LblBase2String'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int'Unds'Int", []),
    ("LblBytes2Int'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes'Unds'Endianness'Unds'Signedness", []),
    ("Lbl'UndsLSqBUnds-LT-'-'UndsRSqBUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'Int'Unds'Int", []),
    ("Lbl'UndsLSqBUndsRSqBUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes'Unds'Int", []),
@@ -272,10 +270,10 @@ def gHeads : List (String × List Kore.KSort) :=
    ("Lbl'UndsPlus'Bytes'UndsUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'Bytes", []),
    ("Lbl'Stop'Bytes'Unds'BYTES-HOOKED'Unds'Bytes", []),
    ("LblInt2Bytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Int'Unds'Int'Unds'Endianness", []),
-   ("Lblite", []), ("Lbl'Stop'RangeMap", []), ("Lbl'Unds'r'Pipe'-'-GT-Unds'", []),
-   ("Lbl'Unds'RangeMap'Unds'", []), ("LblRangeMap'Coln'lookup", []),
-   ("LblRangeMap'Coln'lookupOrDefault", []), ("LblRangeMap'Coln'find'Unds'range", []),
-   ("LblRangeMap'Coln'update", []), ("Lbl'Unds'r'LSqBUnds-LT-'-undef'RSqB'", []),
+   ("Lbl'Stop'RangeMap", []), ("Lbl'Unds'r'Pipe'-'-GT-Unds'", []), ("Lbl'Unds'RangeMap'Unds'", []),
+   ("LblRangeMap'Coln'lookup", []), ("LblRangeMap'Coln'lookupOrDefault", []),
+   ("LblRangeMap'Coln'find'Unds'range", []), ("LblRangeMap'Coln'update", []),
+   ("Lbl'Unds'r'LSqBUnds-LT-'-undef'RSqB'", []),
    ("Lbl'Unds'-RangeMap'UndsUnds'RANGEMAP'Unds'RangeMap'Unds'RangeMap'Unds'RangeMap", []),
    ("LblupdateRangeMap'LParUndsCommUndsRParUnds'RANGEMAP'Unds'RangeMap'Unds'RangeMap'Unds'RangeMap", []),
    ("LblremoveAll'LParUndsCommUndsRParUnds'RANGEMAP'Unds'RangeMap'Unds'RangeMap'Unds'Set", []),
@@ -302,8 +300,15 @@ def gHeads : List (String × List Kore.KSort) :=
    ("inj", [.ctor ⟨⟨"SortGeneratedCounterCell"⟩⟩ [], .ctor ⟨⟨"SortKItem"⟩⟩ []]),
    ("inj", [.ctor ⟨⟨"SortGeneratedCounterCellOpt"⟩⟩ [], .ctor ⟨⟨"SortKItem"⟩⟩ []])]
 
+/-- Γ's heads against the literal, 40 at a time, each range its own decision (one decision over all of them exceeds 12 GiB). -/
+theorem gHeads_eq_0 : ((gammaHeads c).drop 0).take 40 = (gHeads.drop 0).take 40 := by decide +kernel
+theorem gHeads_eq_40 : ((gammaHeads c).drop 40).take 40 = (gHeads.drop 40).take 40 := by decide +kernel
+theorem gHeads_eq_80 : ((gammaHeads c).drop 80).take 40 = (gHeads.drop 80).take 40 := by decide +kernel
+theorem gHeads_eq_120 : ((gammaHeads c).drop 120).take 40 = (gHeads.drop 120).take 40 := by decide +kernel
+theorem gHeads_eq_160 : (gammaHeads c).drop 160 = gHeads.drop 160 := by decide +kernel
+
 /-- The literal is Γ's heads. -/
-theorem gHeads_eq : gammaHeads c = gHeads := by decide +kernel
+theorem gHeads_eq : gammaHeads c = gHeads := tieEq_range gHeads_eq_0 (tieEq_range gHeads_eq_40 (tieEq_range gHeads_eq_80 (tieEq_range gHeads_eq_120 (gHeads_eq_160))))
 
 /-- `absentP` with Γ's heads read from the literal `gHeads`. -/
 noncomputable def absentPL (ad : AxiomDecl) : Bool :=

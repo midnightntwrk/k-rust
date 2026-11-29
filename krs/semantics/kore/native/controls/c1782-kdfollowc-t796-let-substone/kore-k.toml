@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1782-kdfollowc-t796-let-substone.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1309-kdsubst-t796-middle-capture's KVar sort and injections (KVar < Exp, KVar and Exp
+#   below KItem) and its let(KVar, Exp, Exp) : Exp declared with binder{}(),
+#   kk:t796-binder-middle-nonterminals' binder production of three nonterminals, syntax Exp ::= "let"
+#   KVar "=" Exp "in" Exp [binder]; c1490-kdsubst-t476-substone's subst{Sort}(Sort, KItem, KItem) : Sort
+#   declared with hook{}("SUBSTITUTION.substOne"), as K's library declares T[A / B]
+#   (substitution.md:95), applied at Exp; constructors go and c(Exp) with their one-value axioms, let's
+#   one-value axiom and the apart axiom of go and c; and the one rewrite axiom
+#   go => c((let x = x in x)[y / x]), each KVar a \dv of KVar, injected where it stands at Exp or KItem.
+#   subst's signature passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as at c1490: its KItem
+#   arguments are SortKItem{}, where K's text states the hook at KItem, and its result and first argument
+#   the instance Exp of the library's sort parameter.
+#   The KVars. x and y are two different KVars (kk:t742-kvar-sort, settled), and their injections into
+#   KItem two different elements (each injection one-to-one, kk:t399-inj-coherence-convention (3)); x in
+#   T at Exp and x at KItem are one KVar, by coherence at KVar < Exp < KItem (t399). Each argument at the
+#   KVar's place is a KVar and each replacement well sorted at Exp, under either reading of
+#   kvar-position, so kk:t476-substitution-capture-aware (7)'s point uncovered-argument is not met.
+#   The scope (t796 (1), (2), (6), settled at middle-scope under every reading of kvar-position). In
+#   let x = x in x the first nonterminal holds the bound variable x, the middle one an x, and the last the
+#   bound term x. The middle nonterminal is not the last, so its x is outside the term that is bound and
+#   free there; the x of the last is bound and stays; the bound variable itself stays.
+#   The strict end. Which argument of T[A / B] is the KVar is t796's point kvar-position (t796 (5), (6);
+#   t476 (6)), and its readings give different ends here. Under variable-last (B, x, the KVar replaced, A,
+#   y, put in its place) the middle x is replaced and the last kept: let x = y in x (t796 (5)). y is not
+#   the bound variable x, so no capture threatens. Under variable-first (A, y, the KVar replaced) y
+#   occurs nowhere in let x = x in x, and the value is let x = x in x unchanged (t796 (5)). Under
+#   position-rest each interpretation gives one of the two. No one end follows from the text: the end is
+#   open on kk:t796-binder-middle-nonterminals.
+#   The end under the registry's decided default variable-last (parameter
+#   binder-middle-variable-position, kcore/open-points.toml). (let x = x in x)[y / x] is let x = y in x,
+#   one element by let's one-value axiom (t476 (1), (5)(a)), so go's one successor is
+#   c(let x = y in x) (kk:t02-step-successors), final since no rule's left side is a c-term and go is
+#   apart from every c-term (kk:t06-final-configuration). No right side lacks a value, so
+#   kk:t03-applied-rule-blocks's point is not met. The end is {c(let x = y in x)}, the [default_end]
+#   below.
+#   What this control tells. Under variable-first (mutation t796-kvar-position-variable-first-taken) the
+#   middle x is not replaced: {c(let x = x in x)}. Under position-rest
+#   (t796-kvar-position-position-rest-taken) the two choices give let x = y in x and let x = x in x,
+#   which differ, so the value is one term no sentence names, the unnamed application:
+#   {c((let x = x in x)[y / x])}.
+
+[inputs]
+DEF = { "$file" = "c1782-kdfollowc-t796-let-substone.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1782-KDFOLLOWC-T796-LET-SUBSTONE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbllet\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"y\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

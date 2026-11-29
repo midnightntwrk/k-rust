@@ -49,6 +49,12 @@ nomodel("kk:t12-eq-priority-owise"), whichever order e1's marks are written in.
 What this control tells. Before KDEFAULTS, a fork whose readings reach no model under two ids
 (interim KK-EQ-NO-MODEL). In the strict run it is a no model at t425's default's number; the fork
 is reached only under a t425 hypothesis, which kore.k does not read.
+Why the end stays strict, an interim (k-rust-a8, END-SHAPE): nomodel("kk:t12-eq-priority-owise") is
+kore.k's current answer, not a ruling that the text settles the end. Across t425's readings the end is
+the interim KK-EQ-NO-MODEL, kore.k saying it cannot yet answer a no model reached under two ids, not
+a decision about a value, so the end does not take the open-plus-[default_end] shape of a
+registry-decided reading. Once that gap closes, with a no-model answer that carries a set of ids, the
+strict end becomes open on t425's point or that answer.
 '''
 
 [[end]]

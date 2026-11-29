@@ -410,22 +410,26 @@ fn same_pieces<'p>(
 
 /// The ranges of a range map: its written pieces with every two contiguous ones of one value
 /// fused (rangemap-contiguous-split-writing's `merged`), each with whether it fused written
-/// pieces. `None` where two contiguous values' equality is not decided.
+/// pieces. `None` where two contiguous values' equality is not decided. What one equality reads
+/// is asked only once every one is decided (`super::asked_once_settled`): a pair left undecided
+/// after it leaves the ranges undecided, asking nothing.
 fn merged(pieces: &[Piece], sorts: Option<&SortGraph>) -> Option<Vec<(Piece, bool)>> {
-    let mut ranges: Vec<(Piece, bool)> = Vec::new();
-    for piece in pieces {
-        if let Some((last, fused)) = ranges.last_mut()
-            && last.high == piece.low
-            && evaluate_equality(&last.value, &piece.value, sorts)?
-        {
-            last.high = piece.high.clone();
-            last.high_term = piece.high_term.clone();
-            *fused = true;
-            continue;
+    super::asked_once_settled(Option::is_some, || {
+        let mut ranges: Vec<(Piece, bool)> = Vec::new();
+        for piece in pieces {
+            if let Some((last, fused)) = ranges.last_mut()
+                && last.high == piece.low
+                && evaluate_equality(&last.value, &piece.value, sorts)?
+            {
+                last.high = piece.high.clone();
+                last.high_term = piece.high_term.clone();
+                *fused = true;
+                continue;
+            }
+            ranges.push((piece.clone(), false));
         }
-        ranges.push((piece.clone(), false));
-    }
-    Some(ranges)
+        Some(ranges)
+    })
 }
 
 /// A constructor's application at arguments its description gives a value: the range map,

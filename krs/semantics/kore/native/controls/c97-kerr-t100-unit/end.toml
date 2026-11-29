@@ -27,6 +27,10 @@ rewrite axiom, so that element is final (kk:t06-final-configuration; kk:t02-step
 finals are {x}. Read as facts, the errata contradict the law ((3)): plus(x, .E) is x and apart from x
 by :28, and the text would have no model. No unsettled entry bears: the run reads neither
 kk:t228-ctor-distinct (4)'s open point (plus(x, x) against x, t100 (5)) nor t396's.
+The departing implementations, weighed. Both measured legs leave plus(x, .E) unreduced (record32,
+request 2e81efca82d14f4b; kk:t100-ctor-unit's notes). A term left as it stands is no value claimed
+for it, and the llvm-direct leg's free-constructor hypothesis is at plus the errata's no-confusion,
+which t100 rules out (t100 [ruling] (4)). {x} stands.
 '''
 
 [[end]]

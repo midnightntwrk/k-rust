@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c840-selfcyc-self-application-final.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -41,6 +42,10 @@
 #   beside a self-equation, f(a) = b would be the value, and the end {b}. c24-self-equation holds the
 #   same equations but steps d to f(a), where d's left side meets the residual and kore.k answers the
 #   interim KK-EQ-SILENT; here no left side does.
+#   The strict end. t13's closure-none moves the end (f(a) denotes nothing, the start no state, and the
+#   end is {}, as at c136-kd4-t13-uninspected), so the strict end is open on kk:t13-fn-no-equation, and
+#   the default end above follows from the registry's decided reading (row
+#   function-application-without-equation, rest, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c840-selfcyc-self-application-final.kore" }

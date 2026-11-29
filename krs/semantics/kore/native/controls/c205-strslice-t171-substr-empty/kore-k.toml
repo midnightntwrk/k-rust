@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c205-strslice-t171-substr-empty.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): sub's added one-value axiom
@@ -25,6 +26,9 @@
 #   What this control tells. t171-prose-holds-taken gives sub("abc", 1, 1) no value, so go's rule
 #   gives no successor under t03's decided default applied-blocks, {}; t171-rest-taken answers
 #   KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value no sentence names. Neither is {c("")}.
+#   The strict end. Since prose-holds and rest move the end, the strict end is open on
+#   kk:t171-substr-empty-range, and the default end {c("")} follows from the registry's decided reading
+#   (row substr-empty-range-inside, empty-range, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c205-strslice-t171-substr-empty.kore" }

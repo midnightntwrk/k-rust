@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c930-kdnank-nan-spelling-keq.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"), and sorts K and
@@ -14,11 +15,12 @@
 #   is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   The literals. Each is a string of FLOAT-SYNTAX's third production, NaN and an optional suffix
 #   (domains.md:1497), whose suffix names its format (1484-1490): NaN, NaNd and NaND are of binary64,
-#   NaNf and NaNp24x8 of binary32. Which NaN datum a NaN literal names, and whether two NaN literals
-#   denote one element, is kk:t90-float-literal-forms's point nan-literal-identity ((3)), which the
-#   registry decides one-positive-nan (parameter float-nan-literal-identity): every NaN literal of a
-#   format denotes one element of that format, whatever its spelling, a NaN whose sign is positive, and
-#   NaN literals of different formats are different elements. The reading's evidence is measured
+#   NaNf and NaNp24x8 of binary32. kk:t90-float-literal-forms (3) states that every NaN literal of a
+#   format denotes one element of that format, whatever its spelling, and that NaN literals of different
+#   formats are different elements: a literal is a constant, the suffix names the format (1484-1490), and
+#   the third production writes one token, NaN, before the suffix (1497). That element's sign is t90's
+#   point nan-literal-sign, which the registry decides one-positive-nan (parameter
+#   float-nan-literal-identity): a NaN whose sign is positive. That reading's evidence is measured
 #   behaviour where the text is silent (PROBE14, crates/k-rust/tests/fixtures/reference/hooks/README.md:1163;
 #   PROBE14b, README.md:1250), not a sentence of the text.
 #   ==K (kk:t32-keq-ite): at arguments that each denote one element, true where they denote one element
@@ -31,13 +33,21 @@
 #   denotes is the positive NaN of binary64: false. Each Bool is written \dv{SortB{}}("true") or
 #   ("false"); c's one-value axiom gives the c-term one value, nothing applies to c-terms, so the end is
 #   {c(true, true, false, true, false)}.
-#   What this control tells. Each of nan-literal-identity's probe alternatives (t90's kore.k note) moves
-#   the end: spelling-distinct (each spelling of a format its own element; mutation
+#   The strict end. The first four arguments are the text's under every reading ((3)). The fifth is
+#   not: under t90's other reading at nan-literal-sign, rest, the sign of the element NaND denotes is
+#   the interpretation's, and signFloat, declared total (1536), has at it one Bool that no sentence
+#   names, so the end is the c-term with sign(NaND) unnamed: the strict end is open on
+#   kk:t90-float-literal-forms. The default end {c(true, true, false, true, false)} follows from the
+#   registry's decided reading (row float-nan-literal-identity, one-positive-nan,
+#   kcore/open-points.toml).
+#   What this control tells. Each of the probe alternatives (t90's kore.k note) moves the end:
+#   spelling-distinct (each spelling of a format its own element; mutation
 #   t90-nan-literal-identity-spelling-distinct-taken) answers c(false, false, false, true, false);
 #   negative-nan (the literal the negative NaN; t90-nan-literal-identity-negative-nan-taken) answers
 #   c(true, true, false, true, true); occurrence-distinct (two occurrences of one literal may differ, so
 #   the literal is not one element; t90-nan-literal-identity-occurrence-distinct-taken) leaves ==K
-#   without its one-value facts, KK-WAVE0-S2-FLOAT-NAN.
+#   without its one-value facts, KK-WAVE0-S2-FLOAT-NAN. The reading rest at nan-literal-sign
+#   (t90-nan-literal-sign-rest-taken) leaves sign(NaND) the unnamed application.
 
 [inputs]
 DEF = { "$file" = "c930-kdnank-nan-spelling-keq.kore" }
