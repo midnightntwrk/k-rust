@@ -1048,8 +1048,8 @@ impl RelationDecider for BackendRelations<'_> {
     /// together with `left = right` has a proved clash, `Equal` when
     /// the solved form of `assumed` already unifies them, `EqualIf` with the solved-form
     /// relations the pair adds (variable on the left), and otherwise `Indeterminate`; also
-    /// `Indeterminate` where the work took a reading that is not decided or kk:t493's
-    /// injectivity (`under_decided_readings`).
+    /// `Indeterminate` where the work took a reading that is not decided; where it took kk:t493's
+    /// injectivity, the decision taking no reading (`under_decided_readings`).
     fn relate(
         &self,
         path: &PathInput,
@@ -1126,17 +1126,23 @@ impl BackendRelations<'_> {
     /// equation heads a symbol is a fact of one definition, which observation admission does not
     /// compare (kink-campaign `observation_refusal` compares free-constructor status only); and a
     /// relation's readings reach no leaf, so a verdict resting on it would hold under a reading
-    /// it does not list (`trust.md`, "What every verdict holds under"). Carrying a relation's
-    /// readings into the verdict is the alternative; it would cover `one-value` too.
-    fn under_decided_readings<T>(&self, work: impl FnOnce() -> T, open: T) -> T {
+    /// it does not list (`trust.md`, "What every verdict holds under"). Such work is done again
+    /// outside any reading scope, where k-rust takes no reading and keeps every equation a
+    /// reading would decompose, and that answer is the decision: it holds under every reading,
+    /// so a clash beside the injective pair is still proved, whichever pair the unifier meets
+    /// first. kink decides relations outside every k-rust run, so no enclosing scope reads for
+    /// it. Carrying a relation's readings into the verdict is the alternative; it would cover
+    /// `one-value` too.
+    fn under_decided_readings<T>(&self, work: impl Fn() -> T, open: T) -> T {
         let injectivity = OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.parameter_name();
-        match crate::execution::under_decided_readings_taking(self.definition, work) {
+        match crate::execution::under_decided_readings_taking(self.definition, &work) {
             Some((value, readings))
                 if readings.iter().all(|taken| taken.parameter != injectivity) =>
             {
                 value
             }
-            Some(_) | None => open,
+            Some(_) => work(),
+            None => open,
         }
     }
 

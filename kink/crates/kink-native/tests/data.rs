@@ -1341,8 +1341,10 @@ fn a_function_declared_injective_is_no_constructor_head() {
 /// only free-constructor status (kink-campaign `observation_refusal`). The reading is also no
 /// leaf's, so a verdict resting on it would hold under a reading it does not list (kink
 /// `trust.md`, "What every verdict holds under"). So a decision whose work took the reading is
-/// `Indeterminate` (`feasible`: `Unknown`): `inj(X)` against `inj(Y)` adds no `X = Y`, and
-/// `inj(z)` against `inj(s(z))` is no clash.
+/// the one taking no reading: `inj(X)` against `inj(Y)` adds no `X = Y`, and `inj(z)` against
+/// `inj(s(z))` is no clash (`Indeterminate`; `feasible`: `Unknown`); but a clash beside an
+/// injective pair, `pair(inj(X), z)` against `pair(inj(Y), s(z))`, is still `Unequal`
+/// (`Unsat`), in either argument order, as it was before krust read the attribute.
 ///
 /// The control: on the same definition a free constructor's pairs still decide (`Lblcons`), so
 /// the withholding is the step's, not the definition's (its load records no reading of the row).
@@ -1420,6 +1422,36 @@ fn relate_concludes_nothing_through_the_injectivity_reading() {
         "no decomposition and no clash through the injectivity reading"
     );
     assert_eq!(assume("Lblinj"), Feasibility::Unknown);
+    // A pair whose clash needs no injectivity, beside an injective pair the unifier meets first.
+    let inj = |argument| support::app("Lblinj", vec![argument]);
+    let pair = |left, right| support::app("Lblpair", vec![left, right]);
+    let mixed = [
+        relations.relate(
+            &path,
+            &[],
+            &pair(inj(nat("X")), z()),
+            &pair(inj(nat("Y")), s(z())),
+        ),
+        relations.relate(
+            &path,
+            &[],
+            &pair(z(), inj(nat("X"))),
+            &pair(s(z()), inj(nat("Y"))),
+        ),
+    ];
+    let mixed_feasible = relations.feasible(
+        &path,
+        &[TermRelation {
+            left: pair(inj(nat("X")), z()),
+            right: pair(inj(nat("Y")), s(z())),
+        }],
+    );
+    // The decision is the one taking no reading, so the clash is proved in either order.
+    assert_eq!(
+        mixed,
+        [RelationDecision::Unequal, RelationDecision::Unequal]
+    );
+    assert_eq!(mixed_feasible, Feasibility::Unsat);
     assert_eq!(
         relate("Lblcons"),
         [
