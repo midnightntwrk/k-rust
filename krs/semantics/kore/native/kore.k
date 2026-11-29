@@ -9564,7 +9564,7 @@ module KORE-NATIVE
   // Matching a collection pattern (lane KDCOLL; kk:t38-collection-patterns, kk:t34-collection-values,
   // kk:t36-map-concat, kk:t39-cell-collection-map). A rule's left side may hold, at a Map sort (the
   // library's by t405 [ruling.kore] (2), or a cell collection's by its (5): c1Sym), or at the
-  // library's Set sort (KDCOLLSET, below), a pattern of the
+  // library's Set sort (KDCOLLSET, below) or a Set cell collection's (KDCELLSETDEF, below), a pattern of the
   // sort's unit, element and concatenation symbols (lhsRole) over element patterns and frame
   // variables that holds a variable (collPat); a ground one is read as before, by its ticket.
   //   - The valuations. t38 [ruling.kore] (2) and (3): a concatenation of element patterns E1 .. En
@@ -9603,11 +9603,13 @@ module KORE-NATIVE
   // sets with an item in common has no value (kk:t35-set-concat-overlap) and a set is given by its
   // items (kk:t34-collection-values [ruling.kore] (3)). That is the Map reading above with items for
   // pairs, so the matcher below reads a Set pattern as it reads a Map one (lhsRole), at two bounds:
-  //   - the library's Set sort only, by t405 [ruling.kore] (2)'s signature (libSig): reason (6)
-  //     speaks of the library's Set and not of a cell collection, and at a cell collection's Set
-  //     sort the concatenation of two collections with an instance in common is
-  //     kk:t207-hook-result-sort (5)'s open point (t35 [ruling.kore] (4) and (6)), on which the
-  //     valuations of an element pattern beside a frame turn (rule t38-set-library-only);
+  //   - the library's Set sort by t405 [ruling.kore] (2)'s signature (libSig; rule
+  //     t38-set-library-only), and a Set cell collection's sort by the registry's decided default
+  //     below (rule t207-hook-at-declared-sort-cell-set-pattern). Reason (6) speaks of the library's
+  //     Set only; at a cell collection's Set sort the concatenation of two collections with an
+  //     instance in common is kk:t207-hook-result-sort (5)'s open point (t35 [ruling.kore] (4) and
+  //     (6)), on which the valuations of an element pattern beside a frame turn, and the registry
+  //     decides it (native/DEFAULTS.toml, parameter hook-at-declared-sort, reading hook-carries);
   //   - at most one frame (framesRuled): t38's statement names one frame variable and its
   //     [ruling.kore] (3) rules two frames at Map only, so a Set pattern of two frames is no
   //     collection pattern here and answers the gate's ticket, KK-WAVE0-S2-HOOK-LHS, as before
@@ -9629,6 +9631,24 @@ module KORE-NATIVE
   //   - at most one frame (rule t38-list-two-frames-unread): t38's statement names one frame variable
   //     and its [ruling.kore] (3) rules two frames at Map only, so a List pattern of two frames answers
   //     the gate's ticket, KK-WAVE0-S2-HOOK-LHS, as before.
+  // A Set cell collection's pattern (lane KDCELLSETDEF). By kk:t405-hook-attribute A and D (t207
+  // [ruling] (3), every reading's): a collection is a finite set of instances, given by its
+  // instances; its element symbol gives the collection of one instance, and its concatenation at two
+  // collections with no instance in common gives their union. The one point left is t207 (5), two
+  // collections with an instance in common, which hook-carries, the registry's default, answers with
+  // no value: the Set sort's nilpotence carried to the collection's sort. So, as at the library's
+  // Set, xitem(P1) .. xitem(Pn) M denotes a collection T exactly where the values of P1 .. Pn are
+  // pairwise distinct instances of T and M is the collection of T's other instances (the unit where
+  // none are left): a valuation where M, or a second element pattern, holds an instance an element
+  // pattern takes gives the concatenation no value, and so denotes nothing. That is the reading the
+  // matcher computes, so rule t207-hook-at-declared-sort-cell-set-pattern gives a Set cell
+  // collection's unit, element and concatenation their roles. libSig false at a SET hook is a Set
+  // cell collection's symbol at every reader: each reader of lhsRole conjoins c1Sym (collPatSA, and
+  // patParts and termPairs by their requires), and c1Sym less libSig is cellSym (c1Or), as at
+  // concatKind's collCellSet. The other readings at this rule, taken (MUTATIONS.toml): dedup,
+  // t207-dedup-taken-cellset (a frame and a second element pattern may also hold a taken instance,
+  // the union), and rest, t207-rest-taken-cellset (the concatenation's value unstated there, so the
+  // pattern is left on the gate's ticket).
   syntax CollRole ::= lhsRole(Map, Map, KoreSymbolId)     [function, total, symbol(lhsRole)]
                     | lhsRoleBy(CollSort, Bool, String)   [function, total, symbol(lhsRoleBy)]
   syntax Bool ::= libSig(Map, Map, KoreSymbolId)          [function, total, symbol(libSig)]
@@ -9636,6 +9656,7 @@ module KORE-NATIVE
   rule lhsRole(Sy, At, G:KoreSymbolId) => lhsRoleBy(collKindOf(hookOf(At, G)), libSig(Sy, At, G), hookOf(At, G))
   rule lhsRoleBy(collMap, _, H:String) => collRole(collMap, H)
   rule [t38-set-library-only]: lhsRoleBy(collSet, true, H:String) => collRole(collSet, H)
+  rule [t207-hook-at-declared-sort-cell-set-pattern]: lhsRoleBy(collSet, false, H:String) => collRole(collSet, H)
   rule [t38-list-library-only]: lhsRoleBy(collList, true, H:String) => collRole(collList, H)
   rule lhsRoleBy(_, _, _) => roleOther [owise]
   rule libSig(Sy, At, G:KoreSymbolId) => c1Sig(Sy, At, {Sy:Map [ G ]}:>SymDecl, cSigOf(hookOf(At, G))) requires G in_keys(Sy)
