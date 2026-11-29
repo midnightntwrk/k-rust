@@ -672,6 +672,30 @@ misunderstanding = "where the match is undecided as at t423-condnf-interim-taken
   replace = "=> explore(Cx, Rs, Sg, ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),"
 
 [[mutation]]
+id = "t13-condnf-cut-carry-dropped"
+misunderstanding = "a state cut by a left side it may meet (CONDNF's W1, \\and(T, \\not(L))) that steps by another rule passes its successors only the predicates it holds, and the cut is forgotten, so a successor stands in models where T is L's element too (against kk:t423-unstated-fact-conditional-end, settled: each final carries the condition under which it is reached, the same list in every model; ../SCHEMA.md 2.3, CONDNF, and k-rust-a8's spelling of 2026-11-29: the cut stands beside a successor as the predicate \\not(\\ceil(\\and(L, T))), T shares no element with L). The edit is the labelled rule t13-condnf-cut-steps (kore.k section 5b), which carries the state's predicates without its cuts. native/controls/c26-t14-inspected kills it (taken, a under \\ceil(\\and(g(b), g(f(c)))) alone and under \\ceil(\\and(g(f(c)), m)) alone, each without the other's \\not, against its four finals), krust krun of the mutant's own kcompile (KDC26)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t13-condnf-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condCarry(condsOf(Sg), St), Us), Seen), Seen |Set listSet(condSuccs(condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>"
+  replace = "rule [t13-condnf-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condsOf(Sg), Us), Seen), Seen |Set listSet(condSuccs(condsOf(Sg), Us)), Fs, FL) ... </k>"
+
+[[mutation]]
+id = "t13-condnf-cut-interim-taken"
+misunderstanding = "a state cut by a left side it may meet that steps by another rule has no successor kore.k can write, since W1's cut \\and(T, \\not(L)) speaks of T's element and not of the successor's, and the run answers the cut verdict's interim ticket (against kk:t423-unstated-fact-conditional-end, settled, and ../SCHEMA.md 2.3, CONDNF, k-rust-a8's spelling of 2026-11-29: the cut is carried as the predicate \\not(\\ceil(\\and(L, T))), a fact of every model the branch stands for; a8: a silent answer hides a point kore.k computes). The edit is the labelled rule t13-condnf-cut-steps (kore.k section 5b), which answers the ticket the conds hold, as before KDC26. native/controls/c26-t14-inspected kills it (taken, KK-WAVE0-L3-UNSTATED, the ticket of m's verdict, the first split on, against its four finals), krust krun of the mutant's own kcompile (KDC26)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t13-condnf-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condCarry(condsOf(Sg), St), Us), Seen), Seen |Set listSet(condSuccs(condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>"
+  replace = "rule [t13-condnf-cut-steps]: <k> stepped(Cx, _, Sg, St:KorePattern, Us, _, _, _, _)\n        => ended(stopEnd(condTicket(condsOf(Sg)))) ... </k>"
+
+[[mutation]]
+id = "t13-condnf-cut-lookup-dropped"
+misunderstanding = "a state under a carried cut predicate \\not(\\ceil(\\and(L, T))) is judged as if the predicate were not there, so where the run comes back to T the verdict of L against T is undecided again (against kk:t423-unstated-fact-conditional-end, settled, and ../SCHEMA.md 2.3, CONDNF, k-rust-a8's spelling of 2026-11-29: a predicate of the state is a fact of every model it holds in, and under it T shares no element with L, so L is apart from T; asked again, the split would write a final under both the \\ceil and its \\not, which no model meets). The edit is the labelled rule t13-condnf-cut-apart (kore.k section 5b), which reads only the state's own cuts. native/controls/c1936-cut-returns kills it (taken, the verdict is undecided again under \\not(Pg) and splitTest, which does read the predicate, makes no split: KK-EQ-SILENT against its one final), krust krun of the mutant's own kcompile (KDC26)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t13-condnf-cut-apart]: condRes(conds(S:KoreSort, Ps, Ns, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, apart, R))\n    requires condTaken(L) andBool notBool listHas(Ps, condMeet(S, lhsTerm(L), T))\n     andBool (listHas(Ns, lhsTerm(L)) orBool listHas(Ps, \\not { S } ( condMeet(S, lhsTerm(L), T) )))"
+  replace = "rule [t13-condnf-cut-apart]: condRes(conds(S:KoreSort, Ps, Ns, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, apart, R))\n    requires condTaken(L) andBool notBool listHas(Ps, condMeet(S, lhsTerm(L), T))\n     andBool listHas(Ns, lhsTerm(L))"
+
+[[mutation]]
 id = "t14-condreq-interim-taken"
 misunderstanding = "where the step's one undecided verdict is a rule's requires, judged at its term part's valuation, and the judgment rests on a value no sentence names matched against a literal (kk:t14-total-no-equation's unnamed value, the requires p(3) = true at a total p with no equation), the run has no end kore.k can write, and it answers the interim ticket KK-WAVE0-S2-DV-MATCH (against t14, settled: which element p(3) is, is a fact the theory does not decide, and the end is the same under every hypothesis; kk:t01-rule-applies: the rule applies exactly where its requires holds; kk:t423-unstated-fact-conditional-end and ../SCHEMA.md 2.3, CONDNF's W3, k-rust-a8's ruling of 2026-11-28, which writes that end: the successor under the requires instantiated, and the other rule's successor under its \\not; a8: a silent answer hides a point kore.k computes). The edit is the labelled rule t14-condreq-verdict (kore.k section 5b), which makes no split. native/controls/c1890-condreq-unnamed-literal kills it (KK-WAVE0-S2-DV-MATCH against its two conditioned finals), krust krun of the mutant's own kcompile (KDCONDEND2)"
   [[mutation.edit]]
@@ -709,7 +733,7 @@ misunderstanding = "kk:c11-fn-no-equation's reading closure-none+undefined-rhs-d
 
 [[mutation]]
 id = "match-keeps-first-ticket"
-misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c26-t14-inspected (a rule whose verdict needs a missing apart fact written before one that inspects an unnamed value) kills it"
+misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c1935-two-tickets-unsplit (a rule whose verdict needs a missing apart fact, its left side with a variable so not split on, written before one that inspects an unnamed value) kills it; c26-t14-inspected did until KDC26 gave it a conditioned end"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires T2 <String T1"
@@ -2164,8 +2188,18 @@ id = "float-match-zero-sign-unread"
 misunderstanding = "Two Float literals are matched as one element by ==Float alone, so the two zeros of a format are one datum, against kk:t290-float-literal-neg-zero (4): the format has two data of value 0, which the text tells apart (a sign bit, signFloat, 1532-1536), and under the decided written-sign -0.0 and 0.0 name the two; literals of different data are apart (kk:t405-hook-attribute [ruling.kore] (3)). The edit is at fSame (kore.k, FLOATSLICE). native/controls/c511-floatslice-t290-written-sign kills it: d(-0.0, true) does not meet d(0.0, X) and the end is {d(-0.0p53x11, true)}; unread, it steps to e"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''andBool signFloat(A) ==Bool signFloat(B)'''
+  find = '''andBool (signFloat(A) ==Bool signFloat(B))'''
   replace = '''andBool true'''
+
+[[mutation]]
+id = "float-match-sign-eq-unbracketed"
+misunderstanding = "fSame's sign conjunct is read with BOOL's priorities as written unbracketed: ==Bool stands below andBool (domains.md:1120-1129), so the rule is (precision ==Int andBool exponent bits ==Int andBool ==Float andBool signFloat(A)) ==Bool signFloat(B), true wherever the first four conjuncts are false and B is positive. Two positive Float literals are then one element whatever their values and formats, against kk:t90-float-literal-forms (2) (1.0, 2.0 and 1.0f name 1 and 2 of binary64 and 1 of binary32, two numbers and two formats, which ==Float and precisionFloat, functions, tell apart, 1511, 1631-1638) and literals of different data being apart (kk:t405-hook-attribute [ruling.kore] (3)). The edit removes the brackets at fSame (kore.k, FLOATSLICE), the text main had before BOOLPREC. native/controls/c1960-boolprec-float-value-format-apart kills it: from d(1.0) only d(1.0) => g applies and the end is {g}; unbracketed, d(2.0) => e and d(1.0f) => f apply too and the end is {e, f, g}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
+                      andBool (signFloat(A) ==Bool signFloat(B))'''
+  replace = '''rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
+                      andBool signFloat(A) ==Bool signFloat(B)'''
 
 [[mutation]]
 id = "t143-neg-zero-neg-keeps-zero-taken"
@@ -3703,3 +3737,61 @@ misunderstanding = "a BOOL hook's own equations and equalities are not decided a
   file = "kore.k"
   find = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, eqsAt(E, F), .List, false))'''
   replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _) => E'''
+
+[[mutation]]
+id = "t38-one-substitution-taken"
+misunderstanding = "a rule whose left side holds a collection pattern gives one successor, at one of the valuations under which its pattern denotes the configuration's collection, as a matcher that stops at the first match does (against kk:t38-collection-patterns, settled: [ruling] \"a rule gives a successor for each such substitution\", reason (2): the rule is an axiom that holds at every valuation, and at each every element the left side denotes has a successor among those the right side denotes). The edit is at the labelled rule t38-successor-each-substitution (kore.k section 5, resOf), which keeps the first valuation of matchedAll and drops the others. native/controls/c1900-kdcoll-t38-elem-beside-frame kills it: a(K |-> V M) => b(K, M) at a((1 |-> 2) (3 |-> 4)) ends {b(1, 3 |-> 4), b(3, 1 |-> 2)}, taken only the first; native/controls/c1903-kdcoll-t39-cell-elem-frame (the same at a cell collection) and c278-n16-map-two-frames (four splits) too (krust krun of the mutant's own kcompile, diff.ts, KDCOLL) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-successor-each-substitution]: resOf(I, Q, matchedAll(Ths), R:KorePattern) => resEach(I, Q, Ths, R)'''
+  replace = '''rule [t38-successor-each-substitution]: resOf(I, Q, matchedAll(ListItem(Th) _:List), R:KorePattern) => resEach(I, Q, ListItem(Th), R)'''
+
+[[mutation]]
+id = "t38-frame-one-pair-taken"
+misunderstanding = "a frame variable of a Map pattern takes one pair, the first of those left to it, as an element pattern would, so a frame given several pairs is bound to a map of one of them (against kk:t38-collection-patterns [ruling.kore] (2) and (3), settled: a frame denotes the map of all the pairs left to it, CONCAT having one value at two maps with no key in common, the map of the pairs of both, kk:t36-map-concat [ruling.kore] (3), and a map being given by its pairs, kk:t34-collection-values [ruling.kore] (3)). The edit is at the labelled rule t38-frame-rest (kore.k section 12, frameMatch), which binds the frame to the first pair instead of restOf(..) of them all. native/controls/c278-n16-map-two-frames kills it: a(M1 M2) => b(M1) at a((1 |-> 2) (3 |-> 4)), where M1 = m takes both pairs, ends with b((1 |-> 2) (3 |-> 4)) among its four finals; taken, M1 = m is bound to 1 |-> 2 and the finals are three, b(.Map), b(1 |-> 2) and b(3 |-> 4). c1900 does not: its frame takes one pair at each valuation, where the two agree (krust krun of the mutant's own kcompile, diff.ts, KDCOLL) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-frame-rest]: frameMatch(F:KorePattern, rb(G:KoreSymbolId, _), ListItem(X:KorePattern) Xs) => matched(F |-> restOf(G, X, Xs))'''
+  replace = '''rule [t38-frame-rest]: frameMatch(F:KorePattern, rb(_:KoreSymbolId, _), ListItem(X:KorePattern) _:List) => matched(F |-> X)'''
+
+[[mutation]]
+id = "t38-empty-frame-apart-taken"
+misunderstanding = "a frame variable of a Map pattern must take at least one pair: where the element patterns take every pair of the map, the pattern does not match (against kk:t38-collection-patterns [ruling.kore] (2) and (3), settled: a frame left no pair denotes the empty map, the valuation M = .Map among a pattern's splits, by kk:t34-collection-values [ruling.kore] (2)(b), CONCAT(A, UNIT) = A). The edit is at the labelled rule t38-empty-frame-unit (kore.k section 12, frameMatch), which answers apart where the frame is given no pair. native/controls/c1901-kdcoll-t38-empty-frame kills it: a(K |-> V M) => b(M) at a(1 |-> 2) ends {b(.Map)}, taken no successor and the end {a(1 |-> 2)}; native/controls/c278-n16-map-two-frames too (b(.Map) and b(m) dropped) (krust krun of the mutant's own kcompile, diff.ts, KDCOLL) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-empty-frame-unit]: frameMatch(F:KorePattern, rb(_, elemIs(U:KoreSymbolId)), .List) => matched(F |-> `kore'App`(U, .KoreSorts, .KorePatterns))'''
+  replace = '''rule [t38-empty-frame-unit]: frameMatch(_:KorePattern, rb(_, elemIs(_:KoreSymbolId)), .List) => apart'''
+
+[[mutation]]
+id = "t38-written-order-taken"
+misunderstanding = "a collection pattern is matched as an application of its concatenation symbol, its operands against the configuration's term's operands in the order they are written, as a constructor's arguments are (against kk:t38-collection-patterns [ruling.kore] (2), settled, with kk:t34-collection-values [ruling.kore] (3): a map is given by its pairs, not by the order of a term that writes them, so the pattern denotes the map at every assignment of its element patterns to the map's pairs, whatever the order in which either side writes them; [ruling] reason (3)'s two valuations at (1 |-> 2) (3 |-> 4)). The edit is at the labelled rule t38-collection-pattern-match (kore.k section 4, match), which matches a collection pattern against a term of the same head argument by argument (argsDone over matchArgs) and leaves a term of another head to the other rules. native/controls/c1900-kdcoll-t38-elem-beside-frame kills it: a(K |-> V M) => b(K, M) at a((1 |-> 2) (3 |-> 4)) ends {b(1, 3 |-> 4), b(3, 1 |-> 2)}, taken only b(1, 3 |-> 4), the written first operand; native/controls/c1901-kdcoll-t38-empty-frame too: the pattern's concatenation against the one-pair start's element term, unsupported(\"KK-WAVE0-L3-UNSTATED\") against {b(.Map)} (krust krun of the mutant's own kcompile, answer.ts, KDCOLLSET) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-collection-pattern-match]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collPat(Fa, P) [priority(30)]'''
+  replace = '''rule [t38-collection-pattern-match]: match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns)) => argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))) requires collPat(Fa, `kore'App`(F, Ss, Ps)) [priority(30)]'''
+
+[[mutation]]
+id = "t38-no-frame-sub-map-taken"
+misunderstanding = "a collection pattern with no frame matches every collection that holds its element patterns' pairs, the pairs no element pattern takes being dropped, as an inclusion test would (against kk:t38-collection-patterns [ruling] reason (2), settled, said of any left side: CONCAT(E1, .., En) of element patterns alone denotes a map of exactly n pairs, the map of the pairs they denote, so where the configuration's map has a pair none of them takes the left side does not denote it; reason (6) states the same at Set, a pattern of n element patterns and no frame matching a set of exactly n items). The edit is at the labelled rule t38-no-frame-exact-size (kore.k section 12, frames), which gives the alternative its valuation where pairs are left and no frame takes them. native/controls/c1902-kdcoll-t38-no-frame-size kills it: a(K |-> V) => b(K) at a((1 |-> 2) (3 |-> 4)) ends {a((1 |-> 2) (3 |-> 4))}, the start final, taken {b(1), b(3)} (krust krun of the mutant's own kcompile, answer.ts, KDCOLLSET) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-no-frame-exact-size]: frames(_, _, _, .List, ListItem(_) _, _, M) => M'''
+  replace = '''rule [t38-no-frame-exact-size]: frames(_, _, OW, .List, ListItem(_) _, A, M) => mAdd(M, collDone(OW, A))'''
+
+[[mutation]]
+id = "t38-pairs-path-symbols-taken"
+misunderstanding = "two occurrences of a variable in a collection pattern are apart only where every symbol on the written path to them is one way, the pattern's concatenation and element symbols included, so a repeated variable whose two places meet apart values leaves the match undecided where those symbols have no written one-way fact (against kk:t38-collection-patterns [ruling.kore] (1) and (2), settled: the left side's denotation at a valuation is built from its variables' values up, introduction-to-matching-logic.tex:727-729, and an element pattern ELEM(P, Q) denotes a pair exactly where P denotes its key and Q its value, kk:t34-collection-values [ruling.kore] (2)(c), so only the element patterns' arguments lie on a path the split does not fix). The edit is at the labelled rule t38-pairs-one-way (kore.k section 3, oneWayIn), which charges the collection pattern's head and every symbol below it as at an ordinary application. native/controls/c1980-kdcollset-t38-repeated-key-value kills it: a(K |-> K M) => b(M) at a((1 |-> 1) (3 |-> 4)) ends {b(3 |-> 4)}, the pair 3 |-> 4 being K |-> K at no valuation; taken, unsupported(\"KK-WAVE0-L3-UNSTATED\") (concat and elem carry no one-way fact). Every other Map control holds each variable once and does not kill it (krust krun of the mutant's own kcompile, answer.ts, KDCOLLSET) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-pairs-one-way]: oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => oneWayEls(Fa, ppEls(patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))))'''
+  replace = '''rule [t38-pairs-one-way]: oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => worse(oneWayAt(Fa, F, Ss), oneWayInAll(Fa, Ps))'''
+
+[[mutation]]
+id = "t38-set-unruled-taken"
+misunderstanding = "a Set pattern in a rule's left side is unruled, the statement of kk:t38-collection-patterns naming only Map and List in its clauses, so it is left to the gate's ticket KK-WAVE0-S2-HOOK-LHS (against kk:t38-collection-patterns, settled: [ruling] reason (6) reads the statement's first sentence at the library's Set sort, SetItem(P1) .. SetItem(Pn) S denoting a set exactly where the values of P1 .. Pn are pairwise distinct items of it and S the set of its other items, .Set where none are, with kk:t35-set-concat-overlap and kk:t34-collection-values). The edit is at the labelled rule t38-set-library-only (kore.k section 12, lhsRole), which gives the library Set sort's unit, element and concatenation no role, so no Set pattern is a collection pattern. native/controls/c1981-kdcollset-t38-set-elem-beside-frame kills it: a(SetItem(X) S) => b(X, S) at a(SetItem(1) SetItem(2)) ends {b(1, SetItem(2)), b(2, SetItem(1))}, taken unsupported(\"KK-WAVE0-S2-HOOK-LHS\"); native/controls/c1982-kdcollset-t38-set-empty-frame too ({b(.Set)}) (krust krun of the mutant's own kcompile, answer.ts, KDCOLLSET) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-set-library-only]: lhsRoleBy(collSet, true, H:String) => collRole(collSet, H)'''
+  replace = '''rule [t38-set-library-only]: lhsRoleBy(collSet, true, _:String) => roleOther'''

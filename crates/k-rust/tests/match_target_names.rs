@@ -92,7 +92,9 @@ fn matched(target: &str, searching: bool) -> String {
                 capture_stdout: false,
                 execution_input: None,
                 request_literals: Vec::new(),
+                start_readings: Vec::new(),
                 reading_mode: Default::default(),
+                named_readings: Default::default(),
             },
         )
         .unwrap();
@@ -197,7 +199,9 @@ fn default_target_answers(
                 capture_stdout: false,
                 execution_input: None,
                 request_literals: Vec::new(),
+                start_readings: Vec::new(),
                 reading_mode: Default::default(),
+                named_readings: Default::default(),
             },
         )
         .unwrap();

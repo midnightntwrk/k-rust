@@ -1,0 +1,53 @@
+# The end the native kore.k must give the control c1981-kdcollset-t38-set-elem-beside-frame (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDCOLLSET); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries kk:t38-collection-patterns [ruling] reason (6)'s Set reading: one
+# element pattern beside one frame variable at the library's Set sort, at a set of two items, a
+# successor for each item.
+module = "C1981-KDCOLLSET-T38-SET-ELEM-BESIDE-FRAME"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+the tool adds nothing).
+The text: as c1900-kdcoll-t38-elem-beside-frame's, at a Set sort: KItem declared with hook{}("INT.Int");
+T with hook{}("SET.Set"), its element symbol elem declared at (KItem); unit, elem and concat by their
+SET hooks, unit at () : T, elem at (KItem) : T and concat at (T, T) : T; a of one argument at T and b
+of two, at (KItem, T), both of sort S; the one-value axioms of every a-term, b-term, unit-term and
+elem-term; a's and b's no-confusion axioms; the apart axiom \not(\and(a(X0), b(Y0, Y1))); S's no-junk
+axiom; and the rewrite axiom a(concat(elem(X), F)) => b(X, F), X an element variable of KItem and F of
+T. The start is a(concat(elem(1), elem(2))).
+The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test: no sort parameter, T declared with
+hook{}("SET.Set") whose element{}() attribute names one symbol, declared at (SortKItem{}), and every
+item place SortKItem{}; so T is the library's Set sort and no cell collection's (no cell symbol is
+declared). \dv{KItem}("1") and ("2") are the integers 1 and 2, one element each, apart
+(kk:t405-hook-attribute [ruling.kore] (3)).
+The start. elem(1) and elem(2) are the sets of the one item 1 and of the one item 2
+(kk:t34-collection-values); they have no item in common, 1 and 2 being apart, so concat gives t, the set
+of both items (kk:t35-set-concat-overlap [ruling]: where S and T have no element in common, S T is the
+set of the items of both), and the start is a(t), one element by a's one-value axiom.
+The match. The rewrite axiom holds at every valuation of X and F, and at each it gives every element its
+left side denotes a successor among those its right side denotes (kk:t38-collection-patterns [ruling]
+reason (2)). By a's no-confusion axiom, a(concat(elem(X), F)) denotes a(t) exactly where
+concat(elem(X), F) denotes t. By kk:t38-collection-patterns [ruling] reason (6), at the library's Set
+sort SetItem(P1) .. SetItem(Pn) S denotes a set exactly where the values of P1 .. Pn are pairwise
+distinct items of it and S is the set of its other items, a concatenation of sets with an item in
+common having no value (kk:t35-set-concat-overlap) and a set being given by its items
+(kk:t34-collection-values [ruling.kore] (3)). At n = 1: X an item of t and F the set of t's other item,
+two valuations, X = 1 with F = {2}, and X = 2 with F = {1}. Elsewhere (X no item of t, or F not the
+rest) the left side denotes another set or nothing, and the axiom states nothing at a(t).
+The step. a(t) has a successor at each valuation, b(1, {2}) and b(2, {1}), each one element by b's
+one-value axiom, and no other (kk:t38-collection-patterns [ruling] reason (5), kk:t02-step-successors
+[ruling.kore] (2) and (3)). No b-term is an a-term by the apart axiom, so no rule applies to either,
+and each is final (kk:t06-final-configuration).
+The end: the finals b(1, elem(2)) and b(2, elem(1)), each one-item set written as its elem term
+(../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled
+entry bears: unit and elem are one element each by their hooks (kk:t405-hook-attribute [ruling] (A))
+and by their written sentences, a and b by their written sentences, and every right side has a value,
+so kk:t03-applied-rule-blocks's point is not met. The end is the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(\dv{SortKItem{}}("1"), Lblelem{}(\dv{SortKItem{}}("2")))''',
+  '''Lblb{}(\dv{SortKItem{}}("2"), Lblelem{}(\dv{SortKItem{}}("1")))''',
+]

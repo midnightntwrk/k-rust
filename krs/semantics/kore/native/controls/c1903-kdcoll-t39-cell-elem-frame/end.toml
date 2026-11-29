@@ -1,0 +1,55 @@
+# The end the native kore.k must give the control c1903-kdcoll-t39-cell-elem-frame (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDCOLL); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries c1900's Map pattern, one element pattern beside one frame, at a
+# cell collection's sort (kk:t39-cell-collection-map) with two instances.
+module = "C1903-KDCOLL-T39-CELL-ELEM-FRAME"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (the no-junk axioms
+of S and XCell are the tool's, which name no successor).
+The text: I declared with hook{}("INT.Int"); XM with hook{}("MAP.Map"), its element symbol xbind
+declared at (I, XCell); the instance cell x : I -> XCell and the collection cell xs : XM -> S, both
+declared with cell{}(), as in c232-collslice-cell-map-order; xunit, xbind and xconcat by their MAP hooks;
+r : (XCell, XM) -> S, no cell; the one-value axioms of every x-, xs-, r-, xunit- and xbind-term; the
+no-confusion axioms of x, xs and r; the apart axiom \not(\and(xs(X0), r(Y0, Y1))); the no-junk axioms
+of XCell (x-terms) and S (xs- and r-terms); and the rewrite axiom xs(xconcat(xbind(K, C), M)) =>
+r(C, M), K of I, C of XCell and M of XM element variables. The start is
+xs(xconcat(xbind(1, x(1)), xbind(2, x(2)))).
+XM is a cell collection's sort by kk:t405-hook-attribute [ruling.kore] (5)'s test: it is the argument
+sort of xs, declared with cell{}(), and xbind is declared at (I, XCell), XCell the result sort of x,
+declared with cell{}(), and I x's first argument sort. So by kk:t39-cell-collection-map [ruling.kore]
+the hooks state at XM what MAP's do at Map, with I the key and XCell the value: xunit the empty map,
+xbind(k, c) the binding of k to c, xconcat of two collections with no key in common the map of the
+bindings of both (kk:t36-map-concat), every element of XM such a finite map
+(kk:t34-collection-values, its [ruling.kore] (4) at a cell collection's sort). \dv{I}("1") and ("2")
+are the integers 1 and 2, one element each and apart (kk:t405-hook-attribute [ruling.kore] (3)), and
+x(1), x(2) one element each by x's one-value axiom.
+The start. xbind(1, x(1)) and xbind(2, x(2)) are the maps of the bindings 1 |-> x(1) and 2 |-> x(2);
+their keys are apart, so xconcat gives m, the map of both (kk:t36-map-concat [ruling.kore] (3), by
+kk:t39-cell-collection-map [ruling.kore] at XM), and the start is xs(m), one element.
+The match. As at c1900-kdcoll-t38-elem-beside-frame, at every valuation the rewrite axiom gives every
+element its left side denotes a successor (kk:t38-collection-patterns [ruling] reason (2)), and by xs's
+no-confusion axiom the left side denotes xs(m) exactly where xconcat(xbind(K, C), M) denotes m.
+kk:t38-collection-patterns [ruling.kore] (2) derives where that is from kk:t36-map-concat [ruling.kore]
+(2) and (3) and kk:t34-collection-values [ruling.kore] (3) alone, which kk:t39-cell-collection-map
+[ruling.kore] states at XM as at Map; so the same derivation holds here: exactly where K |-> C is a
+binding of m and M the map of m's other bindings. Two valuations: K = 1, C = x(1), M = 2 |-> x(2), and
+K = 2, C = x(2), M = 1 |-> x(1).
+The step. xs(m) has the successors r(x(1), xbind(2, x(2))) and r(x(2), xbind(1, x(1))), each one
+element by r's one-value axiom, and no other (kk:t38-collection-patterns [ruling] reason (5),
+kk:t02-step-successors [ruling.kore] (2) and (3)). They are two elements, x(1) and x(2) apart by x's
+no-confusion axiom, though no sentence needs it. No r-term is an xs-term by the apart axiom, so no rule
+applies to either, and each is final (kk:t06-final-configuration).
+The end: the finals r(x(1), xbind(2, x(2))) and r(x(2), xbind(1, x(1))), each one-binding map written as
+its xbind term (../SCHEMA.md 2.3's normal form of a collection, a convention, not a ruling). No
+unsettled entry bears: xunit and xbind are one element each by their hooks (kk:t405-hook-attribute
+[ruling] (A)) and by their written sentences, x, xs and r by their written sentences, and every right
+side has a value, so kk:t03-applied-rule-blocks's point is not met. The end is the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lblr{}(Lblx{}(\dv{SortI{}}("1")), Lblxbind{}(\dv{SortI{}}("2"), Lblx{}(\dv{SortI{}}("2"))))''',
+  '''Lblr{}(Lblx{}(\dv{SortI{}}("2")), Lblxbind{}(\dv{SortI{}}("1"), Lblx{}(\dv{SortI{}}("1"))))''',
+]
