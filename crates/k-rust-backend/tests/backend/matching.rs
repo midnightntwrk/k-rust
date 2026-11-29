@@ -1071,9 +1071,10 @@ fn function_overload_equal() -> k_rust_backend::open_point::ParameterReading {
 
 /// `upper(X)` on a rule's left side against `inj(value)`: `upper` is a constructor overloading
 /// the function `lower`, and whether `upper(X)` is `inj(value)` for some `X` turns on whether
-/// `lower` takes some element of `Sub` to `value`, which nothing in the text states
-/// (kk:t332-ovl-fun-lhs-int, decided `rest`). So no reading refutes the pair: the match is left
-/// indeterminate, outside every scope as in one.
+/// `lower` takes some element of `Sub` to `value`: under kk:t332-ovl-fun-lhs-int's default
+/// `terms-only`, some element its terms build, which the text does not state here and krust
+/// would have to invert `lower` to find. So the pair is not refuted by its roots: the match is
+/// left indeterminate, outside every scope as in one.
 #[test]
 fn leaves_an_overloading_constructor_pattern_against_a_rigid_domain_value_open() {
     let definition = overload_definition();

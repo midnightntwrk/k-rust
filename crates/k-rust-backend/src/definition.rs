@@ -6309,6 +6309,33 @@ fn symbol_attributes(
     } else {
         smtlib.map(SmtType::Lib)
     };
+    // `symbol'Kywd'` is an attribute no sentence describes (kk:t756-symbol-label-names): only
+    // the `BYTES` conversions ask it, where the registry row hook-constant-recognition decides
+    // that a constant is recognised by its id and the keyword's other answer is recorded. So it
+    // is read leniently, a string argument as the keyword it writes and any other shape as none,
+    // and it fails no load.
+    let keywords: Vec<&str> = attributes
+        .0
+        .iter()
+        .filter_map(|pattern| match pattern {
+            kore::Pattern::Application { symbol, arguments }
+                if symbol.name == KoreAttribute::Symbol.as_str() =>
+            {
+                match arguments.as_slice() {
+                    [kore::Pattern::String(value)] => value.as_utf8().ok(),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+        .collect();
+    let parted_constant_keywords = crate::builtin::constant_marks_part(symbol_name, &keywords)
+        .then(|| {
+            keywords
+                .iter()
+                .map(|keyword| Name::from(*keyword))
+                .collect()
+        });
     // Every field is named, so a new declared field of `SymbolAttributes` does not compile here
     // until the internalizer decides it from the declaration (`cell_collection_instance` is not
     // declared: `attach_cell_collections` sets it).
@@ -6331,6 +6358,7 @@ fn symbol_attributes(
         collection: None,
         result_collection: None,
         stated,
+        parted_constant_keywords,
     }
     .into())
 }

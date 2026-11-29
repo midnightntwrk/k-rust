@@ -1549,11 +1549,13 @@ const SCALARS: &str = r#"
   symbol doneF{}(SortFloat{}) : SortC{} [constructor{}()]
 
   sort SortEndianness{} []
-  symbol LbllittleEndianBytes{}() : SortEndianness{} [constructor{}()]
-  symbol LblbigEndianBytes{}() : SortEndianness{} [constructor{}()]
+  symbol LbllittleEndianBytes{}() : SortEndianness{}
+    [constructor{}(), symbol'Kywd'{}("littleEndianBytes")]
+  symbol LblbigEndianBytes{}() : SortEndianness{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
   sort SortSignedness{} []
-  symbol LblsignedBytes{}() : SortSignedness{} [constructor{}()]
-  symbol LblunsignedBytes{}() : SortSignedness{} [constructor{}()]
+  symbol LblsignedBytes{}() : SortSignedness{} [constructor{}(), symbol'Kywd'{}("signedBytes")]
+  symbol LblunsignedBytes{}() : SortSignedness{}
+    [constructor{}(), symbol'Kywd'{}("unsignedBytes")]
   hooked-symbol bytes2Int{}(SortBytes{}, SortEndianness{}, SortSignedness{}) : SortInt{}
     [function{}(), total{}(), hook{}("BYTES.bytes2int")]
 "#;

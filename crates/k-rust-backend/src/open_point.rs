@@ -495,19 +495,28 @@ open_points! {
     /// kk:t332-ovl-fun-lhs-int, a departure whose default is `terms-only` (rel51): whether a
     /// left side's application of a constructor production that overloads a function production
     /// matches a term of another root, which turns on whether some element of an argument sort
-    /// the text leaves unconfined is taken by the constructor to it. krust computes no value
-    /// there under any reading yet: the matcher neither refutes nor matches such a pair and
-    /// names the point, a stop in every mode ([`separates_overloading_constructor_pattern`];
-    /// ticket krust-rel51-pending-overloading-constructor-in-left-side).
+    /// the text leaves unconfined is taken by the constructor to it. Under `terms-only` every
+    /// element there is built by the sort's terms, so the pair is the function's own question,
+    /// whether it takes some covered argument to the subject's: `run(dblExp(V))` matches
+    /// `run(inj(4))` and not `run(inj(3))`. krust computes that nowhere, since no step inverts
+    /// the function (a left side written already lowered, `run(inj(dblInt(I)))`, halts
+    /// `Instantiation` at both), and refuting the pair by its roots would give `done(1)` at
+    /// `run(4)` too, the backends' departing answer. So the matcher neither refutes nor matches
+    /// such a pair and names the point, a stop in every mode
+    /// ([`separates_overloading_constructor_pattern`]; ticket
+    /// krust-rel51-pending-overloading-constructor-in-left-side).
     pub const OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE: Self =
         Self::at("overloading-constructor-in-left-side");
 
     /// kk:t790-hook-constant-recognition, whose default is `by-id` (rel51): which mark of a
     /// symbol declaration, its name or its `symbol'Kywd'` attribute, makes it one of `BYTES`'
     /// constants `LE`, `BE`, `Signed` and `Unsigned` at `BYTES.bytes2int` and `BYTES.int2bytes`.
-    /// The marks part only in a written text. No site records the point yet: `builtin::bytes`
-    /// recognises the constants by name alone, the default `by-id`, silently (ticket
-    /// krust-hook-constant-recognition).
+    /// The marks part only in a written text (the load keeps a parting symbol's keywords,
+    /// `SymbolAttributes::parted_constant_keywords`). `builtin::bytes` recognises the constants
+    /// by id, the default `by-id`; where an argument's marks part it reads the point there
+    /// (`by_id_where_marks_part`): a default-mode run takes `by-id` and records it, a strict run
+    /// stops, and work in no scope leaves the application unevaluated. Where the marks agree
+    /// nothing rests on the row and nothing is recorded.
     pub const HOOK_CONSTANT_RECOGNITION: Self = Self::at("hook-constant-recognition");
 }
 
@@ -998,6 +1007,9 @@ pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
 pub(crate) const VALUE_ORDER: &str = "value-order";
 /// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
 pub(crate) const ZERO: &str = "zero";
+/// kk:t790-hook-constant-recognition's reading `by-id`: a symbol is `LE`, `BE`, `Signed` or
+/// `Unsigned` by its KORE id, whatever its `symbol'Kywd'` writes.
+pub(crate) const BY_ID: &str = "by-id";
 /// kk:t466-string-int-conversions-off-syntax's reading `lowercase` (point
 /// base2string-letter-case): every letter `Base2String` writes is lower case.
 pub(crate) const LOWERCASE: &str = "lowercase";
@@ -1439,26 +1451,18 @@ impl std::error::Error for NamedReadingError {}
 ///   points in their own right.
 const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness"];
 
-/// The parameters whose default krust's code does not take, reading the point silently by
-/// another reading: a run under named readings refuses even the default there.
-///
-/// - hook-constant-recognition (kk:t790-hook-constant-recognition), decided `rest`: `builtin::bytes`
-///   recognises `BYTES`' constants by name alone (`by-id`), recording nothing.
-const SILENT_OTHER_READING: &[&str] = &["hook-constant-recognition"];
-
 /// Whether krust's code takes `reading` of `parameter` wherever a run meets the parameter, so
 /// that a run under named readings naming it computes by it: a reading of a parameter of
-/// [`ALTERNATIVE_READINGS`]; the default of a parameter whose sites take it (not one of
-/// [`SILENT_OTHER_READING`]); or a reading a definition's load records that only withholds
+/// [`ALTERNATIVE_READINGS`]; the default of a parameter (hook-constant-recognition's `by-id`
+/// among them, which `builtin::bytes` computes by at every site, recording it where a constant's
+/// two marks part); or a
+/// reading a definition's load records that only withholds
 /// ([`load_reading_withholds_only`]), which a run takes where the load records it and the load's
 /// verdicts rest on (a load that records another reading of the parameter is refused at the run,
 /// [`NamedReadings::load_conflict`]).
 fn code_takes(parameter: &Parameter, reading: &'static str) -> bool {
     if ALTERNATIVE_READINGS.contains(&parameter.name) {
         return true;
-    }
-    if SILENT_OTHER_READING.contains(&parameter.name) {
-        return false;
     }
     let taken = ParameterReading {
         parameter: parameter.name,
@@ -3009,9 +3013,11 @@ fn answers_by_load_reading_apart(reading: ParameterReading) -> Option<bool> {
 
 /// Whether a matcher may refute a left side's application of a constructor production that
 /// overloads a function production against a term of another root
-/// ([`OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE`]): never. The row's default is `rest`,
-/// no value, so the pair is left undecided and the point named: a run stops there in every mode
-/// and work that takes no reading withholds.
+/// ([`OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE`]): never. The row's default
+/// `terms-only` refutes the pair exactly where the function takes no covered argument to the
+/// subject, which krust does not compute, and matches it elsewhere; a root refutation would
+/// refute both. So the pair is left undecided and the point named, with no reading taken: a
+/// run stops there in every mode and work that takes no reading withholds.
 pub(crate) fn separates_overloading_constructor_pattern() -> bool {
     let _ = answer_readings(OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE, &[None]);
     false
@@ -3776,8 +3782,7 @@ mod tests {
             NamedReadingError::UnknownPoint { .. }
         ));
         // A reading krust's code has no path for: t03's other reading (the step takes
-        // `applied-blocks` only), and hook-constant-recognition's default, which the code
-        // does not take.
+        // `applied-blocks` only).
         let pathless = refused(&["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]);
         assert_eq!(
             pathless,
@@ -3787,11 +3792,15 @@ mod tests {
             }
         );
         assert!(pathless.could_not_apply());
-        let silent = Parameter::named(OpenPoint::HOOK_CONSTANT_RECOGNITION.parameter).unwrap();
-        let Choice::Default(default) = silent.choice else {
+        // hook-constant-recognition's default `by-id` (rel51) is the reading `builtin::bytes`
+        // computes by, recognising `BYTES`' constants by id (and recording it where a constant's
+        // marks part): a run naming it is accepted.
+        let by_id = Parameter::named(OpenPoint::HOOK_CONSTANT_RECOGNITION.parameter).unwrap();
+        let Choice::Default(default) = by_id.choice else {
             panic!("hook-constant-recognition is decided by a default");
         };
-        assert!(refused(&[silent.reading_id(default).as_str()]).could_not_apply());
+        assert_eq!(default, "by-id");
+        assert!(NamedReadings::from_ids(&[by_id.reading_id(default).as_str()]).is_ok());
         // Accepted: a default krust takes, both readings of an alternative parameter, and a
         // load's withholding reading.
         let accepted = NamedReadings::from_ids(&[

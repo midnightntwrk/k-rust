@@ -3137,8 +3137,11 @@ impl<'a> Matcher<'a> {
     /// of a constructor production that overloads a function production (kk:t330-ovl-fun-ctor,
     /// [`Matcher::overloads_function`]) from a term of another root. On the pattern's side it
     /// never may: whether the left side's application is that term turns on elements of its
-    /// arguments' sorts the text leaves unconfined (kk:t332-ovl-fun-lhs-int, default `rest`),
-    /// so the pair is left undecided and the point named
+    /// arguments' sorts the text leaves unconfined (kk:t332-ovl-fun-lhs-int), and under the
+    /// default `terms-only`, which confines them to its terms, on whether the function takes
+    /// some covered argument to the subject, an inversion krust does not compute; a root
+    /// refutation would answer `no` where `terms-only` answers `yes`, so the pair is left
+    /// undecided and the point named
     /// ([`crate::open_point::separates_overloading_constructor_pattern`]). On the subject's
     /// side alone, the subject is a term of the constructor, and separating it is its
     /// constructor sentences at the arguments the function does not cover, the reading
