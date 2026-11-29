@@ -751,7 +751,7 @@ fn range_map_keys_list_and_values_at_one_pair_are_determined() {
 /// order, ascending by lower bound whatever the writing, records no reading, and marks the class
 /// `rangemap-order`, which names no registry row and cites t566. A strict execution takes no
 /// order: the application is left unevaluated, with no reading and no mark, as outside an
-/// execution.
+/// execution, and its final state, which still holds the range map, is refused at it.
 #[test]
 fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
     use k_rust_backend::builtin::ChosenClass;
@@ -818,6 +818,17 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
         assert!(
             strict.implementation_chosen_values.is_empty(),
             "{application}: strict"
+        );
+        // The withheld application's detail names t566 (`builtin`'s
+        // `the_range_map_order_cites_its_ruling`); the leaf, a final state still holding the
+        // range map argument, is refused there as the range map's own unsupported hook.
+        let halt = match &leaf.halt_reason {
+            HaltReason::Simplification(error) => error.to_string(),
+            other => format!("{other:?}").chars().take(200).collect(),
+        };
+        assert!(
+            halt.starts_with("unsupported hook 'RANGEMAP.elementRng'"),
+            "{application}: strict halt: {halt}"
         );
     }
 }
