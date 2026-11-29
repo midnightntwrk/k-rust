@@ -11216,18 +11216,23 @@ module KORE-NATIVE
   rule fDecAt(T, Neg, D, X, N, M) => fNum(fClass(D, X, N, M), Neg, D, X, N, M) requires T ==String "" andBool D >Int 0
   rule fNum(fcExact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
   rule fNum(fcInexact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
-  // The datum, read by the host (S2FHOST, 2026-11-29): STRING.string2float of the literal's datum
-  // text, the digits D with a point, the exponent X and the suffix pNxM, a string both of t90's
-  // readings read alike (a point and an integer part, an exponent, pNxM: t90 (1)), whose value is the
-  // one this literal states (the same D * 10^X at the same format). fClass has placed q in range and
-  // nearer one datum than any other (fcExact, fcInexact), so the nearest datum is one and the host's
-  // rounding names no choice there: kore.k hands it only the string, the value it states being
-  // the host's reading (HOOK-PLAN 6.2 (a)), and no rounding is computed in K. A tie, a past-range
-  // literal, a zero and a field of 0 are kore.k's own rules, decided before the host is asked.
+  // The datum, built on the host from integers (kink admits no token-creating hook into a hooked
+  // sort, so STRING.string2token at Float is not called): q * 2^-U rounded to the nearest integer S
+  // (q is no tie here, so the nearest is one integer: floor(q * 2^-U + 1/2)), S * 2^U being the
+  // nearest datum (S <= 2^N; at most the largest value, q being in range). Int2Float(S) is exact (S
+  // is a datum: at most N bits), and each scaling by a power of two below is exact, every
+  // intermediate lying between the datum and S, inside the range.
   syntax Float ::= fBuild(Bool, Int, Int, Int, Int)  [function, total, symbol(fBuild)]   // negative, D, X, N, M
+                 | fBuildQ(Bool, Int, Int, Int, Int) [function, total, symbol(fBuildQ)]  // negative, A, B, N, M
+                 | fBuildU(Bool, Int, Int, Int, Int, Int) [function, total, symbol(fBuildU)]   // negative, A, B, U, N, M
                  | fScale(Float, Int, Int, Int)      [function, total, symbol(fScale)]   // F * 2^U, N, M
-  rule fBuild(Neg, D, X, N, M)
-    => String2Float(#if Neg #then "-" #else "" #fi +String Int2String(D) +String ".0e" +String Int2String(X) +String fSuf(N, M))
+  rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
+  rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
+  rule fBuildQ(Neg, A, B, N, M) => fBuildU(Neg, A, B, maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M)), N, M)
+  rule fBuildU(Neg, A, B, U, N, M) => fScale(Int2Float(#if Neg #then 0 -Int fRound(A, B, U) #else fRound(A, B, U) #fi, N, M), U, N, M)
+  syntax Int ::= fRound(Int, Int, Int) [function, total, symbol(fRound)]   // floor(A / B * 2^-U + 1/2)
+  rule fRound(A, B, U) => (A *Int (2 ^Int (1 -Int U)) +Int B) /Int (2 *Int B) requires U <=Int 0
+  rule fRound(A, B, U) => (2 *Int A +Int B *Int (2 ^Int U)) /Int (B *Int (2 ^Int (U +Int 1))) requires U >Int 0
   rule fScale(F, U, _, _) => F requires U ==Int 0
   rule fScale(F, U, N, M) => fScale(F *Float Int2Float(2 ^Int minInt(U, 64), N, M), U -Int minInt(U, 64), N, M) requires U >Int 0
   rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, 64), N, M), U +Int minInt(0 -Int U, 64), N, M) requires U <Int 0
@@ -11988,8 +11993,10 @@ module KORE-NATIVE
   // Float's syntax (S2FHOST, 2026-11-29): the Float the literal denotes (t470 (2): "The String will be
   // represented in the syntax of the `Float` sort", 1799-1801, so String2Float of a literal is its
   // value), read by the decoder that reads a \dv (fLit), so which strings are literals and what each
-  // states are t90's and t290's as there, and a number's datum is the host's STRING.string2float of a
-  // text both readings read alike (fBuild; rule t470-string2float-literal-value). A string past its
+  // states are t90's and t290's as there, and a number's datum is the one that literal's \dv names,
+  // built by the same reader from the integers the decoder hands it (fBuild, exact integer
+  // arithmetic in K; rule t470-string2float-literal-value): String2Float of a literal and the literal
+  // are one value by construction, and no host string reader is asked. A string past its
   // format's range (fOvf): the infinity of its sign and format, kk:t90-float-literal-forms's decided
   // overflow-to-infinity, written as that token (hInf, as fArg reads it at a hook; rule
   // t470-string2float-above-range-infinity), never the host's above-range term. The token Infinity:

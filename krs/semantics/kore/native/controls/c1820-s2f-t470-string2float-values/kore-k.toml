@@ -27,8 +27,8 @@
 #   {c1(1.5p53x11, 0.25p24x8)}, settled.
 #   What this control tells. String2Float's value at two literals, at two formats (a reader that drops the
 #   suffix gives 0.25 at binary64, one that leaves a literal unread a ticket), and no value at " 1.0": a
-#   kore.k taking the measured backend's sense there (its mpfr_set_str skips the leading space and gives
-#   1 in binary64, t470's note) adds the final c2(1.0p53x11).
+#   kore.k taking the measured backend's value there (1 at " 1.0", t470's note; read as 1 in binary64,
+#   the format of a string without a suffix) adds the final c2(1.0p53x11).
 
 [inputs]
 DEF = { "$file" = "c1820-s2f-t470-string2float-values.kore" }
