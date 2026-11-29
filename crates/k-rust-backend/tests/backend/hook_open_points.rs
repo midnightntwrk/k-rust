@@ -3020,7 +3020,7 @@ fn float_bounds_off_the_point_name_no_row() {
         })
     };
     for symbol in ["minValueFloat", "maxValueFloat"] {
-        for [precision, exponent_bits] in [[24, 8], [53, 11]] {
+        for [precision, exponent_bits] in [[24, 8], [53, 11], [11, 5]] {
             for outcome in refusal(symbol, precision, exponent_bits) {
                 assert_eq!(
                     outcome,
@@ -3034,7 +3034,8 @@ fn float_bounds_off_the_point_name_no_row() {
     for outcome in refusal("maxValueFloat", 1, 1) {
         assert_eq!(outcome, (1, None), "maxValueFloat(1, 1)");
     }
-    for (symbol, precision, exponent_bits, format) in [("minValueFloat", 113, 15, "p113x15")] {
+    // A format with a field of 1 other than p1x1 is refused, naming no row.
+    for (symbol, precision, exponent_bits, format) in [("minValueFloat", 24, 1, "p24x1")] {
         for (depth, detail) in refusal(symbol, precision, exponent_bits) {
             let detail = detail.expect("refused");
             assert_eq!(depth, 0, "{detail}");

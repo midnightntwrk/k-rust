@@ -91,12 +91,10 @@ const NOT_EVALUATED: &[&str] = &[
     "STRING.category",
     "STRING.directionality",
     "STRING.findChar",
-    "STRING.float2string",
     "STRING.floatFormat",
     "STRING.replace",
     "STRING.replaceFirst",
     "STRING.rfindChar",
-    "STRING.string2float",
     "STRING.uuid",
     "SUBSTITUTION.substMany",
 ];

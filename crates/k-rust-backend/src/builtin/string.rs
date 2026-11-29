@@ -57,6 +57,8 @@ pub(super) fn evaluate(
         "STRING.ord" => ord(arguments),
         "STRING.token2string" => token_to_string(arguments),
         "STRING.string2token" => string_to_token(arguments, declaration),
+        // The conversions between a `Float` and its literal text (`builtin::float`).
+        "STRING.string2float" | "STRING.float2string" => super::float::evaluate(hook, arguments),
         _ => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
@@ -223,12 +225,11 @@ fn characters_in_range(
 ) -> HookResult<BuiltinResult> {
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || {
-        (reading? == crate::open_point::CHARACTERS_IN_RANGE)
-            .then(|| {
-                Stated::Answer(BuiltinResult::Value(string_term(code_points(
-                    value, start, end,
-                ))))
-            })
+        (reading? == crate::open_point::CHARACTERS_IN_RANGE).then(|| {
+            Stated::Answer(BuiltinResult::Value(string_term(code_points(
+                value, start, end,
+            ))))
+        })
     })
 }
 
@@ -419,10 +420,8 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
         }
     }
     let replaced = haystack.replace(needle, replacement);
-    let rests = (holds_above_255(haystack)
-        || holds_above_255(needle)
-        || holds_above_255(replacement))
-        && {
+    let rests =
+        (holds_above_255(haystack) || holds_above_255(needle) || holds_above_255(replacement)) && {
             let (bytes, needle) = (byte_spelling(haystack), byte_spelling(needle));
             let mut in_bytes = Vec::with_capacity(bytes.len());
             let mut from = 0;
@@ -518,12 +517,15 @@ fn empty_needle(
         .flatten();
     // Where the picks' value counts code points and the byte sense's differs (`wide`), it rests
     // on string-code-point-above-255 too, at krust's pick `code-points`.
-    let code_points = (wide && value.is_some())
-        .then_some((OpenPoint::STRING_CODE_POINT_ABOVE_255, CODE_POINTS));
+    let code_points =
+        (wide && value.is_some()).then_some((OpenPoint::STRING_CODE_POINT_ABOVE_255, CODE_POINTS));
     let readings: Vec<_> = picks
         .iter()
         .copied()
-        .chain(std::iter::once((OpenPoint::SEARCH_AT_LENGTH, OCCURS_AT_LENGTH)))
+        .chain(std::iter::once((
+            OpenPoint::SEARCH_AT_LENGTH,
+            OCCURS_AT_LENGTH,
+        )))
         .chain(code_points)
         .map(|(of, pick)| match value {
             Some(_) => (of, chosen_or_picked(of, false, pick)),
@@ -613,8 +615,12 @@ fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
     // A code point index, where the byte sense counts bytes.
     let answered = |index: i64| -> HookResult<BuiltinResult> {
         let rests = (holds_above_255(haystack) || holds_above_255(needle))
-            && byte_search(&byte_spelling(haystack), &byte_spelling(needle), &start, reverse)?
-                != Some(index);
+            && byte_search(
+                &byte_spelling(haystack),
+                &byte_spelling(needle),
+                &start,
+                reverse,
+            )? != Some(index);
         above_255(rests, &arguments[0], || found(index))
     };
     if start.sign() == Sign::Minus {
@@ -639,8 +645,12 @@ fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
         // The search from 0 counts code points; where the byte sense's from 0 differs, the
         // value rests on string-code-point-above-255 too, at krust's pick `code-points`.
         if (holds_above_255(haystack) || holds_above_255(needle))
-            && byte_search(&byte_spelling(haystack), &byte_spelling(needle), &BigInt::from(0), false)?
-                != Some(index)
+            && byte_search(
+                &byte_spelling(haystack),
+                &byte_spelling(needle),
+                &BigInt::from(0),
+                false,
+            )? != Some(index)
         {
             coupled.push((OpenPoint::STRING_CODE_POINT_ABOVE_255, CODE_POINTS));
         }
@@ -757,7 +767,10 @@ fn rest_at(
         .map(|(other, pick)| (*other, chosen_or_picked(*other, false, pick)))
         .collect();
     let readings: Vec<_> = std::iter::once((point, own))
-        .chain(also.iter().map(|other| (*other, chosen_reading(*other, false))))
+        .chain(
+            also.iter()
+                .map(|other| (*other, chosen_reading(*other, false))),
+        )
         .chain(coupled.iter().copied())
         .collect();
     super::at_open_points(point, &readings, at, || match own? {
@@ -821,7 +834,6 @@ fn search(haystack: &str, needle: &str, start: &BigInt, reverse: bool) -> HookRe
         .and_then(|index| i64::try_from(index).ok())
         .unwrap_or(-1))
 }
-
 
 /// Byte offsets at which the code points of a `String` value, stored as UTF-8, start.
 fn code_point_offsets(value: &str) -> impl Iterator<Item = usize> + '_ {
@@ -1701,8 +1713,12 @@ mod tests {
                 )
             }
         };
-        for (value, base, lower) in [(255, 16, "ff"), (-255, 16, "-ff"), (10, 11, "a"), (35, 36, "z")]
-        {
+        for (value, base, lower) in [
+            (255, 16, "ff"),
+            (-255, 16, "-ff"),
+            (10, 11, "a"),
+            (35, 36, "z"),
+        ] {
             assert_reads(
                 point,
                 LOWERCASE,
@@ -1850,7 +1866,10 @@ mod tests {
         assert_eq!((one.len(), three.len()), (2, 4));
         assert_eq!((&one[1..2], &three[1..2]), (&[128][..], &[196][..]));
         let search = |haystack: &[u8]| byte_search(haystack, b"b", &BigInt::from(0), false);
-        assert_eq!((search(&one).ok(), search(&three).ok()), (Some(Some(-1)), Some(Some(3))));
+        assert_eq!(
+            (search(&one).ok(), search(&three).ok()),
+            (Some(Some(-1)), Some(Some(3)))
+        );
         assert_eq!(one, byte_spelling("\u{c4}\u{80}"));
     }
 
@@ -2093,7 +2112,9 @@ mod tests {
     #[test]
     fn the_at_length_group_reads_one_shared_choice() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{AT_OR_BEFORE, DESCRIPTION, OpenPoint, ParameterReading, ReadingMode};
+        use crate::open_point::{
+            AT_OR_BEFORE, DESCRIPTION, OpenPoint, ParameterReading, ReadingMode,
+        };
         let at = |hook: &'static str, arguments: Vec<Term>| {
             move || super::evaluate(hook, &arguments, declared(None))
         };
@@ -2165,8 +2186,8 @@ mod tests {
             };
             assert_eq!(result, value, "{site}");
             for reading in &taken {
-                let row = crate::open_point::Parameter::named(reading.parameter)
-                    .expect("a registry row");
+                let row =
+                    crate::open_point::Parameter::named(reading.parameter).expect("a registry row");
                 assert!(
                     row.krust_pick(reading.reading) || reading.parameter == "rfind-direction",
                     "{site}: {reading:?} is no krust pick"
@@ -2177,10 +2198,18 @@ mod tests {
             for reading in &readings {
                 assert!(taken.contains(reading), "{site}: {taken:?}");
             }
-            assert_eq!(in_mode(ReadingMode::Strict, &evaluation), Err(halt), "{site}");
+            assert_eq!(
+                in_mode(ReadingMode::Strict, &evaluation),
+                Err(halt),
+                "{site}"
+            );
         }
         for (site, evaluation, value) in [
-            ("findString(abc, \"\", 1)", at("STRING.find", vec![s("abc"), s(""), i(1)]), 1),
+            (
+                "findString(abc, \"\", 1)",
+                at("STRING.find", vec![s("abc"), s(""), i(1)]),
+                1,
+            ),
             (
                 "countAllOccurrences(abab, b)",
                 at("STRING.countAllOccurrences", vec![s("abab"), s("b")]),
@@ -2424,12 +2453,7 @@ mod tests {
         // unevaluated (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its
         // own value at a `rest` row in default mode).
         for (point, hook, pick, value) in [
-            (
-                OpenPoint::FIND_NEGATIVE_INDEX,
-                "STRING.find",
-                FROM_START,
-                2,
-            ),
+            (OpenPoint::FIND_NEGATIVE_INDEX, "STRING.find", FROM_START, 2),
             (
                 OpenPoint::RFIND_BELOW_ZERO,
                 "STRING.rfind",
@@ -2665,8 +2689,18 @@ mod tests {
         at_point("hello", "", BigInt::from(5), OpenPoint::SEARCH_AT_LENGTH);
         at_point("a🦀é🦀", "", BigInt::from(4), OpenPoint::SEARCH_AT_LENGTH);
         at_point("", "", BigInt::from(0), OpenPoint::SEARCH_AT_LENGTH);
-        at_point("hello", "l", BigInt::from(-5), OpenPoint::FIND_NEGATIVE_INDEX);
-        at_point("hello", "", BigInt::from(-1), OpenPoint::FIND_NEGATIVE_INDEX);
+        at_point(
+            "hello",
+            "l",
+            BigInt::from(-5),
+            OpenPoint::FIND_NEGATIVE_INDEX,
+        );
+        at_point(
+            "hello",
+            "",
+            BigInt::from(-1),
+            OpenPoint::FIND_NEGATIVE_INDEX,
+        );
         at_point("hello", "h", -&beyond_i64, OpenPoint::FIND_NEGATIVE_INDEX);
         // Moved: -1 here, past the code-point length 4; the byte sense finds `""` at byte 5 of
         // the ten (cause: KCore's row string-code-point-above-255, decided rest).
@@ -2689,7 +2723,11 @@ mod tests {
             assert_eq!(
                 evaluate(
                     "STRING.find",
-                    vec![string_term(haystack), string_term(needle), int_term(start.clone())],
+                    vec![
+                        string_term(haystack),
+                        string_term(needle),
+                        int_term(start.clone())
+                    ],
                 ),
                 BuiltinResult::Value(int_term(BigInt::from(-1))),
                 "findString({haystack:?}, {needle:?}, {start})"
@@ -2726,19 +2764,79 @@ mod tests {
         use crate::open_point::OpenPoint;
         let beyond_i64: BigInt = BigInt::from(1_u8) << 100;
         for (haystack, needle, start, expected) in [
-            ("hello", "l", BigInt::from(4), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "l", BigInt::from(2), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "l", BigInt::from(1), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "l", BigInt::from(100), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "l", beyond_i64.clone(), Err(OpenPoint::RFIND_DIRECTION)),
-            ("a🦀é🦀", "🦀", BigInt::from(2), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "", beyond_i64.clone(), Err(OpenPoint::SEARCH_AT_LENGTH)),
-            ("hello", "", BigInt::from(5), Err(OpenPoint::SEARCH_AT_LENGTH)),
+            (
+                "hello",
+                "l",
+                BigInt::from(4),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "l",
+                BigInt::from(2),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "l",
+                BigInt::from(1),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "l",
+                BigInt::from(100),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "l",
+                beyond_i64.clone(),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "a🦀é🦀",
+                "🦀",
+                BigInt::from(2),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "",
+                beyond_i64.clone(),
+                Err(OpenPoint::SEARCH_AT_LENGTH),
+            ),
+            (
+                "hello",
+                "",
+                BigInt::from(5),
+                Err(OpenPoint::SEARCH_AT_LENGTH),
+            ),
             ("", "", BigInt::from(0), Err(OpenPoint::SEARCH_AT_LENGTH)),
-            ("hello", "h", BigInt::from(-1), Err(OpenPoint::RFIND_BELOW_ZERO)),
-            ("hello", "", -beyond_i64.clone(), Err(OpenPoint::RFIND_BELOW_ZERO)),
-            ("hello", "", BigInt::from(3), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "", BigInt::from(0), Err(OpenPoint::RFIND_DIRECTION)),
+            (
+                "hello",
+                "h",
+                BigInt::from(-1),
+                Err(OpenPoint::RFIND_BELOW_ZERO),
+            ),
+            (
+                "hello",
+                "",
+                -beyond_i64.clone(),
+                Err(OpenPoint::RFIND_BELOW_ZERO),
+            ),
+            (
+                "hello",
+                "",
+                BigInt::from(3),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "",
+                BigInt::from(0),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
             // Moved: the directions agree at 3, which was the value here; the byte sense's last
             // occurrence at or before 3 is the crab's first, at byte 1 (cause: KCore's row
             // string-code-point-above-255, decided rest).

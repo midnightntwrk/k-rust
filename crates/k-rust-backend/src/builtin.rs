@@ -1408,8 +1408,8 @@ fn evaluate_composed(
     // This one check stands for every reader and every namespace (`builtin_value_operands` says
     // which arguments each hook reads as builtin values).
     if let Some(facts) = facts
-        && let Some(argument) =
-            builtin_value_operands(hook, arguments).find(|argument| misread_by_name(argument, facts))
+        && let Some(argument) = builtin_value_operands(hook, arguments)
+            .find(|argument| misread_by_name(argument, facts))
     {
         return evaluation.exit(Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::ArgumentSortUnhooked {
@@ -1443,12 +1443,11 @@ fn evaluate_composed(
             // (`SortB` hooked `BOOL.Bool`), the value is an element of it, its domain being the
             // hook's (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1): the value of a
             // hooked symbol is an element of its declared result sort), and it is placed there.
-            let (value, placed) = match facts
-                .and_then(|facts| at_declared_domain(&value, result_sort, facts))
-            {
-                Some(at_sort) => (at_sort, Some(value)),
-                None => (value, None),
-            };
+            let (value, placed) =
+                match facts.and_then(|facts| at_declared_domain(&value, result_sort, facts)) {
+                    Some(at_sort) => (at_sort, Some(value)),
+                    None => (value, None),
+                };
             // A builtin hook declared at a sort whose hook gives its values another kind (a sort
             // hooked `FLOAT.Float` under another name, a token sort for a `STRING` result) builds
             // a domain value of another kind than the definition gives its sort: no value of the
@@ -2062,9 +2061,8 @@ fn ffi_free(
     // and the hook stays one the dispatch does not evaluate (`evaluated::NOT_EVALUATED`): only
     // a declaration's result sort decides the site.
     let k = Sort::simple("SortK");
-    let holds_k = result_sort.is_none_or(|sort| {
-        *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort))
-    });
+    let holds_k = result_sort
+        .is_none_or(|sort| *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort)));
     if holds_k {
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
@@ -4730,9 +4728,14 @@ mod tests {
     /// `symbol`, an ordinary constructor, with its one value stated (form F1) as a kompiled text
     /// states it: no equality over it rests on kk:t400-ctor-functional's reading.
     fn stated(mut symbol: Symbol) -> Symbol {
-        symbol.attributes = symbol.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        symbol.attributes =
+            symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    Default::default(),
+                ));
         symbol
     }
 
@@ -4792,9 +4795,14 @@ mod tests {
             );
         }
         let mut stated = Symbol::constructor("unit", vec![], k);
-        stated.attributes = stated.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        stated.attributes =
+            stated
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    Default::default(),
+                ));
         let stated = term(&Arc::new(stated));
         assert_eq!(evaluate_equality(&stated, &stated, None), Some(true));
     }
@@ -5051,7 +5059,10 @@ mod tests {
             (at(float("0.0"), float("1.0")), false),
             (at(float("0.0"), float("-0.0f")), false),
         ];
-        assert_eq!(in_mode(ReadingMode::Strict, || evaluate(&zeros)), Err(point));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(&zeros)),
+            Err(point)
+        );
         assert_eq!(
             in_mode(ReadingMode::Default, || evaluate(&zeros)),
             Ok((
@@ -5518,8 +5529,8 @@ mod tests {
         for (left, right, expected) in cases {
             for (left, right) in [(&left, &right), (&right, &left)] {
                 let arguments = [left.clone(), right.clone()];
-                let reads_one_value = expected == Some(true)
-                    && left.constructor_resting_on_one_value().is_some();
+                let reads_one_value =
+                    expected == Some(true) && left.constructor_resting_on_one_value().is_some();
                 let result = |hook| {
                     let scope = crate::open_point::ReadingScope::enter(
                         crate::open_point::ReadingMode::Default,
@@ -6478,10 +6489,10 @@ mod tests {
                 99_999_999_999_i64
             )))))
         );
-        assert_uncomputed_format(
-            evaluate_hook("FLOAT.abs", &[float_term("1.0p2x8")]),
-            &["FLOAT.abs", "p2x8"],
-            "abs(1.0p2x8)",
+        // absFloat is exact at every format whose fields are at least 2.
+        assert_eq!(
+            evaluate_hook("FLOAT.abs", &[float_term("-1.0p2x8")]),
+            Ok(Ok(BuiltinResult::Value(float_term("1e0p2x8"))))
         );
         assert_uncomputed_format(
             evaluate_hook(
@@ -6491,10 +6502,10 @@ mod tests {
             &["FLOAT.div", "p113x15"],
             "div(1.0p113x15, 1.0p113x15)",
         );
-        assert_uncomputed_format(
+        // A value the literal reader holds exactly at a huge precision is negated exactly.
+        assert_eq!(
             evaluate_hook("FLOAT.neg", &[float_term("1.0p99999999999x8")]),
-            &["FLOAT.neg", "p99999999999x8"],
-            "neg(1.0p99999999999x8)",
+            Ok(Ok(BuiltinResult::Value(float_term("-1e0p99999999999x8"))))
         );
         // A field of 1 names a format k-rust does not compute, for every hook.
         for token in ["1.0p1x8", "1.0p8x1", "NaNp1x1"] {
@@ -6522,17 +6533,15 @@ mod tests {
                 &format!("div({left}, {right})"),
             );
         }
-        for hook in ["FLOAT.lt", "FLOAT.eq"] {
-            assert_uncomputed_format(
-                evaluate_hook(hook, &[float_term("1.0"), float_term("1.0p113x15")]),
-                &[hook, "p113x15"],
-                &format!("{hook}(1.0, 1.0p113x15)"),
-            );
-            assert_uncomputed_format(
-                evaluate_hook(hook, &[float_term("1.0p113x15"), float_term("1.0p24x200")]),
-                &[hook, "p113x15", "p24x200"],
-                &format!("{hook}(1.0p113x15, 1.0p24x200)"),
-            );
+        // A comparison has a value over any two formats, computed exactly as real numbers.
+        for (hook, holds) in [("FLOAT.lt", false), ("FLOAT.eq", true)] {
+            for (left, right) in [("1.0", "1.0p113x15"), ("1.0p113x15", "1.0p24x200")] {
+                assert_eq!(
+                    evaluate_hook(hook, &[float_term(left), float_term(right)]),
+                    Ok(Ok(boolean(holds))),
+                    "{hook}({left}, {right})"
+                );
+            }
         }
         // The decided mixed rule rounds to the operand format that contains the other: for
         // p113x15 and binary64 that is p113x15, which the backend does not compute; for p113x15
@@ -6549,7 +6558,12 @@ mod tests {
                 "FLOAT.add",
                 &[float_term("1.0p113x15"), float_term("1.0p24x200")],
             ),
-            &["FLOAT.add", "p113x15", "p24x200", "neither"],
+            &[
+                "FLOAT.add",
+                "p113x15",
+                "p24x200",
+                "krust-float-arbitrary-format-arithmetic",
+            ],
             "add(1.0p113x15, 1.0p24x200)",
         );
         // A field of 0 names no format.
@@ -6945,17 +6959,55 @@ mod tests {
         };
         let symbolic = Term::variable(Variable::new("F", Sort::simple("SortFloat")));
         let symbolic_int = Term::variable(Variable::new("I", Sort::simple("SortInt")));
-        let uncomputed = [
+        // Every format whose fields are at least 2 is a destination the backend computes.
+        let computed = [
             (
                 "FLOAT.round",
                 vec![float_term("1.0"), int(2), int(8)],
-                "p2x8",
+                "1e0p2x8",
             ),
             (
                 "FLOAT.round",
                 vec![float_term("1.0"), int(113), int(15)],
-                "p113x15",
+                "1e0p113x15",
             ),
+            (
+                "FLOAT.round",
+                vec![float_term("1.0p113x15"), int(53), int(11)],
+                "1.0000000000000000e+00p53x11",
+            ),
+            (
+                "FLOAT.round",
+                vec![float_term("0.1"), int(11), int(5)],
+                "999755859375e-13p11x5",
+            ),
+            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "1e0p11x5"),
+            (
+                "FLOAT.int2float",
+                vec![int(70_000), int(11), int(5)],
+                "Infinityp11x5",
+            ),
+            (
+                "FLOAT.int2float",
+                vec![int(-2049), int(11), int(5)],
+                "-2048e0p11x5",
+            ),
+        ];
+        for (hook, arguments, expected) in computed {
+            assert_eq!(
+                evaluate_hook(hook, &arguments),
+                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
+                "{}",
+                case(hook, &arguments)
+            );
+        }
+        for hook in ["FLOAT.maxValue", "FLOAT.minValue"] {
+            assert!(matches!(
+                evaluate_hook(hook, &[int(113), int(15)]),
+                Ok(Ok(BuiltinResult::Value(_)))
+            ));
+        }
+        let uncomputed = [
             (
                 "FLOAT.round",
                 vec![float_term("1.0"), int(1), int(8)],
@@ -6971,14 +7023,8 @@ mod tests {
                 vec![float_term("1.0"), int(1 << 40), int(8)],
                 "p1099511627776x8",
             ),
-            (
-                "FLOAT.round",
-                vec![float_term("1.0p113x15"), int(53), int(11)],
-                "p113x15",
-            ),
-            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "p11x5"),
-            ("FLOAT.maxValue", vec![int(113), int(15)], "p113x15"),
-            ("FLOAT.minValue", vec![int(113), int(15)], "p113x15"),
+            ("FLOAT.int2float", vec![int(1), int(11), int(1)], "p11x1"),
+            ("FLOAT.maxValue", vec![int(2), int(1)], "p2x1"),
             ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
         ];
         for (hook, arguments, format) in uncomputed {
@@ -7156,14 +7202,23 @@ mod tests {
         }
     }
 
-    /// A finite Float of a format the backend does not compute has a nearest integer, which
-    /// `Float2Int` does not compute.
+    /// A finite Float of any format whose fields are at least 2 has a nearest integer, which
+    /// `Float2Int` computes exactly (the tie 1.5 to the even 2); one of a format with a field of
+    /// 1 is still not read.
     #[test]
-    fn float_to_int_of_a_finite_uncomputed_format_is_unsupported() {
-        assert_uncomputed_format(
+    fn float_to_int_of_a_finite_generic_format_is_its_nearest_integer() {
+        assert_eq!(
             evaluate_hook("FLOAT.float2int", &[float_term("1.5p113x15")]),
-            &["FLOAT.float2int", "p113x15"],
-            "float2int(1.5p113x15)",
+            Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(2)))))
+        );
+        assert_eq!(
+            evaluate_hook("FLOAT.float2int", &[float_term("-1234.75p20x8")]),
+            Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(-1235)))))
+        );
+        assert_uncomputed_format(
+            evaluate_hook("FLOAT.float2int", &[float_term("1.5p2x1")]),
+            &["FLOAT.float2int", "p2x1"],
+            "float2int(1.5p2x1)",
         );
     }
 
@@ -7721,9 +7776,14 @@ mod tests {
         };
         // The free constructors are ordinary ones, their one value stated (form F1).
         let ordinary = |attributes: &mut SymbolAttributes| {
-            *attributes = attributes.clone().with_stated_facts(
-                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-            );
+            *attributes =
+                attributes
+                    .clone()
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        false,
+                        Default::default(),
+                    ));
         };
         let c = symbol("c", 1, &ordinary);
         let d = symbol("d", 1, &ordinary);
@@ -7975,7 +8035,12 @@ mod tests {
         // `signFloat` of a NaN is no class: its sign is the decided registry point
         // nan-literal-identity, read in the evaluator (`float::float_sign`).
         assert_eq!(
-            chosen_value("FLOAT.sign", &[float_term("NaN")], HookOutcome::Unknown, false),
+            chosen_value(
+                "FLOAT.sign",
+                &[float_term("NaN")],
+                HookOutcome::Unknown,
+                false
+            ),
             None
         );
         let zeros = [float_term("0.0"), float_term("-0.0")];
