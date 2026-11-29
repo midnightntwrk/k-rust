@@ -8205,7 +8205,14 @@ mod tests {
             )
             .map(|chosen| chosen.class)
         };
-        for token in ["1.5", "1.0f", "-Infinity", "NaN", "1.5p20x8"] {
+        for token in [
+            "1.5",
+            "1.0f",
+            "-Infinity",
+            "NaN",
+            "1.5p20x8",
+            "1.e400p53x11",
+        ] {
             assert_eq!(chosen(float_term(token)), Some(class), "{token}");
         }
         assert_eq!(chosen(float_term("1.0p1x8")), None);

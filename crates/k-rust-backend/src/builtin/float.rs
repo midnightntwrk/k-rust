@@ -1998,8 +1998,10 @@ fn from_token(
 /// so a hook applied to it reads that row as at the literal.
 ///
 /// A string outside Float's syntax (`inf`, ` 1.0`, `1.0p24`, kk:t470-string2float-off-syntax) is
-/// the open point string2float-off-syntax, decided `rest`: the application is left unevaluated
-/// with the reading recorded in a default-mode run, and a strict run stops there. A string whose
+/// the open point string2float-off-syntax, decided `rest`: krust computes no value there, so a
+/// default-mode run leaves the application unevaluated as krust's own pick `unspecified` (not the
+/// registry's `rest`) and records it, as at float-to-int-non-finite, and a strict run stops
+/// there. A string whose
 /// suffix has a field of 0 (row float-literal-forms, which names no format there), a field of 1,
 /// or a text beyond the bound is the unsupported-hook outcome.
 fn string_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -2008,9 +2010,12 @@ fn string_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> 
         return Ok(BuiltinResult::NotApplicable);
     };
     if !is_float_syntax(text) {
-        let point = crate::open_point::OpenPoint::STRING2FLOAT_OFF_SYNTAX;
-        let reading = crate::open_point::chosen_reading(point, false);
-        return super::at_open_point(point, &[reading], &arguments[0], || None);
+        use crate::open_point::{OpenPoint, UNSPECIFIED, chosen_or_picked, is_krust_pick};
+        let point = OpenPoint::STRING2FLOAT_OFF_SYNTAX;
+        let reading = chosen_or_picked(point, false, UNSPECIFIED);
+        return super::at_open_point(point, &[reading], &arguments[0], || {
+            is_krust_pick(point, reading).then_some(super::Stated::Nothing)
+        });
     }
     Ok(match canonical_float_text(text) {
         Ok(canonical) => BuiltinResult::Value(canonical_float_term(canonical)),
@@ -2058,15 +2063,18 @@ fn float_to_string(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> 
 /// the class `float-spelling` (`super::chosen_value`): kk:t471-float2string-spelling rules that
 /// `Float2String(F)` is exactly one string of Float's syntax that `String2Float` reads back as
 /// `F`, and that the text names none of the candidates, so the canonical text written is krust's
-/// pick. Read on the argument alone, as `float_to_string` reads it.
+/// pick. Read on the argument alone, as `float_to_string` reads it; a literal above range is read
+/// first as `evaluate` reads every one (row float-literal-above-range), and where that gives a
+/// value its string is one too.
 pub(crate) fn spells_a_float(arguments: &[Term]) -> bool {
     let [value] = arguments else {
         return false;
     };
-    matches!(
-        read_float("STRING.float2string", value),
-        Ok(Some(Operand::Computed(_) | Operand::Generic { .. }))
-    )
+    match read_float("STRING.float2string", value) {
+        Ok(Some(Operand::Computed(_) | Operand::Generic { .. })) => true,
+        Ok(None) => float_text(value).is_some_and(above_range),
+        _ => false,
+    }
 }
 
 /// The Float operand `term` is, `None` where it is no Float domain value or a literal above
@@ -3503,8 +3511,8 @@ mod tests {
             float("1.e400p53x11")
         );
         // Strings outside Float's syntax are the open point string2float-off-syntax, decided
-        // rest: a default-mode evaluation records `rest` and leaves the application unevaluated,
-        // a strict one stops there.
+        // rest: a default-mode evaluation records krust's pick `unspecified` and leaves the
+        // application unevaluated, a strict one stops there.
         {
             use crate::builtin::open_point_scopes::in_mode;
             use crate::open_point::{OpenPoint, ReadingMode};
@@ -3528,7 +3536,7 @@ mod tests {
                             readings
                                 .iter()
                                 .any(|reading| reading.parameter == "string2float-off-syntax"
-                                    && reading.reading == "rest"),
+                                    && reading.reading == crate::open_point::UNSPECIFIED),
                             "{text:?}: {readings:?}"
                         );
                     }
