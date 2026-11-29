@@ -12,7 +12,7 @@
 #   kk:t405-hook-attribute [ruling.kore] (2)'s test is passed or failed by each instance at its sorts
 #   (kk:t454-sort-parametric-hook-signature [ruling.kore] (2), settled). and{Eight, Eight} is the instance
 #   at (M{Eight}, M{Eight}) : M{Eight}, W1 and W2 both given Eight. Its sorts are an instance of the
-#   library's &MInt, (MInt{Width}, MInt{Width}) : MInt{Width} (domains.md:3032), Width given Eight at its
+#   library's &MInt, (MInt{Width}, MInt{Width}) : MInt{Width} (domains.md:3017), Width given Eight at its
 #   three places, the same sort at every place the library gives one Width (t454 [ruling.kore] (4)). That
 #   the declaration is not of the library's form, its operands of two sort parameters, does not bear:
 #   the test is the instance's (t454 [ruling.kore] (2), reason (4)). Eight writes 8: a literal marks its

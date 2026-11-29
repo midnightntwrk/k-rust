@@ -15,7 +15,7 @@
 #   (kk:t454-sort-parametric-hook-signature [ruling.kore] (2), settled). and{Eight}, uv{Eight} and
 #   udiv{Eight} are the instances at W = Eight: (M{Eight}, M{Eight}) : M{Eight}, (M{Eight}) : N and
 #   (M{Eight}, M{Eight}) : M{Eight}, instances of the library's &MInt, MInt2Unsigned and /uMInt
-#   (domains.md:2906, 2923, 3032), each MInt{Width} place the one sort M{Eight}, the Int place a sort of
+#   (domains.md:3017, 2924, 3007), each MInt{Width} place the one sort M{Eight}, the Int place a sort of
 #   Int's domain. Eight writes a width: a literal marks its sort's width, and every MInt literal at
 #   M{Eight} has the suffix p8 (t454 [ruling.kore] (4) and reason (6); kk:t427-mint-literal-width (4),
 #   stated under every reading of its point), so Eight writes 8. Eight carries no nat and its name is no

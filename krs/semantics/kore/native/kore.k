@@ -5781,8 +5781,8 @@ module KORE-NATIVE
   // the bridge rests on that sentence, not on what Int2MInt's states of an Int at or above 2^(N-1)
   // (kk:t427-mint-literal-width (9) rules no such literal).
   //
-  // The guards, each before any host call (rule 2): two values of different widths at one sort are
-  // t427 (4)'s point (ticketMIntWidth); the four divisions at a zero divisor are
+  // The guards, each before any host call (rule 2): two values of different widths at one sort, \dv
+  // at one sort whose suffixes differ, which t427 (4) leaves unruled (ticketMIntWidth); the four divisions at a zero divisor are
   // kk:t441-mint-division-by-zero's point, the registry's decided default (mintDivZero, below), so no
   // host division is applied at 0; /sMInt and %sMInt at a negative operand are t441's "not ruled
   // here", the rounding and the sign (ticketMIntSignedNeg), so the host's signed division is applied
@@ -7788,7 +7788,8 @@ module KORE-NATIVE
   // (msig). Each is "a variant of" its Int operation (2178), taking the same arguments in another
   // sort (kk:t538-bytes-mint-signedness (3)); the remark that only widths 64 and 256 are supported
   // states no value and no absence (t538 (1)), so the reading holds at every width. Two MInt
-  // arguments of different widths (their literals' suffixes) are t427 (4)'s point (ticketMIntWidth).
+  // arguments of different widths (their literals' suffixes) at one sort, which t427 (4) leaves
+  // unruled, answer ticketMIntWidth.
   // Each MInt argument is read as one integer (mintArg, t538's decided default), and the Int
   // variant's points apply at it unchanged (t538 (3): t177, t520, t178, t181 and the memset-free
   // rest of BYTESSLICE's guards, each decided as at the Int arguments). Inside the Int variant's
