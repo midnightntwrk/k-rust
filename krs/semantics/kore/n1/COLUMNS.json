@@ -3,19 +3,19 @@
  "counts": {
   "columns": {
    "ruled": 447,
-   "case": 264,
+   "case": 263,
    "caseByCitationOnly": 20,
    "koreKDecided": 82,
    "koreKDiffers": 0,
    "koreKTicketOnly": 34,
-   "koreKNoRecordOnly": 148,
+   "koreKNoRecordOnly": 147,
    "mutants": {
     "none owed": 299,
     "uncovered": 146,
     "no record": 1,
     "covered": 1
    },
-   "caseHeldUncited": 0,
+   "caseHeldUncited": 1,
    "referenceHaskell": 75,
    "referenceHaskellError": 0,
    "referenceLlvm": 75,
@@ -63,7 +63,7 @@
     }
    },
    "caselessUnplanned": 0,
-   "plannedWithCase": 16
+   "plannedWithCase": 15
   }
  },
  "uncovered": {
@@ -81,7 +81,6 @@
    "d:SortKCell",
    "d:SortKCellOpt",
    "h:FLOAT.ge",
-   "h:FLOAT.isNaN",
    "h:FLOAT.le",
    "h:KREFLECTION.getKLabel",
    "h:LIST.push"
@@ -91,7 +90,20 @@
    "native/controls/c441-param-other-symbol/kore-k.toml"
   ],
   "programsUnparsed": [],
-  "rowsHeldUncited": []
+  "rowsHeldUncited": [
+   {
+    "row": "h:FLOAT.isNaN",
+    "entries": [
+     "t141-float-thin-formats"
+    ],
+    "heldBy": [
+     "native/controls/c320-floatslice-values/kore-k.toml",
+     "native/controls/c762-kdfloat6-t144-infinity-ends/kore-k.toml",
+     "native/controls/c834-kdfloat9-range-total-unnamed/kore-k.toml",
+     "native/controls/c835-kdfloat9-range-total-defined/kore-k.toml"
+    ]
+   }
+  ]
  },
  "rows": [
   {"id":"g-pattern-element-variable","case":{"programs":["native/controls/c10-t211-owise-premise/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":["native/controls/c10-t211-owise-premise/kore-k.toml"],"differs":[],"ticket":[],"open":[],"no-record":[]},"mutants":{"state":"none owed","readings":0,"uncovered":[],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
@@ -271,7 +283,7 @@
   {"id":"h:FLOAT.ge","case":{"programs":["native/controls/c320-floatslice-values/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":["native/controls/c320-floatslice-values/kore-k.toml"]},"mutants":{"state":"uncovered","readings":2,"uncovered":["kk:t144-float-comparisons#ends","kk:t144-float-comparisons#rest"],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
   {"id":"h:FLOAT.gt","case":{"programs":["native/controls/c762-kdfloat6-t144-infinity-ends/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":["native/controls/c762-kdfloat6-t144-infinity-ends/kore-k.toml"]},"mutants":{"state":"uncovered","readings":2,"uncovered":["kk:t144-float-comparisons#ends","kk:t144-float-comparisons#rest"],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
   {"id":"h:FLOAT.int2float","case":{"programs":["native/controls/c326-floatslice-host-values/kore-k.toml","native/controls/c327-floatslice-t142-int2float-inexact/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":["native/controls/c326-floatslice-host-values/kore-k.toml","native/controls/c327-floatslice-t142-int2float-inexact/kore-k.toml"]},"mutants":{"state":"uncovered","readings":8,"uncovered":["kk:t142-float-inexact-rounding#down","kk:t142-float-inexact-rounding#rest","kk:t142-float-inexact-rounding#up","kk:t442-float-nonpositive-format-field#no-value","kk:t442-float-nonpositive-format-field#productions","kk:t442-float-nonpositive-format-field#prose-form","kk:t442-float-nonpositive-format-field#rest","kk:t442-float-nonpositive-format-field#some-value"],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
-  {"id":"h:FLOAT.isNaN","case":{"programs":["native/controls/c320-floatslice-values/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":["native/controls/c320-floatslice-values/kore-k.toml"]},"mutants":{"state":"none owed","readings":0,"uncovered":[],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
+  {"id":"h:FLOAT.isNaN","case":{"programs":[],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":[]},"mutants":{"state":"none owed","readings":0,"uncovered":[],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
   {"id":"h:FLOAT.le","case":{"programs":["native/controls/c320-floatslice-values/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":["native/controls/c320-floatslice-values/kore-k.toml"]},"mutants":{"state":"uncovered","readings":2,"uncovered":["kk:t144-float-comparisons#ends","kk:t144-float-comparisons#rest"],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
   {"id":"h:FLOAT.log","case":{"programs":[],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":[]},"mutants":{"state":"none owed","readings":0,"uncovered":[],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
   {"id":"h:FLOAT.lt","case":{"programs":["native/controls/c320-floatslice-values/kore-k.toml","native/controls/c762-kdfloat6-t144-infinity-ends/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":["native/controls/c320-floatslice-values/kore-k.toml","native/controls/c762-kdfloat6-t144-infinity-ends/kore-k.toml"]},"mutants":{"state":"uncovered","readings":2,"uncovered":["kk:t144-float-comparisons#ends","kk:t144-float-comparisons#rest"],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
