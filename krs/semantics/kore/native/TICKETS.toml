@@ -775,8 +775,8 @@ function = "ticketPadAtLeast (only under the mutation t181-rest-taken)"
 prose = "No unmutated run answers it: the registry decides kk:t181-pad-at-least (fewest), which kore.k takes from the host's padLeftBytes and padRightBytes (rule t181-pad-fewest). Under at-least or rest how many bytes 'at least length bytes long' adds is one interpretation's, rest's answer under the mutation (killed by c544)."
 
 # No row (KDDEFCITE): KK-WAVE0-S2-REPLACEAT-EMPTY is retired. kk:t448-replaceat-empty-off-range's
-# point is computed under its decided default rest, the application a residual (rule
-# t448-replaceat-empty-rest, replAtDom).
+# point is computed under its decided default, description since rel44 (dest; rule
+# t448-replaceat-empty-description, replAtDom), rest before it (a residual).
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MEMSET-EMPTY-VALUE"
