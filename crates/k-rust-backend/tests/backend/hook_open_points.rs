@@ -824,33 +824,56 @@ fn range_map_update_at_an_improper_range_reads_no_value() {
 }
 
 /// kk:t717-rangemap-update-improper-range: `M [ R <- undef ]` and `removeAll(M, S)` at a range
-/// that holds no key rest on rangemap-remove-improper-range, decided `rest`, which states nothing
-/// there: a default-mode run records `rest` and leaves the removal unevaluated, and a strict run
-/// stops at the point.
+/// that holds no key rest on rangemap-remove-improper-range, decided `rest`: a default-mode run
+/// takes krust's own pick `remove-unchanged`, the text's answer (such a range unbinds no key,
+/// t717 (2)), recorded as krust's pick and never as `rest`; a strict run stops at the point.
 #[test]
-fn range_map_removal_at_an_improper_range_reads_rest() {
+fn range_map_removal_at_an_improper_range_takes_krusts_pick_unchanged() {
     let point = OpenPoint::RANGEMAP_REMOVE_IMPROPER_RANGE;
+    let pick = "remove-unchanged";
+    assert!(k_rust_backend::open_point::is_recorded_krust_pick(
+        ReadingMode::Default,
+        point.parameter_name(),
+        pick
+    ));
+    assert!(!k_rust_backend::open_point::is_recorded_krust_pick(
+        ReadingMode::Strict,
+        point.parameter_name(),
+        pick
+    ));
     let five = range_map(&[(0, 5, 1)]);
-    for application in [
-        range_remove(&five, 3, 3),
-        range_remove(&five, 9, 7),
-        range_remove_all(&five, &[(4, 2)]),
-        range_remove_all(&five, &[(0, 1), (9, 9)]),
+    let included = |left: &str, right: &str| format!("rangeIncluded{{}}({left}, {right})");
+    let truth = r#"\dv{SortBool{}}("true")"#.to_owned();
+    // Each removal, beside the map it gives: M itself, or M less the proper ranges of the set.
+    for (application, unchanged) in [
+        (range_remove(&five, 3, 3), five.clone()),
+        (range_remove(&five, 9, 7), five.clone()),
+        (range_remove_all(&five, &[(4, 2)]), five.clone()),
+        (
+            range_remove_all(&five, &[(0, 1), (9, 9)]),
+            range_map(&[(1, 5, 1)]),
+        ),
     ] {
-        let wrapped = format!("rangeSize{{}}({application})");
-        let definition = definition(&go("go{}()", "doneI", &wrapped));
-        let start = format!("{:?}", internal_term(&definition, "go{}()"));
-        assert_eq!(
-            leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
-            [(start, vec![], Some(point))],
-            "{application}: strict"
+        assert_reads(
+            "doneI",
+            &format!("rangeSize{{}}({application})"),
+            point,
+            pick,
+            Pick::Value(int(1)),
         );
-        let default = leaves(&run(&definition, "go{}()", ReadingMode::Default));
-        assert!(
-            !default.is_empty()
-                && default.iter().all(|(_, readings, stopped)| stopped.is_none()
-                    && readings.contains(&(point.parameter_name(), "rest"))),
-            "{application}: default: {default:?}"
+        assert_reads(
+            "doneZ",
+            &included(&unchanged, &application),
+            point,
+            pick,
+            Pick::Value(truth.clone()),
+        );
+        assert_reads(
+            "doneZ",
+            &included(&application, &unchanged),
+            point,
+            pick,
+            Pick::Value(truth.clone()),
         );
     }
 }

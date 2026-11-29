@@ -51,9 +51,9 @@
 //! - rangemap-update-improper-range (kk:t717-rangemap-update-improper-range): `M [ R <- V ]` at a
 //!   range that holds no key: `update-no-value` gives none, `update-unchanged` gives `M`.
 //! - rangemap-remove-improper-range (the same entry): `M [ R <- undef ]` and `removeAll(M, S)` at
-//!   such a range (an element of `S`): decided `rest`, which states nothing there, so a
-//!   default-mode run records `rest` and leaves the application unevaluated; `remove-unchanged`
-//!   (the range removes no key) and `remove-no-value` give their own.
+//!   such a range (an element of `S`): decided `rest`, where a default-mode run takes krust's own
+//!   pick `remove-unchanged` (the range removes no key, the text's answer, t717 (2)) and records
+//!   it as krust's pick; `remove-no-value` gives none.
 //! - rangemap-adjacent-keys-and-size (kk:t736-rangemap-keys-size): where an update writes a
 //!   range it inserts contiguous to a range of the map it updates, of one value, `merged` gives
 //!   the one range they make. A result whose inserted ranges fuse with none takes no reading.
@@ -756,11 +756,15 @@ fn update_all(
 }
 
 /// A removal at a range that holds no key, empty or reversed (rangemap-remove-improper-range,
-/// decided `rest`, which states nothing there): `remove-unchanged` gives `unchanged`, the
-/// removal's answer with that range unbinding no key; `remove-no-value` gives none.
+/// decided `rest`): `remove-unchanged` gives `unchanged`, the removal's answer with that range
+/// unbinding no key, which is what the text gives (kk:t717-rangemap-update-improper-range (2):
+/// such a range contains no key); `remove-no-value` gives none. A default-mode run takes krust's
+/// own pick `remove-unchanged` at the row's `rest` and records it as krust's pick
+/// ([`chosen_or_picked`]); a strict run stops there, and work that must hold in every reading
+/// leaves the removal unevaluated.
 fn removed_at_improper_range(at: &Term, unchanged: BuiltinResult) -> HookResult<BuiltinResult> {
     let point = OpenPoint::RANGEMAP_REMOVE_IMPROPER_RANGE;
-    let reading = chosen_reading(point, false);
+    let reading = chosen_or_picked(point, false, REMOVE_UNCHANGED);
     at_open_point(point, &[reading], at, || match reading? {
         REMOVE_UNCHANGED => Some(Stated::Answer(unchanged)),
         REMOVE_NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(
