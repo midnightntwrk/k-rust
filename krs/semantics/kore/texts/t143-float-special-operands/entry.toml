@@ -214,7 +214,7 @@ parameter = "float-abs-zero"
 point = "abs-zero"
 reading = "abs-positive-zero"
 decided_by = "KCore"
-reason = '''absFloat is function and total (domains.md:1608), so it has a value at both zeros and no-value is no reading. The text states the absolute value (1578); at 0.0 and -0.0 the value is 0 (1638), and kk:t143-float-special-operands names two readings of "absolute value" that part there: not below 0 (kk:t144-float-comparisons) admits either zero, and the operand without its sign gives the positive zero. The positive zero of the operand's format, at every format alike (kk:t141-float-thin-formats), is the one datum inside every reading's set. A default names a hypothesis; it discharges nothing.'''
+reason = '''absFloat computes "the absolute value" of a float (domains.md:1578), and is total (1608): the absolute value of a number is that number without its sign. A Float's zeros differ only in their sign, which is part of the datum (row float-zero-literal-sign), so absFloat(-0.0) is the positive zero and absFloat(0.0) stays it, at every format alike (kk:t141-float-thin-formats; kk:t143-float-special-operands). A K user implementing a language's abs expects its result never to carry a minus sign, so that signFloat(absFloat(X)) is false at every X that is a number, as row float-neg-zero's negation flips the sign of a zero and FLOAT's own example treats the sign of a zero as something its operations set (1552-1554).'''
 
 [[default]]
 parameter = "float-abs-infinity"
@@ -235,7 +235,7 @@ parameter = "float-neg-zero"
 point = "neg-zero"
 reading = "neg-flip-zero"
 decided_by = "KCore"
-reason = '''--Float is function and total (domains.md:1562). --Float 0.0 at binary64 is stated negative zero (1554, an example stating its own instance); this point is every other zero: -0.0 at binary64 and both zeros at every other format (kk:t141-float-thin-formats). The value is 0 and its negation is 0, which both zeros have (1638), so negation read as a value admits either zero; negation read as the datum of the other sign gives the zero of the other sign. The zero of the other sign is the one datum inside every reading's set, and is the datum 1554 states at binary64's positive zero. A default names a hypothesis; it discharges nothing.'''
+reason = '''FLOAT's example for --Float is about the sign of a zero: "`--Float X` is distinct from `0.0 -Float X`. For example, `0.0 -Float 0.0` is positive zero. `--Float 0.0` is negative zero" (domains.md:1552-1554), so negation is the operation that changes the sign even where subtracting from zero does not. The same operation at -0.0 gives the positive zero, and at every other format both zeros go to the zero of the other sign (kk:t141-float-thin-formats), since --Float is one total operation (1562) and not one per format. That also keeps what a K user expects of negation, that --Float --Float X is X, which a negation fixing either zero would break at that zero.'''
 
 [[default]]
 parameter = "float-neg-infinity"
