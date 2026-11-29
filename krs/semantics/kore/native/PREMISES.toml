@@ -465,3 +465,7 @@ t454-mint-signature-by-declaration = ["hooks"]
 # MINTWIDTH2 (kore.k section 11, MINTSLICE, litOf): t800 (8)'s unruled \dv, a suffix other than a
 # numeral the sort's own marks write, answers its ticket on both paths; the guard dropped.
 t800-marks-part-unchecked = ["hooks"]
+# MINTWIDTH3: mint-kore-width's decided by-name (rel33b, rule t800-mint-width-by-name); its other
+# readings, by-nat and rest, taken.
+t800-by-nat-taken = ["hooks"]
+t800-rest-taken = ["hooks"]

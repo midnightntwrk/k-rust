@@ -5665,9 +5665,9 @@ module KORE-NATIVE
   // N, the test per instance). A literal marks its sort's width: a KORE sort argument X writes the
   // width of the MInt literals at SortMInt{X} (t454 (6), kk:t427-mint-literal-width (4)), so a value's
   // width is its literal's suffix, and no width is read from the sort's own marks; which width a sort
-  // that no literal marks writes is kk:t800-mint-kore-width's point. A literal at a sort one of whose
-  // own marks (its name, nat{}()) is another numeral is t800 (8)'s unruled \dv under some reading of
-  // that point, and answers ticketMIntWidth (rule t800-mint-marks-part, below).
+  // that no literal marks writes is kk:t800-mint-kore-width's point, decided by-name. A literal at a
+  // sort whose name writes another numeral is t800 (8)'s unruled \dv, and answers ticketMIntWidth
+  // (rules t800-mint-marks-part and t800-mint-width-by-name, below).
   //
   // The values (t427 (1)): MInt{N}'s values are the machine integers of N bits, each read as one
   // unsigned and one signed integer (MInt2Unsigned, MInt2Signed; domains.md:2911-2915). A value is held
@@ -5718,15 +5718,17 @@ module KORE-NATIVE
   rule widthsPart(dvLitMInt(N, _), dvLitMInt(M, _)) => N =/=Int M
   rule widthsPart(_, _) => false [owise]
   // The sort's own marks (kk:t800-mint-kore-width (2)): a width sort X = Sort<D>{}, D decimal digits,
-  // marks the numeral D by its name, and X's declaration marks the string M by nat{}("M"). Where a
-  // mark of SortMInt{X} is a numeral other than the literal's width N in its one spelling
-  // (Int2String(N)), the literal's suffix differs from the width those marks write under some
-  // reading of t800's point, and under that reading it is the \dv t800 (8) and t427 (4) leave
-  // unruled; so no value of it is stated under every reading, and it answers ticketMIntWidth as a
+  // marks the numeral D by its name, and X's declaration marks the string M by nat{}("M"). The
+  // registry decides t800's point, mint-kore-width, at by-name (rel33b): X writes its name's numeral,
+  // and nat writes none (rule t800-mint-width-by-name). Where X's name is Sort followed by a numeral
+  // other than the literal's width N in its one spelling (Int2String(N)), the literal's suffix
+  // differs from the width X writes, the \dv t800 (8) and t427 (4) leave unruled; so no value of it
+  // is stated, and it answers ticketMIntWidth as a
   // hook's argument (litArg), a fact (litWhy), a match (litMatch) and an MInt index (mIdxLit) (rule
-  // t800-mint-marks-part); as a value by itself it is held as written (dvValue's owise). A mark spelled with leading
-  // zeros (Sort08, nat{}("08")) is (8)'s unruled spelling, and answers the same. A sort no mark of
-  // which is a numeral (SortEight{} []) is marked by its literals alone (t800 (3a)).
+  // t800-mint-marks-part); as a value by itself it is held as written (dvValue's owise). A name
+  // spelled with leading zeros (Sort08) is (8)'s unruled spelling, and answers the same. A sort whose
+  // name is no numeral after Sort (SortEight{} [], SortW{} [nat{}("64")]) is marked by its literals
+  // alone (t800 (3a)).
   syntax DvLit ::= mintMarked(Map, KoreSort, DvLit) [function, total, symbol(mintMarked)]
   syntax Bool ::= marksPart(Map, KoreSort, Int)     [function, total, symbol(marksPart)]    // the sort argument X, the width N
                 | nameMarkPart(String, Int)         [function, total, symbol(nameMarkPart)]
@@ -5738,7 +5740,10 @@ module KORE-NATIVE
     => dvLitTicket(ticketMIntWidth())
     requires marksPart(At, X, N)
   rule mintMarked(_, _, D) => D [owise]
-  rule marksPart(At, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => nameMarkPart(idString(X), N) orBool natMarkPart(At, X, N)
+  // mint-kore-width's pick (kk:t800-mint-kore-width#by-name): the width X writes is its name's
+  // numeral, whatever its declaration's attributes; nat is a hint that makes X no other sort, so it
+  // parts from no literal (natMarkPart is read by the mutants t800-by-nat-taken and t800-rest-taken).
+  rule [t800-mint-width-by-name]: marksPart(_, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => nameMarkPart(idString(X), N)
   rule marksPart(_, _, _) => false [owise]   // a sort variable, or a sort with arguments: no mark t800 names
   rule nameMarkPart(T, N) => nameMarkAt(substrString(T, 0, 4), substrString(T, 4, lengthString(T)), N) requires lengthString(T) >Int 4
   rule nameMarkPart(T, _) => false requires lengthString(T) <=Int 4
@@ -12372,8 +12377,8 @@ module KORE-NATIVE
   // no width is read (hookArgs' argTicket, litTicket). The value is the table's (hookValue, its guards
   // and host tickets unchanged: two widths at one sort, a zero divisor, a negative signed operand, a
   // hook krust does not evaluate), at the instance's result sort (instResult); nothing is computed
-  // here. A literal whose suffix differs from a numeral the sort's own marks (its name, nat{}())
-  // write, unruled (kk:t800-mint-kore-width (8)), answers ticketMIntWidth where it is read (litOf,
+  // here. A literal whose suffix differs from the numeral the sort's name writes (by-name, decided),
+  // unruled (kk:t800-mint-kore-width (8)), answers ticketMIntWidth where it is read (litOf,
   // rule t800-mint-marks-part, MINTSLICE), here as at a declaration without sort parameters.
   // Not read here, each keeping the gate's ticketParam:
   // roundMInt (hsig, two width parameters: no argument carries its result's width, which where no
