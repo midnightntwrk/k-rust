@@ -1451,6 +1451,103 @@ fn c58_keq_of_sequences_of_written_apart_items_answers_its_end() {
     }
 }
 
+// c58-h3-keq-ctors-apart without its fact that `a` and `b` are apart: some models make them one
+// element and others two, so `eqk(kseq(a, dotk), kseq(b, dotk))` is true in some and false in
+// others.
+const KEQ_ITEMS_UNDECIDED: &str = r#"
+[]
+module M
+  sort SortS{} []
+  sort SortK{} []
+  sort SortKItem{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  axiom{} \implies{SortK{}} (\and{SortK{}} (kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}} (X1:SortK{}, Y1:SortK{}))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbleqk{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lblb{}(), dotk{}())))) []
+endmodule []
+"#;
+
+// c57-h3-keq-literals-apart without its fact that `k` is one way: some models send 7 and 8 to one
+// item, so the two sequences are one element there and two elsewhere.
+const KEQ_LITERALS_UNDECIDED: &str = r#"
+[]
+module M
+  sort SortS{} []
+  sort SortK{} []
+  sort SortKItem{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}, SortB{}) : SortS{} []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  symbol Lblk{}(SortN{}) : SortKItem{} []
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  hooked-symbol Lblnek{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.ne")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblk{}(K0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}))) []
+  axiom{} \implies{SortK{}} (\and{SortK{}} (kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}} (X1:SortK{}, Y1:SortK{}))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbleqk{}(kseq{}(Lblk{}(\dv{SortN{}}("7")), dotk{}()), kseq{}(Lblk{}(\dv{SortN{}}("8")), dotk{}())), Lblnek{}(kseq{}(Lblk{}(\dv{SortN{}}("7")), dotk{}()), kseq{}(Lblk{}(\dv{SortN{}}("8")), dotk{}())))) []
+endmodule []
+"#;
+
+/// c57's and c58's texts without the fact that sets their sequences apart: `KEQUAL.eq` of them is
+/// true in some models and false in others, which the evaluator cannot tell. The run does not
+/// present the state holding the unevaluated `eqk` (and `nek`) as a final, which would read as
+/// the semantics' answer; it stops at the hook, as it does for one on constructor-like arguments.
+/// Before, both texts answered that state as their one final in both modes.
+#[test]
+fn keq_of_sequences_not_known_apart_stops_at_the_hook() {
+    for text in [KEQ_ITEMS_UNDECIDED, KEQ_LITERALS_UNDECIDED] {
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            match direct_record(text, "M", "Lblgo{}()", BUDGET, mode)
+                .unwrap()
+                .answer
+            {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(ticket, tickets::HOOK, "{mode:?}: {cause}");
+                    assert!(cause.contains("KEQUAL"), "{mode:?}: {cause}");
+                }
+                other => panic!("{mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// c59-h3-keq-undecided: c58's text with `e` in `b`'s place and no fact that sets `a` and `e`
+/// apart, so `eqk` of the two sequences is true in some models and false in others. end.toml's end
+/// is unsupported (kore.k's KK-WAVE0-L3-UNSTATED); krust stops at the hook in both modes. Before,
+/// it answered the state holding the unevaluated `eqk` as its one final.
+#[test]
+fn c59_keq_of_sequences_not_known_apart_is_unsupported() {
+    let control = "c59-h3-keq-undecided";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::HOOK, "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
 /// c1203-kdparam-t207-free-other-sig: `fr` hooked `FFI.free` at `(N) : N`, `N` hooked `INT.Int`.
 /// The library's value `.K` is no integer, so it lies outside the declared result sort, the
 /// point kk:t207-hook-result-sort (7). A strict run stops there, naming the row
