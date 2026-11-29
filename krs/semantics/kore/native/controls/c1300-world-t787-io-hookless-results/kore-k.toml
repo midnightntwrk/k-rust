@@ -36,14 +36,14 @@
 #   K's sorts of those names, so kk:t770-io-result-error-sorts's sentences reach them: every Int and every
 #   IOError is an IOInt, every String and every IOError an IOString, every IOError an IOFile. Whether
 #   IOInt and IOString have other elements is t770's open point (io-result-sort-membership); the text adds
-#   no constructor at either, so no element tells its readings apart (t770 (4)), and the end below reads
+#   no constructor at either, so no element of the text tells its readings apart, and the end below reads
 #   no element of these sorts: under either reading an application at IOInt is, where it has a value, an
 #   IOInt the text does not name.
 #   The values. Each of the six is world-dependent: its sentence says what a run does to or reads from a
 #   file, a socket or the file system and names no element of the theory (kk:t787-io-world-results (2);
 #   kk:t771-io-world-hooks (1), (2)). #EOF at end of file for #getc, the empty string for #read, an
 #   IOError on failure are stated of cases the world decides, and #mkstemp is not stated to give a
-#   #tempFile (kk:t771-io-world-hooks (2), (10); kk:t787-io-world-results (3)). Each is declared a function
+#   #tempFile (kk:t787-io-world-results (3); kk:t771-io-world-hooks (10)). Each is declared a function
 #   and not total, so each application is one element or nothing, the same at every occurrence in a model
 #   (kk:t787-io-world-results (1)); no one-value fact is written. Whether each has a value is
 #   kk:t468-rand-uuid-results's point, which kk:t787-io-world-results (4) takes at these hooks with t468's

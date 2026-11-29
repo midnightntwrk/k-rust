@@ -18,7 +18,7 @@ The names read are SortK{} and SortKItem{} (kk:t453-k-kitem-sort-hooks) and the 
 kseq and dotk (kk:t104-kseq-attributes); a and b stand for any two items, the points' 5, 1 and 2.
 The signatures. Every sort of each hooked symbol is one at which K's text states its hook: String by
 its sort hook, SortK{} and SortKItem{} by name (kk:t405-hook-attribute [ruling.kore] (2);
-kk:t453-k-kitem-sort-hooks (2)). IO.log is stated at (String, String) : K by #logToFile and
+kk:t453-k-kitem-sort-hooks [ruling.kore] (2)). IO.log is stated at (String, String) : K by #logToFile and
 IO.traceTerm at (KItem) : K by #trace and at (K) : K by #traceK, the two productions that carry the
 hook (kk:t405-hook-attribute A). So each symbol has t405 [ruling.kore] (2)'s convention: what K's text
 states of its hook at every value of its arguments.
