@@ -714,11 +714,12 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
         // (`rfind`, rfind-direction's `at-or-before`, which the models' default-mode scope
         // takes, past the length included), in code points; -1 if there is none. `find` past
         // the length is -1 at every needle: no occurrence starts there. From a negative start
-        // both are open points decided `rest` (find-negative-index, rfind-below-zero), which
-        // names no value, so the hook leaves the application unevaluated. So does the empty
-        // needle at a start at or past the length, `find`'s at the length and `rfind`'s at
-        // every such start: whether `""` occurs at the length is search-at-length, decided
-        // `rest`. Below the length the empty needle occurs at the start itself.
+        // `find` is the search from 0 (kk:t184-find-negative-index, settled) and `rfind` is the
+        // open point rfind-below-zero (default `bound-at-or-before`, -1); at a start at or past
+        // the length the empty needle, `find`'s at the length and `rfind`'s at every such start,
+        // is search-at-length (default `occurs-at-length`). The model states no value at either
+        // region (`Spec::open`), so it accepts what the hook gives there, weaker than those
+        // rows. Below the length the empty needle occurs at the start itself.
         ("STRING.find" | "STRING.rfind", [Str(haystack), Str(needle), Int(start)]) => {
             let units = units(haystack);
             let length = BigInt::from(units.len());

@@ -30,7 +30,10 @@
 //! reading, beside a `picks` list of `{row, pick}`; this report is an array, so the mark is on
 //! the row, and a reader of `parameter` and `reading` alone reads the report as before. The
 //! command line names no Explore mode, and a strict run takes no pick, so every row the report
-//! holds was taken in default mode, or names no pick. A run that took no reading writes `[]`.
+//! holds was taken in default mode, or names no pick. A reading krun's `--reading` granted is
+//! listed as any other, in either mode, as krust-direct's named readings are (`readings ⊇ H`): a
+//! strict run, which takes no other, lists exactly the readings it was granted. A run that took no reading
+//! writes `[]`.
 //! When the named path is an
 //! existing directory, the command writes a file of its own in it,
 //! `<command>-<process id>[-<n>].json`, so that the krust processes of one gate, which share its
