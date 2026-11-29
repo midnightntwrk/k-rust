@@ -34,8 +34,10 @@ neg-nan: a NaN with its sign flipped is a NaN of the operand's format).
 abs(1.0e39f) under rest, datum by datum. At a finite nonzero datum x, absFloat states |x| (domains.md:1578), a
 positive value, whose datum's sign bit is clear. At either zero, kk:t143-float-special-operands's
 abs-zero, decided abs-positive-zero: the positive zero of binary32. At either infinity, abs-infinity,
-decided abs-infinity: the datum the token Infinityf writes, whose sign bit is clear under t144's
-decided ends (registry float-infinity-token-order) and the representation. At a NaN, abs-nan, decided
+decided abs-infinity: binary32's positive infinity (the datum the token Infinityf writes), whose sign
+bit is clear in the representation (a value the reading names itself). kk:t144-float-comparisons
+does not bear here: it bears only where an infinity is written as its token, and the datum here is
+one the literal may name under t90's reading, not a token. At a NaN, abs-nan, decided
 abs-nan: "a NaN of the operand's format ... which NaN datum is not said". Its two forms part there at a
 NaN whose sign is set (the datum without its sign clears it; the NaN itself, a NaN being not below 0,
 keeps it), and the reading takes neither.
