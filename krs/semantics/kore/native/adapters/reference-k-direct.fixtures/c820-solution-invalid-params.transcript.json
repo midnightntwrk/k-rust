@@ -1,0 +1,69 @@
+[
+ {
+  "call": "open",
+  "reply": {
+   "listening": true
+  }
+ },
+ {
+  "call": "simplify",
+  "reply": {
+   "result": {
+    "state": {
+     "format": "KORE",
+     "version": 1,
+     "term": {
+      "tag": "App",
+      "name": "Lblgo",
+      "sorts": [],
+      "args": []
+     }
+    }
+   }
+  }
+ },
+ {
+  "call": "search",
+  "reply": {
+   "exit": 0,
+   "output": "\\equals{SortS{}, SortS{}}(X:SortS{}, Lblc{}(\\dv{SortT{}}(\"\\ufffd\")))",
+   "stderr": "",
+   "bugReport": false
+  }
+ },
+ {
+  "call": "execute",
+  "args": {
+   "maxDepth": 1
+  },
+  "reply": {
+   "error": {
+    "code": -32602,
+    "data": {
+     "state": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "App",
+       "name": "Lblc",
+       "sorts": [],
+       "args": [
+        {
+         "tag": "DV",
+         "sort": {
+          "tag": "SortApp",
+          "name": "SortT",
+          "args": []
+         },
+         "value": "�"
+        }
+       ]
+      }
+     },
+     "max-depth": 1
+    },
+    "message": "Invalid params"
+   }
+  }
+ }
+]

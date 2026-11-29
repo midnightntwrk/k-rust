@@ -175,13 +175,12 @@ fn a_set_element_failing_under_an_element_bound_as_written_does_not_refute_the_s
         &int(0),
         "membcv-absent",
     );
-    assert_eq!(
-        scope.readings(),
-        [k_rust_backend::open_point::ParameterReading {
-            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
-            reading: "hook-carries",
-        }]
-    );
+    const HOOK_CARRIES: k_rust_backend::open_point::ParameterReading =
+        k_rust_backend::open_point::ParameterReading::at(
+            k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+            "hook-carries",
+        );
+    assert_eq!(scope.readings(), [HOOK_CARRIES]);
     drop(scope);
     // The contrast: taking no reading, the equation's match is undecided at the set of two
     // elements, which stays unevaluated.

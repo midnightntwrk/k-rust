@@ -3656,7 +3656,7 @@ fn kore_simplify(options: KoreSimplifyArgs) -> Result<(), Box<dyn Error>> {
         // an undecided parameter): no simplified form is the answer, so nothing is written.
         k_rust_backend::open_point::RequestAnswer::Open(point) => Err(format!(
             "the simplification stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
-            parameter = point.parameter
+            parameter = point.parameter_name()
         )
         .into()),
         k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {

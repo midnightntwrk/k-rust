@@ -1019,7 +1019,7 @@ mod tests {
     /// in a default-mode run, which records it; a stop at the point in a strict one; the
     /// application left unevaluated, its definedness unknown, outside every run.
     fn assert_answers_off_range(index: usize, evaluation: &dyn Fn() -> HookResult<BuiltinResult>) {
-        use crate::open_point::{ParameterReading, ReadingMode, ReadingScope};
+        use crate::open_point::{ReadingMode, ReadingScope};
         {
             let scope = ReadingScope::enter(ReadingMode::Default);
             assert_eq!(
@@ -1029,10 +1029,10 @@ mod tests {
             );
             assert_eq!(
                 scope.readings(),
-                [ParameterReading {
-                    parameter: "list-off-range",
-                    reading: "no-value"
-                }],
+                [crate::open_point::parameter_reading!(
+                    crate::open_point::OpenPoint::LIST_OFF_RANGE,
+                    "no-value"
+                )],
                 "{index}"
             );
         }

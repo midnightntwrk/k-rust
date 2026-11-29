@@ -261,6 +261,13 @@ function = "ticketListUnwritten"
 prose = "LIST.range or LIST.push (lane COLL3, kore.k section 12) at a list sort whose unit{}() (range with no item kept), concat{}() or element{}() (push) attribute names no one symbol hooked LIST.unit, LIST.concat or LIST.element at c1Sym's signature with that sort as result (listSym). The value is stated (the empty sequence; K then L's items), but it has no writing in the text's own symbols that kore.k reads by declaration and attribute, so no end can be written. Answered when a writing of a List value is read from elsewhere than the sort's attributes."
 
 [[ticket]]
+ticket = "KK-WAVE0-S2-COLL-UNWRITTEN"
+family = "KK-WAVE0-S2"
+construct = "a Map or Set value the collection sort names no symbol to write"
+function = "ticketCollUnwritten"
+prose = "MAP.difference, MAP.removeAll, MAP.updateAll, MAP.keys, SET.difference, SET.intersection or SET.list2set (lane KKCOLLQ, kore.k section 12 (c)) at a result sort whose unit{}() (no item), element{}() (one item or more) or concat{}() (two or more) attribute names no one symbol hooked with that role in the sort's domain at c1Sym's signature with that sort as result (collSym). The value is stated by the hook's entry (kk:t501-map-difference-removeall, kk:t502-map-update-all, kk:t503-set-difference-intersection, kk:t504-list-membership-list2set), but it has no writing in the text's own symbols that kore.k reads by declaration and attribute, so no end can be written. Answered when a writing of a collection value is read from elsewhere than the sort's attributes."
+
+[[ticket]]
 ticket = "KK-WAVE0-S2-UNBUILT"
 family = "KK-WAVE0-S2"
 construct = "no construct"
@@ -684,7 +691,7 @@ ticket = "KK-WAVE0-S2-BYTES-ENUM"
 family = "KK-WAVE0-S2"
 construct = "an Endianness or Signedness argument of Int2Bytes or Bytes2Int that is none of K's four constructors"
 function = "ticketBytesEnum (hookBy, hookValue BYTES.int2bytes, b2iVal)"
-prose = "kore.k reads the order and signedness arguments of BYTES.int2bytes and BYTES.bytes2int by the symbol attribute K's text gives LE, BE, Signed and Unsigned (symbol'Kywd'{}(\"littleEndianBytes\") and the other three), an interim reading no catalogue entry rules yet (HOOK-PLAN.md 6.2 (c), G16: a point of t495 to come). Another constructor of those sorts is kk:t495-bytes-foreign-enum-value's point (and kk:t357-endianness-extended's, its restatement at Bytes2Int). The registry decides it, bytes-conversion-added-enum-constructor, default described: such a value is treated as one of BYTES' two, the text not saying which, so the conversion has one of two values and no one value is the text's; and an argument that is no constructor at all (an unnamed value) is no value K's text names: this ticket at both. Answered when the identification by the symbol attribute is ruled (G16) and kore.k carries a value that is one of two (or reads where the two treatments agree)."
+prose = "kore.k reads the order and signedness arguments of BYTES.int2bytes and BYTES.bytes2int by the two marks a KORE text gives LE, BE, Signed and Unsigned, the symbol attribute K's text gives each (symbol'Kywd'{}(\"littleEndianBytes\") and the other three) and the id kompile writes from it (LbllittleEndianBytes): which mark the hook keys on is kk:t790-hook-constant-recognition's point, decided rest (registry hook-constant-recognition; kore.k [t790-marks-part-rest]): a symbol both of whose marks name one constant is that constant, and one whose marks part leaves the application a residual, not this ticket. A constructor of those sorts neither of whose marks names one of the four is kk:t495-bytes-foreign-enum-value's point (and kk:t357-endianness-extended's, its restatement at Bytes2Int). The registry decides it, bytes-conversion-added-enum-constructor, default described: such a value is treated as one of BYTES' two, the text not saying which, so the conversion has one of two values and no one value is the text's; and an argument that is no constructor at all (an unnamed value) is no value K's text names: this ticket at both. Answered when kore.k carries a value that is one of two (or reads where the two treatments agree)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-BYTES-UNNAMED"

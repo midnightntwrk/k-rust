@@ -853,7 +853,7 @@ mod tests {
         let path = |reading: &'static str| {
             let mut path = PathDiagnostics::new_request();
             path.extend(&[BackendDiagnostic::ParameterReading(ParameterReading {
-                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter_name(),
                 reading,
             })]);
             path
@@ -933,10 +933,10 @@ mod tests {
             chain: None,
         };
         let path = PathDiagnostics::new_request();
-        let distinct = ParameterReading {
-            parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
-            reading: DISTINCT_ELEMENTS,
-        };
+        let distinct = crate::open_point::parameter_reading!(
+            OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            DISTINCT_ELEMENTS
+        );
 
         // The match's own answer, in each mode: the verdict and its readings.
         for (mode, verdict, readings) in [
@@ -1021,26 +1021,26 @@ mod tests {
             10,
             ReadingMode::Default,
         );
-        let read = |reading: &'static str| ParameterReading {
-            parameter: "hook-at-declared-sort",
-            reading,
-        };
-        let with = |name: &str, term_conjunction: bool, reading: &'static str| StateMatch {
-            readings: vec![read(reading)],
+        use crate::open_point::parameter_reading;
+        let rest = parameter_reading!(OpenPoint::HOOK_AT_DECLARED_SORT, "rest");
+        let dedup = parameter_reading!(OpenPoint::HOOK_AT_DECLARED_SORT, "dedup");
+        let carries = parameter_reading!(OpenPoint::HOOK_AT_DECLARED_SORT, "hook-carries");
+        let with = |name: &str, term_conjunction: bool, reading: ParameterReading| StateMatch {
+            readings: vec![reading],
             ..reach(name, term_conjunction)
         };
-        matcher.keep_clean(with("a", true, "rest"), true);
-        matcher.keep_clean(with("d", true, "dedup"), false);
+        matcher.keep_clean(with("a", true, rest), true);
+        matcher.keep_clean(with("d", true, dedup), false);
         assert_eq!(matcher.found.count_readings, CountReadings::default());
-        matcher.keep_clean(with("b", true, "hook-carries"), true);
-        assert_eq!(matcher.found.count_readings.matched, [read("hook-carries")]);
-        matcher.keep_clean(with("c", false, "hook-carries"), true);
+        matcher.keep_clean(with("b", true, carries), true);
+        assert_eq!(matcher.found.count_readings.matched, [carries]);
+        matcher.keep_clean(with("c", false, carries), true);
         let found = matcher.finish();
         assert_eq!(found.first_clean_reach.unwrap().pattern, pattern("c"));
         assert_eq!(
             found.count_readings,
             CountReadings {
-                matched: vec![read("hook-carries"), read("rest")],
+                matched: vec![carries, rest],
                 ..CountReadings::default()
             }
         );
@@ -1061,10 +1061,10 @@ mod tests {
             10,
             ReadingMode::Default,
         );
-        let readings = vec![ParameterReading {
-            parameter: "hook-at-declared-sort",
-            reading: "hook-carries",
-        }];
+        let readings = vec![crate::open_point::parameter_reading!(
+            OpenPoint::HOOK_AT_DECLARED_SORT,
+            "hook-carries"
+        )];
         matcher.absorbed(
             MatchMark::Reach {
                 term_conjunction: false,

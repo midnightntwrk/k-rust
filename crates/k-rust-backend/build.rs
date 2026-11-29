@@ -5,11 +5,12 @@
 //! Packaging this crate (`cargo package`) is unsupported until someone needs it: the build reads
 //! `kcore/open-points.toml` and the catalogue's `entry.toml` files from the workspace, outside the
 //! crate. After editing the readings of an entry a registry row names (or the registry itself),
-//! run `cargo check -p k-rust-backend`: a row, reading or policy that the edit dropped and krust's
-//! code names through `OpenPoint::at` (every point constant) or `ParameterReading::at` fails it,
-//! in one line naming the row, its entry file and the reading or policy. Readings named otherwise
-//! (`ParameterReading` literals, `ParameterReading::of`) are not checked at compile time. A file
-//! the script cannot read as it expects fails the build in one line too (`cargo::error`).
+//! run `cargo check -p k-rust-backend --tests`: a row, reading or policy that the edit dropped and
+//! krust's code names fails it, in one line naming the row, its entry file and the reading or
+//! policy (every point is made by `OpenPoint::at`, and every reading named by constants is a
+//! named constant of `ParameterReading::at`; `ParameterReading::of`, for a point or reading chosen
+//! at run time, is checked at run time; the `open_point` module doc says which). A file the script
+//! cannot read as it expects fails the build in one line too (`cargo::error`).
 //!
 //! The native stack a recursion takes per level is a property of the generated code: the
 //! optimization level decides how large each frame is and how many frames a level takes, and
