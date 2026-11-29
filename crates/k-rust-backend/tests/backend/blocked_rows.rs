@@ -2657,15 +2657,21 @@ const BY_ID: ParameterReading = ParameterReading {
     reading: "by-id",
 };
 
-/// The starts of [`constant_text`] and their ends where the byte order is `LE`:
-/// `Bytes2Int(b"\x01\x02", LE, Unsigned)` is 513, and `Int2Bytes(2, 513, LE)` is `b"\x01\x02"`.
-const LE_CONVERSIONS: [(&str, &str); 2] = [
+/// The starts of [`constant_text`] with `LbllittleEndianBytes`, the right sides their rules
+/// write (the hook application unevaluated, where a strict run halts), and their ends where the
+/// byte order is `LE`: `Bytes2Int(b"\x01\x02", LE, Unsigned)` is 513, and `Int2Bytes(2, 513, LE)`
+/// is `b"\x01\x02"`.
+const LE_CONVERSIONS: [(&str, &str, &str); 2] = [
     (
         r#"go{}(\dv{SortBytes{}}("\x01\x02"))"#,
+        r#"done{}(bytes2Int{}(\dv{SortBytes{}}("\x01\x02"), LbllittleEndianBytes{}(),
+            LblunsignedBytes{}()))"#,
         r#"done{}(\dv{SortInt{}}("513"))"#,
     ),
     (
         r#"put{}(\dv{SortInt{}}("513"))"#,
+        r#"wrote{}(int2Bytes{}(\dv{SortInt{}}("2"), \dv{SortInt{}}("513"),
+            LbllittleEndianBytes{}()))"#,
         r#"wrote{}(\dv{SortBytes{}}("\x01\x02"))"#,
     ),
 ];
@@ -2682,7 +2688,7 @@ fn an_agreeing_constant_records_no_recognition() {
         r#", symbol'Kywd'{}("littleEndianBytes")"#,
     );
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        for (start, end) in LE_CONVERSIONS {
+        for (start, _, end) in LE_CONVERSIONS {
             let leaves = run(&definition, start, mode);
             assert!(
                 matches!(
@@ -2707,7 +2713,7 @@ fn an_agreeing_constant_records_no_recognition() {
 fn a_parting_constant_records_its_recognition_by_id() {
     for marks in [r#", symbol'Kywd'{}("bigEndianBytes")"#, ""] {
         let definition = constant_text("LbllittleEndianBytes", marks);
-        for (start, end) in LE_CONVERSIONS {
+        for (start, stepped, end) in LE_CONVERSIONS {
             let default = run(&definition, start, ReadingMode::Default);
             assert!(
                 matches!(
@@ -2722,12 +2728,42 @@ fn a_parting_constant_records_its_recognition_by_id() {
             assert!(
                 matches!(
                     strict.as_slice(),
-                    [leaf] if stops_at_recognition(&leaf.halt_reason)
+                    [leaf] if leaf.pattern.term == internal_term(&definition, stepped)
+                        && stops_at_recognition(&leaf.halt_reason)
                         && leaf.readings().is_empty()
                 ),
                 "{marks:?} {start}: {strict:#?}"
             );
         }
+        // At `.Bytes` the point is met beside bytes-to-int-empty, both read together: a
+        // default-mode run records `zero` and `by-id` and steps to `done(0)`.
+        let start = r#"go{}(\dv{SortBytes{}}(""))"#;
+        let default = run(&definition, start, ReadingMode::Default);
+        let zero = ParameterReading {
+            parameter: "bytes-to-int-empty",
+            reading: "zero",
+        };
+        assert!(
+            matches!(
+                default.as_slice(),
+                [leaf] if leaf.pattern.term
+                        == internal_term(&definition, r#"done{}(\dv{SortInt{}}("0"))"#)
+                    && leaf.readings().len() == 2
+                    && leaf.readings().contains(&BY_ID)
+                    && leaf.readings().contains(&zero)
+            ),
+            "{marks:?} .Bytes: {default:#?}"
+        );
+        let strict = run(&definition, start, ReadingMode::Strict);
+        assert!(
+            matches!(
+                strict.as_slice(),
+                [leaf] if matches!(&leaf.halt_reason, HaltReason::Simplification(
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { .. }))
+                    && leaf.readings().is_empty()
+            ),
+            "{marks:?} .Bytes: {strict:#?}"
+        );
     }
 }
 

@@ -27,7 +27,10 @@
 //! field). An optional field (the SMT attribute, the hook, the collections, and a sentence's
 //! alternative and overload) is hashed by its presence first, the number 0 for none and 1 then
 //! its value for one, so that no value reads as absence: a hook named `none` is not the absent
-//! hook. Each attribute has its own tag. The attributes include the facts the definition's written sentences state of the
+//! hook. The one exception is the keywords of a symbol whose name and `symbol'Kywd'` make it
+//! different `BYTES` constants, hashed under their own tag only where they part, so that adding
+//! the field left every agreeing symbol's digest as it was. Each attribute has its own tag. The
+//! attributes include the facts the definition's written sentences state of the
 //! symbol ([`StatedSymbolFacts`](crate::term::StatedSymbolFacts)): whether it has one value,
 //! whether it is one way, and whether a sentence states it apart from each symbol the finding
 //! applies, its apartness from symbols the finding does not apply being left out, as a
