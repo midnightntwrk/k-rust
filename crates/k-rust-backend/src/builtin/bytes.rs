@@ -212,10 +212,11 @@ fn get(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(index) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    Ok(byte_at(bytes, &index).map_or(
-        BuiltinResult::Bottom(Undefinedness::Stated),
-        |value| BuiltinResult::Value(int_term(BigInt::from(value))),
-    ))
+    Ok(
+        byte_at(bytes, &index).map_or(BuiltinResult::Bottom(Undefinedness::Stated), |value| {
+            BuiltinResult::Value(int_term(BigInt::from(value)))
+        }),
+    )
 }
 
 /// `B[INDEX]` at the integer `index` ([`get`]): the byte there, or none where `index` is no
@@ -428,7 +429,15 @@ fn pad(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult<Buil
     let Some((length, value)) = read_int(&arguments[1]).zip(read_int(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    padded(hook, &arguments[0], &length, &value, left, allowance, &arguments[1])
+    padded(
+        hook,
+        &arguments[0],
+        &length,
+        &value,
+        left,
+        allowance,
+        &arguments[1],
+    )
 }
 
 /// [`OpenPoint::BYTES_PAD_ADDED_LENGTH`]'s reading `fewest`, the one krust computes.
@@ -1123,7 +1132,12 @@ mod tests {
             let m = |value: u32| word(width, value);
             let n = |value: i64| integer(value);
             let same: Vec<(&str, Vec<Term>, &str, Vec<Term>)> = vec![
-                ("BYTES.getMInt", vec![abc(), m(3)], "BYTES.get", vec![abc(), n(3)]),
+                (
+                    "BYTES.getMInt",
+                    vec![abc(), m(3)],
+                    "BYTES.get",
+                    vec![abc(), n(3)],
+                ),
                 (
                     "BYTES.updateMInt",
                     vec![abc(), m(1), m(90)],
@@ -1194,7 +1208,10 @@ mod tests {
             for (mint_hook, mint_arguments, int_hook, int_arguments) in same {
                 let int = in_mode(ReadingMode::Default, || evaluate(int_hook, &int_arguments));
                 assert_eq!(
-                    in_mode(ReadingMode::Default, || evaluate(mint_hook, &mint_arguments)),
+                    in_mode(ReadingMode::Default, || evaluate(
+                        mint_hook,
+                        &mint_arguments
+                    )),
                     int,
                     "{mint_hook} at width {width}"
                 );
@@ -1414,10 +1431,7 @@ mod tests {
                 in_mode(ReadingMode::Default, pad),
                 Ok((
                     BuiltinResult::Value(unsigned),
-                    vec![
-                        ParameterReading::of(point, UNSIGNED),
-                        super::FEWEST,
-                    ]
+                    vec![ParameterReading::of(point, UNSIGNED), super::FEWEST,]
                 )),
                 "default"
             );
@@ -1452,11 +1466,13 @@ mod tests {
         ));
         assert!(matches!(
             super::evaluate("BYTES.lengthMInt", &[zeros(300)], Some(&mint_sort(8)), true),
-            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                defined_at_defined_arguments: true,
-                point: None,
-                ..
-            }))
+            Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::Unspecified {
+                    defined_at_defined_arguments: true,
+                    point: None,
+                    ..
+                }
+            ))
         ));
     }
 
@@ -1741,9 +1757,12 @@ mod tests {
         use crate::open_point::ReadingMode;
         let point = OpenPoint::BYTES_PAD_ADDED_LENGTH;
         let bytes = bytes_term(b"ab");
-        assert_reads(point, "fewest", &BuiltinResult::Value(bytes.clone()), || {
-            super::pad(&[bytes.clone(), integer(2), integer(0)], true, &ALLOWANCE)
-        });
+        assert_reads(
+            point,
+            "fewest",
+            &BuiltinResult::Value(bytes.clone()),
+            || super::pad(&[bytes.clone(), integer(2), integer(0)], true, &ALLOWANCE),
+        );
         assert_reads(
             point,
             "fewest",
