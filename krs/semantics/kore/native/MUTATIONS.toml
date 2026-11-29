@@ -3573,3 +3573,19 @@ misunderstanding = "#Rat2Float's ruled domain is read as any nonzero denominator
   file = "kore.k"
   find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
   replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
+
+[[mutation]]
+id = "hook-eq-bool-unchecked"
+misunderstanding = "a BOOL hook's own equation or equality is taken as true of the hook without asking it, so the sentence adds nothing and the hook gives the symbol's value even where the sentence states another value, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model; kk:t237-hook-eq-owed (4), kk:t193-hook-eq-user (3)). The edit is at the labelled rule t340-hook-eq-false (kore.k, section 9, HOOKEQB). native/controls/c1840-hookeqb-t340-bool-eq-false kills it: nomodel(kk:t340-hook-eq-values) against the finals c(false), or(B, true) = B being false at B = false [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t340-hook-eq-false]: hbSame(false) => hbFails'''
+  replace = '''rule [t340-hook-eq-false]: hbSame(false) => hbHolds'''
+
+[[mutation]]
+id = "hook-eq-bool-ticket-kept"
+misunderstanding = "a BOOL hook's own equations and equalities are not decided against the hook, kore.k before HOOKEQB: every application of the symbol answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though each such sentence of Bool variables is decided by its valuations at true and false (kk:t405-hook-attribute (D)) and is true of the hook (adding no value, kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)) or false of it (no model, kk:t340-hook-eq-values). The edit is at the labelled rule t193-hook-eq-sifted (kore.k, section 9, HOOKEQB). native/controls/c1841-hookeqb-t193-bool-eq-true kills it: the finals c(true, true) against the ticket; native/controls/c1840-hookeqb-t340-bool-eq-false too: nomodel(kk:t340-hook-eq-values) against the ticket [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, eqsAt(E, F), .List, false))'''
+  replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _) => E'''

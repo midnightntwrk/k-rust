@@ -3965,8 +3965,10 @@ module KORE-NATIVE
   // apply.
   syntax Ctx ::= ectx(Facts, Map, Map, Set) [symbol(ectx)]
   syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
+  // A BOOL hook's own equations and equalities are decided against the hook here, once (hbKeep,
+  // section 9, "a BOOL hook's own sentences").
   rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(.Set, .Set, .Set, At, Sy)), eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, At, .Map), unreadSyms(St, At))
+    => ectx(factsOf(St, facts(.Set, .Set, .Set, At, Sy)), hbKeep(eqsOf(St, 0, At, .Map), At, Sy), hbKeep(equalitiesOf(St, 0, At, .Map), At, Sy), unreadSyms(St, At))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -5155,14 +5157,15 @@ module KORE-NATIVE
   // carries is that one.
   syntax Bool ::= hookIs(Map, KoreSymbolId, String) [function, total, symbol(hookIs)]
                 | hooksAre(List, String, Bool)      [function, total, symbol(hooksAre)]   // attributes, H, one seen
+                | hooksAreAt(Bool, KoreApp, List, String, Bool) [function, total, symbol(hooksAreAt)]   // A is a hook attribute, A, the rest, H, one seen
                 | hookAttrIs(KoreApp, String)       [function, total, symbol(hookAttrIs)]
   rule hookIs(At, N:KoreSymbolId, H) => hooksAre({At:Map [ N ]}:>List, H, false) requires N in_keys(At)
   rule hookIs(At, N:KoreSymbolId, _) => false requires notBool N in_keys(At)
   rule hooksAre(.List, _, B) => B
-  rule hooksAre(ListItem(A:KoreApp) L, H, _) => hookAttrIs(A, H) andBool hooksAre(L, H, true)
-    requires attrNamed(A, #token("hook", "KoreId"))
-  rule hooksAre(ListItem(A:KoreApp) L, H, B) => hooksAre(L, H, B)
-    requires notBool attrNamed(A, #token("hook", "KoreId"))
+  // Whether A is named hook is computed once (hooksAreAt binds it) and each branch taken alone.
+  rule hooksAre(ListItem(A:KoreApp) L, H, B) => hooksAreAt(attrNamed(A, #token("hook", "KoreId")), A, L, H, B)
+  rule hooksAreAt(true, A, L, H, _) => hookAttrIs(A, H) andBool hooksAre(L, H, true)
+  rule hooksAreAt(false, _, L, H, B) => hooksAre(L, H, B)
   rule hookAttrIs(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns)), H)
     => unquote(kstring(S)) ==String H
   rule hookAttrIs(_, _) => false [owise]
@@ -5223,9 +5226,10 @@ module KORE-NATIVE
   rule resultOf(sym(_, _, R:KoreSort, _)) => R
   rule resultOf(ali(_, _, R:KoreSort)) => R
   rule hookApp(Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
-    => hookRestBy(F, Vs, hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
+    => hookRestBy(F, Vs, hbFalseBy(hbFalseIn(cxEqs(Cx, F)) orBool hbFalseIn(cxEqualities(Cx, F)),
+              hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
               hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
-              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))))
+              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs)))))
     requires F in_keys(cxSy(Cx))
   // A hook's point decided rest (h2Rest, section 11): F(Vs) is none or one element, as each
   // interpretation gives, and the run carries the application itself, a residual of unknown
@@ -5248,6 +5252,166 @@ module KORE-NATIVE
   // An Int value written back: \dv{R}("<Int2String(I)>"), its one spelling.
   syntax KorePattern ::= intDv(KoreSort, Int) [function, total, symbol(intDv)]
   rule intDv(R:KoreSort, I) => \dv { R } ( koreString("\"" +String Int2String(I) +String "\"") )
+
+  // ---------------------------------------------------------------- a BOOL hook's own sentences (HOOKEQB)
+  //
+  // An equation axiom or an equality (section 6) of a symbol F that is a BOOL hook at its signature
+  // (boolHookSym: h1Sym, and F's hook one of BOOL's rows of hookValue) is a sentence of the text
+  // about F beside the value the hook gives F at every argument (kk:t405-hook-attribute A). It
+  // defines nothing anew: it is true or false of those values (kk:t193-hook-eq-user (3),
+  // kk:t237-hook-eq-owed, kk:t341-hook-eq-owise (5)). A variable of a sort hooked BOOL.Bool ranges
+  // over true and false and no other element (kk:t405-hook-attribute (D)), so a sentence whose every
+  // variable is of such a sort is decided by its finitely many valuations, each variable at true and
+  // at false (hbRhos). At each valuation its premise, the application F(T1..Tn) and its right side
+  // are read by the hooks alone: a variable its value, a \dv of Bool its literal (litOf), an
+  // application of a BOOL hook at its signature its hook's value (hookValue, the host's), and
+  // \and(T, \top) T's value (hbTerm); of the premise, \top holds, an \and holds where every conjunct
+  // does and fails where one fails, and \in(X, T) and \equals(A, B) hold exactly where the two values
+  // are one (hbPred). Where the premise holds, the sentence is true there exactly where the value of
+  // F(T1..Tn) is its right side's.
+  //   - True at every valuation: the sentence states nothing the hook does not, and is dropped from
+  //     F's list (rule t193-hook-eq-true-adds-nothing); where every one is, the hook gives F's value
+  //     (hookApp), as at a hook no sentence applies.
+  //   - False at one: the text states two values of one application there, and has no model
+  //     (kk:t340-hook-eq-values, settled, form no-model; kk:t237-hook-eq-owed (4)). One such sentence
+  //     is enough, whatever F's others state (t340 (5)): F's list becomes ListItem(hookEqFalse)
+  //     (rule t340-hook-eq-false), and where the run applies F, hookApp answers
+  //     nomodel(kk:t340-hook-eq-values) (rule t340-hook-eq-false-no-model).
+  //   - Otherwise (a variable of another sort, Int's among them, or a form the hooks do not read,
+  //     such as an owise premise's \not or a right side's ensures): kept, and hookApp answers F's
+  //     eqTicket as before; deciding it needs a symbolic check.
+  // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
+  syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // F's whole list, where a BOOL hook's own sentence is false of the hook
+  syntax HbEq ::= "hbHolds" [symbol(hbHolds)]
+                | "hbFails" [symbol(hbFails)]
+                | "hbOpen"  [symbol(hbOpen)]
+  syntax HbSift ::= hbSifted(List, Bool) [symbol(hbSifted)]   // the sentences kept, one false
+  syntax HbVals ::= hbVals(List)  [symbol(hbVals)]
+                  | "hbNoVals"    [symbol(hbNoVals)]
+  syntax Map ::= hbKeep(Map, Map, Map)                       [function, total, symbol(hbKeep)]   // f |-> its eqn List, attributes, symbols
+               | hbKeepKeys(Map, Map, Map, List)             [function, total, symbol(hbKeepKeys)]
+               | hbKeepAt(Bool, Map, Map, Map, KoreSymbolId) [function, total, symbol(hbKeepAt)]
+               | hbSet(Map, KoreSymbolId, HbSift)            [function, total, symbol(hbSet)]
+  syntax Bool ::= boolHookSym(Map, Map, KoreSymbolId) [function, total, symbol(boolHookSym)]   // symbols, attributes
+                | boolHook(String)                    [function, total, symbol(boolHook)]
+                | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
+                | hbVarsOk(Map, List)                 [function, total, symbol(hbVarsOk)]
+  syntax HbSift ::= hbSiftOf(Map, Map, List, List, Bool)              [function, total, symbol(hbSiftOf)]   // attributes, symbols, to read, kept, one false
+                  | hbSiftBy(HbEq, EqAx, Map, Map, List, List, Bool)  [function, total, symbol(hbSiftBy)]
+  syntax HbEq ::= hbEqn(Map, Map, EqAx)                                                          [function, total, symbol(hbEqn)]
+                | hbEqnVs(Map, Map, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List)       [function, total, symbol(hbEqnVs)]   // its variables
+                | hbEqnBy(Bool, Map, Map, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [function, total, symbol(hbEqnBy)]
+                | hbAll(Map, Map, List, KoreSymbolId, KorePatterns, KorePattern, KorePattern, HbEq)   [function, total, symbol(hbAll)]    // the valuations left
+                | hbAt(Map, Map, Map, KoreSymbolId, KorePatterns, KorePattern, KorePattern)           [function, total, symbol(hbAt)]     // one valuation
+                | hbAtBy(HVal, HVal, HVal) [function, total, symbol(hbAtBy)]   // the premise, F(T1..Tn), the right side
+                | hbSame(Bool)             [function, total, symbol(hbSame)]
+                | hbJoin(HbEq, HbEq)       [function, total, symbol(hbJoin)]
+  syntax List ::= hbRhos(List)          [function, total, symbol(hbRhos)]   // the variables: every valuation of them at true and false
+                | hbExtend(KItem, List) [function, total, symbol(hbExtend)]
+                | hbVarsIn(List, Set, List)                     [function, total, symbol(hbVarsIn)]   // to visit, seen, found
+                | hbVarsAt(VarAt, KorePattern, List, Set, List) [function, total, symbol(hbVarsAt)]
+  syntax HVal ::= hbTerm(Map, Map, Map, KorePattern)  [function, total, symbol(hbTerm)]   // attributes, symbols, the valuation
+                | hbPred(Map, Map, Map, KorePattern)  [function, total, symbol(hbPred)]
+                | hbConj(Map, Map, Map, KorePatterns) [function, total, symbol(hbConj)]
+                | hbAnd(HVal, HVal)                   [function, total, symbol(hbAnd)]
+                | hbEqv(HVal, HVal)                   [function, total, symbol(hbEqv)]
+                | hbVar(Map, KorePattern)             [function, total, symbol(hbVar)]
+                | hbLit(DvLit)                        [function, total, symbol(hbLit)]
+                | hbApp(Bool, String, HbVals)         [function, total, symbol(hbApp)]
+  syntax HbVals ::= hbTerms(Map, Map, Map, KorePatterns) [function, total, symbol(hbTerms)]
+                  | hbCons(HVal, HbVals)                 [function, total, symbol(hbCons)]
+  syntax EvRes ::= hbFalseBy(Bool, EvRes) [function, total, symbol(hbFalseBy)]
+  syntax String ::= hookEqValues() [function, total, symbol(hookEqValues)]
+  rule hookEqValues() => "kk:t340-hook-eq-values"
+  rule boolHook(H) => H ==String "BOOL.not" orBool H ==String "BOOL.and" orBool H ==String "BOOL.andThen"
+       orBool H ==String "BOOL.xor" orBool H ==String "BOOL.or" orBool H ==String "BOOL.orElse"
+       orBool H ==String "BOOL.implies" orBool H ==String "BOOL.eq" orBool H ==String "BOOL.ne"
+  rule boolHookSym(Sy, At, F:KoreSymbolId) => boolHook(hookOf(At, F)) andBool h1Sym(Sy, At, F)
+  rule hbKeep(E, At, Sy) => hbKeepKeys(E, At, Sy, keys_list(E))
+  rule hbKeepKeys(E, _, _, .List) => E
+  rule hbKeepKeys(E, At, Sy, ListItem(F:KoreSymbolId) Ks) => hbKeepKeys(hbKeepAt(boolHookSym(Sy, At, F), E, At, Sy, F), At, Sy, Ks)
+  rule hbKeepKeys(E, At, Sy, ListItem(_) Ks) => hbKeepKeys(E, At, Sy, Ks) [owise]
+  rule hbKeepAt(false, E, _, _, _) => E
+  rule [t193-hook-eq-sifted]: hbKeepAt(true, E, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, eqsAt(E, F), .List, false))
+  rule hbSet(E, F:KoreSymbolId, hbSifted(_, true)) => E:Map [ F <- ListItem(hookEqFalse) ]
+  rule hbSet(E, F:KoreSymbolId, hbSifted(.List, false)) => removeAll(E, SetItem(F))
+  rule hbSet(E, F:KoreSymbolId, hbSifted(K, false)) => E:Map [ F <- K ] requires K =/=K .List
+  rule hbSiftOf(_, _, .List, K, B) => hbSifted(K, B)
+  rule hbSiftOf(At, Sy, ListItem(Q:EqAx) L, K, B) => hbSiftBy(hbEqn(At, Sy, Q), Q, At, Sy, L, K, B)
+  rule hbSiftOf(At, Sy, ListItem(X) L, K, B) => hbSiftOf(At, Sy, L, K ListItem(X), B) [owise]
+  rule [t193-hook-eq-true-adds-nothing]: hbSiftBy(hbHolds, _, At, Sy, L, K, B) => hbSiftOf(At, Sy, L, K, B)
+  rule hbSiftBy(hbFails, _, At, Sy, L, K, _) => hbSiftOf(At, Sy, L, K, true)
+  rule hbSiftBy(hbOpen, Q:EqAx, At, Sy, L, K, B) => hbSiftOf(At, Sy, L, K ListItem(Q), B)
+  rule hbEqn(At, Sy, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
+    => hbEqnVs(At, Sy, F, Ts, P, Q, hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List))
+  rule hbEqn(_, _, _) => hbOpen [owise]
+  rule hbEqnVs(At, Sy, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbEqnBy(hbVarsOk(At, Vs), At, Sy, F, Ts, P, Q, Vs)
+  rule hbEqnBy(false, _, _, _, _, _, _, _) => hbOpen
+  rule hbEqnBy(true, At, Sy, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbAll(At, Sy, hbRhos(Vs), F, Ts, P, Q, hbHolds)
+  // The sentence's variables, each once. A binder is listed itself and ends the walk: no valuation
+  // of free variables reads it, and hbVarsOk fails at it, as at a set variable.
+  rule hbVarsIn(.List, _, Acc) => Acc
+  rule hbVarsIn(ListItem(P:KorePattern) L, Seen, Acc) => hbVarsAt(varAt(P), P, L, Seen, Acc)
+  rule hbVarsIn(ListItem(_) L, Seen, Acc) => hbVarsIn(L, Seen, Acc) [owise]
+  rule hbVarsAt(isVar(_, _), P:KorePattern, L, Seen, Acc) => hbVarsIn(L, Seen |Set SetItem(P), Acc ListItem(P)) requires notBool P in Seen
+  rule hbVarsAt(isVar(_, _), P:KorePattern, L, Seen, Acc) => hbVarsIn(L, Seen, Acc) requires P in Seen
+  rule hbVarsAt(bindsVar(_, _), P:KorePattern, _, _, Acc) => Acc ListItem(P)
+  rule hbVarsAt(notVar, P:KorePattern, L, Seen, Acc) => hbVarsIn(subPatterns(P) L, Seen, Acc)
+  rule hbVarsOk(_, .List) => true
+  rule hbVarsOk(At, ListItem(`kore'ElemVar`(_:KoreId, S:KoreSort)) L) => domainSort(At, S, "BOOL.Bool") andBool hbVarsOk(At, L)
+  rule hbVarsOk(_, ListItem(_) _) => false [owise]
+  rule hbRhos(.List) => ListItem(.Map)
+  rule hbRhos(ListItem(V) L) => hbExtend(V, hbRhos(L))
+  rule hbExtend(_, .List) => .List
+  rule hbExtend(V, ListItem(M:Map) L) => ListItem(M [ V <- true ]) ListItem(M [ V <- false ]) hbExtend(V, L)
+  rule hbExtend(V, ListItem(_) L) => hbExtend(V, L) [owise]
+  rule hbAll(_, _, .List, _, _, _, _, R) => R
+  rule hbAll(At, Sy, ListItem(Rho:Map) L, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, R)
+    => hbAll(At, Sy, L, F, Ts, P, Q, hbJoin(R, hbAt(At, Sy, Rho, F, Ts, P, Q)))
+  rule hbAll(_, _, ListItem(_) _, _, _, _, _, _) => hbOpen [owise]
+  rule hbAt(At, Sy, Rho, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern)
+    => hbAtBy(hbPred(At, Sy, Rho, P), hbTerm(At, Sy, Rho, `kore'App`(F, .KoreSorts, Ts)), hbTerm(At, Sy, Rho, Q))
+  rule hbAtBy(hBool(false), _, _) => hbHolds   // the premise fails there: the sentence states nothing
+  rule hbAtBy(hBool(true), hBool(A), hBool(B)) => hbSame(A ==Bool B)
+  rule hbAtBy(_, _, _) => hbOpen [owise]
+  rule hbSame(true) => hbHolds
+  rule [t340-hook-eq-false]: hbSame(false) => hbFails
+  rule hbJoin(hbHolds, R) => R
+  rule hbJoin(hbFails, _) => hbFails
+  rule hbJoin(hbOpen, hbFails) => hbFails
+  rule hbJoin(hbOpen, hbHolds) => hbOpen
+  rule hbJoin(hbOpen, hbOpen) => hbOpen
+  rule hbTerm(_, _, Rho, `kore'ElemVar`(X:KoreId, S:KoreSort)) => hbVar(Rho, `kore'ElemVar`(X, S))
+  rule hbTerm(At, _, _, \dv { S:KoreSort } ( L:KoreString )) => hbLit(litOf(At, S, L))
+  rule hbTerm(At, Sy, Rho, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hbApp(boolHookSym(Sy, At, G), hookOf(At, G), hbTerms(At, Sy, Rho, Ps))
+  rule hbTerm(At, Sy, Rho, \and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => hbTerm(At, Sy, Rho, T)
+  rule hbTerm(_, _, _, _) => hNone [owise]
+  rule hbVar(Rho, V:KorePattern) => hBool({Rho:Map [ V ]}:>Bool) requires V in_keys(Rho)
+  rule hbVar(Rho, V:KorePattern) => hNone requires notBool V in_keys(Rho)
+  rule hbLit(dvLitBool(B)) => hBool(B)
+  rule hbLit(_) => hNone [owise]
+  rule hbApp(true, H, hbVals(L)) => hookValue(H, L)
+  rule hbApp(_, _, _) => hNone [owise]
+  rule hbTerms(_, _, _, .KorePatterns) => hbVals(.List)
+  rule hbTerms(At, Sy, Rho, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => hbCons(hbTerm(At, Sy, Rho, P), hbTerms(At, Sy, Rho, Ps))
+  rule hbCons(hBool(B), hbVals(L)) => hbVals(ListItem(hBool(B)) L)
+  rule hbCons(_, _) => hbNoVals [owise]
+  rule hbPred(_, _, _, \top { _:KoreSort } ( )) => hBool(true)
+  rule hbPred(At, Sy, Rho, \and { _:KoreSort } ( Ps:KorePatterns )) => hbConj(At, Sy, Rho, Ps)
+  rule hbPred(At, Sy, Rho, \in { _:KoreSort , _:KoreSort } ( X:KorePattern , T:KorePattern )) => hbEqv(hbTerm(At, Sy, Rho, X), hbTerm(At, Sy, Rho, T))
+  rule hbPred(At, Sy, Rho, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => hbEqv(hbTerm(At, Sy, Rho, A), hbTerm(At, Sy, Rho, B))
+  rule hbPred(_, _, _, _) => hNone [owise]
+  rule hbConj(_, _, _, .KorePatterns) => hBool(true)
+  rule hbConj(At, Sy, Rho, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => hbAnd(hbPred(At, Sy, Rho, P), hbConj(At, Sy, Rho, Ps))
+  rule hbAnd(hBool(A), hBool(B)) => hBool(A andBool B)
+  rule hbAnd(hBool(false), hNone) => hBool(false)   // one conjunct fails: the \and is empty whatever the other is
+  rule hbAnd(hNone, hBool(false)) => hBool(false)
+  rule hbAnd(_, _) => hNone [owise]
+  rule hbEqv(hBool(A), hBool(B)) => hBool(A ==Bool B)
+  rule hbEqv(_, _) => hNone [owise]
+  rule hbFalseIn(L) => L ==K ListItem(hookEqFalse)
+  rule [t340-hook-eq-false-no-model]: hbFalseBy(true, _) => evNoModelAt(hookEqValues())
+  rule hbFalseBy(false, E) => E
 
   // ================================================================ 10. the tickets of a construct not read (H0b)
   //
