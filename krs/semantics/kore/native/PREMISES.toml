@@ -150,6 +150,14 @@ t176-below-length-taken = ["defaults"]
 t176-1898-holds-taken = ["defaults"]
 t733-every-index-taken = ["defaults"]
 t733-left-to-right-taken = ["defaults"]
+# Evidence mutants at settled STRING points (KDVALUE2D): each breaks the hooks premise, a STRING hook
+# being its operation inside its described domain (kk:t785, kk:t534, kk:t713 settle the values).
+t785-size-from-overlapping-matches-evidence = ["hooks"]
+t534-reject-large-count-evidence = ["hooks"]
+t713-utf8-bytes-evidence = ["hooks"]
+# The evidence mutant at kk:t796's settled middle-scope (KDSUBSTWALK): it breaks the hooks premise,
+# SUBSTITUTION.substOne and substMany being their described operation at a binder's middle argument.
+t796-rename-inserted-evidence = ["hooks"]
 t186-rest-taken = ["defaults"]
 t186-equation-taken = ["defaults"]
 t186-description-past-length-taken = ["defaults"]
@@ -391,6 +399,10 @@ t740-traceterm-unnamed-unread = ["hooks"]
 # c1531-jsonk-t795-converted it ends as converted does (krust krun, answer.ts), the residual written
 # as the application where nothing inspects it, so no control tells the two apart yet.
 t795-syntax-taken = ["defaults"]
+# JSONK (kore.k section 11): kk:t803-json-sort-subsort-only's reading inherited-constructors, off the
+# registry's decided default own-sort-productions (json-subsort-extension, rel55). Its reading rest is
+# no mutant here: in each interpretation one of the two, and kore.k has no fork of a text-wide sense.
+t803-inherited-constructors-taken = ["defaults"]
 # RANGEBUF2 (kore.k section 12 (d)): the registry's decided defaults of kk:t469 (empty-range-element,
 # contiguous-split-writing) and kk:t355, each alternative reading a -taken mutant.
 t469-empty-range-element-empty-range-unit-taken = ["defaults"]
@@ -414,6 +426,7 @@ t476-kvar-position-position-rest-taken = ["defaults"]
 t476-uncovered-argument-uncovered-no-value-taken = ["defaults"]
 t476-capture-not-prevented = ["hooks"]
 t476-bound-replaced = ["hooks"]
+t796-middle-bound = ["hooks"]
 t770-exhaustive-taken = ["defaults"]
 # Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
 # from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at

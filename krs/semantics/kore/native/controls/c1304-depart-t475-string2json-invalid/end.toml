@@ -1,0 +1,55 @@
+# The end the native kore.k must give the control c1304-depart-t475-string2json-invalid (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1304-DEPART-T475-STRING2JSON-INVALID"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are the JSON sorts' constructors' and go's, d's and c's (apart, one-to-one,
+no junk); s2j, not total, gains no one-value axiom, so they state nothing of s2j("NaN"): the strict end's absence of a value stands.
+The text: c1530-jsonk-t475-json2string-unnamed's declarations with s2j in place of j2s (String, Int,
+Float and Bool by their sort hooks; SortJSON{}, SortJSONs{} and SortJSONKey{} with no attribute;
+every production of JSON-SYNTAX, json.md:21-27, with its KORE name and its symbol'Kywd' naming one
+production; the subsort axioms; s2j with hook{}("JSON.string2json") at (String) : JSON, function and
+not total, as K's text declares String2JSON, json.md:45); constants go and d, and c of one argument
+at JSON; the one-value axioms of go, d and every c-term; the apart axioms; and two rewrite axioms,
+neither with a priority attribute, so of one priority: (1) go => c(s2j("NaN")) and (2) go => d.
+The sorts and symbols read: SortJSON{} meets kk:t405-hook-attribute [ruling.kore] (2)'s test by its
+whole name at s2j's result (kk:t798-hookless-library-sort-recognition [ruling.kore] (2)), SortString{}
+by its sort hook, and K's sentences of the JSON sort reach it ((5)); each JSON-SYNTAX symbol is that
+production under every reading of kk:t790-hook-constant-recognition, both its marks naming it; and the
+text declares no constructor or subsort of its own at the JSON sorts, so its JSON is the unextended
+sort (t798 reason (3)), the one kk:t475-json-string-conversions reads.
+The value of s2j("NaN"). "NaN" is no literal name of either specification t475 (4) reads and is
+excluded by both as a number, so it is not written in valid JSON for those versions. t475 is settled:
+"Given a string written in valid JSON, you can convert it" (json.md:34-35) states the strings
+String2JSON converts, a domain "NaN" falls outside, and there String2JSON is "not defined"
+(domains.md:14-15), no value (t475 (6), its third point, which names String2JSON("NaN")). So the
+text's answer is no value.
+The strict end. Under the text s2j("NaN") denotes nothing, so c of it denotes nothing
+(kk:t10-fn-innermost (2)) and (1) gives go no successor. (2) has no requires and its right side d has
+a value, so go steps to d. kk:t03-applied-rule-blocks's question is whether a rule that applies with
+no result blocks a rule of a larger priority number; (1) and (2) are of one priority, so the question
+does not arise: under each of t03's readings (2) applies at go. kk:t02-step-successors (settled)
+makes go's successors the results of the rules that apply at the least priority number at which some
+rule applies, both where two of that number apply; (1)'s result has no value, so it gives no
+successor, a point every reading of t03 shares (its (2)), and the successors are (2)'s d alone. go has the
+successor d, so it is no final; d is a constructor no left side matches, final
+(kk:t06-final-configuration). The strict end is {d}, the text's settled answer.
+Why this program. c1320-sort-json-conversions kept s2j("NaN") out of its guards; this control is that
+point, with the text's end stated and no \ceil guard. It
+takes two rules and not c268-strslice-findchar-neg's one: c268's strict end is settled because the
+text gives its right side a value, so t03 never arises; here the text gives none, and with (1) alone
+whether go is then final is t03's question (t06 leaves that case to t03), an unsettled entry leaned on
+only through its decided default. (2) gives go a successor in every model, so the strict end rests on
+settled entries only.
+What this control tells. A kore.k that leaves s2j("NaN") a residual of unknown definedness, as the
+dropped row's rest did, gives {c(s2j("NaN")), d}, not {d}. The measured backend's sense, its column
+nul-terminated-parse, also gives no value at "NaN", so this control does not tell it from the text; a
+string such as "null"+NUL+"x" would. A reader that does not recognise SortJSON{} by its name gives a
+ticket or leaves (1) unread.
+'''
+
+[[end]]
+finals = ['Lbld{}()']

@@ -2573,8 +2573,9 @@ module KORE-NATIVE
   syntax Bool ::= unitNoModel(Facts)                                  [function, total, symbol(unitNoModel)]
                 | unitNoModelIn(Facts, List)                          [function, total, symbol(unitNoModelIn)]
                 | unitClash(Facts, KoreSymbolId, UnitLaw)             [function, total, symbol(unitClash)]
-                | apartValued(Facts, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(apartValued)]   // f, a symbol of S, the symbols
-                | twoApartValued(Facts, KoreSymbolId, List, List)     [function, total, symbol(twoApartValued)]
+                | unitClashIn(Facts, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(unitClashIn)]   // c, e, S's valued symbols
+                | apartValued(Facts, KoreSymbolId, List)              [function, total, symbol(apartValued)]   // f, S's valued symbols
+                | twoApartValued(Facts, List, List)                   [function, total, symbol(twoApartValued)]
                 | valuedAt(Facts, KoreSymbolId)                       [function, total, symbol(valuedAt)]
                 | sameResult(Map, KoreSymbolId, KoreSymbolId)         [function, total, symbol(sameResult)]
                 | unitSameResult(SymDecl, SymDecl)                    [function, total, symbol(unitSameResult)]
@@ -2583,30 +2584,36 @@ module KORE-NATIVE
   rule unitNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(C:KoreSymbolId) L)
     => unitClash(facts(Fu, Di, In, At, Sy), C, unitOf(Sy, At, C)) orBool unitNoModelIn(facts(Fu, Di, In, At, Sy), L)
   rule unitNoModelIn(Fa, ListItem(_) L) => unitNoModelIn(Fa, L) [owise]
+  // The four meetings read the symbols of e's result sort whose terms have a value, Vs, the list
+  // computed once (unitOfSort, then unitValued) and bound by unitClashIn.
   rule unitClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, unitLaw(E:KoreSymbolId))
-    => (C =/=K E andBool apartWhy(facts(Fu, Di, In, At, Sy), C, E) ==K noWhy)
-       orBool apartValued(facts(Fu, Di, In, At, Sy), C, E, unitOfSort(Sy, E, keys_list(Sy)))
-       orBool (oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy
-               andBool (apartValued(facts(Fu, Di, In, At, Sy), E, E, unitOfSort(Sy, E, keys_list(Sy)))
-                        orBool ((oneValueWhy(facts(Fu, Di, In, At, Sy), E) ==K noWhy
-                                 orBool valuedAt(facts(Fu, Di, In, At, Sy), C))
-                                andBool twoApartValued(facts(Fu, Di, In, At, Sy), E, unitOfSort(Sy, E, keys_list(Sy)), unitOfSort(Sy, E, keys_list(Sy))))))
+    => unitClashIn(facts(Fu, Di, In, At, Sy), C, E, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, E, keys_list(Sy))))
   rule unitClash(_, _, _) => false [owise]
-  // apartValued(Fa, F, E, Ds): some D of Ds, of E's result sort and not F, whose term has a value,
-  // is apart from F.
-  rule apartValued(_, _, _, .List) => false
-  rule apartValued(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, E:KoreSymbolId, ListItem(D:KoreSymbolId) L)
-    => (D =/=K F andBool sameResult(Sy, D, E) andBool valuedAt(facts(Fu, Di, In, At, Sy), D)
-        andBool apartWhy(facts(Fu, Di, In, At, Sy), F, D) ==K noWhy)
-       orBool apartValued(facts(Fu, Di, In, At, Sy), F, E, L)
-  rule apartValued(Fa, F:KoreSymbolId, E:KoreSymbolId, ListItem(_) L) => apartValued(Fa, F, E, L) [owise]
-  // twoApartValued(Fa, E, Ds, All): some D of Ds, of E's result sort, whose term has a value, is
-  // apart from another such symbol of All.
-  rule twoApartValued(_, _, .List, _) => false
-  rule twoApartValued(facts(Fu, Di, In, At, Sy), E:KoreSymbolId, ListItem(D:KoreSymbolId) L, All)
-    => (sameResult(Sy, D, E) andBool valuedAt(facts(Fu, Di, In, At, Sy), D) andBool apartValued(facts(Fu, Di, In, At, Sy), D, E, All))
-       orBool twoApartValued(facts(Fu, Di, In, At, Sy), E, L, All)
-  rule twoApartValued(Fa, E:KoreSymbolId, ListItem(_) L, All) => twoApartValued(Fa, E, L, All) [owise]
+  rule unitClashIn(Fa, C:KoreSymbolId, E:KoreSymbolId, Vs)
+    => (C =/=K E andBool apartWhy(Fa, C, E) ==K noWhy)
+       orBool apartValued(Fa, C, Vs)
+       orBool (oneWayWhy(Fa, C) ==K noWhy
+               andBool (apartValued(Fa, E, Vs)
+                        orBool ((oneValueWhy(Fa, E) ==K noWhy orBool valuedAt(Fa, C))
+                                andBool twoApartValued(Fa, Vs, Vs))))
+  // unitValued(Fa, Ds): the symbols of Ds whose terms have a value (valuedAt), in Ds's order. The
+  // test is a rule condition and the skip rule is [owise], so each symbol's valuedAt is computed
+  // once.
+  syntax List ::= unitValued(Facts, List) [function, total, symbol(unitValued)]
+  rule unitValued(_, .List) => .List
+  rule unitValued(Fa, ListItem(D:KoreSymbolId) L) => ListItem(D) unitValued(Fa, L)
+    requires valuedAt(Fa, D)
+  rule unitValued(Fa, ListItem(_) L) => unitValued(Fa, L) [owise]
+  // apartValued(Fa, F, Vs): some D of Vs (symbols of e's result sort whose terms have a value) other
+  // than F is apart from F.
+  rule apartValued(_, _, .List) => false
+  rule apartValued(Fa, F:KoreSymbolId, ListItem(D:KoreSymbolId) L)
+    => (D =/=K F andBool apartWhy(Fa, F, D) ==K noWhy) orBool apartValued(Fa, F, L)
+  rule apartValued(Fa, F:KoreSymbolId, ListItem(_) L) => apartValued(Fa, F, L) [owise]
+  // twoApartValued(Fa, Ds, Vs): some D of Ds is apart from another symbol of Vs.
+  rule twoApartValued(_, .List, _) => false
+  rule twoApartValued(Fa, ListItem(D:KoreSymbolId) L, Vs) => apartValued(Fa, D, Vs) orBool twoApartValued(Fa, L, Vs)
+  rule twoApartValued(Fa, ListItem(_) L, Vs) => twoApartValued(Fa, L, Vs) [owise]
   // A term of the symbol has a value at every argument (its one value; or total{}()'s at least
   // one, totalAtLeastOne); the argument sorts' carriers are not empty, so it has one somewhere.
   rule valuedAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId) => oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy orBool totalAtLeastOne(At, F)
@@ -5107,8 +5114,8 @@ module KORE-NATIVE
   rule ticketDvMatch()   => "KK-WAVE0-S2-DV-MATCH"
   rule ticketUnbuilt()   => "KK-WAVE0-S2-UNBUILT"
   // SUBSTSLICE (section 16): a SUBSTITUTION hook's argument holding a value the substitution walk does
-  // not read (an unnamed or residual application, a collection term, a binder of other than two
-  // arguments, kk:t796-binder-middle-nonterminals), or a KVar it cannot decide.
+  // not read (an unnamed or residual application, a collection term, a binder of fewer than two
+  // arguments or with no KVar \dv first), or a KVar it cannot decide.
   syntax String ::= ticketSubstUnread() [function, total, symbol(ticketSubstUnread)]
   rule ticketSubstUnread() => "KK-WAVE0-S2-SUBST-UNREAD"
 
@@ -5261,11 +5268,14 @@ module KORE-NATIVE
   // The hook a symbol is by its attribute: the string of its first hook attribute of the form
   // hook{}("H"), where every hook attribute it carries is that one (hookIs); "" otherwise, which no
   // row of the table names.
-  syntax String ::= hookOf(Map, KoreSymbolId) [function, total, symbol(hookOf)]
-                  | hookOfBy(Bool, String)    [function, total, symbol(hookOfBy)]
-                  | hookCand(List)            [function, total, symbol(hookCand)]   // the attributes
-  rule hookOf(At, F:KoreSymbolId) => hookOfBy(hookIs(At, F, hookCand({At:Map [ F ]}:>List)), hookCand({At:Map [ F ]}:>List))
+  // The candidate is computed once (hookOfAt binds it) and tested by hookIs.
+  syntax String ::= hookOf(Map, KoreSymbolId)               [function, total, symbol(hookOf)]
+                  | hookOfAt(Map, KoreSymbolId, String)     [function, total, symbol(hookOfAt)]   // the candidate
+                  | hookOfBy(Bool, String)                  [function, total, symbol(hookOfBy)]
+                  | hookCand(List)                          [function, total, symbol(hookCand)]   // the attributes
+  rule hookOf(At, F:KoreSymbolId) => hookOfAt(At, F, hookCand({At:Map [ F ]}:>List))
     requires F in_keys(At)
+  rule hookOfAt(At, F:KoreSymbolId, H) => hookOfBy(hookIs(At, F, H), H)
   rule hookOf(At, F:KoreSymbolId) => "" requires notBool F in_keys(At)
   rule hookOfBy(true, H) => H
   rule hookOfBy(false, _) => ""
@@ -6515,6 +6525,16 @@ module KORE-NATIVE
   // [t475-json2string-unnamed] and [t795-json2string-converted]). syntax, t795's text-reading mutant
   // t795-syntax-taken, gives no value at t795's class (hNoValue). rest (a residual, hRest) is no
   // mutant: where nothing inspects the application its end is converted's (measured at c1531).
+  // A text whose only addition to the JSON sort is a subsort production from a sort with a constructor
+  // of its own, syntax JSON ::= Foo with syntax Foo ::= foo(), is kk:t803-json-sort-subsort-only's
+  // point: a subsort production is no constructor production of result sort JSON (t803 (2)), and the
+  // registry decides own-sort-productions (parameter json-subsort-extension): the text is unextended
+  // and t475 and t795 hold in it as at every unextended text (jsonSubOwn; rule
+  // [t803-json-subsort-own-sort-productions]). inherited-constructors, the mutation
+  // t803-inherited-constructors-taken, sets json.md:35-37 aside for the whole text, so no sentence
+  // states JSON2String's value at any term of it, kk:t13-fn-no-equation's point, decided rest: the
+  // residual (jRest, hRest). An injected foo() itself is no term of JSON-SYNTAX's constructors over
+  // literals, and keeps the ticket below.
   // Not ruled, so the ticket KK-WAVE0-S2-JSON-ARG (jOut): a text whose JSON sort has constructors of its
   // own (t475 (7), json.md:35-36's assumption set aside: jsonExtended); { 1 }, an object holding a value
   // that is no entry, and [ "k" : true ], an entry where a value stands (t795 (6), neither entry reads
@@ -6539,13 +6559,16 @@ module KORE-NATIVE
   // (subBelow); a key one of a String \dv below SortJSONKey{}.
   //   The unextended sort (jsonExtended): no symbol of result SortJSON{}, SortJSONs{} or SortJSONKey{}
   // that ctorExcluded does not exclude (a constructor) other than JSON-SYNTAX's six, and no sort below
-  // SortJSON{} other than the four domains' sorts, none below SortJSONKey{} but a String sort, none
-  // below SortJSONs{} (the closed relation's subBelow items).
+  // SortJSON{} other than the four domains' sorts and t803's sorts (a sort with a constructor of its
+  // own, ctorSelected at that result sort, not above SortJSON{}: jsonOwnSort), none below
+  // SortJSONKey{} but a String sort, none below SortJSONs{} (the closed relation's subBelow items).
+  // t803 (6) rules no other subsort: from a sort with no constructor, into JSONKey or JSONs, or with
+  // syntax Foo ::= JSON beside it; each keeps the ticket.
   //   The argument must be one element (valuesIn), else valuesIn's answer stops the run; an argument
   // with no value leaves none (hookApp at argNone); a sentence of the text that applies the symbol is
   // eqTicket's (hookBy). The value is stated whether or not a one-value fact is written (t475 (2), the
   // prose). Controls: c1530-jsonk-t475-json2string-unnamed, c1531-jsonk-t795-converted,
-  // c1532-jsonk-object-value-ticket.
+  // c1532-jsonk-object-value-ticket, c1800-kdt803-json-subsort-null.
   syntax Bool ::= jsonHook(String)                [function, total, symbol(jsonHook)]
                 | jsonSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonSym)]
                 | jsonDecl(Map, SymDecl)          [function, total, symbol(jsonDecl)]
@@ -6614,10 +6637,11 @@ module KORE-NATIVE
                 | jsonExtSyms(Map, Map, List)        [function, total, symbol(jsonExtSyms)]
                 | jsonExtSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonExtSym)]
                 | jsonAtSort(SymDecl)                [function, total, symbol(jsonAtSort)]
-                | jsonExtSubs(Map, Set, List)        [function, total, symbol(jsonExtSubs)]   // the attributes, the facts, the declared names
-                | jsonSubBad(Map, KoreSort, KoreSort) [function, total, symbol(jsonSubBad)]
-                | jsonSubAt(Map, Set, KoreSort)      [function, total, symbol(jsonSubAt)]
-  rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(At, Fu, keys_list(At))
+                | jsonExtSubs(Map, Map, Set, List)   [function, total, symbol(jsonExtSubs)]   // the symbols, the attributes, the facts, the declared names
+                | jsonSubBad(Map, Map, Set, KoreSort, KoreSort) [function, total, symbol(jsonSubBad)]
+                | jsonSubAt(Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAt)]
+                | jsonDomain(Map, KoreSort)          [function, total, symbol(jsonDomain)]    // one of the four domains' sorts
+  rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(Sy, At, Fu, keys_list(At))
   rule jsonExtSyms(_, _, .List) => false
   rule jsonExtSyms(Sy, At, ListItem(F:KoreSymbolId) L) => jsonExtSym(Sy, At, F) orBool jsonExtSyms(Sy, At, L)
   rule jsonExtSyms(Sy, At, ListItem(_) L) => jsonExtSyms(Sy, At, L) [owise]
@@ -6629,20 +6653,49 @@ module KORE-NATIVE
   rule jsonAtSort(_) => false [owise]
   // Each declared name N (a sort's, among the attribute map's keys) as the sort N{}: below one of the
   // three sorts in the closed relation (subBelow) where it is no sort that sort admits below it.
-  rule jsonExtSubs(_, _, .List) => false
-  rule jsonExtSubs(At, Fu, ListItem(N:KoreId) L) => jsonSubAt(At, Fu, `kore'Sort'App`(N, .KoreSorts)) orBool jsonExtSubs(At, Fu, L)
-  rule jsonExtSubs(At, Fu, ListItem(_) L) => jsonExtSubs(At, Fu, L) [owise]
-  rule jsonSubAt(At, Fu, A:KoreSort)
-    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(At, A, jsonSort(jsJ)))
-       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(At, A, jsonSort(jsJk)))
+  rule jsonExtSubs(_, _, _, .List) => false
+  rule jsonExtSubs(Sy, At, Fu, ListItem(N:KoreId) L) => jsonSubAt(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)) orBool jsonExtSubs(Sy, At, Fu, L)
+  rule jsonExtSubs(Sy, At, Fu, ListItem(_) L) => jsonExtSubs(Sy, At, Fu, L) [owise]
+  rule jsonSubAt(Sy, At, Fu, A:KoreSort)
+    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJ)))
+       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJk)))
        orBool subBelow(A, jsonSort(jsJs)) in Fu
-  rule jsonSubBad(At, A:KoreSort, B:KoreSort)
+  rule jsonSubBad(Sy, At, Fu, A:KoreSort, B:KoreSort)
     => #if B ==K jsonSort(jsJ)
-       #then notBool (domainSort(At, A, "STRING.String") orBool domainSort(At, A, "INT.Int") orBool domainSort(At, A, "FLOAT.Float") orBool domainSort(At, A, "BOOL.Bool"))
+       #then notBool (jsonDomain(At, A) orBool jsonOwnSort(Sy, At, Fu, A))
        #else #if B ==K jsonSort(jsJk) #then notBool domainSort(At, A, "STRING.String") #else B ==K jsonSort(jsJs) #fi #fi
+  rule jsonDomain(At, A:KoreSort)
+    => domainSort(At, A, "STRING.String") orBool domainSort(At, A, "INT.Int") orBool domainSort(At, A, "FLOAT.Float") orBool domainSort(At, A, "BOOL.Bool")
+  // t803's sorts (kk:t803-json-sort-subsort-only (1), (2)): a sort A below SortJSON{} with a
+  // constructor of its own, a symbol ctorSelected reads as a constructor at result sort A, and A not
+  // above SortJSON{} (syntax Foo ::= JSON, t803 (6), is not ruled). jsonSubOwn: the text holds one,
+  // no domain's sort.
+  syntax Bool ::= jsonOwnSort(Map, Map, Set, KoreSort)   [function, total, symbol(jsonOwnSort)]    // the symbols, the attributes, the facts, the sort
+                | jsonOwnCtors(Map, Map, KoreSort, List) [function, total, symbol(jsonOwnCtors)]
+                | jsonResIs(SymDecl, KoreSort)           [function, total, symbol(jsonResIs)]
+                | jsonSubOwn(Facts)                      [function, total, symbol(jsonSubOwn)]
+                | jsonOwnSubs(Map, Map, Set, List)       [function, total, symbol(jsonOwnSubs)]
+  rule jsonOwnSort(Sy, At, Fu, A:KoreSort)
+    => notBool subBelow(jsonSort(jsJ), A) in Fu andBool jsonOwnCtors(Sy, At, A, keys_list(Sy))
+  rule jsonOwnCtors(_, _, _, .List) => false
+  rule jsonOwnCtors(Sy, At, A:KoreSort, ListItem(F:KoreSymbolId) L)
+    => (ctorSelected(Sy, At, F) andBool jsonResIs({Sy:Map [ F ]}:>SymDecl, A)) orBool jsonOwnCtors(Sy, At, A, L)
+    requires F in_keys(Sy)
+  rule jsonOwnCtors(Sy, At, A:KoreSort, ListItem(_) L) => jsonOwnCtors(Sy, At, A, L) [owise]
+  rule jsonResIs(sym(_, _, R:KoreSort, _), A:KoreSort) => R ==K A
+  rule jsonResIs(_, _) => false [owise]
+  rule jsonSubOwn(facts(Fu, _, _, At, Sy)) => jsonOwnSubs(Sy, At, Fu, keys_list(At))
+  rule jsonOwnSubs(_, _, _, .List) => false
+  rule jsonOwnSubs(Sy, At, Fu, ListItem(N:KoreId) L)
+    => (subBelow(`kore'Sort'App`(N, .KoreSorts), jsonSort(jsJ)) in Fu andBool notBool jsonDomain(At, `kore'Sort'App`(N, .KoreSorts))
+        andBool jsonOwnSort(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)))
+       orBool jsonOwnSubs(Sy, At, Fu, L)
+  rule jsonOwnSubs(Sy, At, Fu, ListItem(_) L) => jsonOwnSubs(Sy, At, Fu, L) [owise]
   // The argument's class: jIn, a term JSON's syntax has a string for (t475); jNon, t795's class; jOut,
-  // not ruled. jsonJoin is commutative: jOut over jNon over jIn.
-  syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)]
+  // not ruled. jsonJoin is commutative: jOut over jNon over jIn. jRest, the argument of a text where no
+  // sentence states JSON2String's value (t803's inherited-constructors): no rule of kore.k as written
+  // produces it, and jsonJoin never meets it (jsonSubRead reads the joined class).
+  syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)] | "jRest" [symbol(jRest)]
   syntax JCls ::= jsonJoin(JCls, JCls)                         [function, total, symbol(jsonJoin)]
                 | jsonTop(Facts, KorePattern)                  [function, total, symbol(jsonTop)]      // the argument: a value, or an entry alone
                 | jsonVal(Facts, KorePattern)                  [function, total, symbol(jsonVal)]      // a place a value stands
@@ -6701,7 +6754,12 @@ module KORE-NATIVE
   syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
                  | jsonArgs(Facts, KorePatterns)   [function, total, symbol(jsonArgs)]
                  | jsonArgsBy(Why, Bool, JCls)     [function, total, symbol(jsonArgsBy)]   // its one value, the text extended, its class
-  rule jsonArgs(Fa, `kore'Patterns`(V:KorePattern, .KorePatterns)) => jsonArgsBy(valuesIn(Fa, V), jsonExtended(Fa), jsonTop(Fa, V))
+  rule jsonArgs(Fa, `kore'Patterns`(V:KorePattern, .KorePatterns)) => jsonArgsBy(valuesIn(Fa, V), jsonExtended(Fa), jsonSubRead(jsonSubOwn(Fa), jsonTop(Fa, V)))
+  // In t803's text (jsonSubOwn), the argument's class as at an unextended text: own-sort-productions,
+  // the registry's decided default (json-subsort-extension; kk:t803-json-sort-subsort-only (5)).
+  syntax JCls ::= jsonSubRead(Bool, JCls) [function, total, symbol(jsonSubRead)]
+  rule [t803-json-subsort-own-sort-productions]: jsonSubRead(true, C:JCls) => C
+  rule jsonSubRead(false, C:JCls) => C
   rule jsonArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
   rule jsonArgsBy(why(A:Answer), _, _) => hargsStop(A)
   rule jsonArgsBy(noWhy, true, _) => hargsStop(unsupported(ticketJsonArg()))
@@ -6713,6 +6771,7 @@ module KORE-NATIVE
   rule [t475-json2string-unnamed]: jsonValue(jIn) => hUnnamed
   rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed
   rule jsonValue(jOut) => hNone   // jsonArgsBy gives hargsJson at no jOut
+  rule jsonValue(jRest) => hRest   // kk:t13-fn-no-equation's point, decided rest: the residual
   syntax String ::= ticketJsonArg() [function, total, symbol(ticketJsonArg)]   // JSON.json2string at an argument no entry rules
   rule ticketJsonArg() => "KK-WAVE0-S2-JSON-ARG"
 
@@ -12604,9 +12663,12 @@ module KORE-NATIVE
   //     An occurrence of a KVar is a \dv of a KVar sort, at its own sort or injected,
   //     inj{K, S}(\dv{K}(L)) at S. A constructor application (ctorSym) is walked argument by
   //     argument, and an injection of any other value inside. A constructor declared with binder{}()
-  //     of two arguments binds the KVar of its first (substitution.md:65-68, as t476 (2) reads binder):
-  //     in its second that KVar's occurrences are bound and stay (rule t476-bound-stays), and the
-  //     binding occurrence itself is never walked. A \dv of any other sort holds no KVar.
+  //     of two or more arguments binds the KVar of its first (substitution.md:65-68, as t476 (2) reads
+  //     binder): in its last, the bound term, that KVar's occurrences are bound and stay (rule
+  //     t476-bound-stays); an argument between the first and the last is outside the bound term, so
+  //     there they are free and replaced and no value put in is captured by that binder (t796 (2),
+  //     (6); rule t796-middle-free); the binding occurrence itself is never walked. A \dv of any
+  //     other sort holds no KVar.
   //   - Placement (place): the value V, a KItem, put at the occurrence's sort S is the element it is
   //     there: V itself at KItem, W where V is inj{S, KItem}(W), inj{Q, S}(W) where V is
   //     inj{Q, KItem}(W) with Q < S in the closed relation (the triangle at Q < S < KItem). Otherwise
@@ -12623,8 +12685,8 @@ module KORE-NATIVE
   //     [t13-rest] leaves an uncovered function. An uncovered argument decides before a capture or a
   //     part not read: the description names no term of T's sort there, whatever else the walk meets.
   // Not read (ticketSubstUnread): a value the walk meets that is no constructor application,
-  // injection or \dv (an unnamed or residual application, a collection term), a binder of other than
-  // two arguments (kk:t796-binder-middle-nonterminals) or whose first argument is no KVar \dv, a KVar
+  // injection or \dv (an unnamed or residual application, a collection term), a binder of fewer than
+  // two arguments or whose first argument is no KVar \dv (t796 (7) rules neither), a KVar
   // \dv with no literal, and a KVar argument the facts do not decide. The symbol in a left side
   // keeps the gate's ticketParam.
   syntax Bool ::= kvarText(String)  [function, total, symbol(kvarText)]
@@ -12834,7 +12896,8 @@ module KORE-NATIVE
                 | swVar(Facts, Map, Set, KoreSort, KvOf, KorePattern)       [function, total, symbol(swVar)]
                 | swPut(Facts, Set, KoreSort, KorePattern)                  [function, total, symbol(swPut)]
                 | swCap(FvRes, Set, SRes)                                   [function, total, symbol(swCap)]
-                | swBind(Facts, Map, Set, KoreSymbolId, KorePattern, KvOf, KorePattern) [function, total, symbol(swBind)]
+                | swBind(Facts, Map, Set, KoreSymbolId, KorePattern, KvOf, KorePatterns) [function, total, symbol(swBind)]
+                | swRest(Facts, Map, Set, KorePattern, KorePatterns)       [function, total, symbol(swRest)]
                 | place(Facts, KoreSort, KorePattern)                       [function, total, symbol(place)]
                 | placeBy(Facts, KoreSymbolId, KoreSort, KoreSort, KorePattern) [function, total, symbol(placeBy)]
   rule sw(Fa, M, Bd, \dv { S:KoreSort } ( L:KoreString ))
@@ -12848,9 +12911,9 @@ module KORE-NATIVE
   rule swHead(Fa, M, Bd, skInj, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)))
     => swWrap(F, Ss, sCons(sw(Fa, M, Bd, P), sOks(.KorePatterns)))
   rule swHead(Fa, M, Bd, skCtor, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => swWrap(F, Ss, swAll(Fa, M, Bd, Ps))
-  rule swHead(Fa, M, Bd, skBinder, `kore'App`(F:KoreSymbolId, _:KoreSorts, `kore'Patterns`(\dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(Bo:KorePattern, .KorePatterns))))
-    => swBind(Fa, M, Bd, F, \dv { K } ( L ), #if kvarSort(Fa, K) #then kvKey(Fa, K, L) #else kvBad(ticketSubstUnread()) #fi, Bo)
-  rule swHead(_, _, _, _, _) => sUnread(ticketSubstUnread()) [owise]   // skOther; a binder of other than two arguments or with no \dv first
+  rule swHead(Fa, M, Bd, skBinder, `kore'App`(F:KoreSymbolId, _:KoreSorts, `kore'Patterns`(\dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(B1:KorePattern, Bs:KorePatterns))))
+    => swBind(Fa, M, Bd, F, \dv { K } ( L ), #if kvarSort(Fa, K) #then kvKey(Fa, K, L) #else kvBad(ticketSubstUnread()) #fi, `kore'Patterns`(B1, Bs))
+  rule swHead(_, _, _, _, _) => sUnread(ticketSubstUnread()) [owise]   // skOther; a binder of fewer than two arguments or with no \dv first
   // An occurrence of the KVar X at the sort S: replaced where X is a key, else kept.
   rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ X ]}:>KorePattern) requires X in_keys(M)
   rule swVar(_, M, _, _, kvIs(X:KorePattern), O:KorePattern) => sOk(O) requires notBool X in_keys(M)
@@ -12870,11 +12933,22 @@ module KORE-NATIVE
     => sOk(`kore'App`(F, `kore'Sorts`(Q, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(W, .KorePatterns)))
     requires Q =/=K S andBool subBelow(Q, S) in Fu
   rule placeBy(_, _, _, _, _) => sUncov [owise]   // Q not below S: the ill-sorted replacement of t476 (7)
-  // kk:t476 (2): in a binder's bound term its KVar's occurrences are bound, so that KVar is no key there.
-  rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
-    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))
+  // A binder's arguments after its binding occurrence Z (kept, never walked): kk:t796 (1), (2), its
+  // last is the bound term, the ones between the first and the last are outside it (swRest).
+  rule swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Rs:KorePatterns)
+    => swWrap(F, .KoreSorts, sCons(sOk(Z), swRest(Fa, M, Bd, X, Rs)))
   rule swBind(_, _, _, _, _, kvBad(T), _) => sUnread(T)
   rule swBind(_, _, _, _, _, kvNone, _) => sUnread(ticketUnbuilt())   // kvKey gives no kvNone
+  // kk:t476 (2): in a binder's bound term, its last argument, its KVar's occurrences are bound, so that
+  // KVar is no key there and a value put in below it with that KVar free is a capture.
+  rule [t476-bound-stays]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(Bo:KorePattern, .KorePatterns))
+    => sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))
+  // kk:t796-binder-middle-nonterminals (2), (6): an argument between the first and the last is outside
+  // the bound term, so it is walked as the binder's context is: its occurrences of X are free and
+  // replaced, and a value put in there is captured by no binding of X.
+  rule [t796-middle-free]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => sCons(sw(Fa, M, Bd, P), swRest(Fa, M, Bd, X, `kore'Patterns`(Q, Qs)))
+  rule swRest(_, _, _, _, .KorePatterns) => sUnread(ticketUnbuilt())   // swHead passes one argument at least
 
   // The free KVars of a value (fvOf): its occurrences of KVars not bound by a binder above them.
   syntax FvRes ::= fvs(Set)       [symbol(fvs)]
@@ -12885,15 +12959,22 @@ module KORE-NATIVE
                  | fvUnion(FvRes, FvRes)             [function, total, symbol(fvUnion)]
                  | fvKey(KvOf)                       [function, total, symbol(fvKey)]
                  | fvBind(KvOf, FvRes)               [function, total, symbol(fvBind)]
+                 | fvRest(Facts, KvOf, KorePatterns) [function, total, symbol(fvRest)]
   rule fvOf(Fa, \dv { S:KoreSort } ( L:KoreString )) => #if kvarSort(Fa, S) #then fvKey(kvKey(Fa, S, L)) #else fvs(.Set) #fi
   rule fvOf(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => fvHead(Fa, skindOf(Fa, `kore'App`(F, Ss, Ps)), `kore'App`(F, Ss, Ps))
   rule fvOf(_, _) => fvBad(ticketSubstUnread()) [owise]
   rule fvHead(Fa, skInjVar, `kore'App`(_:KoreSymbolId, `kore'Sorts`(K:KoreSort, _:KoreSorts), `kore'Patterns`(\dv { _:KoreSort } ( L:KoreString ), .KorePatterns))) => fvKey(kvKey(Fa, K, L))
   rule fvHead(Fa, skInj, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns))) => fvOf(Fa, P)
   rule fvHead(Fa, skCtor, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => fvAll(Fa, Ps)
-  rule fvHead(Fa, skBinder, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(\dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(Bo:KorePattern, .KorePatterns))))
-    => fvBind(#if kvarSort(Fa, K) #then kvKey(Fa, K, L) #else kvBad(ticketSubstUnread()) #fi, fvOf(Fa, Bo))
+  rule fvHead(Fa, skBinder, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(\dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(B1:KorePattern, Bs:KorePatterns))))
+    => fvRest(Fa, #if kvarSort(Fa, K) #then kvKey(Fa, K, L) #else kvBad(ticketSubstUnread()) #fi, `kore'Patterns`(B1, Bs))
   rule fvHead(_, _, _) => fvBad(ticketSubstUnread()) [owise]
+  // A binder's free KVars, as the walk reads its scope: the last argument's less the bound KVar, and
+  // the middle ones' all free (kk:t796-binder-middle-nonterminals (2)).
+  rule fvRest(Fa, Kv, `kore'Patterns`(Bo:KorePattern, .KorePatterns)) => fvBind(Kv, fvOf(Fa, Bo))
+  rule [t796-middle-free-fv]: fvRest(Fa, Kv, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => fvUnion(fvOf(Fa, P), fvRest(Fa, Kv, `kore'Patterns`(Q, Qs)))
+  rule fvRest(_, _, .KorePatterns) => fvBad(ticketUnbuilt())   // fvHead passes one argument at least
   rule fvAll(_, .KorePatterns) => fvs(.Set)
   rule fvAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => fvUnion(fvOf(Fa, P), fvAll(Fa, Ps))
   rule fvUnion(fvs(A), fvs(B)) => fvs(A |Set B)
@@ -12908,16 +12989,16 @@ module KORE-NATIVE
   // ================================================================ 17. the unit law's symbols
   //
   // Section 3's no model under the unit law (unitClash) asks, at a unit-law symbol c with unit e,
-  // apartValued(.., Ds) and twoApartValued(.., Ds, All) over the symbols of the text. Every
-  // disjunct of both conjoins sameResult(Sy, D, E) for the symbol D it reads, so a symbol of
-  // another result sort than e's adds false to the disjunction, and both functions have the same
-  // value on the symbols of e's result sort as on all symbols. unitOfSort(Sy, E, keys_list(Sy)) is
-  // that list, in keys_list's order. Over all symbols twoApartValued read apartValued's walk of
-  // all symbols at each symbol, every operand of andBool and orBool evaluated, so each symbol's
-  // valuedAt and apartWhy were computed once per symbol: a number of applications quadratic in a
-  // text's symbols (a kompiled text's prelude, 94 symbols at k-c58-final, three unit-law symbols:
-  // about 4.4 million applications of section 3's facts before any step). Over the list the walk
-  // is quadratic only in the symbols of e's result sort. The filter is a rule condition, so a
+  // which symbols D of e's result sort (sameResult(Sy, D, E)) have a value and which of those are
+  // apart; a symbol of another result sort takes no part in any of the four meetings.
+  // unitOfSort(Sy, E, keys_list(Sy)) is that list, in keys_list's order; unitValued (section 3)
+  // keeps those whose terms have a value, and unitClashIn reads that list, computed once. Over all
+  // symbols the pair walk read every symbol at each symbol, every operand of andBool and orBool
+  // evaluated, so each symbol's valuedAt and apartWhy were computed once per symbol: a number of
+  // applications quadratic in a text's symbols (a kompiled text's prelude, 94 symbols at
+  // k-c58-final, three unit-law symbols: about 4.4 million applications of section 3's facts
+  // before any step). Over the list the walk is quadratic only in the symbols of e's result sort
+  // that have a value, and apartWhy alone is read per pair. The filter is a rule condition, so a
   // symbol of another sort reaches no valuedAt, and the skip rule is [owise], so the condition is
   // decided once per symbol.
   syntax List ::= unitOfSort(Map, KoreSymbolId, List) [function, total, symbol(unitOfSort)]   // symbols, e, keys
@@ -13213,19 +13294,21 @@ module KORE-NATIVE
   // element of S would be an injected Int, String or IOError, and c's element is apart from every
   // injection: the theory would have no model, ruled by t401 (1)'s apart fact, which the reading
   // meets (t770ClashEntry). That reading is the mutation t770-exhaustive-taken (MUTATIONS.toml),
-  // killed by native/controls/c1065-sort-io-result-sorts.
+  // killed by native/controls/c1065-sort-io-result-sorts. t770Excludes takes the symbol, not the
+  // point's value, so the meeting is computed only by a reading that reads it: under inclusive no
+  // symbol's point is evaluated.
   syntax Bool ::= t770NoModel(Facts)                      [function, total, symbol(t770NoModel)]
                 | t770NoModelIn(Facts, List)              [function, total, symbol(t770NoModelIn)]
-                | t770Excludes(Bool)                      [function, total, symbol(t770Excludes)]
+                | t770Excludes(Facts, KoreSymbolId)       [function, total, symbol(t770Excludes)]
                 | t770Point(Facts, KoreSymbolId)          [function, total, symbol(t770Point)]
                 | t770PointAt(Facts, KoreSymbolId, KoreId) [function, total, symbol(t770PointAt)]
   syntax String ::= t770ClashEntry() [function, total, symbol(t770ClashEntry)]
   rule t770ClashEntry() => "kk:t401-inj-ctor-distinct"
   rule t770NoModel(facts(Fu, Di, In, At, Sy)) => t770NoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
   rule t770NoModelIn(_, .List) => false
-  rule t770NoModelIn(Fa, ListItem(C:KoreSymbolId) L) => t770Excludes(t770Point(Fa, C)) orBool t770NoModelIn(Fa, L)
+  rule t770NoModelIn(Fa, ListItem(C:KoreSymbolId) L) => t770Excludes(Fa, C) orBool t770NoModelIn(Fa, L)
   rule t770NoModelIn(Fa, ListItem(_) L) => t770NoModelIn(Fa, L) [owise]
-  rule [t770-io-result-inclusive]: t770Excludes(_:Bool) => false
+  rule [t770-io-result-inclusive]: t770Excludes(_:Facts, _:KoreSymbolId) => false
   rule t770Point(Fa, C:KoreSymbolId)
     => t770PointAt(Fa, C, #token("SortIOInt", "KoreId")) orBool t770PointAt(Fa, C, #token("SortIOString", "KoreId"))
   rule t770PointAt(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, N:KoreId)

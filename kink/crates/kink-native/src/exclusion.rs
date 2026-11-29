@@ -323,6 +323,18 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// normalization. So a run reads none of their chosen values, and the classes `order` and `item`
 /// stay on this list for k-rust's classifier, which still withholds them in the work that must
 /// hold in every reading.
+///
+/// `RangeMap`'s `keys_list` and `values` were kink-side hooks ([`DOMAINS_OPEN_HOOKS`], and
+/// [`RUN_LIST_HOOKS`] while k-rust had no evaluator) until k-rust's RANGEMAP remainder
+/// (krust-rangemap-remainder 6917770fdd): k-rust now evaluates both. At zero or one pair, or
+/// where every entry is one term, the value is determined and nothing is marked. At two or
+/// more other entries, domains.md states no order (628-631, 646-649), and
+/// kk:t566-rangemap-keys-list-values rules that each order is a value, with no registry point.
+/// A default-mode execution, as kink's are, takes krust's order (ascending by lower bound) and
+/// marks the class `rangemap-order` on the run's list, which names no row. A strict execution,
+/// and every evaluation outside an execution, leaves the application unevaluated as a defined
+/// value. So the two hooks are k-rust's classes, judged by the run's list, and are neither
+/// census hooks nor run-list hooks.
 pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "MAP.keys_list",
     "MAP.values",
@@ -330,6 +342,8 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "MAP.choice",
     "SET.choice",
     "RANGEMAP.choice",
+    "RANGEMAP.keys_list",
+    "RANGEMAP.values",
     "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
@@ -355,7 +369,6 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 ///
 /// - `Float2String`'s string is "determined by the backend"; with a format it is what
 ///   `mpfr_printf` gives.
-/// - `RangeMap`'s `keys_list` and `values` state no order, as `Map`'s, which k-rust names.
 /// - `randInt`/`srandInt` are pseudorandom on concrete backends and uninterpreted on symbolic
 ///   ones; the deprecated String hooks and the `K-REFLECTION` hooks that read the process or
 ///   the environment are "largely unsupported"; and every I/O hook returns what "the underlying
@@ -365,6 +378,11 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// a `#read` returns ("fewer characters than requested", 2548-2549) were kink-side hooks until
 /// re-pin L-1; k-rust's classifier names both since KINK-17/2, so they are on
 /// [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`] (each hook is on one list).
+///
+/// `RangeMap`'s `keys_list` and `values` ("a `List` of all the ranges", "of all values",
+/// 628-631, 646-649, which state no order) were here until k-rust's RANGEMAP remainder. k-rust
+/// evaluates them now and classes the order `rangemap-order` (kk:t566-rangemap-keys-list-values),
+/// so they are on [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`].
 ///
 /// Not on the list since definition-exclusion v11, though domains.md names no map for it
 /// (2089-2095, "You can convert between a `Bytes` and a `String`"): the pair
@@ -426,16 +444,6 @@ pub const DOMAINS_OPEN_HOOKS: &[(&str, &str, &str)] = &[
         "INT.srand",
         "1347-1349",
         "on concrete backends, compute a pseudorandom integer",
-    ),
-    (
-        "RANGEMAP.keys_list",
-        "628-631",
-        "You can get a `List` of all the ranges in a `RangeMap`",
-    ),
-    (
-        "RANGEMAP.values",
-        "646-649",
-        "You can get a `List` of all values in a `RangeMap`",
     ),
     (
         "KREFLECTION.configuration",
@@ -794,6 +802,8 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "MAP.choice",
     "SET.choice",
     "RANGEMAP.choice",
+    "RANGEMAP.keys_list",
+    "RANGEMAP.values",
     "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
@@ -810,8 +820,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "STRING.uuid",
     "INT.rand",
     "INT.srand",
-    "RANGEMAP.keys_list",
-    "RANGEMAP.values",
     "KREFLECTION.configuration",
     "KREFLECTION.fresh",
     "KREFLECTION.getenv",
@@ -894,8 +902,6 @@ pub const RUN_LIST_HOOKS: &[&str] = &[
     "STRING.uuid",
     "INT.rand",
     "INT.srand",
-    "RANGEMAP.keys_list",
-    "RANGEMAP.values",
     "KREFLECTION.configuration",
     "KREFLECTION.fresh",
     "KREFLECTION.getenv",

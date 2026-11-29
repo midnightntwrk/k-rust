@@ -28,8 +28,9 @@
 //   - native/kompiled.toml's current kore-k row (native kore.k, N3's text), read by n3.ts;
 //   - n1/ROWS.toml, the hand rows; the entry directories cases/* and texts/*, by file name, and
 //     each entry.toml's claims (below);
-//   - for the corpus columns only (README.md, "The corpus columns"; without --check): native/FLOW.toml's program
-//     patterns and expectation waivers, native/kink.lock's [compare] programs,
+//   - for the corpus columns only (README.md, "The corpus columns"; without --check): native/FLOW.toml's and
+//     native/LEGACY-FLOW.toml's program patterns and expectation waivers, native/kink.lock's (and,
+//     where it exists, native/kink-legacy.lock's) [compare] programs,
 //     native/READINGS-BASELINE.toml, each entry.toml's rests_on and holds_under, [ruling.kore] end and [[reading]],
 //     each control's and malformed program's end.toml and text, and each entry's evidence.json.
 //
@@ -711,10 +712,16 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       return false
     }).map(e => e.id)
     const programs: Program[] = []
-    const flow = readToml<{ program: { cases: string }[]; waiver?: { check: string; program: string }[] }>(join(PACKAGE, 'native', 'FLOW.toml'))
-    const patterns = new Set(flow.program.map(p => p.cases))
-    for (const want of ['texts/*/kore-k.toml', 'cases/*/kore-k.toml', 'malformed/*/kore-k.toml', 'native/controls/*/kore-k.toml']) {
-      if (!patterns.has(want)) throw new Error(`native/FLOW.toml: no program pattern ${want}`)
+    // The legacy cases are LEGACY-FLOW.toml's programs, every other kind FLOW.toml's (both under
+    // native/, one corpus root); each pattern is required of the flow that runs it.
+    type Flow = { program: { cases: string }[]; waiver?: { check: string; program: string }[] }
+    const flows: [string, Flow, string[]][] = [
+      ['FLOW.toml', readToml<Flow>(join(PACKAGE, 'native', 'FLOW.toml')), ['texts/*/kore-k.toml', 'malformed/*/kore-k.toml', 'native/controls/*/kore-k.toml']],
+      ['LEGACY-FLOW.toml', readToml<Flow>(join(PACKAGE, 'native', 'LEGACY-FLOW.toml')), ['cases/*/kore-k.toml']],
+    ]
+    for (const [name, f, wants] of flows) {
+      const patterns = new Set(f.program.map(p => p.cases))
+      for (const want of wants) if (!patterns.has(want)) throw new Error(`native/${name}: no program pattern ${want}`)
     }
     for (const e of entries) {
       if (!existsSync(join(PACKAGE, e.dir, 'kore-k.toml'))) continue
@@ -756,14 +763,18 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     // meets the expectation is kink's `expectation` member of its run documents, which the lock does
     // not keep: `decided` says the expectation is a decision and kore.k's answer is recorded.
     type Verdict = { program?: string; view?: string; verdict?: string }
-    const lock = readToml<{ compare?: { verdict?: Verdict[] } }>(join(PACKAGE, 'native', 'kink.lock'))
+    // A legacy case's rows are in LEGACY-FLOW.toml's record, native/kink-legacy.lock, once recorded.
     const verdictOf = new Map<string, string>()
-    for (const v of lock.compare?.verdict ?? []) {
-      if (v.view !== 'answer' || typeof v.program !== 'string' || typeof v.verdict !== 'string') continue
-      if (verdictOf.has(v.program) && verdictOf.get(v.program) !== v.verdict) throw new Error(`native/kink.lock: two answer verdicts for ${v.program}`)
-      verdictOf.set(v.program, v.verdict)
+    for (const name of ['kink.lock', 'kink-legacy.lock']) {
+      if (name !== 'kink.lock' && !existsSync(join(PACKAGE, 'native', name))) continue
+      const lock = readToml<{ compare?: { verdict?: Verdict[] } }>(join(PACKAGE, 'native', name))
+      for (const v of lock.compare?.verdict ?? []) {
+        if (v.view !== 'answer' || typeof v.program !== 'string' || typeof v.verdict !== 'string') continue
+        if (verdictOf.has(v.program) && verdictOf.get(v.program) !== v.verdict) throw new Error(`native/${name}: two answer verdicts for ${v.program}`)
+        verdictOf.set(v.program, v.verdict)
+      }
     }
-    const waived = new Set((flow.waiver ?? []).filter(w => w.check === 'expectation').map(w => w.program))
+    const waived = new Set(flows.flatMap(([, f]) => f.waiver ?? []).filter(w => w.check === 'expectation').map(w => w.program))
     const answerOf = (p: Program): 'ticket' | 'open' | 'no-record' | 'decided' | 'differs' =>
       p.end.key === 'unsupported' || waived.has(p.path) || verdictOf.get(p.path) === 'agree-incomplete' ? 'ticket'
         : p.end.key === 'open' && !p.end.decided ? 'open'

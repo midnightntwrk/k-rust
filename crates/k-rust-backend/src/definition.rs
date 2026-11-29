@@ -479,6 +479,10 @@ pub struct SortInfo {
     pub hook: Option<Name>,
     pub has_domain_values: bool,
     collection: Option<CollectionSort>,
+    /// At a sort hooked `RANGEMAP.RangeMap`, the unit, element and concatenation symbols its
+    /// `unit`, `element` and `concat` attributes name ([`BackendDefinition::range_map_symbols`]).
+    /// A range map has no term of its own: it is written with these symbols.
+    range_map: Option<CollectionSymbols>,
     /// At a cell collection's sort, its instance sort and how one instance is held
     /// ([`CellCollection`]).
     cell_collection: Option<CellCollection>,
@@ -532,6 +536,16 @@ pub(crate) struct KeyProjection {
     cell: Name,
     /// The position `i` of the argument the equation's right side is.
     position: usize,
+}
+
+/// The unit, element and concatenation symbols of a `RANGEMAP.RangeMap` sort
+/// ([`BackendDefinition::range_map_symbols`]): a range map has no term of its own, and a value
+/// of the sort is written with these.
+#[derive(Clone, Debug)]
+pub(crate) struct RangeMapSymbols {
+    pub(crate) unit: Arc<Symbol>,
+    pub(crate) element: Arc<Symbol>,
+    pub(crate) concat: Arc<Symbol>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -3144,7 +3158,6 @@ impl BackendDefinition {
     }
 
     /// The shared table of [`Self::sorts`].
-    #[cfg(debug_assertions)]
     pub(crate) fn sort_table(&self) -> &Arc<BTreeMap<Name, SortInfo>> {
         &self.sorts
     }
@@ -3670,11 +3683,13 @@ impl BackendDefinition {
                 };
                 reject_duplicates(parameters)?;
                 let collection = collection_sort(attributes)?;
+                let range_map = range_map_sort(attributes)?;
                 let info = SortInfo {
                     parameters: parameters.iter().cloned().map(Into::into).collect(),
                     hook: attributes.string(KoreAttribute::Hook)?.map(Into::into),
                     has_domain_values: attributes.has(KoreAttribute::HasDomainValues),
                     collection,
+                    range_map,
                     cell_collection: None,
                     instance_of: None,
                 };
@@ -4548,6 +4563,35 @@ impl BackendDefinition {
         }
     }
 
+    /// The symbols a range map of `sort` is written with, where `sort` is hooked
+    /// `RANGEMAP.RangeMap`: the unit, element and concatenation its attributes name, each
+    /// declared without sort parameters at the result sort `sort`, taking no argument, two (a
+    /// range and a value) and two of `sort`. `None` elsewhere: such a sort names no symbols a
+    /// value of it can be written with.
+    pub(crate) fn range_map_symbols(&self, sort: &Sort) -> Option<RangeMapSymbols> {
+        let SortNode::Application { name, .. } = sort.node() else {
+            return None;
+        };
+        let names = self.sorts.get(name)?.range_map.as_ref()?;
+        let declared = |name: &Name, arguments: &[Option<&Sort>]| {
+            let symbol = self.symbols.get(name)?;
+            (symbol.sort_variables.is_empty()
+                && symbol.result_sort == *sort
+                && symbol.argument_sorts.len() == arguments.len()
+                && symbol
+                    .argument_sorts
+                    .iter()
+                    .zip(arguments)
+                    .all(|(declared, wanted)| wanted.is_none_or(|wanted| declared == wanted)))
+            .then(|| symbol.clone())
+        };
+        Some(RangeMapSymbols {
+            unit: declared(&names.unit, &[])?,
+            element: declared(&names.element, &[None, None])?,
+            concat: declared(&names.concat, &[Some(sort), Some(sort)])?,
+        })
+    }
+
     /// Returns the equations for function applications.
     pub fn function_theory(&self) -> &Theory {
         &self.function_theory
@@ -5244,18 +5288,37 @@ impl BackendDefinition {
         domain_kind_in(&self.sorts, sort)
     }
 
-    /// Whether the backend's builtin readers may read the domain values of `sort` as values of
-    /// `kind`: the readers take a value for an integer, a Boolean, a string or a byte sequence by
-    /// its sort's KORE name ([`DomainKind::named`]), and that reading is the value the sort
-    /// holds only where the definition gives the sort that kind by its hook
-    /// ([`Self::domain_kind`]). So it holds of `SortBool` declared with `hook{}("BOOL.Bool")`,
+    /// Whether the definition gives `sort` the domain `kind` by its hook, whatever the sort is
+    /// named ([`Self::domain_kind`], kk:t405-hook-attribute D): the domain values of `sort` are
+    /// then the elements of that builtin domain, `\dv{SortN{}}("3")` the integer 3 where `SortN`
+    /// is declared with `hook{}("INT.Int")`, as `\dv{SortInt{}}("3")` is where `SortInt` is.
+    ///
+    /// This is what the hook evaluators read: inside a hook evaluation the domain readers take a
+    /// value at every sort of which this holds (`builtin::reads_as_builtin`, the same test over
+    /// the same table of sorts, [`has_domain_in`]). So a caller that states what a hook
+    /// evaluation computes, or which open point a value it computes rests on, asks this and
+    /// agrees with the evaluation it describes: the open point of a power at a negative exponent
+    /// (`builtin::power_point`), and the operand a short-circuit's literal condition discards
+    /// (`deferred::bool_literal`), whose effects and definedness the bookkeeping marks.
+    pub fn has_domain(&self, sort: &Sort, kind: DomainKind) -> bool {
+        self.domain_kind(sort) == Some(kind)
+    }
+
+    /// Whether `sort` is the builtin domain `kind` under the builtin's own KORE name
+    /// ([`DomainKind::named`]) and the definition gives it that domain by its hook
+    /// ([`Self::has_domain`]). So it holds of `SortBool` declared with `hook{}("BOOL.Bool")`,
     /// and of no sort named `SortBool` declared without it: that sort's `true` is a text of a
     /// sort with no hook, which no reader takes for a Boolean.
     ///
-    /// Both facts are asked: a sort hooked `BOOL.Bool` under another name is the Booleans by its
-    /// hook, but the readers, the SMT translation and the values the hooks build stand at the
-    /// builtin's name, so a reader asking here declines it, leaving it uninterpreted rather than
-    /// reading it at a sort it does not build.
+    /// It declines a sort hooked with the domain under another name, which [`Self::has_domain`]
+    /// admits. It is the test of a caller that builds or encodes the domain's values by the
+    /// builtin's name, so that what it reads must stand at the sort it builds: the SMT
+    /// translation, which maps `SortInt` and `SortBool` to SMT-LIB's `Int` and `Bool` and leaves
+    /// every other sort uninterpreted, and the readers that compare a term with `Term::int` or
+    /// `Term::bool`, or write a Boolean condition as `Predicate::Term`, whose truth is its
+    /// equality with `\dv{SortBool{}}("true")`. At a renamed sort such a comparison would be
+    /// one of terms of two sorts; declining the sort there leaves its values uninterpreted,
+    /// which states less than the hook gives, and nothing false.
     pub fn reads_as(&self, sort: &Sort, kind: DomainKind) -> bool {
         let builtin = match kind {
             DomainKind::Int => BuiltinSort::Int,
@@ -5265,7 +5328,7 @@ impl BackendDefinition {
             DomainKind::Float => BuiltinSort::Float,
             _ => return false,
         };
-        sort.is_builtin(builtin) && self.domain_kind(sort) == Some(kind)
+        sort.is_builtin(builtin) && self.has_domain(sort, kind)
     }
 
     /// The domain value of `sort` that `value` names in this definition, built with the kind
@@ -5675,6 +5738,17 @@ pub(crate) fn domain_kind_in(sorts: &BTreeMap<Name, SortInfo>, sort: &Sort) -> O
     };
     let info = sorts.get(name)?;
     DomainKind::of_declared_sort(sort, info.has_domain_values, info.hook.as_deref())
+}
+
+/// [`BackendDefinition::has_domain`] in the table of sorts `sorts`: the one test of whether a
+/// sort is a builtin domain by its hook, which the hook evaluators' readers ask of the table of
+/// the definition under evaluation (`builtin::reads_as_builtin`).
+pub(crate) fn has_domain_in(
+    sorts: &BTreeMap<Name, SortInfo>,
+    sort: &Sort,
+    kind: DomainKind,
+) -> bool {
+    domain_kind_in(sorts, sort) == Some(kind)
 }
 
 /// The least fixed point described at [`BackendDefinition::sort_is_inhabited`]; each round
@@ -6260,6 +6334,37 @@ fn collection_sort(
             "collection sorts require unit, element, concat, and a collection hook".into(),
         )),
     }
+}
+
+/// The unit, element and concatenation symbols a sort hooked `RANGEMAP.RangeMap` names in its
+/// `unit`, `element` and `concat` attributes, the symbols a range map of the sort is written
+/// with; `None` at any other sort, or one that names them not all ([`collection_sort`] has
+/// already refused a sort that names only some).
+fn range_map_sort(
+    attributes: &kore::Attributes,
+) -> Result<Option<CollectionSymbols>, DefinitionError> {
+    if attributes.string(KoreAttribute::Hook)? != Some("RANGEMAP.RangeMap") {
+        return Ok(None);
+    }
+    let symbol = |attribute| {
+        attributes
+            .nullary_symbol(attribute)
+            .map(|name| name.map(Name::from))
+    };
+    Ok(
+        match (
+            symbol(KoreAttribute::Unit)?,
+            symbol(KoreAttribute::Element)?,
+            symbol(KoreAttribute::Concat)?,
+        ) {
+            (Some(unit), Some(element), Some(concat)) => Some(CollectionSymbols {
+                unit,
+                element,
+                concat,
+            }),
+            _ => None,
+        },
+    )
 }
 
 /// Builds each collection sort's description from its declaration, the one place a collection's

@@ -1,0 +1,81 @@
+id = "t803-json-sort-subsort-only"
+kind = "text"
+family = "strings"
+subject = '''Whether a text that adds to the JSON sort only a subsort production, syntax JSON ::= Foo with Foo a sort of the text's own that has a constructor production (syntax Foo ::= foo()), has "extended the syntax of the `JSON` sort with their own constructors" (json.md:35-36), so that the assumption under which json.md:35-37 states JSON2String's value sets the text aside (kk:t475-json-string-conversions (7)); and so what K's text states of JSON2String(foo()), the injected term, and of JSON2String(null), the library's own term, in such a text.'''
+rests_on = ["kk:t475-json-string-conversions", "kk:t795-json2string-non-json-term", "kk:t400-ctor-functional", "kk:t399-inj-coherence-convention", "kk:t13-fn-no-equation", "kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/json.md:43 (K 7.1.337)", quote = "syntax String ::= JSON2String(JSON) [function, symbol(JSON2String), hook(JSON.json2string)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of json.md; "manual" is user_manual.md; "02_basics" and "11_casts" are lessons of k-tutorial/1_basic.
+What is stated, under every reading.
+(1) The text in question. It imports JSON, declares a sort Foo with a constructor production syntax Foo ::= foo(), and adds to the JSON sort one subsort production, syntax JSON ::= Foo, and no other production of result sort JSON. JSON-SYNTAX's own productions of the sort are its constant null, its four subsort productions String, Int, Float and Bool, its entry, its object and its list (21-27): the sort as the library declares it already holds subsort productions, so a subsort production is one of the kinds of production the unextended sort has. "extended" is read on the written text: a production of result sort JSON beyond 21-27, whoever wrote it.
+(2) What a subsort production is. "This type of production, called a **subsort production**, can be thought of as a type of inheritance involving constructors. If we have the above production in our grammar, we say that `S2` is a subsort of `S`, or that any `S2` is also an `S`. K implicitly maintains a symbol at runtime which keeps track of where such subsortings occur; this symbol is called an **injection**" (11_casts:165-170). A subsort production is no constructor production: kk:t400-ctor-functional's subject and (1) leave subsort productions out of the constructor productions, their terms being injections (kk:t399-inj-coherence-convention), and kk:t401-inj-ctor-distinct's statement (1) reads a subsort production's term as an injection, apart from a constructor's. So syntax JSON ::= Foo adds no constructor production of result sort JSON. foo() is a constructor production of result sort Foo (02_basics:152-155), and through the subsort production its terms are terms of sort JSON: any Foo is also a JSON (11_casts:168), so inj{Foo, JSON}(foo()) is a term of the sort.
+(3) The sentence. "Assuming the user has not extended the syntax of the `JSON` sort with their own constructors, any term of sort `JSON` can also be converted to a `String` using the `JSON2String` function" (35-37). It names no sort of the constructors, and says "the syntax of the `JSON` sort", not the productions of result sort JSON.
+What the text does not determine.
+(4) The point. Whether a subsort production that brings a constructor of the user's own sort into the JSON sort is an extension "with their own constructors". Read by (2), the text has added no constructor production of the sort, the one production it added being of a kind the library's sort already holds, and the assumption holds. Read by the words of 35-36 and of 11_casts:166-167, the user's constructor foo now builds terms that parse at the sort, "inheritance involving constructors", so the user has extended the syntax of the JSON sort with a constructor of their own, and the assumption fails. No sentence says which. The point is the sense of a word of the assumption, and its readings are own-sort-productions and inherited-constructors, with rest.
+(5) What each reading gives.
+  - JSON2String at the injected term, JSON2String(inj{Foo, JSON}(foo())). Under own-sort-productions 35-37 holds: JSON2String has a value there. The term has no counterpart in JSON's syntax wherever kk:t795-json2string-non-json-term (4)(a) holds, foo() being none of a JSON value's kinds, so it is that entry's class (its (6)), not re-derived here. Under inherited-constructors 35-37 states nothing in the text.
+  - JSON2String at the library's own terms in that text, JSON2String(null) among them. Under own-sort-productions kk:t475-json-string-conversions holds as at every unextended text: one string no sentence names. Under inherited-constructors the assumption fails for the text, and the sentence's conclusion is stated for no term of it, null included: no other sentence of json.md states a value of JSON2String (8-12 says what the hooks convert to and states no existence; kk:t475-json-string-conversions (2), (5)), so JSON2String is a function declared not total (43) whose value no sentence gives, kk:t13-fn-no-equation's point at every application.
+  - String2JSON is not ruled here: 34-35 carries no assumption, and kk:t475-json-string-conversions (7) sets both hooks aside in a text whose sort has constructors of its own; whether that reaches String2JSON at such a text is that entry's scope, not this one's.
+(6) Not ruled here. A subsort production from a sort with no constructor production (Foo of tokens or functions only); a production that adds a constructor of result sort JSON, which kk:t475-json-string-conversions (7) sets aside; syntax Foo ::= JSON, syntax JSONKey ::= Foo, and a production of JSONs. The KORE level: the entry has no [ruling.kore].
+Coverage: read json.md whole (1-47); 11_casts/README.md 160-172; 02_basics/README.md 145-160; kk:t400-ctor-functional's subject and (1), kk:t401-inj-ctor-distinct's statement (1), kk:t475-json-string-conversions and kk:t795-json2string-non-json-term whole.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:35-37 (K 7.1.337)"
+quote = '''sort with the `String2JSON` function. Assuming the user has not extended
+the syntax of the `JSON` sort with their own constructors, any term of sort
+`JSON` can also be converted to a `String` using the `JSON2String` function.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:21-27 (K 7.1.337)"
+quote = '''    syntax JSONs   ::= List{JSON,","}      [symbol(JSONs)]
+    syntax JSONKey ::= String
+    syntax JSON    ::= "null"              [symbol(JSONnull)]
+                     | String | Int | Float | Bool
+                     | JSONKey ":" JSON    [symbol(JSONEntry)]
+                     | "{" JSONs "}"       [symbol(JSONObject)]
+                     | "[" JSONs "]"       [symbol(JSONList)]'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/11_casts/README.md:165-170 (K 7.1.337)"
+quote = "This type of production, called a **subsort production**, can be thought of as a type of inheritance involving constructors. If we have the above production in our grammar, we say that `S2` is a subsort of `S`, or that any `S2` is also an `S`. K implicitly maintains a symbol at runtime which keeps track of where such subsortings occur; this symbol is called an **injection**."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/02_basics/README.md:152-155 (K 7.1.337)"
+quote = "Most of productions above are **constructor** productions (e.g., `Yellow()`, `Blue()`, or `Blueberry()`), while the last one is a **function** production (`colorOf(Fruit) [function]`). It's easy to distinguish the two as the latter production has additional attribute `function`."
+
+[[reading]]
+name = "own-sort-productions"
+statement = "\"Extended the syntax of the `JSON` sort with their own constructors\" (35-36) means a constructor production of result sort JSON added to the library's. A subsort production is none (kk:t400-ctor-functional's subject and (1); kk:t401-inj-ctor-distinct's statement (1)), and it is a kind of production the library's sort already holds (21-27), so a text whose only addition to the sort is syntax JSON ::= Foo is unextended, and 35-37 holds of every term of sort JSON in it, the injected ones included."
+answer = "JSON2String(null) is one string no sentence names (kk:t475-json-string-conversions). JSON2String(inj{Foo, JSON}(foo())) has a value by 35-37; foo() is no kind of JSON value, so whether 8-12 contests that is kk:t795-json2string-non-json-term's point."
+consequence = "A consumer reads such a text as unextended: JSON2String at the library's terms as kk:t475-json-string-conversions states, and at an injected term as kk:t795-json2string-non-json-term decides."
+value = "not-a-value"
+
+[[reading]]
+name = "inherited-constructors"
+statement = "\"Extended the syntax of the `JSON` sort with their own constructors\" (35-36) holds wherever a constructor the user declared builds terms of sort JSON, as foo does through syntax JSON ::= Foo, \"a type of inheritance involving constructors\" (11_casts:166-167). The assumption of 35-37 fails for the text, and the sentence states JSON2String's value at no term of it."
+answer = "JSON2String(null) and JSON2String(inj{Foo, JSON}(foo())) have no value any sentence states: JSON2String is declared function and not total (43), and in this text no sentence gives it a value at any argument, kk:t13-fn-no-equation's point at each application."
+consequence = "A consumer computes no value of JSON2String anywhere in such a text, the library's own terms included; each application is kk:t13-fn-no-equation's point."
+value = "not-a-value"
+
+[[reading]]
+name = "rest"
+statement = "The text does not say which: in each interpretation such a text is extended in the sense of 35-36 or not, and the text holds of JSON2String there only what holds under both."
+answer = "JSON2String(null) and JSON2String(inj{Foo, JSON}(foo())) are what each interpretation gives: under one sense as own-sort-productions answers, under the other as inherited-constructors does."
+consequence = "A consumer may compute no value of JSON2String in such a text as the text's; what holds under both readings is that no sentence names a string there."
+value = "not-a-value"
+
+[default]
+parameter = "json-subsort-extension"
+reading = "own-sort-productions"
+decided_by = "KCore"
+reason = '''In K's text a constructor is a production without the function attribute (k-tutorial 02_basics/README.md:152-155), and a subsort production is none: its terms are injections, kept apart from a constructor's (kk:t400-ctor-functional (1); kk:t401-inj-ctor-distinct (1)). So "extended the syntax of the JSON sort with their own constructors" (json.md:35-36) speaks of constructor productions of result sort JSON, and syntax JSON ::= Foo adds none: it is a production of the kind the library's own sort already holds four of (json.md:21-27), and 11_casts/README.md:166-167's "can be thought of as a type of inheritance involving constructors" is a way to picture subsorting, not a definition of a sort's constructors. The sentence's purpose agrees. The unextended sort already holds terms with no JSON form, and row json2string-non-json-term reads 35-37 as giving each one a string, so an injected foo() is that row's case, not a reason to withdraw the sentence; under inherited-constructors one subsort production would take away JSON2String(null)'s value too, which no K user adding a subsort expects (kk:t803-json-sort-subsort-only (4)-(5)).'''
