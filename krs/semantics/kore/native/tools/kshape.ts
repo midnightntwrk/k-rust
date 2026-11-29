@@ -55,9 +55,10 @@ const STARTING_LIST = new Set([
 ]);
 if (STARTING_LIST.size !== 33) throw new Error(`starting list holds ${STARTING_LIST.size}, not 33`);
 
-// Controls kept from the conversion by hand (KSHAPE1, 2026-11-29), though kore.k's answer is unchanged
-// on the shaped text or the comparison could not decide: the added sentences remove the point the
-// argument derives the end from, or contradict what it says the text is. Each waits for a hand decision.
+// Controls deliberately unmarked (KSHAPE1, KSHAPE2, 2026-11-29): kept from the conversion on purpose,
+// whatever kore.k answers on the shaped text, because the added sentences remove the point the argument
+// derives the end from, contradict what it says the text is, or the unmarked text is a fixture. Each
+// end.toml argument opens with the same reason ("Deliberately unmarked (KK-KSHAPE; ...)").
 const KEPT_BY_HAND: Record<string, string> = {
   "c27-and-silent-first": "h's added one-value axiom removes KK-EQ-TOTAL-ATTR's conjunct, the point c27 and c28 order",
   "c28-and-total-first": "as c27",
@@ -72,7 +73,7 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c421-nd-t206-choice-empty": "the argument says the text has no axiom",
   "c1-t409-alone": "adapters/reference-k-direct.test.mts runs its unmarked text as the free-constructors fixture (step 0c, 'marked')",
   "c703-rhs-bottom-blocks": "adapters/reference-k-direct.test.mts runs its unmarked text as a free-constructors fixture ('marked')",
-  "c900-cases3-t34-list-order": "kore.k's answer changes: a finals set to unsupported(\"KK-WAVE0-S2-HOOK-EQ\")",
+  "c900-cases3-t34-list-order": "the added unit laws and one-value axiom of cat state no value LIST.concat's hook does not, so the four finals stand by meaning on either text; kore.k reads no equation of a hooked symbol (KK-WAVE0-S2-HOOK-EQ), and the text exists to kill two t34 mutations",
 };
 
 const args = process.argv.slice(2);

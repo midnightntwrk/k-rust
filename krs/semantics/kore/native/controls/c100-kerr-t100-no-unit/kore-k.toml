@@ -3,6 +3,9 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the argument derives its end
+#   from no symbol carrying constructor{}(), which the shaped text's marks make false; c98's near miss,
+#   shaped by hand with c98.
 #   The text: c98-kerr-t100-unit-step's, with unit{}() removed from plus's declaration: no symbol carries
 #   a unit attribute or constructor{}(). The rewrite axiom x => .E. The start is plus(x, .E). This is the
 #   variant just outside kk:t100-ctor-unit [ruling.kore] (4)'s form by its declaration (a8's ruling on

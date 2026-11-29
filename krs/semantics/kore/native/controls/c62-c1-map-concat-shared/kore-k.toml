@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the argument derives its end
+#   from the text holding no axiom, which the shaped text's added axioms make false.
 #   HOOK-PLAN.md section 5 (e)'s third control of slice C1: a concatenation over a shared key gives no
 #   value.
 #   The text: c61-c1-map-lookup-missing's (KItem declared with hook{}("INT.Int"); M with

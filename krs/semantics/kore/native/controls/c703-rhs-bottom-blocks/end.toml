@@ -4,6 +4,9 @@
 # from this file.
 module = "C703-RHS-BOTTOM-BLOCKS"
 argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND):
+adapters/reference-k-direct.test.mts runs its unmarked text as a free-constructors fixture
+('marked').
 The text: at sort S the constants go and done, each stated to denote exactly one element, and
 stated apart. Two rewrite axioms at S: r1 = go => \bottom (no priority attribute, 50) and
 r2 = go => done [priority(60)], kk:t127-rule-rhs-bottom's pair of rules. The start is go.
