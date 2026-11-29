@@ -11447,8 +11447,17 @@ module KORE-NATIVE
   // test is J = 1, and at an odd I >= 3 with N above F's precision P, I^N > 2^P > J, so false with no
   // power built (a text's N is any Int). A zero, a negative operand, N <= 0, a NaN and a token are not
   // ruled (t522 (6)): ticketFloatPointUnread, or the operand's ticket.
+  //   A degree beyond the format, decided by the same exactness test with no host call (FLOATHOST2):
+  // where N > P and N > |V|, F = J * 2^V as above, only F = 1 has an exact root, and that root is F.
+  // For if R = I * 2^U is a datum with R^N = F, then I^N = J and N * U = V; J is odd and below 2^P,
+  // and an odd I >= 3 gives I^N >= 3^N > 2^P, so I = 1 = J; and N * U = V with N > |V| leaves U = 0 =
+  // V, so F = 1 = R. Conversely at F = 1 the real root is 1, the value of F itself. So there the
+  // answer is F (rule t522-root-far-one), elsewhere the residual (t522-root-far-inexact-rest), and the
+  // host is asked only at N <= P or N <= |V|, where a root 2^(V/N) of a power of two may exist.
   syntax HVal ::= fRoot(FDat, Int)              [function, total, symbol(fRoot)]
                 | fRootBy(Bool, Float, Int)     [function, total, symbol(fRootBy)]    // F > 0 and N >= 1
+                | fRootFar(FQ, Float, Int)      [function, total, symbol(fRootFar)]   // F's odd form, F, N
+                | fRootFarBy(Bool, Bool, Float, Int) [function, total, symbol(fRootFarBy)]   // N beyond P and |V|, F = 1, F, N
                 | fRootChk(Float, Float, Int)   [function, total, symbol(fRootChk)]   // the host's R, F, N
                 | fRootCmp(Bool, Float, Float, Int) [function, total, symbol(fRootCmp)]   // R a positive finite datum of F's format
                 | fRootAt(Bool, Float)          [function, total, symbol(fRootAt)]    // R^N = F, R
@@ -11458,7 +11467,11 @@ module KORE-NATIVE
   rule fRoot(fVal(F), N) => fRootBy(F >Float 0.0 andBool N >=Int 1, F, N)
   rule fRoot(D, _) => hTicket(fTk(D)) [owise]
   rule fRootBy(false, _, _) => hTicket(ticketFloatPointUnread())
-  rule fRootBy(true, F, N) => fRootChk(rootFloat(F, N), F, N)
+  rule fRootBy(true, F, N) => fRootFar(fOddQ(fSigAt(F, fUlpOf(F)), fUlpOf(F)), F, N)
+  rule fRootFar(fq(J, _, V), F, N) => fRootFarBy(N >Int precisionFloat(F) andBool N >Int absInt(V), J ==Int 1 andBool V ==Int 0, F, N)
+  rule fRootFarBy(false, _, F, N) => fRootChk(rootFloat(F, N), F, N)
+  rule [t522-root-far-one]: fRootFarBy(true, true, F, _) => hFloat(F)
+  rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, _, _) => hRest
   rule fRootChk(R, F, N) => fRootCmp(fOneFmt(R, F) andBool R >Float 0.0 andBool notBool fBeyond(R), R, F, N)
   rule fRootCmp(true, R, F, N)
     => fRootAt(fPowEq(fOddQ(fSigAt(R, fUlpOf(R)), fUlpOf(R)), fOddQ(fSigAt(F, fUlpOf(F)), fUlpOf(F)), N, precisionFloat(F)), R)
