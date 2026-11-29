@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1260-kdmutbsi-t793-category-defined.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c991-kdundesc-t793-category-rest's, with a constant d, its one-value axiom, the axioms that d
+#   is apart from go and from every c-term, and a second rewrite axiom c(X) => d (c811-kdfloat7-unnamed-defined's
+#   shape). cat is declared with hook{}("STRING.category") at (T) : T, function{}() and no total{}(), as K's
+#   text declares categoryChar (domains.md:1882); the string is a \dv of T. No name is read.
+#   The value of cat("A"), as at c991: K's text states no value of categoryChar at any argument and no
+#   argument at which it has none (kk:t530-string-category-directionality; kk:t793-string-category-results
+#   (1)), so the hook attribute states nothing, and at the written text the symbol convention adds nothing
+#   (kk:t405-hook-attribute reason (14), [ruling.kore] (2)). cat is a function, so cat("A") is one string or
+#   nothing; no one-value fact is written. Whether it has a value is kk:t468-rand-uuid-results's point, which
+#   t793 takes at this hook, decided rest (registry parameter random-and-uuid-results): the application stays
+#   a residual of unknown definedness (kore.k section 11, HOOK-UNDESCRIBED, [t793-string-category-rest]).
+#   The steps. go's right side is c(cat("A")), one element where cat("A") has a value and none where it has
+#   none. The c-term steps to d by c(X) => d, which drops the residual: d is final where cat("A") has a value
+#   (no left side holds d, d being apart from go and from every c-term, kk:t06-final-configuration), and go has
+#   no final where it has none. Whether cat("A") has a value is not stated, so the end is conditioned on the
+#   application's definedness, which no answer of kore.k writes: KK-EQ-SILENT, as c811 ends under t145's
+#   reading rest.
+#   What this control tells. kk:t793-string-category-results's reading any-member (one string at each
+#   argument, none named) makes cat("A") one element, the unnamed application: then go has the one successor
+#   c(cat("A")), whose step drops no residual of unknown definedness, and the end is {d}
+#   (t793-any-member-taken). c991, where the application stands in the end, gives the same term under rest and
+#   under any-member and does not tell them apart.
+
+[inputs]
+DEF = { "$file" = "c1260-kdmutbsi-t793-category-defined.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1260-KDMUTBSI-T793-CATEGORY-DEFINED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]

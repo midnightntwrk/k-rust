@@ -28,7 +28,9 @@ across two formats by (1): 3/2 >= 1 is true. le(-0.0, 0.0): -0.0 and 0.0 are equ
 -0.0 <=Float 0.0 holds, (2)'s own words. t144's readings part only at the Infinity tokens, and no
 operand of lt, eq, ge or le is one, so these four values are stated under both readings.
 isNaN at NaNd. NaNd is of the third production, a NaN of binary64 (t90 (3)): whichever NaN it names,
-it is Not-a-Number (domains.md:1541), so isNaN is true.
+it is Not-a-Number. isNaN checks whether a Float value is Not-a-Number, a sentence that names no
+format and so speaks of the data of every format (domains.md:1541, 1544;
+kk:t141-float-thin-formats (3), (4)), so isNaN is true.
 precisionFloat and exponentBitsFloat. 1.0P24X8's suffix names 24 bits of precision (kk:t726-float-precision-exponent-bits (2); 1484-1490);
 Infinityp53x11's names 11 bits of exponent (t144 (6): the suffix names the token's format; which
 value within it the token names is open, and exponentBitsFloat, which retrieves the bits of exponent range of a Float's format (kk:t726-float-precision-exponent-bits (1)), does not depend on it).
