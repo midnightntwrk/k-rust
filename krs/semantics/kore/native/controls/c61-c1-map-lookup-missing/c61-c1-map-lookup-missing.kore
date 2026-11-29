@@ -6,15 +6,10 @@ module C61-C1-MAP-LOOKUP-MISSING
   hooked-sort SortKItem{} [hook{}("INT.Int")]
   // M is Map's domain by its sort hook, its element symbol declared at (KItem, KItem)
   hooked-sort SortM{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("MAP.Map"), unit{}(Lblunit{}())]
-  symbol Lblc{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortKItem{}) : SortS{} []
   hooked-symbol Lblunit{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
   hooked-symbol Lblelem{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
   hooked-symbol Lblconcat{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
   hooked-symbol Lbllookup{}(SortM{}, SortKItem{}) : SortKItem{} [function{}(), hook{}("MAP.lookup")]
-  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortKItem{}))) [functional{}()]
-  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortKItem{}), Lblc{}(Y0:SortKItem{})), Lblc{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}))) [constructor{}()]
-  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblunit{}())) [functional{}()]
-  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblelem{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
-  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortKItem{}, Lblc{}(X0:SortKItem{})), \bottom{SortS{}}()) [constructor{}()]
   // no rewrite axiom: the start is c((1 |-> 2)[5])
 endmodule []

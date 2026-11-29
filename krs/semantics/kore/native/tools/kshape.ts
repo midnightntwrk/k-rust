@@ -19,6 +19,7 @@
 // listed with the reason) where:
 //   - `starting-list`: it is on KK-KSHAPE's starting list of 33 (c113, which markFreeConstructors refuses,
 //     and the 32 controls whose symbols it keeps from the hypothesis): converted by hand;
+//   - `kept-by-hand`: KEPT_BY_HAND below names it, with the reason;
 //   - `cites-t396-t397`: its end.toml argument cites kk:t396-ctor-attribute-alone or
 //     kk:t397-functional-attribute-alone, entries about unmarked symbols: converted by hand or kept
 //     unmarked on purpose;
@@ -54,6 +55,24 @@ const STARTING_LIST = new Set([
 ]);
 if (STARTING_LIST.size !== 33) throw new Error(`starting list holds ${STARTING_LIST.size}, not 33`);
 
+// Controls kept from the conversion by hand (KSHAPE1, 2026-11-29), though kore.k's answer is unchanged
+// on the shaped text or the comparison could not decide: the added sentences remove the point the
+// argument derives the end from, or contradict what it says the text is. Each waits for a hand decision.
+const KEPT_BY_HAND: Record<string, string> = {
+  "c27-and-silent-first": "h's added one-value axiom removes KK-EQ-TOTAL-ATTR's conjunct, the point c27 and c28 order",
+  "c28-and-total-first": "as c27",
+  "c63-c1-set-concat-common": "SET.concat's added idem law states a value at a shared item; the argument says no axiom states one",
+  "c931-kdnank-nan-spelling-set": "as c63: SET.concat's idem law added",
+  "c102-kerr-t35-implies-kept": "the added idem law is t35's unconditional form, which c102 is written not to hold",
+  "c20-ends-undecided": "the added no-confusion axiom states that b and c are apart, the fact c20's end rests on missing",
+  "c100-kerr-t100-no-unit": "the argument says no symbol carries constructor{}(); c98's near miss, shaped by hand with c98",
+  "c61-c1-map-lookup-missing": "the argument says the text has no axiom",
+  "c62-c1-map-concat-shared": "the argument says the text has no axiom",
+  "c932-kdnank-nan-spelling-map": "the argument says the text has no axiom",
+  "c421-nd-t206-choice-empty": "the argument says the text has no axiom",
+  "c900-cases3-t34-list-order": "kore.k's answer changes: a finals set to unsupported(\"KK-WAVE0-S2-HOOK-EQ\")",
+};
+
 const args = process.argv.slice(2);
 const mode = args.shift();
 const opt = (name: string): string | undefined => {
@@ -74,6 +93,7 @@ type Row = { id: string; status: string; reason?: string; added?: Record<string,
 
 function classify(id: string): { row: Row; text?: string } {
   if (STARTING_LIST.has(id)) return { row: { id, status: "starting-list" } };
+  if (id in KEPT_BY_HAND) return { row: { id, status: "kept-by-hand", reason: KEPT_BY_HAND[id] } };
   const end = Bun.TOML.parse(readFileSync(`${CONTROLS}/${id}/end.toml`, "utf8")) as any;
   const arg: string = end.argument ?? "";
   if (arg.includes("t396") || arg.includes("t397")) return { row: { id, status: "cites-t396-t397" } };
@@ -102,9 +122,10 @@ function classify(id: string): { row: Row; text?: string } {
   if ((end.end ?? []).length !== 1) return { row: { id, status: "multi-block" } };
   const added: Record<string, number> = {};
   for (const a of conv.applied) added[a.added] = (added[a.added] ?? 0) + 1;
-  // A total function given its functional mark and axiom, and a function given the law its assoc,
-  // idem or unit mark states: facts about functions, not constructors, which a control may have left
-  // unwritten on purpose (KK-EQ-TOTAL-ATTR's controls), so plan lists them for the argument's check.
+  // A total function given its functional axiom, and a function given the law its assoc, idem or unit
+  // mark states: facts about functions, which a control may have left unwritten on purpose
+  // (KK-EQ-TOTAL-ATTR's controls), so plan lists them for the argument's check. It over-lists: a
+  // symbol the text already marks constructor{}() is listed too, since only added marks are seen.
   const ctors = new Set(conv.applied.filter((a: any) => a.added === "constructor-mark").map((a: any) => a.symbol));
   const functionFacts = [...new Set(conv.applied
     .filter((a: any) => (a.added === "functional-axiom" && !ctors.has(a.symbol)) || /^(assoc|idem|unit)-axiom$/.test(a.added))
