@@ -386,12 +386,16 @@ strict = false
 "kk:t801-injective-function-symbol#injectivity-unless-equated" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t801-injective-function-symbol#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t801-injective-function-symbol#unique-output" = { status = "uncovered", waits_on = "MUTCOV" }
-# e5-t802 (2026-11-29): which code points are a String's characters, split out of t405 (12). The
-# registry's row string-surrogate-code-points (scalar-values-only) still names t405's point; the
-# mutant surrogates-are-characters (a String literal with a surrogate escape) is owed.
+# e5-t802 (2026-11-29): which code points are a String's characters, split out of t405 (12), row
+# string-surrogate-code-points (scalar-values-only). surrogates-are-characters is recorded in
+# native/UNMUTATED.toml (KDVALUE2S, a8: kore.k's Strings are the host's, so no edit holds a
+# surrogate). rest is expressible (chrChar at a surrogate's number a residual, the edit of
+# t712-rest-taken at rule t712-chrchar-surrogate-no-value): its mutant t802-rest-taken (R51A),
+# killed by c1308 under direct krust krun; uncovered until the batch's kink-flow run records the kill
+# in kink.lock.
 "kk:t802-string-surrogate-characters#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t802-string-surrogate-characters#scalar-values-only" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t802-string-surrogate-characters#surrogates-are-characters" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t802-string-surrogate-characters#surrogates-are-characters" = { status = "recorded-no-mutation" }
 # kdt803b (2026-11-29): JSON2String beside syntax JSON ::= Foo, Foo with a constructor of its own.
 # KCore rel55 decides json-subsort-extension = own-sort-productions; kore.k reads it (rule
 # t803-json-subsort-own-sort-productions, DEFAULTS.toml), but the registry row is not yet in kcore/, so
@@ -430,8 +434,10 @@ strict = false
 "kk:t541-decodebytes-ill-formed#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t542-decodebytes-partial-code-unit#no-value" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t542-decodebytes-partial-code-unit#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
-"kk:t543-encodebytes-surrogate#no-value" = { status = "recorded-no-mutation" }
-"kk:t543-encodebytes-surrogate#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t543-encodebytes-surrogate#no-value" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t543-encodebytes-surrogate#rest" = { status = "recorded-no-mutation" }
 
 [evidence]
 "t112-not-a-definition-evidence" = { status = "uncovered" }
+# R51A: killed by c1409 under direct krust krun; uncovered until the batch's kink-flow run records it.
+"t717-remove-no-value-evidence" = { status = "uncovered" }

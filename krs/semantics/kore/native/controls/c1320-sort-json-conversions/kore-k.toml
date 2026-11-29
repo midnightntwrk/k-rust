@@ -37,13 +37,13 @@
 #   so each is final (kk:t06-final-configuration). Neither right side lacks a value, so kk:t03-applied-rule-blocks's
 #   question does not arise. The end is {d, e}, settled: it names no open point (t790's readings agree at
 #   symbols whose marks agree, and t798 and t475 are settled).
-#   Why this program and not the plan's. The plan guarded (2) by \ceil of s2j("NaN"), no value in the
-#   text column (t475 (6), point 3), and expected {d}. KCore's registry departs from the text there
-#   (parameter string2json-invalid-json, kind depart, decided rest, at the settled t475, which carries no
-#   [default]): under the decision each interpretation gives s2j("NaN") a term or none, so e would be a
-#   final only where it has one, and the end there parts the text from the decision. That point is not
-#   written here; guard (2) is at "null", where both agree, and puts SortJSON{} at String2JSON's
-#   result as well as at JSON2String's argument.
+#   Why this program and not the plan's. The plan guarded (2) by \ceil of s2j("NaN"), no value at a
+#   string not written in valid JSON (t475 (6), point 3), and expected {d}. When this control was written
+#   KCore's registry departed from the text there (parameter string2json-invalid-json, decided rest);
+#   a8's ruling on KCore's rel47 (2026-11-29) takes the text's no-value, and the row goes, so the text
+#   alone decides that point now. The program keeps guard (2) at "null", a valid JSON text, which puts
+#   SortJSON{} at String2JSON's result as well as at JSON2String's argument; the invalid-string point is
+#   not written here.
 #   What this control tells. A reader that gives j2s no value at the object (taking t795's no-value
 #   reading syntax beyond an entry alone) ends {e}; one that gives s2j("null") no value ends {d}. A
 #   reader that does not recognise SortJSON{} by its name (t798 not read) puts j2s and s2j at signatures

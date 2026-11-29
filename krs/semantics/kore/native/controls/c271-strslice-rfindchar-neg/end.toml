@@ -19,24 +19,21 @@ c(v), one element, final (kk:t06-final-configuration; go and the c-terms are apa
 has a value under both readings, so kk:t03-applied-rule-blocks's point is not met.
 The strict end. {c(-1)} under bound-at-or-before, {c(1)} under bound-at-or-after, apart (t405 D): the
 end is open on kk:t494-rfind-out-of-range.
-The end under the registry's decided defaults. The row rfind-below-zero (kcore/open-points.toml, kind
-depart) decides rest at this point, for rfindChar through its equation (the row's reason): each
-interpretation gives rfindString("ab", "b", -1) one integer or none, so rfch("ab", "b", -1) is one
-integer or none. As at c269-strslice-rfind-neg, under rule-blocks-with-undefined-result's
-applied-blocks go is no final where the application has none, and in every model
-c(rfch("ab", "b", -1)) denotes exactly the finals, its definedness condition absorbed (../SCHEMA.md
-2.3, CONDNF). The end is that one final, unconditioned. Under t03's undefined-rhs-does-not-block go
-would be final where the application has none, so the end rests on t03's default as well as on
-rfind-below-zero's.
-What this control tells. t494-below-zero-bound-at-or-before-taken gives {c(-1)} and
+The end under the registry's decided default. The row rfind-below-zero decides bound-at-or-before
+(a8's ruling on KCore's rel47, 2026-11-29), for rfindChar through its equation (t494 (4)):
+rfindString("ab", "b", -1) is -1, no position of "ab" being at or before -1, so rfch("ab", "b", -1)
+is maxInt(-1, -1), -1. go steps to c(-1), final; the right side has a value, so t03's point is not
+met. The [default_end] is {c(-1)}, under rfind-below-zero at bound-at-or-before (kore.k section 11,
+[t494-below-zero-bound-at-or-before], rfindBelowZero through rfindCharDom).
+What this control tells. t494-below-zero-rest-taken gives the residual {c(rfch("ab", "b", -1))} and
 t494-below-zero-below-zero-no-value-taken {} here too: the below-zero rule is rfindChar's as well
 as rfindString's. t494-below-zero-bound-at-or-after-taken, whose edit is at rfindCharDom's rule below
-0 too, gives {c(1)}, the last position of "ab" holding a character of "b".
+0 too, gives {c(1)}, the last position of "ab" holding a character of "b". None is {c(-1)}.
 '''
 
 [[end]]
 open = "kk:t494-rfind-out-of-range"
 
 [default_end]
-finals = ['Lblc{}(Lblrfch{}(\dv{SortT{}}("ab"), \dv{SortT{}}("b"), \dv{SortN{}}("-1")))']
-defaults = { rfind-below-zero = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+finals = ['Lblc{}(\dv{SortN{}}("-1"))']
+defaults = { rfind-below-zero = "bound-at-or-before" }

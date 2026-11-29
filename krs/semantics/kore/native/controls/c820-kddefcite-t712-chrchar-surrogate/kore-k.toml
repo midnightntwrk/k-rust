@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c820-kddefcite-t712-chrchar-surrogate.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -11,21 +12,41 @@
 #   The text: c201-strslice-t174-chr-no-value's, with the rewrite axiom go => c(chr(55296)) in place of
 #   go => c(chr(-1)). chr passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the sorts K's text
 #   states STRING.chr at, (Int) : String (domains.md:1742), function{}() and no total{}().
-#   The value of chr(55296). 55296 is 0xD800, the first surrogate: a code point, so no point of
-#   kk:t174-chr-off-range's, and kk:t712-chrchar-surrogate's point. Under the registry row
-#   string-surrogate-code-points (default scalar-values-only, kk:t802-string-surrogate-characters's point) no String holds a
-#   surrogate, so no character has the number 55296, and the text states neither a value nor that there is
-#   none. The registry row chrchar-surrogate-number decides the point rest: each interpretation gives the
-#   application its own String or none, and kore.k computes nothing there, the application staying a
-#   residual of unknown definedness (kore.k section 11, [t712-chrchar-surrogate-rest], chrDom; hookRestBy,
-#   as [t494-below-zero-rest] at c269-strslice-rfind-neg). go's rule has no requires, so it applies at go
-#   under t03's decided default applied-blocks; where chr(55296) is one element v, c(v) is go's one
-#   successor, final (kk:t06-final-configuration); where it is none, c of it is none (kk:t10-fn-innermost
-#   (2)) and go has no final. So in every model the pattern c(chr(55296)) denotes exactly the finals; its
-#   definedness condition is absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
-#   CONDNF), as at c269 and c182-t13-residual-in-successor. The end is that one final, unconditioned.
-#   What this control tells. t712-no-value-taken (no value at a surrogate's number) gives go no successor
-#   under applied-blocks, {}; that is not the residual.
+#   The value of chr(55296). chrChar(n) is the character whose number is n (domains.md:1738-1739). 55296
+#   is 0xD800, the first surrogate: a code point, so no point of kk:t174-chr-off-range's. Whether a String
+#   holds it is kk:t802-string-surrogate-characters's point, which the text leaves open (its readings
+#   scalar-values-only, surrogates-are-characters and rest); under scalar-values-only no character has the
+#   number 55296, and whether chr(55296) then has a value is kk:t712-chrchar-surrogate's point, which the
+#   text leaves open too (its readings no-value and rest; fffd-substitution, the String of U+FFFD, an
+#   implementation's alternative and no reading).
+#   The step at go. go's one rule has no requires, and no other rule stands at go. Where chr(55296) is one
+#   element v, c(v) is go's one successor, which no axiom rewrites: final (kk:t06-final-configuration).
+#   Where it is none, c of it is none (kk:t10-fn-innermost (2)), the rule's right side has no value, and
+#   whether the rule has then applied at go is kk:t03-applied-rule-blocks's point: under applied-blocks go
+#   has no successor and is no final, so the end is {}; under undefined-rhs-does-not-block go is final,
+#   the end {go}.
+#   The strict end. The three points each part the end with the others' readings held: at t802,
+#   surrogates-are-characters gives {c(the String of the one character U+D800)}, which no KORE literal
+#   writes (kore-syntax.md:33), where scalar-values-only with t712's no-value and applied-blocks gives {};
+#   at t712, no-value gives {} where rest gives {c(chr(55296))}, the residual's definedness absorbed
+#   (../SCHEMA.md 2.3, CONDNF); at t03, applied-blocks gives {} where undefined-rhs-does-not-block gives
+#   {go}. The strict end is open on the three.
+#   The default end. Under the registry's decided readings, string-surrogate-code-points =
+#   scalar-values-only (kk:t802-string-surrogate-characters), chrchar-surrogate-number = no-value
+#   (kk:t712-chrchar-surrogate, row of rel51) and rule-blocks-with-undefined-result = applied-blocks
+#   (kk:t03-applied-rule-blocks): no String holds a surrogate, chr(55296) has no value, c of it has none,
+#   and go's one rule applies at go with no result, so go has no successor and is no final. The
+#   [default_end] is {}. Its defaults name chrchar-surrogate-number and rule-blocks-with-undefined-result,
+#   each of which another reading moves at this control; string-surrogate-code-points moves it too, but
+#   has no mutant (kore.k's Strings are the host's, native/UNMUTATED.toml,
+#   kk:t802-string-surrogate-characters#surrogates-are-characters), so its default is not named, as at
+#   c1308-strslice-t712-chrchar-surrogate-no-value.
+#   What this control tells. rest at chrchar-surrogate-number (t712-rest-taken) leaves chr(55296) a
+#   residual of unknown definedness: {c(chr(55296))}, not {}. fffd-substitution (t712-fffd-substitution)
+#   gives c of the one-character String U+FFFD, not {}. undefined-rhs-does-not-block
+#   (t03-undefined-rhs-does-not-block-taken) gives {go}. c1308 tells t712's readings with go => d beside
+#   go's rule, so that t03's point does not arise there; this control is the one-rule text, at which it
+#   does.
 
 [inputs]
 DEF = { "$file" = "c820-kddefcite-t712-chrchar-surrogate.kore" }
@@ -34,4 +55,4 @@ MODULE = "C820-KDDEFCITE-T712-CHRCHAR-SURROGATE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblchr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"55296\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

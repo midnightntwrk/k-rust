@@ -16,22 +16,27 @@ by their sort hooks, and cnt passes t405 (2)'s test at the sorts K's text states
 STRING.countAllOccurrences at, (String, String) : Int (domains.md:1855).
 The value of cnt("ab", ""). The needle is empty: kk:t176-count-empty-needle's point, unsettled, its
 readings description (the prose with the total declaration: the count of the empty string in a
-string of length n is n + 1, by kk:t185-find-empty-needle (5), so 3), 1898-holds (the second
-equation holds as written, c = 1 + c, and the application has no value) and rest (the total
-declaration alone: exactly one integer, which no sentence names). The registry decides the point:
-row count-empty-needle, rest (kcore/open-points.toml, kind depart). Rest fixes no value there, each
-interpretation giving its own, so kore.k computes nothing and the application stays a residual
-([t176-count-empty-rest], kore.k section 11, STRSLICE, countDom; hookRestBy, as [t13-rest] at an
-uncovered function), of unknown definedness, a claim weaker than the total declaration's. go's rule
-has no requires, so it applies at go under t03's decided default applied-blocks; c(cnt("ab", "")) is
-go's one successor where the application is an element, a c-term no rule rewrites, final
-(kk:t06-final-configuration). So in every model the pattern c(cnt("ab", "")) denotes exactly the
-finals; the definedness condition is absorbed, the residual occurring under an application only
-(../SCHEMA.md 2.3, CONDNF), as at c279-strslice-search-at-length. The end is that one final,
-unconditioned.
-What this control tells. t176-description-taken gives {c(3)}, t176-below-length-taken {c(2)}, and
-t176-1898-holds-taken no successor, {}; none is the residual.
+string of length n is n + 1, the empty string occurring at each index 0 to n by
+kk:t185-find-empty-needle (5), so 3), 1898-holds (the second equation holds as written, c = 1 + c,
+and the application has no value) and rest (the total declaration alone: exactly one integer, which
+no sentence names). go's rule has no requires; under description c(3) is go's one successor, a c-term
+no rule rewrites, final (kk:t06-final-configuration), so {c(3)}; under 1898-holds c of no value is
+none (kk:t10-fn-innermost (2)) and go has no successor, {}; under rest the end is the one final
+c(cnt("ab", "")), the residual's definedness condition absorbed under an application (../SCHEMA.md
+2.3, CONDNF). The three are apart (t405 D), so the strict end is open on
+kk:t176-count-empty-needle.
+The end under the registry's decided default. The row count-empty-needle decides description (a8's
+ruling on KCore's rel51, 2026-11-29): countAllOccurrences counts the occurrences of its needle, and
+"" occurs at 0, 1 and 2 in "ab", so cnt("ab", "") is 3. The application has a value, so
+kk:t03-applied-rule-blocks's point is not met, and the [default_end] is {c(3)}, under
+count-empty-needle at description.
+What this control tells. t176-rest-taken leaves the application a residual, {c(cnt("ab", ""))};
+t176-below-length-taken gives {c(2)}; t176-1898-holds-taken no successor, {}; none is {c(3)}.
 '''
 
 [[end]]
-finals = ['Lblc{}(Lblcnt{}(\dv{SortT{}}("ab"), \dv{SortT{}}("")))']
+open = "kk:t176-count-empty-needle"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortN{}}("3"))']
+defaults = { count-empty-needle = "description" }

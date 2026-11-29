@@ -300,7 +300,7 @@ ticket = "KK-WAVE0-S2-RANGE-REST"
 family = "KK-WAVE0-S2"
 construct = "a RANGEMAP operation at a point whose decided default is rest"
 function = "ticketRangeRest"
-prose = "RANGEMAP (lane RANGE3, kore.k section 12 (d)) at a point the registry decides rest whose residual section 12 does not build. The removal at a range that holds no key (kk:t717-rangemap-update-improper-range, parameter rangemap-remove-improper-range, rules t717-remove-improper-rest and t717-remove-all-improper-rest) is answered since lane RANGE4: rmOn reads the rerun's residual mark (pResid) as substAt does and gives residual(F, Vs, resUnknown), so no rule answers it there. It is kept for RANGEMAP.choice at a map binding two or more keys (kk:t716-rangemap-choice-which-key, decided rest), answered since lane RANGE5 by rule t716-choice-rest (control c1415-range5-t716-choice-rest): there every interpretation gives one bound key, so the residual is a defined one, resDefined over the keys the map binds, which needs each key written as an Int term (a key inside a range has no written term)."
+prose = "RANGEMAP (lane RANGE3, kore.k section 12 (d)) at a point the registry decides rest whose residual section 12 does not build. The removal at a range that holds no key (kk:t717-rangemap-update-improper-range (2), the text's M since rel51 dropped the row rangemap-remove-improper-range; rules t717-remove-improper-unchanged and t717-remove-all-improper-unchanged, whose rest mutant t717-remove-rest-taken gives the marker) is answered since lane RANGE4: rmOn reads the rerun's residual mark (pResid) as substAt does and gives residual(F, Vs, resUnknown), so no rule answers it there. It is kept for RANGEMAP.choice at a map binding two or more keys (kk:t716-rangemap-choice-which-key, decided rest), answered since lane RANGE5 by rule t716-choice-rest (control c1415-range5-t716-choice-rest): there every interpretation gives one bound key, so the residual is a defined one, resDefined over the keys the map binds, which needs each key written as an Int term (a key inside a range has no written term)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-COLL-UNWRITTEN"
@@ -550,8 +550,9 @@ function = "ticketStrUnnamed"
 prose = "a String value of a hook that no sentence names, which kore.k does not carry. Of the STRING hooks no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171, t182 and t183, whose operations are total so that rest states one unnamed value (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). Since BYTESSLICE's host tickets an unmutated run answers it at Bytes2Hex of a Bytes holding a hexadecimal digit a to f: kk:t477-bytes2hex-letter-case (4) (settled) gives one String there whose letter case no sentence names (hookValue BYTES.bytes2hex, hexLetter; control c309-bytesslice-t477-bytes2hex-letter)."
 
 # No row (KDDEFCITE): KK-WAVE0-S2-STR-SURROGATE is retired. chrChar at a surrogate's number,
-# kk:t712-chrchar-surrogate's point, is computed under its decided default rest (registry row
-# chrchar-surrogate-number), the application a residual (rule t712-chrchar-surrogate-rest, chrDom).
+# kk:t712-chrchar-surrogate's point, is computed under its decided default no-value (registry row
+# chrchar-surrogate-number, rel51), the application no value (rule t712-chrchar-surrogate-no-value,
+# chrDom; KDVALUE2S).
 
 # No rows (KDSTR5): KK-WAVE0-S2-STRING2INT-SYNTAX, -CONV-ZEROS, -BASE2STRING-CASE, -BASE2STRING-RADIX,
 # -BASE2STRING-NEG, -STRING2BASE-RADIX, -STRING2BASE-SIGN and -STRING2BASE-DIGITS are retired. Every
@@ -790,7 +791,7 @@ ticket = "KK-WAVE0-S2-MEMSET-EMPTY-OFF"
 family = "KK-WAVE0-S2"
 construct = "memsetBytes of count 0 at an index below 0 or at or past the length, with v outside -128..127"
 function = "ticketMemsetEmptyOff (msDom; and under the mutation t459-rest-taken)"
-prose = "With v outside -128..127 it is kk:t459-memset-empty-off-range's and kk:t450-memset-value-range's questions together, which no entry rules (t459 (6) and kk:t478-memset-empty-in-range (5) each leave it; HOOK-PLAN.md 6.2 (b), gap G10). With v within the range the registry decides t459 (memset-empty-off-range, policy valid-end-else-none: dest at the length, no value below 0 or past it), which kore.k computes (rules t459-memset-empty-end-description, t459-memset-empty-off-no-value); this ticket is also rest's answer there under the mutation (killed by c542 and c543)."
+prose = "With v outside -128..127 it is kk:t459-memset-empty-off-range's and kk:t450-memset-value-range's questions together, which no entry rules (t459 (6) and kk:t478-memset-empty-in-range (5) each leave it; HOOK-PLAN.md 6.2 (b), gap G10). With v within the range the registry decides t459 (memset-empty-off-range, description since rel51: dest at every index), which kore.k computes (rules t459-memset-empty-end-description, t459-memset-empty-off-description); this ticket is also rest's answer there under the mutation (killed by c542 and c543)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MEMSET-NEG-COUNT"
