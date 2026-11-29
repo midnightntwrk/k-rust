@@ -4,6 +4,8 @@
 # beside it from this file.
 module = "C870-CASES2-T730-STRING-CONCAT"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort T declared with hook{}("STRING.String"); a symbol cat declared with
 hook{}("STRING.concat") at (T, T) : T, function and total; constants go and c of five arguments at
 T; the one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, .., X4))); and

@@ -4,6 +4,8 @@
 # it from this file.
 module = "C582-COLLSLICE-T356-RANGE-NEGATIVE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 Node COLLSLICE, lane COLL3: LIST.range at a negative count, kk:t356-list-off-range's point
 range(L, -1, 0) at L = k(1), k(2), at the registry's decided default no-value (parameter
 list-off-range; native/DEFAULTS.toml).

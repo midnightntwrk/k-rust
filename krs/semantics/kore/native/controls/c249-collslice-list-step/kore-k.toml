@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   Node COLLSLICE, the LIST increment's gaps: a List value inside a rewrite step, built by one rule's
 #   right side and read by the next rule's.
 #   The text: c242's sorts and k, with cat, el, nil, get and size declared as there (t405 [ruling.kore]

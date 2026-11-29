@@ -4,6 +4,8 @@
 # it from this file.
 module = "C250-COLLSLICE-LIST-STEP-BUILD"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 Node COLLSLICE, the LIST increment's gaps, beside c249: a List value a rule's match binds, built into
 new List values by the right side (an update and a concatenation whose operand is the variable).
 The text: c249's sorts and k, with cat, el, nil and upd declared as c242 declares them (t405

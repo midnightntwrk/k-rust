@@ -5,6 +5,8 @@
 # native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C266-H1-INT-DECODED-BACKSLASH"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort N declared with hook{}("INT.Int"); plus declared with hook{}("INT.add") at (N, N) :
 N, function{}() and total{}(); a constructor c at (N) and the one-value axiom of every c-term. No
 rewrite axiom. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): plus passes t405

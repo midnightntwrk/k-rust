@@ -4,6 +4,8 @@
 # it from this file.
 module = "C991-KDUNDESC-T793-CATEGORY-REST"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c820-kddefcite-t712-chrchar-surrogate's shape, with cat declared with
 hook{}("STRING.category") at (T) : T, function{}() and no total{}(), as K's text declares categoryChar
 (domains.md:1882), and the rewrite axiom go => c(cat("A")), the string a \dv of T. No name is read.

@@ -4,6 +4,11 @@
 # file.
 module = "C37-T425-ENDS-DIFFER"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+An end under a decided default of an open point (KSHAPE2): beside the marks the shaped text adds
+only the no-junk axiom of the constants' sort; the one-value and apart facts the readings' ends are
+told apart by are written by hand, so the point and its default's end stand as below.
 The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
 owise{}() and priority{}("40"); e2, f(X0) = c where X0 is a, with priority{}("50"); the rewrite
 axiom d => f(a). Each constant denotes one element, and no two share one; e stands in no axiom

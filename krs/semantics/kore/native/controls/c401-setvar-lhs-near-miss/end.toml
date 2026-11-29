@@ -4,6 +4,8 @@
 # beside it from this file.
 module = "C401-SETVAR-LHS-NEAR-MISS"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: at the one sort SortS{}, the constants a, b and c, each stated to denote exactly one
 element, no two sharing one; one rewrite axiom r = \and(c, @X) => b, the set variable @X free in
 its left side alone, with no priority attribute. The start is a. The near miss of

@@ -4,6 +4,8 @@
 # this file.
 module = "C268-STRSLICE-FINDCHAR-NEG"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c267-strslice-t172-findchar-past's, with the rewrite axiom go => c(fch("ab", "b", -1)).
 fch is STRING.findChar at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test,
 as in c267.

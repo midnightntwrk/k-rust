@@ -4,6 +4,8 @@
 # beside it from this file.
 module = "C404-SETVAR-LHS-UNDER-SYMBOL"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: at the one sort SortS{}, the constants a and b, each stated to denote exactly one element,
 and stated to share none, and the binary symbol c, each application of which to elements is stated
 to denote exactly one element, none of them b's; one rewrite axiom r = c(@X, @X) => b, the set

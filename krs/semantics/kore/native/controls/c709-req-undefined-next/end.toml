@@ -4,6 +4,8 @@
 # from this file.
 module = "C709-REQ-UNDEFINED-NEXT"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text is c707-req-true-applies's, with tdiv the hook INT.tdiv (function, not total) and r1's
 requires 10 /Int X >Int 0: r1 = go(X) => b requires gt(tdiv(10, X), 0) (50) and r2 = go(X) => c
 [priority(60)], as kompile writes them; kk:t01-rule-applies's text. The start is go(0).

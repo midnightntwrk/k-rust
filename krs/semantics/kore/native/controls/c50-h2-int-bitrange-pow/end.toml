@@ -4,6 +4,8 @@
 # from this file.
 module = "C50-H2-INT-BITRANGE-POW"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort N declared with hook{}("INT.Int"); symbols bits and sbits declared with
 hook{}("INT.bitRange") and hook{}("INT.signExtendBitRange") at (N, N, N) : N, and pow with
 hook{}("INT.pow") at (N, N) : N, each function{}() and no total{}(); constants go and c of four

@@ -4,6 +4,8 @@
 # It is the probe mutant ite-branches-swapped's control (MUTATIONS.toml).
 module = "C620-KEQITE-VALUES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort N declared with hook{}("INT.Int") and a sort B declared with hook{}("BOOL.Bool");
 constants go and c of two arguments at N; a symbol ite{SortSort} declared with hook{}("KEQUAL.ite")
 at (B, SortSort, SortSort) : SortSort, the library's form (domains.md:2330); the one-value axioms of

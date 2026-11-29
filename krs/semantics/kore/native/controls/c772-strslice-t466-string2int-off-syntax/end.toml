@@ -4,6 +4,8 @@
 # it from this file.
 module = "C772-STRSLICE-T466-STRING2INT-OFF-SYNTAX"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); s2i
 declared with hook{}("STRING.string2int") at (T) : N, function{}() and no total{}(); constants go
 and c of one argument at N; the one-value axioms of go and of every c-term; the apart axiom

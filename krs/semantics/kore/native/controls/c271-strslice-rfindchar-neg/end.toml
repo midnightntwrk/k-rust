@@ -4,6 +4,8 @@
 # this file.
 module = "C271-STRSLICE-RFINDCHAR-NEG"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c270-strslice-t172-rfindchar-past's, with the rewrite axiom go => c(rfch("ab", "b", -1)).
 rfch is STRING.rfindChar at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test,
 as in c270.

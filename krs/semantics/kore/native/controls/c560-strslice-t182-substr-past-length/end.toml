@@ -4,6 +4,8 @@
 # it from this file.
 module = "C560-STRSLICE-T182-SUBSTR-PAST-LENGTH"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); sub
 declared with hook{}("STRING.substr") at (T, N, N) : T, function{}() and total{}(); constants go and
 c of two arguments at T; the one-value axioms of go and of every c-term; the apart axiom

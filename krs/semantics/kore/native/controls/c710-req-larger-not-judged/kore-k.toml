@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   cases/c46-prio-nonterm-requires's shape: r1 = go(X) => b (50) and r2 = go(X) => c requires loop(X)
 #   [priority(60)], as kompile writes them, with the one equation loop(X) = loop(s(X)), so the
 #   evaluation of loop(z) does not end. The start is go(z).

@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: at the one sort SortS{}, one rewrite axiom r = a => b whose attributes are owise{}() and
 #   priority{}("40"): owise beside priority attributes stating one number other than 200, the form of
 #   kk:t424-rewrite-owise-beside-another-priority's point, its readings priority-attribute (40) and

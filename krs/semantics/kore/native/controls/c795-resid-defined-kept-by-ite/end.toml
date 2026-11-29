@@ -4,6 +4,8 @@
 # native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C795-RESID-DEFINED-KEPT-BY-ITE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: at the one sort SortS{}, constants a, b, c and d, r of one argument, and f a function
 symbol; a sort B declared with hook{}("BOOL.Bool"); ite declared with hook{}("KEQUAL.ite") at the
 library's signature {Sort} (Bool, Sort, Sort) : Sort, applied at S, which passes t405 [ruling.kore]

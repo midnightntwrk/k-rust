@@ -4,6 +4,8 @@
 # from this file.
 module = "C836-KDFLOAT10-THRESHOLD-ONE-VALUE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort F declared with hook{}("FLOAT.Float"); constants go and c of one argument; the
 one-value axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(L), L
 a \dv of F under no hook. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).

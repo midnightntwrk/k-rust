@@ -4,6 +4,8 @@
 # beside it from this file.
 module = "C96-ALIAS-RECURSIVE-UNREAD"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: two sorts SortS{} and SortT{}; at SortS{} constants a and b, the one-value axiom of each,
 the apart axiom \not(\and(a, b)), and the rewrite axiom a => b; at SortT{} constants c and d, the
 alias loop{}(X:SortT{}) := loop{}(X:SortT{}), and the rewrite axiom c => loop(d). The start is a.

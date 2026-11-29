@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: c185-t409-rule-orders-differ's, with one more rewrite axiom s = c => b, with no priority
 #   attribute. At the one sort SortS{}, the constants a, b and c, each stated to denote exactly one
 #   element, no two sharing one; r = a => b with priority{}("-1"), q = a => c and s = c => b. The

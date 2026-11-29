@@ -4,6 +4,8 @@
 # from this file.
 module = "C508-FLOATSLICE-T143-ZERO-RESULT-SIGN"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort F declared with hook{}("FLOAT.Float"); sub and add declared with hook{}("FLOAT.sub")
 and ("FLOAT.add"), functions and not total, at the sorts K's text declares -Float and +Float
 (domains.md:1565-1570); constants go and c of two arguments; the one-value axioms of go and of

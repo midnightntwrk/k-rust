@@ -4,6 +4,8 @@
 # this file.
 module = "C758-KDBYTES6-T539-UTF8-SURROGATE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
 go => c(slen(dec("UTF-8", i2b(3, 15573120, BE)))). The run starts at go.
 The values. i2b(3, 15573120, BE) is the bytes ED A0 80 (kk:t180-int2bytes-length (2)), three whole

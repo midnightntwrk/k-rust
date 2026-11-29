@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   HOOK-PLAN.md section 5 (e)'s first control of slice C1: a lookup of a present key steps to its value.
 #   The text: KItem is declared with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element{}() attribute
 #   naming elem; unit, elem, concat and lookup with hook{}("MAP.unit"), ("MAP.element"), ("MAP.concat")

@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: c820-kddefcite-t712-chrchar-surrogate's shape, with sx declared with hook{}("MINT.sext") at
 #   (N) : N, N a sort hooked INT.Int, function{}() and no total{}(), and the rewrite axiom go => c(sx(5)).
 #   The text's own declaration is no total one, where K's text declares signExtendMInt total

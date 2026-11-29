@@ -4,6 +4,8 @@
 # from this file.
 module = "C762-KDFLOAT6-T144-INFINITY-ENDS"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); lt, gt and eq
 declared with hook{}("FLOAT.lt"), ("FLOAT.gt") and ("FLOAT.eq"), functions, and isNaN with
 hook{}("FLOAT.isNaN"), function and total, at the sorts K's text declares them (domains.md:1541,

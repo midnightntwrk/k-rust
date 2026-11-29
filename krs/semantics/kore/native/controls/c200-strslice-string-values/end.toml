@@ -4,6 +4,8 @@
 # from this file.
 module = "C200-STRSLICE-STRING-VALUES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); cat
 declared with hook{}("STRING.concat") at (T, T) : T and len with hook{}("STRING.length") at (T) : N,
 both function and total; constants go and c of two arguments; the one-value axioms of go and of

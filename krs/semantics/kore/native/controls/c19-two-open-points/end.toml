@@ -4,6 +4,8 @@
 # from this file.
 module = "C19-TWO-OPEN-POINTS"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
 owise{}() and priority{}("40"); e2, f(X0) = \and(c, a = b) where X0 is a, with priority{}("50"),
 a false ensures; the rewrite axiom d => f(a). Each constant denotes one element, and no two

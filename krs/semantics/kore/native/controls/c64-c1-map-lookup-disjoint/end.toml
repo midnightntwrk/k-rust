@@ -4,6 +4,8 @@
 # this file.
 module = "C64-C1-MAP-LOOKUP-DISJOINT"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 A lookup through a concatenation of two disjoint maps, kk:t37-map-lookup-missing's own point
 (1 |-> 2) (3 |-> 4) [3] = 4.
 The text: c60-c1-map-lookup-present's, with the rewrite axiom

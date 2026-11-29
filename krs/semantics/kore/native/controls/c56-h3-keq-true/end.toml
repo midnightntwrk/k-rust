@@ -3,6 +3,8 @@
 # it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C56-H3-KEQ-TRUE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: sorts K and KItem, named SortK{} and SortKItem{}; a sort N declared with hook{}("INT.Int")
 and a sort B declared with hook{}("BOOL.Bool"); constants go and dotk, c at (B), kseq at (KItem, K) :
 K, k at (N) : KItem; a symbol eqk declared with hook{}("KEQUAL.eq") at (K, K) : B; the one-value

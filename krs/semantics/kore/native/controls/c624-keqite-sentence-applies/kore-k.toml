@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: as c620-keqite-values's, with c of one argument, ite{SortSort} declared with
 #   hook{}("KEQUAL.ite") at the library's form, the rewrite axiom go => c(ite{N}(true, 1, 2)), and one
 #   sentence more: \implies(\top, \equals(ite{N}(true, X, Y), X)), which applies ite at N. No name is

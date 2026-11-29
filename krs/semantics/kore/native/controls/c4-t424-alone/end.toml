@@ -3,6 +3,8 @@
 # it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C4-T424-ALONE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: at the one sort SortS{}, one rewrite axiom r = a => b whose attributes are owise{}() and
 priority{}("40"): owise beside priority attributes stating one number other than 200, the form of
 kk:t424-rewrite-owise-beside-another-priority's point, its readings priority-attribute (40) and

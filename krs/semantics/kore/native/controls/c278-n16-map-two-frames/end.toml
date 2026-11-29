@@ -5,6 +5,8 @@
 # Map pattern of two frame variables, at a map of two pairs.
 module = "C278-N16-MAP-TWO-FRAMES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: KItem declared with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element symbol elem
 declared at (KItem, KItem); unit, elem and concat by their MAP hooks at the library's signature, as in
 c64-c1-map-lookup-disjoint; constants a and b of one argument at M, of sort S; the one-value axioms of

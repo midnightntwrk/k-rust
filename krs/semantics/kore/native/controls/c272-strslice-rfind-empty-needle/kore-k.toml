@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: c269-strslice-rfind-neg's, with the rewrite axiom go => c(rfnd("ab", "", 1)). rfnd is
 #   STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c269.
 #   The value of rfnd("ab", "", 1). 1 is an index of "ab" (0 to its length less one). The empty string

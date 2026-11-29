@@ -4,6 +4,8 @@
 # beside it from this file. It kills t721-sign-from-first-byte-taken (MUTATIONS.toml).
 module = "C873-CASES2-T721-BYTES2INT-NONEMPTY"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
 G; constants LE, BE at E and Sg, Us at G, declared with symbol'Kywd'{}("littleEndianBytes"),
 ("bigEndianBytes"), ("signedBytes"), ("unsignedBytes"), the attributes K's text gives LE, BE, Signed

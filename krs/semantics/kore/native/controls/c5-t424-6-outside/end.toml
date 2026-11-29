@@ -4,6 +4,8 @@
 # file.
 module = "C5-T424-6-OUTSIDE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: at the one sort SortS{}, r = a => b with owise{}(), priority{}("40") and
 priority{}("60"), beside r' = a => c with priority{}("30"), the number 30
 (kk:t02-step-successors [ruling.kore] (1)). The text states that a, b and c each denote one

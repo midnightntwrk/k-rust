@@ -4,6 +4,8 @@
 # beside it from this file.
 module = "C95-ALIAS-VALIDITY-UNDECIDED"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: at the one sort SortS{}, constants a and b, the one-value axiom of each, the apart axiom
 \not(\and(a, b)), the rewrite axiom a => b, and the alias fix{}(X:SortS{}) := \mu{}(@Z:SortS{},
 X:SortS{}), which no pattern of the text applies. The start is a.

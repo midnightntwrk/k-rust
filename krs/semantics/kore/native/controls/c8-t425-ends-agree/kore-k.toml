@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
 #   owise{}() and priority{}("40"); e2, f(X0) = c where X0 is a, with priority{}("50"); the rewrite
 #   axioms d => f(a), b => e and c => e. Each constant denotes one element, and no two share one.

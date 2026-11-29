@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: c29-h0-int-add's, with the rewrite axiom go => c(plus(\dv{N}("-50"), \dv{N}("8"))).
 #   plus is INT.add at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as in
 #   c29-h0-int-add: the theory holds plus(v1, v2) = the sum, one element, at every two values v1, v2.

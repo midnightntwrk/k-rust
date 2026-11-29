@@ -4,6 +4,8 @@
 # this file.
 module = "C276-STRSLICE-CONV-VALUES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); s2i
 declared with hook{}("STRING.string2int") at (T) : N and s2b with hook{}("STRING.string2base") at
 (T, N) : N, each function{}() and no total{}(); constants go and c of five arguments at N; the

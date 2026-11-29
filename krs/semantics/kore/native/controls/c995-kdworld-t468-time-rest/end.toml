@@ -4,6 +4,8 @@
 # it from this file.
 module = "C995-KDWORLD-T468-TIME-REST"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c993-kdundesc-t468-sext-rest's shape, with tm declared with hook{}("IO.time") at () : N, N a
 sort hooked INT.Int, function{}() and no total{}(), as K's text declares #time, and the rewrite axiom
 go => c(tm()). No name is read.

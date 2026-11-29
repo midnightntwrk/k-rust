@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), T with
 #   hook{}("STRING.String"), plain sorts E and G with BE and Us declared with the symbol attributes of
 #   K's BE and Unsigned, their KORE ids the ones kompile writes for those constants (LblbigEndianBytes,

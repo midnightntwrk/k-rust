@@ -4,6 +4,8 @@
 # from this file.
 module = "C326-FLOATSLICE-HOST-VALUES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort F declared with hook{}("FLOAT.Float"), N with hook{}("INT.Int"); maxv and i2f
 declared with hook{}("FLOAT.maxValue") and ("FLOAT.int2float"), functions and not total, at the
 sorts K's text declares maxValueFloat and Int2Float (domains.md:1625, 1661); constants go and c of

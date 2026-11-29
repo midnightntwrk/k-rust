@@ -4,6 +4,8 @@
 # this file.
 module = "C301-BYTESSLICE-G10-BYTES-END"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
 with the constant LE declared with symbol'Kywd'{}("littleEndianBytes"), its KORE id
 LbllittleEndianBytes, the one kompile writes for that constant; i2b declared with

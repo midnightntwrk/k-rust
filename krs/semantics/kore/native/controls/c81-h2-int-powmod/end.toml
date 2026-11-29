@@ -4,6 +4,8 @@
 # from this file.
 module = "C81-H2-INT-POWMOD"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort N declared with hook{}("INT.Int"); a symbol pm declared with hook{}("INT.powmod")
 at (N, N, N) : N, function{}() and no total{}(); constants go and c of four arguments at N; the
 one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, .., X3))); and the

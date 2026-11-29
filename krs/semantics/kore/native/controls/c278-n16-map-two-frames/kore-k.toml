@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: KItem declared with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element symbol elem
 #   declared at (KItem, KItem); unit, elem and concat by their MAP hooks at the library's signature, as in
 #   c64-c1-map-lookup-disjoint; constants a and b of one argument at M, of sort S; the one-value axioms of
