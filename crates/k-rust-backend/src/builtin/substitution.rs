@@ -303,10 +303,7 @@ fn subst_one(
     let kvar_sorts = &facts.tokens;
     let Some(target) = read_kvar(variable, kvar_sorts) else {
         if is_no_kvar(variable, kvar_sorts) {
-            return Ok(super::rel58_pending(
-                UNCOVERED_ARGUMENT_ROW,
-                "a substitution for a KItem that is no KVar",
-            ));
+            return at_uncovered_argument(!is_no_kvar(replacement, kvar_sorts), variable);
         }
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -409,16 +406,60 @@ macro_rules! substitution_value {
 /// point. krust computes `variable-last`'s value, `B` the `KVar` and `A` its replacement.
 const MIDDLE_VARIABLE_POSITION: OpenPoint = OpenPoint::at("binder-middle-variable-position");
 
-/// kk:t476-substitution-capture-aware, point uncovered-argument, whose default is
-/// `uncovered-no-value` (KCore's rel58): `T[A / B]` where `B`, under `variable-last` the
-/// position of the `KVar`, holds a KItem that is no `KVar`. There is no variable to substitute
-/// for, and `substOne` is not total, so the application has no value. krust does not give that
-/// value yet: at a `B` that is no `KVar` in every instance ([`is_no_kvar`]) it refuses the
-/// application in every mode (`super::rel58_pending`, ticket
-/// krust-rel58-pending-substitution-uncovered-argument), which gives no value and decides
-/// nothing over it; elsewhere it leaves it unevaluated. `T[M]`'s map case is `substMany`, which
-/// krust refuses whole.
-const UNCOVERED_ARGUMENT_ROW: &str = "substitution-uncovered-argument";
+/// kk:t476-substitution-capture-aware, point uncovered-argument, decided `uncovered-no-value`
+/// (KCore's rel58): `T[A / B]` where `B`, under `variable-last` the position of the `KVar`,
+/// holds a KItem that is no `KVar`. The description substitutes for a `KVar`
+/// (substitution.md:76-78) and the operation is declared a function and not total (95-96):
+/// there is no variable to substitute for, so under `uncovered-no-value` the application has
+/// no value. krust computes that at a `B` that is no `KVar` in every instance ([`is_no_kvar`],
+/// [`at_uncovered_argument`]); at a `B` that may be a `KVar` in some instance it leaves the
+/// application unevaluated, taking no reading. The point's other case, an ill-sorted
+/// replacement, is left unevaluated too. `T[M]`'s map case is `substMany`, which krust refuses
+/// whole.
+const UNCOVERED_ARGUMENT: OpenPoint = OpenPoint::at("substitution-uncovered-argument");
+
+/// [`UNCOVERED_ARGUMENT`]'s reading `uncovered-no-value`, the one krust computes.
+const UNCOVERED_NO_VALUE: ParameterReading =
+    parameter_reading!(UNCOVERED_ARGUMENT, "uncovered-no-value");
+
+/// `substOne` at an argument `variable` (`B`) that is no `KVar` in any instance, the point of
+/// [`UNCOVERED_ARGUMENT`] under `variable-last`. Under `uncovered-no-value` that reading gives
+/// no value (`\bottom`). Where `A` may be a `KVar` (`replacement_may_be_kvar`) `variable-first`
+/// takes `A` as the `KVar` and gives the substitution of `B` for it, which may be a value, so
+/// the value rests on [`VARIABLE_POSITION`] too; where `A` is no `KVar` either, both readings of
+/// it meet an uncovered argument, and only [`UNCOVERED_ARGUMENT`] is read. A default-mode run
+/// takes the registry's choice at each, records it and, where each is the reading krust
+/// computes, gives `\bottom`; a strict run stops at [`UNCOVERED_ARGUMENT`]; work no run answers
+/// with leaves the application unevaluated (`super::at_open_points`).
+fn at_uncovered_argument(
+    replacement_may_be_kvar: bool,
+    variable: &Term,
+) -> HookResult<BuiltinResult> {
+    let mut readings = vec![(
+        UNCOVERED_ARGUMENT,
+        chosen_reading(UNCOVERED_ARGUMENT, false),
+        UNCOVERED_NO_VALUE.reading,
+    )];
+    if replacement_may_be_kvar {
+        readings.push((
+            VARIABLE_POSITION,
+            chosen_reading(VARIABLE_POSITION, false),
+            POSITION_VARIABLE_LAST.reading,
+        ));
+    }
+    let taken: Vec<_> = readings
+        .iter()
+        .map(|&(point, reading, _)| (point, reading))
+        .collect();
+    super::at_open_points(UNCOVERED_ARGUMENT, &taken, variable, || {
+        readings
+            .iter()
+            .all(|&(_, reading, computed)| reading == Some(computed))
+            .then_some(super::Stated::Answer(BuiltinResult::Bottom(
+                Undefinedness::Stated,
+            )))
+    })
+}
 
 /// [`MIDDLE_VARIABLE_POSITION`]'s reading `variable-last`, the one krust computes.
 const VARIABLE_LAST: ParameterReading =
@@ -444,7 +485,7 @@ const POSITION_VARIABLE_LAST: ParameterReading =
 /// Everywhere else they may part: where one of the two occurs free, each reading replaces
 /// another `KVar` (`x[y / x]` is `y` under `variable-last` and `x` under `variable-first`), and
 /// where `A` is no `KVar` `variable-first` puts `B` in place of a KItem that is no `KVar`, the
-/// uncovered argument of kk:t476 (7), where the default of [`UNCOVERED_ARGUMENT_ROW`] gives no
+/// uncovered argument of kk:t476 (7), where the default of [`UNCOVERED_ARGUMENT`] gives no
 /// value, not `variable-last`'s. A middle nonterminal's occurrence counts as free (kk:t796-binder-middle-nonterminals
 /// (1), (2)), and a `T` whose free `KVar`s are not known counts as one where they part, so the
 /// test may find a site where the readings agree, never miss one where they part.
@@ -2126,27 +2167,43 @@ mod tests {
     }
 
     /// `x[y / lambda y . y]`, whose `B` is no `KVar` in any instance, is the uncovered argument
-    /// of kk:t476-substitution-capture-aware (7), whose default `uncovered-no-value` (KCore's
-    /// rel58) gives no value: krust refuses it in every mode, naming ticket
-    /// krust-rel58-pending-substitution-uncovered-argument, and reads nothing. A `B` that is a
-    /// variable may be a `KVar`, and the application is left unevaluated. Moved: krust left
-    /// the first unevaluated too, an answer `uncovered-rest` admitted (cause: KCore's rel58).
+    /// of kk:t476-substitution-capture-aware (7) under `variable-last`, where
+    /// substitution-uncovered-argument's default `uncovered-no-value` (KCore's rel58) gives no
+    /// value. Under `variable-first` `y` is the `KVar`, replaced by `B`, which gives `x`, so the
+    /// value rests on substitution-variable-position too: a default-mode run takes both
+    /// defaults, records them and gives `\bottom`; a strict run stops at
+    /// substitution-uncovered-argument. Where `A` is no `KVar` either
+    /// (`x[lambda y . y / lambda y . y]`) both readings of the position meet an uncovered
+    /// argument, and only substitution-uncovered-argument is read. A `B` that is a variable may
+    /// be a `KVar`, and the application is left unevaluated, reading nothing. Moved: krust left
+    /// the first unevaluated, an answer `uncovered-rest` admitted; then, from KCore's rel58, it
+    /// refused it in every mode naming ticket krust-rel58-pending-substitution-uncovered-argument
+    /// (cause: the ticket's follow-up computes the default's value).
     #[test]
-    fn a_substitution_for_no_kvar_is_refused() {
+    fn a_substitution_for_no_kvar_has_no_value_under_the_recorded_default() {
         use crate::open_point::ReadingMode;
         let closed = Term::injection(val_sort(), exp_sort(), lambda("y", exp_var("y")));
+        let no_value = BuiltinResult::Bottom(Undefinedness::Stated);
+        assert_eq!(
+            in_mode(ReadingMode::Strict, &exp_var("x"), &kvar("y"), &closed),
+            Err(UNCOVERED_ARGUMENT)
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Default, &exp_var("x"), &kvar("y"), &closed),
+            Ok((
+                no_value.clone(),
+                vec![UNCOVERED_NO_VALUE, POSITION_VARIABLE_LAST]
+            ))
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Strict, &exp_var("x"), &closed, &closed),
+            Err(UNCOVERED_ARGUMENT)
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Default, &exp_var("x"), &closed, &closed),
+            Ok((no_value, vec![UNCOVERED_NO_VALUE]))
+        );
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let (result, readings) =
-                in_mode(mode, &exp_var("x"), &kvar("y"), &closed).expect("the refusal is no stop");
-            assert!(
-                matches!(
-                    &result,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { detail })
-                        if detail.contains(&crate::builtin::rel58_ticket(UNCOVERED_ARGUMENT_ROW))
-                ),
-                "{mode:?}: {result:?}"
-            );
-            assert!(readings.is_empty(), "{mode:?}: {readings:?}");
             assert_eq!(
                 in_mode(mode, &exp_var("x"), &kvar("y"), &variable("B", kvar_sort())),
                 Ok((BuiltinResult::NotApplicable, Vec::new())),
