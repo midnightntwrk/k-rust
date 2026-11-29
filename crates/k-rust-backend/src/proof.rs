@@ -416,9 +416,27 @@ pub fn prove_claim(
     // strict one stops at the claim's left-hand side, taking no reading of it (the
     // `open(mint-literal-out-of-range)` halt), without
     // a step (`crate::literal`).
-    if crate::literal::answer(&claim.open_literals)
+    //
+    // A claim whose `requires` reads `requires-predicate-at-bool` or
+    // `requires-of-several-values-or` (its encoding `\equals{Bool, S}(P, true)` read as "`P`
+    // holds", `ReachabilityClaim::requires_reads`) has the instances that reading selects, so
+    // the proof rests on the rows from its start: a default-mode proof takes
+    // `can-evaluate-to-true` and records it, a strict one stops at the claim's left-hand side,
+    // taking no reading (the `open(<parameter>)` halt), without a step.
+    let open_start = if crate::literal::answer(&claim.open_literals)
         .is_some_and(|answer| answer != crate::open_point::Answer::Read)
     {
+        Some(crate::literal::open_point_failure(&claim.lhs.term))
+    } else {
+        match claim.requires_reads.answer(true) {
+            None | Some((_, crate::open_point::Answer::Read)) => None,
+            Some((point, _)) => Some(crate::simplify::SimplificationError::OpenPoint {
+                point,
+                term: claim.lhs.term.clone(),
+            }),
+        }
+    };
+    if let Some(failure) = open_start {
         return Ok(ProofResult {
             status: ProofStatus::Indeterminate,
             leaves: vec![ProofLeaf {
@@ -426,7 +444,7 @@ pub fn prove_claim(
                 depth: 0,
                 trace: Vec::new(),
                 outcome: ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
-                    crate::literal::open_point_failure(&claim.lhs.term),
+                    failure,
                 )),
                 certified: false,
                 contradicted_total: None,
@@ -440,14 +458,15 @@ pub fn prove_claim(
         });
     }
     // A claim whose meaning cannot be stated is no assumption either, trusted or not; one
-    // holding an out-of-range literal is one in default reading mode only, which records the
-    // reading it rests on.
+    // holding an out-of-range literal, or whose `requires` reads a row of the condition
+    // encoding, is one in default reading mode only, which records the reading it rests on;
+    // leaving it out elsewhere assumes nothing.
     let circularities = circularities
         .iter()
         .copied()
         .filter(|circularity| {
             circularity.unstated.is_none()
-                && (circularity.open_literals.is_empty()
+                && ((circularity.open_literals.is_empty() && !circularity.requires_reads.any())
                     || crate::open_point::current()
                         == Some(crate::open_point::ReadingMode::Default))
         })
@@ -2476,6 +2495,18 @@ fn apply_claim_noting_instance(
     {
         return undecided();
     }
+    // So does one whose `requires` reads `requires-predicate-at-bool` or
+    // `requires-of-several-values-or`, under `can-evaluate-to-true`
+    // (`ReachabilityClaim::requires_reads`): the instances it covers are those that reading
+    // selects.
+    if !matches!(matched, MatchResult::Failed(_))
+        && claim
+            .requires_reads
+            .answer(true)
+            .is_some_and(|(_, answer)| answer != crate::open_point::Answer::Read)
+    {
+        return undecided();
+    }
     let matched = match matched {
         MatchResult::Success(substitution) => MatchSolution::new(substitution),
         MatchResult::Failed(_) => return Ok(ClaimApplication::NotApplicable),
@@ -3032,6 +3063,7 @@ fn freshen_claim(
         attributes: claim.attributes.clone(),
         unstated: claim.unstated.clone(),
         open_literals: claim.open_literals.clone(),
+        requires_reads: claim.requires_reads,
     }
 }
 
@@ -3758,6 +3790,7 @@ mod tests {
             },
             unstated: None,
             open_literals: Vec::new(),
+            requires_reads: crate::rule::RequiresReads::default(),
         }
     }
 
@@ -3935,6 +3968,7 @@ mod tests {
             },
             unstated: None,
             open_literals: Vec::new(),
+            requires_reads: crate::rule::RequiresReads::default(),
         }
     }
 
@@ -8120,6 +8154,7 @@ mod tests {
             },
             unstated: Some(crate::definition::UnstatedDefinedness::TermReadAsPredicate),
             open_literals: Vec::new(),
+            requires_reads: crate::rule::RequiresReads::default(),
         };
         let refused = super::prove_claim(
             &definition,
@@ -8173,6 +8208,7 @@ mod tests {
             },
             unstated: None,
             open_literals: Vec::new(),
+            requires_reads: crate::rule::RequiresReads::default(),
         };
         let prove = |cancels| {
             let token = crate::stop::CancellationToken::new();

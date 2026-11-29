@@ -4538,7 +4538,10 @@ fn encoded_condition<'p>(
 /// (`rewrite::apply::requires_reading_answer`): where `P` is refuted, neither reading holds. A
 /// term equation's `requires` is the same slot ([`equation_requires_reads`]), and an attempt of
 /// it reads them where its `requires` is decided to hold, or, for an encoding in a position that
-/// is not positive, decided either way (`simplify::requires_reading_verdict`).
+/// is not positive, decided either way (`simplify::requires_reading_verdict`). A claim's
+/// `requires`, the left-hand side's first slot ([`condition_slot_reads`]), selects the claim's
+/// instances, so a proof of it reads them at its start, and an application of it as a
+/// circularity wherever its match does not fail (`claim::ReachabilityClaim::requires_reads`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RequiresReads {
     /// An encoding of a predicate at Bool (`requires-predicate-at-bool`).
@@ -4630,8 +4633,15 @@ impl RequiresReads {
 /// [`RequiresReads`] of a rewrite rule's left-hand side `lhs`, from its condition slot
 /// ([`ConditionSlot::Last`], [`side_components`]) as the load reads it.
 fn requires_slot_reads(lhs: &kore::Pattern) -> RequiresReads {
+    condition_slot_reads(lhs, ConditionSlot::Last)
+}
+
+/// [`RequiresReads`] of a side `side` whose condition slot is `slot`, as [`internalize_side`]
+/// reads that slot with [`PredicateReading::Slot`] (a rewrite rule's left-hand side at
+/// [`ConditionSlot::Last`], a claim's at [`ConditionSlot::First`]).
+pub(crate) fn condition_slot_reads(side: &kore::Pattern, slot: ConditionSlot) -> RequiresReads {
     let mut reads = RequiresReads::default();
-    for (component, in_slot) in side_components(lhs, ConditionSlot::Last) {
+    for (component, in_slot) in side_components(side, slot) {
         if in_slot {
             visit_condition_encodings(component, true, &mut reads);
         }
