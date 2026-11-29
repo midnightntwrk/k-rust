@@ -393,10 +393,13 @@ strict = false
 # t803-json-subsort-own-sort-productions, DEFAULTS.toml), but the registry row is not yet in kcore/, so
 # the default's coverage waits on KK-DEFAULTS. inherited-constructors is the mutant
 # t803-inherited-constructors-taken, killed by c1800-kdt803-json-subsort-null (krust krun of the
-# mutant, KK-EQ-SILENT), not yet in kink.lock; rest has no mutant. Both wait on KK-CASES.
+# mutant, KK-EQ-SILENT), not yet in kink.lock, and waits on KK-CASES. rest is recorded in
+# UNMUTATED.toml (kdjsoninj, 2026-11-29): under t13's decided rest it gives the residual
+# inherited-constructors gives at every application, so t803-inherited-constructors-taken carries
+# the edit.
 "kk:t803-json-sort-subsort-only#inherited-constructors" = { status = "uncovered", waits_on = "KK-CASES" }
 "kk:t803-json-sort-subsort-only#own-sort-productions" = { status = "uncovered", waits_on = "KK-DEFAULTS" }
-"kk:t803-json-sort-subsort-only#rest" = { status = "uncovered", waits_on = "KK-CASES" }
+"kk:t803-json-sort-subsort-only#rest" = { status = "recorded-no-mutation" }
 # e5-t799 (E5REV6, 2026-11-29): unsettled, no [default] and no registry row (rel33, held for the
 # screen), no mutant. kore.k makes no choice at the point: fillList at a negative length t356 does not
 # name gives the gate's KK-WAVE0-S2-HOOK (kore.k's LIST.fill comment, "A negative N is no point t356
