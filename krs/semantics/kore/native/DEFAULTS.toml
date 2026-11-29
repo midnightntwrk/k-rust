@@ -696,10 +696,36 @@ parameter = "float-arith-mixed-formats"
 reading = "kk:t145-float-arith-two-formats#some-value"
 labels = ["KORE-NATIVE.t145-mixed-formats-some-value"]
 
-# No row for float-zero-divisor (KDFLOATM): q-floatm decides it per case (signed-limits at a nonzero
-# dividend, nan-and-negative-zero at a zero or NaN dividend), and kore.k's rule t143-zero-divisor-rest
-# still answers FLOAT5's residual, which is no pick of that policy. The rule's move to the policy,
-# with c507, c741 and c742 re-sourced, is open work (KDFLOATM's hand-back).
+# KDFOLLOWB (kore.k, FLOATSLICE, fDivZero and fArith; q-floatm's measured row, policy per-case): /Float
+# at a zero divisor is, at a nonzero dividend, the infinity of the quotient's sign, the token kore.k
+# writes (signed-limits), and at a zero dividend or a NaN dividend a NaN of the format whose datum is
+# unnamed (nan-and-negative-zero; hNaNAny, read back by the comparisons). An infinite dividend keeps
+# its ticket (the row's reason speaks of a nonzero number). Alternatives: each pick taken at the
+# other's case, t143-zero-divisor-signed-limits-taken and t143-zero-divisor-nan-and-negative-zero-taken;
+# rest, t143-zero-divisor-rest-taken (FLOAT5's residual); killed by
+# native/controls/c1767-kdfollowb-t143-zero-divisor-picks (all three) and c507 (the last two). c741
+# and c742 take their residual from rootFloat (t522) since.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-zero-divisor"
+point = "zero-divisor"
+policy = "per-case"
+picks = ["signed-limits", "nan-and-negative-zero"]
+labels = ["KORE-NATIVE.t143-zero-divisor-signed-limits", "KORE-NATIVE.t143-zero-divisor-nan-and-negative-zero", "KORE-NATIVE.t143-zero-divisor-nan-dividend"]
+[default.controls]
+signed-limits = ["c507-floatslice-t143-zero-divisor", "c1767-kdfollowb-t143-zero-divisor-picks"]
+nan-and-negative-zero = ["c1767-kdfollowb-t143-zero-divisor-picks"]
+
+# KDFOLLOWB (kore.k, FLOATSLICE, fAbs; q-hookprobe's measured row): absFloat at a NaN literal is a NaN
+# of its format whose datum is unnamed (hNaNAny), never the host's datum; the comparisons read it as a
+# NaN. Alternative: rest, t143-abs-nan-rest-taken (the unnamed application, nothing read back), killed
+# by native/controls/c1766-kdfollowb-t143-abs-nan.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-abs-nan"
+point = "abs-nan"
+reading = "kk:t143-float-special-operands/abs-nan#abs-nan"
+labels = ["KORE-NATIVE.t143-abs-nan-of-format"]
 
 # KDFLOATM (kore.k, FLOATSLICE, fArithZero and fSumZero; q-floatm's measured row, policy per-case):
 # an exact zero sum or difference is the negative zero where both addends are negative zeros

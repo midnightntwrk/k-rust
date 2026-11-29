@@ -290,6 +290,10 @@ t145-no-value-taken = ["defaults"]
 t145-rest-taken = ["defaults"]
 t143-zero-divisor-signed-limits-taken = ["defaults"]
 t143-zero-divisor-nan-and-negative-zero-taken = ["defaults"]
+# KDFOLLOWB: t143's point zero-divisor, decided per case (each pick taken at the other's case above);
+# its reading rest, the residual FLOAT5 took. t143's point abs-nan, decided abs-nan; its reading rest.
+t143-zero-divisor-rest-taken = ["defaults"]
+t143-abs-nan-rest-taken = ["defaults"]
 t143-zero-result-sign-signed-limits-taken = ["defaults"]
 t143-zero-result-sign-nan-and-negative-zero-taken = ["defaults"]
 t143-zero-result-sign-rest-taken = ["defaults"]
