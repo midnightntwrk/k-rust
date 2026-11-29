@@ -175,29 +175,14 @@ ticket = "KK-WAVE0-L2"
 reason = "the ruling refuses a start that is no valid pattern in the module's scope, naming this entry; kore.k answers its wave ticket there"
 
 # Conditioned ends (../SCHEMA.md 2.3, CONDNF), written since the binding gives the normal form
-# (KDCONDNF2: tools/expect.ts's WRITTEN_END, which replaced CONDITIONED_END_WAITS). kore.k does not
-# compute a conditioned end yet and answers an interim ticket where one is due. Each `reaches` is
-# kore.k's answer on the program's four inputs by krust krun of main's kompiled kore.k when written
-# (2026-11-28; kink's own run, the record step, confirms it). c13 and c24: the residual f(c), f(a)
-# meets d's left side, an unnamed value inspected (KK-EQ-SILENT). t423: whether the start b is
-# a's element, the apart fact the text leaves unstated (KK-WAVE0-L3-UNSTATED).
+# (KDCONDNF2: tools/expect.ts's WRITTEN_END, which replaced CONDITIONED_END_WAITS). Since KDCONDEND
+# kore.k computes the conditioned end where a ground left side meets a state whose heads differ and
+# the match rests on an inspected unnamed value or on the unstated apart fact (kore.k section 5b),
+# so the waivers of c13 and c24 (KK-EQ-SILENT) and of t423 (KK-WAVE0-L3-UNSTATED) are gone, each
+# measured by krust krun of the branch's kore.k and answer.ts --expect. The waivers below are of
+# conditions 5b does not write: a residual's definedness where a step drops it.
 # cases/c42-total-no-equation (LEGACY-FLOW.toml) is written too and has no waiver: its DEF, a kompiled text, exceeds
 # the argument limit of krust krun's -c, so kore.k's answer there was not run when written.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c13-t13-uncovered/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "under t13's decided default rest the residual f(c) stays in the state, and the end is W1's one conditioned final, f(c) cut by d's left side (end.toml's argument); kore.k answers KK-EQ-SILENT where the residual meets d's left side"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c24-self-equation/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "t13 reason (6): the self-equation f(a) = f(a) fixes no value, so under the decided default rest the residual f(a) stays, and the end is W1's one conditioned final, f(a) cut by d's left side (end.toml's argument); kore.k answers KK-EQ-SILENT where the residual meets d's left side"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
@@ -317,14 +302,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\
 cites = "kk:t13-fn-no-equation"
 ticket = "KK-EQ-SILENT"
 reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, q(a) under the definedness of the residual f(c) that MAP.choice drops (end.toml's argument, KDREVB); kore.k writes no such condition and answers KK-EQ-SILENT at choice's value"
-
-[[waiver]]
-check = "expectation"
-program = "texts/t423-unstated-fact-conditional-end/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the ruling's end is one list in every model: the start b where it is not a's element (W1), and c, a => c's result, where it is (W2); kore.k answers the ticket of the unstated apart fact of a and b"
 
 # A \dv at a sort with no hook, in a start no rule applies to (INTEG-D): the start is final as
 # written, a \dv of no domain. kore.k's gate answers the construct ticket of a \dv of a sort not
