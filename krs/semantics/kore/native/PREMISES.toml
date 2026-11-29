@@ -77,6 +77,11 @@ t14-condreq-lookup-dropped = ["silent"]
 t13-condnf-cut-carry-dropped = ["silent"]
 t13-condnf-cut-interim-taken = ["silent"]
 t13-condnf-cut-lookup-dropped = ["silent"]
+# KDCONDFOLLOW: several split verdicts in turn (t14-condnf-each) answered as the interim again, or
+# split where only some can be; and the dropped heads-differ guard restored in splitTest.
+t14-condnf-each-interim-taken = ["silent"]
+t14-condnf-each-some-split-taken = ["silent"]
+t14-condnf-heads-differ-taken = ["silent"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]
