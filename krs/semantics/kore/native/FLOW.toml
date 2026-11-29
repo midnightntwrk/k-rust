@@ -202,6 +202,20 @@ cites = "kk:t332-ovl-fun-lhs-int"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "at an even n t332's text settles done(0): the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) makes run(dblExp(inj(2))) denote run(inj(4)) (end.toml's argument); kore.k's matcher cannot invert dblInt to find V, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(4))"
 
+# The odd n of the same text (KDV2, 2026-11-30): run(inj(3)), where t332's readings part. Its default
+# end is {done(1)} under the registry's overloading-constructor-in-left-side = terms-only (rel51: under
+# constructor-terms-finite's generated every element of Exp is an injected integer, none taken by
+# dblExp to inj(3)). kore.k answers the same ticket as at c1881 (krust krun of the KDV2 branch's
+# kore.k plus answer.ts, 2026-11-30): section 3b does not read the family, so its matcher cannot decide
+# whether run(dblExp(V)) meets run(inj(3)).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1940-kdv2-t332-odd-terms-only/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "at an odd n t332's decided default terms-only gives done(1): every element of Exp is an injected integer, so none is taken by dblExp to inj(3) and the owise rule applies (end.toml's argument); kore.k does not read the overload family's restriction at the function, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(3))"
+
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
 # row (io-world-results, kreflection-world-results, timer-results, ffi-world-results,
