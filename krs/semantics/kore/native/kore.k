@@ -6927,11 +6927,11 @@ module KORE-NATIVE
   // does not carry, ticketStrUnnamed) and rest (t174-rest-taken: the point's ticket, ticketChrOrd).
   // A surrogate's number is a code point, no point of t174's: chrChar there is kk:t712-chrchar-surrogate's
   // point, parameter chrchar-surrogate-number, decided default rest. Under string-surrogate-code-points'
-  // decided scalar-values-only (t405 reason (12)) no String holds a surrogate, so no character has the
+  // decided scalar-values-only (kk:t802-string-surrogate-characters's point) no String holds a surrogate, so no character has the
   // number, and the text states neither a value nor that there is none: each interpretation gives its
   // own String or none, and the application stays a residual of unknown definedness (h2Rest, as
   // [t494-below-zero-rest]). Alternative: no-value, t712-no-value-taken. surrogate-string stands only
-  // with t405's mutant surrogates-are-characters, a String no host value holds (native/UNMUTATED.toml).
+  // with t802's surrogates-are-characters, a String no host value holds (native/UNMUTATED.toml).
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111
   rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2Rest requires V >=Int 55296 andBool V <=Int 57343
   rule chrDom(_) => h2In [owise]
@@ -7894,7 +7894,7 @@ module KORE-NATIVE
   //     kk:t543-encodebytes-surrogate's scope (decided default rest), is no String kore.k holds: a
   //     surrogate escape in a literal is no escape of KORE's and is not read (decodeLit: decBad,
   //     ticketDv), chrChar at a surrogate's number is a residual, never a String value
-  //     ([t712-chrchar-surrogate-rest]; t405 (12)'s point, which the registry row string-surrogate-code-points decides
+  //     ([t712-chrchar-surrogate-rest]; kk:t802-string-surrogate-characters's point, which the registry row string-surrogate-code-points decides
   //     scalar-values-only: no String holds a surrogate), and the host's String holds scalar values
   //     only. So t543's point has no instance here and no rule (native/UNMUTATED.toml).
   //   - decodeBytes at a listed name (decDom): .Bytes is "" (t539), the host's. A length that is no

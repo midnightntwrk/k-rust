@@ -580,7 +580,7 @@ The decoder uses `from_utf8(...).ok()`, `String::from_utf16(&units).ok()` or `ch
 
 ### t543 · encodeBytes on a String holding a surrogate
 
-The entry applies only if the argument String actually contains a surrogate. Cases 58–63 observe the argument before encoding. Both reference runners reject the literal escapes for D800 and DC00 in `kore-expand-macros`. krust rejects both as `invalid String token: invalid Unicode scalar`. [Entry][p10-t543] · [t405 (12)][p10-t405] · [KOREScanner.l 147–150][p10-scanner] · [krust literal reader][p10-rlit]
+The entry applies only if the argument String actually contains a surrogate. Cases 58–63 observe the argument before encoding. Both reference runners reject the literal escapes for D800 and DC00 in `kore-expand-macros`. krust rejects both as `invalid String token: invalid Unicode scalar`. [Entry][p10-t543] · [t802][p10-t802] · [KOREScanner.l 147–150][p10-scanner] · [krust literal reader][p10-rlit]
 
 | Encoding | LLVM | Haskell bytes from `chrChar(55296)` (observed U+FFFD) | krust from `chrChar(55296)` | Haskell and krust encoding of `"A"` |
 |---|---|---|---|---|
@@ -635,7 +635,7 @@ guarded "$krust" kcompile "$fixture.$part.k" "${modules[@]}" -o "$part-krust" &&
 [p10-t541]: ../../../../../../krs/semantics/kore/texts/t541-decodebytes-ill-formed/entry.toml
 [p10-t542]: ../../../../../../krs/semantics/kore/texts/t542-decodebytes-partial-code-unit/entry.toml
 [p10-t543]: ../../../../../../krs/semantics/kore/texts/t543-encodebytes-surrogate/entry.toml
-[p10-t405]: ../../../../../../krs/semantics/kore/texts/t405-hook-attribute/entry.toml
+[p10-t802]: ../../../../../../krs/semantics/kore/texts/t802-string-surrogate-characters/entry.toml
 [p10-mdecl]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L2101-L2186
 [p10-codecs]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L2007-L2017
 [p10-excl]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/llvm-backend/src/main/java/org/kframework/backend/llvm/LLVMBackend.java#L259-L262
