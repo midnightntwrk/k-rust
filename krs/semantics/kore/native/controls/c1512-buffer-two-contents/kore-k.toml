@@ -9,9 +9,14 @@
 #   (domains.md:1972); empty and concat hooked BUFFER.empty and BUFFER.concat, function and total, with
 #   their functional axioms (1973-1974); the constructors yes and chk(SB, SB) with the axioms kompile
 #   writes for them; and one rewrite axiom chk(X, X) => yes, X met twice (kk:t17-nonlinear).
-#   The start chk(concat(empty(), "ab"), concat(empty(), "ba")): buffers of contents "ab" and "ba" (t474
-#   (2)). They are two elements: StringBuffer2String, a function (total, t474 (4)), gives them the two
-#   different strings "ab" and "ba", and a function gives one element one value. So no valuation makes X
+#   The start chk(concat(empty(), "ab"), concat(empty(), "ba")): each argument is one element (each
+#   production function and total, t474 (4)), the buffers of contents "ab" and "ba", "ab" and "ba"
+#   appended to the empty buffer (t474 (2)). They are two elements. This text declares no toString, so
+#   the parting rests on no sentence of it but on what t474 states of the sort hooked
+#   BUFFER.StringBuffer, whose domain the sort hook gives (kk:t405-hook-attribute (D)): the paragraph
+#   describes each buffer by its current content (t474 (2)), and the axioms make a buffer the String
+#   that is its content (t474 (3)), so a buffer has one content and buffers of the different strings "ab"
+#   and "ba" (different literals of String, t405 (D)) are different elements. So no valuation makes X
 #   both, chk(X, X) holds no element of the start (chk is a constructor, one way in each argument by its
 #   injectivity axiom), no rule applies, and the start is final (kk:t06-final-configuration).
 #   The end writes each buffer as the text's own term, the application itself with its arguments' values
