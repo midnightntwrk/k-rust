@@ -559,7 +559,7 @@ the heavy tier holds the whole-fixture sweeps and the full option matrices, each
 A test that needs an outside checkout is `#[ignore = "external: ..."]` inside an `external` module, belongs to no tier,
 and only records a skip without `KINK_WORKSPACE`.
 
-A k-rust drift pin of a passage (kink-patch `trusted_claims_are_pinned`, kink-native `the_premise_k_rust_documents_is_pinned`, `the_passages_a1_rests_on_are_pinned` and `the_console_passage_the_run_list_rests_on_is_pinned`) locates the passage by an anchor and its opening text, not by line numbers (`testdata/k/passage.rs`): in a Markdown file the anchor is the heading of the section that holds it, in a source file the declaration of the item whose documentation or body holds it.
+A k-rust drift pin of a passage (kink-patch `trusted_claims_are_pinned`, kink-native `the_premise_k_rust_documents_is_pinned` and `the_passages_a1_rests_on_are_pinned`) locates the passage by an anchor and its opening text, not by line numbers (`testdata/k/passage.rs`): in a Markdown file the anchor is the heading of the section that holds it, in a source file the declaration of the item whose documentation or body holds it.
 The pin is the SHA-256 of the passage's lines, so an edit elsewhere in the file moves no pin, while an edit of the passage, or a move out of its section, fails the test with a message naming what moved, until the passage is read again and re-pinned.
 A missing or ambiguous anchor or opening is refused, never resolved by the first match.
 

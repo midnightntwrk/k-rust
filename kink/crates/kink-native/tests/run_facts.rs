@@ -1220,7 +1220,10 @@ mod kink_tier {
     /// Fix round 1 (review should-fix 3 and 4), the positive controls of that check: a state
     /// applying `#read` (a census hook, which without a console takes no value and notes no mark;
     /// its count is no class since GAP A1) or `Float2String` (a run-list hook) is flagged, and the run from `done(#read(0, 3))`
-    /// lists `IO.read` on `unsupportedHooks` and no class value.
+    /// lists `IO.read` on `unsupportedHooks` and no class value. Since k-rust's Float conversions
+    /// `Float2String` with no format is k-rust's class `float-spelling`, which the state's
+    /// normalization marks, so a state written with it is no longer flagged (as `Base2String`'s);
+    /// the run-list control is `Float2String` with a format (`STRING.floatFormat`, no evaluator).
     /// GAP K1: `nan`, `mz` and `mx` reach their zero as `1.0 -Float 1.0` from N = 1 (+0.0 by
     /// `fp.sub`; their controls are N = 2), where they converted `Int2Float(0, 53, 11)`, whose sign
     /// no text fixes, so k-rust marked that conversion too (`float-rounding`) and each probe listed
@@ -1481,8 +1484,9 @@ mod kink_tier {
                     exclusions.run_exclusion(&execution)
                 ));
             }
-            // A state written with `Base2String` itself is no initial-state exclusion; one written
-            // with `#read` or `Float2String` is (the check's positive controls).
+            // A state written with `Base2String` or `Float2String` (k-rust's classes, which the
+            // state's normalization marks) is no initial-state exclusion; one written with `#read`
+            // or `Float2String` with a format is (the check's positive controls).
             let written = |name: &str, arguments: &str| {
                 k_rust::kore::parser::parse_pattern(&format!(
                     r#"Lbldone{{}}(inj{{{SORT}, SortKItem{{}}}}({name}{{}}({arguments})))"#,
@@ -1530,6 +1534,14 @@ mod kink_tier {
                         (
                             "Float2String(Int2Float(1, 53, 11))",
                             written(&symbol_of("STRING.float2string"), &float),
+                            false,
+                        ),
+                        (
+                            r#"Float2String(Int2Float(1, 53, 11), "%g")"#,
+                            written(
+                                &symbol_of("STRING.floatFormat"),
+                                &format!(r#"{float}, \dv{{SortString{{}}}}("%g")"#),
+                            ),
                             true,
                         ),
                     ]
