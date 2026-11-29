@@ -123,6 +123,7 @@ module KORE-NATIVE
                   | undeclaredUse()        [function, total, symbol(undeclaredUse)]
                   | illSorted()            [function, total, symbol(illSorted)]
                   | aliasSentence()        [function, total, symbol(aliasSentence)]
+                  | assocChain()           [function, total, symbol(assocChain)]
   rule duplicateDeclaration() => "kk:t414-duplicate-declaration"
   rule variableBinding()      => "kk:t418-variable-binding"
   rule importOrder()          => "kk:t415-import-order"
@@ -130,6 +131,7 @@ module KORE-NATIVE
   rule undeclaredUse()        => "kk:t417-undeclared-use"
   rule illSorted()            => "kk:t412-ill-sorted-application"
   rule aliasSentence()        => "kk:t419-alias-sentence"
+  rule assocChain()           => "kk:t691-assoc-chain"
   // The entries whose rulings refuse a request of a valid text (k-rust-a8's ruling (a), MAINMOD).
   syntax String ::= requestedModuleAbsent() [function, total, symbol(requestedModuleAbsent)]
   rule requestedModuleAbsent() => "kk:t462-requested-module-absent"
@@ -148,6 +150,9 @@ module KORE-NATIVE
   //      two modules of one name (5);
   //   2. kk:t418-variable-binding: a sort variable used in a sentence and not in its list (1a), a
   //      binder's variable at another sort than one of its free occurrences (pattern condition 5);
+  //   2b. kk:t691-assoc-chain: a \left-assoc or \right-assoc whose application has no argument in a
+  //      pattern of an axiom, a claim or an alias's right side (t691 (1)(f): a fold of no operand
+  //      is no valid pattern);
   //   3. kk:t415-import-order: an import of a module that does not appear earlier in the text
   //      (none, a later one, the module itself), or an import after another sentence (6a, 6b);
   //   4. kk:t416-undeclared-in-scope: a symbol or alias sentence whose argument or result sort has
@@ -162,7 +167,10 @@ module KORE-NATIVE
   // Each condition is decided only on a text that meets those it presupposes. Every later one
   // reads a name's declaration or a variable's binding, each of which is one only when names are
   // unique (1). Neither 1 nor 2 reads a declaration or a scope; 2 is a property of one sentence and
-  // comes after the definition-wide 1. A module's scope is computed through its imports, and it is
+  // comes after the definition-wide 1. 2b reads neither either: it is a property of one pattern's
+  // form alone, so it presupposes no other condition and could stand anywhere before 5, which reads
+  // the applications whose declarations 2b does not need; it stands beside 2, the other condition
+  // decided of a sentence's patterns without a scope (k-rust-a8 has not ruled this position). A module's scope is computed through its imports, and it is
   // determined only when each import names an earlier module of the text (3). 4 and 5 read the
   // declarations in scope; 5 reads the declarations of the symbols a pattern applies, whose sorts
   // 4 checks. A pattern's conditions 1, 2 and 4 read "its declaration" (6 needs 5). An alias's
@@ -174,6 +182,7 @@ module KORE-NATIVE
 
   syntax KItem ::= namesChecked(Bool, KoreModules, KoreId)    [symbol(namesChecked)]
                  | bindingsChecked(Bool, KoreModules, KoreId) [symbol(bindingsChecked)]
+                 | assocChecked(Bool, KoreModules, KoreId)    [symbol(assocChecked)]
                  | importsChecked(Bool, KoreModules, KoreId)  [symbol(importsChecked)]
                  | modulesChecked(ModCheck, KoreModules, KoreId) [symbol(modulesChecked)]
 
@@ -189,6 +198,11 @@ module KORE-NATIVE
   rule <k> bindingsChecked(true, _, _) => .K </k>
        <answer> _ => refused(variableBinding()) </answer>
   rule <k> bindingsChecked(false, Ms:KoreModules, M:KoreId)
+        => assocChecked(assocNoOperandIn(Ms), Ms, M) </k>
+
+  rule <k> assocChecked(true, _, _) => .K </k>
+       <answer> _ => refused(assocChain()) </answer>
+  rule <k> assocChecked(false, Ms:KoreModules, M:KoreId)
         => importsChecked(importsMisordered(Ms, .Set), Ms, M) </k>
 
   rule <k> importsChecked(true, _, _) => .K </k>
@@ -456,6 +470,39 @@ module KORE-NATIVE
   rule bindersAgreeAt(_, P:KorePattern) => allBindersAgree(subPatterns(P)) [owise]
   rule allBindersAgree(.List) => true
   rule allBindersAgree(ListItem(P:KorePattern) L) => bindersAgree(P) andBool allBindersAgree(L)
+
+  // ---------------------------------------------------------------- 2b. a chain of no operand (kk:t691)
+  //
+  // \left-assoc{}(foo()) and \right-assoc{}(foo()) fold foo over no operand. The syntax gives the
+  // construct no unit, and with no operand there is no sort for the pattern to take, so it is no
+  // valid pattern and a text holding one is no valid KORE text (kk:t691-assoc-chain (1)(f)). The
+  // grammar admits the form (<patterns> may be empty), so kore-syntax.k reads it. Every pattern of
+  // an axiom, a claim and an alias's right side is searched, at any depth; attributes are not
+  // patterns of the theory. The start is not searched here: a start holding one is not a valid
+  // pattern of the theory (KK-WAVE0-L2, not read yet), and sortOf answers the construct's ticket
+  // there.
+  syntax Bool ::= assocNoOperandIn(KoreModules)        [function, total, symbol(assocNoOperandIn)]
+                | sentencesNoOperand(KoreSentences)    [function, total, symbol(sentencesNoOperand)]
+                | sentenceNoOperand(KoreSentence)      [function, total, symbol(sentenceNoOperand)]
+                | patNoOperand(KorePattern)            [function, total, symbol(patNoOperand)]
+                | patsNoOperand(List)                  [function, total, symbol(patsNoOperand)]
+                | chainOfNone(KorePattern)             [function, total, symbol(chainOfNone)]
+  rule assocNoOperandIn(.KoreModules) => false
+  rule assocNoOperandIn(`kore'Module`(_:KoreId, Ss:KoreSentences, _:KoreAttrs) Ms:KoreModules)
+    => sentencesNoOperand(Ss) orBool assocNoOperandIn(Ms)
+  rule sentencesNoOperand(.KoreSentences) => false
+  rule sentencesNoOperand(S:KoreSentence Ss:KoreSentences) => sentenceNoOperand(S) orBool sentencesNoOperand(Ss)
+  rule sentenceNoOperand(alias `kore'Head`(_:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort where _:KoreApp := P:KorePattern _:KoreAttrs)
+    => patNoOperand(P)
+  rule sentenceNoOperand(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs) => patNoOperand(P)
+  rule sentenceNoOperand(`kore'Claim`(_:KoreSortVars, P:KorePattern, _:KoreAttrs)) => patNoOperand(P)
+  rule sentenceNoOperand(_:KoreSentence) => false [owise]
+  rule [t691-no-operand-invalid]: patNoOperand(P:KorePattern) => chainOfNone(P) orBool patsNoOperand(subPatterns(P))
+  rule patsNoOperand(.List) => false
+  rule patsNoOperand(ListItem(P:KorePattern) L) => patNoOperand(P) orBool patsNoOperand(L)
+  rule chainOfNone(\left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) )) => true
+  rule chainOfNone(\right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) )) => true
+  rule chainOfNone(_:KorePattern) => false [owise]
 
   // ---------------------------------------------------------------- 3. imports (kk:t415)
   //
