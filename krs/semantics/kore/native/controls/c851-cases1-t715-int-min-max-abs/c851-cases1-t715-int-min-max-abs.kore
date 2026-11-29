@@ -3,18 +3,24 @@ module C851-CASES1-T715-INT-MIN-MAX-ABS
   sort SortS{} []
   // N is Int's domain by its sort hook; its name says nothing
   hooked-sort SortN{} [hook{}("INT.Int")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // lo, hi and mag are INT.min, INT.max and INT.abs by their hooks
-  hooked-symbol Lbllo{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.min")]
-  hooked-symbol Lblhi{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.max")]
-  hooked-symbol Lblmag{}(SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.abs")]
+  hooked-symbol Lbllo{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.min"), functional{}()]
+  hooked-symbol Lblhi{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.max"), functional{}()]
+  hooked-symbol Lblmag{}(SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.abs"), functional{}()]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortN{}, K6:SortN{}, K7:SortN{}, K8:SortN{}, K9:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortN{}, K6:SortN{}, K7:SortN{}, K8:SortN{}, K9:SortN{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}, X6:SortN{}, X7:SortN{}, X8:SortN{}, X9:SortN{}))) []
   // go steps to c of the ten points of kk:t715-int-min-max-abs: lo(3, -7), hi(3, -7), lo(5, 5),
   // hi(5, 5), mag(-5), mag(0), mag(5), mag(-2^63), lo(-2^63 - 1, 0), hi(2^64, 0)
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllo{}(\dv{SortN{}}("3"), \dv{SortN{}}("-7")), Lblhi{}(\dv{SortN{}}("3"), \dv{SortN{}}("-7")), Lbllo{}(\dv{SortN{}}("5"), \dv{SortN{}}("5")), Lblhi{}(\dv{SortN{}}("5"), \dv{SortN{}}("5")), Lblmag{}(\dv{SortN{}}("-5")), Lblmag{}(\dv{SortN{}}("0")), Lblmag{}(\dv{SortN{}}("5")), Lblmag{}(\dv{SortN{}}("-9223372036854775808")), Lbllo{}(\dv{SortN{}}("-9223372036854775809"), \dv{SortN{}}("0")), Lblhi{}(\dv{SortN{}}("18446744073709551616"), \dv{SortN{}}("0")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortN{}, Y5:SortN{}, Y6:SortN{}, Y7:SortN{}, Y8:SortN{}, Y9:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}, X6:SortN{}, X7:SortN{}, X8:SortN{}, X9:SortN{}), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortN{}, Y5:SortN{}, Y6:SortN{}, Y7:SortN{}, Y8:SortN{}, Y9:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}), \and{SortN{}}(X2:SortN{}, Y2:SortN{}), \and{SortN{}}(X3:SortN{}, Y3:SortN{}), \and{SortN{}}(X4:SortN{}, Y4:SortN{}), \and{SortN{}}(X5:SortN{}, Y5:SortN{}), \and{SortN{}}(X6:SortN{}, Y6:SortN{}), \and{SortN{}}(X7:SortN{}, Y7:SortN{}), \and{SortN{}}(X8:SortN{}, Y8:SortN{}), \and{SortN{}}(X9:SortN{}, Y9:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lbllo{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblhi{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblmag{}(K0:SortN{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, \exists{SortS{}}(X1:SortN{}, \exists{SortS{}}(X2:SortN{}, \exists{SortS{}}(X3:SortN{}, \exists{SortS{}}(X4:SortN{}, \exists{SortS{}}(X5:SortN{}, \exists{SortS{}}(X6:SortN{}, \exists{SortS{}}(X7:SortN{}, \exists{SortS{}}(X8:SortN{}, \exists{SortS{}}(X9:SortN{}, Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}, X6:SortN{}, X7:SortN{}, X8:SortN{}, X9:SortN{}))))))))))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

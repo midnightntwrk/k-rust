@@ -4,6 +4,8 @@
 # this file.
 module = "C305-BYTESSLICE-T447-REPLACEAT-NEGATIVE-START"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
 with BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile
 writes for that constant; i2b, len and rat declared with the hooks

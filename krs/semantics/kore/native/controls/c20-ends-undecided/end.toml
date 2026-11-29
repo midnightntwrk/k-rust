@@ -4,6 +4,8 @@
 # file.
 module = "C20-ENDS-UNDECIDED"
 argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the added no-confusion axiom
+states b and c apart, the fact c20's end rests on missing.
 The text: kk:t425-eq-owise-beside-another-priority's text, with the axioms stating that a is
 apart from the others and that b and c are apart left out: d is apart from b and from c, and no
 sentence states whether b and c share an element.

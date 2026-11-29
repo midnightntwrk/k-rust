@@ -4,6 +4,11 @@
 # from this file.
 module = "C506-FLOATSLICE-T145-TWO-FORMATS"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone; add is neither a constructor nor total, so no added fact names the result's format
+or says it has none.
 The text: a sort F declared with hook{}("FLOAT.Float"); add declared with hook{}("FLOAT.add"), a
 function and not total, at the sorts K's text declares +Float (domains.md:1569); constants go and c
 of one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one

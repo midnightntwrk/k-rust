@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1279-kdmutwad-t781-timerstart-dropped.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1278-kdmutwad-t781-timerstart-rest's, ts declared with hook{}("TIMER.timerStart") at () : K,
+#   function{}() and no total{}(), with a constant d, its one-value axiom and its apart axioms, and the
+#   rewrite axioms go => c(ts()) and c(X) => d, as at c741-resid-dropped-by-step. No name is read.
+#   The value of ts(), as at c1278: whether it has a value is kk:t468-rand-uuid-results's point, which
+#   kk:t781-timer-world (5) takes at TIMER's hooks with t468's readings, under the registry row
+#   random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation gives ts() its own
+#   element of K or none (kore.k section 11, KKWORLD, [t468-world-rest]).
+#   The end, per interpretation. Where ts() is one element v, go steps to c(v), c(v) to d (c(X) binds X to
+#   v), and d is final, apart from go and every c-term: {d}. Where ts() is none, go's right side denotes
+#   nothing (kk:t10-fn-innermost (2)), and under kk:t03-applied-rule-blocks's decided default
+#   applied-blocks go's rule applies and gives no successor, and go is no final configuration
+#   (kk:t06-final-configuration): {}. So the end is conditioned on ts()'s definedness, {d} where defined
+#   and {} where not. kore.k writes no conditioned end, so the answer is KK-EQ-SILENT (../SCHEMA.md 2.3,
+#   "A value the text names none of"), at the step from the c-term, whose successor d does not hold the
+#   residual the match bound to X (residsKeptWhy), as at c741.
+#   What this control tells. t781-any-member-taken (ts() one element the text does not name, at every
+#   interpretation) gives {d}; t781-closure-none-taken gives go no successor, {}.
+
+[inputs]
+DEF = { "$file" = "c1279-kdmutwad-t781-timerstart-dropped.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1279-KDMUTWAD-T781-TIMERSTART-DROPPED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]

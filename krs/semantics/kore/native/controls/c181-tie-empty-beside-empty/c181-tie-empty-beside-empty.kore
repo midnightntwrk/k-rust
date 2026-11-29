@@ -1,22 +1,23 @@
 []
 module C181-TIE-EMPTY-BESIDE-EMPTY
   sort SortS{} []
-  symbol Lbla{}() : SortS{} []
-  symbol Lblb{}() : SortS{} []
-  symbol Lbld{}() : SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblf{}(SortS{}) : SortS{} [function{}()]
   // each constant denotes exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
   // no two constants denote one element
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) []
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lbld{}())) [constructor{}()]
   // e1: f(a) = \bottom, with no priority mark (50)
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (\bottom{SortS{}} (), \top{SortS{}} ()))) []
   // e2: f(a) = b ensures a = b, a false ensures, with no priority mark (50): a tie with e1 at a
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \equals{SortS{}, SortS{}} (Lbla{}(), Lblb{}())))) []
   // d steps to f(a)
   axiom{} \rewrites{SortS{}} (Lbld{}(), Lblf{}(Lbla{}())) []
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

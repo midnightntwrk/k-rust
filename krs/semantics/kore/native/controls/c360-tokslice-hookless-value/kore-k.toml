@@ -3,6 +3,10 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   The added sentences are of SortS only (marks, c's injectivity, the no-junk axiom of S) and state
+#   nothing of a \dv of K, so t440's readings part the end as below (KSHAPE2).
 #   The text: a sort K declared with hasDomainValues{}() and no hook{}(), the written form of a token
 #   sort with no hook (kk:t440-hookless-token-dv [ruling.kore] (3)); constants go and c of two arguments
 #   at K, the one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0, X1))), and

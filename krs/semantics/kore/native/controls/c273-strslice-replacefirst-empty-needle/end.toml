@@ -4,6 +4,8 @@
 # it from this file.
 module = "C273-STRSLICE-REPLACEFIRST-EMPTY-NEEDLE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c264-strslice-t176-replaceall-empty's, with rpf declared with hook{}("STRING.replaceFirst")
 at (T, T, T) : T, function{}() and total{}(), in rpa's place, and the rewrite axiom
 go => c(rpf("ab", "", "x")). rpf passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the sorts

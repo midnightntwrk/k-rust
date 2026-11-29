@@ -4,6 +4,10 @@
 # beside it from this file.
 module = "C110-GUARD-SET-CONCAT-OVERLAP"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+The added sentences give sconcat no value and no idempotency law (it carries neither total{}() nor
+idem{}()), so the overlap's missing value stands as below (KSHAPE2).
 KK-GUARDED-FACT's overlap control: a concatenation whose operands share an item gets no value, and
 so not the guarded one, even where its inner concatenation is disjoint.
 The text: KItem declared with hook{}("INT.Int"); T with hook{}("SET.Set"), its element{}() attribute

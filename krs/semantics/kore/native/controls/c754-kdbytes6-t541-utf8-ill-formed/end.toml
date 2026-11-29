@@ -4,6 +4,8 @@
 # this file.
 module = "C754-KDBYTES6-T541-UTF8-ILL-FORMED"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
 go => c(slen(dec("UTF-8", i2b(3, 12730690, BE)))). The run starts at go.
 The values. i2b(3, 12730690, BE) is the bytes C2 41 42 (kk:t180-int2bytes-length (2)). "UTF-8" is a

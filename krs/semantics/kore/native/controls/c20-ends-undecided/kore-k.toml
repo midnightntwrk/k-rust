@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the added no-confusion axiom
+#   states b and c apart, the fact c20's end rests on missing.
 #   The text: kk:t425-eq-owise-beside-another-priority's text, with the axioms stating that a is
 #   apart from the others and that b and c are apart left out: d is apart from b and from c, and no
 #   sentence states whether b and c share an element.

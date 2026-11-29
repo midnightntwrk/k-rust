@@ -3,6 +3,10 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and ite's one
+#   value, which the conditional has; the argument states no absence and none names another value.
 #   The text: a sort N declared with hook{}("INT.Int") and a sort B declared with hook{}("BOOL.Bool");
 #   constants go and c of two arguments at N; a symbol ite{SortSort} declared with hook{}("KEQUAL.ite")
 #   at (B, SortSort, SortSort) : SortSort, the library's form (domains.md:2330); the one-value axioms of

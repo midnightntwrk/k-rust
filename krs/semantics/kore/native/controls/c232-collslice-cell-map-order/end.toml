@@ -16,7 +16,11 @@ The signatures. XM fails kk:t405-hook-attribute [ruling.kore] (2)'s test, its el
 declared at (I, XCell), not (SortKItem{}, SortKItem{}). It passes (5)'s reader's test, its one
 statement: (a) XM is the argument sort of xs, declared with cell{}(); (b) xbind is declared at
 (K, C) = (I, XCell), XCell the result sort of x, declared with cell{}(), and I x's first argument
-sort. So XM is a cell collection's sort, and xunit, xbind and xconcat are its unit, element and
+sort. The cell{}() attribute states no sentence of its own: it is the mark by which the written text
+carries the cell-collection convention, and XM passes the test only through symbols declared with
+it, xs at (a) and x at (b); with the mark removed from xs and x, XM would fail the test and the
+convention would not apply (kk:t759-cell-attribute, as at c230).
+So XM is a cell collection's sort, and xunit, xbind and xconcat are its unit, element and
 concatenation ((5), "The convention at a sort S that passes"): the values of XM are the finite maps
 from keys of I to instances of XCell (kk:t34-collection-values at XM).
 The keys and values. \dv{I}("2") and \dv{I}("1") are literals of two integers, apart

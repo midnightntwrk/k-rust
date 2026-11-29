@@ -20,7 +20,8 @@
 //! `mid(I)` steps to `lengthBytes(replaceAtBytes(b"abc", I -Int 7, b"xy"))`, at `I = 5` (and 6) a
 //! nonempty replacement at the negative index -2 (-1) whose end, 0 (1), is below the length 3:
 //! under `no-value` the application has no value, so `mid`'s step has no successor and `mid(5)`
-//! is a `Trivial` end recording the reading. An undefined step a lower rule may take reads
+//! is a `Trivial` end recording the reading, and `applied-blocks` of
+//! `rule-blocks-with-undefined-result` since k-rust's t03 (`APPLIED_BLOCKS`). An undefined step a lower rule may take reads
 //! `rule-blocks-with-undefined-result` at its decided default `applied-blocks` (a strict run
 //! stopped there, v10)
 //! (`an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks`). (Before KDEFRUN
@@ -309,6 +310,13 @@ fn cause(row: &Value) -> &str {
 /// `bytes-negative-start`'s decided reading, as a leaf records it.
 const NO_VALUE: &str = "kk:t447-replaceat-memset-negative-start#no-value";
 
+/// `rule-blocks-with-undefined-result`'s decided reading, as a leaf records it. Since k-rust's t03
+/// (`6a9299ab82`) every step whose rule applies with a right-hand side of no value records it,
+/// whether or not a rule of a larger priority number may apply: under `applied-blocks` the state
+/// has no successor and is not final, under `undefined-rhs-does-not-block` it is final where no
+/// other rule applies (`kk:t06-final-configuration`), so the leaf rests on the reading.
+const APPLIED_BLOCKS: &str = "kk:t03-applied-rule-blocks#applied-blocks";
+
 /// The reading every leaf of a run from the admitted start lists (kink-native
 /// `execution::admitted_start`): the start writes `<generatedCounter>`'s content, which takes
 /// kk:t439-kompiled-start's `initializer-value`. Each leaf lists it after its own readings, in the
@@ -370,7 +378,14 @@ fn a_mutant_ending_under_the_decided_no_value_is_killed_and_its_end_records_the_
     let fixture = || ends(&[("to-open", "mid(I)")], Function::None);
     assert_eq!(
         leaf_readings("open-leaves", fixture(), "to-open"),
-        [(Trivial, vec![NO_VALUE.to_owned(), START.to_owned()])]
+        [(
+            Trivial,
+            vec![
+                NO_VALUE.to_owned(),
+                APPLIED_BLOCKS.to_owned(),
+                START.to_owned()
+            ]
+        )]
     );
     let rows = rows("open", fixture());
     let open = row(&rows, "to-open");
@@ -407,7 +422,14 @@ fn a_settled_end_beside_ends_under_the_decided_no_value_kills_cold_warm_and_veri
     assert_eq!(
         leaf_readings("fork-leaves", fixture(), "to-fork"),
         [
-            (Trivial, vec![NO_VALUE.to_owned(), START.to_owned()]),
+            (
+                Trivial,
+                vec![
+                    NO_VALUE.to_owned(),
+                    APPLIED_BLOCKS.to_owned(),
+                    START.to_owned()
+                ]
+            ),
             (Stuck, vec![START.to_owned()])
         ]
     );
@@ -493,7 +515,16 @@ fn an_owise_equation_beside_a_guard_with_no_value_under_the_decided_reading_appl
 fn a_right_hand_side_with_no_value_under_the_decided_reading_ends_its_step() {
     use kink_native::execution::HaltClass::Trivial;
     let fixture = || ends(&[("to-lit", "lit(I)")], Function::None);
-    let no_value = || (Trivial, vec![NO_VALUE.to_owned(), START.to_owned()]);
+    let no_value = || {
+        (
+            Trivial,
+            vec![
+                NO_VALUE.to_owned(),
+                APPLIED_BLOCKS.to_owned(),
+                START.to_owned(),
+            ],
+        )
+    };
     assert_eq!(
         leaf_readings("lit-leaves", fixture(), "to-lit"),
         [no_value(), no_value()]
@@ -503,9 +534,10 @@ fn a_right_hand_side_with_no_value_under_the_decided_reading_ends_its_step() {
 }
 
 /// `zap(5)`'s one rule has an undefined result and no rule of a larger priority number stands
-/// beside it, so the step has no successor under either reading of
-/// `rule-blocks-with-undefined-result` and its `Trivial` leaf records none; `mid(5)`'s records
-/// `no-value`. The mutant ends in `mid(5)`, 9 and `zap(5)`, and the 9 kills. Before DECIDE4
+/// beside it. Under `applied-blocks` the step has no successor and `zap(5)` is not final; under
+/// `undefined-rhs-does-not-block` no rule applies and it is final. So its `Trivial` leaf records
+/// `applied-blocks` ([`APPLIED_BLOCKS`]; until k-rust `6a9299ab82` the readings were taken to agree
+/// there and it recorded none), and `mid(5)`'s records `no-value` and `applied-blocks`. The mutant ends in `mid(5)`, 9 and `zap(5)`, and the 9 kills. Before DECIDE4
 /// `mid(5)` stopped at the point and the kill was one-sided beside it; that a `Trivial` leaf
 /// beside an open point is settled is pinned at kink-native
 /// `bridge::tests::work_bound_stuck_terminals_are_the_clean_ground_stuck_leaves_of_a_work_bound_run`
@@ -517,9 +549,16 @@ fn a_settled_end_beside_undefined_steps_kills() {
     assert_eq!(
         leaf_readings("undef-leaves", fixture(), "to-undef"),
         [
-            (Trivial, vec![NO_VALUE.to_owned(), START.to_owned()]),
+            (
+                Trivial,
+                vec![
+                    NO_VALUE.to_owned(),
+                    APPLIED_BLOCKS.to_owned(),
+                    START.to_owned()
+                ]
+            ),
             (Stuck, vec![START.to_owned()]),
-            (Trivial, vec![START.to_owned()])
+            (Trivial, vec![APPLIED_BLOCKS.to_owned(), START.to_owned()])
         ]
     );
     let rows = rows("undef", fixture());
@@ -604,7 +643,14 @@ fn a_difference_settled_on_a_channel_before_the_mutants_end_kills() {
     use kink_native::execution::HaltClass::Trivial;
     assert_eq!(
         leaf_readings("channel-leaves", channel(), "say-louder"),
-        [(Trivial, vec![NO_VALUE.to_owned(), START.to_owned()])]
+        [(
+            Trivial,
+            vec![
+                NO_VALUE.to_owned(),
+                APPLIED_BLOCKS.to_owned(),
+                START.to_owned()
+            ]
+        )]
     );
     let rows = rows("channel", channel());
     let louder = row(&rows, "say-louder");
