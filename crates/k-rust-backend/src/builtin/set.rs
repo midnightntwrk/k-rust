@@ -87,10 +87,10 @@ pub(super) fn evaluate(
         "SET.difference" => difference(arguments, result),
         "SET.set2list" => to_list(arguments, result),
         "SET.size" => size(arguments),
-        "SET.intersection" => intersection(arguments, result),
+        "SET.intersection" => intersection(arguments, sorts, result),
         "SET.union" => union(arguments, result),
         "SET.list2set" => list_to_set(arguments, result),
-        "SET.inclusion" => inclusion(arguments),
+        "SET.inclusion" => inclusion(arguments, sorts),
         "SET.choice" => return choice(arguments),
         _ => {
             return Ok(BuiltinResult::Unsupported(
@@ -517,7 +517,11 @@ fn size(arguments: &[Term]) -> HookResult<Option<Term>> {
 /// elements hold, for which being the same term is being the same value: each element of the
 /// smaller operand is searched in the larger, `O(m log n)` for operands of `m <= n` elements, and
 /// those found, in order, are loaded into a new tree.
-fn intersection(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<Term>> {
+fn intersection(
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    result: ResultCollection<'_>,
+) -> HookResult<Option<Term>> {
     expect_arity("SET.intersection", arguments, 2)?;
     let [left, right] = arguments else {
         unreachable!()
@@ -535,18 +539,24 @@ fn intersection(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<
         return Ok(None);
     };
     let (smaller, larger) = smaller_first(left_elements, right_elements);
-    let common: Vec<&Term> = smaller
+    let (common, dropped): (Vec<&Term>, Vec<&Term>) = smaller
         .iter()
-        .filter(|element| larger.search(element).is_ok())
-        .collect();
+        .partition(|element| larger.search(element).is_ok());
     let built = into.build_from(
         Items::from_vec(common.iter().map(|&element| element.clone()).collect()),
         &definition.element_sort,
         None,
     );
     // A common element is kept as one element only where it denotes at most one
-    // (`Term::at_most_one_element_read`), asked once the result is built.
-    Ok(answer_reading_one_values(built, common))
+    // (`Term::at_most_one_element_read`), and an element the larger operand does not hold as a
+    // term is dropped only where it differs from each of its elements (`absent`: two that differ
+    // only at a reading pair, two hookless literals of different texts, are apart only under its
+    // reading, the point `KEQUAL`'s `false` reads), both asked once the result is built.
+    Ok(answer_reading_one_values(built, common).filter(|_| {
+        dropped
+            .iter()
+            .all(|element| absent(sorts, element, larger, &None))
+    }))
 }
 
 /// The two operands, the one with fewer elements first (the left one when they hold as many).
@@ -650,7 +660,7 @@ fn list_to_set(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<O
     ))
 }
 
-fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
+fn inclusion(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option<Term>> {
     expect_arity("SET.inclusion", arguments, 2)?;
     let [left, right] = arguments else {
         unreachable!()
@@ -664,17 +674,32 @@ fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
     if left_definition != right_definition {
         return Ok(None);
     }
-    let included = left_elements
+    let missing: Vec<&Term> = left_elements
         .iter()
-        .all(|element| right_elements.search(element).is_ok());
-    // `true` reads each left element as the right one that is the same term, which it is only
-    // where the term denotes at most one element (`Term::at_most_one_element_read`: a hookless
-    // literal's sentence (b), a constructor's `one-value`), asked once `included` is settled;
-    // `false` rests on an element no right one is, a difference of values.
-    if included && !left_elements.iter().all(Term::at_most_one_element_read) {
-        return Ok(None);
+        .filter(|element| right_elements.search(element).is_err())
+        .collect();
+    if missing.is_empty() {
+        // `true` reads each left element as the right one that is the same term, which it is
+        // only where the term denotes at most one element (`Term::at_most_one_element_read`: a
+        // hookless literal's sentence (b), a constructor's `one-value`).
+        return Ok(left_elements
+            .iter()
+            .all(Term::at_most_one_element_read)
+            .then(|| bool_term(true)));
     }
-    Ok(Some(bool_term(included)))
+    // `false` rests on a left element that differs from each right one (`absent`). One that
+    // differs from a right element only at a reading pair (two hookless literals of different
+    // texts) is apart from it only under that pair's reading, the point `KEQUAL`'s `false`
+    // reads, so the elements that hold no such value are tried first, and a reading is asked
+    // only where none of them settles the answer.
+    let (reading_free, reading): (Vec<&Term>, Vec<&Term>) = missing
+        .into_iter()
+        .partition(|element| !element.holds_reading_pair_value());
+    Ok(reading_free
+        .into_iter()
+        .chain(reading)
+        .any(|element| absent(sorts, element, right_elements, &None))
+        .then(|| bool_term(false)))
 }
 
 /// The definition and the elements of `term` when it is a set without a rest whose elements are
@@ -869,14 +894,14 @@ mod tests {
             Ok(Some(set(&["a"])))
         );
         assert_eq!(
-            intersection(&[left.clone(), right.clone()], into(&sets())),
+            intersection(&[left.clone(), right.clone()], None, into(&sets())),
             Ok(Some(set(&["b"])))
         );
         assert_eq!(
-            inclusion(&[set(&["a"]), left.clone()]),
+            inclusion(&[set(&["a"]), left.clone()], None),
             Ok(Some(bool_term(true)))
         );
-        assert_eq!(inclusion(&[right, left]), Ok(Some(bool_term(false))));
+        assert_eq!(inclusion(&[right, left], None), Ok(Some(bool_term(false))));
     }
 
     #[test]

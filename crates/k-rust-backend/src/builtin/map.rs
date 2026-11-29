@@ -78,7 +78,7 @@ pub(super) fn evaluate(
         "MAP.keys" => keys(arguments, result),
         "MAP.keys_list" => keys_list(arguments, result),
         "MAP.values" => values(arguments, result),
-        "MAP.inclusion" => inclusion(arguments),
+        "MAP.inclusion" => inclusion(arguments, sorts),
         "MAP.difference" => difference(arguments, sorts, result),
         "MAP.concat" => return concat(arguments, result),
         "MAP.lookup" => return lookup(arguments, sorts),
@@ -856,7 +856,7 @@ fn values(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option
         .and_then(|values| into.build(values, None)))
 }
 
-fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
+fn inclusion(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option<Term>> {
     expect_arity("MAP.inclusion", arguments, 2)?;
     let [left, right] = arguments else {
         unreachable!()
@@ -900,7 +900,7 @@ fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
                 rest: right_rest,
                 ..
             },
-        ) => entry_inclusion(left_entries, right_entries, right_rest),
+        ) => entry_inclusion(left_entries, right_entries, right_rest, sorts),
         (TermKind::Map { rest: Some(_), .. }, TermKind::Map { .. }) => Ok(None),
         (
             TermKind::Map {
@@ -922,13 +922,28 @@ fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
 /// is not decided. Each left key is searched among the right keys (`bound_at`: the right map
 /// binds each key once), `O(log m)`, and whether every right key is constructor-like is read
 /// from the right entries' summary.
+///
+/// A difference between constructor-like terms is a difference of values except where it lies
+/// only at a reading pair (two hookless literals of different texts: `head::ReadingPair`), where
+/// the terms are apart only under that pair's reading, the point `KEQUAL`'s `false` reads. A
+/// binding whose `false` may rest there is kept aside, and asked (`values_differ`, `absent`) only
+/// where no binding settles `false` with no reading.
 fn entry_inclusion(
     left_entries: &Items<(Term, Term)>,
     right_entries: &Items<(Term, Term)>,
     right_rest: &Option<Term>,
+    sorts: Option<&SortGraph>,
 ) -> HookResult<Option<Term>> {
+    /// A left binding the right map lacks only where a reading separates two terms.
+    enum Lacks<'a> {
+        /// The left key's value differs from the right one's.
+        Value(&'a Term, &'a Term),
+        /// The left key is none of the right keys.
+        Key(&'a Term),
+    }
     let right_keys_constructor_like = right_entries.symbolic_keys() == 0;
     let mut undecided = false;
+    let mut on_a_reading = Vec::new();
     for (left_key, left_value) in left_entries {
         if let Some((_, right_value)) =
             bound_at(right_entries, left_key).and_then(|index| right_entries.get(index))
@@ -938,6 +953,10 @@ fn entry_inclusion(
             }
             if left_value.attributes().constructor_like && right_value.attributes().constructor_like
             {
+                if left_value.holds_reading_pair_value() || right_value.holds_reading_pair_value() {
+                    on_a_reading.push(Lacks::Value(left_value, right_value));
+                    continue;
+                }
                 return Ok(Some(bool_term(false)));
             }
             undecided = true;
@@ -950,7 +969,20 @@ fn entry_inclusion(
             undecided = true;
             continue;
         }
+        if left_key.holds_reading_pair_value()
+            && right_entries.summary().extra.holds_reading_pair_key()
+        {
+            on_a_reading.push(Lacks::Key(left_key));
+            continue;
+        }
         return Ok(Some(bool_term(false)));
+    }
+    if !on_a_reading.is_empty() {
+        let lacks = |lacking: &Lacks<'_>| match *lacking {
+            Lacks::Value(left, right) => values_differ(sorts, left, right),
+            Lacks::Key(key) => absent(sorts, key, right_entries, right_rest),
+        };
+        return Ok(on_a_reading.iter().any(lacks).then(|| bool_term(false)));
     }
     // `true` reads each left binding as the right binding of the same key term to the same
     // value term, which it is only where each denotes at most one element
@@ -1663,26 +1695,29 @@ mod tests {
         );
 
         assert_eq!(
-            inclusion(&[left.clone(), differing_superset]),
+            inclusion(&[left.clone(), differing_superset], None),
             Ok(Some(bool_term(false)))
         );
         assert_eq!(
-            inclusion(&[left.clone(), matching_superset]),
+            inclusion(&[left.clone(), matching_superset], None),
             Ok(Some(bool_term(true)))
         );
         assert_eq!(
-            inclusion(&[left.clone(), disjoint]),
+            inclusion(&[left.clone(), disjoint], None),
             Ok(Some(bool_term(false)))
         );
         assert_eq!(
-            inclusion(&[left.clone(), differing_with_rest]),
+            inclusion(&[left.clone(), differing_with_rest], None),
             Ok(Some(bool_term(false)))
         );
-        assert_eq!(inclusion(&[left.clone(), missing_with_rest]), Ok(None));
-        assert_eq!(inclusion(&[symbolic_left, left.clone()]), Ok(None));
-        assert_eq!(inclusion(&[left, symbolic_right]), Ok(None));
         assert_eq!(
-            inclusion(&[open_left.clone(), open_left]),
+            inclusion(&[left.clone(), missing_with_rest], None),
+            Ok(None)
+        );
+        assert_eq!(inclusion(&[symbolic_left, left.clone()], None), Ok(None));
+        assert_eq!(inclusion(&[left, symbolic_right], None), Ok(None));
+        assert_eq!(
+            inclusion(&[open_left.clone(), open_left], None),
             Ok(Some(bool_term(true)))
         );
     }

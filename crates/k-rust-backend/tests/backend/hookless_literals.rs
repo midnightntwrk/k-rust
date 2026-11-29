@@ -487,6 +487,110 @@ fn a_map_difference_or_update_all_at_a_shared_key_reads_the_point_at_a_hookless_
     );
 }
 
+/// `SET.inclusion` of `{k1}` in `{k2}` is `false`, `MAP.inclusion` of `k1 |-> 0` in `k2 |-> 0`
+/// (a missing key) and of `1 |-> k1` in `1 |-> k2` (a different value) are `false`, and the
+/// intersection of `{k1}` and `{k2}` drops `k1`, each only where `k1` and `k2` are apart:
+/// sentence (a), the point `KEQUAL`'s `false` reads on the same literals. Each stops a strict
+/// run and records `distinct-elements` in a default one; the same collections of `Int`s read
+/// nothing. Moved: each was decided by the terms' syntactic difference with no reading.
+#[test]
+fn an_inclusion_false_or_an_intersection_dropping_an_element_reads_the_point_at_hookless_literals()
+{
+    let definition = memberships();
+    let done_false = r#"done{}(\dv{SortBool{}}("false"))"#;
+    let (k1, k2, one, two) = (
+        set_of(&key("k1")),
+        set_of(&key("k2")),
+        set_of(&int(1)),
+        set_of(&int(2)),
+    );
+    assert_combination_reads(
+        &definition,
+        ("cS", "done", "inclS"),
+        (&k1, &k2, done_false),
+        (&one, &two, done_false),
+    );
+    let empty = "doneS{}(Lbl'Stop'Set{}())";
+    assert_combination_reads(
+        &definition,
+        ("iS", "doneS", "interS"),
+        (&k1, &k2, empty),
+        (&one, &two, empty),
+    );
+    for ((left, right), (int_left, int_right)) in [
+        (
+            (binding(&key("k1"), &int(0)), binding(&key("k2"), &int(0))),
+            (binding(&int(1), &int(0)), binding(&int(2), &int(0))),
+        ),
+        (
+            (binding(&int(1), &key("k1")), binding(&int(1), &key("k2"))),
+            (binding(&int(1), &int(1)), binding(&int(1), &int(2))),
+        ),
+    ] {
+        assert_combination_reads(
+            &definition,
+            ("cM", "done", "inclM"),
+            (&left, &right, done_false),
+            (&int_left, &int_right, done_false),
+        );
+    }
+}
+
+/// The absence arms that already read sentence (a), through `values_differ` and the hooks'
+/// `absent` (`Term::apart_with`, `head::ReadingPair::HooklessTexts`): `SET.in` and `LIST.in` of
+/// `k2` among `{k1}` are `false`, and `lookupOrDefault` of `k2` in `k1 |-> 0` takes the default.
+/// The `Int` contrasts read nothing.
+#[test]
+fn an_element_or_key_absent_among_hookless_literals_reads_the_point() {
+    let definition = memberships();
+    let done_false = r#"done{}(\dv{SortBool{}}("false"))"#;
+    for (constructor, hook, collection) in [
+        ("inS", "inSet", "LblSetItem"),
+        ("inL", "inList", "LblListItem"),
+    ] {
+        assert_reads(
+            &definition,
+            &format!(
+                "{constructor}{{}}({}, {collection}{{}}({}))",
+                key("k2"),
+                key("k1")
+            ),
+            &format!(
+                "done{{}}({hook}{{}}({}, {collection}{{}}({})))",
+                key("k2"),
+                key("k1")
+            ),
+            done_false,
+        );
+        assert_decided(
+            &definition,
+            &format!(
+                "{constructor}{{}}({}, {collection}{{}}({}))",
+                int(2),
+                int(1)
+            ),
+            done_false,
+        );
+    }
+    let map = binding(&key("k1"), &int(0));
+    assert_reads(
+        &definition,
+        &format!("lkD{{}}({map}, {}, {})", key("k2"), int(9)),
+        &format!(
+            "doneK{{}}(lookupOrDefault{{}}({map}, {}, {}))",
+            key("k2"),
+            int(9)
+        ),
+        &format!("doneK{{}}({})", int(9)),
+    );
+    let map = binding(&int(1), &int(0));
+    assert_decided(
+        &definition,
+        &format!("lkD{{}}({map}, {}, {})", int(2), int(9)),
+        &format!("doneK{{}}({})", int(9)),
+    );
+}
+
 /// `KEQUAL` of two hookless literals of different texts is `false` under sentence (a), and of a
 /// literal with itself `true` under sentence (b): both read the point. Two `Int` literals decide
 /// both with no reading.
