@@ -358,8 +358,8 @@ export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 //   backend-refused:        codegen refuses the text (step 2, codegenRefused);
 //   backend-internal-error: the built interpreter dies on the start with the C++ runtime's report
 //                           of an uncaught exception other than an allocation failure (step 3,
-//                           runCrashed), or by SIGABRT or SIGSEGV under limits that cannot cause
-//                           it (step 3, runSignalled);
+//                           runCrashed), or by SIGABRT or SIGSEGV under the adapter's fixed
+//                           limits: the guard scope and the 1 GiB stack (step 3, runSignalled);
 //   adapter-refused:        DEF or PGM that does not read, a form step the binding refuses (0a,
 //                           0b), an end the binding cannot write, or an unread final of an invalid
 //                           DEF (step 4).
