@@ -1,0 +1,17 @@
+[]
+module C1200-KDPARAM-T789-RENAME-REST
+  sort SortS{} []
+  // N is Int's domain, by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // rn is UNIFICATION.rename, by its hook, declared with a sort parameter, a function and not total, as K's text declares #renameMetaKVariables
+  hooked-symbol Lblrn{S}(S, SortN{}) : S [function{}(), hook{}("UNIFICATION.rename")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of rn at N
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrn{SortN{}}(\dv{SortN{}}("5"), \dv{SortN{}}("1")))) []
+endmodule []

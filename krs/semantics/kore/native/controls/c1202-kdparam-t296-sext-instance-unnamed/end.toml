@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c1202-kdparam-t296-sext-instance-unnamed (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1202-KDPARAM-T296-SEXT-INSTANCE-UNNAMED"
+argument = '''
+The text: c993-kdundesc-t468-sext-rest's shape, with sx declared with hook{}("MINT.sext") at two sort
+parameters, {A, B} (A) : B, function{}() and total{}(), as K's text declares signExtendMInt at
+{Width1, Width2} (domains.md:3067), with its one-value fact written at every instance
+(axiom{A, B, R} \exists{R}(Val:B, \equals{B, R}(Val:B, sx{A, B}(K0:A)))), and the rewrite axiom
+go => c(sx{N, N}(5)), N a sort hooked INT.Int. No name is read.
+The instance. sx{N, N} is the instance at (N, N), its argument N and its result N
+(kk:t454-sort-parametric-hook-signature (1)). No sentence of K's text describes signExtendMInt
+(kk:t563-mint-sext (3)), a hook K's text describes nowhere (kk:t405-hook-attribute reason (14)), so the
+symbol convention adds nothing at any instance (t405 [ruling.kore] (2), its last sentence) and no
+instance's sorts are tested; that N is not MInt's domain changes nothing.
+The value of sx{N, N}(5). The one-value fact states exactly one element of N at every argument, and no
+sentence names it: kk:t296-total-silent-hook (1), (3), the unnamed application, written at its
+instance, sx{N, N}(5) (kore.k section 16, KDPARAM; section 11, [t296-undescribed-unnamed]). go steps to
+c(sx{N, N}(5)) under t03's decided default applied-blocks, one element by the facts, and no rule
+applies there (kk:t06-final-configuration). The end is that one final.
+What this control tells. It reads a sort-parametric hook K's text describes nowhere at an instance,
+by section 11's rules, the instance's sorts kept in the term. Before KDPARAM kore.k answered
+KK-WAVE0-S2-PARAM here.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblsx{SortN{}, SortN{}}(\dv{SortN{}}("5")))']
