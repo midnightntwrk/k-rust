@@ -37,6 +37,10 @@ check finds no case still (each of (b) to (d) asks it; (a) asks an apart fact of
 gives c(a, e) = a. Under t400's at-least-one, e and c stay out of the test and a and b are valued by
 their existence (valuedAt), so the check reads the same, and the start, which takes no step, reads
 no one value. So the finals are {a} under either reading of each.
+The departing implementation, weighed. The measured reference-k-direct leg keeps c(a, e) unreduced
+(record32, request 89f05358aad9f802; kk:t100-ctor-unit's notes): the law not applied (likely cause:
+the unit law is not applied to a hand-written symbol). A term left as it stands is no value claimed
+for it (t100 [ruling] (4)). {a} stands.
 '''
 
 [[end]]

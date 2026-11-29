@@ -491,7 +491,7 @@ rule [t409-unstated]: numReadings(eqn(_, _, _, _, _, As), _, _)
 
 [[mutation]]
 id = "t409-as-integer-taken"
-misunderstanding = "kk:t409-priority-not-numeral's reading as-integer is taken at an equation axiom: a priority attribute whose argument is a sign and digits gives the equation that integer, below 0 for a minus sign (against the registry's decided default unstated, parameter priority-not-a-numeral: a rank is a natural number, and the equation has one no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated]: as-integer's integer alone where the argument states one (asIntOf), unstated's classes elsewhere, a form that is no integer being open under as-integer too. native/controls/c21-t409-equation kills it (the default: the residual end {f(a)}, KDROWS3c; taken, e has -1, below e''s 50, f(a) = b and d steps to b, the end {b}). It is ROWS3KK's eq-t409-as-integer-taken (kdinteg), written here against the labelled rule"
+misunderstanding = "kk:t409-priority-not-numeral's reading as-integer is taken at an equation axiom: a priority attribute whose argument is a minus sign and digits gives the equation that integer, below 0 (against the registry's policy nonnegative-numeral-else-unstated, parameter priority-not-a-numeral, which picks unstated where the integer is negative: a rank is a natural number, and the equation has one no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A); a sign and digits naming a non-negative integer are that integer under the policy too, rel64). The edit is numReadings's rule [t409-unstated]: as-integer's integer alone where the argument states one (asIntOf), unstated's classes elsewhere, a form that is no integer being open under as-integer too. native/controls/c21-t409-equation kills it (the default: the residual end {f(a)}, KDROWS3c; taken, e has -1, below e''s 50, f(a) = b and d steps to b, the end {b}). It is ROWS3KK's eq-t409-as-integer-taken (kdinteg), written here against the labelled rule"
   [[mutation.edit]]
   file = "kore.k"
   find = '''
@@ -500,6 +500,22 @@ rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:Kore
   replace = '''
 rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
     => #if asIntOf(As) =/=K .List #then asIntOf(As) #else allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List) #fi'''
+
+[[mutation]]
+id = "t409-nonnegative-numeral-unread-taken"
+misunderstanding = "kk:t409-priority-not-numeral's reading unstated is taken at every signed form: a priority attribute whose argument is a sign followed by digits states no number, whatever integer they name, so priority{}(\"+5\") and priority{}(\"-0\") give their axiom a natural number no sentence names, as \"-1\" does (the decided default before rel64; against the registry's policy nonnegative-numeral-else-unstated, row priority-not-a-numeral, which picks as-integer where the sign and digits name a non-negative integer: priorities start at 0 and go up, a priority being any non-negative integer, so \"+5\" names the place \"5\" names and \"-0\" the place \"0\" names). The edit is section 1's rule [t409-nonnegative-numeral-as-integer], whose right side becomes badNum. native/controls/c1731-kdv4-t409-plus-numeral kills it (r = a => b with priority{}(\"+5\") beside q = a => c at 50: the end {b}; taken, r's classes end {b}, {b, c} and {c}, refused naming kk:t409), as does native/controls/c1732-kdv4-t409-minus-zero (priority{}(\"-0\"): the end {b}; taken, refused)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => priorityEsc(false, substrString(S, 1, lengthString(S)))'''
+  replace = '''rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => badNum'''
+
+[[mutation]]
+id = "t409-minus-zero-unstated-taken"
+misunderstanding = "kk:t409-priority-not-numeral's policy picks as-integer at a plus sign and digits alone, and unstated at a minus sign and digits whatever integer they name: priority{}(\"-0\") states no number (the policy KCore first wrote, plus-numeral-else-unstated, RELEASE.md's open question 2; against a8's answer of 2026-11-30 and the registry's policy nonnegative-numeral-else-unstated: the test is the integer the string names and that it is non-negative, not the sign, and \"-0\" names 0, a place in the order). The edit is signedRest's rule, which [t409-nonnegative-numeral-as-integer] reads, its minus case dropped. native/controls/c1732-kdv4-t409-minus-zero kills it (r = a => b with priority{}(\"-0\") beside q = a => c at 50: the end {b}; taken, r's classes end {b}, {b, c} and {c}, refused naming kk:t409); native/controls/c1731-kdv4-t409-plus-numeral does not (\"+5\" is 5 under both)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule signedRest(G, D) => (G ==String "+" andBool digitsOnly(D)) orBool (G ==String "-" andBool zerosOnly(D))'''
+  replace = '''rule signedRest(G, D) => G ==String "+" andBool digitsOnly(D)'''
 
 # --- equations (KORE-K-EQUATIONS) ----------------------------------------------------------------
 
@@ -1522,24 +1538,26 @@ misunderstanding = "kk:t176-count-empty-needle's reading 1898-holds is taken, th
   replace = '''rule [t176-count-empty-description]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2None requires T ==String ""'''
 
 # --- overlapping occurrences (KDGAPS): kk:t733-string-count-overlap's row
-# string-count-overlapping-occurrences (decided rest, kind depart). Each reading is a -taken mutant of
-# the labelled rule; rest, the default, is no mutant.
+# string-count-overlapping-occurrences (decided left-to-right, rel64; before it rest, kind depart).
+# every-index, the reading the default does not take, is a -taken mutant of the labelled rule; rest,
+# the decision rel64 replaces, is a guard of it (no reading of t733). t733-left-to-right-taken is
+# retired: left-to-right is the default.
 
 [[mutation]]
 id = "t733-every-index-taken"
-misunderstanding = "kk:t733-string-count-overlap's reading every-index is taken: the prose with the total declaration holds where two occurrences of a non-empty needle overlap, and countAllOccurrences(S, T) is the number of indices at which T occurs in S (domains.md:1848-1849, kk:t185-find-empty-needle (2)), the equations 1896-1899 yielding there (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: go => c(cnt(\"aaa\", \"aa\"), cnt(\"aabaa\", \"aa\")) ends at {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(2, 2)}"
+misunderstanding = "kk:t733-string-count-overlap's reading every-index is taken: the prose with the total declaration holds where two occurrences of a non-empty needle overlap, and countAllOccurrences(S, T) is the number of indices at which T occurs in S (domains.md:1848-1849, kk:t185-find-empty-needle (2)), the equations 1896-1899 yielding there (against the registry's decided default, row string-count-overlapping-occurrences, left-to-right: the equations' count, countN). native/controls/c1470-kdgaps-t733-count-overlap kills it: go => c(cnt(\"aaa\", \"aa\"), cnt(\"aabaa\", \"aa\")) ends at {c(1, 2)}; taken, {c(2, 2)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
-  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countEach(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  find = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countEach(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
 
 [[mutation]]
-id = "t733-left-to-right-taken"
-misunderstanding = "kk:t733-string-count-overlap's reading left-to-right is taken: the equations 1896-1899 hold where two occurrences of a non-empty needle overlap, countAllOccurrences(S, T) counting the occurrences a search from index 0 finds, each next search resuming past the whole of the last, none overlapping one counted before it, and the prose 1848-1849 read in its second sense (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: the end is {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(1, 2)}"
+id = "t733-rest-taken"
+misunderstanding = "the decision rel64 replaces is kept at kk:t733-string-count-overlap's point: where two occurrences of a non-empty needle overlap, the prose's every index and the equations' left to right name different counts, so the row departs from both and each interpretation gives the application its own one integer, which stays a residual (against the registry's decided default, row string-count-overlapping-occurrences, left-to-right: countAllOccurrences stands beside replaceAll, whose count it is (1917), and the settled kk:t785-replace-overlap reads replaceAll's occurrences left to right, so the count is the equations', countN). native/controls/c1470-kdgaps-t733-count-overlap kills it: the end is {c(1, 2)}; taken, the residual {c(cnt(\"aaa\", \"aa\"), 2)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
-  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  find = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
 
 # --- evidence mutants at settled STRING points (KDVALUE2D, a8's ruling of 2026-11-29): a measured
 # backend's behaviour where the text settles the value, no reading of the text. KCore's rel51 drops
@@ -3084,7 +3102,7 @@ misunderstanding = "A probe, no reading: decodeBytes' domain at UTF-16 (kk:t539-
 
 [[mutation]]
 id = "t90-nan-literal-identity-occurrence-distinct-taken"
-misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): two occurrences of one NaN literal may denote different elements, so the literal is not one element and a term that holds it has no one-value fact (the ticket, as before KDNANK), against t90's point nan-literal-identity, decided one-positive-nan (parameter float-nan-literal-identity): every NaN literal of a format denotes one element of the format, whatever its spelling. The edit is at the rule t90-nan-literal-one-element (kore.k, FLOATSLICE, litWhy). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 001, hooks/README.md:1163): c(true, true, false, true, false) under kore.k; taken, KK-WAVE0-S2-FLOAT-NAN (also at c931 and c932; krust krun of the mutant's own kcompile, KDNANK)"
+misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): two occurrences of one NaN literal may denote different elements, so the literal is not one element and a term that holds it has no one-value fact (the ticket, as before KDNANK), against t90 (3), which states it since KCore's rel65 (a literal is a constant; domains.md:1484-1490, 1497): every NaN literal of a format denotes one element of the format, whatever its spelling. The id keeps the point's former name, nan-literal-identity (now nan-literal-sign, the literal's sign alone). The edit is at the rule t90-nan-literal-one-element (kore.k, FLOATSLICE, litWhy). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 001, hooks/README.md:1163): c(true, true, false, true, false) under kore.k; taken, KK-WAVE0-S2-FLOAT-NAN (also at c931 and c932; krust krun of the mutant's own kcompile, KDNANK)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-nan-literal-one-element]: litWhy(dvLitFloat(fNaN(_, _))) => noWhy'''
@@ -3092,7 +3110,7 @@ misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k not
 
 [[mutation]]
 id = "t90-nan-literal-identity-spelling-distinct-taken"
-misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): each spelling of a NaN literal of one format its own element, so NaN and NaNd are two elements of binary64, against t90's point nan-literal-identity, decided one-positive-nan (parameter float-nan-literal-identity): every NaN literal of a format denotes one element, whatever its spelling, the suffix naming the format (domains.md:1484-1490). The edit is at the rule t90-nan-literal-spellings-one (kore.k, FLOATSLICE, dvMatchBy). Killed in the manner of PROBE14b's cases 001-003 (hooks/README.md:1250), by krust krun of the mutant's own kcompile (KDNANK): native/controls/c930-kdnank-nan-spelling-keq, c(true, true, false, true, false) under kore.k, taken c(false, false, false, true, false); c931-kdnank-nan-spelling-set, {} under kore.k (SET.concat of NaN and NaNd shares an item, t35), taken the set of both; c932-kdnank-nan-spelling-map, {c(2.0p53x11)} under kore.k, taken {} (NaNd no key)"
+misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): each spelling of a NaN literal of one format its own element, so NaN and NaNd are two elements of binary64, against t90 (3), which states it since KCore's rel65: every NaN literal of a format denotes one element, whatever its spelling, the suffix naming the format (domains.md:1484-1490) and the third production writing one token before it (1497). The edit is at the rule t90-nan-literal-spellings-one (kore.k, FLOATSLICE, dvMatchBy). Killed in the manner of PROBE14b's cases 001-003 (hooks/README.md:1250), by krust krun of the mutant's own kcompile (KDNANK): native/controls/c930-kdnank-nan-spelling-keq, c(true, true, false, true, false) under kore.k, taken c(false, false, false, true, false); c931-kdnank-nan-spelling-set, {} under kore.k (SET.concat of NaN and NaNd shares an item, t35), taken the set of both; c932-kdnank-nan-spelling-map, {c(2.0p53x11)} under kore.k, taken {} (NaNd no key)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-nan-literal-spellings-one]: dvMatchBy(false, dvLitFloat(fNaN(N1, M1)), dvLitFloat(fNaN(N2, M2)))
@@ -3102,11 +3120,19 @@ misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k not
 
 [[mutation]]
 id = "t90-nan-literal-identity-negative-nan-taken"
-misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): a NaN literal denotes the negative NaN of its format, so signFloat at it is true, against t90's point nan-literal-identity, decided one-positive-nan (parameter float-nan-literal-identity): the NaN whose sign is positive. The edit is at the rule t90-nan-literal-sign-positive (kore.k, FLOATSLICE, fSign). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 011, hooks/README.md:1163): c(true, true, false, true, false) under kore.k; taken, c(true, true, false, true, true) (krust krun of the mutant's own kcompile, KDNANK)"
+misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): a NaN literal denotes the negative NaN of its format, so signFloat at it is true, against t90's point nan-literal-sign (nan-literal-identity before rel65), decided one-positive-nan (parameter float-nan-literal-identity): the NaN whose sign is positive. The edit is at the rule t90-nan-literal-sign-positive (kore.k, FLOATSLICE, fSign). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 011, hooks/README.md:1163): c(true, true, false, true, false) under kore.k (c930's default end); taken, c(true, true, false, true, true) (krust krun of the mutant's own kcompile, KDNANK)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(false)'''
   replace = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(true)'''
+
+[[mutation]]
+id = "t90-nan-literal-sign-rest-taken"
+misunderstanding = "kk:t90-float-literal-forms's reading rest is taken at nan-literal-sign: the NaN literal of a format names one element (t90 (3)) whose sign no sentence names, so signFloat, declared total (domains.md:1536), has at it one value per interpretation that no sentence names, the unnamed application of the hook (hUnnamed, as at t143-nan-sign-after-negation-rest), against the registry's decided one-positive-nan (parameter float-nan-literal-identity: the NaN whose sign is positive, signFloat false; KCore's rel65). The edit is at the rule t90-nan-literal-sign-positive (kore.k, FLOATSLICE, fSign). native/controls/c930-kdnank-nan-spelling-keq kills it: c(true, true, false, true, false) under the default (c930's default end); taken, c(true, true, false, true, sign(NaND)), the fifth argument the unnamed application (krust krun of the mutant's own kcompile, answer.ts --expect, T90NAN)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(false)'''
+  replace = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hUnnamed'''
 
 [[mutation]]
 id = "t143-nan-sign-after-negation-sign-kept-taken"
@@ -3968,6 +3994,52 @@ misunderstanding = "a sentence of a collection concatenation's right unit form, 
     => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q'''
   replace = '''rule [t34-hook-eq-unit-right]: ccUnitR(At, Sy, F:KoreSymbolId, V:KorePattern, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), _:KorePattern)
     => ccUnit(Sy, At, F, U) andBool ccVar(V)'''
+
+[[mutation]]
+id = "hook-eq-coll-unit-left-unchecked"
+misunderstanding = "a sentence of a collection concatenation's left unit form, concat(unit(), K) = R, is taken as the unit sentence of kk:t34-collection-values [ruling.kore] (2)(b) whatever its right side R, so it is dropped as adding no value even where R is not K and the sentence is false of the hook, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model; its point (3): the list of one element is not the list of none). The edit is at the labelled rule t34-hook-eq-unit-left (kore.k, section 9, HOOKEQC), hook-eq-coll-unit-unchecked's mirror. native/controls/c1621-hookeqc2-t34-list-unit-left-false-kept kills it: concat(unit(), K) = unit() kept on concat's list, the interim ticket (waived to nomodel(kk:t340-hook-eq-values) in FLOW.toml), against the final b(1, elem(2)) (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-unit-left]: ccUnitL(At, Sy, F:KoreSymbolId, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), V:KorePattern, Q:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q'''
+  replace = '''rule [t34-hook-eq-unit-left]: ccUnitL(At, Sy, F:KoreSymbolId, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), V:KorePattern, _:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V)'''
+
+[[mutation]]
+id = "hook-eq-coll-assoc-places-unchecked"
+misunderstanding = "a sentence of a collection concatenation's associativity shape, concat(concat(X, Y), Z) = concat(X2, concat(Y2, Z2)) with variables at the six places, is taken as the associativity sentence of kk:t34-collection-values [ruling.kore] (2)(b) whichever variable stands at each place, so it is dropped as adding no value even where the right side's variables are not the left side's in their order and the sentence is false of the hook, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model) and t34 [ruling.kore] (2)(c) (two lists are one exactly where they have the same items in the same order). An equality applying concat on both sides is two entries of concat's list, one per direction (bareEquality), so the edit is at both labelled rules, t34-hook-eq-assoc-left and t34-hook-eq-assoc-right (kore.k, section 9, HOOKEQC), each dropping its place tests. native/controls/c1622-hookeqc2-t34-list-assoc-permuted-kept kills it: concat(concat(K1, K2), K3) = concat(K2, concat(K1, K3)) kept, the interim ticket (waived to nomodel(kk:t340-hook-eq-values) in FLOW.toml), against the final b(1, elem(2)) (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-assoc-left]: ccAssocL(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), Z:KorePattern,
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y2:KorePattern, `kore'Patterns`(Z2:KorePattern, .KorePatterns))), .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2'''
+  replace = '''rule [t34-hook-eq-assoc-left]: ccAssocL(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), Z:KorePattern,
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y2:KorePattern, `kore'Patterns`(Z2:KorePattern, .KorePatterns))), .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool ccVar(X2) andBool ccVar(Y2) andBool ccVar(Z2)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2'''
+  replace = '''rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool ccVar(X2) andBool ccVar(Y2) andBool ccVar(Z2)'''
+
+[[mutation]]
+id = "hook-eq-coll-map-unread-taken"
+misunderstanding = "MAP.concat's own associativity and unit sentences (as kompile writes them for _Map_ in every text's prelude) are not decided against the hook, as if kk:t34-collection-values [ruling.kore] (2)(b) wrote its order sentences for LIST.List and SET.Set only: every application of a Map concatenation answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though (2)(b) names MAP.Map among the sorts whose unit and concatenation hooks the sentences are written at, true of the hook also where one side has no value (the other then having none, kk:t36-map-concat), so they add no value (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)). The edit is at the labelled rule t34-hook-eq-concat-hooks (kore.k, section 9, HOOKEQC), which leaves MAP.concat out. native/controls/c1620-hookeqc2-t34-map-order-eqs kills it: the finals b(1, elem(3, 4)) and b(3, elem(1, 2)) against the ticket (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"'''
+  replace = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat"'''
+
+[[mutation]]
+id = "t34-collection-values-unread-taken"
+misunderstanding = "two ground collection values of one library sort (as a variable met twice binds, or two values of one application are) are compared as two applications, argument by argument, so their apartness rests on a one-way fact of the element and concatenation symbols, which the text does not write (and the concatenation is no one-way symbol: (A B) C and A (B C) are one list), kore.k before HOOKEQC2: the match answers KK-WAVE0-L3-UNSTATED (oneWayWhy), against kk:t34-collection-values [ruling.kore] (2)(c) (settled: two collection terms are one collection exactly where they have the same items, for LIST.List in the same order, and otherwise have no element in common, whatever facts the element symbol's attributes state). The edit is at the labelled rule t34-collection-values-compared (kore.k, section 4, HOOKEQC2), which it never applies. native/controls/c1623-hookeqc2-t34-list-values-apart kills it: p(L, L) => same(L) at p(concat(elem(1), elem(2)), concat(elem(2), elem(1))), the start final, against the unstated fact [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]'''
+  replace = '''rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) andBool false [priority(35)]'''
 
 [[mutation]]
 id = "t38-one-substitution-taken"

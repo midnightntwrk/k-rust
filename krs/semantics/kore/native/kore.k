@@ -1315,13 +1315,16 @@ module KORE-NATIVE
   // ---------------------------------------------------------------- 1. a rule's number (t02 (1))
   //
   // priority{}("N"), one argument, a string literal whose string N is one or more of the digits 0
-  // to 9 and nothing else, is the number N in decimal: "060" is 60. owise{}() is 200; a rule with
+  // to 9 and nothing else, is the number N in decimal: "060" is 60. A sign followed by digits whose
+  // integer is non-negative ("+5", "-0") is that integer, by the policy of kk:t409-priority-not-
+  // numeral's row ([t409-nonnegative-numeral-as-integer], below). owise{}() is 200; a rule with
   // neither attribute is 50. Marks that state one number give that number: two priority attributes
   // of one number ("40" and "040"), owise{}() with priority{}("200") (kk:t246-owise-prio200-agree).
   // Marks that state two or more numbers leave the axiom's number open among them (t02 (1)); each
   // stated number is a candidate, and the registry's decided defaults choose one (section 2,
   // ruleNum: KDEFAULTS, k-rust-a8's ruling, 2026-11-27).
-  //   badNum: a priority attribute of any other form (not digits only, no argument or several, an
+  //   badNum: a priority attribute of any other form (not digits only nor a sign and digits naming
+  //     a non-negative integer, no argument or several, an
   //     argument that is no string literal, sort parameters): kk:t409-priority-not-numeral's point,
   //     which bears where another rewrite axiom stands at the axiom's sort (badBears, section 2).
   //   unreadNum (ticketAttr): a string literal with an escape, whose string this definition does
@@ -1372,7 +1375,36 @@ module KORE-NATIVE
   rule priorityText(S) => badNum requires S ==String ""   // H0b: tested before findString, not applied at index 0 of an empty text; "" is no digits, as before
   rule priorityEsc(false, S) => nums(SetItem(String2Int(S)), 1, span(String2Int(S), String2Int(S))) requires digitsOnly(S)
   rule priorityText(S) => priorityEsc(findString(S, "\\", 0) >=Int 0, S) requires S =/=String ""
-  rule priorityEsc(false, S) => badNum requires notBool digitsOnly(S)
+  // kk:t409-priority-not-numeral, row priority-not-a-numeral, policy nonnegative-numeral-else-unstated
+  // (native/DEFAULTS.toml): where the argument is a sign followed by digits whose integer is
+  // non-negative, the policy picks as-integer, and the attribute states that integer, as the digits
+  // alone state it: "+5" and "+05" are 5, "+0", "-0" and "-00" are 0 (t409's [default] reason; the
+  // reading as-integer, "an optional sign followed by digits", whose consequence is that "+5" is 5).
+  // A priority numbers a place in the order of trying, which starts at 0 (t02 (1)), and such a sign
+  // and digits name a place there. The sign is dropped and the digits read by the rule above, so the
+  // mark is nums, as "5" or "0" is, wherever it stands: beside owise{}() (withOwise, t424's and
+  // t425's form) and beside a second priority attribute (t410's) alike. At every other form that is
+  // not digits only ("-1", "", a lone "+", "x1", "+-5") the policy picks unstated: badNum, below, and
+  // [t409-unstated] and [t409-unstated-rule] where it bears. The alternatives, taken (MUTATIONS.toml):
+  // t409-nonnegative-numeral-unread-taken (every signed form badNum, unstated, the default before
+  // rel64) and t409-minus-zero-unstated-taken (a "+" form alone read, "-0" unstated).
+  rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => priorityEsc(false, substrString(S, 1, lengthString(S)))
+    requires notBool digitsOnly(S) andBool signedNonneg(S)
+  rule priorityEsc(false, S) => badNum requires notBool digitsOnly(S) andBool notBool signedNonneg(S)
+  // signedNonneg(S): S is "+" followed by one or more digits, or "-" followed by one or more zeros
+  // (the only signed digits whose integer is non-negative under a minus). Every operand is total: the
+  // length is tested by rule before substrString reads S's first character.
+  syntax Bool ::= signedNonneg(String)          [function, total, symbol(signedNonneg)]
+                | signedRest(String, String)    [function, total, symbol(signedRest)]   // the sign, the rest
+                | zerosOnly(String)             [function, total, symbol(zerosOnly)]
+                | allZeros(String)              [function, total, symbol(allZeros)]
+  rule signedNonneg(S) => signedRest(substrString(S, 0, 1), substrString(S, 1, lengthString(S))) requires lengthString(S) >=Int 2
+  rule signedNonneg(S) => false requires lengthString(S) <Int 2
+  rule signedRest(G, D) => (G ==String "+" andBool digitsOnly(D)) orBool (G ==String "-" andBool zerosOnly(D))
+  rule zerosOnly(S) => S =/=String "" andBool allZeros(S)
+  rule allZeros("") => true
+  rule allZeros(S) => substrString(S, 0, 1) ==String "0" andBool allZeros(substrString(S, 1, lengthString(S)))
+    requires S =/=String ""
 
   // The marks of an attribute list, gathered: the priority numbers, a bad or unread one, owise.
   syntax Marks ::= marks(Num, Bool) [symbol(marks)]   // the priority attributes, owise{}()
@@ -3071,6 +3103,18 @@ module KORE-NATIVE
   rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)
   // A Map pattern holding a variable (section 12, "matching a collection pattern"): every split.
   rule [t38-collection-pattern-match]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collPat(Fa, P) [priority(30)]
+  // Two collection values (HOOKEQC2): two ground terms of one library collection sort, each of its
+  // unit, element and concatenation terms only, as a variable met twice binds (mergeSub's conflict) or
+  // two values of one application are (twoValues). By kk:t34-collection-values [ruling.kore] (2)(c)
+  // they are one collection exactly where they have the same items (for LIST.List in the same order;
+  // for SET.Set and MAP.Map whatever the order), and otherwise have no element in common, whatever
+  // facts the element symbol's own attributes state; read through (2)(b), their nesting and units
+  // change nothing. So they are compared item by item, as the matcher compares a collection pattern of
+  // no frame with a collection (collMatch: same length, each item against its own), never argument by
+  // argument as two applications, which would ask a one-way fact of the concatenation, no one-way
+  // symbol ((A B) C and A (B C) are one list). Ground, the pattern binds no variable, so no two
+  // occurrences meet and collMatch's one-way Why is never read. Not here: a cell collection's sort.
+  rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]
   // Two buffer terms (section 12 (e)): one element where their contents are one string (kk:t474-stringbuffer-modules (3)), read through their contents, not their spelling; tried before the rules above.
   rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
@@ -5454,8 +5498,11 @@ module KORE-NATIVE
   // is t409's (numOpen; t410's and t425's take their decided defaults, eqDecidedNum, section 6).
   //
   // kk:t409-priority-not-numeral's decided default (KDROWS3; k-rust-a8's ruling (A), 2026-11-27:
-  // the no-hypothesis run is the decision): parameter priority-not-a-numeral, reading
-  // kk:t409-priority-not-numeral#unstated. An attribute indicating a priority that states no
+  // the no-hypothesis run is the decision): parameter priority-not-a-numeral, policy
+  // nonnegative-numeral-else-unstated (rel64). A sign and digits naming a non-negative integer are
+  // read as that integer where the marks are classified ([t409-nonnegative-numeral-as-integer],
+  // section 1), so they never reach this rule; at every other form the policy picks
+  // kk:t409-priority-not-numeral#unstated, this rule. An attribute indicating a priority that states no
   // natural number gives its axiom a number no sentence names, and each interpretation fixes one;
   // a rank is a natural number (kk:t02-step-successors [ruling.kore] (1)). So the numbers the
   // equation may have are every natural number, and one of each class of the order against f's
@@ -5466,9 +5513,10 @@ module KORE-NATIVE
   // readings: their values combine at the application (rule [t409-unstated-ends], section 7),
   // never as the readings of an open point. Computed in every run, the strict run included; no hypothesis
   // of t409 is read. The alternatives are edits of this rule: unread-is-50 (50, or 200 where
-  // owise{}() stands; t409-unread-is-50-taken) and as-integer (the signed integer the argument
-  // states, which may lie below 0, where it states one; t409-as-integer-taken, which asIntOf
-  // serves, read by no rule of kore.k as written).
+  // owise{}() stands; t409-unread-is-50-taken) and as-integer where the policy picks unstated (the
+  // signed integer the argument states, below 0 at a minus sign and digits not all zeros, the one
+  // signed form that reaches this rule; t409-as-integer-taken, which asIntOf serves, read by no
+  // rule of kore.k as written).
   syntax List ::= numReadings(EqAx, List, Map)  [function, total, symbol(numReadings)]
                 | addInt(List, Int)             [function, total, symbol(addInt)]
                 | siblingNums(EqAx, List, Map)  [function, total, symbol(siblingNums)]
@@ -5504,7 +5552,10 @@ module KORE-NATIVE
   rule between(ListItem(Q:Int) ListItem(R:Int) Rs)
     => ListItem(Q) #if Q +Int 1 <Int R #then ListItem(Q +Int 1) #else .List #fi between(ListItem(R) Rs)
   rule between(_) => .List [owise]
-  // as-integer's number: one priority attribute whose argument is a sign and digits.
+  // as-integer's number: one priority attribute whose argument is a sign and digits. Only a minus
+  // sign and digits naming a negative integer reach it (a non-negative signed form is nums, section
+  // 1), so signedIntOf's "+" case is not reached under t409-as-integer-taken; it is kept so that
+  // asIntOf states as-integer's whole reading.
   rule asIntOf(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) L)
     => signedInt(unquote(kstring(S))) asIntOf(L)
     requires F ==K #token("priority", "KoreId")
@@ -5930,7 +5981,8 @@ module KORE-NATIVE
                 | ccSameResult(Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(ccSameResult)]
                 | ccVar(KorePattern)                          [function, total, symbol(ccVar)]
   syntax String ::= ccUnitHook(String) [function, total, symbol(ccUnitHook)]   // a concat hook's unit hook
-  rule ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"
+  // The concatenation hooks of kk:t34-collection-values [ruling.kore] (2)(b)'s three sorts.
+  rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"
   rule ccUnitHook("LIST.concat") => "LIST.unit"
   rule ccUnitHook("SET.concat")  => "SET.unit"
   rule ccUnitHook("MAP.concat")  => "MAP.unit"
@@ -7858,7 +7910,8 @@ module KORE-NATIVE
   // replaceFirst and countAllOccurrences, and the conversions String2Int, Int2String, Base2String
   // and String2Base, each guarded by the domain its entries rule, as H2's are (strDom predicates below, h2Value's rows). replace and
   // countAllOccurrences are computed by their library equations (domains.md:1896-1899, 1911-1916;
-  // the count only where no two occurrences of the needle overlap, [t733-count-overlap-rest]), the prefix before an occurrence and the rest after it being the described strings, never
+  // the count at every non-empty needle; where two occurrences overlap, row string-count-overlapping-
+  // occurrences' default left-to-right, [t733-count-overlap-left-to-right]), the prefix before an occurrence and the rest after it being the described strings, never
   // substrString at an empty range (kk:t171-substr-empty-range's point).
   syntax HVal ::= hStr(String)     [symbol(hStr)]
   syntax DvLit ::= dvLitStr(String) [symbol(dvLitStr)]
@@ -8225,23 +8278,28 @@ module KORE-NATIVE
   // count) and t176-1898-holds-taken (no value, the sentence the decision departs from).
   rule [t176-count-empty-description]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(lengthString(S) +Int 1) requires T ==String ""
   // countAllOccurrences(S, T) at a non-empty T two of whose occurrences in S overlap:
-  // kk:t733-string-count-overlap, row string-count-overlapping-occurrences, decided rest (kind depart;
-  // native/DEFAULTS.toml). T occurs in S at i where S is u T v with u of length i (t733 (2)). The
+  // kk:t733-string-count-overlap, row string-count-overlapping-occurrences, decided left-to-right
+  // (rel64; native/DEFAULTS.toml). T occurs in S at i where S is u T v with u of length i (t733 (2)). The
   // entry's two readings part exactly there: every-index (the prose, each index at which T occurs one
   // time it occurs) counts every occurrence, left-to-right (the equations 1896-1899, each step resuming
   // past the whole occurrence it found) skips each occurrence that overlaps one counted before it. The
   // equations' count is a set of occurrences pairwise apart, so where two overlap it misses one, and
   // where none overlap it misses none, the count both readings give, kk:t732-string-count-replace-
-  // ordinary's settled value (h2In, countN). Rest asserts no value, so it contradicts neither reading,
-  // and the application stays a residual ([t733-count-overlap-rest], h2Rest). Whether two occurrences
+  // ordinary's settled value (h2In, countN). The decision is the equations' count: countAllOccurrences
+  // stands beside replace and replaceAll, its one use is replaceAll's count (1917), and the settled
+  // kk:t785-replace-overlap reads replaceAll's "every occurrence" as the occurrences found left to
+  // right, so the count counts those (t733's [default] reason): cnt("aaa", "aa") = 1
+  // ([t733-count-overlap-left-to-right], countN, the count h2In takes where none overlap). Whether two occurrences
   // overlap is decided on the host strings (overlapIn below): two occurrences at i < j overlap where
   // j < i + |T|, and then T's suffix from j - i is its prefix of length |T| - (j - i), a proper suffix
   // that is a prefix; a needle with no such suffix has no overlapping occurrences in any haystack, and
   // one with such a suffix may have none in S (t732: cnt("aab", "aa") = 1). The alternatives, taken
-  // (MUTATIONS.toml), the readings: t733-every-index-taken (countEach, every index) and
-  // t733-left-to-right-taken (countN, the equations). replaceAll(S, T, R) at such a needle is not
-  // ruled (t733 (6)) and does not pass through this rule (replaceAllDom).
-  rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)
+  // (MUTATIONS.toml): the other reading, t733-every-index-taken (countEach, every index), and the
+  // decision rel64 replaces, t733-rest-taken (h2Rest, a residual). The rule is kept apart from the
+  // owise below, which gives the same count, so that the decision has its labelled rule and the
+  // alternatives their edit. replaceAll(S, T, R) at such a needle does not pass through this rule
+  // (replaceAllDom); its value is kk:t785-replace-overlap's, settled.
+  rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)
   rule countDom(_) => h2In [owise]
   // Whether two occurrences of T in S overlap: the occurrences taken in order, each found by findString
   // one past the first character of the one before it (firstAt), so that an occurrence overlapping it is
@@ -8345,8 +8403,9 @@ module KORE-NATIVE
   rule [t245-direction-at-or-before]: rfindDir(_, B, _) => h2Val(B)
   // replaceAll(S, T, R) is replace(S, T, R, countAllOccurrences(S, T)) (domains.md:1917): at a
   // non-empty T the count's value, and replace's at it (h2In). Not countDom there: at a needle two of
-  // whose occurrences in S overlap the count is [t733-count-overlap-rest]'s rest, but replaceAll at such a
-  // needle is not ruled (kk:t733-string-count-overlap (6)), and its answer is unchanged. At the empty T the count is
+  // whose occurrences in S overlap the count is [t733-count-overlap-left-to-right]'s countN, the
+  // count h2In passes to replace too, and replaceAll's value there is kk:t785-replace-overlap's,
+  // settled (the occurrences found left to right). At the empty T the count is
   // kk:t176-count-empty-needle's point, which t176's reason names replaceAll's too ("shares the
   // point"), so countDom answers, and replaceAllAt carries its answer to replace's at that count:
   // under the decided description the count is n + 1 ([t176-count-empty-description]), and
@@ -8831,7 +8890,7 @@ module KORE-NATIVE
   // [t178-replaceat-end-bound] reads it. At N = 0 there is no replaced position, so none lies
   // outside dest and nothing is replaced: the value is dest at every I, replacing nothing
   // (h2Bytes(D), D itself; no host call). Alternatives: letter, t448-letter-taken (no value);
-  // rest, t448-rest-taken (a residual of unknown definedness, as [t733-count-overlap-rest]).
+  // rest, t448-rest-taken (a residual of unknown definedness).
   rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D) requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
   // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0
   // whose end I + N is a valid index.
@@ -9761,6 +9820,22 @@ module KORE-NATIVE
     => lhsRole(Sy, At, G) =/=K roleOther andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set andBool c1Sym(Sy, At, G)
        andBool framesRuled(collKindOf(hookOf(At, G)), patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))   // each operand total
   rule collPatSA(_, _, _) => false [owise]
+  // Two collection values (HOOKEQC2, rule t34-collection-values-compared, section 4): both ground, at
+  // the library's signature (libSig), every part a unit, element or concatenation term (collWhole), and
+  // of one sort (ccSameResult, section 9). Each operand is total.
+  syntax Bool ::= collValues(Facts, KorePattern, KorePattern) [function, total, symbol(collValues)]
+                | collValueSA(Map, Map, KorePattern)          [function, total, symbol(collValueSA)]
+                | collWhole(PatParts)                         [function, total, symbol(collWhole)]
+  rule collValues(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), `kore'App`(H:KoreSymbolId, .KoreSorts, Ts:KorePatterns))
+    => collValueSA(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(G, .KoreSorts, Ps)) andBool collValueSA(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(H, .KoreSorts, Ts))
+       andBool ccSameResult(cxSyOf(Fa), G, H)
+  rule collValues(_, _, _) => false [owise]
+  rule collValueSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => lhsRole(Sy, At, G) =/=K roleOther andBool libSig(Sy, At, G) andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) ==K .Set
+       andBool collWhole(patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))
+  rule collValueSA(_, _, _) => false [owise]
+  rule collWhole(pp(_, .List, true)) => true
+  rule collWhole(_) => false [owise]
   // Set (lane KDCOLLSET). kk:t38-collection-patterns [ruling] reason (6) reads the statement's first
   // sentence at the library's Set sort: SetItem(P1) .. SetItem(Pn) S denotes a set T exactly where
   // the values of P1 .. Pn are pairwise distinct items of T and S is the set of T's other items
@@ -12397,13 +12472,14 @@ module KORE-NATIVE
   // A Float literal is one element where its value is stated (fVal); a literal kore.k does not
   // compute has no fact kore.k states: its ticket, never a match. A token and a NaN literal: below.
   rule litWhy(dvLitFloat(fVal(_))) => noWhy
-  // A NaN literal (KDNANK): kk:t90-float-literal-forms's point nan-literal-identity, which the
-  // registry decides one-positive-nan (parameter float-nan-literal-identity; t90 (3) leaves which NaN
-  // a literal names, and whether two NaN literals denote one element, unstated). The reading's
-  // statement: every NaN literal of a format, a string of the third production with that format's
-  // suffix (domains.md:1497), denotes one element of the format, whatever its spelling, a NaN whose
-  // sign is positive, and NaN literals of different formats are different elements. So the \dv is
-  // one element (here); two NaN literals of other text are one element where their suffixes name one
+  // A NaN literal (KDNANK): kk:t90-float-literal-forms (3) states, since KCore's rel65, that every
+  // NaN literal of a format, a string of the third production with that format's suffix
+  // (domains.md:1497), denotes one element of the format, whatever its spelling, and that NaN
+  // literals of different formats are different elements: a literal is a constant, the suffix names
+  // the format (1484-1490), and the production writes one token before it. That element's sign is
+  // t90's point nan-literal-sign (nan-literal-identity before rel65), which the registry decides
+  // one-positive-nan (parameter float-nan-literal-identity): a NaN whose sign is positive. So the
+  // \dv is one element (here); two NaN literals of other text are one element where their suffixes name one
   // format (1484-1490: NaN, NaNd, NaND and NaNp53x11 at binary64; NaNf, NaNF and NaNp24x8 at
   // binary32), apart where they name two (t90-nan-literal-spellings-one); and signFloat at one is
   // false (t90-nan-literal-sign-positive, at fSign). The reader holds a NaN literal by its format
@@ -12412,7 +12488,7 @@ module KORE-NATIVE
   // the other, so they are no one element. Against a token or a literal kore.k does not compute,
   // that literal's ticket (fInfMatchWhy, litWhy). Alternatives, probes with no reading (t90's
   // kore.k note), mutations t90-nan-literal-identity-occurrence-distinct-taken (no one-value fact),
-  // -spelling-distinct-taken and -negative-nan-taken.
+  // -spelling-distinct-taken and -negative-nan-taken (their ids keep the point's former name).
   rule [t90-nan-literal-one-element]: litWhy(dvLitFloat(fNaN(_, _))) => noWhy
   rule [t90-nan-literal-spellings-one]: dvMatchBy(false, dvLitFloat(fNaN(N1, M1)), dvLitFloat(fNaN(N2, M2)))
     => #if N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
@@ -12971,9 +13047,11 @@ module KORE-NATIVE
   // zero literal by t290's decided written-sign throughout (fZeroLit, the writer), so 0.0pNxM is the
   // positive zero, sign false, and -0.0pNxM the negative one, sign true. At a NaN literal: false,
   // by the registry's decided one-positive-nan (parameter float-nan-literal-identity, t90's point
-  // nan-literal-identity): the literal denotes the NaN of its format whose sign is positive, and
-  // signFloat retrieves the sign bit, true where it is set (1532-1536). Alternative: the probe
-  // t90-nan-literal-identity-negative-nan-taken (the literal the negative NaN).
+  // nan-literal-sign): the literal denotes the NaN of its format whose sign is positive, and
+  // signFloat retrieves the sign bit, true where it is set (1532-1536). Alternatives: t90's reading
+  // rest, the sign the interpretation's and signFloat (total, 1536) the unnamed application there
+  // (t90-nan-literal-sign-rest-taken), and the probe t90-nan-literal-identity-negative-nan-taken
+  // (the literal the negative NaN).
   // At a token (KDFLOAT8; a8's ruling of 2026-11-28): two grounds together fix the bit.
   // (a) The registry row float-infinity-token-order, t144's decided ends: Infinity and +Infinity
   // name the value above every other Float value and -Infinity the value below every other, each an

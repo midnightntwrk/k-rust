@@ -7,7 +7,7 @@ argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
 KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; it states no number of r2 or r3, so
-each pairing's end, and the open point, stand.
+each reading's end stands.
 The text: at the one sort SortS{}, r0 = a => b with priority{}("40"); r1 = a => c with
 priority{}("40") and priority{}("040"); r2 = b => d with priority{}("100") and priority{}("120");
 r3 = b => e with priority{}("110") and priority{}("130"). None has a requires. The text states that
@@ -16,22 +16,22 @@ The numbers (kk:t02-step-successors [ruling.kore] (1)). r0 has 40. r1's two attr
 number, 40, a leading zero changing nothing in a decimal numeral, so r1 has 40
 (kk:t422-two-priority-attributes-one-number, settled, whose text holds the same pair). r2 and r3
 are each of kk:t410-two-priority-attributes's form: r2's candidates are 100 and 120, r3's 110 and
-130 (kk:t410-two-priority-attributes (3), entry.toml :15). Each interval holds a candidate of the
+130 (kk:t410-two-priority-attributes (3), entry.toml :16). Each interval holds a candidate of the
 other (110 in [100, 120], 120 in [110, 130]), and no axiom of one number lies in either (40 is
 below both), so the two axioms' numbers order each other with no single number in an interval: the
 pair kore.k answered unsupported("KK-WAVE0-S2-PRIO-PAIR") before KD-T400.
-The strict ruling. r2 and r3 both apply at b, and no axiom of a smaller number does. Of the four
-pairings of their candidates, (100, 110), (100, 130) and (120, 130) put r2 first, so r3's guard
-holds r2's App, b, and b steps to d alone; (120, 110) puts r3 first, and b steps to e alone. The
-candidates give two ends, {Lblc{}(), Lbld{}()} and {Lblc{}(), Lble{}()} (below), so the strict end
-is open; that each axiom has one of its own candidates is t410's point, stated of one axiom, and
-whether the two vary together is stated by neither entry.
-The end in a run with no hypotheses. The registry decides t410's point (parameter
-rule-with-two-priorities, default priority-smaller, the entry's [default], entry.toml :82-86):
-"a rewrite or equation axiom whose marks state two numbers is read at its least stated number
-everywhere", a default stated of every axiom of the form. By KDEFAULTS (k-rust-a8's ruling of
-2026-11-27) a run with no hypotheses is that decision, at each axiom: r2 has 100 and r3 has 110, so
-the pairing is (100, 110), and no choice is left of whether the two vary together.
+The strict ruling. r2 and r3 both apply at b, and no axiom of a smaller number does. t410's point
+stays open between its two readings, but a reading holds at every axiom of the form together
+(kk:t410-two-priority-attributes (4b), entry.toml :21, and its [ruling.kore] "Where it bears",
+entry.toml :54: "an assignment that gives one axiom its smaller number and another its larger is no
+reading of the text"). So the text has two readings, not four pairings: priority-smaller gives r2
+100 and r3 110, and priority-larger gives r2 120 and r3 130. Each puts r2 first, so r3's guard
+holds r2's App, b, and b steps to d alone. Both readings give the one end {Lblc{}(), Lbld{}()}
+(below), so the strict end is settled at it: the end does not turn on t410's point, and no
+[default_end] is stated. The registry's decision of that point (parameter
+rule-with-two-priorities, default priority-smaller, the entry's [default], entry.toml :92-96)
+picks one of the two readings, and a run with no hypotheses (KDEFAULTS, k-rust-a8's ruling of
+2026-11-27), r2 at 100 and r3 at 110, gives the same end.
 The run, under kk:t02-step-successors [ruling.kore] (1)-(3). At a, r0 and r1 both apply, both of
 40, and no axiom of a smaller number stands at SortS{}: neither guards the other, so the element
 of a (one, stated) steps to the element of b and to the element of c (result restriction (3), each
@@ -46,8 +46,8 @@ definition before KD-T400 it answers unsupported("KK-WAVE0-S2-PRIO-PAIR"). The t
 a shows that "40" with "040" is the one number 40: were r1 of another number, one of the two would
 guard the other and one of b and c would not be reached. It kills no mutation: under
 t410-priority-larger-taken r2 has 120 and r3 130, the same order as 100 and 110, and the end is the
-same; only the pairing (120, 110), r2 at its largest beside r3 at its least, which no one reading
-taken at both axioms gives, ends in {Lblc{}(), Lble{}()}.
+same; only the pairing (120, 110), r2 at its largest beside r3 at its least, ends in
+{Lblc{}(), Lble{}()}, and that pairing is no reading of the text (t410 (4b)).
 '''
 
 [[end]]

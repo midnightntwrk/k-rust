@@ -25,6 +25,11 @@ What this control kills. hook-eq-bool-unchecked (MUTATIONS.toml) takes every BOO
 sentence as true of the hook (rule t340-hook-eq-false), so or keeps the hook's value and the end is
 the finals c(false). hook-eq-bool-ticket-kept, kore.k before HOOKEQB, decides no such sentence (rule
 t193-hook-eq-sifted), and the run answers or's KK-WAVE0-S2-HOOK-EQ.
+The departing implementations, weighed. Both measured legs compute a final (record32, request
+60c7e9ad04d7a487; kk:t340-hook-eq-values's notes; likely cause: no consistency check). The run
+applies or only at (false, false), where hook and sentence agree, so the final shows the hook's value,
+which no one disputes; a final computed from a theory with no model is supported by nothing
+(t340 (6)). The no model stands.
 '''
 
 [[end]]

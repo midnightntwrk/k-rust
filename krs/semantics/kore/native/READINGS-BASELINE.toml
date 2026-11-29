@@ -324,7 +324,8 @@ strict = false
 "kk:t529-string2token-hooked-sort#rest" = { status = "uncovered", waits_on = "TOKENSLICE", behind_ticket = ["KK-WAVE0-S2-HOOK"], reason = "As kk:t529-string2token-hooked-sort#no-model: the token hooks' signature names a sort with no hook, so string2token into Int answers KK-WAVE0-S2-HOOK (probed at b5121336b4)." }
 "kk:t529-string2token-hooked-sort#unnamed-element" = { status = "uncovered", waits_on = "TOKENSLICE", behind_ticket = ["KK-WAVE0-S2-HOOK"], reason = "As kk:t529-string2token-hooked-sort#no-model: the token hooks' signature names a sort with no hook, so string2token into Int answers KK-WAVE0-S2-HOOK (probed at b5121336b4)." }
 "kk:t90-float-literal-forms/literal-forms#productions" = { status = "uncovered", waits_on = "FLOATSLICE" }
-"kk:t90-float-literal-forms/nan-literal-identity#one-positive-nan" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t90-float-literal-forms/nan-literal-sign#one-positive-nan" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t90-float-literal-forms/nan-literal-sign#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t90-float-literal-forms/literal-forms#prose-form" = { status = "uncovered", waits_on = "FLOATSLICE", behind_ticket = ["KK-WAVE0-S2-FLOAT-FORM"], reason = "FLOAT4: a pick of the decided policy either-form-value, computed by rule t90-literal-forms-prose-form (DEFAULTS.toml) at a sign before a mantissa with no integer part; control c503-floatslice-t90-signed-fraction; the other reading alone is the mutant t90-literal-forms-productions-taken. Its pick at a field of 0 (no value) answers KK-WAVE0-S2-FLOAT-FORM: kore.k carries no \\dv that denotes nothing." }
 # KDT90: a8 ruled overflow-to-infinity and kore.k computes it (rules t90-out-of-range-overflow-to-infinity,
 # t90-out-of-range-match-infinity). Since rel51 it is the registry's decided default (row

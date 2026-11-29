@@ -14,19 +14,19 @@
 #   is declared at (SortKItem{}). So T is the finite sets of elements of KItem (kk:t34-collection-values),
 #   and sconcat is SET.concat there.
 #   The literals. NaN and NaNd are strings of FLOAT-SYNTAX's third production of one format, binary64
-#   (domains.md:1497, 1484-1490). kk:t90-float-literal-forms's point nan-literal-identity ((3)) is decided
-#   one-positive-nan (registry parameter float-nan-literal-identity): every NaN literal of a format
-#   denotes one element of the format, whatever its spelling. So \dv{KItem}("NaN") and \dv{KItem}("NaNd")
-#   are one element. The reading's evidence is measured behaviour where the text is silent (PROBE14,
-#   crates/k-rust/tests/fixtures/reference/hooks/README.md:1163; PROBE14b, README.md:1250, whose Set
-#   observation used |Set; this control reads SET.concat, which kore.k reads), not a sentence of the text.
+#   (domains.md:1497, 1484-1490). kk:t90-float-literal-forms (3) states that every NaN literal of a format
+#   denotes one element of the format, whatever its spelling: a literal is a constant, the suffix names
+#   the format, and the third production writes one token before it. So \dv{KItem}("NaN") and
+#   \dv{KItem}("NaNd") are one element, under each reading of t90's point nan-literal-sign (the
+#   element's sign, which this control does not read). PROBE14b (crates/k-rust/tests/fixtures/reference/hooks/README.md:1250)
+#   observed the pair with |Set; this control reads SET.concat, which kore.k reads.
 #   The value. item(NaN) and item(NaNd) are the set of one item, twice (kk:t34-collection-values). The two
 #   sets have that item in common, so sconcat has no value there: the sets are nilpotent
 #   (kk:t35-set-concat-overlap; domains.md:705-709). The idem{}() attribute states no value where the two
 #   sets share an item (kk:t35-set-concat-overlap [ruling] and reason (3)), and no axiom states one. c at
 #   an argument with no value has none (kk:t10-fn-innermost (2)): the start denotes nothing.
 #   The end: done of the empty set (kk:t07-undefined-initial-term).
-#   What this control tells. Under nan-literal-identity's probe alternative spelling-distinct (NaN and
+#   What this control tells. Under the probe alternative spelling-distinct (NaN and
 #   NaNd two elements of binary64; mutation t90-nan-literal-identity-spelling-distinct-taken) the two
 #   items are apart and the concatenation is the set of both, so the start has one value and the end
 #   holds the c-term. Under occurrence-distinct (the literal not one element;

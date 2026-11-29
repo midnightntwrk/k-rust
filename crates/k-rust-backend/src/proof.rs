@@ -415,10 +415,18 @@ pub fn prove_claim(
     // per reading of it: a default-mode proof takes the reading `residue` and records it, and a
     // strict one stops at the claim's left-hand side, taking no reading of it (the
     // `open(mint-literal-out-of-range)` halt), without
-    // a step (`crate::literal`).
-    if crate::literal::answer(&claim.open_literals)
-        .is_some_and(|answer| answer != crate::open_point::Answer::Read)
-    {
+    // a step (`crate::literal`). A strict proof stops there too, without a step, at a reading the
+    // load's verdicts rest on unasked by any step (`open_point::unread_load_verdict_reading`).
+    let unread = match crate::open_point::unread_load_verdict_reading(definition.load_readings()) {
+        Some(point) => Some(crate::simplify::SimplificationError::OpenPoint {
+            point,
+            term: claim.lhs.term.clone(),
+        }),
+        None => crate::literal::answer(&claim.open_literals)
+            .is_some_and(|answer| answer != crate::open_point::Answer::Read)
+            .then(|| crate::literal::open_point_failure(&claim.lhs.term)),
+    };
+    if let Some(failure) = unread {
         return Ok(ProofResult {
             status: ProofStatus::Indeterminate,
             leaves: vec![ProofLeaf {
@@ -426,7 +434,7 @@ pub fn prove_claim(
                 depth: 0,
                 trace: Vec::new(),
                 outcome: ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
-                    crate::literal::open_point_failure(&claim.lhs.term),
+                    failure,
                 )),
                 certified: false,
                 contradicted_total: None,
