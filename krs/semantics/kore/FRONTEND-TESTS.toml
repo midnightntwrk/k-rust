@@ -18,10 +18,15 @@
 # the hypothesis is no other hypothesis's, and asserts krs's outcomes there, the readings krs
 # records, and KCore's registry's rows for the entry (none, or the decided row the test states).
 # Its status is distinguishing-control: it covers nothing. A reading is covered only where the
-# registry decides it and a test asserts that krs computes its outcome on the control. One point is
-# decided, kk:t434-literal-equal-prec-regex at literal-first (the member prec-order[kw]), and
-# t434_prec_order_kw asserts that krs computes it and records the reading; no row form records
-# that coverage yet, so its row stands here as a control.
+# registry decides it and a test asserts that krs computes its outcome on the control. Every point
+# here is decided (rel51), and krs computes all five: kk:t430-literal-two-prec at per-production,
+# asserted by t430_per_production; kk:t431-literal-keyword-and-token at per-production-token (the
+# member per-production-arbitrary[token]), asserted by t431_per_production_arbitrary_token;
+# kk:t434-literal-equal-prec-regex at literal-first (the member prec-order[kw]), asserted by
+# t434_prec_order_kw; and kk:t433-literal-own-prec-before-regex and kk:t435-literal-rule-view at
+# literal-first, asserted by t433_literal_first and t435_literal_first (a program parse records
+# the reading; a load, t435's input, records none). No row form records a coverage yet, so every
+# row stands here as a control.
 #
 # [[not_distinguishable]]: a relation, no status of its own: `reading` is the `member` of the
 # `family` (a family's reading id of the same entry), their behaviours the same, so the two are one

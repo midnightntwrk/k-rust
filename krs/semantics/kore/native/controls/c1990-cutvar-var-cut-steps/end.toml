@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c1990-cutvar-var-cut-steps (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1990-CUTVAR-VAR-CUT-STEPS"
+argument = '''
+The text: constants a and b, apart, each one element; g of one argument, one value at every
+argument; h of one argument; no g-term and no h-term is a's or b's element, and nothing is written
+of g-terms and h-terms. Two rewrite axioms: r1 = h(X) => a (no priority mark, 50) and
+r2 = g(Y) => b [priority(60)]. The start is g(a), one element. Write T for g(a) and
+H for \exists X. h(X), the union of h's instances.
+At T. A rule of a larger number is tried only where every rule of a smaller number does not apply
+(kk:t01-rule-applies). r2 matches T (Y at a's element), so whether T steps by r2 rests on r1.
+Whether r1 applies is whether T is some h-term's element, which no sentence states (g-terms and
+h-terms): the fact the step needs is \exists X. h(X), a pattern of the text's own symbols, and r1's
+right side holds no variable, so the successor is a whichever instance T is
+(kk:t423-unstated-fact-conditional-end (6)(ii), (7); k-rust-a8's ruling of 2026-11-30, CONDEND2).
+r1's verdict is the one open one. T is one element, so in each model T is within H or shares no
+element with it, and the theory decides neither.
+  - T within H: r1 applies and r2 is not tried; T steps to a. No rule applies at a (no h-term and
+    no g-term is a's element), so a is final, under W2's predicate, the start meets the left side
+    with its variable bound: \and(a, \ceil(\and(g(a), \exists X. h(X)))), the inner \and's
+    operands in A4's order (an application before \exists).
+  - T outside H: r1 does not apply, so r2 is tried and applies; the cut state T steps to b, and is
+    not final. The cut is carried past the step as the predicate that T shares no element with H
+    (k-rust-a8's ruling of 2026-11-30, CUTVAR: ../SCHEMA.md 2.3, "W1's cut, carried past a step",
+    L's variables bound by \exists as in W2): \not(\ceil(\and(g(a), \exists X. h(X)))). No rule
+    applies at b (no h-term and no g-term is b's element), so b is final under it.
+The end: the two finals, one list in every model while the elements vary. The binder is written
+\exists{SortS{}}, the state's sort; the normal form renames each final's variable (VarAlpha0), as
+kore.k's end writer does. kore.k computes it by [t423-condnf-var-split] at T, then
+[t423-condnf-var-cut-steps] in the cut branch. Until CUTVAR kore.k answered the cut verdict's
+ticket KK-WAVE0-L3-UNSTATED there (mutation t423-condnf-var-cut-interim-taken); a run that dropped
+the carried cut would end b bare, a final in models where T is h's element too, where b is not
+reached (mutation t423-condnf-var-cut-carry-dropped).
+'''
+
+[[end]]
+finals = [
+  '''\and{SortS{}}(Lbla{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lbla{}()), \exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{})))))''',
+  '''\and{SortS{}}(Lblb{}(), \not{SortS{}}(\ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lbla{}()), \exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{}))))))''',
+]

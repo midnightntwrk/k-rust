@@ -5350,6 +5350,10 @@ fn skipped_summary(skipped: &k_rust_backend::hook_laws::Skipped) -> String {
     let reasons = [
         (skipped.requires_false, "requires false"),
         (skipped.requires_undecided, "requires undecided"),
+        (
+            skipped.requires_reading,
+            "requires decided only by reading its condition encoding as \"P holds\"",
+        ),
         (skipped.preempted, "preempted by a higher-priority equation"),
         (skipped.self_applied, "evaluated by the equation itself"),
         (skipped.unevaluated, "left unevaluated"),

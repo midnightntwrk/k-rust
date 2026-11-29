@@ -478,9 +478,9 @@ pub struct ComputedRuleAttributes {
     /// For a rewrite rule or a term equation (a function's, a simplification's, a ceil axiom's),
     /// the registry rows its `requires` reads where its condition slot's encoding
     /// `\equals{Bool, S}(P, true)` is read as "`P` holds" ([`RequiresReads`]). A rewrite step
-    /// and an equation's attempt ask them, and so does an `smt-lemma`'s statement in the solver's
-    /// prelude (`smt::lemma_assertions`). Empty for every other rule. Set when the definition is
-    /// loaded, on every route.
+    /// asks them (`rewrite::apply`), as does an equation's application and an `smt-lemma`'s
+    /// statement in the solver's prelude (`smt::lemma_assertions`). Empty for every other rule.
+    /// Set when the definition is loaded, on every route.
     pub requires_reads: RequiresReads,
     /// The literals of the sentence whose element the literal rules leave open, as written, in
     /// first-read order (`crate::literal`): an execution marks every attempt of the rule, and
@@ -674,6 +674,11 @@ pub struct PredicateRewriteRule {
     /// The sentence's open literals, as [`ComputedRuleAttributes::open_literals`] states them for
     /// a term equation; empty from [`PredicateRewriteRule::new`].
     pub open_literals: Arc<[Arc<str>]>,
+    /// The registry rows its `requires` reads, its condition slot's encoding
+    /// `\equals{Bool, S}(P, true)` read as "`P` holds" ([`RequiresReads`]), as
+    /// [`ComputedRuleAttributes::requires_reads`] states them for a term equation; set when the
+    /// definition is loaded, empty from [`PredicateRewriteRule::new`].
+    pub requires_reads: RequiresReads,
 }
 
 /// Every variable a predicate equation mentions, free or bound, and those free variables of
@@ -715,6 +720,7 @@ impl PredicateRewriteRule {
             unbound_result_variables,
             variables: PredicateRuleVariables { all, unbound },
             open_literals: Arc::from([]),
+            requires_reads: RequiresReads::default(),
         }
     }
 }
@@ -2670,7 +2676,7 @@ pub fn internalize_axiom(
             else {
                 return Ok(vec![]);
             };
-            let requires_predicates =
+            let requires =
                 internalize_requires(definition, requires, sort_parameters, injection_role)?;
             let (rhs, ensures) = internalize_term_rhs(
                 definition,
@@ -2683,16 +2689,18 @@ pub fn internalize_axiom(
             let renaming = SharedRenaming::default();
             let rename =
                 |variable: &Variable| renaming.rename(variable, VariableProvenance::Equation);
-            let rule = make_rule(
-                rename_term(&lhs, rename),
-                rename_rhs(rhs, rename),
-                rename_predicates(&requires_predicates, rename),
-                rename_predicates(&ensures, rename),
-                attributes.clone(),
-                BTreeSet::new(),
-                None,
-            );
-            Ok(vec![InternalizedRule::Term(RuleKind::Simplification, rule)])
+            Ok(vec![InternalizedRule::Term(
+                RuleKind::Simplification,
+                make_rule(
+                    rename_term(&lhs, rename),
+                    rename_rhs(rhs, rename),
+                    rename_predicates(&requires, rename),
+                    rename_predicates(&ensures, rename),
+                    attributes.clone(),
+                    BTreeSet::new(),
+                    None,
+                ),
+            )])
         }
         ClassifiedAxiom::Function {
             sort_parameters,
@@ -2868,16 +2876,18 @@ pub fn internalize_axiom(
                         (Cow::Borrowed(_), Cow::Borrowed(_)) => written.clone(),
                         (requires, rhs) => stated(requires, rhs)?,
                     };
-                    let rule = make_rule(
-                        rename_term(&substitute(&lhs, &reading.bindings), rename),
-                        rhs,
-                        requires,
-                        ensures,
-                        attributes.clone(),
-                        BTreeSet::new(),
-                        split.then_some(index),
-                    );
-                    Ok(InternalizedRule::Term(RuleKind::Function, rule))
+                    Ok(InternalizedRule::Term(
+                        RuleKind::Function,
+                        make_rule(
+                            rename_term(&substitute(&lhs, &reading.bindings), rename),
+                            rhs,
+                            requires,
+                            ensures,
+                            attributes.clone(),
+                            BTreeSet::new(),
+                            split.then_some(index),
+                        ),
+                    ))
                 })
                 .collect()
         }
@@ -2949,7 +2959,10 @@ pub fn internalize_axiom(
                 rule.computed_attributes.written_hookless_literals =
                     Arc::new(crate::hookless::written_literals(rule));
             }
-            InternalizedRule::Predicate(rule) => rule.open_literals = Arc::clone(&open_literals),
+            InternalizedRule::Predicate(rule) => {
+                rule.open_literals = Arc::clone(&open_literals);
+                rule.requires_reads = equation_requires_reads(axiom);
+            }
         }
         if let InternalizedRule::Term(
             RuleKind::Function | RuleKind::Simplification | RuleKind::Ceil,
@@ -2964,9 +2977,10 @@ pub fn internalize_axiom(
     Ok(rules)
 }
 
-/// [`RequiresReads`] of a term equation's `requires` (a function's with its evaluated premise
-/// conjoined, a simplification's, a ceil axiom's), the condition slot the load reads with
-/// [`PredicateReading::Slot`], its root a positive position. Empty for every other axiom.
+/// [`RequiresReads`] of an equation's `requires` (a function's with its evaluated premise
+/// conjoined, a simplification's of a term or of a predicate, a ceil axiom's), the condition
+/// slot the load reads with [`PredicateReading::Slot`], its root a positive position. Empty for
+/// every other axiom.
 fn equation_requires_reads(axiom: &ClassifiedAxiom) -> RequiresReads {
     let mut reads = RequiresReads::default();
     match axiom {
@@ -2983,10 +2997,8 @@ fn equation_requires_reads(axiom: &ClassifiedAxiom) -> RequiresReads {
             }
             visit_condition_encodings(requires, true, &mut reads);
         }
-        ClassifiedAxiom::Simplification { requires, lhs, .. } if is_term_pattern(lhs) => {
-            visit_condition_encodings(requires, true, &mut reads);
-        }
-        ClassifiedAxiom::Ceil { requires, .. } => {
+        ClassifiedAxiom::Simplification { requires, .. }
+        | ClassifiedAxiom::Ceil { requires, .. } => {
             visit_condition_encodings(requires, true, &mut reads);
         }
         _ => {}
@@ -4575,7 +4587,13 @@ fn encoded_condition<'p>(
 /// (`rewrite::apply::requires_reading_answer`): where `P` is refuted, neither reading holds. A
 /// term equation's `requires` is the same slot ([`equation_requires_reads`]), and an attempt of
 /// it reads them where its `requires` is decided to hold, or, for an encoding in a position that
-/// is not positive, decided either way (`simplify::requires_reading_verdict`).
+/// is not positive, decided either way (`simplify::requires_reading_verdict`). A claim's
+/// `requires`, the left-hand side's first slot ([`condition_slot_reads`]), selects the claim's
+/// instances, so a proof of it reads them at its start, and an application of it as a
+/// circularity wherever its match does not fail (`claim::ReachabilityClaim::requires_reads`);
+/// its `ensures`, each right-hand disjunct's last slot, states its destination, so a proof's
+/// leaf reads them where its outcome rests on the destination
+/// (`claim::ReachabilityClaim::ensures_reads`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RequiresReads {
     /// An encoding of a predicate at Bool (`requires-predicate-at-bool`).
@@ -4597,11 +4615,21 @@ impl RequiresReads {
         self.predicate_at_bool || self.several_values
     }
 
-    /// The readings work that takes the `requires` by the condition slot's reading takes (a step,
-    /// an attempt, or an `smt-lemma`'s statement): each row's default, `can-evaluate-to-true` (a
-    /// `requires` holds where `true` is among the values it denotes), which is what reading
-    /// `\equals{Bool, S}(P, true)` as "`P` holds" gives, each with its point. Empty where the
-    /// `requires` reads no row.
+    /// The rows either of `self` and `other` reads, an encoding in a position that is not
+    /// positive in either being one in the union.
+    #[must_use]
+    pub fn union(self, other: Self) -> Self {
+        Self {
+            predicate_at_bool: self.predicate_at_bool || other.predicate_at_bool,
+            several_values: self.several_values || other.several_values,
+            negative: self.negative || other.negative,
+        }
+    }
+
+    /// The readings a step or an attempt resting on these rows takes: each row's default,
+    /// `can-evaluate-to-true` (a `requires` holds where `true` is among the values it denotes),
+    /// which is what the condition slot's reading of `\equals{Bool, S}(P, true)` as "`P` holds"
+    /// gives, each with its point; empty where it reads none.
     #[must_use]
     pub(crate) fn readings(
         self,
@@ -4625,13 +4653,60 @@ impl RequiresReads {
         .map(|(_, point)| (point, ParameterReading::of(point, CAN_EVALUATE_TO_TRUE)))
         .collect()
     }
+
+    /// Whether a decision that such a `requires` holds (`holds`) or is refuted rests on these
+    /// rows. A decision that it holds rests on every row it reads: the slot's reading holds
+    /// wherever `true` is among `P`'s values, the written equality only where `P` denotes `true`
+    /// alone. A refutation rests on them only for an encoding in a position that is not positive
+    /// ([`Self::negative`]): of a positive one it refutes the written equality too, which holds
+    /// only where the slot's reading does.
+    #[must_use]
+    pub fn decision_rests_on_rows(self, holds: bool) -> bool {
+        if holds { self.any() } else { self.negative }
+    }
+
+    /// How work answers these rows where it has decided such a `requires` to hold (`holds`) or
+    /// to be refuted, with the point of the first row it reads; `None` where the decision rests
+    /// on none ([`Self::decision_rests_on_rows`]).
+    pub(crate) fn answer(
+        self,
+        holds: bool,
+    ) -> Option<(crate::open_point::OpenPoint, crate::open_point::Answer)> {
+        if !self.decision_rests_on_rows(holds) {
+            return None;
+        }
+        let readings = self.readings();
+        let &(point, _) = readings.first()?;
+        let readings: Vec<_> = readings.iter().map(|&(_, reading)| reading).collect();
+        Some((point, crate::open_point::answer(point, &readings)))
+    }
+
+    /// Whether a symbolic statement of such a `requires` as "`P` holds" (a fact the solver is
+    /// given under it) takes these rows' readings ([`crate::open_point::decides_symbolically`]):
+    /// always where it reads none; in a default-mode scope, which records them; and nowhere
+    /// else, where the statement is left out, which only weakens what is known and holds in
+    /// every reading. The fact rests on every row the `requires` reads, whatever their
+    /// positions, since the slot's reading and the written equality part on the antecedent.
+    #[cfg(any(feature = "z3", test))]
+    pub(crate) fn stated_symbolically(self) -> bool {
+        self.readings().into_iter().all(|(point, reading)| {
+            crate::open_point::decides_symbolically(point, &[Some(reading.reading)])
+        })
+    }
 }
 
 /// [`RequiresReads`] of a rewrite rule's left-hand side `lhs`, from its condition slot
 /// ([`ConditionSlot::Last`], [`side_components`]) as the load reads it.
 fn requires_slot_reads(lhs: &kore::Pattern) -> RequiresReads {
+    condition_slot_reads(lhs, ConditionSlot::Last)
+}
+
+/// [`RequiresReads`] of a side `side` whose condition slot is `slot`, as [`internalize_side`]
+/// reads that slot with [`PredicateReading::Slot`] (a rewrite rule's left-hand side at
+/// [`ConditionSlot::Last`], a claim's at [`ConditionSlot::First`]).
+pub(crate) fn condition_slot_reads(side: &kore::Pattern, slot: ConditionSlot) -> RequiresReads {
     let mut reads = RequiresReads::default();
-    for (component, in_slot) in side_components(lhs, ConditionSlot::Last) {
+    for (component, in_slot) in side_components(side, slot) {
         if in_slot {
             visit_condition_encodings(component, true, &mut reads);
         }
@@ -5636,6 +5711,7 @@ pub(crate) fn rename_predicate_rule_apart(
             unbound: rename_set(unbound),
         },
         open_literals: Arc::clone(&rule.open_literals),
+        requires_reads: rule.requires_reads,
     };
     Some((renamed, renaming))
 }

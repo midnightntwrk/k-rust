@@ -3232,8 +3232,11 @@ impl<'a> Matcher<'a> {
     /// of a constructor production that overloads a function production (kk:t330-ovl-fun-ctor,
     /// [`Matcher::overloads_function`]) from a term of another root. On the pattern's side it
     /// never may: whether the left side's application is that term turns on elements of its
-    /// arguments' sorts the text leaves unconfined (kk:t332-ovl-fun-lhs-int, default `rest`),
-    /// so the pair is left undecided and the point named
+    /// arguments' sorts the text leaves unconfined (kk:t332-ovl-fun-lhs-int), and under the
+    /// default `terms-only`, which confines them to its terms, on whether the function takes
+    /// some covered argument to the subject, an inversion krust does not compute; a root
+    /// refutation would answer `no` where `terms-only` answers `yes`, so the pair is left
+    /// undecided and the point named
     /// ([`crate::open_point::separates_overloading_constructor_pattern`]). On the subject's
     /// side alone, the subject is a term of the constructor, and separating it is its
     /// constructor sentences at the arguments the function does not cover, the reading
@@ -4163,8 +4166,11 @@ impl<'a> Matcher<'a> {
             // occurrence below an injection is left so too, withheld pending KRS's entry on it
             // (`rigid_occurrence`). The two sides share variables in `Implies` mode, and in the
             // other modes once a pattern variable bound to a subject variable is substituted into
-            // a map key or set element. A cycle through `kseq` refutes only where the step reads
-            // `k-sequence-freeness` (`RigidCycle::refutes`); otherwise the pair is left so.
+            // a map key or set element. Every rigid cycle refutes only where the step reads the
+            // finiteness it rests on (`RigidCycle::refutes`): `k-sequence-freeness` through
+            // `kseq` alone, `constructor-terms-finite` through any other free constructor (beside
+            // `k-sequence-freeness` where the path also passes a `kseq`); otherwise the pair is
+            // left so.
             return match rigid_occurrence(&variable, &term) {
                 Some(cycle) if cycle.refutes() => Err(FailReason::VariableRecursion(cycle)),
                 Some(_) | None => self.defer(Term::variable(variable), term),

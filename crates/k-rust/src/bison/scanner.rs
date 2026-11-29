@@ -170,16 +170,15 @@ impl Scanner {
                             continue;
                         };
                         // A regex at another precedence is another token (`TokenIdentity`). A
-                        // literal is keyed by its text alone, and K's text does not settle
-                        // whether a literal may have two precedences or how it then lexes
-                        // (`kk:t430-literal-two-prec`, `kk:t431-literal-keyword-and-token`, both
-                        // unsettled); the text is valid under each reading, so the export keeps
-                        // the first precedence and its scanner halts at the literal's tokens
-                        // (`HaltReason::TwoPrecedences`), taking no reading. The in-process
-                        // scanner leaves one case to the parse's outcome, two token productions
-                        // that write `prec` with one sort at the top and no regex at the token
-                        // (`TokenLexing::DecidedByParse`); a generated scanner cannot see the
-                        // parse, so it halts there too (docs/compatibility.md).
+                        // literal is keyed by its text alone. A literal two productions give two
+                        // precedences lexes as the token written at the highest
+                        // (`kk:t430-literal-two-prec`, `kk:t431-literal-keyword-and-token`,
+                        // decided per-production and per-production-token), which the in-process
+                        // scanner computes by letting only that token's productions take it. A
+                        // generated scanner gives each literal one token kind, so the export
+                        // keeps the first precedence and its scanner halts at the literal's
+                        // tokens (`HaltReason::TwoPrecedences`), the default not computed there
+                        // (docs/compatibility.md).
                         let precedence = token_precedence(&key, declared);
                         // The in-process program grammar reads no `#Layout` production as a
                         // token, so the check does not count one either.
@@ -669,10 +668,12 @@ impl FlexRule {
 /// layout regex (at the default zero) where `p` is zero or less, can match the literal at its
 /// whole length. K's text does not settle which of the two the lexer takes
 /// (`kk:t433-literal-own-prec-before-regex`, a regex at a higher precedence, and
-/// `kk:t434-literal-equal-prec-regex`, at the same one, both unsettled), so the Flex rule order
-/// would take a reading krust does not; the literal's rule instead stops the scan where it
-/// matches, at the parse that meets the token, and a program that holds no such token is read as
-/// before.
+/// `kk:t434-literal-equal-prec-regex`, at the same one); the registry rows
+/// `literal-own-prec-below-regex` and `literal-equal-prec-regex` decide literal-first, which the
+/// generated scanner does not compute, and the Flex rule order would take another reading; the
+/// literal's rule instead stops the scan where it matches, at the parse that meets the token,
+/// naming the row, its default and its `krust-rel51-pending-*` ticket, and a program that holds
+/// no such token is read as before.
 ///
 /// The generated scanner decides which literals halt from the regexes alone, where the
 /// in-process scanner decides at each token: a `$`- or `^`-anchored competitor can match the
@@ -1135,7 +1136,12 @@ mod tests {
                 "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, default \
                  literal-first; ticket krust-rel51-pending-literal-own-prec-below-regex)",
             ),
-            (2, "2", "kk:t434-literal-equal-prec-regex (unsettled"),
+            (
+                2,
+                "2",
+                "literal-equal-prec-regex (kk:t434-literal-equal-prec-regex, default \
+                 literal-first; ticket krust-rel51-pending-literal-equal-prec-regex)",
+            ),
         ] {
             let message = crate::inner::beside_regex_halt_message(
                 "abc",

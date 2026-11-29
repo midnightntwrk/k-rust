@@ -30,16 +30,22 @@
 //!
 //! Each test asserts the state of KCore's registry (`kcore/open-points.toml`) at its point
 //! ([`registry_is_as_stated`]): no row, or the one decided row the point states, and it fails
-//! once that state changes, until it is rewritten to assert what the change calls for. One point
-//! is decided: `kk:t434-literal-equal-prec-regex`, by the row `literal-equal-prec-regex` at
-//! literal-first. There krs's program parser lexes `abc` by the decided reading and records the
-//! row's reading on each answer that rests on it (`ParsedProgram::readings`,
-//! `ProgramParseError::readings`), and the tests assert both: that krs computes the decided
-//! reading's outcome on the control, which covers literal-first's hypothesis (the member
-//! `prec-order[kw]`), and that the answers name the reading they rest on
-//! ([`decided_reading_is_computed`]). The outcome vector alone could not say so, since literal-first
-//! and `prec-order[kw]` admit the same one; the record names the reading. Every test asserts what
-//! krs does now, exactly, its record included.
+//! once that state changes, until it is rewritten to assert what the change calls for. Every
+//! literal point here is decided (rel51): `kk:t430-literal-two-prec` by the row
+//! `literal-two-token-productions` at per-production, `kk:t431-literal-keyword-and-token` by
+//! `literal-keyword-and-token-production` at per-production-token (the member
+//! `per-production-arbitrary[token]`), `kk:t433-literal-own-prec-before-regex` by
+//! `literal-own-prec-below-regex`, `kk:t434-literal-equal-prec-regex` by
+//! `literal-equal-prec-regex` (the member `prec-order[kw]`) and `kk:t435-literal-rule-view` by
+//! `literal-own-prec-in-rule-view`, the last three at literal-first. Where a program is the input,
+//! krs's program parser lexes `abc` by the decided reading and records the row's reading on each
+//! answer that rests on it (`ParsedProgram::readings`, `ProgramParseError::readings`), and the
+//! tests assert both: that krs computes the decided reading's outcome on the control, which covers
+//! the decided reading's hypothesis, and that the answers name the reading they rest on
+//! ([`decided_reading_is_computed`]). Where a reading is a family's member the outcome vector alone
+//! could not say so, since the two admit the same one; the record names the reading. A rule view's
+//! load (t435) records none, so there the outcome alone is asserted. Every test asserts what krs
+//! does now, exactly, its record included.
 
 use k_rust::{
     builtin::embedded,
@@ -60,8 +66,9 @@ enum Outcome {
     /// place needs; for a text, the frontend refuses it.
     NoParse,
     /// The consumer refuses the input naming the point's entry, as one whose parse the text does
-    /// not state: the `rest` reading's outcome where the other readings part. krs's lexer gives it
-    /// by stopping at the token `abc`, citing the entry.
+    /// not state: the `rest` reading's outcome where the other readings part. A lexer gives it by
+    /// stopping at the token `abc`, citing the entry ([`halts_at_abc`]); krs gives it at no point
+    /// here, every point being decided.
     Halt,
 }
 
@@ -115,8 +122,24 @@ struct Point {
 /// A reading of a registry row as krs's frontend records it: `(parameter, reading)`.
 type Recorded = (&'static str, &'static str);
 
+/// The registry row of `kk:t430-literal-two-prec`, decided at per-production.
+const LITERAL_TWO_TOKEN_PRODUCTIONS: Recorded = ("literal-two-token-productions", "per-production");
+
+/// The registry row of `kk:t431-literal-keyword-and-token`, decided at per-production-token.
+const LITERAL_KEYWORD_AND_TOKEN_PRODUCTION: Recorded = (
+    "literal-keyword-and-token-production",
+    "per-production-token",
+);
+
 /// The registry row of `kk:t434-literal-equal-prec-regex`, decided at literal-first.
 const LITERAL_EQUAL_PREC_REGEX: Recorded = ("literal-equal-prec-regex", "literal-first");
+
+/// The registry row of `kk:t433-literal-own-prec-before-regex`, decided at literal-first.
+const LITERAL_OWN_PREC_BELOW_REGEX: Recorded = ("literal-own-prec-below-regex", "literal-first");
+
+/// The registry row of `kk:t435-literal-rule-view`, decided at literal-first. The rule view's
+/// load records no reading, so it is the decided row only.
+const LITERAL_OWN_PREC_IN_RULE_VIEW: Recorded = ("literal-own-prec-in-rule-view", "literal-first");
 
 /// A reading whose open choice is one of its members' behaviours: its hypotheses are its members,
 /// each named `<reading>[<member>]` and given the outcome vectors of its one behaviour.
@@ -128,9 +151,11 @@ struct Family {
 /// `kk:t430-literal-two-prec`: `Foo ::= "abc" [token, prec(1)]` and `Bar ::= "abc" [token, prec(2)]`.
 /// per-production: `abc` lexes as `Bar`, so `foo(abc)` does not parse and `bar(abc)` does;
 /// one-terminal: both parse; rest: `bar(abc)` parses, on which both agree, and `foo(abc)` is
-/// refused naming the entry. krs stops at `abc` only where the readings part: it parses
-/// `bar(abc)`, recording no reading, as it takes none, and stops at `foo(abc)`, which is rest's
-/// outcome.
+/// refused naming the entry. The registry decides per-production (`literal-two-token-productions`):
+/// the two literals are equally specific, so `prec` orders them as written and Bar's, at 2, is
+/// tried first. krs lexes `abc` as Bar in both programs, so it parses `bar(abc)` and fails to
+/// parse `foo(abc)` as an ordinary failure, recording the reading at both. Every program writes
+/// the token, so there is no control.
 const T430: Point = Point {
     entry: "kk:t430-literal-two-prec",
     text: include_str!(
@@ -147,9 +172,12 @@ const T430: Point = Point {
     ],
     families: &[],
     identified: &[],
-    decided: None,
-    krs: &[Halt, Parses],
-    recorded: &[&[], &[]],
+    decided: Some(LITERAL_TWO_TOKEN_PRODUCTIONS),
+    krs: &[NoParse, Parses],
+    recorded: &[
+        &[LITERAL_TWO_TOKEN_PRODUCTIONS],
+        &[LITERAL_TWO_TOKEN_PRODUCTIONS],
+    ],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
@@ -158,7 +186,12 @@ const T430: Point = Point {
 /// converse; per-production-arbitrary: exactly one of them, the text not saying which, a family
 /// whose members are the keyword chosen and Foo's token chosen, per-production-keyword and
 /// per-production-token being those members; one-terminal: both; rest: both refused naming the
-/// entry, no reading agreeing on either.
+/// entry, no reading agreeing on either. The registry decides per-production-token
+/// (`literal-keyword-and-token-production`): the keyword has the default precedence zero and
+/// Foo's token writes 1, so Foo's is tried first. krs lexes `abc` as Foo in both programs, so it
+/// parses `foo(abc)` and fails to parse `exp(abc)` as an ordinary failure, recording the reading
+/// at both, which covers the member `per-production-arbitrary[token]`. Every program writes the
+/// token, so there is no control.
 const T431: Point = Point {
     entry: "kk:t431-literal-keyword-and-token",
     text: include_str!(
@@ -193,16 +226,21 @@ const T431: Point = Point {
         ),
         ("per-production-token", "per-production-arbitrary", "token"),
     ],
-    decided: None,
-    krs: &[Halt, Halt],
-    recorded: &[&[], &[]],
+    decided: Some(LITERAL_KEYWORD_AND_TOKEN_PRODUCTION),
+    krs: &[NoParse, Parses],
+    recorded: &[
+        &[LITERAL_KEYWORD_AND_TOKEN_PRODUCTION],
+        &[LITERAL_KEYWORD_AND_TOKEN_PRODUCTION],
+    ],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t433-literal-own-prec-before-regex`: `Name ::= r"[a-c]+" [token, prec(2)]` and
 /// `Kw ::= "abc" [token, prec(1)]`. literal-first: `kw(abc)` parses, `name(abc)` does not;
 /// prec-order: the converse; rest: both refused naming the entry. Under every reading `name(cab)`
-/// is a `Name`.
+/// is a `Name`. The registry decides literal-first (`literal-own-prec-below-regex`): krs parses
+/// `kw(abc)` and fails to parse `name(abc)` as an ordinary failure, recording the reading at both,
+/// and parses the control with none recorded.
 const T433: Point = Point {
     entry: "kk:t433-literal-own-prec-before-regex",
     text: include_str!(
@@ -219,9 +257,12 @@ const T433: Point = Point {
     ],
     families: &[],
     identified: &[],
-    decided: None,
-    krs: &[Halt, Halt],
-    recorded: &[&[], &[]],
+    decided: Some(LITERAL_OWN_PREC_BELOW_REGEX),
+    krs: &[Parses, NoParse],
+    recorded: &[
+        &[LITERAL_OWN_PREC_BELOW_REGEX],
+        &[LITERAL_OWN_PREC_BELOW_REGEX],
+    ],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
@@ -263,7 +304,9 @@ const T434: Point = Point {
 /// prec-order: the rule is a parse error at `abc`; rest: the readings part on the text's validity,
 /// and the text is refused naming the entry. Under literal-first and prec-order the program
 /// `kw(abc)` parses, no regex matching `abc` in the program view, so the rule alone tells them apart
-/// and is the one input.
+/// and is the one input. The registry decides literal-first (`literal-own-prec-in-rule-view`):
+/// krs's rule parser lexes `abc` as the literal, the rule parses and the text compiles; a load
+/// records no reading.
 const T435: Point = Point {
     entry: "kk:t435-literal-rule-view",
     text: include_str!(
@@ -280,10 +323,10 @@ const T435: Point = Point {
     ],
     families: &[],
     identified: &[],
-    decided: None,
-    krs: &[Halt],
+    decided: Some(LITERAL_OWN_PREC_IN_RULE_VIEW),
+    krs: &[Parses],
     recorded: &[&[]],
-    krs_compiles: false,
+    krs_compiles: true,
 };
 
 /// `kk:t112-prio-owise-written-rejected`: a rule writing `[owise, priority(40)]` beside a second
@@ -605,7 +648,10 @@ fn registry_is_as_stated(point: &Point) {
 
 /// Where the registry decides the point: krs's outcomes are among the decided reading's, and
 /// every reading krs records at an input is the decided row's, at least one input recording it,
-/// so its answers name the reading they rest on. Nothing where the point is undecided.
+/// so its answers name the reading they rest on. Nothing where the point is undecided. A point
+/// observed through a load or a compile ([`Inputs::Rules`], [`Inputs::Definition`]) has no record
+/// to name it: krs's loader and compiler carry no reading to their caller, so there the outcome
+/// alone is asserted, and that no reading is recorded.
 fn decided_reading_is_computed(point: &Point, krs: &[(Outcome, Vec<Recorded>)]) {
     let Some(row @ (_, default)) = point.decided else {
         return;
@@ -622,6 +668,14 @@ fn decided_reading_is_computed(point: &Point, krs: &[(Outcome, Vec<Recorded>)]) 
         "{}: krs records a reading other than the decided row's: {krs:?}",
         point.entry
     );
+    if !matches!(point.inputs, Inputs::Programs(_)) {
+        assert!(
+            krs.iter().all(|(_, readings)| readings.is_empty()),
+            "{}: a load or a compile records a reading: {krs:?}",
+            point.entry
+        );
+        return;
+    }
     assert!(
         krs.iter().any(|(_, readings)| readings.contains(&row)),
         "{}: no answer of krs records the decided reading: {krs:?}",
@@ -683,8 +737,9 @@ fn distinguishing_control(point: &Point, hypothesis: &str, takes: bool) {
 
 /// One test per hypothesis with a distinguishing control, and the table of their names that the
 /// index's `[[control]]` rows are checked against. `takes` is whether krs's outcomes now are among
-/// the hypothesis's (a coverage only where the registry decides the point's reading, which is
-/// t434's `prec-order[kw]`, literal-first).
+/// the hypothesis's, a coverage where the registry decides the point at that hypothesis: t430's
+/// per-production, t431's `per-production-arbitrary[token]` (per-production-token), t433's and
+/// t435's literal-first, and t434's `prec-order[kw]` (literal-first).
 macro_rules! control_tests {
     ($($id:literal => $name:ident ($point:ident, $hypothesis:literal, $takes:literal);)*) => {
         $(
@@ -702,29 +757,29 @@ macro_rules! control_tests {
 
 control_tests! {
     "kk:t430-literal-two-prec#per-production" =>
-        t430_per_production(T430, "per-production", false);
+        t430_per_production(T430, "per-production", true);
     "kk:t430-literal-two-prec#one-terminal" => t430_one_terminal(T430, "one-terminal", false);
-    "kk:t430-literal-two-prec#rest" => t430_rest(T430, "rest", true);
+    "kk:t430-literal-two-prec#rest" => t430_rest(T430, "rest", false);
     "kk:t431-literal-keyword-and-token#per-production-arbitrary[keyword]" =>
         t431_per_production_arbitrary_keyword(T431, "per-production-arbitrary[keyword]", false);
     "kk:t431-literal-keyword-and-token#per-production-arbitrary[token]" =>
-        t431_per_production_arbitrary_token(T431, "per-production-arbitrary[token]", false);
+        t431_per_production_arbitrary_token(T431, "per-production-arbitrary[token]", true);
     "kk:t431-literal-keyword-and-token#one-terminal" =>
         t431_one_terminal(T431, "one-terminal", false);
-    "kk:t431-literal-keyword-and-token#rest" => t431_rest(T431, "rest", true);
+    "kk:t431-literal-keyword-and-token#rest" => t431_rest(T431, "rest", false);
     "kk:t433-literal-own-prec-before-regex#literal-first" =>
-        t433_literal_first(T433, "literal-first", false);
+        t433_literal_first(T433, "literal-first", true);
     "kk:t433-literal-own-prec-before-regex#prec-order" =>
         t433_prec_order(T433, "prec-order", false);
-    "kk:t433-literal-own-prec-before-regex#rest" => t433_rest(T433, "rest", true);
+    "kk:t433-literal-own-prec-before-regex#rest" => t433_rest(T433, "rest", false);
     "kk:t434-literal-equal-prec-regex#prec-order[kw]" =>
         t434_prec_order_kw(T434, "prec-order[kw]", true);
     "kk:t434-literal-equal-prec-regex#prec-order[name]" =>
         t434_prec_order_name(T434, "prec-order[name]", false);
     "kk:t435-literal-rule-view#literal-first" =>
-        t435_literal_first(T435, "literal-first", false);
+        t435_literal_first(T435, "literal-first", true);
     "kk:t435-literal-rule-view#prec-order" => t435_prec_order(T435, "prec-order", false);
-    "kk:t435-literal-rule-view#rest" => t435_rest(T435, "rest", true);
+    "kk:t435-literal-rule-view#rest" => t435_rest(T435, "rest", false);
 }
 
 /// `t112-not-a-definition-evidence`, the evidence mutant of the settled
@@ -1005,9 +1060,10 @@ fn index_rows(index: &toml::Table, key: &str) -> Vec<(Vec<String>, String)> {
 /// member), and one `[[evidence]]` row per evidence mutant, each naming its test in this file, and
 /// no other row: check.py's frontend line reads the index alone, and this test keeps it the tests
 /// that exist. The families and the members' tables are the points' own. It holds no covered row:
-/// check.py has no row form that records a coverage yet, so t434's `prec-order[kw]`, which
-/// `t434_prec_order_kw` covers (the registry decides literal-first, which is that member), and
-/// the killed `t112-not-a-definition-evidence` stand in it as a control and an evidence row.
+/// check.py has no row form that records a coverage yet, so each hypothesis the registry decides
+/// and a test covers (t430's per-production, t431's `per-production-arbitrary[token]`, t433's and
+/// t435's literal-first, t434's `prec-order[kw]`) stands in it as a control, and the killed
+/// `t112-not-a-definition-evidence` as an evidence row.
 #[test]
 fn the_index_names_exactly_the_tests_here() {
     let index: toml::Table =

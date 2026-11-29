@@ -92,6 +92,11 @@ t423-condnf-var-interim-taken = ["silent"]
 t423-condnf-var-unbound-taken = ["ends"]
 t423-condnf-var-several-taken = ["silent"]
 t423-condnf-overload-interim-taken = ["silent"]
+# CUTVAR: a cut by a left side with variables carried past a step (a8's ruling of 2026-11-30, the
+# predicate \not(\ceil(\and(L, T))) with L's variables bound by \exists as in W2): the interim
+# answered again, and the carried cut dropped.
+t423-condnf-var-cut-interim-taken = ["silent"]
+t423-condnf-var-cut-carry-dropped = ["silent"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]

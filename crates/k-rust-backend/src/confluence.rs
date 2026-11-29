@@ -1006,8 +1006,11 @@ pub struct UnjoinedPair {
     /// claim withheld, so that it holds exactly where the conjunction holds, in every model.
     /// [`Predicate::True`] when the pair has no `requires` or the conjunction simplified to
     /// `\top` (then [`UnjoinedReason::DifferentResults`] is kept: the reducts differ wherever
-    /// the overlap is defined). `None` when the check reached no condition (no overlap, or a
-    /// per-equation report) or could not simplify it (a failure or a stop).
+    /// the overlap is defined; unless a `requires` reads a row, whose `\top` holds only as the
+    /// load reads its encoding, `Context::conditions`). `None` when the check reached no condition (no overlap, or a
+    /// per-equation report), could not simplify it (a failure or a stop), or refuted it only as
+    /// the load reads a `requires` encoding in a position that is not positive
+    /// (`Context::conditions`).
     pub conditions: Option<Predicate>,
     pub reason: UnjoinedReason,
     /// The symbols some gate site is asked about (equation heads and overloaded symbols) that the
@@ -1782,7 +1785,49 @@ impl<'d> Context<'d> {
         matches!(self.conditions(rules, substitution), Conditions::Refuted)
     }
 
-    /// What the conjunction of `requires` instantiated by `substitution` says, simplified with no
+    /// What the conjunction of the `requires` of `rules` instantiated by `substitution` says
+    /// ([`Self::slot_conditions`]), keeping only what holds of the `requires` as written.
+    ///
+    /// The load reads a `requires` encoding `\equals{Bool, S}(P, true)`, `P` not a term, as "`P`
+    /// holds", `true` among the values `P` denotes, where the written equality states that `P`
+    /// denotes `true` alone (`rule::RequiresReads`). For an encoding in a positive position the
+    /// instances where the written `requires` holds are among those where the slot's reading
+    /// does, so a refutation, and an equality every instance of the reading has, hold of the
+    /// written `requires` too. For one in a position that is not positive
+    /// (`RequiresReads::negative`) they need not be: `\not(\equals(\top, true))` is refuted by
+    /// the reading and holds everywhere as written. A pair one of whose `requires` holds such an
+    /// encoding is then left open with no equality, which draws no conclusion from the reading;
+    /// the check runs with every reading withheld, so it takes none. Decided here, per pair and
+    /// after the memo, which keys the predicate the load read and not the encoding it came from.
+    ///
+    /// That the conjunction holds on every instance rests on the reading wherever a `requires`
+    /// reads a row, whatever its position: `\equals(\top, true)` holds by the reading and nowhere
+    /// as written. A pair shown to hold so is left open too (its conjunction `\top`), so that a
+    /// non-joined pair is reported [`UnjoinedReason::ConditionOpen`], not
+    /// [`UnjoinedReason::DifferentResults`], which states that the reducts differ wherever the
+    /// overlap is defined (kink's consistency check reads it as shown to differ).
+    fn conditions(&mut self, rules: &[&RewriteRule], substitution: &Substitution) -> Conditions {
+        let conditions = self.slot_conditions(rules, substitution);
+        let reads = || {
+            rules
+                .iter()
+                .map(|rule| rule.computed_attributes.requires_reads)
+        };
+        let negative = reads().any(|reads| reads.negative);
+        match conditions {
+            Conditions::Refuted if negative => Conditions::Open(Substitution::new(), None),
+            Conditions::Open(_, conjunction) if negative => {
+                Conditions::Open(Substitution::new(), conjunction)
+            }
+            Conditions::Holds if reads().any(crate::rule::RequiresReads::any) => {
+                Conditions::Open(Substitution::new(), Some(Predicate::True))
+            }
+            conditions => conditions,
+        }
+    }
+
+    /// What the conjunction of `requires` instantiated by `substitution` says as the load reads
+    /// it, simplified with no
     /// assumption, no solver and every claim withheld (the definition holds
     /// [`ValueClaims::withheld`]): refuted when it simplifies to `\bottom`, its conjuncts are
     /// contradictory (`conditions.rs`), or, where it would otherwise stay open, the conditions as
@@ -1790,7 +1835,11 @@ impl<'d> Context<'d> {
     /// equalities between a variable and a term that
     /// every instance satisfying it has. Each simplification step is an axiom instance that
     /// carries its bindings' definedness, so a `\bottom` holds in every model.
-    fn conditions(&mut self, rules: &[&RewriteRule], substitution: &Substitution) -> Conditions {
+    fn slot_conditions(
+        &mut self,
+        rules: &[&RewriteRule],
+        substitution: &Substitution,
+    ) -> Conditions {
         let mut predicates = Vec::new();
         for rule in rules {
             // A condition whose definedness depends on an impure application in an operand a
