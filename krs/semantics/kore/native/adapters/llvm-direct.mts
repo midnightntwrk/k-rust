@@ -13,6 +13,22 @@
 // the LLVM backend's code generator takes a hand-written text only after four changes of its form,
 // each needed (the bisection removed each in turn and codegen then failed). The first three keep
 // what the text means; the fourth makes the leg's answers hold under a named hypothesis.
+//   0i. Before them, the named identities (a8, 2026-11-29, "LLVM wrap: named identities only"):
+//       the binding rewrites a text into a shape the backend takes only by a named matching-logic
+//       identity, each argued in k-rust-kore's form_rewrites::Identity, in this order:
+//       nameLeftSideTopsNative (`c(\top{S}())` on a rule's left side ≡ `c(V:S)`, V fresh,
+//       top-argument-fresh-variable, kk:t124; `\and(\top, a)` ≡ `a` at an argument,
+//       and-top-left-unit / and-top-right-unit; c705, c706), terminateEquationArgumentsNative
+//       (`φ` ≡ `\and(φ, \top)` at the bare \in ending an equation's argument conjunction; c10),
+//       bindMembershipVariablesNative (`\in(X, P)` ≡ `\in(X, \and(P, X))`, X an element variable
+//       named on the equation's right or in its requires; c24, c840) and
+//       dropUnappliedAliasesNative (an alias holding \mu, \nu or \next that no pattern of DEF or
+//       of PGM applies is dropped; c95). None changes a model, so 0i keeps what DEF means; each
+//       place one applied is listed in `identities` (by the identity's name, the sentence's
+//       position in DEF) and counted in the metric form-identities-applied. The first three add
+//       and remove no sentence, and the alias step runs last, so every position named is DEF's.
+//       Each later step's positions are read from the text it was given. A rewrite the binding
+//       refuses is could-not-apply, adapter-refused, with its reason.
 //   0a. hasDomainValues{}() on each sort declaration that carries hook{}(..), and each side φ of
 //       each rewrite axiom written \and{S}(\top{S}(), φ), but a left side \and{S}(L, Q) holding a
 //       requires clause Q written \and{S}(Q, L) (the binding's addHasDomainValuesNative and
@@ -136,7 +152,7 @@
 // The answer:
 //   final            {"end": "final", "cells": {"answer": done(..)}, "readings": [..], "metrics"}
 //   could-not-apply  the reason starts with exactly one prefix of REASON_PREFIXES: `adapter-refused:`
-//                    DEF or PGM that does not read, a form step the binding refuses (0a, 0b), an
+//                    DEF or PGM that does not read, a form step the binding refuses (0i, 0a, 0b), an
 //                    end the binding cannot write, or an unread final of an invalid DEF (4);
 //                    `backend-refused:` codegen's refusal, or the matching step's refusal by
 //                    signature (2); `backend-internal-error:` the
@@ -145,9 +161,10 @@
 // `readings`: HYPOTHESIS on every answer from step 0c on, and START_READING
 // (`kk:t439-kompiled-start#initializer-value`, as reference-k-direct lists it) on every answer
 // that rests on the start (the run's).
-// `metrics` of a final: the form counts (form-has-domain-values-added, form-rewrite-sides-wrapped,
-// form-rewrite-sides-already-wrapped, form-rewrite-requires-moved-first, form-rewrite-requires-first,
-// llvm-prelude-sentences-added, llvm-prelude-sentences-reused, llvm-stated-facts-skipped)
+// `metrics` of a final: the form counts (form-identities-applied, form-has-domain-values-added,
+// form-rewrite-sides-wrapped, form-rewrite-sides-already-wrapped, form-rewrite-requires-moved-first,
+// form-rewrite-requires-first, llvm-prelude-sentences-added, llvm-prelude-sentences-reused,
+// llvm-stated-facts-skipped)
 // and llvm-floats-canonicalised (Float domain values the backend wrote in another text than the
 // canonical one); no view compares them. Every other answer's reason ends with the form counts.
 //
@@ -170,7 +187,7 @@
 // {"end": "unavailable"}.
 //
 // Evidence: with LLVM_DIRECT_EVIDENCE=FILE one JSON line per run is appended: DEF's sha256, the run
-// text's sha256, the form reports (domain values, sides, prelude sentences, the skipped axioms
+// text's sha256, the form reports (identities, domain values, sides, prelude sentences, the skipped axioms
 // each with its fact, the unmarked non-rule axioms each with its fact, erratum and silence), the
 // floats, the guard and the end. With LLVM_DIRECT_RECORD=FILE the backend's replies (codegen's and
 // the run's, logs scrubbed) are written to FILE: the fixtures of llvm-direct.test.mts are such files.
@@ -224,6 +241,10 @@ export interface Binding extends FinalsBinding {
   openRunnableDefinitionNative(directory: string): KoreKDefinition;
   addHasDomainValuesNative(text: string): string;
   wrapRewriteSidesNative(text: string): string;
+  nameLeftSideTopsNative(text: string): string;
+  terminateEquationArgumentsNative(text: string): string;
+  bindMembershipVariablesNative(text: string): string;
+  dropUnappliedAliasesNative(text: string, also: string[]): string;
   addKPreludeNative(text: string): string;
   statedFactAxiomsNative(text: string): string;
   replaceKoreAttributesNative(text: string, edits: { module?: string; index?: number; attributes: string }[]): string;
@@ -238,11 +259,14 @@ const REQUIRED = [
   "parseKoreNative", "printKoreNative", "parseKoreDefinitionNative", "openRunnableDefinitionNative",
   "addHasDomainValuesNative", "wrapRewriteSidesNative", "addKPreludeNative", "statedFactAxiomsNative",
   "replaceKoreAttributesNative", "normalizeLlvmEndNative", "normalizeLlvmEndKoreSpellingNative",
+  "nameLeftSideTopsNative", "terminateEquationArgumentsNative", "bindMembershipVariablesNative", "dropUnappliedAliasesNative",
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
 // Step 0: the text's form.
 
+// One place step 0i applied a named identity: `sentence` is its position in DEF.
+export type IdentityApplied = { module: string; sentence: number; identity: string; statement: string; sort: string; name: string | null };
 // `left` is requires-moved-first or requires-first where the left side holds a requires clause
 // (written first, or first already: reference-k-direct.mts step 0).
 export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped" | "requires-moved-first" | "requires-first"; right: "wrapped" | "already-wrapped" };
@@ -255,6 +279,7 @@ export type Skipped = { module: string; sentence: number; fact: Fact; already: b
 
 export interface Form {
   text: string; // the text the backend compiles
+  identities: IdentityApplied[];
   domainValues: DomainValuesAdded[];
   sides: SideWrap[];
   prelude: SentenceAdded[];
@@ -265,6 +290,7 @@ export interface Form {
 export function formMetrics(form: Form): Record<string, number> {
   const sides = form.sides.flatMap((s) => [s.left, s.right]);
   return {
+    "form-identities-applied": form.identities.length,
     "form-has-domain-values-added": form.domainValues.length,
     "form-rewrite-sides-wrapped": sides.filter((s) => s === "wrapped").length,
     "form-rewrite-sides-already-wrapped": sides.filter((s) => s === "already-wrapped").length,
@@ -278,11 +304,37 @@ export function formMetrics(form: Form): Record<string, number> {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-// Steps 0a to 0c, or the could-not-apply answer where the binding refuses one.
-export function formRewrites(binding: Binding, defText: string): Form | Answer {
+// Step 0i: the named identities, in the header's order, over DEF; `starts` are the pattern texts
+// read with it (PGM), which an alias must not be applied in to be dropped.
+export function identityRewrites(binding: Binding, defText: string, starts: string[]): { text: string; applied: IdentityApplied[] } | Answer {
+  const steps: [string, (text: string) => string][] = [
+    ["the \\top arguments of its rules' left sides could not be named", (t) => binding.nameLeftSideTopsNative(t)],
+    ["its equations' argument conjunctions could not be ended by \\top", (t) => binding.terminateEquationArgumentsNative(t)],
+    ["its equations' membership variables could not be bound", (t) => binding.bindMembershipVariablesNative(t)],
+    ["its unapplied aliases could not be dropped", (t) => binding.dropUnappliedAliasesNative(t, starts)],
+  ];
+  let text = defText;
+  const applied: IdentityApplied[] = [];
+  for (const [what, rewrite] of steps) {
+    try {
+      const result = JSON.parse(rewrite(text)) as { text: string; applied: IdentityApplied[] };
+      text = result.text;
+      applied.push(...result.applied);
+    } catch (e) {
+      return couldNotApply(`${ADAPTER_REFUSED} DEF's form: ${what}: ${message(e)}`, []);
+    }
+  }
+  return { text, applied };
+}
+
+// Steps 0i to 0c, or the could-not-apply answer where the binding refuses one. `starts`: as for
+// identityRewrites.
+export function formRewrites(binding: Binding, defText: string, starts: string[]): Form | Answer {
+  const identities = identityRewrites(binding, defText, starts);
+  if ("end" in identities) return identities;
   let added: { text: string; applied: DomainValuesAdded[] };
   try {
-    added = JSON.parse(binding.addHasDomainValuesNative(defText));
+    added = JSON.parse(binding.addHasDomainValuesNative(identities.text));
   } catch (e) {
     return couldNotApply(`${ADAPTER_REFUSED} DEF's form: hasDomainValues at its hooked sorts could not be added: ${message(e)}`, []);
   }
@@ -299,7 +351,7 @@ export function formRewrites(binding: Binding, defText: string): Form | Answer {
     return couldNotApply(`${ADAPTER_REFUSED} DEF's form: the prelude's SortK, SortKItem and inj could not be added: ${message(e)}`, []);
   }
   const marked = markSkips(binding, prelude.text, prelude.applied);
-  return { text: marked.text, domainValues: added.applied, sides: wrapped.applied, prelude: prelude.applied, skipped: marked.skipped, unmarked: marked.unmarked };
+  return { text: marked.text, identities: identities.applied, domainValues: added.applied, sides: wrapped.applied, prelude: prelude.applied, skipped: marked.skipped, unmarked: marked.unmarked };
 }
 
 // Step 0c: the skip attribute on each stated fact of the case (positions read from `text`, the
@@ -903,7 +955,18 @@ async function respond(stdin: string): Promise<Answer> {
     } catch (e) {
       return couldNotApply(`${ADAPTER_REFUSED} DEF does not read as a KORE definition: ${message(e)}`, []);
     }
-    const rewritten = formRewrites(binding, defText);
+    // PGM is given to the alias step where it reads; one that does not read fails step 1 before
+    // the backend runs, so the form then compiles nothing.
+    const pgm = inputs.get("PGM")!;
+    const starts = (() => {
+      try {
+        binding.parseKoreNative(pgm);
+        return [pgm];
+      } catch {
+        return [];
+      }
+    })();
+    const rewritten = formRewrites(binding, defText, starts);
     if ("end" in rewritten) return rewritten;
     form = rewritten;
     found = tools();
@@ -933,7 +996,7 @@ async function respond(stdin: string): Promise<Answer> {
       const line = {
         definition_sha256: sha256(Buffer.from(defText, "utf8")), module: inputs.get("MODULE"),
         run_definition_sha256: sha256(Buffer.from(form.text, "utf8")),
-        form: { domain_values: form.domainValues, sides: form.sides, prelude: form.prelude, skipped: form.skipped, unmarked: form.unmarked },
+        form: { identities: form.identities, domain_values: form.domainValues, sides: form.sides, prelude: form.prelude, skipped: form.skipped, unmarked: form.unmarked },
         floats, float_spelling_refused: spellingRefused, raw_end: rawEnd, guard: guardKind, end: answer?.end ?? "failed",
       };
       fs.appendFileSync(evidence, JSON.stringify(line) + "\n");

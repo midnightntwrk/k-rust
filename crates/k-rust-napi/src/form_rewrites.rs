@@ -26,8 +26,8 @@
 //! crate's library has no test harness (its code links against Node's symbols).
 
 use k_rust::kore::form_rewrites::{
-    self, ConstructorMarked, DomainValuesAdded, NoJunkSkipped, RewriteWrap, SentenceAdded,
-    ShapeAdded, ShapeContradiction, SymbolLeft,
+    self, ConstructorMarked, DomainValuesAdded, IdentityApplied, NoJunkSkipped, RewriteWrap,
+    SentenceAdded, ShapeAdded, ShapeContradiction, SymbolLeft,
 };
 use serde_json::{Value, json};
 
@@ -246,5 +246,72 @@ fn added_json(added: &DomainValuesAdded) -> Value {
         "module": added.module,
         "sentence": added.sentence,
         "sort": added.sort,
+    })
+}
+
+// The named identities (`kore::form_rewrites::Identity`): each rewrite's JSON is `{ text, applied }`,
+// one `applied` object per place an identity was applied, in module and sentence order:
+// `module`, `sentence` (its index among the module's sentences in the input, every kind counted),
+// `identity` (the identity's name), `statement` (the identity as an equation), `sort` (the sort at
+// which it applied, as KORE writes it) and `name` (the variable written, the alias dropped, or
+// `null`).
+
+/// [`form_rewrites::name_left_side_tops`] as JSON: `top-argument-fresh-variable`,
+/// `and-top-left-unit` and `and-top-right-unit` at application arguments on rules' left sides.
+///
+/// # Errors
+///
+/// A text that does not parse, and a text written that does not read back as asked.
+pub fn name_left_side_tops(text: &str) -> Result<String, String> {
+    identity_rewrite(form_rewrites::name_left_side_tops(text))
+}
+
+/// [`form_rewrites::terminate_equation_arguments`] as JSON: `and-top-right-unit`, read right to
+/// left, at the bare `\in` that ends an equation's argument conjunction.
+///
+/// # Errors
+///
+/// A text that does not parse, and a text written that does not read back as asked.
+pub fn terminate_equation_arguments(text: &str) -> Result<String, String> {
+    identity_rewrite(form_rewrites::terminate_equation_arguments(text))
+}
+
+/// [`form_rewrites::bind_membership_variables`] as JSON: `membership-as-pattern` at each `\in`
+/// conjunct of an equation's arguments whose variable is named on its right or in its requires.
+///
+/// # Errors
+///
+/// A text that does not parse, and a text written that does not read back as asked.
+pub fn bind_membership_variables(text: &str) -> Result<String, String> {
+    identity_rewrite(form_rewrites::bind_membership_variables(text))
+}
+
+/// [`form_rewrites::drop_unapplied_aliases`] as JSON: `unapplied-alias-dropped` for each alias
+/// holding a `\mu`, `\nu` or `\next` that no pattern of the text or of `also` applies.
+///
+/// # Errors
+///
+/// A text that does not parse, a pattern of `also` that does not parse, and a text written that
+/// does not read back as asked.
+pub fn drop_unapplied_aliases(text: &str, also: &[&str]) -> Result<String, String> {
+    identity_rewrite(form_rewrites::drop_unapplied_aliases(text, also))
+}
+
+fn identity_rewrite(
+    rewritten: Result<form_rewrites::Rewritten<IdentityApplied>, form_rewrites::FormRewriteError>,
+) -> Result<String, String> {
+    let rewritten = rewritten.map_err(|error| error.to_string())?;
+    let applied: Vec<Value> = rewritten.applied.iter().map(identity_json).collect();
+    Ok(json!({ "text": rewritten.text, "applied": applied }).to_string())
+}
+
+fn identity_json(applied: &IdentityApplied) -> Value {
+    json!({
+        "module": applied.module,
+        "sentence": applied.sentence,
+        "identity": applied.identity.as_str(),
+        "statement": applied.identity.statement(),
+        "sort": applied.sort,
+        "name": applied.name,
     })
 }

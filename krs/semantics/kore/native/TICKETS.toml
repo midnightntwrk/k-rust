@@ -282,6 +282,13 @@ function = "ticketRangeArg"
 prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range bound or key that is no Int literal under an injection, or a range whose head carries neither mark of K's RangeMap:Range (kk:t761's foreign element), as idxOf answers at a List index. Answered when such keys are read by the matcher's facts."
 
 [[ticket]]
+ticket = "KK-WAVE0-S2-JSON-ARG"
+family = "KK-WAVE0-S2"
+construct = "JSON.json2string at an argument no entry rules"
+function = "ticketJsonArg"
+prose = "JSON.json2string (lane JSONK, kore.k section 11) at a passing signature, where kk:t475-json-string-conversions and kk:t795-json2string-non-json-term rule nothing: a text whose JSON sort has constructors or subsorts of its own (t475 (7), json.md:35-36's assumption set aside; jsonExtended); an object holding a value that is no entry, { 1 }, and an entry where a value stands, [ \"k\" : true ] or an entry's value (t795 (6)); a Float literal kore.k does not compute (fSome, fMaybe); a symbol whose two marks part or name no JSON-SYNTAX production (kk:t790-hook-constant-recognition's point); and any value that is no term of JSON-SYNTAX's constructors over literals (an unnamed value, a residual). Control c1532-jsonk-object-value-ticket. Answered where an entry rules the point."
+
+[[ticket]]
 ticket = "KK-WAVE0-S2-RANGE-MARKS"
 family = "KK-WAVE0-S2"
 construct = "a RANGEMAP range whose constructor's two marks part"
@@ -293,7 +300,7 @@ ticket = "KK-WAVE0-S2-RANGE-REST"
 family = "KK-WAVE0-S2"
 construct = "a RANGEMAP operation at a point whose decided default is rest"
 function = "ticketRangeRest"
-prose = "RANGEMAP (lane RANGE3, kore.k section 12 (d)) at a point the registry decides rest: the removal at a range that holds no key (kk:t717-rangemap-update-improper-range, parameter rangemap-remove-improper-range, rule t717-remove-improper-rest). The application is a residual of unknown definedness, which section 12's hooks do not build: the rerun's residual mark (pResid) is read by H1's hookAtBy only, not on the collAt path. Answered when collAt reads the mark and the RANGEMAP operation gives residual(F, Vs, resUnknown)."
+prose = "RANGEMAP (lane RANGE3, kore.k section 12 (d)) at a point the registry decides rest whose residual section 12 does not build. The removal at a range that holds no key (kk:t717-rangemap-update-improper-range, parameter rangemap-remove-improper-range, rules t717-remove-improper-rest and t717-remove-all-improper-rest) is answered since lane RANGE4: rmOn reads the rerun's residual mark (pResid) as substAt does and gives residual(F, Vs, resUnknown), so no rule answers it there. It is kept for RANGEMAP.choice at a map binding two or more keys (kk:t716-rangemap-choice-which-key, decided rest), answered since lane RANGE5 by rule t716-choice-rest (control c1415-range5-t716-choice-rest): there every interpretation gives one bound key, so the residual is a defined one, resDefined over the keys the map binds, which needs each key written as an Int term (a key inside a range has no written term)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-COLL-UNWRITTEN"
