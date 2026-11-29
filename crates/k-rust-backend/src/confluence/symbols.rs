@@ -67,7 +67,11 @@ pub(crate) enum Class {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Collapse {
     /// Nothing but its totality constrains its value on new arguments: no algebraic axiom, no
-    /// residual, and no reading states it injective. Collapsing it is a model in every reading.
+    /// residual, and no `injective{}()` that states its injectivity. That covers a symbol an
+    /// equation heads, where the attribute states nothing beyond the equations (ruling a8,
+    /// 2026-11-29, the exception of `injectivity-unless-equated`). kk:t493's `injectivity-axiom`
+    /// would state injectivity there too; the ruling keeps such a symbol as it was before the
+    /// default, and no consumer of the attribute reads it under that reading.
     Free,
     /// An algebraic axiom or a residual's role constrains its value on new arguments in every
     /// reading, so the check never collapses it.
@@ -76,9 +80,10 @@ pub(crate) enum Collapse {
     /// attribute (`SymbolAttributes::injectivity_stated_by_attribute`: kk:t493's
     /// `injectivity-unless-equated` at a symbol written without `function{}()` or with
     /// `anywhere{}()`, kk:t801's at a function written without `anywhere{}()`, where no equation
-    /// heads the symbol), and states none under the row's other readings (kk:t493's `unique-output`
-    /// and `attribute-only`, kk:t801's `injective-gloss` and `unique-output`). A collapse is a
-    /// model under the latter and none under the former, so whether the symbol may collapse is
+    /// heads the symbol), and states none under some of the row's other readings (kk:t493's
+    /// `unique-output` and `attribute-only`, kk:t801's `injective-gloss` and `unique-output`;
+    /// kk:t493's `injectivity-axiom` states it, as the default does). A collapse is a model
+    /// under the former and none under the latter, so whether the symbol may collapse is
     /// undecided across the readings, and the check concludes nothing from it either way.
     Undecided,
 }
@@ -109,9 +114,10 @@ impl Class {
             // Otherwise a collapse is a model unless the symbol's injectivity is stated
             // ([`Collapse`]). Where some reading of the row that reaches its `injective{}()`
             // states it and another does not, the symbol is `Undecided`, not `Constrained`: its
-            // non-collapse holds under the default alone, and the load takes no reading. Where an
-            // equation heads the symbol, every reading's `injective{}()` states nothing beyond the
-            // equations, so the symbol is `Free`, as without the attribute.
+            // non-collapse holds under some readings only, and the load takes no reading. Where an
+            // equation heads the symbol, its `injective{}()` states nothing beyond the equations
+            // (ruling a8, 2026-11-29), so the symbol is `Free`, as without the attribute and as
+            // before kk:t493's default.
             HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Plain if total => {
                 Self::Total {
                     collapse: if !attributes.algebraic_axioms().is_empty() {
