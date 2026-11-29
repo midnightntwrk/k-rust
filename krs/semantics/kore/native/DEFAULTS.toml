@@ -1070,6 +1070,19 @@ point = "kvar-position"
 reading = "kk:t476-substitution-capture-aware/kvar-position#variable-last"
 labels = ["KORE-NATIVE.t476-variable-last"]
 
+# DEFCITE-B (kore.k section 16, substOneBy): kk:t796-binder-middle-nonterminals's kvar-position is
+# t476's at a binder of three nonterminals (t796 (5), (6)). Which argument of T[A / B] is the KVar is
+# chosen once per application, before the walk meets any binder, so the one rule
+# t476-variable-last answers both rows. Alternatives: variable-first,
+# t796-kvar-position-variable-first-taken; position-rest, t796-kvar-position-position-rest-taken;
+# each t476's edit under t796's name (native/controls/c1490-kdsubst-t476-substone).
+[[default]]
+entry = "kk:t796-binder-middle-nonterminals"
+parameter = "binder-middle-variable-position"
+point = "kvar-position"
+reading = "kk:t796-binder-middle-nonterminals/kvar-position#variable-last"
+labels = ["KORE-NATIVE.t476-variable-last"]
+
 [[default]]
 entry = "kk:t476-substitution-capture-aware"
 parameter = "substitution-uncovered-argument"
