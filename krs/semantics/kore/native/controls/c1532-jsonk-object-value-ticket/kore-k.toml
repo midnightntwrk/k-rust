@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1532-jsonk-object-value-ticket.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1321-json-string-conversions's declarations without s2j, with c at (String). One rewrite
+#   axiom: go => c(j2s({ 1 })), an object (JSONObject over JSONs's cons and nil) whose one member is the
+#   Int 1 injected into JSON, a value that is no entry.
+#   The sorts and symbols read, as at c1530-jsonk-t475-json2string-unnamed: SortJSON{} by its whole name
+#   (kk:t798-hookless-library-sort-recognition [ruling.kore] (2)), each JSON-SYNTAX symbol that production
+#   under every reading of kk:t790-hook-constant-recognition, the text's JSON the unextended sort.
+#   What the entries state of j2s({ 1 }). { 1 } is a term of the unextended sort. Whether JSON's syntax has
+#   a string for it turns on the grammar of JSON's objects, which neither entry reads:
+#   kk:t795-json2string-non-json-term (6) names { 1 } as not ruled there, and
+#   kk:t475-json-string-conversions's statement speaks only of the terms for which JSON's syntax has a
+#   string, the quoted passages of its (4) holding no grammar of objects. So no entry states j2s({ 1 })'s
+#   value, and the end is no settled one: kore.k answers the construct's own ticket,
+#   KK-WAVE0-S2-JSON-ARG (native/TICKETS.toml), and no value it does not read.
+#   What this control tells. A reader that takes { 1 } for a term JSON's syntax has a string for (an
+#   object read without its members) gives {c(j2s({ 1 }))}; one that reads it as t795's class gives that
+#   end too under converted.
+
+[inputs]
+DEF = { "$file" = "c1532-jsonk-object-value-ticket.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1532-JSONK-OBJECT-VALUE-TICKET"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-JSON-ARG\\\"\",\"String\"))" } }]

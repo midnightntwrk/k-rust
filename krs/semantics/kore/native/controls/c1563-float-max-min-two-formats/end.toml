@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c1563-float-max-min-two-formats (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1563-FLOAT-MAX-MIN-TWO-FORMATS"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); min at (F, F) : F declared with
+hook{}("FLOAT.min"), function and not total, as K's text declares minFloat (domains.md:1623);
+constructors go and c of one argument, K-shaped; and the one rewrite axiom go => c(min(1.0, 2.0f)),
+each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+1.0 is a datum of binary64 and 2.0f one of binary32 (kk:t90-float-literal-forms (2); the suffix names
+the format, domains.md:1484-1490), neither a zero.
+kk:t523-float-max-min (settled) states minFloat at two finite data of one format; two operands of
+different formats are not ruled there (t523 (5)), and no other entry rules them: the result's format
+would be one of the two, which no sentence names. So the catalogue gives no value of min(1.0, 2.0f)
+to compute, and kore.k does not ask its host for one. The application answers
+ticketFloatPointUnread (fMaxMinBy, whose guard fOneFmt compares the two precisions and exponent
+widths), open work of kore.k's, never coverage; it moves when an entry rules the point.
+What this control tells. A reader that drops the one-format guard of maxFloat and minFloat (mutation
+t523-two-formats-called) hands the two formats to the host and answers whatever the host gives there
+in place of the ticket.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"

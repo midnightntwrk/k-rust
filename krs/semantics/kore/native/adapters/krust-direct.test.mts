@@ -6,10 +6,12 @@
 // a case document: each input of its [inputs] as `{"$text": ..}`, a `$file` read from beside the
 // document and passed through unread. The control is c75-dd-t03-applied-blocks: its strict document
 // (READINGS readings{}()) is run by krust, and its end compared with the document's by the binding
-// (kastFirstDifferenceNative); its two hypothesis documents (kore-k.<entry>.<reading>.toml), which
-// name a reading of kk:t03-applied-rule-blocks each, are answered could-not-apply, adapter-refused,
-// before krust runs (the adapter's header, "Hypotheses"). No KORE or K is read, composed or
-// compared here as text.
+// (kastFirstDifferenceNative); its two hypothesis documents (kore-k.<entry>.<reading>.toml) name a
+// reading of kk:t03-applied-rule-blocks each (the adapter's header, "Hypotheses"): applied-blocks,
+// which the default run's record lists, is answered by the default run, the strict document's
+// answer, and its end is its own document's; undefined-rhs-does-not-block, which the record does not
+// list, is could-not-apply, adapter-refused; and `strict` mode refuses either before krust runs.
+// No KORE or K is read, composed or compared here as text.
 import { describe, expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
@@ -30,10 +32,9 @@ const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as {
 
 const C75 = path.join(native, "controls/c75-dd-t03-applied-blocks");
 const STRICT = "kore-k.toml";
-const HYPOTHESES = [
-  ["kore-k.t03-applied-rule-blocks.applied-blocks.toml", "kk:t03-applied-rule-blocks#applied-blocks"],
-  ["kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml", "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"],
-] as const;
+const APPLIED = ["kore-k.t03-applied-rule-blocks.applied-blocks.toml", "kk:t03-applied-rule-blocks#applied-blocks"] as const;
+const NOT_BLOCK = ["kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml", "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"] as const;
+const HYPOTHESES = [APPLIED, NOT_BLOCK] as const;
 
 type Document = { inputs: Record<string, string | { $file: string }>; expect: { ends: { cells: { answer: string } }[] } };
 const readDocument = (name: string) => Bun.TOML.parse(fs.readFileSync(path.join(C75, name), "utf8")) as Document;
@@ -48,8 +49,8 @@ function inputsOf(document: Document): Record<string, { $text: string }> {
   );
 }
 
-function run(inputs: Record<string, { $text: string }>): { status: number | null; answer: any; stderr: string } {
-  const ran = spawnSync("bun", ["adapters/krust-direct.mts", "default", "100"], {
+function run(inputs: Record<string, { $text: string }>, mode = "default"): { status: number | null; answer: any; stderr: string } {
+  const ran = spawnSync("bun", ["adapters/krust-direct.mts", mode, "100"], {
     cwd: native,
     input: JSON.stringify({ protocol: "kink-implementation/6", inputs }),
     encoding: "utf8",
@@ -72,19 +73,48 @@ describe("c75: the strict document is run by krust", () => {
   });
 });
 
-describe("c75: a hypothesis document is refused, never given the default answer", () => {
+function expectRefused(answer: any, id: string) {
+  expect(answer.end).toBe("could-not-apply");
+  expect(answer.class).toBe("adapter-refused");
+  expect(answer.reason.startsWith("adapter-refused:")).toBe(true);
+  expect(answer.reason).toContain(id);
+  expect(answer.readings).toEqual([]);
+  expect(answer.cells).toBeUndefined();
+  expect(answer.picks).toBeUndefined();
+}
+
+describe("c75: a hypothesis the default run's record lists is accepted", () => {
+  test(APPLIED[0], () => {
+    const document = readDocument(APPLIED[0]);
+    const { status, answer, stderr } = run(inputsOf(document));
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expect(answer.end).toBe("final");
+    expect(answer.readings).toContain(APPLIED[1]);
+    // The default run's answer: the strict document's (readings{}()) in the same mode.
+    const plain = run(inputsOf(readDocument(STRICT)));
+    expect(plain.status).toBe(0);
+    expect(answer).toEqual(plain.answer);
+    expect(document.expect.ends.some((end) => same(answer.cells.answer, end.cells.answer))).toBe(true);
+  });
+});
+
+describe("c75: a hypothesis the default run's record does not list is refused", () => {
+  test(NOT_BLOCK[0], () => {
+    const { status, answer, stderr } = run(inputsOf(readDocument(NOT_BLOCK[0])));
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expectRefused(answer, NOT_BLOCK[1]);
+  });
+});
+
+describe("c75: a strict request naming hypotheses is refused", () => {
   for (const [name, id] of HYPOTHESES) {
     test(name, () => {
-      const { status, answer, stderr } = run(inputsOf(readDocument(name)));
+      const { status, answer, stderr } = run(inputsOf(readDocument(name)), "strict");
       expect(stderr).toBe("");
       expect(status).toBe(0);
-      expect(answer.end).toBe("could-not-apply");
-      expect(answer.class).toBe("adapter-refused");
-      expect(answer.reason.startsWith("adapter-refused:")).toBe(true);
-      expect(answer.reason).toContain(id);
-      expect(answer.readings).toEqual([]);
-      expect(answer.cells).toBeUndefined();
-      expect(answer.picks).toBeUndefined();
+      expectRefused(answer, id);
     });
   }
 });

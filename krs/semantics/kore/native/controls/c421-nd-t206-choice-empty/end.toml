@@ -12,13 +12,22 @@ r(ch(nil)).
 The point. nil is the empty set (domains.md:729). The sentences that say what choice gives fit a
 set with a member only (799-801), the module writes no #False for the empty set, and choice is not
 declared total (804): K's text states neither a value of ch(nil) nor that it has none (t206 (4)).
-The readings: empty-no-value, the decided default, gives no value; empty-some-value gives a KItem
-the text does not name; rest leaves it to the interpretation.
-The end, under the default. ch(nil) has no value, so r at an argument with no value has none
+The readings: empty-no-value gives no value; empty-some-value gives a KItem the text does not name;
+rest leaves it to the interpretation.
+The strict end. Under empty-no-value the start denotes nothing; under empty-some-value it is r at a
+KItem the text does not name, which is no end of nothing; under rest either, by interpretation. So
+no one end follows from the text: the end is open on kk:t206-collection-order-choice.
+The end under the registry's decided default empty-no-value (parameter collection-order-and-choice,
+kcore/open-points.toml). ch(nil) has no value, so r at an argument with no value has none
 (kk:t10-fn-innermost (2)): the start denotes nothing, and the end is done of the empty set
-(kk:t07-undefined-initial-term). So the control kills a mutant that reads rest at this point
-(t206-rest-taken) or gives ch(nil) a value.
+(kk:t07-undefined-initial-term). The application sits in the start, so no rule and no
+kk:t03-applied-rule-blocks default is leaned on. So the control kills a mutant that reads rest at
+this point (t206-rest-taken) or gives ch(nil) a value (t206-empty-some-value-taken).
 '''
 
 [[end]]
+open = "kk:t206-collection-order-choice"
+
+[default_end]
 finals = []
+defaults = { collection-order-and-choice = "empty-no-value" }

@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c1567-float-rat2float-negative-denominator
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C1567-FLOAT-RAT2FLOAT-NEGATIVE-DENOMINATOR"
+argument = '''
+The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); r2f at
+(N, N, N, N) : F declared with hook{}("FLOAT.rat2float"), function and not total, as K's text
+declares #Rat2Float (rat.md:226); constructors go and c of one argument, K-shaped; and the one
+rewrite axiom go => c(r2f(1, -2, 53, 11)), each literal a \dv of N. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The arguments are (numerator, denominator, precision, exponent bits): 53 and 11 are binary64's
+fields, and the denominator is -2. Rat2Float's two equations apply the hook at the numerator and
+denominator of a rational in RAT's canonical form (rat.md:227-228), whose denominator is positive;
+kk:t537-rat2float-nearest (settled, (1)) gives the hook what K's text states of Rat2Float at such a
+pair. A pair with a denominator not positive is no such form, and no entry rules the hook there. So
+the catalogue gives no value of r2f(1, -2, 53, 11) to compute, and kore.k would not ask its host for
+one even where the host evaluated FLOAT.rat2float: the application answers ticketFloatPointUnread
+(fR2f), open work of kore.k's, never coverage; it moves when an entry rules the point. It is decided
+before the host gap (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT), met only at a positive
+denominator.
+What this control tells. A reader that admits any nonzero denominator (mutation
+t537-denominator-sign-unchecked: 1 / -2 is the rational -1/2) takes the application for one inside
+the ruled domain and answers the host ticket in place of this one.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"

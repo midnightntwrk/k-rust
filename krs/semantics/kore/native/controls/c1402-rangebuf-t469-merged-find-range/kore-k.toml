@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1402-rangebuf-t469-merged-find-range.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane RANGEBUF2: find_range at a contiguous split writing, kk:t469-rangemap-element-choice-writings's
@@ -17,9 +18,14 @@
 #   the range holding 1 is [1, 2) under every reading; the third is [0, 3) r|-> 1, and the range holding 2
 #   is [0, 3) (kk:t565-rangemap-lookup-update (3): find_range gives the range a key is stored in). Each range
 #   is written with the text's range constructor at the outermost written bounds.
-#   The end. One final under the default: r([0, 2), [1, 2), [0, 3)). In strict mode the point is open on
-#   kk:t469 (as-written gives r([0, 1), [1, 2), [2, 3)); rest leaves the first and third open). It kills
-#   t469-contiguous-split-writing-as-written-taken and t469-contiguous-split-writing-rest-taken.
+#   The strict end. Every range is proper (the point empty-range-element not met) and elem carries no
+#   injective{}(). The first and third maps are t469 (5)'s split writing: as-written keeps the written
+#   pairs, so find_range gives [0, 1) and [2, 3) there, and the end is r([0, 1), [1, 2), [2, 3)); merged
+#   gives r([0, 2), [1, 2), [0, 3)); rest leaves the first and third to each interpretation. The readings
+#   give different ends: open on kk:t469-rangemap-element-choice-writings.
+#   The end under the registry's decided default merged (parameter rangemap-contiguous-split-writing,
+#   kcore/open-points.toml): the one final r([0, 2), [1, 2), [0, 3)), no rewrite axiom being written. It
+#   kills t469-contiguous-split-writing-as-written-taken and t469-contiguous-split-writing-rest-taken.
 
 [inputs]
 DEF = { "$file" = "c1402-rangebuf-t469-merged-find-range.kore" }

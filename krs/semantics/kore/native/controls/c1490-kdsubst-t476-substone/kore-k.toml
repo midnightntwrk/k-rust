@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1490-kdsubst-t476-substone.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: KVar declared with hook{}("KVAR.KVar"), the written form of syntax KVar [token,
@@ -12,21 +13,38 @@
 #   hook{}("SUBSTITUTION.substOne"), as K's library declares T[A / B] (substitution.md:95), applied at
 #   Exp; and the one rewrite axiom go => c(x[y / x], (lambda x . x)[y / x], (lambda z . x)[y / x],
 #   app(x, lambda x . x)[y / x]), each KVar a \dv of KVar, injected where it stands at Exp or KItem.
-#   The KVars. x, y and z are three different KVars (kk:t742-kvar-sort, settled).
-#   The values. kk:t476-substitution-capture-aware's point kvar-position, decided variable-last (registry
-#   parameter substitution-variable-position): in T[A / B] the KVar replaced is B, x, and the KItem put
-#   in its place A, y. Under every reading of t476 the free occurrences of x are replaced and the bound
-#   ones stay (t476 (2)), and y put at Exp is the KVar y injected into Exp. So x[y / x] is y; in
-#   (lambda x . x) the occurrence of x is bound by lambda's x and stays, so the value is lambda x . x
-#   (t476 (2), every reading); in (lambda z . x) x is free and y is not z, so no capture threatens and
-#   the value is lambda z . y; in app(x, lambda x . x) the first x is free and the second bound, so the
-#   value is app(y, lambda x . x). Each value is one element (the constructors' one-value axioms), so
-#   go's one successor is the c-term of the four, final since nothing applies to c-terms.
-#   What this control tells. Under variable-first (A, y, the KVar replaced; mutation
-#   t476-variable-first-taken) x[y / x] is x and (lambda z . x)[y / x] lambda z . x; under position-rest
-#   (t476-position-rest-taken) the readings differ at x[y / x], so its value is one term no sentence names,
-#   the unnamed application; under the misreading that substitutes under a binder of the substituted
-#   variable's own name (probe t476-bound-replaced) (lambda x . x)[y / x] is lambda x . y.
+#   subst's signature passes kk:t405-hook-attribute [ruling.kore] (2)'s test: its KItem arguments are
+#   SortKItem{}, where K's text states the hook at KItem, and its result and first argument the
+#   instance Exp of the library's sort parameter.
+#   The KVars. x, y and z are three different KVars (kk:t742-kvar-sort, settled), and their injections
+#   into KItem three different elements (each injection one-to-one, kk:t399-inj-coherence-convention
+#   (3)); x in T at Exp and x at KItem are one KVar, by coherence at KVar < Exp < KItem (t399).
+#   Each argument at the KVar's place is a KVar and each replacement well sorted at Exp, under either
+#   reading of kvar-position, so t476 (7)'s point uncovered-argument is not met.
+#   The strict end. kk:t476-substitution-capture-aware's point kvar-position, which argument of
+#   T[A / B] is the KVar, is open (t476 (6)), and its readings give different ends here. Under
+#   variable-last (B, x, the KVar replaced, A, y, put in its place) the four values are y,
+#   lambda x . x, lambda z . y and app(y, lambda x . x) (below); under variable-first (A, y, the KVar
+#   replaced) T holds no free y, and each value is T unchanged: x, lambda x . x, lambda z . x and
+#   app(x, lambda x . x); under position-rest each is what the interpretation gives. No one end follows
+#   from the text: the end is open on kk:t476-substitution-capture-aware.
+#   The end under the registry's decided default variable-last (parameter
+#   substitution-variable-position, kcore/open-points.toml). Under every reading of t476 the free
+#   occurrences of the KVar are replaced and the bound ones stay (t476 (2)), and y put at Exp is the KVar
+#   y injected into Exp. So x[y / x] is y; in (lambda x . x) the occurrence of x is bound by lambda's x
+#   and stays, so the value is lambda x . x (t476 (2), every reading); in (lambda z . x) x is free and y
+#   is not z, so no capture threatens and the value is lambda z . y; in app(x, lambda x . x) the first x
+#   is free and the second bound, so the value is app(y, lambda x . x). Each value exists and is one
+#   element (t476 (1), (5)(a); the constructors' one-value axioms), so go's one successor is the c-term
+#   of the four (kk:t02-step-successors), final since no rule's left side is a c-term and go is apart
+#   from every c-term (kk:t06-final-configuration). No right side lacks a value, so
+#   kk:t03-applied-rule-blocks's point is not met.
+#   What this control tells. Under variable-first (mutation t476-kvar-position-variable-first-taken)
+#   x[y / x] is x and (lambda z . x)[y / x] lambda z . x; under position-rest
+#   (t476-kvar-position-position-rest-taken) the readings
+#   differ at x[y / x], so its value is one term no sentence names, the unnamed application; under the
+#   misreading that substitutes under a binder of the substituted variable's own name (probe
+#   t476-bound-replaced) (lambda x . x)[y / x] is lambda x . y.
 
 [inputs]
 DEF = { "$file" = "c1490-kdsubst-t476-substone.kore" }
