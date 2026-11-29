@@ -2,24 +2,19 @@
 module C96-ALIAS-RECURSIVE-UNREAD
   sort SortS{} []
   sort SortT{} []
-  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lblc{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lbld{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortT{} []
+  symbol Lbld{}() : SortT{} []
   // loop{}(X) is defined by an application of loop itself
   alias loop{}(SortT{}) : SortT{} where loop{}(X:SortT{}) := loop{}(X:SortT{}) []
   // each constant of SortS{} denotes exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
   // no two constants of SortS{} denote one element
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
   // a => b at SortS{}
   axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
   // c => loop(d) at SortT{}: a rule of another sort than the start's
   axiom{} \rewrites{SortT{}} (Lblc{}(), loop{}(Lbld{}())) []
-  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblc{}())) [functional{}()]
-  axiom{} \not{SortT{}}(\and{SortT{}}(Lblc{}(), Lbld{}())) [constructor{}()]
-  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lbld{}())) [functional{}()]
-  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), \bottom{SortS{}}()) [constructor{}()]
-  axiom{} \or{SortT{}}(Lblc{}(), Lbld{}(), \bottom{SortT{}}()) [constructor{}()]
 endmodule []

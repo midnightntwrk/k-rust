@@ -3,8 +3,9 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): c's added one-value axiom
+#   removes every model under least-fixpoint (c => loop(d) with loop(d) denoting nothing holds only
+#   where c denotes nothing), the reading whose end {b} the argument parts from undefined's.
 #   The text: two sorts SortS{} and SortT{}; at SortS{} constants a and b, the one-value axiom of each,
 #   the apart axiom \not(\and(a, b)), and the rewrite axiom a => b; at SortT{} constants c and d, the
 #   alias loop{}(X:SortT{}) := loop{}(X:SortT{}), and the rewrite axiom c => loop(d). The start is a.

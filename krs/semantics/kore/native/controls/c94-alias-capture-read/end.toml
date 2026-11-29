@@ -6,6 +6,9 @@ module = "C94-ALIAS-CAPTURE-READ"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Ticket read (KSHAPE3): the added facts are c's one value and the no-junk axioms of SortS{} and
+SortT{}; none mentions cap, and c => cap(Y) still reads cap's right side, so the capture's ticket
+stands.
 The text is c93-alias-capture-unread's, under its own module name: at SortS{} a => b with its
 facts, at SortT{} the alias cap{}(X:SortT{}) := \exists{SortT{}}(Y:SortT{}, X:SortT{}) and the
 rewrite axiom c => cap(Y:SortT{}). It is valid (c93's argument). The start is c, of sort SortT{}.

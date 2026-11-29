@@ -6,6 +6,10 @@ module = "C404-SETVAR-LHS-UNDER-SYMBOL"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Read under its decided default (KSHAPE3): the added facts are c's one value and c apart from b
+(both restating hand-written axioms), c apart from a, c one-to-one, and SortS{}'s no-junk (a, b and the c-terms); the term algebra over a,
+b and c is a model of them, @X still ranges over every set (so V = {a, b} holds c(a, b)), and
+c's injectivity only confirms that the linked reading c(x, x) misses c(a, b).
 The text: at the one sort SortS{}, the constants a and b, each stated to denote exactly one element,
 and stated to share none, and the binary symbol c, each application of which to elements is stated
 to denote exactly one element, none of them b's; one rewrite axiom r = c(@X, @X) => b, the set

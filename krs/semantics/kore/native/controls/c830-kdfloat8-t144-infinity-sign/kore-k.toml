@@ -5,6 +5,9 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Decided point read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk
+#   and sign's one value, which its total{}() already states; none names a sign bit, so t144's rest
+#   stays a reading as below.
 #   The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); sign declared
 #   with hook{}("FLOAT.sign"), function and total, at the sorts K's text declares signFloat
 #   (domains.md:1536); constants go and c of five arguments; the one-value axioms of go and of every

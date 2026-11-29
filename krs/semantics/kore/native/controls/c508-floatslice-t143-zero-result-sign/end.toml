@@ -6,6 +6,9 @@ module = "C508-FLOATSLICE-T143-ZERO-RESULT-SIGN"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone; sub and add are neither constructors nor total, so no added fact names which zero
+either result is.
 The text: a sort F declared with hook{}("FLOAT.Float"); sub and add declared with hook{}("FLOAT.sub")
 and ("FLOAT.add"), functions and not total, at the sorts K's text declares -Float and +Float
 (domains.md:1565-1570); constants go and c of two arguments; the one-value axioms of go and of

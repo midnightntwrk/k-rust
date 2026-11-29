@@ -6,6 +6,9 @@ module = "C187-SETVAR-RULE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Read under its decided default (KSHAPE3): the one added axiom is SortS{}'s no-junk, every element
+a's or b's; it closes nothing of t411's point, @X still ranges over every set of the carrier
+({a's element} among them), and the carrier of two elements is a model.
 The text: at the one sort SortS{}, the constants a and b, each stated to denote exactly one element,
 and stated to share none; one rewrite axiom r = \and(a, @X) => b, whose left side holds the set
 variable @X free, and no priority attribute. The start is a.

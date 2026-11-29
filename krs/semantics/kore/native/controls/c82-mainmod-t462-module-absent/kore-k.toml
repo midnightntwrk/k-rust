@@ -5,6 +5,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): the added facts (a's one value, SortA{}'s no-junk) are sentences of the
+#   text's one module; they add no module, so the name asked of still names none.
 #   The text and the start are kk:t462-requested-module-absent's, byte for byte (its .kore file and
 #   start.kore, copied): a valid text whose one module is T462-REQUESTED-MODULE-ABSENT, declaring SortA
 #   and Lbla, and the start Lbla{}(). The module asked of is T462-NO-SUCH-MODULE, the name the entry's
