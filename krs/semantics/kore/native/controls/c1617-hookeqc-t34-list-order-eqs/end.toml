@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c1617-hookeqc-t34-list-order-eqs (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKEQC); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries kk:t34-collection-values [ruling.kore] (2)(b)'s order sentences
+# written into the text: List's associativity and two unit sentences, true of LIST.concat.
+module = "C1617-HOOKEQC-T34-LIST-ORDER-EQS"
+argument = '''
+The text: c1904-kdlistpat-t38-list-head-beside-frame's, with three sentences added in the form kompile
+7.1.337 writes for _List_ in every text's prelude (cases/c30-list-positions, its kompiled text's lines
+711-722): \equals(concat(concat(K1, K2), K3), concat(K1, concat(K2, K3))) [assoc],
+\equals(concat(unit(), K), K) [unit] and \equals(concat(K, unit()), K) [unit], K1, K2, K3 and K
+element variables of T. KItem declared with hook{}("INT.Int"); T with hook{}("LIST.List"), its element
+symbol elem declared at (KItem); unit, elem and concat by their LIST hooks, at () : T, (KItem) : T and
+(T, T) : T, which pass kk:t405-hook-attribute [ruling.kore] (2)'s test; a at T and b at (KItem, T);
+their one-value, no-confusion, apart and no-junk axioms; the rewrite axiom a(concat(elem(X), F)) =>
+b(X, F). The start is a(concat(elem(1), elem(2))). No name is read.
+The three sentences. By the hook attributes, T's elements are the finite sequences of KItem's elements,
+unit the empty one, elem the one of one item and concat their concatenation (kk:t405-hook-attribute A
+and D; kk:t34-collection-values [ruling] and [ruling.kore] (2)-(3)). The concatenation of sequences is
+total and associative with the empty sequence its unit (kk:t34-collection-values [ruling], reason (3)),
+so each of the three holds at every valuation of its variables: they are kk:t34-collection-values
+[ruling.kore] (2)(b)'s own sentences at T, which the hook attribute already adds. A sentence true of a
+hook's values at every argument states nothing beside it (kk:t193-hook-eq-user (3),
+kk:t341-hook-eq-owise (5)): the text has the model in which unit, elem and concat are the hooks'
+operations, and in every model they are.
+The start, the match and the step are then c1904's (kk:t38-collection-patterns [ruling] and reason (4),
+kk:t02-step-successors, kk:t06-final-configuration): a(t), t the list 1, 2, has one successor,
+b(1, elem(2)), which is final.
+The end: the final b(1, elem(2)), the one-item list written as its elem term (../SCHEMA.md 2.3's normal
+form of a library collection, a convention, not a ruling). No unsettled entry bears.
+What this control kills. hook-eq-coll-order-ticket-kept (MUTATIONS.toml), kore.k before HOOKEQC, decides
+no such sentence (rule t34-hook-eq-order-sifted), and the run answers concat's KK-WAVE0-S2-HOOK-EQ.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(\dv{SortKItem{}}("1"), Lblelem{}(\dv{SortKItem{}}("2")))''',
+]

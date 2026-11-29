@@ -11,10 +11,7 @@
 #   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. On a
 #            departure (kind = "depart") it may also be "rest", the decision's reserved outcome, with no
 #            [[reading]] of that name: where the text gives a value and the decision is rest (a8, 2026-11-28).
-#            Strict mode answers open there, and default mode rest. A departure may also name an
-#            alternative that only an implementation shows, with no [[reading]] of that name, when a
-#            measured kompile, haskell or llvm column shows it and agrees (a8, 2026-11-28; kk:t142-float-inexact-rounding's
-#            nearest-even): such alternatives live here, and the catalogue holds them as a [[note]].
+#            Strict mode answers open there, and default mode rest.
 #   policy   instead of `default`: a stated rule that picks one named reading per instance. `picks`
 #            lists every reading it can pick. The run records the reading picked at each instance.
 #   reason   KCore's one-line reason for the default.
@@ -41,7 +38,7 @@
 # The check (with the full-id checker, L18a):
 #   - every entry exists;
 #   - a decided default, and every policy pick, is one of the entry's [[reading]] names, or, on a departure,
-#     rest or an alternative a measured kompile, haskell or llvm column shows and agrees with;
+#     rest;
 #   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
 #   - names are unique and contain neither "kk:" nor a t<digits> id.
 #   - rows of one entry carry distinct points, and a point is lower-case words joined by hyphens;
@@ -311,11 +308,10 @@ lean = "Set:choice, Map:choice, Set2List, keys_list and values are library param
 [[parameter]]
 name = "mint-division-by-zero"
 entry = "kk:t441-mint-division-by-zero"
-policy = "stated-value-else-none"
-picks = ["modulus-dividend", "no-value"]
-reason = "At %sMInt and %uMInt a zero divisor's modulus, taken as the residue modulo 0, is the dividend, and modulus-dividend is the reading under which domains.md:2983 and 2986's \"modulus\" states it (kk:t441-mint-division-by-zero (6), kk:t405-hook-attribute B's first kind): the policy picks modulus-dividend there. At /sMInt and /uMInt no integer is a quotient by 0, so no reading states a value, and the policy picks no-value, choosing no MInt no sentence names (the four are function and not total). Each pick is the reading of one K sentence or the absence of any. A default names a hypothesis; it discharges nothing."
+default = "no-value"
+reason = '''/sMInt, %sMInt, /uMInt and %uMInt are the machine counterparts of /Int and %Int, which K's text pairs as quotient and modulus and leaves without a value at a zero divisor (domains.md:1233-1237), so a K user moving arithmetic from Int to MInt expects a remainder by 0 to be as undefined as the quotient by 0. The four are declared function and not total, while ~MInt, --MInt, ^MInt, *MInt, +MInt and -MInt are total (3000-3011), and for %uMInt a zero divisor is the only argument at which that partiality can apply. K's own "modulus" at %Int is the remainder of a division, which has none at 0, so the residue reading, a mod 0 = a, has only the smt-hook names bvsrem and bvurem behind it, and an smt-hook states no value (kk:t140-float-ieee-references (6); kk:t441-mint-division-by-zero (6)).'''
 status = "decided"
-lean = "KCore does not read MINT's sort-parametric operations (Parse.lean:7314-7322); no value of /sMInt, /uMInt, %sMInt or %uMInt enters Γ, and a text that applies one is not accepted"
+lean = '''KCore does not read MINT's sort-parametric hooked operations (Parse.lean:7495-7496, parametricUnused), an application of one at MInt{N} is refused (Parse.lean:1316-1321, parametricSort), and SchemaDomainPoints.lean:171 checks that MINT.srem, MINT.urem, MINT.sdiv and MINT.udiv have no hook model; so no value of the four enters Γ, the dividend at a zero divisor included, and a text that applies one is not accepted'''
 
 [[parameter]]
 name = "float-format-nonpositive-field"
@@ -841,18 +837,9 @@ columns = [
 name = "float-inexact-conversion"
 entry = "kk:t142-float-inexact-rounding"
 default = "nearest-even"
-reason = '''Int2Float and roundFloat put a number into a format (domains.md:1579-1582, 1653-1654), and the library's other conversions into a value round to the nearest one: a literal is "rounded to the nearest possible value" of its format (1481-1483) and Float2Int rounds "to the nearest integer" (1655-1656), while the operations that round another way say so by name (floorFloat, ceilFloat, truncFloat). So Int2Float(N, P, E) should be the datum the literal of N at that format names, and at a tie the even one, the tie rule the smt-hooks of the neighbouring arithmetic name (1565-1570) and row float-inexact-arithmetic-rounding takes, so that FLOAT rounds one way throughout (kk:t142-float-inexact-rounding). Int2Float(5, 2, 3) is then 4 in p2x3. LLVM agrees at four instances (crates/k-rust/tests/fixtures/reference/hooks, evidence-kkreg-batch: Int2Float(5, 2, 3) = 4, Int2Float(22, 3, 5) = 24, Int2Float(21, 3, 5) = 20, roundFloat(18.0, 3, 5) = 16), as evidence only. The text column's rest gives no direction at an inexact input, but the conversion section offers Int2Float to convert an integer to a float of the given precision and exponent range (1653-1654) with no word limiting it to integers the format holds exactly, and roundFloat is an operation named for rounding into a format, needed only where its input is not already a datum of it (1579-1582), so a reading that states no value at those inputs would leave both offers empty, and the departure is recorded and not followed.'''
+reason = '''Int2Float converts an integer to a float of the given precision and exponent range, and roundFloat rounds a float into one (domains.md:1653-1654, 1579-1582), so both exist to put a number into a format, which matters only where it is no datum of the format (kk:t142-float-inexact-rounding). The library's other conversions into a value round to the nearest one, a literal to "the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" (1481-1483) and Float2Int "to the nearest integer" (1655-1656), while the operations that round another way say so by name (floorFloat, ceilFloat, truncFloat); in that representation nearest is IEEE 754's roundTiesToEven with signed overflow and underflow, the sense row float-literal-above-range gives the words at a literal (kk:t90-float-literal-forms/out-of-range-literal#overflow-to-infinity) and row float-inexact-arithmetic-rounding at an operation's result (kk:t804-float-inexact-arithmetic). So Int2Float(5, 2, 3) is 4 in p2x3, the even of the tie 4 and 6, and FLOAT rounds one way throughout. LLVM gives the same at four instances (evidence-kkreg-batch: Int2Float(5, 2, 3) = 4, Int2Float(22, 3, 5) = 24, Int2Float(21, 3, 5) = 20, roundFloat(18.0, 3, 5) = 16), as evidence only.'''
 status = "decided"
 lean = '''Agrees. Int2Float and roundFloat round finite nonzero inputs to nearest, ties to even, in the requested format, with signed overflow and underflow.'''
-differs = "nearest-even is no [[reading]] of kk:t142-float-inexact-rounding. The catalogue is to hold it as a [[note]] (kcore/open-points.toml header)."
-kind = "depart"
-columns = [
-  { source = "text", relation = "departs", outcome = "rest: no direction and no value at an inexact point", mutant = "rest", evidence = "krs/semantics/kore/texts/t142-float-inexact-rounding/entry.toml:17" },
-  { source = "llvm", relation = "agrees", outcome = "nearest-even", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:41" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
 
 [[parameter]]
 name = "requires-predicate-at-bool"
@@ -963,19 +950,11 @@ columns = [{source = "text", outcome = "no rounding stated past the format; the 
 
 [[parameter]]
 name = "float-inexact-arithmetic-rounding"
-entry = "kk:t140-float-ieee-references"
+entry = "kk:t804-float-inexact-arithmetic"
 default = "nearest-even"
-kind = "depart"
-reason = '''+Float, -Float, *Float and /Float compute the sum, difference, product and quotient of two floats (domains.md:1556-1559), and their result is a Float of the operands' format, which holds that format's data only and keeps it "when performing further computation" (1579-1582), so where the exact result is no datum of the format the operation has to put it into the format. FLOAT puts an exact value into a format in one way, to "the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" (1481-1483), and in that representation nearest is IEEE 754's roundTiesToEven, with overflow to the infinity and underflow to the zero of the exact result's sign; the four smt-hooks name the same mode (1565-1570), which states no value (kk:t140-float-ieee-references (6)) but shows what the section is for, and a K user who writes 0.1 +Float 0.2 to implement a language's + expects that datum. The sentences name no rounding and the operations are not total, so the text's floor states no value at an inexact result (kk:t140-float-ieee-references (3), (7)), and the row keeps that text column as its departure: rest would leave almost every Float computation without a value, which is not what an arithmetic is for. LLVM and krust agree (PROBE3, evidence-float3-cases, cases 107-108, 206 and 301-306), as evidence only.'''
+reason = '''+Float, -Float, *Float and /Float compute the sum, difference, product and quotient of two floats (domains.md:1556-1559), and their result is a Float of the operands' format, so where the exact result is no datum of that format the operation has to put it into the format, or a computation as plain as 0.1 +Float 0.2 would have no value and the operations would not do what they exist for (kk:t804-float-inexact-arithmetic). FLOAT's one way of putting an exact value into a format is "the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" (1481-1483), and in that representation nearest is IEEE 754's roundTiesToEven, with overflow to the infinity and underflow to the zero of the exact result's sign: the sense row float-literal-above-range gives the same words at a literal (kk:t90-float-literal-forms/out-of-range-literal#overflow-to-infinity), carried over to an operation's result. The section's naming of IEEE 754 and the smt-hooks' roundNearestTiesToEven state no value (kk:t140-float-ieee-references (2), (6)), so the ground is the literal sentence and what the operations are for. LLVM gives these results at the cases measured (PROBE3, evidence-float3-cases, cases 107-108, 206 and 301-306), as evidence only.'''
 status = "decided"
 lean = '''Agrees. Same-format finite arithmetic rounds to nearest, ties to even, with signed overflow and underflow. The hooks use Lean’s rounding and division at modeled formats and roundRatio at thin formats.'''
-columns = [
-  { source = "text", outcome = "rest: no stated value at an inexact result", relation = "departs", mutant = "rest", evidence = "krs/semantics/kore/texts/t140-float-ieee-references/entry.toml:15" },
-  { source = "llvm", outcome = "nearest-even", relation = "agrees", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:74" },
-  { source = "krust", outcome = "nearest-even", relation = "agrees", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:76" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "kompile", outcome = "unmeasured" },
-]
 
 [[parameter]]
 name = "float-to-int-non-finite"

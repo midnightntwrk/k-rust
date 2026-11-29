@@ -759,11 +759,8 @@ pub enum RowKind {
     /// be `rest`, the decision's reserved outcome, where the entry has no `[[reading]]` of that
     /// name: the text gives a value, and the decision is that each interpretation gives its own
     /// value or none. A strict run stops there, and a default-mode run records `rest` and
-    /// computes no value, as at any default `rest`. Its default or a policy pick may also be a
-    /// value no `[[reading]]` names, one a measured implementation column shows and agrees with
-    /// (kk:t142-float-inexact-rounding's `nearest-even`, the llvm column's): the registry's own
-    /// checker holds the row to that, so krust takes the choice as it stands. `mutants` are the
-    /// distinct mutant ids of the row's departing columns, in the registry's order; the columns'
+    /// computes no value, as at any default `rest`. Beyond `rest`, its default and every policy
+    /// pick are readings of the entry, as at any row. `mutants` are the distinct mutant ids of the row's departing columns, in the registry's order; the columns'
     /// outcomes, relations and evidence are the registry's and krust carries none of them.
     Departure { mutants: &'static [&'static str] },
 }
@@ -888,9 +885,8 @@ impl Parameter {
     }
 
     /// Whether a run may record `reading` of this parameter: one of its entry's readings, or,
-    /// on a departure row, `rest`, the decision's reserved outcome, or a default or policy pick,
-    /// either of which the row may name with no `[[reading]]` of that name
-    /// ([`RowKind::Departure`]).
+    /// on a departure row, `rest`, the decision's reserved outcome, which the row may name with
+    /// no `[[reading]]` of that name ([`RowKind::Departure`]).
     ///
     /// At a row whose choice gives `rest` ([`Self::gives_rest`]), a departure row's own column
     /// mutant ids are recordable too: they are the names of the values krust picks for itself
@@ -944,10 +940,9 @@ impl Parameter {
     }
 
     /// Whether `reading` is a value of this departure row the row may name with no reading of
-    /// its entry: `rest`, or the row's default or a policy pick ([`RowKind::Departure`]).
+    /// its entry: `rest` alone ([`RowKind::Departure`]).
     fn departure_value(&self, reading: &str) -> bool {
-        matches!(self.kind, RowKind::Departure { .. })
-            && (reading == REST || self.choice.admits(reading))
+        matches!(self.kind, RowKind::Departure { .. }) && reading == REST
     }
 }
 
@@ -1091,10 +1086,6 @@ pub(crate) const AT_OR_BEFORE: &str = "at-or-before";
 /// index-taking sentence, so a negative index `i` with `-size <= i` and `i + n <= 0` (`n` the
 /// replaced length) replaces from the end; of the other points the reading states nothing.
 pub(crate) const FROM_BACK_UPDATE: &str = "from-back-update";
-/// kk:t441-mint-division-by-zero's reading `modulus-dividend`: `%sMInt` and `%uMInt` at a zero
-/// divisor give the dividend, the one value congruent to it modulo 0; a quotient there is not
-/// stated.
-pub(crate) const MODULUS_DIVIDEND: &str = "modulus-dividend";
 /// kk:t206-collection-order-choice's reading `empty-no-value`: `choice` of an empty collection
 /// has no value; of the order and the member chosen at two or more it states nothing.
 pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
@@ -1228,8 +1219,7 @@ pub(crate) const NAN_AND_NEGATIVE_ZERO: &str = "nan-and-negative-zero";
 /// zero-divisor): per instance, the one pick the instance's case names. The site that computes
 /// the instance names the case's pick ([`per_case_reading`]).
 const PER_CASE: &str = "per-case";
-/// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
-/// kk:t441-mint-division-by-zero):
+/// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative):
 /// the reading that states a value where one of its picks states one at the instance, and
 /// `no-value` elsewhere.
 const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
@@ -1674,7 +1664,7 @@ impl NamedReadings {
 
 /// The parameter and reading the reading id `id` names ([`NamedReadings`]): its entry and point
 /// pick one registry row, and its reading one of that row's readings, or on a departure row
-/// `rest` or its default or a policy pick ([`RowKind::Departure`]). krust's own picks are no
+/// `rest` ([`RowKind::Departure`]). krust's own picks are no
 /// reading of the text, and no hypothesis names one.
 fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), NamedReadingError> {
     let malformed = || NamedReadingError::Malformed { id: id.to_owned() };
@@ -1717,17 +1707,11 @@ fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), Na
         }
     };
     let departure = matches!(parameter.kind, RowKind::Departure { .. });
-    let chosen: &[&'static str] = match &parameter.choice {
-        Choice::Default(default) => std::slice::from_ref(default),
-        Choice::Policy { picks, .. } => picks,
-        Choice::Undecided => &[],
-    };
     let known = parameter
         .readings
         .iter()
         .copied()
         .chain(departure.then_some(REST))
-        .chain(chosen.iter().copied().filter(|_| departure))
         .find(|known| *known == reading);
     let Some(reading) = known else {
         let mut readings: Vec<String> = parameter
@@ -3212,7 +3196,7 @@ mod tests {
     use super::*;
 
     /// A parameter whose default `chosen` no reading names, of `kind`: the fixture of
-    /// [`a_departure_records_its_choice_and_rest_beyond_its_readings`].
+    /// [`a_departure_records_rest_and_nothing_else_beyond_its_readings`].
     const fn alternative(kind: RowKind) -> Parameter {
         Parameter {
             name: "fixture-alternative",
@@ -3291,7 +3275,6 @@ mod tests {
             CHARACTERS_IN_RANGE,
             AT_OR_BEFORE,
             FROM_BACK_UPDATE,
-            MODULUS_DIVIDEND,
             EMPTY_NO_VALUE,
             VALUE_ORDER,
             ZERO,
@@ -3329,14 +3312,14 @@ mod tests {
         assert_eq!(unnamed, Vec::<&str>::new());
     }
 
-    /// A departure records its default, or a policy's pick, where no reading of its entry names
-    /// it (the registry's checker holds such a value to a measured implementation that agrees,
-    /// kk:t142's `nearest-even`), and `rest`, its reserved outcome; nothing else beyond its
-    /// readings. A row that is no departure records neither.
+    /// Beyond its readings a departure records `rest`, its reserved outcome, and nothing else:
+    /// not its default nor a policy's pick where no reading of its entry names it (a8,
+    /// 2026-11-30: an implementation's alternative is no value a row may name). A row that is no
+    /// departure records neither.
     #[test]
-    fn a_departure_records_its_choice_and_rest_beyond_its_readings() {
+    fn a_departure_records_rest_and_nothing_else_beyond_its_readings() {
         let depart = alternative(RowKind::Departure { mutants: &[] });
-        assert!(depart.records("chosen"));
+        assert!(!depart.records("chosen"));
         assert!(depart.records(REST));
         assert!(depart.records("down"));
         assert!(!depart.records("other"));
@@ -3349,7 +3332,8 @@ mod tests {
             },
             ..alternative(RowKind::Departure { mutants: &[] })
         };
-        assert!(pick.records("chosen"));
+        assert!(!pick.records("chosen"));
+        assert!(pick.records("down"));
         assert!(!pick.records("other"));
 
         let plain = alternative(RowKind::Choice);

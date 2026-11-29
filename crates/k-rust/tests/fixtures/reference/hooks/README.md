@@ -112,7 +112,7 @@ The LLVM interpreter reports `not implemented: STRING.floatFormat` for all 48 ca
 | 411 | −∞ | `-Infinityf` | `-Infinity` |
 | 412 | −0 | `-0.000000000e0f` | `-0.00000000000000000e0` |
 
-**Catalogue scope.** kk:t142-float-inexact-rounding records nearest-even as an LLVM implementation choice. kk:t140-float-ieee-references explains why the arithmetic prose supplies no inexact result.
+**Catalogue scope.** nearest-even is a reading of kk:t142-float-inexact-rounding (an inexact `Int2Float` or `roundFloat`) and of kk:t804-float-inexact-arithmetic (an inexact `+Float`, `-Float`, `*Float` or `/Float`), and the registry's default at both (float-inexact-conversion, float-inexact-arithmetic-rounding). The LLVM results here are evidence of what one implementation computes, not the reason for that reading.
 kk:t143-float-special-operands covers the sign of a zero result. kk:t290-float-literal-neg-zero applies to the written input in 412.
 The bounds checks compare operands of the same format. The experiment uses neither mixed-format arithmetic (kk:t145-float-arith-two-formats), a remainder (kk:t146-float-rem-tie), nor a derived operation such as isInfinite (kk:t147-float-defined-ops).
 Every string in case 5 is syntactically valid under both readings. kk:t470-string2float-off-syntax concerns other strings. The relevant facts here are the literal's format in kk:t90-float-literal-forms and conversion of a valid spelling in kk:t471-float2string-spelling.
