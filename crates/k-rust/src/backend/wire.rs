@@ -910,8 +910,9 @@ pub enum BackendDiagnosticOutput<K = Value> {
     /// halt class may stand for it (a `depth-bound` or other unexplored or undecided leaf, and with
     /// `terminalRules` a `stuck` or `terminal` one) (docs/compatibility.md, "Marks in executions").
     /// `row` is the registry row the mark names (`registry_rows::chosen_row`), omitted for an
-    /// `outside-domain` value of a hook the shared row set has no row for and for
-    /// `rangemap-order`, which no row reads (kk:t566-rangemap-keys-list-values).
+    /// `outside-domain` value of a hook the shared row set has no row for, for `rangemap-order`,
+    /// which no row reads (kk:t566-rangemap-keys-list-values), and for `float-spelling`
+    /// (kk:t471-float2string-spelling).
     ImplementationChosenValue {
         hook: String,
         class: String,

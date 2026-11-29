@@ -27,11 +27,19 @@ kk:t714-bool-andthen-orelse-implies-xor-ne rules orElseBool's values at pairs of
 leaves this point to t30 (t714 (7)). So the right side c(oelse(true, eq(tdiv(1, 0), 0))) denotes
 nothing (kk:t10-fn-innermost).
 The step at go. The rule's left side holds go and its right side has no value: kk:t03-applied-rule-
-blocks's point, decided in the strict run by the registry (parameter rule-blocks-with-undefined-
-result, default applied-blocks), as at c46-h2-int-div-zero and c622-keqite-cond-undefined: go has no
-successor and is no final configuration, so the end is {}, done of the empty set. Were the second
-argument skipped because the first is true, go would step to c(true).
+blocks's point, decided by the registry (parameter rule-blocks-with-undefined-result, default
+applied-blocks), as at c46-h2-int-div-zero and c622-keqite-cond-undefined: go has no successor and is
+no final configuration, so the end is {}, done of the empty set. Were the second argument skipped
+because the first is true, go would step to c(true).
+The strict end. Under t03's other reading, undefined-rhs-does-not-block, go's rule is tried and
+fails and no other rule stands, so no rule applies at go, go is final and the end is {go}: the strict
+end is open on kk:t03-applied-rule-blocks. The default end {} follows from the registry's decided
+reading (row rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
 finals = []
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

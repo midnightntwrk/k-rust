@@ -465,6 +465,18 @@ fn k_rust_backend() -> PathBuf {
 /// that needed one was excluded as `unsupported-hook`. It is now excluded as
 /// `implementation-chosen-value` where the order is open, and goes on where the value is
 /// determined.
+///
+/// Re-pin for k-rust's Float conversions (2026-11-29; krust-float-conversion e32059f110,
+/// ed912ba901; 7921469a -> 37f1fa04): `chosen_value` gains exactly one arm, `STRING.float2string`,
+/// class `float-spelling` (`float::spells_a_float`: a Float of binary32, binary64 or another
+/// format whose fields are at least 2, or a literal above range, read as a literal is); the
+/// function's text differs from 7921469a by that arm alone. The classifier's hook set gains that
+/// one hook, which moves from `DOMAINS_OPEN_HOOKS` and `RUN_LIST_HOOKS` to
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`. The census set is unchanged, since the hook was no census
+/// hook (it was a run-list hook). A run that needed its string was excluded as `unsupported-hook`;
+/// it is now excluded as `implementation-chosen-value`, since a default-mode execution marks
+/// every string it writes. A test's initial state that applies it is no initial-state exclusion
+/// any more: the state's normalization is part of the run, which marks the value.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -500,7 +512,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // -> 1fa91a73 at rel22, the `nan_sign` arm gone, K_RUST_NAN_LITERAL_HOOKS; -> 4fa3611a at rel25,
     // the `RANGEMAP.choice` arm (class `item`) added; -> 1bb0c8ce at the decided hook readings, the
     // `letter-case` arm gone; -> 7921469a at the RANGEMAP remainder, the `rangemap-order` arm
-    // added; as the doc above says), and
+    // added; -> 37f1fa04 at the Float conversions, the `float-spelling` arm added; as the doc
+    // above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
@@ -519,7 +532,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "7921469a1deabf113391521bc6e75b0e651643af4dfc9a4b442bc48f0b1326fa".to_owned()
+                "37f1fa04f7b49dabe77cb20af9cbd1b0fa70dfadc5cafa5cd1c54a1f30bafae0".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -564,8 +577,9 @@ fn implementation_chosen_hooks_are_k_rusts() {
     assert_eq!(
         hooks.len() + served.len(),
         // 9 since rel25: `RANGEMAP.choice`'s arm (class `item`) beside the eight; 11 since the
-        // RANGEMAP remainder: `RANGEMAP.keys_list` and `RANGEMAP.values` (class `rangemap-order`).
-        11 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
+        // RANGEMAP remainder: `RANGEMAP.keys_list` and `RANGEMAP.values` (class `rangemap-order`);
+        // 12 since the Float conversions: `STRING.float2string` (class `float-spelling`).
+        12 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
@@ -805,6 +819,43 @@ fn rangemap_keys_list_and_values_are_a_k_rust_class() {
         assert!(!census_hook(hook), "{hook}");
         assert!(K_RUST_EVALUATED_HOOKS.contains(&hook), "{hook}");
     }
+}
+
+/// `Float2String` (no format) since k-rust's Float conversions (ed912ba901).
+/// - domains.md says only that the string is "determined by the backend" (1801-1804), and
+///   kk:t471-float2string-spelling rules that `Float2String(F)` is exactly one string of Float's
+///   syntax that `String2Float` reads back as `F`, the text naming none, with no registry point.
+/// - k-rust classes that string `float-spelling`, which names no row and cites t471.
+/// - A default-mode execution takes krust's canonical text wherever it writes one and marks it on
+///   the run's list; a strict one, and every evaluation outside an execution, leaves the
+///   application unevaluated as a defined value (at a zero token a strict run stops first at
+///   `float-zero-literal-sign`).
+/// So the hook is k-rust's own, judged by the run's list. It is no census hook, no run-list hook
+/// (no longer unevaluated), and no kink-side domains.md hook. `Float2String` with a format
+/// (`STRING.floatFormat`) has no evaluator and stays both.
+#[test]
+fn float2string_is_a_k_rust_class_float_spelling() {
+    use k_rust_backend::builtin::ChosenClass;
+    assert_eq!(ChosenClass::FloatSpelling.name(), "float-spelling");
+    assert_eq!(
+        ChosenClass::FloatSpelling.ruling(),
+        Some("kk:t471-float2string-spelling")
+    );
+    let hook = "STRING.float2string";
+    assert!(K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook));
+    assert!(IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook));
+    assert!(!RUN_LIST_HOOKS.contains(&hook));
+    assert!(!DOMAINS_OPEN_HOOKS.iter().any(|(open, _, _)| *open == hook));
+    assert!(!census_hook(hook));
+    assert!(K_RUST_EVALUATED_HOOKS.contains(&hook));
+    let format = "STRING.floatFormat";
+    assert!(RUN_LIST_HOOKS.contains(&format));
+    assert!(
+        DOMAINS_OPEN_HOOKS
+            .iter()
+            .any(|(open, _, _)| *open == format)
+    );
+    assert!(!K_RUST_EVALUATED_HOOKS.contains(&format));
 }
 
 /// definition-exclusion v11's premise: KCore's registry decides the map between a byte and a
@@ -1300,7 +1351,7 @@ fn builtin_files_leave_these_hook_values_open() {
 /// are KCore's `rangemap-*` rows, every one decided and recorded on the run; `keys_list` and
 /// `values` stayed unevaluated, on the run list (`choice`: `rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class`).
 /// k-rust's RANGEMAP remainder (krust-rangemap-remainder d079a27f4f, 6917770fdd) added eight more,
-/// leaving `.RangeMap` the only `RANGEMAP` hook without an evaluator. Their points, all recorded on
+/// leaving `.RangeMap` the only `RANGEMAP` hook without an evaluator then. Their points, all recorded on
 /// the run:
 /// - `updateRng`, `removeRng`, `difference`, `updateAll` and `removeAll` compute the bindings
 ///   their sentences state.
@@ -1317,6 +1368,14 @@ fn builtin_files_leave_these_hook_values_open() {
 ///   (`rangemap_keys_list_and_values_are_a_k_rust_class`).
 /// All eight are documented by domains.md's `RangeMap` section, so none joins
 /// `UNDOCUMENTED_EVALUATED_HOOKS`.
+/// k-rust's krust-rangemap-unevaluated-subterm (22ac11ef71) evaluates `RANGEMAP.unit`, the last
+/// one. A ground writing of a range map (`.RangeMap`, `R r|-> V` at a proper range, and the
+/// concatenation of non-overlapping ground maps) stands as the normal form of the map it denotes:
+/// defined, and never constructor-like, since two writings may denote one map. So no end that
+/// holds one is data, and kink's data judgement reads no difference of writings as a kill.
+/// Matching and unification compare two writings by the maps they denote, an undecided pair
+/// being indeterminate, never final. Its value is determined (the empty map), so it joins neither
+/// `UNDOCUMENTED_EVALUATED_HOOKS` nor the census.
 /// k-rust b96573e3ad added `FFI.free`, evaluated only where its declaration's result sort
 /// cannot hold `.K`, the value `ffi.md` states (178): there it answers kk:t207's
 /// hook-at-declared-sort at (7) through the open point, recorded on the run (no value under the
@@ -1324,7 +1383,35 @@ fn builtin_files_leave_these_hook_values_open() {
 /// declared by `hook(FFI.free)` (ffi.md:181) and its file fixes its value (the `fixed` list of
 /// `builtin_files_leave_these_hook_values_open`), so it joins neither
 /// `UNDOCUMENTED_EVALUATED_HOOKS` nor the census.
-const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
+/// k-rust's Float conversions (krust-float-conversion e32059f110, ed912ba901) added the two
+/// `STRING` conversions with `Float`:
+/// - `String2Float` reads its argument as a literal is read, so at a string of Float's syntax its
+///   value is determined (the term that literal loads as). Off that syntax it has no value,
+///   settled by `kk:t470-string2float-off-syntax` (KCore's rel51 dropped the row
+///   `string2float-off-syntax`): k-rust reads the application as `\bottom` in every reading
+///   mode, recording no reading and never stopping a strict run. A signed point-led mantissa
+///   (`+.5`, `-.5`, the row `float-literal-forms`, which this build has no rule for) and a
+///   suffix with a field of 0 or 1 are the unsupported-hook outcome.
+/// - `Float2String` is k-rust's class `float-spelling` wherever it writes a string
+///   (kk:t471-float2string-spelling), judged by the run's list
+///   (`float2string_is_a_k_rust_class_float_spelling`).
+/// Both are documented by domains.md's `String` section, so neither joins
+/// `UNDOCUMENTED_EVALUATED_HOOKS`. `Float2String` with a format (`STRING.floatFormat`) stays
+/// unevaluated, on the run list.
+/// k-rust's MInt and List remainder (krust-mint-list 194dc5aa1c) added ten:
+/// - `MINT.pow`, `round`, `smax`, `smin`, `umax`, `umin` and `MInt2bytes`, whose values
+///   domains.md's sentences state (kk:t560-mint-min-max, t561-mint-pow, t562-mint-round,
+///   t473-mint-bytes-conversion). Where a `total` declaration gives one value no sentence names
+///   (`roundMInt` at one width, `MInt2Bytes` off 256 bits, a width of 0), the application is left
+///   unevaluated, as before.
+/// - `LIST.getMInt`, `updateMInt` and `sizeMInt`. Off what their prose states, they meet the
+///   decided registry row `list-mint-variants-off-range` (t456, policy `unsigned-index-else-none`),
+///   which a default-mode run records.
+/// None of them is a class in `chosen_value`, which this change leaves byte-identical. Each is
+/// declared in domains.md, so none joins `UNDOCUMENTED_EVALUATED_HOOKS` or the census.
+/// `MINT.sext` and `MINT.bytes2MInt`, which no sentence describes (t563, t473 (3)), stay
+/// unevaluated.
+const K_RUST_EVALUATED_HOOKS: [&str; 235] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1441,13 +1528,16 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "LIST.concat",
     "LIST.element",
     "LIST.get",
+    "LIST.getMInt",
     "LIST.in",
     "LIST.make",
     "LIST.range",
     "LIST.size",
+    "LIST.sizeMInt",
     "LIST.unit",
     "LIST.update",
     "LIST.updateAll",
+    "LIST.updateMInt",
     "MAP.choice",
     "MAP.concat",
     "MAP.difference",
@@ -1465,6 +1555,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "MAP.update",
     "MAP.updateAll",
     "MAP.values",
+    "MINT.MInt2bytes",
     "MINT.add",
     "MINT.and",
     "MINT.ashr",
@@ -1477,12 +1568,16 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "MINT.neg",
     "MINT.not",
     "MINT.or",
+    "MINT.pow",
+    "MINT.round",
     "MINT.sdiv",
     "MINT.sge",
     "MINT.sgt",
     "MINT.shl",
     "MINT.sle",
     "MINT.slt",
+    "MINT.smax",
+    "MINT.smin",
     "MINT.srem",
     "MINT.sub",
     "MINT.svalue",
@@ -1491,6 +1586,8 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "MINT.ugt",
     "MINT.ule",
     "MINT.ult",
+    "MINT.umax",
+    "MINT.umin",
     "MINT.urem",
     "MINT.uvalue",
     "MINT.xor",
@@ -1508,6 +1605,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "RANGEMAP.removeAll",
     "RANGEMAP.removeRng",
     "RANGEMAP.size",
+    "RANGEMAP.unit",
     "RANGEMAP.updateAll",
     "RANGEMAP.updateRng",
     "RANGEMAP.values",
@@ -1530,6 +1628,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "STRING.countAllOccurrences",
     "STRING.eq",
     "STRING.find",
+    "STRING.float2string",
     "STRING.ge",
     "STRING.gt",
     "STRING.int2string",
@@ -1541,6 +1640,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "STRING.replaceAll",
     "STRING.rfind",
     "STRING.string2base",
+    "STRING.string2float",
     "STRING.string2int",
     "STRING.string2token",
     "STRING.substr",
@@ -2110,7 +2210,8 @@ fn unsupported_hook_cases(source: &str) -> Vec<String> {
 /// `unsupportedHooks` list where the request has no console), so each open hook is on exactly one
 /// of the census, `RUN_LIST_HOOKS` and `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`. Every run-list hook
 /// is a case of k-rust's `unsupported_hook_positions.rs`, which checks the contract the list rests
-/// on in each position (compatibility.md "Backend scope", the console paragraph, pinned below);
+/// on in each position (compatibility.md "Backend scope", the console paragraph, probed through
+/// kink's run path below);
 /// `IO.read` is a case there too.
 #[test]
 fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
@@ -2161,7 +2262,10 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
     let not_evaluated = array_strings(&evaluated_rs, "const NOT_EVALUATED: &[&str] = &[")
         .into_iter()
         .collect::<BTreeSet<_>>();
-    assert!(not_evaluated.contains("STRING.float2string"));
+    // The scrape reads the list (`Float2String` with a format is on it); `Float2String` with no
+    // format left it at k-rust's Float conversions (`float2string_is_a_k_rust_class_float_spelling`).
+    assert!(not_evaluated.contains("STRING.floatFormat"));
+    assert!(!not_evaluated.contains("STRING.float2string"));
     // k-rust's `evaluated::evaluates`, which is crate-private there.
     let evaluator_has_none = |hook: &str| {
         matches!(
@@ -2234,8 +2338,15 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
     // no run-list hook here (`rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class`).
     // 49 since the RANGEMAP remainder: `keys_list` and `values` have evaluators too, so they are no
     // case and no run-list hook (`rangemap_keys_list_and_values_are_a_k_rust_class`).
-    assert_eq!(cases.len(), 49, "{cases:?}");
-    for hook in ["RANGEMAP.choice", "RANGEMAP.keys_list", "RANGEMAP.values"] {
+    // 48 since k-rust's Float conversions: `Float2String` (no format) has an evaluator, so it is no
+    // case and no run-list hook (`float2string_is_a_k_rust_class_float_spelling`).
+    assert_eq!(cases.len(), 48, "{cases:?}");
+    for hook in [
+        "RANGEMAP.choice",
+        "RANGEMAP.keys_list",
+        "RANGEMAP.values",
+        "STRING.float2string",
+    ] {
         assert!(!cases.iter().any(|case| case == hook), "{hook}");
     }
     for hook in RUN_LIST_HOOKS {
@@ -2244,13 +2355,12 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
     assert!(cases.iter().any(|case| case == "IO.read"));
 }
 
-/// KINK-CENSUS-RUNLIST (fz26): the k-rust passage `RUN_LIST_HOOKS` rests on,
+/// KINK-CENSUS-RUNLIST (fz26): the k-rust behaviour `RUN_LIST_HOOKS` rests on,
 /// `docs/compatibility.md` "Backend scope", the console paragraph (added by
 /// K-RUST-CONSOLE-PIN): an execute request has no console, evaluates no console operation and no
 /// hook without an evaluator, and lists an application of one whose value the run needs on
-/// `unsupportedHooks`, wherever it sits. Pinned by the digest of the line without its newline; a
-/// re-pin that changes it, or moves it out of its section, fails here, and the run list is read
-/// again against it.
+/// `unsupportedHooks`, wherever it sits. Pinned by the digest of the line without its newline
+/// until the conversion below.
 ///
 /// Re-pin kink27 R2-PIN-BY-ANCHOR: the passage is located by its anchor and opening
 /// (`testdata/k/passage.rs`), not by line; its digest is unchanged, the passage found at 3ebd1f8f6
@@ -2266,18 +2376,196 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
 /// that remains, `Backend::execute_kore`, where it was named `Backend::execute`, which the facade
 /// no longer has; the sentences `RUN_LIST_HOOKS` rests on are otherwise byte-identical, so the
 /// run list reads the same.
+///
+/// Converted (pins are no evidence, the standing decision quoted in `tests/data.rs`: a digest of
+/// k-rust text is a change trigger, never evidence, and is never bumped; when a pin moves, its
+/// meaning is re-derived and the digest is replaced by a probe through krust of the behaviour
+/// kink relies on). The digest moved at k-rust's Float conversions (krust-float-conversion
+/// ed912ba901): the paragraph's example of a hook without an evaluator, `STRING.float2string`,
+/// became `STRING.directionality`, since k-rust now evaluates `Float2String` (its string is the
+/// class `float-spelling`, `float2string_is_a_k_rust_class_float_spelling`). Every other sentence
+/// is byte-identical. Re-derived: what kink relies on is that a run kink requests (default mode,
+/// no console) takes no value of a run-list hook without an evaluator, and lists an application
+/// of one whose value the run needs on `unsupportedHooks`, so the run is excluded
+/// (`unsupported-hook`) and no value of the hook steers it unrecorded. The probe runs
+/// `testdata/k/noeval/noeval.k` the way kink runs (`ExecutionAdapter::execute`, the definition's
+/// own exclusions): `directionalityChar("a")` needed in a right-hand side (`rhs`) and in a
+/// `requires` (`cond`) lists `STRING.directionality`, alone, on the run's `unsupportedHooks`, notes
+/// no class value, is `unsupported-hook`, and takes no value (no leaf holds a string the hook gave,
+/// nor the `done(1)` the condition guards); the control `len("a")` reads an evaluated hook, ends at
+/// `done(1)` and lists nothing. k-rust's `unsupported_hook_positions.rs` checks every run-list
+/// hook in the four positions (`the_run_list_hooks_are_k_rusts_unevaluated_open_hooks` checks
+/// each is a case there); this probe shows the behaviour on kink's own run path. The digest and
+/// its passage entry are dropped.
 #[test]
-fn the_console_passage_the_run_list_rests_on_is_pinned() {
-    passage::assert_pinned(
-        &k_rust_backend().join("../.."),
-        &[passage::Passage {
-            file: "docs/compatibility.md",
-            anchor: "## Backend scope",
-            opening: "Given the files the request's console presents (k-rust's console contract",
-            lines: 1,
-            digest: "98181af829b0d9f0f5fe7f46fb0ef631c2391d283dc486ae1b22d2676c28efe9",
-        }],
-    );
+fn an_execute_request_takes_no_value_of_a_hook_without_an_evaluator() {
+    on_a_big_stack(|| {
+        let hook = "STRING.directionality";
+        assert!(RUN_LIST_HOOKS.contains(&hook) && !census_hook(hook));
+        let (side, module) = fixture("noeval", "noeval");
+        let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
+        assert_eq!(exclusions.definition_exclusion(), None);
+        let a = || parse_pattern(r#"\dv{SortString{}}("a")"#).unwrap();
+        // Whether some leaf holds a String domain value other than the argument "a".
+        let string = k_rust::kompile::initial_configuration::kore_sort("SortString");
+        let holds_a_string = |execution: &AdaptedExecution| {
+            execution.leaves().iter().any(|leaf| {
+                let mut found = false;
+                k_rust::kore::walk::for_each_post_order(&leaf.branch.state, |node| {
+                    found |= matches!(node, Pattern::DomainValue { sort, value }
+                        if *sort == string && value.as_bytes() != b"a");
+                });
+                found
+            })
+        };
+        let mut failures = Vec::new();
+        for name in ["rhs", "cond"] {
+            let execution = run(
+                &side,
+                &module,
+                support::app(&format!("Lbl{name}"), vec![a()]),
+            );
+            let exclusion = exclusions.run_exclusion(&execution);
+            let listed = unsupported(&execution);
+            let marks = chosen(&execution);
+            let took = holds_a_string(&execution)
+                || execution.leaves().iter().any(|leaf| {
+                    let mut found = false;
+                    k_rust::kore::walk::for_each_post_order(&leaf.branch.state, |node| {
+                        found |= matches!(node, Pattern::DomainValue { value, .. }
+                            if value.as_bytes() == b"1");
+                    });
+                    found
+                });
+            eprintln!("{name}: {listed:?} {marks:?} {exclusion:?} took a value {took}");
+            if listed != [hook]
+                || !marks.is_empty()
+                || exclusion != Some(Exclusion::UnsupportedHook)
+                || took
+            {
+                failures.push(format!(
+                    "{name}: {listed:?} {marks:?} {exclusion:?} took a value {took}"
+                ));
+            }
+        }
+        let control = run(&side, &module, support::app("Lbllen", vec![a()]));
+        let exclusion = exclusions.run_exclusion(&control);
+        eprintln!(
+            "len: {:?} {:?} {exclusion:?}",
+            unsupported(&control),
+            chosen(&control)
+        );
+        if !ends_with_value(&control, "1")
+            || !unsupported(&control).is_empty()
+            || !chosen(&control).is_empty()
+            || exclusion.is_some()
+        {
+            failures.push(format!(
+                "len: {:?} {:?} {exclusion:?}",
+                unsupported(&control),
+                chosen(&control)
+            ));
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+    });
+}
+
+/// What the Float admission rests on in k-rust's constant folding (`docs/compatibility.md`,
+/// "Constant folding", the `FLOAT` fold paragraph), probed through kink's own run path. It replaces
+/// that paragraph's digest in kink-native `representation.rs`
+/// (`the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned`; owner, 2026-11-28: a
+/// digest of k-rust text is a change trigger, never evidence).
+///
+/// Admission reads a folded value in a compiled definition as the element a run computes there
+/// (kink `trust.md`, P-F1 and P-F2). So kink relies on two things. A fold writes only a value that
+/// the run computes unmarked. An application whose value the definition leaves open stays as
+/// written, so the run that reaches it marks it. Otherwise a kill could rest on a value that k-rust
+/// chose and nothing marked. k-rust's Float conversions (krust-float-conversion e32059f110) widened
+/// the fold to other formats whose fields are at least 2 and to `String2Float` of a string of
+/// Float's syntax, and made `Float2String` k-rust's class `float-spelling`, never folded.
+///
+/// On `testdata/k/floatfold/floatfold.k`:
+/// - `spell()`, `Float2String(1.0)` written ground in a right-hand side, is marked by the run
+///   (`float-spelling`, nothing on `unsupportedHooks`) and excluded as
+///   `implementation-chosen-value`: the fold left it as written.
+/// - `read()` (`String2Float("1.5")`) and `wide()` (`roundFloat(1.0, 113, 15)`), which the fold
+///   may write, each end exactly as `readv("1.5")` and `widev(1.0)` do, where the run evaluates
+///   the same application. Every one ends unmarked, with no exclusion.
+#[test]
+fn a_fold_writes_only_values_a_run_computes_unmarked() {
+    on_a_big_stack(|| {
+        let (side, module) = fixture("floatfold", "floatfold");
+        let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
+        assert_eq!(exclusions.definition_exclusion(), None);
+        let mut failures = Vec::new();
+        let spell = run(&side, &module, support::app("Lblspell", vec![]));
+        let exclusion = exclusions.run_exclusion(&spell);
+        eprintln!(
+            "spell: {:?} {:?} {exclusion:?}",
+            chosen(&spell),
+            unsupported(&spell)
+        );
+        if chosen(&spell)
+            != [(
+                "STRING.float2string".to_owned(),
+                "float-spelling".to_owned(),
+            )]
+            || !unsupported(&spell).is_empty()
+            || exclusion != Some(Exclusion::ImplementationChosenValue)
+        {
+            failures.push(format!(
+                "spell: {:?} {:?} {exclusion:?}",
+                chosen(&spell),
+                unsupported(&spell)
+            ));
+        }
+        let ends = |execution: &AdaptedExecution| {
+            execution
+                .leaves()
+                .iter()
+                .map(|leaf| leaf.branch.state.clone())
+                .collect::<Vec<_>>()
+        };
+        for (folded, evaluated, argument) in [
+            ("Lblread", "Lblreadv", r#"\dv{SortString{}}("1.5")"#),
+            ("Lblwide", "Lblwidev", r#"\dv{SortFloat{}}("1.0")"#),
+        ] {
+            let folded_run = run(&side, &module, support::app(folded, vec![]));
+            let evaluated_run = run(
+                &side,
+                &module,
+                support::app(evaluated, vec![parse_pattern(argument).unwrap()]),
+            );
+            for (name, execution) in [(folded, &folded_run), (evaluated, &evaluated_run)] {
+                let exclusion = exclusions.run_exclusion(execution);
+                eprintln!(
+                    "{name}: {:?} {:?} {exclusion:?} {:?}",
+                    chosen(execution),
+                    unsupported(execution),
+                    ends(execution)
+                );
+                if !chosen(execution).is_empty()
+                    || !unsupported(execution).is_empty()
+                    || exclusion.is_some()
+                    || execution.leaves().is_empty()
+                {
+                    failures.push(format!(
+                        "{name}: {:?} {:?} {exclusion:?}",
+                        chosen(execution),
+                        unsupported(execution)
+                    ));
+                }
+            }
+            if ends(&folded_run) != ends(&evaluated_run) {
+                failures.push(format!(
+                    "{folded} and {evaluated} end differently: {:?} vs {:?}",
+                    ends(&folded_run),
+                    ends(&evaluated_run)
+                ));
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+    });
 }
 
 /// kink27 R3-CENSUS-RUNLEVEL: the k-rust passages that let the census leave k-rust's classes
@@ -4991,7 +5279,9 @@ mod kink_tier {
     /// list: k-rust cannot evaluate either in an execute request, and a run that needs one lists it
     /// on `unsupportedHooks`. So the census holds neither, and the definition is not excluded,
     /// though the copied rules are still there (the stdout rules of the compiled definition apply
-    /// both hooks).
+    /// both hooks). Since k-rust's Float conversions `Float2String` is k-rust's class
+    /// `float-spelling` instead, judged by the run's `implementationChosenValues` list, and still
+    /// no census hook.
     #[test]
     #[ignore = "kink"]
     fn prelude_stream_rules_no_longer_flag_a_stream_definition() {

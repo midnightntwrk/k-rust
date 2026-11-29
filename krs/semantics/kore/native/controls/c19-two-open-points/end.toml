@@ -32,7 +32,14 @@ equation-owise-beside-priority, policy least-candidate (e1's candidates 40 and 2
 priority-attribute's pick at N < 200), and t03's rule-blocks-with-undefined-result, default
 applied-blocks. Under 40, e1 holds and restricts e2, f(a) = b, and d steps to b, which has no
 successor; t03's point is not met. The end is {b}: {Lblb{}()}.
+The strict end is that open set, and the default end {b} follows from the registry's decided
+readings (rows equation-owise-beside-priority, least-candidate's pick priority-attribute, and
+rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 '''
 
 [[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t425-eq-owise-beside-another-priority"]
+
+[default_end]
 finals = ["Lblb{}()"]
+defaults = { equation-owise-beside-priority = "priority-attribute", rule-blocks-with-undefined-result = "applied-blocks" }

@@ -669,7 +669,8 @@ labels = ["KORE-NATIVE.t532-ordinate-first"]
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
 # host's, nearest with ties to even, the entry's reading nearest-even. Alternatives: rest,
 # t142-rest-taken (the residual), killed by native/controls/c327-floatslice-t142-int2float-inexact;
-# down and up, no mutant written yet (the host rounds to nearest only).
+# down, t142-down-taken, killed by native/controls/c1756-kdfollowa-t142-int2float-down; up,
+# t142-up-taken, killed by c327.
 [[default]]
 entry = "kk:t142-float-inexact-rounding"
 parameter = "float-inexact-conversion"
