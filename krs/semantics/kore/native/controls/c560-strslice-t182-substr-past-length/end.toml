@@ -27,7 +27,14 @@ entry's own answers). go's rule applies at go (no requires) and gives c("abc", "
 rewrites: the end is {c("abc", "")} (kk:t06-final-configuration).
 What this control tells. t182-rest-taken answers KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value
 no sentence names; that is not {c("abc", "")}.
+The strict end. Under rest each value is a string no sentence names, so rest moves the end: the
+strict end is open on kk:t182-substr-past-length, and the default end {c("abc", "")} follows from the
+registry's decided reading (row substr-end-past-length, characters-in-range, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t182-substr-past-length"
+
+[default_end]
 finals = ['Lblc{}(\dv{SortT{}}("abc"), \dv{SortT{}}(""))']
+defaults = { substr-end-past-length = "characters-in-range" }

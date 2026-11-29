@@ -10,7 +10,7 @@
     the text gets its own parameter implemented by FLOAT.isNaN and the library declaration is missing.
   - `f2-examples/flt-lit.kompile.kore` (`flt-lit.k`): a Float literal `0.0`, read as binary64's +0.
   - Float literals read (`Parse.floatLit?`): the decimal value rounded to the nearest datum of the
-    format, the sign after, where K's text states which that is (including the finite band above MAX and signed underflow to zero); the suffixes `f` (binary32), none or `d` (binary64), `pNxM`;
+    format, the sign after, including the finite band above MAX, signed infinity on overflow, and signed underflow to zero; the suffixes `f` (binary32), none or `d` (binary64), `pNxM`;
     `Infinity`, `NaN` (the canonical NaN). The literal's text (`Lit.text`, `KFloat.text`) is its
     exact decimal value with its format, which reads back to the same literal.
   - FLOAT's interpreted operations on concrete values, in the kernel (`hook`): exact and rounded finite results, overflow,
@@ -95,19 +95,23 @@ example : Parse.floatLit? "1.5e3f" = some (.float 24 8 0x44BB8000) ∧
     Parse.floatLit? "0.1f" = some (.float 24 8 0x3DCCCCCD) := by decide +kernel
 /-- The explicit format `p24x8` is binary32. -/
 example : Parse.floatLit? "0.1p24x8" = Parse.floatLit? "0.1f" := by decide +kernel
-/-- `Infinity`, `-Infinity`, `NaN` (the canonical quiet NaN); a decimal past the overflow threshold is refused. A tiny positive magnitude reads as positive zero. -/
+/-- Explicit infinities, canonical NaN, and tiny magnitudes rounding to the least subnormal or zero. -/
 example : Parse.floatLit? "Infinity" = some (.float 53 11 0x7FF0000000000000) ∧
     Parse.floatLit? "-Infinityf" = some (.float 24 8 0xFF800000) ∧
     Parse.floatLit? "NaN" = some (.float 53 11 0x7FF8000000000000) ∧
-    Parse.floatLit? "1e400" = none ∧
     Parse.floatLit? "4.9e-324" = some (.float 53 11 1) ∧
     Parse.floatLit? "1e-400" = some (.float 53 11 0) := by decide +kernel
+/-- Binary64 overflow preserves the sign. The last decimal lies strictly between MAX and the overflow midpoint. -/
+example : Parse.floatLit? "1e400" = some (.float 53 11 0x7ff0000000000000) ∧
+    Parse.floatLit? "-1e400" = some (.float 53 11 0xfff0000000000000) ∧
+    Parse.floatLit? "1.7976931348623158e308" = some (.float 53 11 0x7fefffffffffffff) := by
+  decide +kernel
 /-- The upper midpoint is exclusive for a normal maximum, inclusive at p2x1.
 Every positive p1x1 literal overflows. Negative magnitudes mirror positive ones. -/
 example : Parse.floatLit? "3.4028235e38f" = some (.float 24 8 0x7f7fffff) ∧
-    Parse.floatLit? "3.25p2x2" = some (.float 2 2 5) ∧ Parse.floatLit? "3.5p2x2" = none ∧
-    Parse.floatLit? "1.25p2x1" = some (.float 2 1 1) ∧ Parse.floatLit? "1.251p2x1" = none ∧
-    Parse.floatLit? "-0.49p2x1" = some (.float 2 1 4) ∧ Parse.floatLit? "0.001p1x1" = none := by
+    Parse.floatLit? "3.25p2x2" = some (.float 2 2 5) ∧ Parse.floatLit? "3.5p2x2" = some (.float 2 2 6) ∧
+    Parse.floatLit? "1.25p2x1" = some (.float 2 1 1) ∧ Parse.floatLit? "1.251p2x1" = some (.float 2 1 2) ∧
+    Parse.floatLit? "-0.49p2x1" = some (.float 2 1 4) ∧ Parse.floatLit? "0.001p1x1" = some (.float 1 1 1) := by
   decide +kernel
 
 /-- A decimal halfway between two data of its format is refused (K's text names no tie rule):

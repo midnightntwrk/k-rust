@@ -23,7 +23,14 @@ The end: {}. The mutation rhs-empty-axiom-alone, which reads r1 as its axiom alo
 (t127 reason (3): an empty right side holding only where the left side has no element), ends with
 no model; t03-undefined-rhs-does-not-block-taken tries r2 and ends {done}. Before KDSIDE kore.k
 answered the side-form ticket KK-WAVE0-S2-SIDE at r1's right side.
+The strict end. Under undefined-rhs-does-not-block go steps by r2 to done, so the strict end is
+open on kk:t03-applied-rule-blocks, and the default end {} follows from the registry's decided
+reading (row rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
 finals = []
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

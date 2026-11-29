@@ -17,8 +17,9 @@
 #   holds it is kk:t802-string-surrogate-characters's point, which the text leaves open (its readings
 #   scalar-values-only, surrogates-are-characters and rest); under scalar-values-only no character has the
 #   number 55296, and whether chr(55296) then has a value is kk:t712-chrchar-surrogate's point, which the
-#   text leaves open too (its readings no-value and rest; fffd-substitution, the String of U+FFFD, an
-#   implementation's alternative and no reading).
+#   text leaves open too (its readings no-value and rest; fffd-substitution, the String of U+FFFD, is
+#   an outcome only an implementation shows, which makes no reading and no registry pick, ../SCHEMA.md
+#   2.4, "No implementation's alternative").
 #   The step at go. go's one rule has no requires, and no other rule stands at go. Where chr(55296) is one
 #   element v, c(v) is go's one successor, which no axiom rewrites: final (kk:t06-final-configuration).
 #   Where it is none, c of it is none (kk:t10-fn-innermost (2)), the rule's right side has no value, and

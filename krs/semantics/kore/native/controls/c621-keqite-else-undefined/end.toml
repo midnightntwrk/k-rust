@@ -26,11 +26,19 @@ same holds ... of each argument of #if"; kk:t32-keq-ite's point at #if true #the
 evaluation, not the value (t30 reason (3)). So the right side c(ite{N}(true, 1, tdiv(1, 0))) denotes
 nothing (kk:t10-fn-innermost).
 The step at go. The rule's left side holds go and its right side has no value: kk:t03-applied-rule-
-blocks's point, decided in the strict run by the registry (parameter rule-blocks-with-undefined-
-result, default applied-blocks), as at c46-h2-int-div-zero: go has no successor and is no final
-configuration, so the end is {}, done of the empty set. Were the branch not taken left unevaluated,
-go would step to c(1).
+blocks's point, decided by the registry (parameter rule-blocks-with-undefined-result, default
+applied-blocks), as at c46-h2-int-div-zero: go has no successor and is no final configuration, so
+the end is {}, done of the empty set. Were the branch not taken left unevaluated, go would step to
+c(1).
+The strict end. Under t03's other reading, undefined-rhs-does-not-block, go's rule is tried and
+fails and no other rule stands, so no rule applies at go, go is final and the end is {go}: the strict
+end is open on kk:t03-applied-rule-blocks. The default end {} follows from the registry's decided
+reading (row rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
 finals = []
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

@@ -427,7 +427,7 @@ misunderstanding = "an axiom of kk:t409-priority-not-numeral's form leaves the c
 
 [[mutation]]
 id = "t409-rule-unread-is-50-taken"
-misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at a rewrite axiom beside another at the start's sort: a priority attribute that states no natural number indicates no priority, and the rule has 50 (against the registry's decided default unstated, parameter priority-not-a-numeral: the rule has a natural number no sentence names, fixed by each interpretation, whose classes against the other rules' numbers are each run; KDRULESITE, k-rust-a8's ruling). The edit is rule [t409-unstated-rule], whose classes become unread-is-50's one number. native/controls/c185-t409-rule-orders-differ kills it (r = a => b with priority{}(\"-1\") beside q = a => c at 50: the default's classes end {b}, {b, c} and {c}, refused naming kk:t409; taken, r and q tie at 50 and the end is {b, c})"
+misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at a rewrite axiom beside another at the start's sort: a priority attribute that states no natural number indicates no priority, and the rule has 50 (against the registry's policy for parameter priority-not-a-numeral, which picks unstated at \"-1\": the rule has a natural number no sentence names, fixed by each interpretation, whose classes against the other rules' numbers are each run; KDRULESITE, k-rust-a8's ruling). The edit is rule [t409-unstated-rule], whose classes become unread-is-50's one number. native/controls/c185-t409-rule-orders-differ kills it (r = a => b with priority{}(\"-1\") beside q = a => c at 50: unstated's classes end {b}, {b, c} and {c}, refused naming kk:t409; taken, r and q tie at 50 and the end is {b, c})"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t409-unstated-rule]: orderNums(Rs) => allInts(classes(sortInts(fixedNums(Rs), .List)) ListItem(0), .List)"
@@ -435,7 +435,7 @@ misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken
 
 [[mutation]]
 id = "t409-rule-refuses-when-agree"
-misunderstanding = "at a rewrite axiom of kk:t409-priority-not-numeral's form beside another at the start's sort, under the registry's decided default unstated, the request is refused naming kk:t409 whenever every class of the rule's number reaches finals, whether or not their ends agree: the run's classes are taken as an open point's readings, so that the number's varying alone leaves the end without an answer. Against it, the classes are one reading's interpretations, and where every class ends alike that end is the same in every model and is the end (orderEnds; KDRULESITE, k-rust-a8's ruling; ../SCHEMA.md 2.3, refused). The edit is orderBy's cmpSame rule, given the cmpDiffer rule's refusal, so that \"the classes' ends differ\" is no longer the condition of refused: the sufficiency check of that condition (k-rust-a8), which c185-t409-rule-orders-differ, refused under both, cannot make. native/controls/c186-t409-rule-orders-agree kills it (r = a => b with priority{}(\"-1\") beside q = a => c and s = c => b at 50: every class ends {b}, and the end is {b}; mutated, refused naming kk:t409)"
+misunderstanding = "at a rewrite axiom of kk:t409-priority-not-numeral's form beside another at the start's sort, where the registry's policy for parameter priority-not-a-numeral picks unstated (at \"-1\"), the request is refused naming kk:t409 whenever every class of the rule's number reaches finals, whether or not their ends agree: the run's classes are taken as an open point's readings, so that the number's varying alone leaves the end without an answer. Against it, the classes are one reading's interpretations, and where every class ends alike that end is the same in every model and is the end (orderEnds; KDRULESITE, k-rust-a8's ruling; ../SCHEMA.md 2.3, refused). The edit is orderBy's cmpSame rule, given the cmpDiffer rule's refusal, so that \"the classes' ends differ\" is no longer the condition of refused: the sufficiency check of that condition (k-rust-a8), which c185-t409-rule-orders-differ, refused under both, cannot make. native/controls/c186-t409-rule-orders-agree kills it (r = a => b with priority{}(\"-1\") beside q = a => c and s = c => b at 50: every class ends {b}, and the end is {b}; mutated, refused naming kk:t409)"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule orderBy(ListItem(E:RunEnd) _, cmpSame) => E"
@@ -479,7 +479,7 @@ misunderstanding = "kk:t481-recursive-alias's reading least-fixpoint is taken: a
 
 [[mutation]]
 id = "t409-unread-is-50-taken"
-misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at an equation axiom: a priority attribute that states no natural number indicates no priority, and the equation has 50, or 200 where owise{}() stands (against the registry's decided default unstated, parameter priority-not-a-numeral: the equation has a natural number no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated], whose classes of numbers become unread-is-50's one number. native/controls/c21-t409-equation kills it (e (priority{}(\"-1\")) f(a) = b beside e' (50) f(a) = c: the default's classes give f(a) the values b, no model and c, so f(a) stays the residual, apart from d under every live class, and the end is {f(a)} (KDROWS3c); taken, e and e' tie at a with two values, no model by no settled entry, unsupported KK-EQ-NO-MODEL). It is ROWS3KK's eq-t409-unread-is-50-taken (kdinteg), written here against the labelled rule"
+misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at an equation axiom: a priority attribute that states no natural number indicates no priority, and the equation has 50, or 200 where owise{}() stands (against the registry's policy for parameter priority-not-a-numeral, which picks unstated at \"-1\": the equation has a natural number no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated], whose classes of numbers become unread-is-50's one number. native/controls/c21-t409-equation kills it (e (priority{}(\"-1\")) f(a) = b beside e' (50) f(a) = c: unstated's classes give f(a) the values b, no model and c, so f(a) stays the residual, apart from d under every live class, and the end is {f(a)} (KDROWS3c); taken, e and e' tie at a with two values, no model by no settled entry, unsupported KK-EQ-NO-MODEL). It is ROWS3KK's eq-t409-unread-is-50-taken (kdinteg), written here against the labelled rule"
   [[mutation.edit]]
   file = "kore.k"
   find = '''
@@ -2167,11 +2167,27 @@ misunderstanding = "kk:t147-float-defined-ops's reading rest is taken: isInfinit
 
 [[mutation]]
 id = "t142-rest-taken"
-misunderstanding = "kk:t142-float-inexact-rounding's reading rest is taken: Int2Float at an integer that is no datum of the format is some Float or none per interpretation, so the application stays a residual of unknown definedness, against the registry's decided default (parameter float-inexact-conversion, default nearest-even, t142's reading nearest-even). The edit is at the rule t142-inexact-conversion-nearest-even (kore.k, FLOATSLICE, fI2fBy). native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) is 2^24 under the default, the even of the tie 2^24 and 2^24 + 2; taken, the residual i2f(16777217, 24, 8). down and up, which no implementation shows, are probe mutants not written yet"
+misunderstanding = "kk:t142-float-inexact-rounding's reading rest is taken: Int2Float at an integer that is no datum of the format is some Float or none per interpretation, so the application stays a residual of unknown definedness, against the registry's decided default (parameter float-inexact-conversion, default nearest-even, t142's reading nearest-even). The edit is at the rule t142-inexact-conversion-nearest-even (kore.k, FLOATSLICE, fI2fBy). native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) is 2^24 under the default, the even of the tie 2^24 and 2^24 + 2; taken, the residual i2f(16777217, 24, 8). down and up, the entry's two other readings, are t142-down-taken and t142-up-taken"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
   replace = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, _, _, _) => hRest requires C =/=K fcExact'''
+
+[[mutation]]
+id = "t142-down-taken"
+misunderstanding = "kk:t142-float-inexact-rounding's reading down is taken: Int2Float at a nonzero integer that is no datum of the format gives the neighbouring datum of smaller magnitude, a tie the lower one (against the registry's decided default, parameter float-inexact-conversion, default nearest-even, t142's reading nearest-even). The edit is at the rule t142-inexact-conversion-nearest-even (kore.k, FLOATSLICE, fI2fBy): the integer's magnitude is cut to the format's P significant bits (I minus I %Int 2^k, k = log2Int(|I|) + 1 - P, at least 0; %Int keeps the dividend's sign, so the cut is towards zero), whose Int2Float is exact; where the integer lies past the range (fcRange) the datum of smaller magnitude is the largest finite one, maxValueFloat(P, E) of the integer's sign. native/controls/c1756-kdfollowa-t142-int2float-down kills it: i2f(16777219, 24, 8) is 2^24 + 4 under the default, the even of the tie 2^24 + 2 and 2^24 + 4; taken, 2^24 + 2. c327 does not: at its tie 2^24 is both the even and the lower neighbour"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
+  replace = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(#if C ==K fcRange #then (#if I >Int 0 #then maxValueFloat(P, E) #else --Float maxValueFloat(P, E) #fi) #else Int2Float(I -Int (I %Int (2 ^Int maxInt(0, log2Int(absInt(I)) +Int 1 -Int P))), P, E) #fi) requires C =/=K fcExact'''
+
+[[mutation]]
+id = "t142-up-taken"
+misunderstanding = "kk:t142-float-inexact-rounding's reading up is taken: Int2Float at a nonzero integer that is no datum of the format gives the neighbouring datum of larger magnitude, a tie the upper one (against the registry's decided default, parameter float-inexact-conversion, default nearest-even, t142's reading nearest-even). The edit is at the rule t142-inexact-conversion-nearest-even (kore.k, FLOATSLICE, fI2fBy): the integer's magnitude is raised to the next multiple of 2^k, k = log2Int(|I|) + 1 - P, at least 0, and given the integer's sign, so it has at most P significant bits and Int2Float of it is exact, or past the range and the infinity of its sign, which is the datum of larger magnitude there. native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) is 2^24 under the default, the even of the tie 2^24 and 2^24 + 2; taken, 2^24 + 2. c1756 does not: at its tie 2^24 + 4 is both the even and the upper neighbour"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
+  replace = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float((I /Int absInt(I)) *Int (((absInt(I) +Int (2 ^Int maxInt(0, log2Int(absInt(I)) +Int 1 -Int P)) -Int 1) /Int (2 ^Int maxInt(0, log2Int(absInt(I)) +Int 1 -Int P))) *Int (2 ^Int maxInt(0, log2Int(absInt(I)) +Int 1 -Int P))), P, E)) requires C =/=K fcExact'''
 
 [[mutation]]
 id = "t90-literal-forms-prose-form-taken"
@@ -3912,6 +3928,52 @@ misunderstanding = "a sentence of a collection concatenation's right unit form, 
     => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q'''
   replace = '''rule [t34-hook-eq-unit-right]: ccUnitR(At, Sy, F:KoreSymbolId, V:KorePattern, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), _:KorePattern)
     => ccUnit(Sy, At, F, U) andBool ccVar(V)'''
+
+[[mutation]]
+id = "hook-eq-coll-unit-left-unchecked"
+misunderstanding = "a sentence of a collection concatenation's left unit form, concat(unit(), K) = R, is taken as the unit sentence of kk:t34-collection-values [ruling.kore] (2)(b) whatever its right side R, so it is dropped as adding no value even where R is not K and the sentence is false of the hook, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model; its point (3): the list of one element is not the list of none). The edit is at the labelled rule t34-hook-eq-unit-left (kore.k, section 9, HOOKEQC), hook-eq-coll-unit-unchecked's mirror. native/controls/c1621-hookeqc2-t34-list-unit-left-false-kept kills it: concat(unit(), K) = unit() kept on concat's list, the interim ticket (waived to nomodel(kk:t340-hook-eq-values) in FLOW.toml), against the final b(1, elem(2)) (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-unit-left]: ccUnitL(At, Sy, F:KoreSymbolId, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), V:KorePattern, Q:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q'''
+  replace = '''rule [t34-hook-eq-unit-left]: ccUnitL(At, Sy, F:KoreSymbolId, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), V:KorePattern, _:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V)'''
+
+[[mutation]]
+id = "hook-eq-coll-assoc-places-unchecked"
+misunderstanding = "a sentence of a collection concatenation's associativity shape, concat(concat(X, Y), Z) = concat(X2, concat(Y2, Z2)) with variables at the six places, is taken as the associativity sentence of kk:t34-collection-values [ruling.kore] (2)(b) whichever variable stands at each place, so it is dropped as adding no value even where the right side's variables are not the left side's in their order and the sentence is false of the hook, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model) and t34 [ruling.kore] (2)(c) (two lists are one exactly where they have the same items in the same order). An equality applying concat on both sides is two entries of concat's list, one per direction (bareEquality), so the edit is at both labelled rules, t34-hook-eq-assoc-left and t34-hook-eq-assoc-right (kore.k, section 9, HOOKEQC), each dropping its place tests. native/controls/c1622-hookeqc2-t34-list-assoc-permuted-kept kills it: concat(concat(K1, K2), K3) = concat(K2, concat(K1, K3)) kept, the interim ticket (waived to nomodel(kk:t340-hook-eq-values) in FLOW.toml), against the final b(1, elem(2)) (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-assoc-left]: ccAssocL(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), Z:KorePattern,
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y2:KorePattern, `kore'Patterns`(Z2:KorePattern, .KorePatterns))), .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2'''
+  replace = '''rule [t34-hook-eq-assoc-left]: ccAssocL(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), Z:KorePattern,
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y2:KorePattern, `kore'Patterns`(Z2:KorePattern, .KorePatterns))), .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool ccVar(X2) andBool ccVar(Y2) andBool ccVar(Z2)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2'''
+  replace = '''rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool ccVar(X2) andBool ccVar(Y2) andBool ccVar(Z2)'''
+
+[[mutation]]
+id = "hook-eq-coll-map-unread-taken"
+misunderstanding = "MAP.concat's own associativity and unit sentences (as kompile writes them for _Map_ in every text's prelude) are not decided against the hook, as if kk:t34-collection-values [ruling.kore] (2)(b) wrote its order sentences for LIST.List and SET.Set only: every application of a Map concatenation answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though (2)(b) names MAP.Map among the sorts whose unit and concatenation hooks the sentences are written at, true of the hook also where one side has no value (the other then having none, kk:t36-map-concat), so they add no value (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)). The edit is at the labelled rule t34-hook-eq-concat-hooks (kore.k, section 9, HOOKEQC), which leaves MAP.concat out. native/controls/c1620-hookeqc2-t34-map-order-eqs kills it: the finals b(1, elem(3, 4)) and b(3, elem(1, 2)) against the ticket (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"'''
+  replace = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat"'''
+
+[[mutation]]
+id = "t34-collection-values-unread-taken"
+misunderstanding = "two ground collection values of one library sort (as a variable met twice binds, or two values of one application are) are compared as two applications, argument by argument, so their apartness rests on a one-way fact of the element and concatenation symbols, which the text does not write (and the concatenation is no one-way symbol: (A B) C and A (B C) are one list), kore.k before HOOKEQC2: the match answers KK-WAVE0-L3-UNSTATED (oneWayWhy), against kk:t34-collection-values [ruling.kore] (2)(c) (settled: two collection terms are one collection exactly where they have the same items, for LIST.List in the same order, and otherwise have no element in common, whatever facts the element symbol's attributes state). The edit is at the labelled rule t34-collection-values-compared (kore.k, section 4, HOOKEQC2), which it never applies. native/controls/c1623-hookeqc2-t34-list-values-apart kills it: p(L, L) => same(L) at p(concat(elem(1), elem(2)), concat(elem(2), elem(1))), the start final, against the unstated fact [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]'''
+  replace = '''rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) andBool false [priority(35)]'''
 
 [[mutation]]
 id = "t38-one-substitution-taken"
