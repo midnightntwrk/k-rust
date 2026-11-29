@@ -1220,7 +1220,12 @@ mod kink_tier {
     /// Fix round 1 (review should-fix 3 and 4), the positive controls of that check: a state
     /// applying `#read` (a census hook, which without a console takes no value and notes no mark;
     /// its count is no class since GAP A1) or `Float2String` (a run-list hook) is flagged, and the run from `done(#read(0, 3))`
-    /// lists `IO.read` on `unsupportedHooks` and no class value.
+    /// lists `IO.read` on `unsupportedHooks` and no class value. Since k-rust's Float conversions
+    /// `Float2String` with no format is k-rust's class `float-spelling`, which the state's
+    /// normalization marks (the run from `done(Float2String(Int2Float(1, 53, 11)))` lists
+    /// `float-spelling`, nothing on `unsupportedHooks`, and is `implementation-chosen-value`), so a
+    /// state written with it is no longer flagged (as `Base2String`'s);
+    /// the run-list control is `Float2String` with a format (`STRING.floatFormat`, no evaluator).
     /// GAP K1: `nan`, `mz` and `mx` reach their zero as `1.0 -Float 1.0` from N = 1 (+0.0 by
     /// `fp.sub`; their controls are N = 2), where they converted `Int2Float(0, 53, 11)`, whose sign
     /// no text fixes, so k-rust marked that conversion too (`float-rounding`) and each probe listed
@@ -1481,8 +1486,9 @@ mod kink_tier {
                     exclusions.run_exclusion(&execution)
                 ));
             }
-            // A state written with `Base2String` itself is no initial-state exclusion; one written
-            // with `#read` or `Float2String` is (the check's positive controls).
+            // A state written with `Base2String` or `Float2String` (k-rust's classes, which the
+            // state's normalization marks) is no initial-state exclusion; one written with `#read`
+            // or `Float2String` with a format is (the check's positive controls).
             let written = |name: &str, arguments: &str| {
                 k_rust::kore::parser::parse_pattern(&format!(
                     r#"Lbldone{{}}(inj{{{SORT}, SortKItem{{}}}}({name}{{}}({arguments})))"#,
@@ -1494,7 +1500,7 @@ mod kink_tier {
                 ))
                 .unwrap()
             };
-            let (flags, read) = backend(&side, &module)
+            let (flags, read, spelled) = backend(&side, &module)
                 .with_solver(None, |definition, _| {
                     let symbol_of = |hook: &str| {
                         definition
@@ -1517,6 +1523,7 @@ mod kink_tier {
                         &symbol_of("IO.read"),
                         &format!("{}, {}", int("0"), int("3")),
                     );
+                    let spelled = written(&symbol_of("STRING.float2string"), &float);
                     let flags = [
                         (
                             "Base2String(255, 16)",
@@ -1527,9 +1534,13 @@ mod kink_tier {
                             false,
                         ),
                         ("#read(0, 3)", read.clone(), true),
+                        ("Float2String(Int2Float(1, 53, 11))", spelled.clone(), false),
                         (
-                            "Float2String(Int2Float(1, 53, 11))",
-                            written(&symbol_of("STRING.float2string"), &float),
+                            r#"Float2String(Int2Float(1, 53, 11), "%g")"#,
+                            written(
+                                &symbol_of("STRING.floatFormat"),
+                                &format!(r#"{float}, \dv{{SortString{{}}}}("%g")"#),
+                            ),
                             true,
                         ),
                     ]
@@ -1540,7 +1551,7 @@ mod kink_tier {
                             expected,
                         )
                     });
-                    Ok::<_, k_rust::backend::BackendError>((flags, read))
+                    Ok::<_, k_rust::backend::BackendError>((flags, read, spelled))
                 })
                 .unwrap();
             for (name, flagged, expected) in flags {
@@ -1567,6 +1578,26 @@ mod kink_tier {
                 failures.push(format!(
                     "done(#read(0, 3)): {facts:?} {:?}",
                     exclusions.run_exclusion(&execution)
+                ));
+            }
+            // The state written with `Float2String` is no initial-state exclusion because its
+            // normalization, part of the run, takes krust's spelling and marks it: the run lists
+            // `float-spelling` and nothing on `unsupportedHooks`, and is excluded by its list.
+            let execution = run(&side, &module, spelled);
+            let facts = execution.facts();
+            let marks = facts
+                .implementation_chosen_values
+                .iter()
+                .map(|mark| (mark.hook.as_str(), mark.class.as_str()))
+                .collect::<Vec<_>>();
+            let exclusion = exclusions.run_exclusion(&execution);
+            eprintln!("done(Float2String(Int2Float(1, 53, 11))): {facts:?} {exclusion:?}");
+            if marks != [("STRING.float2string", "float-spelling")]
+                || !facts.unsupported_hooks.is_empty()
+                || exclusion != Some(Exclusion::ImplementationChosenValue)
+            {
+                failures.push(format!(
+                    "done(Float2String(Int2Float(1, 53, 11))): {facts:?} {exclusion:?}"
                 ));
             }
             failures.extend(stop_failures);

@@ -26,7 +26,16 @@ successor is c, one element. c is apart from sumEE (written), so r does not appl
 end is the finals {c}. Under kk:t197-overload-ctor#distinct (the restriction dropped) sumEI(a, v)
 is apart from every sumEE term and the end is {sumEI(a, v)}, kore.k's answer before OVLSLICE; under
 as-written the theory has no model at that pair.
+The strict end. distinct and as-written are readings of both kk:t197-overload-ctor (at covered
+arguments) and kk:t407-overload-uncovered, and each moves the end, so the strict end is open on both.
+The default end {c} follows from the registry's decided readings (rows overload-covered-arguments,
+overload-equal, and overload-uncovered-arguments, meet-closed-family's pick overload-equal,
+kcore/open-points.toml).
 '''
 
 [[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
 finals = ["Lblc{}()"]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

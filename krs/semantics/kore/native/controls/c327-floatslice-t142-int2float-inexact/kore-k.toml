@@ -29,8 +29,9 @@
 #   The default end. The registry's row float-inexact-conversion decides t142's point at its reading
 #   nearest-even, so the [default_end] is nearest-even's end above.
 #   What this control tells. Under the text's rest (mutation t142-rest-taken) the application stays a
-#   residual, i2f(16777217, 24, 8) itself. up (no mutant written) would give 16777218.0p24x8. down agrees
-#   with nearest-even at this tie, so this control does not tell them apart.
+#   residual, i2f(16777217, 24, 8) itself. up (mutation t142-up-taken) gives 16777218.0p24x8. down agrees
+#   with nearest-even at this tie, so this control does not tell them apart; its twin
+#   c1756-kdfollowa-t142-int2float-down, at a tie whose even neighbour is the upper one, does.
 
 [inputs]
 DEF = { "$file" = "c327-floatslice-t142-int2float-inexact.kore" }
