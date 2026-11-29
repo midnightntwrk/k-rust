@@ -11061,9 +11061,16 @@ module KORE-NATIVE
   //     (LblRangeMap'Coln'Range), whatever its symbol'Kywd' holds. Which symbol is the library's
   //     constructor is kk:t790-hook-constant-recognition's point (t790 (9), kk:t798 (3)): where the marks
   //     agree every reading gives that constructor; where they part the decided default is by-id
-  //     (rangeMark, [t790-range-by-id]). Any other symbol, kk:t761's foreign element, and a bound or key
-  //     that is no Int literal under an injection answer KK-WAVE0-S2-RANGE-ARG, as idxOf answers at a
-  //     List index.
+  //     (rangeMark, [t790-range-by-id]). Any other symbol, kk:t761's foreign element, answers
+  //     KK-WAVE0-S2-RANGE-ARG, as idxOf answers at a List index.
+  //   - A bound or key that is no Int (kk:t806-rangemap-non-int-arguments, settled; rmKeyOther, rule
+  //     [t806-non-int-argument]): the pair is no range, so elementRng, updateRng and removeRng have no
+  //     value there ([t806-element-non-int-lower], [t806-element-non-int-upper],
+  //     [t806-update-non-int-no-value], [t806-remove-non-int-no-value]); the key is in no range map,
+  //     so in_keys is false, lookupOrDefault its default and lookup no value ([t806-in-keys-non-int-false],
+  //     [t806-or-default-non-int-default], [t806-lookup-non-int-no-value]). find_range and removeAll,
+  //     none of t806's hooks, and a bound or key not known to be an Int or not, keep
+  //     KK-WAVE0-S2-RANGE-ARG.
   //   - Each key test is H1's literal fact on two Int literals (one element at one value, apart at two),
   //     read as the literals' values: a key k is in [A, B) where A <= k < B.
   //   - [A, B) r|-> V at B <= A (an empty or reversed range): kk:t469 empty-range-element, the registry's
@@ -11096,7 +11103,7 @@ module KORE-NATIVE
                      orBool H ==String "RANGEMAP.lookup" orBool H ==String "RANGEMAP.find_range"
                      orBool H ==String "RANGEMAP.updateRng" orBool H ==String "RANGEMAP.removeRng"
                      orBool rmOnOp(H)
-  syntax String ::= ticketRangeArg()   [function, total, symbol(ticketRangeArg)]     // a range, bound or key no Int literal, or no constructor of Range's
+  syntax String ::= ticketRangeArg()   [function, total, symbol(ticketRangeArg)]     // a range no constructor of Range's, or a bound or key not known an Int literal or no Int (t806)
                   | ticketRangeMarks() [function, total, symbol(ticketRangeMarks)]   // a range whose constructor's two marks part, under t790's rest (only t790-rest-taken-range reaches it)
                   | ticketRangeRest()  [function, total, symbol(ticketRangeRest)]    // a RANGEMAP point decided rest, its residual unbuilt on this path
   rule ticketRangeArg()   => "KK-WAVE0-S2-RANGE-ARG"
@@ -11105,18 +11112,43 @@ module KORE-NATIVE
   syntax RItem ::= ri(Int, KorePattern, Int, KorePattern, KorePattern, KoreSymbolId) [symbol(ri)]
   syntax KorePattern ::= rVal(RItem) [function, total, symbol(rVal)]
   rule rVal(ri(_, _, _, _, V, _)) => V
-  // A key or bound: the value of an Int literal under an injection, else the answer.
+  // A key or bound: the value of an Int literal under an injection; rkNonInt where the value is no Int
+  // (below); else the answer.
   syntax RKey ::= rk(Int)         [symbol(rk)]
+                | "rkNonInt"      [symbol(rkNonInt)]
                 | rkStop(EvRes)   [symbol(rkStop)]
-  syntax RKey ::= rmKey(Ctx, KorePattern)   [function, total, symbol(rmKey)]
-                | rmKeyDv(Ctx, KorePattern) [function, total, symbol(rmKeyDv)]
-                | rmKeyLit(DvLit)           [function, total, symbol(rmKeyLit)]
-  rule rmKey(Cx, P:KorePattern) => rmKeyDv(Cx, injArg(P)) requires injApp(cxSy(Cx), cxAt(Cx), P)
+  syntax RKey ::= rmKey(Ctx, KorePattern)                  [function, total, symbol(rmKey)]
+                | rmKeyIn(Ctx, KorePattern, KorePattern)   [function, total, symbol(rmKeyIn)]
+                | rmKeyOther(Ctx, KorePattern, KoreSort)   [function, total, symbol(rmKeyOther)]
+                | rmKeyLit(DvLit)                          [function, total, symbol(rmKeyLit)]
+  rule rmKey(Cx, P:KorePattern) => rmKeyIn(Cx, P, injArg(P)) requires injApp(cxSy(Cx), cxAt(Cx), P)
   rule rmKey(_, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
-  rule rmKeyDv(Cx, \dv { S:KoreSort } ( L:KoreString )) => rmKeyLit(litOf(cxAt(Cx), S, L)) requires domainSort(cxAt(Cx), S, "INT.Int")
-  rule rmKeyDv(_, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  rule rmKeyIn(Cx, P:KorePattern, \dv { S:KoreSort } ( L:KoreString ))
+    => #if domainSort(cxAt(Cx), S, "INT.Int") #then rmKeyLit(litOf(cxAt(Cx), S, L)) #else rmKeyOther(Cx, P, S) #fi
+  rule rmKeyIn(_, _, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmKeyLit(dvLitInt(I)) => rk(I)
   rule rmKeyLit(_) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  // A value that is no Int (kk:t806-rangemap-non-int-arguments, settled): inj{S,T}(\dv{S}(L)), S no sort
+  // of INT.Int's, where for every sort I the text declares with hook{}("INT.Int") the injections from S
+  // and from I into T share no element: both pairs S < T and I < T are of the closed written relation
+  // and no sort lies at or below both S and I, kk:t401-inj-ctor-distinct (2) as section 16 reads it
+  // (injInjApart, the matcher's own test, rule t401-inj-inj-apart). Such a value equals no
+  // inj{I,T}(n), so it is no Int key. Every other argument keeps KK-WAVE0-S2-RANGE-ARG: a value
+  // holding a residual or a variable, an Int sort's term that is no literal, an Int injected along a
+  // chain (inj{A,T}(inj{I,A}(n)), an Int key), a sort that meets an Int sort, a pair off the relation,
+  // and a term with no injection.
+  rule [t806-non-int-argument]: rmKeyOther(Cx, `kore'App`(F:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(T:KoreSort, .KoreSorts)), _:KorePatterns), S:KoreSort)
+    => #if rmApartInt(cxFa(Cx), F, S, T, intSortsIn(cxAt(Cx), keys_list(cxAt(Cx)))) #then rkNonInt #else rkStop(evStop(unsupported(ticketRangeArg()))) #fi
+  rule rmKeyOther(_, _, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]   // rmKey passes an injection application: none reaches it
+  syntax List ::= intSortsIn(Map, List) [function, total, symbol(intSortsIn)]   // the sorts declared with hook{}("INT.Int")
+  rule intSortsIn(_, .List) => .List
+  rule intSortsIn(At, ListItem(N:KoreId) L)
+    => #if hookIs(At, N, "INT.Int") #then ListItem(`kore'Sort'App`(N, .KoreSorts)) intSortsIn(At, L) #else intSortsIn(At, L) #fi
+  rule intSortsIn(At, ListItem(_) L) => intSortsIn(At, L) [owise]
+  syntax Bool ::= rmApartInt(Facts, KoreSymbolId, KoreSort, KoreSort, List) [function, total, symbol(rmApartInt)]   // facts, inj, S, T, the Int sorts
+  rule rmApartInt(_, _, _, _, .List) => true
+  rule rmApartInt(Fa, F:KoreSymbolId, S:KoreSort, T:KoreSort, ListItem(I:KoreSort) L) => injInjApart(Fa, F, I, S, T) andBool rmApartInt(Fa, F, S, T, L)
+  rule rmApartInt(_, _, _, _, _) => false [owise]
   // The range constructor by its two marks: rmMarks(K, N), K whether symbol'Kywd' names RangeMap:Range,
   // N whether the id does. Under t790's decided by-id (kk:t790-hook-constant-recognition [default]) the
   // symbol is the constructor exactly where its id names it, whatever symbol'Kywd' holds; any other
@@ -11172,8 +11204,14 @@ module KORE-NATIVE
   rule rmRangeAt(_, _, _, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I
   rule rmBounds(rk(I), A:KorePattern, rk(J), B:KorePattern, V:KorePattern, G:KoreSymbolId) => decItems(ListItem(ri(I, A, J, B, V, G))) requires I <Int J
-  rule rmBounds(rkStop(E), _, _, _, _, _) => decStop(E)
+  rule rmBounds(rkStop(E), _, rk(_), _, _, _) => decStop(E)
+  rule rmBounds(rkStop(E), _, rkStop(_), _, _, _) => decStop(E)
   rule rmBounds(rk(_), _, rkStop(E), _, _, _) => decStop(E)
+  // A pair with a bound that is no Int is no range of a range map: elementRng has no value at it,
+  // whatever the other bound (kk:t806-rangemap-non-int-arguments, settled; an answering bound beside
+  // it leaves no value either way). The two rules meet at two such bounds, alike.
+  rule [t806-element-non-int-lower]: rmBounds(rkNonInt, _, _, _, _, _) => decNone
+  rule [t806-element-non-int-upper]: rmBounds(_, _, rkNonInt, _, _, _) => decNone
   rule rmCat(decNone, _) => decNone
   rule rmCat(D:Dec, decNone) => decNone requires D =/=K decNone
   rule rmCat(decStop(E1), decStop(E2)) => decStop(worseEv(E1, E2))
@@ -11236,6 +11274,7 @@ module KORE-NATIVE
   // every A and B, so that a range that holds no key reaches the operation's own rule (kk:t717), not
   // the element's ([t469-empty-range-no-value]).
   syntax RRng ::= rr(Int, KorePattern, Int, KorePattern, KoreSymbolId) [symbol(rr)]
+                | "rrNonInt"                                            [symbol(rrNonInt)]
                 | rrStop(EvRes)                                         [symbol(rrStop)]
   syntax RRng ::= rmRng(Ctx, KorePattern)                               [function, total, symbol(rmRng)]
                 | rmRngBy(RKey, KorePattern, RKey, KorePattern, KoreSymbolId) [function, total, symbol(rmRngBy)]
@@ -11247,8 +11286,13 @@ module KORE-NATIVE
   rule rmRngAt(rmParted, _, _, _) => rrStop(evStop(unsupported(ticketRangeMarks())))
   rule rmRngAt(_, _, _, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRngBy(rk(I), A:KorePattern, rk(J), B:KorePattern, G:KoreSymbolId) => rr(I, A, J, B, G)
-  rule rmRngBy(rkStop(E), _, _, _, _) => rrStop(E)
+  rule rmRngBy(rkStop(E), _, rk(_), _, _) => rrStop(E)
+  rule rmRngBy(rkStop(E), _, rkStop(_), _, _) => rrStop(E)
   rule rmRngBy(rk(_), _, rkStop(E), _, _) => rrStop(E)
+  // A bound that is no Int: the pair is no range (kk:t806-rangemap-non-int-arguments), rrNonInt, read
+  // by each operation's own rule. The two rules meet at two such bounds, alike.
+  rule [t806-range-non-int-lower]: rmRngBy(rkNonInt, _, _, _, _) => rrNonInt
+  rule [t806-range-non-int-upper]: rmRngBy(_, _, rkNonInt, _, _) => rrNonInt
   // M [ R <- V ] and M [ R <- undef ] at a proper range [I, J): M's entries less the keys of R
   // (kk:t565-rangemap-lookup-update (4), kk:t359-rangemap-remove-absent (3)), and for the update the
   // entry R r|-> V; the parts of an entry R cuts are written from the entry's and R's bound terms.
@@ -11271,9 +11315,11 @@ module KORE-NATIVE
     requires I <Int J
   rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I
   rule rmUpd(_, _, rrStop(E), _, _) => E
+  rule [t806-update-non-int-no-value]: rmUpd(_, _, rrNonInt, _, _) => vals(.List)
   rule [t359-remove]: rmRem(Cx, R:KoreSort, rr(I, A:KorePattern, J, B:KorePattern, _), Is) => rmOut(Cx, R, rmCut(Is, I, A, J, B)) requires I <Int J
   rule [t717-remove-improper-unchanged]: rmRem(Cx, R:KoreSort, rr(I, _, J, _, _), Is) => rmOut(Cx, R, Is) requires J <=Int I
   rule rmRem(_, _, rrStop(E), _) => E
+  rule [t806-remove-non-int-no-value]: rmRem(_, _, rrNonInt, _) => vals(.List)
   // A RangeMap value written in the result sort's own unit, element and concatenation symbols (collOut,
   // section 12 (c)), its entries in the order kept.
   rule rmOut(Cx, R:KoreSort, Is) => collOut(Cx, collRMap, R, Is)
@@ -11292,9 +11338,11 @@ module KORE-NATIVE
   // key's answer.
   syntax RHit ::= rHit(RItem)    [symbol(rHit)]
                 | "rMiss"        [symbol(rMiss)]
+                | "rNonInt"      [symbol(rNonInt)]   // a key that is no Int, in no range map (kk:t806-rangemap-non-int-arguments)
                 | rStop(EvRes)   [symbol(rStop)]
   syntax RHit ::= rmFind(RKey, List) [function, total, symbol(rmFind)]
   rule rmFind(rkStop(E), _) => rStop(E)
+  rule rmFind(rkNonInt, _) => rNonInt
   rule rmFind(rk(_), .List) => rMiss
   rule rmFind(rk(K), ListItem(ri(A, AP:KorePattern, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId)) Is)
     => #if A <=Int K andBool K <Int B #then rHit(ri(A, AP, B, BP, V, G)) #else rmFind(rk(K), Is) #fi
@@ -11316,6 +11364,13 @@ module KORE-NATIVE
     => vals(ListItem(`kore'App`(G, .KoreSorts, `kore'Patterns`(A, `kore'Patterns`(B, .KorePatterns)))))
   rule [t355-find-range-off-domain]: rmFindRange(rMiss) => vals(.List)
   rule rmFindRange(rStop(E)) => E
+  // A key that is no Int is in no range map (kk:t806-rangemap-non-int-arguments, settled): in_keys is
+  // false, lookupOrDefault gives its default, lookup has no value. find_range is none of t806's hooks,
+  // so it keeps the argument's ticket there.
+  rule [t806-in-keys-non-int-false]: rmInKeys(R:KoreSort, rNonInt) => vals(ListItem(boolDv(R, false)))
+  rule [t806-or-default-non-int-default]: rmOrDefault(rNonInt, D:KorePattern) => vals(ListItem(D))
+  rule [t806-lookup-non-int-no-value]: rmLookup(rNonInt) => vals(.List)
+  rule rmFindRange(rNonInt) => evStop(unsupported(ticketRangeArg()))
   // The entry holding the key grown by its neighbours of one value (merged): rightwards first, then
   // leftwards; a neighbour apart stops that side, an undecided one answers its answer.
   syntax RHit ::= rmGrow(Facts, RHit, List)                 [function, total, symbol(rmGrow)]
@@ -11439,6 +11494,9 @@ module KORE-NATIVE
   rule rmRemOne(Cx, R:KoreSort, rr(I, A:KorePattern, J, B:KorePattern, _), Is, Ss) => rmRemSet(Cx, R, rmCut(Is, I, A, J, B), Ss) requires I <Int J
   rule [t717-remove-all-improper-unchanged]: rmRemOne(Cx, R:KoreSort, rr(I, _, J, _, _), Is, Ss) => rmRemSet(Cx, R, Is, Ss) requires J <=Int I
   rule rmRemOne(_, _, rrStop(E), _, _) => E
+  // A Set member with a bound that is no Int: removeAll is none of kk:t806-rangemap-non-int-arguments's
+  // hooks, so it keeps the argument's ticket.
+  rule rmRemOne(_, _, rrNonInt, _, _) => evStop(unsupported(ticketRangeArg()))
   rule [t736-size]: rmSizeBy(R:KoreSort, decItems(L)) => vals(ListItem(intDv(R, size(L))))
   rule rmSizeBy(_, D) => rmDecEnd(D) [owise]
   syntax EvRes ::= rmDecEnd(Dec) [function, total, symbol(rmDecEnd)]

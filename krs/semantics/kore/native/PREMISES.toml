@@ -620,3 +620,10 @@ t38-list-frame-wrong-end-taken = ["collections"]
 t38-list-no-frame-prefix-taken = ["collections"]
 # KDDEFGAPS: t307's evaluates-to-true at a predicate requires at Bool (the requires never holds).
 t307-evaluates-to-true-taken = ["defaults"]
+# T806: misreadings of kk:t806-rangemap-non-int-arguments (settled, no readings) at the RANGEMAP hooks;
+# each breaks a RANGEMAP hook's settled value, so `collections`, as t717's removal mutants.
+t806-element-non-int-bound-unit-taken = ["collections"]
+t806-update-non-int-bound-unchanged-taken = ["collections"]
+t806-remove-non-int-bound-unchanged-taken = ["collections"]
+t806-in-keys-non-int-key-true-taken = ["collections"]
+t806-or-default-non-int-key-no-value-taken = ["collections"]
