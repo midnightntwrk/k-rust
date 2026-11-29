@@ -1359,6 +1359,26 @@ misunderstanding = "kk:t176-count-empty-needle's reading 1898-holds is taken: th
   find = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""'''
   replace = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2None requires T ==String ""'''
 
+# --- overlapping occurrences (KDGAPS): kk:t733-string-count-overlap's row
+# string-count-overlapping-occurrences (decided rest, kind depart). Each reading is a -taken mutant of
+# the labelled rule; rest, the default, is no mutant.
+
+[[mutation]]
+id = "t733-every-index-taken"
+misunderstanding = "kk:t733-string-count-overlap's reading every-index is taken: the prose with the total declaration holds where two occurrences of a non-empty needle overlap, and countAllOccurrences(S, T) is the number of indices at which T occurs in S (domains.md:1848-1849, kk:t185-find-empty-needle (2)), the equations 1896-1899 yielding there (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: go => c(cnt(\"aaa\", \"aa\"), cnt(\"aabaa\", \"aa\")) ends at {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(2, 2)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countEach(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+
+[[mutation]]
+id = "t733-left-to-right-taken"
+misunderstanding = "kk:t733-string-count-overlap's reading left-to-right is taken: the equations 1896-1899 hold where two occurrences of a non-empty needle overlap, countAllOccurrences(S, T) counting the occurrences a search from index 0 finds, each next search resuming past the whole of the last, none overlapping one counted before it, and the prose 1848-1849 read in its second sense (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: the end is {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(1, 2)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+
 [[mutation]]
 id = "t186-rest-taken"
 misunderstanding = "kk:t186-replace-empty-needle's pick rest is taken at the whole point: replace(S, \"\", R, k) stays a residual at 1 <= k <= n too (against the registry's policy description-within-length-else-rest, row replace-empty-needle, which picks description there). native/controls/c562-strslice-t186-replace-empty-description kills it: go => c(rpl(\"ab\", \"\", \"x\", 1), rpl(\"ab\", \"\", \"x\", 2)) ends {c(\"xab\", \"xaxb\")}; taken, the two residuals"
@@ -2239,11 +2259,19 @@ misunderstanding = "kk:t440-hookless-token-dv's reading every-string-one-element
 
 [[mutation]]
 id = "t206-rest-taken"
-misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (4): K's text states neither a value of choice at an empty Set or Map nor that it has none, each interpretation giving its own KItem or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceOf's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
+misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (4): K's text states neither a value of choice at an empty Set or Map nor that it has none, each interpretation giving its own KItem or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceIn's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)'''
-  replace = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => evStop(unsupported(ticketHook()))'''
+  find = '''rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => vals(.List)'''
+  replace = '''rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t206-empty-some-value-taken"
+misunderstanding = "kk:t206-collection-order-choice's reading empty-some-value is taken at (4): choice of an empty Set or Map has a value, an element of KItem the text does not name, so the application is its own value, the unnamed value (kk:t14-total-no-equation's shape, as unnamedValue writes it) (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceIn's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b), whose second argument is the application F(C) choiceAt builds, C the collection's argument as written (not its value: at an argument that is no unit term the value written is that application as written). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, {r(ch(nil))}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => vals(.List)'''
+  replace = '''rule [t206-choice-empty-no-value]: choiceIn(_, A, .List) => vals(ListItem(A))'''
 
 [[mutation]]
 id = "t451-rest-taken"
@@ -3105,3 +3133,29 @@ misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading any-member is t
   file = "kore.k"
   find = '''rule hookUnnamedBy(_, _) => false [owise]'''
   replace = '''rule hookUnnamedBy(H, A) => A ==K hargsUndRest andBool undRest(undClass(H)) ==K hUnnamed [owise]'''
+
+# --- BUFFER: the text's own buffer terms, read through their content (lane BUFFER; kore.k section 12 (e))
+
+[[mutation]]
+id = "buffer-concat-prepends"
+misunderstanding = "B +String S puts S's text before B's content, against domains.md:1947-1948 (+String \"appends the String to the end of the StringBuffer\") and kk:t474-stringbuffer-modules (2): StringBuffer2String((.StringBuffer +String \"a\") +String \"b\") is \"ab\". The edit is at rule t474-concat-appends (kore.k section 12 (e)): the content read is S's text followed by B's. native/controls/c1510-buffer-hooks-values kills it: r(\"\", \"ab\", \"ab\", \"\"); taken, its second argument is \"ba\". c1061 (c(\"ab\", \"\"); taken, c(\"ba\", \"\")), c1511 ({yes}; taken, the contents \"ab\" and \"ba\" apart, {chk(..)}) and c1513 (out(\"ab\"); taken, out(\"ba\")) kill it too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t474-concat-appends]: bufApp(bufC(C), dvLitStr(T)) => bufC(C +String T)'''
+  replace = '''rule [t474-concat-appends]: bufApp(bufC(C), dvLitStr(T)) => bufC(T +String C)'''
+
+[[mutation]]
+id = "buffer-to-string-empty-none"
+misunderstanding = "StringBuffer2String at a buffer of empty content has no value, as though the empty buffer held no string, against domains.md:1945-1946 (.StringBuffer \"creates a new StringBuffer with current content equal to the empty string\") and kk:t474-stringbuffer-modules's statement (StringBuffer2String(.StringBuffer) = \"\"; the production is total). The edit is at rule t474-to-string-content (kore.k section 12 (e)): no value where the content is empty. native/controls/c1510-buffer-hooks-values kills it: r(\"\", \"ab\", \"ab\", \"\"); taken, r has no value at its first argument and the run has no final, done of the empty set. c1061 kills it too (c(\"ab\", \"\"); taken, done of the empty set)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t474-to-string-content]: bufStr(bufC(C), R:KoreSort) => vals(ListItem(strDv(R, C)))'''
+  replace = '''rule [t474-to-string-content]: bufStr(bufC(C), R:KoreSort) => #if C ==String "" #then vals(.List) #else vals(ListItem(strDv(R, C))) #fi'''
+
+[[mutation]]
+id = "buffer-equal-as-written"
+misunderstanding = "Two buffer terms are one element only where they are spelled alike, and two where their spellings differ, against kk:t474-stringbuffer-modules (3): a buffer is determined by its content, so .StringBuffer +String \"ab\" and (.StringBuffer +String \"a\") +String \"b\" are one element. The edit is at rule t474-buffer-match (kore.k section 4): the verdict is the spelling's (the same term matched, another apart), not the contents'. native/controls/c1511-buffer-one-content kills it: chk(X, X) => yes holds chk(concat(empty(), \"ab\"), concat(concat(empty(), \"a\"), \"b\")), {yes}; taken, the two spellings apart and the start final, {chk(..)}. c1512 (two contents) is unchanged by it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''
+  replace = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => #if P ==K T #then matched(.Map) #else apart #fi requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''

@@ -254,6 +254,13 @@ function = "ticketCollArg"
 prose = "MAP.concat, MAP.lookup or SET.concat (C1), at a passing signature, at a collection argument that is no term of its unit, element and concatenation symbols: a constructor at a collection sort (kk:t103-ctor-hooked-sort's question) or an unnamed value (decVal, kore.k section 12). The probe of 2026-11-28 (COLL-ARG) found it also at an operand that is a function application or a variable whose value is a term of those symbols (f(Y) = Y written as an equation kore.k reads, at xs(xconcat(f(xitem(x(2))), xitem(x(1)))) at a Set cell collection); since COLLSLICE's LIST gaps such a value is read as the term it is (decVal, collTermAt) and stands as that term (standVal; controls c249-collslice-list-step and c250-collslice-list-step-build, a List bound by a rule's match), so the ticket stays at values that are no such term. Probed then at c240's text: that start ends done with xs(xconcat(xitem(x(1)), xitem(x(2)))), and with x(1) in both operands done of the empty set (t207's decided default). Outside a concatenation or lookup such a value stands, written in normal form: xs(f(xitem(x(1)))) ends done with xs(xitem(x(1))) (control c240), and xs(f(xconcat(xitem(x(2)), xitem(x(1))))) with its items ordered (c241): standing makes it a value, and section 13 writes every final in normal form."
 
 [[ticket]]
+ticket = "KK-WAVE0-S2-BUFFER-ARG"
+family = "KK-WAVE0-S2"
+construct = "a buffer term whose content is not read"
+function = "ticketBufArg"
+prose = "BUFFER.empty, BUFFER.concat or BUFFER.toString (kore.k section 12 (e)), at a passing signature, where a buffer place's value is no term of the text's BUFFER.empty and BUFFER.concat symbols whose String places are String literals: a constructor declared at the buffer sort (kk:t103-ctor-hooked-sort's question), an unnamed value or a residual, or a String place whose value is no literal (bufContent's bufNo, bufStand, bufStr). In the matcher (rule t474-buffer-match, section 4) also two buffer terms one of which is such a term, as a left side's buffer pattern that holds a variable: its content is not read, and the verdict is this ticket's (bufSame). A \\dv at a buffer sort never reaches it: no sentence says which \\dv there denotes which buffer (k-rust-a8's ruling of 2026-11-29), and the gate answers it. kk:t474-stringbuffer-modules states the content of every buffer built from .StringBuffer by appending strings; the ticket stands where kore.k does not read which buffer a value is."
+
+[[ticket]]
 ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
 family = "KK-WAVE0-S2"
 construct = "a List value the list sort names no symbol to write"

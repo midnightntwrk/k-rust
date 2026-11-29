@@ -699,10 +699,10 @@ parameter = "hookless-token-beyond-regex"
 reading = "kk:t443-hookless-token-beyond-regex#element"
 labels = ["KORE-NATIVE.t440-distinct-elements"]
 
-# NDHOOKS, increment 1 (kore.k section 12b, choiceOf): SET.choice and MAP.choice at an empty
-# collection have no value. Alternative rest: t206-rest-taken (c421-nd-t206-choice-empty);
-# empty-some-value's mutant (the unnamed application as the value) is owed: choiceOf does not hold
-# the application, so its edit is not in place yet (NDHOOKS increment 2).
+# NDHOOKS, increment 1 (kore.k section 12b, choiceIn): SET.choice and MAP.choice at an empty
+# collection have no value. Alternatives: rest, t206-rest-taken, and empty-some-value,
+# t206-empty-some-value-taken (the unnamed application as the value: choiceIn holds the application
+# F(C) since KDGAPS), both killed by c421-nd-t206-choice-empty.
 [[default]]
 entry = "kk:t206-collection-order-choice"
 parameter = "collection-order-and-choice"
@@ -808,6 +808,21 @@ entry = "kk:t176-count-empty-needle"
 parameter = "count-empty-needle"
 reading = "kk:t176-count-empty-needle#rest"
 labels = ["KORE-NATIVE.t176-count-empty-rest"]
+
+# countDom (KDGAPS): countAllOccurrences(S, T) at a non-empty T two of whose occurrences in S overlap
+# (overlapIn, decided on the host strings), decided rest (the registry row departs from both readings,
+# the prose's every index and the equations' left to right), the application staying a residual.
+# Where no two overlap both readings give one count, kk:t732-string-count-replace-ordinary's (h2In).
+# replaceAll does not pass through the rule (t733 (6) does not rule it). The entry writes no
+# [[reading]] rest; its alternatives are its readings, each one edit of the rule: every-index,
+# t733-every-index-taken (countEach); left-to-right, t733-left-to-right-taken (countN). Control:
+#   c1470-kdgaps-t733-count-overlap: cnt("aaa", "aa"), the residual, and cnt("aabaa", "aa"), 2 (the
+#                                    needle overlaps itself, its occurrences here do not), which kills both.
+[[default]]
+entry = "kk:t733-string-count-overlap"
+parameter = "string-count-overlapping-occurrences"
+reading = "kk:t733-string-count-overlap#rest"
+labels = ["KORE-NATIVE.t733-count-overlap-rest"]
 
 # replaceEmptyPick (KDSTR4): replace(S, "", R, k) at k > 0, S of length n. Each pick taken where it
 # is not the policy's: t186-rest-taken (c562); the readings and columns no pick takes:
