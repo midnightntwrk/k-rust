@@ -22,11 +22,13 @@
 #   holds it is kk:t802-string-surrogate-characters's point, which the text leaves open (its readings
 #   scalar-values-only, surrogates-are-characters and rest), and under scalar-values-only no character has
 #   the number 55296, kk:t712-chrchar-surrogate's point, which the text leaves open too.
-#   The strict end. Under the text the end is open: it depends on t802's point first, since t712's arises
-#   only under one of t802's readings. Under surrogates-are-characters chr(55296) is the String of the one
-#   character U+D800, which no KORE literal writes (kore-syntax.md:33), so c of it is a successor of go
-#   under (1), beside d; under scalar-values-only it is what t712's reading gives. The strict block is open
-#   on kk:t802-string-surrogate-characters.
+#   The strict end. Under the text the end is open on two points. Under t802's surrogates-are-characters
+#   chr(55296) is the String of the one character U+D800, which no KORE literal writes (kore-syntax.md:33),
+#   so c of it is a successor of go under (1), beside d. Under scalar-values-only it is what t712's reading
+#   gives, and t712's readings alone part the end there: {d} under no-value, {c(chr(55296)), d} under
+#   rest. Each entry's readings change the end with the other's fixed, so the open set is both: the
+#   strict block is open on kk:t712-chrchar-surrogate and kk:t802-string-surrogate-characters
+#   (../SCHEMA.md 2.3, the open set).
 #   The default end. Under the registry's decided readings, string-surrogate-code-points = scalar-values-only
 #   (kk:t802-string-surrogate-characters) and chrchar-surrogate-number = no-value (kk:t712-chrchar-surrogate,
 #   row of rel51): no String holds a surrogate, so no character has the number 55296, and chr(55296) has no
