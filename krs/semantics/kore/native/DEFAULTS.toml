@@ -824,48 +824,26 @@ point = "direction"
 reading = "kk:t245-rfind-direction/direction#at-or-before"
 labels = ["KORE-NATIVE.t245-direction-at-or-before"]
 
-# searchAtLength: whether the empty string occurs at index n, n the length, one choice for
-# findString(S, "", n) and rfindString(S, "", I) at I >= n (findAtLength, rfindAtLength), decided
-# rest: each application stays a residual. The entry writes no [[reading]] of the point; its
-# alternatives are the registry row's departing columns, each one edit of the rule:
-# occurs-at-length, t245-length-occurs-at-length-taken; not-at-length,
-# t245-length-not-at-length-taken; un-rebased-offset, t245-length-un-rebased-offset-taken. Control:
-# c279-strslice-search-at-length, fnd("ab", "", 2) and rfnd("ab", "", 5), the two residuals, which
-# kills all three. c274 and c275 stand at the length with a needle not empty, where the point is
-# not met.
-[[default]]
-entry = "kk:t245-rfind-direction"
-parameter = "search-at-length"
-point = "length"
-reading = "kk:t245-rfind-direction/length#rest"
-labels = ["KORE-NATIVE.t245-search-at-length-rest"]
+# searchAtLength (t245's length point) and findDom at I < 0 (kk:t184-find-negative-index) have no
+# row here since a8's ruling on KCore's rel47 (2026-11-29): the text settles each (occurs-at-length;
+# from-start), the registry rows search-at-length and find-negative-index go (rel51), and kore.k's
+# rules [t245-search-at-length-occurs-at-length] and [t184-find-negative-from-start] give the text's
+# value. Their mutants (t245-length-rest-taken, -not-at-length-taken, -un-rebased-offset-taken;
+# t184-rest-taken, t184-no-value-taken) are `hooks` in PREMISES.toml, killed by c279 and c268.
 
-# rfindBelowZero: rfindString and rfindChar at I < 0, decided rest (the registry row departs from the
-# text's -1 under at-or-before), the application staying a residual. Alternatives: the readings
-# bound-at-or-before (-1, the text column's), t494-below-zero-bound-at-or-before-taken,
-# and bound-at-or-after, t494-below-zero-bound-at-or-after-taken (the last occurrence in S); the
-# LLVM column, t494-below-zero-below-zero-no-value-taken. Controls, each killing all three:
-#   c269-strslice-rfind-neg:     rfnd("ab", "b", -1), the residual;
-#   c271-strslice-rfindchar-neg: rfch("ab", "b", -1), the residual.
+# rfindBelowZero: rfindString and rfindChar at I < 0, decided bound-at-or-before (a8's ruling on
+# KCore's rel47, 2026-11-29: the text's -1 under rfind-direction's at-or-before), a value.
+# Alternatives: the reading bound-at-or-after, t494-below-zero-bound-at-or-after-taken (the last
+# occurrence in S); the former decision rest, t494-below-zero-rest-taken; the LLVM column,
+# t494-below-zero-below-zero-no-value-taken. Controls, each killing all three:
+#   c269-strslice-rfind-neg:     rfnd("ab", "b", -1), {c(-1)};
+#   c271-strslice-rfindchar-neg: rfch("ab", "b", -1), {c(-1)}.
 [[default]]
 entry = "kk:t494-rfind-out-of-range"
 parameter = "rfind-below-zero"
 point = "below-zero"
-reading = "kk:t494-rfind-out-of-range/below-zero#rest"
-labels = ["KORE-NATIVE.t494-below-zero-rest"]
-
-# findDom, and findChar through findCharDom: findString and findChar at I < 0, decided rest (the
-# registry row departs from the settled text's from-start, findString(S, T, I) = findString(S, T, 0)),
-# the application staying a residual. kk:t184-find-negative-index is settled and has no [default]:
-# the registry row carries the decision, its text column citing the entry, so this row's reading is
-# the registry's default alone. Alternatives, the registry row's departing columns: from-start,
-# t184-from-start-taken; no-value, t184-no-value-taken; both killed by c268-strslice-findchar-neg
-# (fch("ab", "b", -1), the residual).
-[[default]]
-entry = "kk:t184-find-negative-index"
-parameter = "find-negative-index"
-reading = "kk:t184-find-negative-index#rest"
-labels = ["KORE-NATIVE.t184-find-negative-rest"]
+reading = "kk:t494-rfind-out-of-range/below-zero#bound-at-or-before"
+labels = ["KORE-NATIVE.t494-below-zero-bound-at-or-before"]
 
 # countDom (KDSTR4): countAllOccurrences(S, "") at every S, decided rest (the registry row departs
 # from both sentences, the prose's n + 1 and the second equation's no value), the application

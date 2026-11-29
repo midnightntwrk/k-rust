@@ -27,13 +27,12 @@
 #   has no requires and c-terms are no left side, so it is final (kk:t06-final-configuration). The end is
 #   {c(j2s(null), s2j("null"))}, settled.
 #   Why this program and not the plan's. The plan added the rule go => d(s2j("")), whose right side has no
-#   value in the text column (t475 (6), point 3), and argued that kk:t03-applied-rule-blocks's readings
-#   agree beside the first rule. KCore's registry departs from the text at that point (parameter
-#   string2json-invalid-json, kind depart, decided rest, at the settled t475, which carries no
-#   [default]): under the decision s2j("") is a term or none in each interpretation, so d(s2j("")) would
-#   be a second final where it has one, and the end there parts the text from the decision. That rule is
-#   left out, and so is the plan's reference-K source: t798 settles the sort's recognition in a text
-#   written by hand.
+#   value, "" being no JSON text (t475 (6), point 3), and argued that kk:t03-applied-rule-blocks's
+#   readings agree beside the first rule. When this control was written KCore's registry departed from
+#   the text at that point (parameter string2json-invalid-json, decided rest); a8's ruling on KCore's
+#   rel47 (2026-11-29) takes the text's no-value, and the row goes, so the text alone decides it now.
+#   That rule is still left out, the control standing at valid JSON alone, and so is the plan's
+#   reference-K source: t798 settles the sort's recognition in a text written by hand.
 #   What this control tells. A reader that gives JSON2String or String2JSON no value where no sentence
 #   names it gives go no successor under applied-blocks, {}; a mutant naming a string or a term there
 #   gives c of it. A reader that does not recognise SortJSON{} by its name (t798 not read) puts j2s and

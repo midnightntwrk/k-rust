@@ -19,12 +19,12 @@ surrogate, so no character has the number 55296, and the text states neither a v
 none. The registry row chrchar-surrogate-number decides the point rest: each interpretation gives the
 application its own String or none, and kore.k computes nothing there, the application staying a
 residual of unknown definedness (kore.k section 11, [t712-chrchar-surrogate-rest], chrDom; hookRestBy,
-as [t494-below-zero-rest] at c269-strslice-rfind-neg). go's rule has no requires, so it applies at go
+as [t176-count-empty-rest] at c207-strslice-t176-count-empty). go's rule has no requires, so it applies at go
 under t03's decided default applied-blocks; where chr(55296) is one element v, c(v) is go's one
 successor, final (kk:t06-final-configuration); where it is none, c of it is none (kk:t10-fn-innermost
 (2)) and go has no final. So in every model the pattern c(chr(55296)) denotes exactly the finals; its
 definedness condition is absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
-CONDNF), as at c269 and c182-t13-residual-in-successor. The end is that one final, unconditioned.
+CONDNF), as at c207 and c182-t13-residual-in-successor. The end is that one final, unconditioned.
 What this control tells. t712-no-value-taken (no value at a surrogate's number) gives go no successor
 under applied-blocks, {}; that is not the residual.
 '''

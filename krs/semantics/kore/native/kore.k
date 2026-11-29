@@ -5619,8 +5619,8 @@ module KORE-NATIVE
   // every interpretation is the application itself, unevaluated: a residual of unknown definedness,
   // as [t13-rest] leaves an application no equation covers (section 7). hRest carries that to
   // hookApp, which alone holds the symbol and the values (hookRestBy, section 9). h2From(J, D) is
-  // the answer D read at the index J in place of the third argument's (a reading that moves the
-  // index, as t184-from-start-taken does); no rule of kore.k as written produces it.
+  // the answer D read at the index J in place of the third argument's (a value that moves the
+  // index, as [t184-find-negative-from-start] does: the host is then asked at J, inside its domain).
   syntax HVal ::= "hNoValue"     [symbol(hNoValue)]
                 | hTicket(String) [symbol(hTicket)]
                 | "hRest"        [symbol(hRest)]
@@ -6930,7 +6930,7 @@ module KORE-NATIVE
   // decided scalar-values-only (kk:t802-string-surrogate-characters's point) no String holds a surrogate, so no character has the
   // number, and the text states neither a value nor that there is none: each interpretation gives its
   // own String or none, and the application stays a residual of unknown definedness (h2Rest, as
-  // [t494-below-zero-rest]). Alternative: no-value, t712-no-value-taken. surrogate-string stands only
+  // [t176-count-empty-rest]). Alternative: no-value, t712-no-value-taken. surrogate-string stands only
   // with t802's surrogates-are-characters, a String no host value holds (native/UNMUTATED.toml).
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111
   rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2Rest requires V >=Int 55296 andBool V <=Int 57343
@@ -6962,8 +6962,9 @@ module KORE-NATIVE
   // "c" +String substrString(S, n, n), each one string; so both are "", no reading's choice and no
   // default (substrEdge, h2Str("")). At the empty S, (0, 0) is no edge of that derivation: there
   // the derivation turns on findString("", "", 0), whether the empty string occurs at index 0 = n,
-  // which is kk:t245-rfind-direction's length point (searchAtLength, decided rest), so it derives
-  // no one string; there t171's decided default gives "" ([t171-substr-empty-range]).
+  // which is kk:t245-rfind-direction's length point (searchAtLength); the text settles it (the empty
+  // string occurs at n), under which the derivation gives "" there too, the value t171's decided
+  // default gives ([t171-substr-empty-range], which still answers there; t171's slice, not widened here).
   syntax Bool ::= substrEdge(String, Int) [function, total, symbol(substrEdge)]   // the string, B = E
   rule substrEdge(S, B) => lengthString(S) >Int 0 andBool (B ==Int 0 orBool B ==Int lengthString(S))
   rule [t170-substr-empty-string]: substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B >Int E
@@ -6986,19 +6987,22 @@ module KORE-NATIVE
   //     index n. It is one choice, shared by every application it fixes (searchAtLength, below), not
   //     a silence at each: an interpretation that has "" occur at n for findString and not for
   //     countAllOccurrences breaks the equations relating them (domains.md:1896, 1904, 1915) at
-  //     ("", ""). Decided rest (registry row search-at-length; native/DEFAULTS.toml): findString(S,
-  //     "", n) is the interpretation's, for every S, ("", "", 0) included.
-  //   - I < 0: kk:t184-find-negative-index. The text's reading is from-start: read as a bound, the
-  //     first occurrence at or after a negative index is the first from 0. The registry row departs
-  //     from it to rest (row find-negative-index, kind depart; native/DEFAULTS.toml): each
-  //     interpretation gives its own value or none. Rest asserts no value, so it contradicts no
-  //     reading, and the application stays (h2Rest). The alternatives, taken (MUTATIONS.toml):
-  //     t184-from-start-taken (the answer at 0, h2From) and t184-no-value-taken (h2None). findChar
-  //     takes the same answer through its equation (1891, findCharDom).
+  //     ("", ""). The text settles it: "" occurs at every index 0 to n (S is S +String "", t185 (2);
+  //     t245 (4), (5)), so findString(S, "", n) = n, for every S, findString("", "", 0) = 0 included
+  //     (occurs-at-length, a8's ruling on KCore's rel47, 2026-11-29; the row search-at-length goes).
+  //   - I < 0: kk:t184-find-negative-index, settled: a search starting at an index covers the
+  //     positions at or after it, and at I < 0 every position of S is, so the first occurrence from I
+  //     is the first from 0: findString(S, T, I) = findString(S, T, 0) (t184 (2); a8's ruling on
+  //     rel47, 2026-11-29; the row find-negative-index goes). [t184-find-negative-from-start] gives
+  //     findDom's answer at 0, read at the index 0 (h2From), so the host is asked at 0 alone, inside
+  //     its domain, and each hook's own value at 0 is taken: findChar's equation at 0 (1891,
+  //     findCharDom), not findString of the whole search string. The alternatives, taken
+  //     (MUTATIONS.toml): t184-rest-taken (the application a residual, h2Rest, the decision this
+  //     replaces) and t184-no-value-taken (h2None, an implementation's throw).
   //   - 0 <= I < n, T empty: kk:t185-find-empty-needle, settled: the empty string occurs in S at
   //     every index 0 to n (t185 (2)), so the first occurrence at or after I is at I, and
   //     findString(S, "", I) = I (t185 (3)). A value, not the host's findString: no choice is made.
-  rule [t184-find-negative-rest]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Rest requires I <Int 0
+  rule [t184-find-negative-from-start]: findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2From(0, findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(0)))) requires I <Int 0
   rule findDom(ListItem(hStr(S)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Val(-1)
     requires I >Int lengthString(S)
   rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => findAtLength(searchAtLength(), I)
@@ -7016,14 +7020,17 @@ module KORE-NATIVE
   // -1 (0 under un-rebased-offset); rfindString(S, "", I) at I >= n, the last index at or before I
   // where "" occurs (rfind's decided direction), n or n - 1 (which is -1 at the empty S, where ""
   // occurs at no index of S); replaceFirst("", "", R), R where "" occurs at 0 = n in "", else ""
-  // (replaceFirstAtLength). Decided rest (registry row search-at-length; native/DEFAULTS.toml): no
-  // interpretation's choice is every interpretation's, so each application stays (h2Rest). The
-  // readings, taken (MUTATIONS.toml), each one edit of this rule: t245-length-occurs-at-length-taken,
-  // t245-length-not-at-length-taken and t245-length-un-rebased-offset-taken (which names no rfind
-  // value: rfind stays a residual). countAllOccurrences(S, "") and replace(S, "", R, k) at k > n
-  // turn on the same choice, but each has its own registry row (count-empty-needle,
-  // replace-empty-needle), decided rest there too, and is read by that row's rule (countDom,
-  // replaceEmptyPick), not through this one.
+  // (replaceFirstAtLength). The text settles the point (no [[reading]] of t245 parts it): the empty
+  // string is part of every string at every index 0 to n, S being S +String "" and substrString(S,
+  // n, n) "" (t185 (2)), so it occurs at n: occurs-at-length ([t245-search-at-length-occurs-at-length];
+  // a8's ruling on KCore's rel47, 2026-11-29, the row search-at-length going). The alternatives,
+  // taken (MUTATIONS.toml), each one edit of this rule: t245-length-rest-taken (each application a
+  // residual, h2Rest, the decision this replaces), t245-length-not-at-length-taken and
+  // t245-length-un-rebased-offset-taken (an implementation's offset; it names no rfind value, which
+  // stays a residual). countAllOccurrences(S, "") and replace(S, "", R, k) at k > n turn on the same
+  // choice, but each has its own registry row (count-empty-needle, replace-empty-needle), still
+  // decided rest there, and is read by that row's rule (countDom, replaceEmptyPick), not through
+  // this one: re-reading those rows with this point is theirs (rel47's composition note).
   syntax LenPick ::= "lenOccurs" [symbol(lenOccurs)]
                    | "lenNotAt"  [symbol(lenNotAt)]
                    | "lenOffset" [symbol(lenOffset)]
@@ -7032,7 +7039,7 @@ module KORE-NATIVE
   syntax HDom ::= findAtLength(LenPick, Int)  [function, total, symbol(findAtLength)]    // the reading, n
                 | rfindAtLength(LenPick, Int) [function, total, symbol(rfindAtLength)]   // the reading, n
                 | replaceFirstAtLength(LenPick, String) [function, total, symbol(replaceFirstAtLength)]   // the reading, R
-  rule [t245-search-at-length-rest]: searchAtLength() => lenRest
+  rule [t245-search-at-length-occurs-at-length]: searchAtLength() => lenOccurs
   rule findAtLength(lenOccurs, N) => h2Val(N)
   rule findAtLength(lenNotAt, _) => h2Val(-1)
   rule findAtLength(lenOffset, _) => h2Val(0)
@@ -7070,8 +7077,9 @@ module KORE-NATIVE
   //     those at 0 to k - 1 whether or not "" occurs at n, so no reading of the length point bears.
   //   - k > n, the empty S at every k >= 1 included: rest ([t186-replace-empty-rest]): description
   //     adds R after the last character, which is the occurrence at n, kk:t245-rfind-direction's
-  //     length point (decided rest); replace is not total (1853), and the application stays a
-  //     residual of unknown definedness (h2Rest).
+  //     length point (decided rest when the row's policy was set; the text settles it since a8's
+  //     ruling on rel47, 2026-11-29, and the row is to be re-read with it); replace is not total
+  //     (1853), and the application stays a residual of unknown definedness (h2Rest).
   // The alternatives, taken (MUTATIONS.toml), the registry row's departing columns:
   // t186-equation-taken (both rules: R^k then S), t186-description-past-length-taken (k > n: R
   // before each character and after the last), t186-not-past-length-taken (k > n: R before each
@@ -7105,7 +7113,8 @@ module KORE-NATIVE
   // (kind depart; native/DEFAULTS.toml). The entry's two sentences part at every S: the prose with
   // the total declaration counts n + 1 occurrences (description), and the second equation states
   // c = 1 + c, which holds only where the application has no value (1898-holds); where "" occurs
-  // at n is the length point too, decided rest. Rest asserts no value, so it contradicts no
+  // at n is the length point too, which the text settles (occurs-at-length, since a8's ruling on
+  // rel47, 2026-11-29; the row is to be re-read with it). Rest asserts no value, so it contradicts no
   // reading, and the application stays a residual ([t176-count-empty-rest], h2Rest). The symbol is
   // total, so under rest it has exactly one value, but the residual hookRestBy builds is of unknown
   // definedness (resUnknown): a weaker claim, which a defined residual would sharpen. The
@@ -7170,8 +7179,9 @@ module KORE-NATIVE
   // domain is findString's at I: an index of S, 0 <= I < the length, the needle being one character
   // and never empty. Off it the values are findString's, and findDom gives them: at I >= n, -1, every
   // findString of the equation being -1 at a needle not empty (kk:t172-find-out-of-range (4)); at
-  // I < 0, t184's decided rest ([t184-find-negative-rest]): every findString of the equation is at
-  // the one negative index, so the point is findString's, and the application stays a residual.
+  // I < 0, t184's settled value ([t184-find-negative-from-start]): every findString of the equation
+  // is at the one negative index, so the point is findString's, and findChar's value is its value at
+  // 0 (t184 (4)), the host asked at 0 (h2From).
   rule findCharDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hInt(_))) => h2Val(-1) requires T ==String ""
   rule findCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
     requires T =/=String ""
@@ -7198,17 +7208,17 @@ module KORE-NATIVE
   //     reading; else the positions are those of any character of T (charLastUpTo), by 1893.
   //   - The empty T in rfindString at 0 <= I < n: kk:t185-find-empty-needle (2), settled, places ""
   //     at every index 0 to n, so the last position at most I is I itself, and at-or-before gives I
-  //     (rfindDir, B = I). The last position in S is n or n - 1 by the length point (rfindAtLength
-  //     at n), which only another direction reads.
+  //     (rfindDir, B = I). The last position in S is n by the length point (rfindAtLength at n),
+  //     which only another direction reads.
   //   - The empty T in rfindString at I >= n: the last index at most I where "" occurs, which is
-  //     the length point's (searchAtLength, at findDom): rfindAtLength.
-  //   - I < 0, t494's point "below-zero" (rfindString at every T, rfindChar at a T not empty): the
-  //     text's reading, under at-or-before, is -1, no occurrence starting at or before a negative
-  //     index. The registry row departs from it to rest (row rfind-below-zero, kind depart;
-  //     native/DEFAULTS.toml), which asserts no value and so contradicts no reading: one rule for
-  //     both hooks ([t494-below-zero-rest], rfindBelowZero), the application stays a residual. Its
-  //     alternatives, taken: t494-below-zero-bound-at-or-before-taken (-1),
-  //     t494-below-zero-below-zero-no-value-taken (no value) and
+  //     the length point's (searchAtLength, at findDom): rfindAtLength, n.
+  //   - I < 0, t494's point "below-zero" (rfindString at every T, rfindChar at a T not empty): under
+  //     at-or-before the last occurrence at a position at most I, and below 0 there is none, so -1,
+  //     the "not found" of 1763-1765 (bound-at-or-before; registry row rfind-below-zero, decided so
+  //     by a8's ruling on KCore's rel47, 2026-11-29; native/DEFAULTS.toml): one rule for both hooks
+  //     ([t494-below-zero-bound-at-or-before], rfindBelowZero), a value, no host call. Its
+  //     alternatives, taken: t494-below-zero-rest-taken (a residual, the decision this replaces),
+  //     t494-below-zero-below-zero-no-value-taken (no value, an implementation's throw) and
   //     t494-below-zero-bound-at-or-after-taken (the last occurrence in S).
   syntax HDom ::= rfindBelowZero() [function, total, symbol(rfindBelowZero)]
   rule rfindDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => rfindBelowZero() requires I <Int 0
@@ -7227,7 +7237,7 @@ module KORE-NATIVE
     => rfindDir(h2Val(charLastUpTo(S, T, lengthString(S) -Int 1)), charLastUpTo(S, T, minInt(I, lengthString(S) -Int 1)), I)
     requires T =/=String "" andBool I >=Int 0
   rule rfindCharDom(_) => h2In [owise]
-  rule [t494-below-zero-rest]: rfindBelowZero() => h2Rest
+  rule [t494-below-zero-bound-at-or-before]: rfindBelowZero() => h2Val(-1)
   // t245's direction, one rule for both hooks: L the last position in S (an answer), B the last at
   // most I.
   rule [t245-direction-at-or-before]: rfindDir(_, B, _) => h2Val(B)
@@ -7711,7 +7721,7 @@ module KORE-NATIVE
   // at I < 0 or I > L. The #False sentence gives no value there (letter) and the description dest
   // (the vacuous replacement), and no outcome satisfies both, so the text states nothing: each
   // interpretation gives its own Bytes or none, and the application stays a residual of unknown
-  // definedness (h2Rest, as [t494-below-zero-rest]). Alternatives: letter, t448-letter-taken (no
+  // definedness (h2Rest, as [t176-count-empty-rest]). Alternatives: letter, t448-letter-taken (no
   // value); description, t448-description-taken (dest).
   rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
   // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0

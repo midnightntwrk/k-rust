@@ -1415,81 +1415,82 @@ misunderstanding = "the registry row replace-empty-needle's departing column not
   find = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repRest'''
   replace = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repNotPast'''
 
-# --- the decided points at STRING.find, rfind, findChar and rfindChar (KDSTRLAG; HOOK-PLAN 6.1 (c)).
-# KCore's registry rows decide them (native/DEFAULTS.toml): rfind-direction (at-or-before), find-negative-index,
-# search-at-length and rfind-below-zero (each rest: the application stays a residual of unknown
-# definedness, h2Rest). Each decided answer is one labelled rule, shared by every hook that meets
-# it, and each alternative reading is a -taken mutant of that rule, but t494's bound-at-or-after:
-# rfindBelowZero takes no argument, so its mutant edits the two rules that reach it below 0. At-or-before,
-# the default, is no mutant.
+# --- the points at STRING.find, rfind, findChar and rfindChar (KDSTRLAG; HOOK-PLAN 6.1 (c)).
+# KCore's registry rows decide two (native/DEFAULTS.toml): rfind-direction (at-or-before) and
+# rfind-below-zero (bound-at-or-before, -1). The text settles the other two, with no row since a8's
+# ruling on KCore's rel47 (2026-11-29): kk:t184-find-negative-index (from-start) and t245's length
+# point (occurs-at-length). Each answer is one labelled rule, shared by every hook that meets
+# it, and each alternative is a -taken mutant of that rule, but t494's bound-at-or-after:
+# rfindBelowZero takes no argument, so its mutant edits the two rules that reach it below 0. The
+# answer each rule gives is no mutant; the rest each gave before the ruling is (-rest-taken).
 
 [[mutation]]
 id = "t245-direction-at-or-after-taken"
-misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction: the last occurrence, starting at the index, is the last at a position at least the index, -1 where there is none (against the decided default at-or-before, KCore's staged row rfind-direction: the last at a position at most the index). L is the last position in the haystack, so the last at or after I is L where L >= I, else none. One rule serves rfindString and rfindChar, at every index from 0, past the length included, but the empty needle's I >= n. At the empty needle and 0 <= I < n, L is the length point's answer (rfindAtLength at n): n or n - 1 under its readings, and under its decided rest a residual, which the edit carries. The edit stays the one rule t245-direction-at-or-before, at its arguments L, B (the last at most I) and I: L is h2Val(B) exactly where L is at most I (the last overall is then the last at most I, -1 where there is none), and there the last at or after I is B where B is I, else -1; elsewhere L is after I, or the residual, and is the answer. native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends {c(2)}; taken, {c(-1)}. c263 (rfnd(\"abc\", \"c\", 5), {c(2)}), c270 (rfch(\"ab\", \"b\", 3), {c(1)}) and c275 (rfch(\"ab\", \"b\", 2), {c(1)}) kill it the same way, each taken {c(-1)}. native/controls/c272-strslice-rfind-empty-needle kills it too: rfnd(\"ab\", \"\", 1) ends {c(1)}; taken, the residual {c(rfnd(\"ab\", \"\", 1))}"
+misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction: the last occurrence, starting at the index, is the last at a position at least the index, -1 where there is none (against the decided default at-or-before, KCore's staged row rfind-direction: the last at a position at most the index). L is the last position in the haystack, so the last at or after I is L where L >= I, else none. One rule serves rfindString and rfindChar, at every index from 0, past the length included, but the empty needle's I >= n. At the empty needle and 0 <= I < n, L is the length point's answer (rfindAtLength at n): n, the empty string occurring at n (the text's occurs-at-length), and under a length mutant n - 1 or a residual, which the edit carries. The edit stays the one rule t245-direction-at-or-before, at its arguments L, B (the last at most I) and I: L is h2Val(B) exactly where L is at most I (the last overall is then the last at most I, -1 where there is none), and there the last at or after I is B where B is I, else -1; elsewhere L is after I, or the residual, and is the answer. native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends {c(2)}; taken, {c(-1)}. c263 (rfnd(\"abc\", \"c\", 5), {c(2)}), c270 (rfch(\"ab\", \"b\", 3), {c(1)}) and c275 (rfch(\"ab\", \"b\", 2), {c(1)}) kill it the same way, each taken {c(-1)}. native/controls/c272-strslice-rfind-empty-needle kills it too: rfnd(\"ab\", \"\", 1) ends {c(1)}; taken, the last position of \"\" in \"ab\", {c(2)}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t245-direction-at-or-before]: rfindDir(_, B, _) => h2Val(B)'''
   replace = '''rule [t245-direction-at-or-before]: rfindDir(L, B, I) => #if L ==K h2Val(B) #then h2Val(#if B ==Int I #then B #else -1 #fi) #else L #fi'''
 
 [[mutation]]
-id = "t184-from-start-taken"
-misunderstanding = "kk:t184-find-negative-index's reading from-start is taken: read as a bound, the first occurrence at or after a negative index is the first from 0, so findString and findChar at I < 0 give their answer at 0 (against the decided default rest, KCore's staged row find-negative-index: the application stays a residual). The edit answers findDom's answer at 0, read at the index 0 (h2From), so that each hook's own value at 0 is taken: findChar's equation at 0, not findString of the whole search string. native/controls/c268-strslice-findchar-neg kills it: go => c(fch(\"ab\", \"b\", -1)) ends {c(fch(\"ab\", \"b\", -1))}, the residual; taken, {c(1)}"
+id = "t184-rest-taken"
+misunderstanding = "kk:t184-find-negative-index's settled value is replaced by rest, the registry row find-negative-index's departure before a8's ruling on KCore's rel47 (2026-11-29): each interpretation gives findString and findChar at I < 0 its own value or none, so the application stays a residual of unknown definedness (h2Rest) (against the text's from-start: findString(S, T, I) = findString(S, T, 0), the first occurrence at or after a negative index being the first from 0, t184 (2)). native/controls/c268-strslice-findchar-neg kills it: go => c(fch(\"ab\", \"b\", -1)) ends {c(1)}; taken, the residual {c(fch(\"ab\", \"b\", -1))}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t184-find-negative-rest]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Rest requires I <Int 0'''
-  replace = '''rule [t184-find-negative-rest]: findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2From(0, findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(0)))) requires I <Int 0'''
+  find = '''rule [t184-find-negative-from-start]: findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2From(0, findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(0)))) requires I <Int 0'''
+  replace = '''rule [t184-find-negative-from-start]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Rest requires I <Int 0'''
 
 [[mutation]]
 id = "t184-no-value-taken"
-misunderstanding = "kk:t184-find-negative-index's reading no-value is taken: a negative index names no position and the search has no value there (against the decided default rest, KCore's staged row find-negative-index: the application stays a residual). native/controls/c268-strslice-findchar-neg kills it: go => c(fch(\"ab\", \"b\", -1)) ends {c(fch(\"ab\", \"b\", -1))}, the residual; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}"
+misunderstanding = "kk:t184-find-negative-index's settled value is replaced by no value: a negative index names no position and the search has none there, an implementation's throw (LLVM's hook_STRING_find, HOOKPROBE case 33), which no sentence states (t184 (3)) (against the text's from-start: findString(S, T, I) = findString(S, T, 0)). native/controls/c268-strslice-findchar-neg kills it: go => c(fch(\"ab\", \"b\", -1)) ends {c(1)}; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t184-find-negative-rest]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Rest requires I <Int 0'''
-  replace = '''rule [t184-find-negative-rest]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2None requires I <Int 0'''
+  find = '''rule [t184-find-negative-from-start]: findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2From(0, findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(0)))) requires I <Int 0'''
+  replace = '''rule [t184-find-negative-from-start]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2None requires I <Int 0'''
 
 [[mutation]]
-id = "t245-length-occurs-at-length-taken"
-misunderstanding = "kk:t245-rfind-direction's reading occurs-at-length is taken at its point length: the empty string occurs at every index 0 to n, n the length, so findString(S, \"\", n) = n and rfindString(S, \"\", I) = n at I >= n (against the decided default rest, KCore's staged row search-at-length: one choice the interpretations make, each application staying a residual). The choice is one rule (searchAtLength), so the edit fixes both hooks together. native/controls/c279-strslice-search-at-length kills it: go => c(fnd(\"ab\", \"\", 2), rfnd(\"ab\", \"\", 5)) ends at the two residuals; taken, {c(2, 2)}"
+id = "t245-length-rest-taken"
+misunderstanding = "kk:t245-rfind-direction's length point, which the text settles (occurs-at-length: the empty string occurs at every index 0 to n, n the length, t185 (2), t245 (4)), is taken as rest, the registry row search-at-length's departure before a8's ruling on KCore's rel47 (2026-11-29): whether \"\" occurs at n is each interpretation's, so findString(S, \"\", n) and rfindString(S, \"\", I) at I >= n stay residuals (against the text: findString(S, \"\", n) = n and, under rfind's decided at-or-before, rfindString(S, \"\", I) = n at I >= n). The choice is one rule (searchAtLength), so the edit moves both hooks together. native/controls/c279-strslice-search-at-length kills it: go => c(fnd(\"ab\", \"\", 2), rfnd(\"ab\", \"\", 5)) ends {c(2, 2)}; taken, the two residuals {c(fnd(\"ab\", \"\", 2), rfnd(\"ab\", \"\", 5))}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t245-search-at-length-rest]: searchAtLength() => lenRest'''
-  replace = '''rule [t245-search-at-length-rest]: searchAtLength() => lenOccurs'''
+  find = '''rule [t245-search-at-length-occurs-at-length]: searchAtLength() => lenOccurs'''
+  replace = '''rule [t245-search-at-length-occurs-at-length]: searchAtLength() => lenRest'''
 
 [[mutation]]
 id = "t245-length-not-at-length-taken"
-misunderstanding = "kk:t245-rfind-direction's reading not-at-length is taken at its point length: the empty string occurs at the indices of the haystack alone, 0 to n - 1, so findString(S, \"\", n) = -1 and rfindString(S, \"\", I) = n - 1 at I >= n, -1 at the empty haystack (against the decided default rest, KCore's staged row search-at-length). native/controls/c279-strslice-search-at-length kills it: the end is the two residuals; taken, {c(-1, 1)}"
+misunderstanding = "kk:t245-rfind-direction's length point is taken as not-at-length, an implementation's sense (LLVM's find, -1 at every index at or past the length, HOOKPROBE cases 02 and 03): the empty string occurs at the indices of the haystack alone, 0 to n - 1, so findString(S, \"\", n) = -1 and rfindString(S, \"\", I) = n - 1 at I >= n, -1 at the empty haystack (against the text's occurs-at-length, t245 (4), (5)). native/controls/c279-strslice-search-at-length kills it: the end is {c(2, 2)}; taken, {c(-1, 1)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t245-search-at-length-rest]: searchAtLength() => lenRest'''
-  replace = '''rule [t245-search-at-length-rest]: searchAtLength() => lenNotAt'''
+  find = '''rule [t245-search-at-length-occurs-at-length]: searchAtLength() => lenOccurs'''
+  replace = '''rule [t245-search-at-length-occurs-at-length]: searchAtLength() => lenNotAt'''
 
 [[mutation]]
 id = "t245-length-un-rebased-offset-taken"
-misunderstanding = "kk:t245-rfind-direction's reading un-rebased-offset is taken at its point length: findString(S, \"\", n) is 0 at every S, the offset in the suffix from n not rebased to S; it names no rfindString value, which stays a residual (against the decided default rest, KCore's staged row search-at-length). native/controls/c279-strslice-search-at-length kills it: the end is the two residuals; taken, {c(0, rfnd(\"ab\", \"\", 5))}"
+misunderstanding = "kk:t245-rfind-direction's length point is taken as un-rebased-offset, an implementation's value (Haskell's evalFind, the offset in the suffix from the index, docs/compatibility.md's STRING.find bullet): findString(S, \"\", n) is 0 at every S; it names no rfindString value, which stays a residual (against the text's occurs-at-length). native/controls/c279-strslice-search-at-length kills it: the end is {c(2, 2)}; taken, {c(0, rfnd(\"ab\", \"\", 5))}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t245-search-at-length-rest]: searchAtLength() => lenRest'''
-  replace = '''rule [t245-search-at-length-rest]: searchAtLength() => lenOffset'''
+  find = '''rule [t245-search-at-length-occurs-at-length]: searchAtLength() => lenOccurs'''
+  replace = '''rule [t245-search-at-length-occurs-at-length]: searchAtLength() => lenOffset'''
 
 [[mutation]]
-id = "t494-below-zero-bound-at-or-before-taken"
-misunderstanding = "kk:t494-rfind-out-of-range's reading bound-at-or-before is taken at its point below-zero: the index bounds the search from above, so below 0 no position of the haystack is at or before it, no occurrence is found, and rfindString and rfindChar give -1 there at every needle (against the decided default rest, KCore's staged row rfind-below-zero: the application stays a residual). One rule serves both hooks (rfindBelowZero). native/controls/c269-strslice-rfind-neg kills it: go => c(rfnd(\"ab\", \"b\", -1)) ends at the residual; taken, {c(-1)}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar"
+id = "t494-below-zero-rest-taken"
+misunderstanding = "kk:t494-rfind-out-of-range's point below-zero is taken as rest, the registry row rfind-below-zero's departure before a8's ruling on KCore's rel47 (2026-11-29): each interpretation gives rfindString and rfindChar below 0 its own value or none, so the application stays a residual of unknown definedness (against the decided default bound-at-or-before: under at-or-before no position of the haystack is at or before a negative index, so -1). One rule serves both hooks (rfindBelowZero). native/controls/c269-strslice-rfind-neg kills it: go => c(rfnd(\"ab\", \"b\", -1)) ends {c(-1)}; taken, the residual {c(rfnd(\"ab\", \"b\", -1))}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2Rest'''
-  replace = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2Val(-1)'''
+  find = '''rule [t494-below-zero-bound-at-or-before]: rfindBelowZero() => h2Val(-1)'''
+  replace = '''rule [t494-below-zero-bound-at-or-before]: rfindBelowZero() => h2Rest'''
 
 [[mutation]]
 id = "t494-below-zero-below-zero-no-value-taken"
-misunderstanding = "kk:t494-rfind-out-of-range's reading below-zero-no-value is taken at its point below-zero: a negative index names no position, and rfindString and rfindChar have no value there (against the decided default rest, KCore's staged row rfind-below-zero). native/controls/c269-strslice-rfind-neg kills it: the end is the residual; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar"
+misunderstanding = "kk:t494-rfind-out-of-range's point below-zero is taken as no value, an implementation's throw (LLVM's gs, strings.cpp:72-77, HOOKPROBE case 34), which no reading of the text gives: a negative index names no position, and rfindString and rfindChar have no value there (against the decided default bound-at-or-before, -1). native/controls/c269-strslice-rfind-neg kills it: the end is {c(-1)}; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2Rest'''
-  replace = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2None'''
+  find = '''rule [t494-below-zero-bound-at-or-before]: rfindBelowZero() => h2Val(-1)'''
+  replace = '''rule [t494-below-zero-bound-at-or-before]: rfindBelowZero() => h2None'''
 
 [[mutation]]
 id = "t494-below-zero-bound-at-or-after-taken"
-misunderstanding = "kk:t494-rfind-out-of-range's reading bound-at-or-after is taken at its point below-zero: the index bounds the search from below, so below 0 every position of the haystack is at or after it, and rfindString and rfindChar give the last occurrence in S of a needle not empty, -1 where there is none (against the decided default rest, KCore's staged row rfind-below-zero: the application stays a residual). The labelled rule [t494-below-zero-rest] takes no argument, so the edits are at the two rules that reach it below 0, rfindDom's and rfindCharDom's: each gives the last position in S, by lastUpTo and charLastUpTo as rfindDir's L is computed. native/controls/c269-strslice-rfind-neg kills it: go => c(rfnd(\"ab\", \"b\", -1)) ends at the residual; taken, \"b\" last at 1, {c(1)}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar: rfch(\"ab\", \"b\", -1), taken {c(1)}"
+misunderstanding = "kk:t494-rfind-out-of-range's reading bound-at-or-after is taken at its point below-zero: the index bounds the search from below, so below 0 every position of the haystack is at or after it, and rfindString and rfindChar give the last occurrence in S of a needle not empty, -1 where there is none (against the decided default bound-at-or-before: -1 at every needle). The labelled rule [t494-below-zero-bound-at-or-before] takes no argument, so the edits are at the two rules that reach it below 0, rfindDom's and rfindCharDom's: each gives the last position in S, by lastUpTo and charLastUpTo as rfindDir's L is computed. native/controls/c269-strslice-rfind-neg kills it: go => c(rfnd(\"ab\", \"b\", -1)) ends {c(-1)}; taken, \"b\" last at 1, {c(1)}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar: rfch(\"ab\", \"b\", -1), taken {c(1)}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule rfindDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => rfindBelowZero() requires I <Int 0'''
