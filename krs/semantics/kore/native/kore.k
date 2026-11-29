@@ -3966,16 +3966,17 @@ module KORE-NATIVE
   // ground, so the argument above does not read the heads.
   // A left side with variables whose right side holds none of them is split on where its verdict is
   // the one open one ([t423-condnf-var-split], [t423-condnf-var-alone]), its variables bound by
-  // \exists in the conditions ([t423-condnf-bound]; c640: Q(a, a) against L(X, Y) => c).
+  // \exists in the conditions ([t423-condnf-bound]; c640: Q(a, a) against L(X, Y) => c), and in
+  // the cut its successors carry where the cut state steps by another rule
+  // ([t423-condnf-var-cut-steps]; c1990).
   // Kept as the verdict's ticket: another undecided verdict where the number bears beside one that
   // is not split on (openVerdicts, splitCount), or beside W3's, or beside a left side with
   // variables; a left side with variables whose right side names one of them; a requires (but
-  // W3's); a cut by a left side with variables carried past a step ([t423-condnf-var-cut-steps]);
-  // and a verdict that rests on another fact (a one-way or a one-value fact, an overload family's
+  // W3's); and a verdict that rests on another fact (a one-way or a one-value fact, an overload family's
   // ticket KK-OVL-UNCOVERED). The current state's conditions ride in the readings as pCond, which
   // only this section reads; a run where no split was made never holds it.
   syntax Param ::= "pCond" [symbol(pCond)]
-  syntax CondSet ::= conds(KoreSort, List, List, Answer) [symbol(conds)]   // the end's sort, the predicates (sorted), the left sides T is cut by, the ticket a cut T that steps answers
+  syntax CondSet ::= conds(KoreSort, List, List, Answer) [symbol(conds)]   // the end's sort, the predicates (sorted), the left sides T is cut by, the cut verdict's ticket
                    | "noConds"                          [symbol(noConds)]
   syntax CState ::= cst(KorePattern, CondSet) [symbol(cst)]   // a state of the search under conditions
   syntax Split ::= "noSplit"                         [symbol(noSplit)]
@@ -4082,12 +4083,10 @@ module KORE-NATIVE
   rule splitCount(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern, Lo) => splitHas(splitWhere(Cx, Sg, L, R, T)) +Int splitCount(Cx, Sg, Rs, T, Lo)
     requires relevantAt(I, Lo)
   rule splitCount(Cx, Sg, ListItem(_) Rs, T:KorePattern, Lo) => splitCount(Cx, Sg, Rs, T, Lo) [owise]
-  // Of several open verdicts only ground left sides count ([t423-condnf-var-alone]): split among
-  // several, a left side with variables would leave its cut state to step by another verdict's rule
-  // in some branch, and W1's cut carried past a step has no ruled spelling where L has variables
-  // (../SCHEMA.md 2.3, "W1's cut, carried past a step"), so such a state is split on only where its
-  // verdict is the one open one (splitOnly's first rule), and otherwise the tickets stand
-  // (native/controls/c1935-two-tickets-unsplit).
+  // Of several open verdicts only ground left sides count ([t423-condnf-var-alone]): k-rust-a8's
+  // ruling of 2026-11-30 (../SCHEMA.md 2.3, "W1's cut, carried past a step") rules the split on a
+  // left side with variables only where its verdict is the one open one (splitOnly's first rule),
+  // and otherwise the tickets stand (native/controls/c1935-two-tickets-unsplit).
   rule [t423-condnf-var-alone]: splitHas(split(L:KorePattern, _, _)) => 1 requires freeVars(L, .Set) ==K .Set
   rule splitHas(_) => 0 [owise]
   rule splitAt(_, _, .List, _, _) => noSplit
@@ -4304,8 +4303,9 @@ module KORE-NATIVE
   // cut state's carry each of its cuts as the predicate \not{S}(\ceil{S, S}(\and{S}(L, T))) beside
   // them ([t13-condnf-cut-steps], condCarry): a successor is no element of T, so W1's \not{S}(L)
   // would not say it, while "T shares no element with L" is a fact of the model, true wherever the
-  // successor is reached from the cut T. The conds' ticket is the cut verdict's, which only a cut by
-  // a left side with variables answers ([t423-condnf-var-cut-steps]).
+  // successor is reached from the cut T. A cut by a left side with variables is carried the same way,
+  // its variables bound ([t423-condnf-var-cut-steps], below). The conds' ticket is the cut verdict's
+  // (condTicket), which no rule answers since CUTVAR.
   rule condSuccs(_, .List) => .List
   rule condSuccs(conds(S:KoreSort, Ps, _, A:Answer), ListItem(U:KorePattern) Us) => ListItem(cst(U, conds(S, Ps, .List, A))) condSuccs(conds(S, Ps, .List, A), Us)
   rule condSuccs(C, ListItem(X) Us) => ListItem(X) condSuccs(C, Us) [owise]
@@ -4323,10 +4323,18 @@ module KORE-NATIVE
     requires steppedWhy(cxFa(Cx), Sg, St, Us) ==K noWhy andBool pCond in_keys(Sg) andBool condCuts(condsOf(Sg)) =/=K .List
      andBool cutsGround(condCuts(condsOf(Sg)))
   // A state cut by a left side with variables that steps by another rule (a rule of a larger number,
-  // the cut verdict being the one open one, [t423-condnf-var-alone]): the cut carried past the step
-  // has no ruled spelling (../SCHEMA.md 2.3, "W1's cut, carried past a step", names it for a ground
-  // L only), so the run answers the cut verdict's ticket, which the conds hold.
-  rule [t423-condnf-var-cut-steps]: <k> stepped(Cx, _, Sg, St:KorePattern, Us, _, _, _, _) => ended(stopEnd(condTicket(condsOf(Sg)))) ... </k>
+  // the cut verdict being the one open one, [t423-condnf-var-alone]; kk:t423-unstated-fact-
+  // conditional-end, k-rust-a8's ruling of 2026-11-30, CUTVAR): each successor carries the cut as
+  // the same predicate, \not{S}(\ceil{S, S}(\and{S}(L, T))) with L's variables bound by \exists as
+  // in W2 (condCarry, condMeet, condBound; ../SCHEMA.md 2.3, "W1's cut, carried past a step"). The
+  // reason is the ground cut's: T is at most one element and \exists X1 .. Xn. L denotes the union
+  // of L's instances, so in each model T is within that union or shares no element with it, the cut
+  // branch stands for the second case, and the \not of the \ceil of their meet denotes the whole
+  // carrier exactly in those models, whatever element the successor is. Bound, the predicate states
+  // one fact of the model; free, it would depend on a valuation of L's variables, which no state
+  // fixes (native/controls/c1990-cutvar-var-cut-steps).
+  rule [t423-condnf-var-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condCarry(condsOf(Sg), St), Us), Seen), Seen |Set listSet(condSuccs(condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>
     requires steppedWhy(cxFa(Cx), Sg, St, Us) ==K noWhy andBool pCond in_keys(Sg) andBool condCuts(condsOf(Sg)) =/=K .List
      andBool notBool cutsGround(condCuts(condsOf(Sg)))
   syntax Bool ::= cutsGround(List) [function, total, symbol(cutsGround)]
