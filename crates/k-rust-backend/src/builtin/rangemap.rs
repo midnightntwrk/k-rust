@@ -305,10 +305,23 @@ pub(crate) fn range_map_writing(term: &Term) -> bool {
     )
 }
 
-/// Whether two ground range maps' standing writings denote one map: `Some(true)` where they do,
-/// `Some(false)` where they denote different maps, and `None` where either is no ground range map
-/// read here ([`read`]), or the answer rests on a comparison of values that is not decided, or
-/// on rangemap-contiguous-split-writing where the work takes no reading of it.
+/// How the maps two range map writings denote compare ([`compare_range_maps`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum MapComparison {
+    /// One map in every reading.
+    Same,
+    /// Different maps in every reading.
+    Different,
+    /// One binding of keys to values, split into ranges differently: one map under
+    /// rangemap-contiguous-split-writing's `merged`, two under `as-written`
+    /// ([`split_writings_are_one`]).
+    SplitApart,
+    /// Not decided: either is no ground range map read here ([`read`]), or the answer rests on a
+    /// comparison of values that is not decided.
+    Undecided,
+}
+
+/// How the maps two ground range maps' standing writings denote compare, taking no reading.
 ///
 /// A range map is its binding of keys to values, written as disjoint ranges in any order: the
 /// order of a concatenation and its units are no part of it, so two writings with the same
@@ -317,21 +330,38 @@ pub(crate) fn range_map_writing(term: &Term) -> bool {
 /// ([`merged`], which leaves one writing of each binding), writings whose ranges still differ
 /// bind some key differently, and denote different maps in both readings of
 /// rangemap-contiguous-split-writing; writings whose fused ranges are the same bind every key
-/// alike and differ only in how they split their ranges, one map under `merged` and two under
-/// `as-written`, so the answer is the reading the work takes there, which it records.
-pub(crate) fn same_range_map(left: &Term, right: &Term, sorts: Option<&SortGraph>) -> Option<bool> {
-    let (left, right) = (read(left)?, read(right)?);
-    if same_pieces(left.iter(), right.iter(), sorts)? {
-        return Some(true);
-    }
-    let (left, right) = (merged(&left, sorts)?, merged(&right, sorts)?);
-    if !same_pieces(
-        left.iter().map(|(range, _)| range),
-        right.iter().map(|(range, _)| range),
-        sorts,
-    )? {
-        return Some(false);
-    }
+/// alike and differ only in how they split their ranges ([`MapComparison::SplitApart`]).
+pub(crate) fn compare_range_maps(
+    left: &Term,
+    right: &Term,
+    sorts: Option<&SortGraph>,
+) -> MapComparison {
+    let compare = || {
+        let (left, right) = (read(left)?, read(right)?);
+        if same_pieces(left.iter(), right.iter(), sorts)? {
+            return Some(MapComparison::Same);
+        }
+        let (left, right) = (merged(&left, sorts)?, merged(&right, sorts)?);
+        Some(
+            if same_pieces(
+                left.iter().map(|(range, _)| range),
+                right.iter().map(|(range, _)| range),
+                sorts,
+            )? {
+                MapComparison::SplitApart
+            } else {
+                MapComparison::Different
+            },
+        )
+    };
+    compare().unwrap_or(MapComparison::Undecided)
+}
+
+/// Whether two writings of one binding split into ranges differently
+/// ([`MapComparison::SplitApart`]) denote one map: `true` under rangemap-contiguous-split-writing's
+/// `merged`, `false` under `as-written`, each recorded where the work takes it; `None` where it
+/// takes no reading (a strict run stops there).
+pub(crate) fn split_writings_are_one() -> Option<bool> {
     let point = OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING;
     let reading = chosen_reading(point, false);
     match answer_readings(point, &[reading]) {
@@ -341,6 +371,18 @@ pub(crate) fn same_range_map(left: &Term, right: &Term, sorts: Option<&SortGraph
             _ => None,
         },
         Answer::Withhold | Answer::Open => None,
+    }
+}
+
+/// Whether two ground range maps' standing writings denote one map ([`compare_range_maps`]),
+/// asking rangemap-contiguous-split-writing where they split one binding differently
+/// ([`split_writings_are_one`]): `None` where it is not decided.
+pub(crate) fn same_range_map(left: &Term, right: &Term, sorts: Option<&SortGraph>) -> Option<bool> {
+    match compare_range_maps(left, right, sorts) {
+        MapComparison::Same => Some(true),
+        MapComparison::Different => Some(false),
+        MapComparison::SplitApart => split_writings_are_one(),
+        MapComparison::Undecided => None,
     }
 }
 

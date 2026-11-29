@@ -1789,6 +1789,11 @@ struct Matcher<'a> {
     /// with its route; one a reading may separate is kept over one none does. Matching goes on
     /// past it, as past `hookless_clash`.
     float_clash: Option<(FailReason, ReadingPair)>,
+    /// The first pair of range map writings that split one binding into ranges differently
+    /// ([`crate::builtin::MapComparison::SplitApart`]): matched only under
+    /// rangemap-contiguous-split-writing's `merged`, asked when the match concludes, so that a
+    /// refutation of another pair, which holds in every reading, takes none.
+    split_writings: Option<(Term, Term)>,
     /// Whether a variable was bound twice to one term holding a hookless literal: both bindings
     /// name one element only where the literal denotes at most one.
     hookless_shared: bool,
@@ -1944,6 +1949,7 @@ impl<'a> Matcher<'a> {
             undecided: None,
             hookless_clash: None,
             float_clash: None,
+            split_writings: None,
             hookless_shared: false,
             constructor_shared: None,
             tentative_arguments: false,
@@ -2137,6 +2143,34 @@ impl<'a> Matcher<'a> {
         if let Some(reason) = self.undecided {
             return (MatchResult::Undecided(reason), Bindings::Forced);
         }
+        // Two writings that split one binding differently match only under
+        // rangemap-contiguous-split-writing's `merged`, asked here, where every other pair has
+        // had its chance to refute the problem in every reading. Past a tentative decomposition
+        // a refutation refutes nothing, so the pair is left undecided there.
+        if let Some((pattern, subject)) = self.split_writings.take() {
+            let undecided = || {
+                (
+                    MatchResult::Undecided(UndecidedReason::RangeMapWriting(
+                        pattern.clone(),
+                        subject.clone(),
+                    )),
+                    Bindings::Forced,
+                )
+            };
+            if self.tentative_arguments {
+                return undecided();
+            }
+            match crate::builtin::split_writings_are_one() {
+                Some(true) => {}
+                Some(false) => {
+                    return (
+                        MatchResult::Failed(FailReason::DifferentValues(pattern, subject)),
+                        Bindings::Forced,
+                    );
+                }
+                None => return undecided(),
+            }
+        }
         if self.tentative_arguments && !self.indeterminate.is_empty() {
             return tentative();
         }
@@ -2244,7 +2278,10 @@ impl<'a> Matcher<'a> {
     /// in another order or split may denote one map, so the pair is compared by the maps the two
     /// denote, never by the writings as terms: matched where the two are one ground term or
     /// denote one map, refuted where they denote different maps
-    /// ([`crate::builtin::same_range_map`]). Neither shown, the pattern may match: a rule's
+    /// ([`crate::builtin::compare_range_maps`]). Two writings that split one binding into ranges
+    /// differently are one map only under rangemap-contiguous-split-writing's `merged`: the pair
+    /// is taken as matched and the reading asked when the match concludes
+    /// ([`Matcher::split_writings`]). Neither shown, the pattern may match: a rule's
     /// left-hand side leaves the pair undecided ([`UndecidedReason::RangeMapWriting`]), so the
     /// step is indeterminate there and no state is taken as one no rule rewrites. Comparing the
     /// writings by their roots and arguments, or leaving the pair to a path condition, would
@@ -2258,6 +2295,7 @@ impl<'a> Matcher<'a> {
         pattern: &Term,
         subject: &Term,
     ) -> Option<Result<(), FailReason>> {
+        use crate::builtin::MapComparison;
         if !(crate::builtin::range_map_writing(pattern)
             && crate::builtin::range_map_writing(subject))
         {
@@ -2266,17 +2304,22 @@ impl<'a> Matcher<'a> {
         if pattern == subject && pattern.attributes().variables.is_empty() {
             return Some(Ok(()));
         }
-        match crate::builtin::same_range_map(pattern, subject, Some(self.sorts)) {
-            // A ground range map read here has no variable, so the match binds nothing.
-            Some(true) => Some(Ok(())),
-            Some(false) => Some(Err(FailReason::DifferentValues(
+        // A ground range map read here has no variable, so a match binds nothing.
+        match crate::builtin::compare_range_maps(pattern, subject, Some(self.sorts)) {
+            MapComparison::Same => Some(Ok(())),
+            MapComparison::SplitApart => {
+                self.split_writings
+                    .get_or_insert_with(|| (pattern.clone(), subject.clone()));
+                Some(Ok(()))
+            }
+            MapComparison::Different => Some(Err(FailReason::DifferentValues(
                 pattern.clone(),
                 subject.clone(),
             ))),
-            None if self.mode == MatchMode::Rewrite => Some(self.undecided(
+            MapComparison::Undecided if self.mode == MatchMode::Rewrite => Some(self.undecided(
                 UndecidedReason::RangeMapWriting(pattern.clone(), subject.clone()),
             )),
-            None => None,
+            MapComparison::Undecided => None,
         }
     }
 

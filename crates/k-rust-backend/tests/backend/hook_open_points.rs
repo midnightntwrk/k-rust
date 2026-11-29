@@ -1473,6 +1473,81 @@ fn a_rule_over_a_range_map_writing_matches_by_the_map_it_denotes() {
     }
 }
 
+/// The same holds where the pattern meets a writing other than directly: a variable written twice
+/// binds the map, so `goRR(M, M)` matches `goRR(A B, B A)`; a list item holding `A B` matches one
+/// holding `B A`. Each run applies the rule, in both modes and with or without Z3, taking no
+/// reading. And a pair of writings that split one binding differently, whose match rests on
+/// rangemap-contiguous-split-writing, beside a pair of different maps: the match is refuted in
+/// every reading, so the state is final in both modes, taking no reading and stopping at no
+/// point.
+#[test]
+fn a_range_map_writing_matches_by_its_map_wherever_the_pattern_meets_it() {
+    let (a, b) = (range_element(0, 2, 1), range_element(5, 7, 2));
+    let (ab, ba) = (range_concat(&a, &b), range_concat(&b, &a));
+    let split = range_concat(&range_element(0, 1, 1), &range_element(1, 2, 1));
+    let decls = r#"
+        symbol goRR{}(SortRangeMap{}, SortRangeMap{}) : SortC{} [constructor{}()]
+        axiom{R} \exists{R}(Value:SortKItem{},
+            \equals{SortKItem{}, R}(Value:SortKItem{},
+                inj{SortRangeMap{}, SortKItem{}}(From:SortRangeMap{})))
+            [subsort{SortRangeMap{}, SortKItem{}}()]
+    "#;
+    let item_list =
+        |map: &str| format!("LblListItem{{}}(inj{{SortRangeMap{{}}, SortKItem{{}}}}({map}))");
+    for (pattern, subject, applies) in [
+        (
+            "goRR{}(M:SortRangeMap{}, M:SortRangeMap{})".to_owned(),
+            format!("goRR{{}}({ab}, {ba})"),
+            true,
+        ),
+        (
+            format!("goL{{}}({})", item_list(&ab)),
+            format!("goL{{}}({})", item_list(&ba)),
+            true,
+        ),
+        (
+            format!("goRR{{}}({}, {a})", range_element(0, 2, 1)),
+            format!("goRR{{}}({split}, {b})"),
+            false,
+        ),
+    ] {
+        let axioms = format!(
+            r#"{decls}
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(go{{}}(), \top{{SortC{{}}}}()),
+                {subject}
+            ) [label{{}}("go")]
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}({pattern}, \top{{SortC{{}}}}()),
+                doneZ{{}}(\dv{{SortBool{{}}}}("true"))
+            ) [label{{}}("match")]"#
+        );
+        let definition = definition(&axioms);
+        let (end, depth) = if applies {
+            (r#"doneZ{}(\dv{SortBool{}}("true"))"#, 2)
+        } else {
+            (subject.as_str(), 1)
+        };
+        let end = format!("{:?}", internal_term(&definition, end));
+        for mode in MODES {
+            for result in runs_with_and_without_z3(&definition, mode) {
+                let at = format!("{pattern} against {subject} {mode:?}");
+                let [leaf] = result.leaves.as_slice() else {
+                    panic!("{at}: {:#?}", result.leaves);
+                };
+                assert_eq!(format!("{:?}", leaf.pattern.term), end, "{at}");
+                assert_eq!(leaf.depth, depth, "{at}");
+                assert!(
+                    matches!(leaf.halt_reason, HaltReason::Stuck),
+                    "{at}: {leaf:#?}"
+                );
+                assert!(leaf.pattern.constraints.is_empty(), "{at}: {leaf:#?}");
+                assert!(leaf.readings().is_empty(), "{at}: {leaf:#?}");
+            }
+        }
+    }
+}
+
 /// The runs from `go()` of `definition` in `mode` with no solver and, with the `z3` feature, with
 /// Z3.
 fn runs_with_and_without_z3(
