@@ -28,13 +28,14 @@ The strict end. Under closure-none the finals are {}, or {go} under undefined-rh
 any-member, the unnamed c(fa("f")). No one end follows from the text, and both points bear
 (../SCHEMA.md 2.3, "Where a point bears"): the end is open on kk:t788-ffi-world-results and
 kk:t03-applied-rule-blocks.
-The end under the registry's decided defaults, random-and-uuid-results's rest (kcore/open-points.toml,
-whose members include t788's seven hooks) and rule-blocks-with-undefined-result's applied-blocks. In
+The end under the registry's decided defaults, ffi-world-results's rest (kcore/open-points.toml, t788's
+own row at its seven hooks, decided as t468's row random-and-uuid-results is) and
+rule-blocks-with-undefined-result's applied-blocks. In
 each model the finals are c(v) where fa("f") is v and none where fa("f") is none: exactly what the
 pattern c(fa("f")) denotes there. Its definedness condition is absorbed, fa("f") occurring in it under
 an application only (../SCHEMA.md 2.3, CONDNF, absorption), so the end is that one final,
 unconditioned. Under undefined-rhs-does-not-block it would hold go where fa("f") has none as well, so
-the end rests on t03's default as well as on t468's row.
+the end rests on t03's default as well as on t788's row.
 What this control tells. t788-closure-none-taken (no value at any argument) gives {}, which is not this
 end. t788-any-member-taken writes the same final, the unnamed application; c1281 tells it.
 '''
@@ -44,4 +45,4 @@ open = ["kk:t788-ffi-world-results", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['Lblc{}(Lblfa{}(\dv{SortT{}}("f")))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { ffi-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
