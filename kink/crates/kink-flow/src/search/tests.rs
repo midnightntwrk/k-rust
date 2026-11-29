@@ -772,9 +772,10 @@ mod jobs {
     /// mutation whose first witness agrees and whose second kills, and the same mutation again,
     /// which its records decide by its turn), the serial run and `--jobs 4` give the same
     /// document, records and lock, while a survivor's lead stops at its draw and its call runs
-    /// the rest at its turn, a lead's kill past its first test ends its call there, a mutant
-    /// refused before any test is read so, and a lead no call takes is dropped unread. The leads
-    /// never drew more runs at once than the budget, and some lead kept more than one.
+    /// the rest at its turn, a mutant refused before any test is read so, and a lead no call
+    /// takes is dropped unread. The leads never drew more runs at once than the budget, and some
+    /// lead kept more than one. Last, with a budget that does not bind, a first-kill lead's kill
+    /// past its first test ends its call there, with the serial run's outputs.
     #[test]
     fn run_jobs_with_leads_of_several_tests_gives_the_serial_runs_outputs() {
         TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
@@ -830,13 +831,6 @@ mod jobs {
                 .any(|&(_, (refused, killed, ran, of))| !refused && !killed && 0 < ran && ran < of),
             "{reads:?}"
         );
-        // A first-kill lead killed past its first test.
-        assert!(
-            reads.iter().any(|&(schedule, (_, killed, ran, _))| {
-                schedule == ScheduleMode::FirstKill && killed && ran > 1
-            }),
-            "{reads:?}"
-        );
         // A mutant refused before any test.
         assert!(
             reads
@@ -845,6 +839,24 @@ mod jobs {
             "{reads:?}"
         );
         assert!(unfollowed > 0, "a lead no call took");
+        // A first-kill lead that kills past its first test (`mul-squares-right`'s, cold): with a
+        // budget that does not bind, its lead draws two runs whichever worker makes it, and its
+        // call takes both and ends at the kill.
+        let _ = fs::remove_file(&lock);
+        let serial = cold_listed(&manifest, 1, ScheduleMode::FirstKill, "LEAD-MUTATIONS.toml");
+        let _ = fs::remove_file(&lock);
+        LEAD_RUNS.with(|runs| runs.set(Some((cap, 64))));
+        LEAD_READS.with(|reads| reads.borrow_mut().clear());
+        let parallel = cold_listed(&manifest, 4, ScheduleMode::FirstKill, "LEAD-MUTATIONS.toml");
+        LEAD_RUNS.with(|runs| runs.set(None));
+        let reads = LEAD_READS.with(|reads| reads.take());
+        assert!(
+            reads
+                .iter()
+                .any(|&(_, killed, ran, _)| killed && ran == cap),
+            "{reads:?}"
+        );
+        assert_eq!(parallel, serial);
         let _ = fs::remove_dir_all(manifest.parent().unwrap());
     }
 
