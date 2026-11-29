@@ -517,35 +517,6 @@ fn set_variable_answer(
     }))
 }
 
-/// The readings a step through a rule whose `requires` reads the rows of `reads` takes
-/// ([`crate::rule::RequiresReads`]): each row's default, `can-evaluate-to-true` (a `requires`
-/// holds where `true` is among the values it denotes), which is what the condition slot's
-/// reading of `\equals{Bool, S}(P, true)` as "`P` holds" gives, each with its point.
-fn requires_readings(
-    reads: crate::rule::RequiresReads,
-) -> Vec<(
-    crate::open_point::OpenPoint,
-    crate::open_point::ParameterReading,
-)> {
-    use crate::open_point::{CAN_EVALUATE_TO_TRUE, OpenPoint, ParameterReading};
-    let mut readings = Vec::new();
-    for (read, point) in [
-        (
-            reads.several_values,
-            OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR,
-        ),
-        (
-            reads.predicate_at_bool,
-            OpenPoint::REQUIRES_PREDICATE_AT_BOOL,
-        ),
-    ] {
-        if read {
-            readings.push((point, ParameterReading::of(point, CAN_EVALUATE_TO_TRUE)));
-        }
-    }
-    readings
-}
-
 /// How an attempt of `rule` answers the registry rows its `requires` reads
 /// ([`crate::rule::RequiresReads`]), asked where what the attempt gives rests on them: where the
 /// rule applies by the condition slot's reading (every right-hand-side alternative it builds,
@@ -556,7 +527,7 @@ fn requires_readings(
 /// point otherwise, at which the attempt stops taking no reading (strict mode, a withholding
 /// scope, or no scope).
 fn requires_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
-    let points = requires_readings(rule.computed_attributes.requires_reads);
+    let points = rule.computed_attributes.requires_reads.readings();
     let &(point, _) = points.first()?;
     let readings: Vec<_> = points.iter().map(|&(_, reading)| reading).collect();
     if crate::open_point::takes_readings(point, &readings) {

@@ -5534,7 +5534,7 @@ fn apply_ceil_equation_instance(
         .map_err(SimplificationError::from)?;
     let instance = EquationInstance::new(definition, &rule.requires, substitution, consumed)
         .map_err(SimplificationError::from)?;
-    let matched = match evaluate_equation_condition(
+    let verdict = evaluate_equation_condition(
         definition,
         &rule.attributes,
         &rule.computed_attributes.unbound_result_variables,
@@ -5546,7 +5546,8 @@ fn apply_ceil_equation_instance(
         options,
         active_conditions,
         solver,
-    )? {
+    )?;
+    let matched = match requires_reading_verdict(rule, term, verdict)? {
         EquationCondition::Satisfied(matched) => matched,
         EquationCondition::Refuted => return Ok(EquationAttempt::NotApplicable(())),
         EquationCondition::Indeterminate(reason) => {
@@ -8883,7 +8884,7 @@ fn top_equation_instance(
         .map_err(SimplificationError::from)?;
     let instance = EquationInstance::new(definition, &rule.requires, substitution, consumed)
         .map_err(SimplificationError::from)?;
-    let matched = match evaluate_equation_condition(
+    let verdict = evaluate_equation_condition(
         definition,
         &rule.attributes,
         &rule.computed_attributes.unbound_result_variables,
@@ -8895,7 +8896,8 @@ fn top_equation_instance(
         options,
         active_conditions,
         solver,
-    )? {
+    )?;
+    let matched = match requires_reading_verdict(rule, term, verdict)? {
         EquationCondition::Satisfied(matched) => matched,
         EquationCondition::Refuted => return Ok(EquationAttempt::ContextDependent),
         EquationCondition::Indeterminate(reason) => {
@@ -12094,29 +12096,35 @@ fn decide_unused_instance<T, N>(
         .map_err(SimplificationError::from)?;
     let instance = EquationInstance::new(definition, &condition, substitution, consumed)
         .map_err(SimplificationError::from)?;
-    Ok(
-        match evaluate_equation_condition(
-            definition,
-            &rule.attributes,
-            &rule.computed_attributes.unbound_result_variables,
-            &rule.computed_attributes.unbound_variables,
-            Some(term),
-            instance,
-            GuardSite {
-                requires: rule.requires.conjuncts(),
-                match_conditions: &condition.conjuncts()[..condition.len() - rule.requires.len()],
-            },
-            known_predicates,
-            options,
-            active_conditions,
-            solver,
-        )? {
-            EquationCondition::Refuted => EquationAttempt::ContextDependent,
-            EquationCondition::Satisfied(_) | EquationCondition::Indeterminate(_) => {
-                EquationAttempt::Unused
-            }
+    let verdict = evaluate_equation_condition(
+        definition,
+        &rule.attributes,
+        &rule.computed_attributes.unbound_result_variables,
+        &rule.computed_attributes.unbound_variables,
+        Some(term),
+        instance,
+        GuardSite {
+            requires: rule.requires.conjuncts(),
+            match_conditions: &condition.conjuncts()[..condition.len() - rule.requires.len()],
         },
-    )
+        known_predicates,
+        options,
+        active_conditions,
+        solver,
+    )?;
+    // Held or undecided, the instance is unused, which holds in every reading of the rows its
+    // `requires` reads; only a refutation, which lets the lower groups apply, may rest on them
+    // ([`requires_reading_verdict`]).
+    let verdict = match verdict {
+        EquationCondition::Refuted => requires_reading_verdict(rule, term, verdict)?,
+        verdict => verdict,
+    };
+    Ok(match verdict {
+        EquationCondition::Refuted => EquationAttempt::ContextDependent,
+        EquationCondition::Satisfied(_) | EquationCondition::Indeterminate(_) => {
+            EquationAttempt::Unused
+        }
+    })
 }
 
 /// The instances of an equation at a subject, one per matching of its left-hand side, or why
@@ -12415,6 +12423,51 @@ fn hookless_equation_attempt(
     }
 }
 
+/// The verdict on the `requires` of an attempt of the term equation `rule` at `term`, once the
+/// registry rows that `requires` reads are answered ([`crate::rule::RequiresReads`]). Its
+/// condition slot's encoding `\equals{Bool, S}(P, true)` is read as "`P` holds", `true` among
+/// the values `P` denotes, where the written equality states that `P` denotes `true` alone; where
+/// `P` may denote both Booleans the two part, and the verdict rests on `can-evaluate-to-true`.
+/// It does where the `requires` holds (the instance is used), and, for an encoding in a position
+/// that is not positive, where it is refuted too (a lower-priority equation is then tried, where
+/// the written equality's failing would have made the `requires` hold). An undecided verdict
+/// uses nothing and reads nothing, nor does a refutation of a positive encoding, which holds in
+/// both readings. Where it rests on them a default-mode run takes the readings and records them
+/// (`open_point::answer`), a strict run stops naming the first, and work no run answers with
+/// leaves the attempt undecided, so that no lower-priority equation is tried in its place.
+/// Asked of the verdict as the caller receives it, served by the condition memo or decided, so
+/// that each attempt answers in its own scope. Out of line, as the rest of the attempt is
+/// (`tests::recursion_stack`).
+#[inline(never)]
+fn requires_reading_verdict(
+    rule: &RewriteRule,
+    term: &Term,
+    verdict: EquationCondition,
+) -> SimplifyResult<EquationCondition> {
+    let reads = rule.computed_attributes.requires_reads;
+    let rests = match verdict {
+        EquationCondition::Satisfied(_) => reads.any(),
+        EquationCondition::Refuted => reads.negative,
+        EquationCondition::Indeterminate(_) => false,
+    };
+    let readings = reads.readings();
+    let Some(&(point, _)) = readings.first().filter(|_| rests) else {
+        return Ok(verdict);
+    };
+    let readings: Vec<_> = readings.iter().map(|&(_, reading)| reading).collect();
+    match crate::open_point::answer(point, &readings) {
+        crate::open_point::Answer::Read => Ok(verdict),
+        crate::open_point::Answer::Open => Err(SimplificationError::OpenPoint {
+            point,
+            term: term.clone(),
+        }
+        .into()),
+        crate::open_point::Answer::Withhold => Ok(EquationCondition::Indeterminate(
+            ConditionIndeterminacy::ImplicationIndeterminate,
+        )),
+    }
+}
+
 /// The instance of `rule` at `term` under `substitution` ([`apply_equation_instance`]). Out of
 /// line, as the work of [`apply_prepared_equation_instance`] after its condition is
 /// ([`equation_instance_result`]): a recursion through an equation's `requires` passes through
@@ -12452,7 +12505,7 @@ fn apply_prepared_equation_instance(
     // narrow the subject to the part where `R` holds. A refuted `R[t]` remains context dependent:
     // it permits lower-priority equations in this scan but cannot justify caching the term across
     // simplifier calls with different path conditions.
-    let matched = match evaluate_equation_condition(
+    let verdict = evaluate_equation_condition(
         definition,
         &rule.attributes,
         &rule.computed_attributes.unbound_result_variables,
@@ -12464,7 +12517,8 @@ fn apply_prepared_equation_instance(
         options,
         active_conditions,
         solver,
-    )? {
+    )?;
+    let matched = match requires_reading_verdict(rule, term, verdict)? {
         EquationCondition::Satisfied(matched) => matched,
         EquationCondition::Refuted => return Ok(EquationAttempt::ContextDependent),
         EquationCondition::Indeterminate(reason) => {
