@@ -11,8 +11,9 @@
 //! with no reading of that point). `start-counter` is recorded where a run starts from a
 //! kompiled definition's admitted start (krun's route), and where an execute or search request
 //! passes the readings of the start it runs (`startReadings`, which the napi binding's
-//! `kompiledStart` gives); the routes that still run the assembled initializer application
-//! (kink, krs-exec, `krust fuzz`) pass no start readings (docs/compatibility.md, pending).
+//! `kompiledStart` gives), and in `krust fuzz`'s cases of a source program, which run their
+//! start's admission with its readings; the routes that still run the assembled initializer
+//! application (kink, krs-exec) pass no start readings (docs/compatibility.md, pending).
 //!
 //! `requires-of-several-values-or` and `requires-predicate-at-bool` (can-evaluate-to-true) are
 //! recorded wherever a decision rests on them: a rewrite rule's, a term equation's and a predicate
@@ -55,9 +56,9 @@
 //!    constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
 //!    map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
 //!    ticket krust-array-value-identity.
-//! 7. `start-counter` at the start routes that pass no start readings (above: kink, krs-exec,
-//!    `krust fuzz`; each can pass its start's readings as an execute or search request's
-//!    `startReadings`); ticket krust-start-counter-reading.
+//! 7. `start-counter` at the start routes that pass no start readings (above: kink, krs-exec;
+//!    each can pass its start's readings as an execute or search request's `startReadings`);
+//!    ticket krust-start-counter-reading.
 //! 8. `literal-two-token-productions`, `literal-keyword-and-token-production`,
 //!    `literal-own-prec-below-regex`, `literal-equal-prec-regex` and
 //!    `literal-own-prec-in-rule-view`: per-production, per-production-token and literal-first in

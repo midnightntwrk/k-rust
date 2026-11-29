@@ -185,7 +185,8 @@ impl Side {
                 normal_end,
                 holes: holes.clone(),
                 round_trip: Arc::clone(round_trip),
-                shape: CaseRequestShape::new(&spec.options, &TargetNeeds::default()),
+                shape: CaseRequestShape::new(&spec.options, &TargetNeeds::default())
+                    .for_program(&spec.program),
                 all_paths_shape: None,
                 internalized,
             });
@@ -235,7 +236,8 @@ impl Side {
             normal_end,
             holes,
             round_trip,
-            shape: CaseRequestShape::new(&spec.options, &TargetNeeds::default()),
+            shape: CaseRequestShape::new(&spec.options, &TargetNeeds::default())
+                .for_program(&spec.program),
             all_paths_shape: None,
             internalized,
         })
@@ -564,12 +566,13 @@ impl LiveCases {
                 &spec.program,
                 DefinitionRole::Mutant,
             )?)?;
-            baseline.shape = CaseRequestShape::new(&spec.options, &plan.baseline);
-            mutant.shape = CaseRequestShape::new(&spec.options, &plan.mutant);
-            mutant.all_paths_shape = plan
-                .mutant_all_paths
-                .as_ref()
-                .map(|needs| CaseRequestShape::new(&spec.options, needs));
+            baseline.shape =
+                CaseRequestShape::new(&spec.options, &plan.baseline).for_program(&spec.program);
+            mutant.shape =
+                CaseRequestShape::new(&spec.options, &plan.mutant).for_program(&spec.program);
+            mutant.all_paths_shape = plan.mutant_all_paths.as_ref().map(|needs| {
+                CaseRequestShape::new(&spec.options, needs).for_program(&spec.program)
+            });
             Judge::Differential(Box::new(mutant))
         } else {
             let target = ResolvedTarget::resolve_with(
@@ -580,7 +583,8 @@ impl LiveCases {
                 cache.map(|cache| cache.target_patterns.as_slice()),
             )?;
             baseline.shape =
-                CaseRequestShape::new(&spec.options, &target.needs(spec.options.paths));
+                CaseRequestShape::new(&spec.options, &target.needs(spec.options.paths))
+                    .for_program(&spec.program);
             Judge::Target(target)
         };
         Ok(Self {

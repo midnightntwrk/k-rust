@@ -840,9 +840,33 @@ pub(crate) struct CaseRequestShape {
     data_end: bool,
     /// The request carries the campaign's stop ([`CaseOptions::stop`]) as its stop rules.
     stopped: bool,
+    /// Each case's initial configuration is krust's start of the kompiled definition, assembled
+    /// as krun assembles it ([`Self::for_program`]), so its run starts from that start's
+    /// admission and takes the readings the start rests on, as krun's run does.
+    assembled_start: bool,
 }
 
 impl CaseRequestShape {
+    /// This shape for the cases of `program`. A source program's configuration is krust's
+    /// start of the kompiled definition (`crate::assemble::CaseAssembler::assemble`, krun's
+    /// assembly), which krust built and so took its readings for: each run starts, as krun's
+    /// does, from the start's admission (`k_rust::kompile::KompiledStart::admit`), and passes the
+    /// readings its content rests on as the request's `startReadings` (`start-counter`'s
+    /// `initializer-value` at the counter cell), which a default-mode run records on every leaf
+    /// and at which a strict run stops at the start. A KORE template is the client's own state:
+    /// it runs as written, and krust takes no reading of its content.
+    #[must_use]
+    pub(crate) fn for_program(mut self, program: &crate::spec::ProgramInput) -> Self {
+        self.assembled_start = matches!(program, crate::spec::ProgramInput::Source(_));
+        self
+    }
+
+    /// Whether each case's configuration is an assembled start, which a run admits first
+    /// ([`Self::for_program`]).
+    pub(crate) fn assembled_start(&self) -> bool {
+        self.assembled_start
+    }
+
     /// The shape for `options` and `needs`.
     pub(crate) fn new(options: &CaseOptions, needs: &TargetNeeds) -> Self {
         let placeholder = k_rust::kore::parser::parse_pattern(r"\top{SortGeneratedTopCell{}}()")
@@ -897,6 +921,9 @@ impl CaseRequestShape {
             request,
             data_end: needs.data_end,
             stopped: options.stop.is_some(),
+            // A configuration is run as written until the program it is built from says
+            // otherwise ([`Self::for_program`]).
+            assembled_start: false,
         }
     }
 
