@@ -30,7 +30,6 @@ reg-rule	kk:t332-ovl-fun-lhs-int	open-points.toml:overloading-constructor-in-lef
 reg-rule	kk:t430-literal-two-prec	open-points.toml:literal-two-token-productions.reason
 reg-rule	kk:t431-literal-keyword-and-token	open-points.toml:literal-keyword-and-token-production.reason
 reg-rule	kk:t433-literal-own-prec-before-regex	open-points.toml:literal-own-prec-below-regex.reason
-reg-rule	kk:t448-replaceat-empty-off-range	open-points.toml:replaceat-empty-off-range.reason
 reg-rule	kk:t459-memset-empty-off-range	open-points.toml:memset-empty-off-range.reason
 reg-rule	kk:t470-string2float-off-syntax	open-points.toml:string2float-off-syntax.reason
 reg-rule	kk:t472-floatformat-mpfr-precision	open-points.toml:floatformat-exponent-digits.reason

@@ -7,8 +7,10 @@
 #   LIST.updateMInt at an MInt index off the list, kk:t456-list-mint-variants-off-range (6)'s point
 #   L[2p64 <- 9] at L = k(1), k(2).
 #   The text: c1023's (see c1242's argument); um hooked LIST.updateMInt at (L, M{Sixtyfour}, KItem) : L,
-#   function{}() and not total (domains.md:979). No name is read, and no width is read from the sort
-#   argument (kk:t454-sort-parametric-hook-signature).
+#   function{}() and not total (domains.md:979). No name is read: a literal marks its sort's width, so
+#   2p64 makes Sixtyfour write 64 (kk:t454-sort-parametric-hook-signature (6),
+#   kk:t427-mint-literal-width (4)); a sort no literal marks is kk:t800-mint-kore-width's point, not met
+#   here.
 #   2p64's integer 2 has 0 <= 2 < 2^63, so under every reading of kk:t427-mint-literal-width's point it
 #   is the machine integer of 64 bits whose unsigned and signed values are both 2 (t427 (2)); its top bit
 #   is 0.
