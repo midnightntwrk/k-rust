@@ -12,12 +12,25 @@
 #   sentence of the theory states it: :28, which would make them apart, is an erratum, and t100 (5) says
 #   the theory states neither answer (kk:t228-ctor-distinct (4) does not rule plus(x, x) against x). Both
 #   answers have models: t100 (5)'s binary trees, where plus(x, x) is no x, and the carrier {.E, x} with
-#   plus(t, .E) = plus(.E, t) = t and plus(x, x) = x, where every sentence kept holds. So the end is one
-#   finals list conditioned on the missing apart fact of x and plus(x, x)
-#   (kk:t423-unstated-fact-conditional-end), whose normal form is not ruled (../SCHEMA.md 2.3, "The
-#   patterns"). The interim answer there is unsupported("KK-WAVE0-L3-UNSTATED") (README.md, "The step
-#   (L3)", Matching: apart; no symbol carries constructor{}(), so kk:t396-ctor-attribute-alone's point is
-#   not what is met).
+#   plus(t, .E) = plus(.E, t) = t and plus(x, x) = x, where every sentence kept holds. No symbol carries
+#   constructor{}(), so kk:t396-ctor-attribute-alone's point is not what is met: the theory is fixed and
+#   does not decide the apart fact of x and plus(x, x), kk:t423-unstated-fact-conditional-end's own
+#   kind (its reason (6)(ii)). The facts beside it are written (t423 (7)): plus(x, x) one element (:24),
+#   x and .E one element each (:30, :16), and .E apart from x (:20, kept). So the end is one conditioned
+#   list (../SCHEMA.md 2.3, CONDNF), as t423 (5) writes it:
+#   - where plus(x, x) shares no element with x, no rule applies and plus(x, x) is final, W1's
+#     \and{SortExp{}}(plus(x, x), \not{SortExp{}}(x));
+#   - where it is x's element (W2's predicate \ceil{SortExp{}, SortExp{}}(\and{SortExp{}}(plus(x, x),
+#     x)), its operands in A4's order), it steps to .E's element, and the rule is asked again at .E:
+#     .E is apart from x by :20, a fact the theory keeps, so x => .E does not apply and .E is final
+#     under W2 with no cut, \and{SortExp{}}(.E, \ceil{..}(..)). (This is where c99 differs from
+#     c86-kplain-one-way-unstated, whose successor a is not stated apart from the left side k(a).)
+#   In the binary trees the first denotes plus(x, x)'s element and the second nothing; in the carrier
+#   {.E, x} the first denotes nothing and the second .E's element. No list of bare terms is the end.
+#   kore.k computes it by section 5b's split at a ground left side whose head differs from the state's
+#   (KDCONDEND): rules [t423-condnf-split], [t14-condnf-decided], [t423-condnf-final]. Until CTL9 this
+#   control expected the interim unsupported("KK-WAVE0-L3-UNSTATED"), written while the conditioned
+#   end's normal form was not ruled.
 #   Read as facts, the errata would make x and plus(x, x) apart (:28), and the end would be
 #   {plus(x, x)}: this control tells the errata left out from the errata read.
 
@@ -28,4 +41,4 @@ MODULE = "C99-KERR-T100-UNIT-UNRULED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblplus\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbl'Stop'E\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblplus\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

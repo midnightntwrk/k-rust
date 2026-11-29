@@ -16,7 +16,7 @@ use std::fmt;
 /// `HookNamespace::Plugin` when the default hook table serves it) is not here: a
 /// provider serves it (the native `k-rust-hooks-krypto`, or KRYPTO's hook module), so a module
 /// serving it collides only with a loaded provider that already does.
-pub const K_RUST_BUILTIN_NAMESPACES: [&str; 12] = [
+pub const K_RUST_BUILTIN_NAMESPACES: [&str; 13] = [
     "INT",
     "BOOL",
     "KEQUAL",
@@ -29,6 +29,7 @@ pub const K_RUST_BUILTIN_NAMESPACES: [&str; 12] = [
     "MINT",
     "STRING",
     "SUBSTITUTION",
+    "JSON",
 ];
 
 /// The namespaces of KCore's registry of interpreted hooks: those of the `hook{}` attributes
@@ -43,15 +44,15 @@ pub const KCORE_REGISTRY_NAMESPACES: [&str; 10] = [
 /// lists, sorted.
 ///
 /// Each names hooked sorts or symbols that one of those files declares, for the operations the
-/// file documents: `BUFFER` (`domains.md`, the string buffer), `FFI` (`ffi.md`), `JSON`
-/// (`json.md`), `K` (`kast.md`, the sorts `K` and `KItem`), `KREFLECTION` (`domains.md`), `KVAR`
+/// file documents: `BUFFER` (`domains.md`, the string buffer), `FFI` (`ffi.md`), `K`
+/// (`kast.md`, the sorts `K` and `KItem`), `KREFLECTION` (`domains.md`), `KVAR`
 /// (`substitution.md`, the sort of binder variables), `RAT` (`rat.md`), `TIMER` (`timer.md`) and
 /// `UNIFICATION` (`unification.k`). Their meaning is k-rust's to give, so a module serving one of
-/// them would answer for symbols of k-rust's own library.
-pub const K_RUST_LIBRARY_NAMESPACES: [&str; 9] = [
+/// them would answer for symbols of k-rust's own library. (Moved: `JSON` (`json.md`) was here
+/// until the backend evaluated its hooks; it is in [`K_RUST_BUILTIN_NAMESPACES`] now.)
+pub const K_RUST_LIBRARY_NAMESPACES: [&str; 8] = [
     "BUFFER",
     "FFI",
-    "JSON",
     "K",
     "KREFLECTION",
     "KVAR",

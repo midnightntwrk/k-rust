@@ -27,7 +27,10 @@
 //! field). An optional field (the SMT attribute, the hook, the collections, and a sentence's
 //! alternative and overload) is hashed by its presence first, the number 0 for none and 1 then
 //! its value for one, so that no value reads as absence: a hook named `none` is not the absent
-//! hook. Each attribute has its own tag. The attributes include the facts the definition's written sentences state of the
+//! hook. The one exception is the keywords of a symbol whose name and `symbol'Kywd'` make it
+//! different `BYTES` constants, hashed under their own tag only where they part, so that adding
+//! the field left every agreeing symbol's digest as it was. Each attribute has its own tag. The
+//! attributes include the facts the definition's written sentences state of the
 //! symbol ([`StatedSymbolFacts`](crate::term::StatedSymbolFacts)): whether it has one value,
 //! whether it is one way, and whether a sentence states it apart from each symbol the finding
 //! applies, its apartness from symbols the finding does not apply being left out, as a
@@ -455,6 +458,7 @@ impl Writer {
             collection,
             result_collection,
             stated,
+            parted_constant_keywords,
         } = attributes.declaration();
         self.text(
             b't',
@@ -496,6 +500,16 @@ impl Writer {
         self.number(b'f', symbols.len() as u64);
         for other in symbols {
             self.number(b'f', u64::from(stated.apart_from(other)));
+        }
+        // The keywords of a symbol whose name and `symbol'Kywd'` make it different `BYTES`
+        // constants, hashed only where they part (a count, then each keyword), so that the
+        // digests of symbols whose marks agree, every kompiled text's, are those before the
+        // field was kept.
+        if let Some(keywords) = parted_constant_keywords {
+            self.number(b'w', keywords.len() as u64);
+            for keyword in keywords.iter() {
+                self.text(b'w', keyword);
+            }
         }
     }
 }

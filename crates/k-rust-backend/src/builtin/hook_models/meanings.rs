@@ -476,11 +476,11 @@ meaning_test!(
 meaning_test!(the_meaning_of_string_le_is_the_order, "STRING.le");
 meaning_test!(the_meaning_of_string_gt_is_the_order, "STRING.gt");
 meaning_test!(the_meaning_of_string_ge_is_the_order, "STRING.ge");
-/// [`failures`] in a default-mode run's scope. A written meaning by `findString`,
-/// `substrString` and `lengthString` meets string-code-point-above-255 at a haystack holding a
-/// code point above U+00FF (`"日a日"`) even where the builtin's own answer is the same in both
-/// senses; the meanings are equations of the code-point sense, krust's pick there, which a
-/// default-mode run takes and records as `code-points`, and work outside a run withholds.
+/// [`failures`] in a default-mode run's scope. `countAllOccurrences` at a needle whose
+/// occurrences overlap is string-count-overlapping-occurrences, decided `rest`, where a
+/// default-mode run takes krust's pick `left-to-right` and work outside a run withholds. A
+/// haystack holding a code point above U+00FF (`"日a日"`) reads nothing: a String is code points
+/// (kk:t713-string-code-point-above-255, settled; KCore's rel51 dropped its row).
 ///
 /// The empty needle (the second argument `""`) is not judged: there `countAllOccurrences` and
 /// `replaceAll` are the rows count-empty-needle and replace-empty-needle, decided `rest`, where
@@ -495,7 +495,9 @@ fn failures_by_default(definition: &BackendDefinition, hook: &str) -> (usize, Ve
 }
 
 /// Moved: outside a run's scope (cause: KCore's row string-code-point-above-255, decided rest,
-/// where the meaning's `findString` rests on it): in a default-mode run's scope.
+/// where the meaning's `findString` rested on it): in a default-mode run's scope, which the
+/// overlapping needles still need (string-count-overlapping-occurrences) since rel51 dropped
+/// that row.
 #[test]
 fn the_meaning_of_string_count_all_occurrences_counts_from_the_left() {
     let definition = prelude();
@@ -623,8 +625,9 @@ fn every_builtin_step_on_variables_is_an_instance_of_a_written_meaning() {
 /// right side through the prelude's `replace` equations (domains.md's rows, priority 50 and
 /// `owise`), on the edge values of `replaceAll`'s tests: multibyte strings and self-overlapping
 /// patterns (`"aaa"` with `"aa"`). In a default-mode run's scope (moved, as at
-/// [`the_meaning_of_string_count_all_occurrences_counts_from_the_left`]: the rows' `findString`
-/// rests on string-code-point-above-255 at a multibyte source).
+/// [`the_meaning_of_string_count_all_occurrences_counts_from_the_left`]: the lemma's
+/// `countAllOccurrences` at a self-overlapping pattern is string-count-overlapping-occurrences;
+/// the rows' `findString` at a multibyte source reads nothing since rel51).
 #[test]
 fn the_replace_all_lemma_agrees_with_the_builtin_through_the_replace_rows() {
     let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
@@ -692,4 +695,56 @@ fn the_replace_all_lemma_agrees_with_the_builtin_through_the_replace_rows() {
     }
     assert!(checked > 100, "{checked} instances checked");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// `replace(S, T, R, K)` has no evaluator; the prelude's `domains.md` equations give it the value
+/// its entries settle, in a default-mode run and in a strict one, reading nothing and stopping
+/// nowhere (KCore's rel51 dropped both rows as settled):
+/// - a count past the number of occurrences replaces every one, whatever its size, 2^64 and
+///   past included (kk:t534-replace-ordinary, settled; row string-replace-large-count);
+/// - where occurrences overlap, those met left to right without overlap, each at or past the
+///   end of the one before, are replaced, the first `K` of them (kk:t785-replace-overlap,
+///   settled; row string-replace-overlapping-occurrences).
+#[test]
+fn replace_through_its_equations_is_the_settled_value_in_every_mode() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let definition = prelude();
+    let replace = |s: &str, t: &str, r: &str, k: i128| {
+        let arguments = [
+            Val::Str(s.into()),
+            Val::Str(t.into()),
+            Val::Str(r.into()),
+            Val::Int(k),
+        ]
+        .map(|value| value.kore());
+        term(
+            &definition,
+            &application(&definition, "STRING.replace", &arguments),
+        )
+    };
+    for (subject, value) in [
+        // kk:t534-replace-ordinary's points.
+        (replace("aaa", "a", "b", 2), "bba"),
+        (replace("abcabc", "bc", "XY", 2), "aXYaXY"),
+        (replace("aaa", "a", "b", 0), "aaa"),
+        (replace("abc", "x", "y", 1), "abc"),
+        (replace("aaa", "a", "b", 5), "bbb"),
+        (replace("aaa", "a", "b", 1 << 64), "bbb"),
+        (replace("a日a", "a", "é", 1 << 70), "é日é"),
+        // kk:t785-replace-overlap's points at `replace`.
+        (replace("aaa", "aa", "b", 1), "ba"),
+        (replace("aaa", "aa", "b", 2), "ba"),
+        (replace("aaaa", "aa", "b", 1), "baa"),
+        (replace("aaaaa", "aa", "b", 2), "bba"),
+        (replace("abababa", "aba", "X", 1 << 64), "XbX"),
+    ] {
+        let expected = term(&definition, &Val::Str(value.into()).kore());
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let found = evaluated(&definition, &subject);
+            assert_eq!(found, Ok(Some(expected.clone())), "{subject:?} {mode:?}");
+            assert_eq!(scope.opened(), None, "{subject:?} {mode:?}");
+            assert!(scope.readings().is_empty(), "{subject:?} {mode:?}");
+        }
+    }
 }

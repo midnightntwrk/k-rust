@@ -3711,16 +3711,24 @@ mod tests {
         );
     }
 
+    /// `X = succ(X)` has no solution only where `succ`'s terms are finite,
+    /// kk:t710-ctor-terms-finite's `generated`: a default-mode run refutes the implication and
+    /// records the reading; work no run answers with leaves it undecided.
     #[test]
     fn rejects_an_occurs_check_below_only_constructors() {
+        use crate::open_point::{CONSTRUCTOR_TERMS_GENERATED, ReadingMode, ReadingScope};
         let definition = definition();
         let antecedent = pattern(&definition, r#"succ{}(X:SortTree{})"#);
         let consequent = pattern(&definition, r#"X:SortTree{}"#);
+        let check = || {
+            check_implication(&definition, &antecedent, &consequent, &NoSolver)
+                .expect("implication should be checked")
+        };
 
-        let result = check_implication(&definition, &antecedent, &consequent, &NoSolver)
-            .expect("implication should be checked");
-
-        assert_eq!(result, Coverage::TermMismatch);
+        assert_eq!(check(), Coverage::Undecided);
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(check(), Coverage::TermMismatch);
+        assert!(scope.readings().contains(&CONSTRUCTOR_TERMS_GENERATED));
     }
 
     /// `X = wrap(inj(X))` is no rigid cycle (withheld pending KRS's entry on cycles through an

@@ -151,6 +151,10 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // a Float domain value whose identity rests on a reading (a zero token or
                         // an above-range literal); these pins' definitions have no Float value.
                         | "reading_float: false,"
+                        // `SymbolAttributes::parted_constant_keywords`, added later (kk:t790's
+                        // `by-id`): the keywords a BYTES constant's two marks part on. Its unset
+                        // line is left out: these pins' definitions declare no BYTES constant.
+                        | "parted_constant_keywords: None,"
                 )
         })
         .collect::<Vec<_>>()
@@ -2054,9 +2058,27 @@ fn rejects_a_symbolic_occurs_check_during_rewriting() {
     };
     let mut fresh = FreshCounter::default();
 
+    // `Y = nested(Y)` has no solution only where `nested`'s terms are finite,
+    // kk:t710-ctor-terms-finite's `generated`: a default-mode run takes it, records it, and
+    // finds the rule does not apply; outside every run the refutation is not drawn and the
+    // step is left undecided.
+    assert!(matches!(
+        rewrite_step(&definition, &subject, &mut fresh),
+        RewriteResult::Indeterminate { .. }
+    ));
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     assert_eq!(
         rewrite_step(&definition, &subject, &mut fresh),
         RewriteResult::Stuck(subject)
+    );
+    assert!(
+        scope
+            .readings()
+            .iter()
+            .any(|reading| reading.parameter == "constructor-terms-finite"
+                && reading.reading == "generated")
     );
 }
 
