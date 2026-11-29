@@ -1884,13 +1884,15 @@ mod tests {
         }
     }
 
-    /// At a symbolic haystack krust computes no pick at the empty needle, so a default-mode run
-    /// records the rows' `rest` there, and only with the application left unevaluated: no
-    /// value and no `\bottom` is ever given beside a recorded `rest`.
+    /// At a symbolic haystack krust computes no value at the empty needle, so a default-mode
+    /// run records the rows' defaults there with the application left unevaluated: no value and
+    /// no `\bottom` is given, and no `rest` is recorded. Moved: the rows gave `rest`, which the
+    /// run recorded; their defaults are now the values krust computes at a concrete haystack
+    /// (cause: KCore's rel51).
     #[test]
     fn an_empty_needle_in_a_symbolic_haystack_records_rest_only_unevaluated() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{REST, ReadingMode};
+        use crate::open_point::{Parameter, REST, ReadingMode};
         let symbolic = Term::variable(crate::term::Variable::new(
             "S",
             Sort::builtin(BuiltinSort::String),
@@ -1917,7 +1919,12 @@ mod tests {
                 "{hook}: {result:?}"
             );
             assert!(
-                !readings.is_empty() && readings.iter().all(|reading| reading.reading == REST),
+                !readings.is_empty()
+                    && readings.iter().all(|reading| {
+                        reading.reading != REST
+                            && Parameter::named(reading.parameter)
+                                .is_some_and(|row| row.choice.admits(reading.reading))
+                    }),
                 "{hook}: {readings:?}"
             );
         }

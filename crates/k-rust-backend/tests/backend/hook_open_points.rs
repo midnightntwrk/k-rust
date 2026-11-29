@@ -1158,19 +1158,22 @@ fn a_conversion_off_the_code_points_is_the_point_chr_ord_off_range() {
 }
 
 /// kk:t712-chrchar-surrogate's instances: `chrChar(55296)` and `chrChar(57343)`, a surrogate's
-/// number, each the open point chrchar-surrogate-number, decided `rest`. At the partial
-/// `chrChar` a default-mode run takes krust's own pick `no-value`, which the row's choice does
-/// not admit, records it by name, and the step has no successor; a strict run stops there. At
-/// the `total` `totalChrChar` the declaration excludes `no-value`: the step applies, and a
-/// default-mode run leaves the application unevaluated, krust's answer there, recording it as
-/// the pick `unspecified`, while a strict run stops when it simplifies the step's result.
-/// Outside a run no reading is taken (`builtin::string`'s
-/// `krust_picks_are_withheld_outside_a_run`). Moved: the default-mode run at `totalChrChar`
-/// recorded nothing (cause: the row is named where krust gives its own answer, a8 2026-11-28).
+/// number, each the open point chrchar-surrogate-number, whose default is `no-value`. At the
+/// partial `chrChar` a default-mode run takes the default, records it, and the step has no
+/// successor; a strict run stops there. Moved: `no-value` was krust's own pick at a row decided
+/// `rest`, and is now the row's default, the same value (cause: KCore's rel51). At
+/// the `total` `totalChrChar` the declaration excludes `no-value`: the step applies, and a run
+/// in either mode leaves the application unevaluated, a value the declaration states and the
+/// definition does not determine, taking no reading and stopping nowhere, as at every decided
+/// reading a `total` declaration excludes (`builtin::at_open_point`). Moved: at
+/// `totalChrChar` a default-mode run recorded the pick `unspecified` and a strict run stopped;
+/// before that the default-mode run recorded nothing (cause: KCore's rel51 makes `no-value` the
+/// row's default, which is no pick).
 #[test]
 fn a_surrogate_number_is_the_point_chrchar_surrogate_number_where_krust_picks_no_value() {
     let point = OpenPoint::CHRCHAR_SURROGATE_NUMBER;
-    assert!(point.parameter().krust_pick("no-value"));
+    assert!(point.parameter().choice.admits("no-value"));
+    assert!(!point.parameter().krust_pick("no-value"));
     for number in [0xd800, 0xdfff] {
         assert_reads_beside(
             SCALARS,
@@ -1187,14 +1190,9 @@ fn a_surrogate_number_is_the_point_chrchar_surrogate_number_where_krust_picks_no
             internal_term(&definition, &format!("doneS{{}}({application})"))
         );
         for mode in MODES {
-            let (readings, stop) = if mode == ReadingMode::Strict {
-                (vec![], Some(point))
-            } else {
-                (vec![("chrchar-surrogate-number", "unspecified")], None)
-            };
             assert_eq!(
                 strict_leaves(&run(&definition, "go{}()", mode)),
-                [(successor.clone(), readings, stop)],
+                [(successor.clone(), vec![], None)],
                 "{application} {mode:?}"
             );
         }

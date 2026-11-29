@@ -302,6 +302,12 @@ fn subst_one(
     };
     let kvar_sorts = &facts.tokens;
     let Some(target) = read_kvar(variable, kvar_sorts) else {
+        if is_no_kvar(variable, kvar_sorts) {
+            return Ok(super::rel58_pending(
+                UNCOVERED_ARGUMENT_ROW,
+                "a substitution for a KItem that is no KVar",
+            ));
+        }
         return Ok(BuiltinResult::NotApplicable);
     };
     let replacement = peel_injections(replacement);
@@ -419,6 +425,17 @@ const MIDDLE_VARIABLE_POSITION: OpenPoint = OpenPoint::at("binder-middle-variabl
 /// registry row; krust does not compute that value yet ([`at_middle_capture`]).
 pub(super) const MIDDLE_CAPTURE_ROW: &str = "binder-middle-capture";
 
+/// kk:t476-substitution-capture-aware, point uncovered-argument, whose default is
+/// `uncovered-no-value` (KCore's rel58): `T[A / B]` where `B`, under `variable-last` the
+/// position of the `KVar`, holds a KItem that is no `KVar`. There is no variable to substitute
+/// for, and `substOne` is not total, so the application has no value. krust does not give that
+/// value yet: at a `B` that is no `KVar` in every instance ([`is_no_kvar`]) it refuses the
+/// application in every mode (`super::rel58_pending`, ticket
+/// krust-rel58-pending-substitution-uncovered-argument), which gives no value and decides
+/// nothing over it; elsewhere it leaves it unevaluated. `T[M]`'s map case is `substMany`, which
+/// krust refuses whole.
+const UNCOVERED_ARGUMENT_ROW: &str = "substitution-uncovered-argument";
+
 /// [`MIDDLE_VARIABLE_POSITION`]'s reading `variable-last`, the one krust computes.
 const VARIABLE_LAST: ParameterReading =
     parameter_reading!(MIDDLE_VARIABLE_POSITION, "variable-last");
@@ -443,8 +460,8 @@ const POSITION_VARIABLE_LAST: ParameterReading =
 /// Everywhere else they may part: where one of the two occurs free, each reading replaces
 /// another `KVar` (`x[y / x]` is `y` under `variable-last` and `x` under `variable-first`), and
 /// where `A` is no `KVar` `variable-first` puts `B` in place of a KItem that is no `KVar`, the
-/// uncovered argument of kk:t476 (7), at which no reading of this row states `variable-last`'s
-/// value. A middle nonterminal's occurrence counts as free (kk:t796-binder-middle-nonterminals
+/// uncovered argument of kk:t476 (7), where the default of [`UNCOVERED_ARGUMENT_ROW`] gives no
+/// value, not `variable-last`'s. A middle nonterminal's occurrence counts as free (kk:t796-binder-middle-nonterminals
 /// (1), (2)), and a `T` whose free `KVar`s are not known counts as one where they part, so the
 /// test may find a site where the readings agree, never miss one where they part.
 fn variable_position_parts(
@@ -1434,6 +1451,26 @@ fn read_kvar(term: &Term, kvar_sorts: &KVarTokens) -> Option<Name> {
     }
 }
 
+/// Whether `term`, which [`read_kvar`] reads as no `KVar` token, denotes a KItem that is no
+/// `KVar` in every instance: it holds no variable and is constructor-like, so it denotes the one
+/// value its normal form names (`TermAttributes::constructor_like`), and neither it nor any
+/// term its injections wrap is at a sort hooked `KVAR.KVar` (or at a sort variable), so that
+/// value is no token of a `KVar` sort. A term this does not hold of may still be or become a
+/// `KVar` (a variable, a function application, an element of a `KVar` sort that is no token),
+/// and krust leaves the application unevaluated there.
+fn is_no_kvar(term: &Term, kvar_sorts: &KVarTokens) -> bool {
+    fn at_kvar_sort(term: &Term, kvar_sorts: &KVarTokens) -> bool {
+        let sort = term.sort();
+        sort.as_variable().is_some()
+            || kvar_sorts.contains_key(sort.name())
+            || matches!(term.kind(), TermKind::Injection { term, .. } if at_kvar_sort(term, kvar_sorts))
+    }
+    let attributes = term.attributes();
+    attributes.variables.is_empty()
+        && attributes.constructor_like
+        && !at_kvar_sort(term, kvar_sorts)
+}
+
 /// `term`, a `KVar` token (possibly injected), re-spelled `new` at its own sort, with the kind
 /// the definition gives that sort.
 fn rename_kvar_token(term: &Term, new: &Name, kvar_sorts: &KVarTokens) -> Option<Term> {
@@ -2137,12 +2174,43 @@ mod tests {
         assert_eq!(scope.readings(), vec![POSITION_VARIABLE_LAST]);
     }
 
+    /// `x[y / lambda y . y]`, whose `B` is no `KVar` in any instance, is the uncovered argument
+    /// of kk:t476-substitution-capture-aware (7), whose default `uncovered-no-value` (KCore's
+    /// rel58) gives no value: krust refuses it in every mode, naming ticket
+    /// krust-rel58-pending-substitution-uncovered-argument, and reads nothing. A `B` that is a
+    /// variable may be a `KVar`, and the application is left unevaluated. Moved: krust left
+    /// the first unevaluated too, an answer `uncovered-rest` admitted (cause: KCore's rel58).
+    #[test]
+    fn a_substitution_for_no_kvar_is_refused() {
+        use crate::open_point::ReadingMode;
+        let closed = Term::injection(val_sort(), exp_sort(), lambda("y", exp_var("y")));
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings) =
+                in_mode(mode, &exp_var("x"), &kvar("y"), &closed).expect("the refusal is no stop");
+            assert!(
+                matches!(
+                    &result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { detail })
+                        if detail.contains(&crate::builtin::rel58_ticket(UNCOVERED_ARGUMENT_ROW))
+                ),
+                "{mode:?}: {result:?}"
+            );
+            assert!(readings.is_empty(), "{mode:?}: {readings:?}");
+            assert_eq!(
+                in_mode(mode, &exp_var("x"), &kvar("y"), &variable("B", kvar_sort())),
+                Ok((BuiltinResult::NotApplicable, Vec::new())),
+                "{mode:?}"
+            );
+        }
+    }
+
     /// `x[y / x]` is `y` under `variable-last` and `x` under `variable-first`
     /// (kk:t476-substitution-capture-aware (6)): a strict run stops at
     /// substitution-variable-position, and a default-mode run takes `variable-last`, records it
     /// and gives `y`. `x[lambda y . y / x]`, whose `A` is no `KVar`, is `variable-first`'s
-    /// uncovered argument (7), so the readings part there too. They agree, and nothing is read,
-    /// where `A` is `B` (`x[x / x]`) and where neither occurs free in `T`
+    /// uncovered argument (7), where substitution-uncovered-argument's default
+    /// `uncovered-no-value` gives no value, so the readings part there too. They agree, and
+    /// nothing is read, where `A` is `B` (`x[x / x]`) and where neither occurs free in `T`
     /// (`(lambda x . x)[y / x]`, and `w[y / x]`).
     #[test]
     fn the_variable_position_is_read_where_its_readings_part() {

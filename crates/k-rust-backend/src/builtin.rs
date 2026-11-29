@@ -2925,11 +2925,26 @@ pub(crate) fn rel51_ticket(row: &str) -> String {
 /// (`simplify::refuse_uncomputed_applications`), whatever the symbol's equations state. `what`
 /// names the instance.
 pub(crate) fn rel51_pending(row: &str, what: &str) -> BuiltinResult {
+    release_pending("rel51", row, what, &rel51_ticket(row))
+}
+
+/// The ticket of the krust work that KCore's rel58 left at the registry row `row`, as
+/// [`rel51_ticket`] is rel51's: `krust-rel58-pending-<row>`.
+pub(crate) fn rel58_ticket(row: &str) -> String {
+    format!("krust-rel58-pending-{row}")
+}
+
+/// krust's refusal of a hook application at a row of rel58 ([`rel58_ticket`]), as
+/// [`rel51_pending`] is at rel51's.
+pub(crate) fn rel58_pending(row: &str, what: &str) -> BuiltinResult {
+    release_pending("rel58", row, what, &rel58_ticket(row))
+}
+
+fn release_pending(release: &str, row: &str, what: &str, ticket: &str) -> BuiltinResult {
     BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
         detail: format!(
-            "{what}: KCore's rel51 gives the row {row} a value krust does not compute yet, and \
-             krust refuses rather than give another (ticket {})",
-            rel51_ticket(row)
+            "{what}: KCore's {release} gives the row {row} a value krust does not compute yet, \
+             and krust refuses rather than give another (ticket {ticket})"
         ),
     })
 }

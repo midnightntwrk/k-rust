@@ -2941,7 +2941,8 @@ mod tests {
     /// The rows whose policy this build does not know ([`KNOWN_POLICIES`]): today none of them
     /// is a row an [`OpenPoint`] constant names, so no step reads them. A registry release that
     /// gives a row a policy krust has no rule for is reported here, and the list moves only by a
-    /// deliberate edit.
+    /// deliberate edit. Moved: memset-empty-off-range left the list, its choice now the default
+    /// `description` (cause: KCore's rel51; `memsetBytes` has no evaluator, so no site reads it).
     #[test]
     fn rows_with_a_policy_this_build_does_not_know_are_reported() {
         let unknown: Vec<(&str, &str)> = PARAMETERS
@@ -2957,7 +2958,6 @@ mod tests {
             unknown,
             [
                 ("list-mint-variants-off-range", "unsigned-index-else-none"),
-                ("memset-empty-off-range", "valid-end-else-none"),
                 ("float-literal-forms", "either-form-value"),
             ]
         );
