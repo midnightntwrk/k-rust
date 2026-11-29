@@ -990,9 +990,13 @@ pub(crate) struct LiteralMention {
 /// `kk:t430-literal-two-prec`), and a keyword beside a literal token production
 /// (`literal-keyword-and-token-production`, `kk:t431-literal-keyword-and-token`, which rests on
 /// the first). KCore's rel51 gives the rows the defaults `per-production` and
-/// `per-production-token`, which the frontend does not compute yet: it refuses, halting at the
-/// token, and the headline names each row's default and the ticket of its work
-/// ([`rel51_pending_ticket`]). A refusal gives no lexing, so it is sound under every reading.
+/// `per-production-token`. The in-process program, rule and configuration parsers compute them
+/// (`Scanner::halt_at`), and halt with this headline only where the layout spells the token
+/// (`Scanner::halt_at_layout`); the generated Bison scanner computes neither and
+/// halts at every token the literal spells. Where it halts the frontend refuses, and the headline
+/// names each row's default and the ticket of its work ([`rel51_pending_ticket`]). A refusal
+/// gives no lexing, so it is sound under every reading. Two tokens that share the highest
+/// precedence have their own headline ([`tied_tokens_halt_message`]).
 pub(crate) fn two_precedences_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
@@ -1049,6 +1053,68 @@ pub(crate) fn two_precedences_halt_message(
 const REFUSE_PENDING: &str =
     "krust does not compute the default yet, and refuses rather than lex the token another way";
 
+/// The headline of a [`HaltReason::TiedTokens`] halt: lexing stopped at `token` (at `location`,
+/// a line and a column, when known), which the literal `literal` (as `Item::description` spells
+/// it) spells, and two or more tokens, one per entry of `mentions`, are written at the highest
+/// precedence its productions give it, `precedence`, in the order among literals of one text (a
+/// token production's `prec`, else the default zero).
+///
+/// `per-production` (`literal-two-token-productions`, `kk:t430-literal-two-prec`) and
+/// `per-production-token` (`literal-keyword-and-token-production`,
+/// `kk:t431-literal-keyword-and-token`) try the tokens one literal's productions write in the
+/// order of their precedences. Two tokens at one precedence are tokens that order does not
+/// place, of which the K user manual's `prec` sentence leaves the choice arbitrary; neither row
+/// decides it, so this is not a default the frontend has yet to compute. The frontend takes no
+/// reading of the choice and refuses, which is sound under every reading. The headline names
+/// the row of the tied pairing (two token productions, or a keyword beside one) with its
+/// ticket, and does not depend on the order of the mentions.
+pub(crate) fn tied_tokens_halt_message(
+    token: &str,
+    location: Option<(u32, u32)>,
+    literal: &str,
+    precedence: i32,
+    mentions: &[LiteralMention],
+) -> String {
+    let tokens = mentions.iter().filter(|mention| mention.token).count();
+    let keyword = mentions.iter().any(|mention| !mention.token);
+    let count = |count: usize| match count {
+        1 => "a token production".to_owned(),
+        2 => "two token productions of different sorts".to_owned(),
+        count => format!("{count} token productions of different sorts"),
+    };
+    let tied = if keyword {
+        format!("a keyword and {}", count(tokens))
+    } else {
+        count(tokens)
+    };
+    let two_tokens = || {
+        format!(
+            "{LITERAL_TWO_TOKEN_PRODUCTIONS} (kk:t430-literal-two-prec, default per-production; \
+             ticket {})",
+            rel51_pending_ticket(LITERAL_TWO_TOKEN_PRODUCTIONS)
+        )
+    };
+    let keyword_and_token = || {
+        format!(
+            "{LITERAL_KEYWORD_AND_TOKEN_PRODUCTION} (kk:t431-literal-keyword-and-token, default \
+             per-production-token, which rests on kk:t430-literal-two-prec; ticket {})",
+            rel51_pending_ticket(LITERAL_KEYWORD_AND_TOKEN_PRODUCTION)
+        )
+    };
+    let entries = match (keyword, tokens > 1) {
+        (false, _) => format!("{} does", two_tokens()),
+        (true, false) => format!("{} does", keyword_and_token()),
+        (true, true) => format!("{} and {} do", two_tokens(), keyword_and_token()),
+    };
+    let at = location.map_or_else(String::new, |(line, column)| format!(" ({line}:{column})"));
+    format!(
+        "stopped at the token {token:?}{at}, whose lexing {entries} not order: {tied} write the \
+         literal {literal} at the same highest precedence, {precedence}, which places none of \
+         them first, and the K user manual leaves the choice between them arbitrary; krust takes \
+         no reading of the choice, and refuses rather than lex the token as one of them"
+    )
+}
+
 /// The ticket of the frontend work KCore's rel51 left at the registry row `row`, whose default
 /// the frontend does not compute yet: `krust-rel51-pending-<row>`.
 fn rel51_pending_ticket(row: &str) -> String {
@@ -1101,8 +1167,9 @@ struct LexingWalk {
 /// Why lexing stopped at a token ([`LexingHalt`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum HaltReason {
-    /// A literal token production that writes its own precedence writes the token, and a regex
-    /// at that precedence or a higher one matches it at its whole length.
+    /// A literal token production that writes its own precedence of zero or less writes the
+    /// token, and a layout regex at the default zero matches it at its whole length
+    /// (`Scanner::halt_at_layout`).
     BesideRegex {
         view: LexingView,
         literal_declaration: TokenPrecedenceDeclaration,
@@ -1110,9 +1177,20 @@ pub enum HaltReason {
         regex_declaration: TokenPrecedenceDeclaration,
     },
     /// Two productions give the literal that spells the token two precedences (one of them,
-    /// possibly, by writing no `prec`): `declarations`, sorted.
+    /// possibly, by writing no `prec`): `declarations`, sorted, the first two that differ. The
+    /// in-process scanner halts so only where a layout regex spells the token
+    /// (`Scanner::halt_at_layout`).
     TwoPrecedences {
         literal: String,
+        declarations: Vec<TokenPrecedenceDeclaration>,
+    },
+    /// The literal that spells the token is written by two or more tokens at the same highest
+    /// precedence, `precedence`, in the order among literals of one text, while another
+    /// production gives it another precedence ([`tied_tokens_halt_message`]): `declarations`,
+    /// sorted, the first production of each tied token.
+    TiedTokens {
+        literal: String,
+        precedence: i32,
         declarations: Vec<TokenPrecedenceDeclaration>,
     },
 }
@@ -1133,8 +1211,11 @@ pub enum HaltReason {
 /// imports reach `ID-SYNTAX` the view is `kk:t438-id-syntax-program-view`'s. A regex at a higher
 /// precedence is the point of the registry row `literal-own-prec-below-regex` in a program view
 /// and `literal-own-prec-in-rule-view` in a rule's, each of default `literal-first` (KCore's
-/// rel51), which the frontend does not compute yet: it refuses, and the headline names the row,
-/// its default and its ticket. The equal-precedence halt cites its entry as krust's strict stop.
+/// rel51). The in-process scanner computes it against a regex of the grammar; it halts with this
+/// headline only where a layout regex spells a literal at `prec(0)` or below
+/// (`Scanner::halt_at_layout`), since it gives the layout that text, and the generated Bison
+/// scanner computes it nowhere. There the frontend refuses, and the headline names the row, its
+/// default and its ticket. The equal-precedence halt cites its entry as krust's strict stop.
 pub(crate) fn beside_regex_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
@@ -1230,6 +1311,27 @@ impl fmt::Display for LexingHalt {
                         [first.mention(), second.mention()],
                     ))?;
                 }
+                for declaration in declarations {
+                    declaration.write_line(formatter, literal)?;
+                }
+                Ok(())
+            }
+            HaltReason::TiedTokens {
+                literal,
+                precedence,
+                declarations,
+            } => {
+                let mentions = declarations
+                    .iter()
+                    .map(TokenPrecedenceDeclaration::mention)
+                    .collect::<Vec<_>>();
+                formatter.write_str(&tied_tokens_halt_message(
+                    &self.token,
+                    location,
+                    literal,
+                    *precedence,
+                    &mentions,
+                ))?;
                 for declaration in declarations {
                     declaration.write_line(formatter, literal)?;
                 }

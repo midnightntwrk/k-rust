@@ -16,7 +16,7 @@
 //!   `literal-keyword-and-token-production` (`kk:t431-literal-keyword-and-token`, default
 //!   `per-production-token`) lexes `abc` as `Foo`'s token at `prec(1)` above the keyword's
 //!   default zero. Two tokens at the highest precedence, which neither row orders, still stop
-//!   at the literal, the halt naming the rows ([`REFUSED`]).
+//!   at the literal, the halt naming the row of the pairing ([`TIE_ROWS`]).
 //! - `kk:t112-prio-owise-written-rejected`, settled at sentences-as-written, so no registry row:
 //!   krust loads and compiles the text kompile rejects (the control that kills the evidence
 //!   mutant `t112-not-a-definition-evidence`), and its run reads the rule's two marks as
@@ -27,7 +27,9 @@ use k_rust::{
     backend::{Backend, BackendOptions, ExecuteRequest, KoreExecutionResult, ReadingModeArg},
     builtin::embedded,
     definition::ResolvedDefinition,
-    inner::{LITERAL_FIRST, PER_PRODUCTION, PER_PRODUCTION_TOKEN, ParseError, ProgramParser},
+    inner::{
+        HaltReason, LITERAL_FIRST, PER_PRODUCTION, PER_PRODUCTION_TOKEN, ParseError, ProgramParser,
+    },
     k_rust_backend::{
         open_point::{Parameter, ParameterReading},
         registry_rows::{
@@ -75,14 +77,12 @@ fn load(file: &str, source: &str, module: &str) -> LoadedDefinition {
     .unwrap_or_else(|error| panic!("{file}: the text loads: {error}"))
 }
 
-/// The frontend rows whose halts name the row with its default and the ticket of the work left
-/// (`inner::HaltReason`): the program parser takes the defaults at these rows' texts, and the
-/// halts left are the cases it does not compute (two tokens at the highest precedence, a
-/// literal beside the layout, the generated Bison scanner).
-const REFUSED: [&str; 3] = [
+/// The frontend rows at whose texts the program parser still halts where two tokens share the
+/// highest precedence (`inner::HaltReason::TiedTokens`), which the row's default does not
+/// order: the halt names the row with its default and ticket.
+const TIE_ROWS: [&str; 2] = [
     LITERAL_TWO_TOKEN_PRODUCTIONS,
     LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
-    LITERAL_OWN_PREC_BELOW_REGEX,
 ];
 
 /// What the program parser does at a program of a lexer point's inputs, with the readings of
@@ -136,25 +136,32 @@ fn outcomes(
                     assert_eq!(halt.token, "abc", "{program}: {error}");
                     let message = error.to_string();
                     assert!(message.contains(halt_entry), "{program}: {error}");
-                    // A row the frontend refuses at is named in the halt with its default,
-                    // which the frontend does not compute yet, and its ticket. Moved: the row
-                    // was named decided rest, the refusal the frontend's choice (cause: KCore's
-                    // rel51).
-                    if let Some(row) = FRONTEND_ROWS
+                    // The halts left at these texts are two tokens at the highest precedence,
+                    // which the row's default does not order: the halt names the row with its
+                    // default and ticket, and refuses as taking no reading of the tie, not as a
+                    // default the frontend has yet to compute. Moved: the close was "krust does
+                    // not compute the default yet" (cause: the tie's own headline).
+                    assert!(
+                        matches!(halt.reason, HaltReason::TiedTokens { .. }),
+                        "{program}: {error}"
+                    );
+                    let row = FRONTEND_ROWS
                         .iter()
-                        .find(|row| row.entry == halt_entry && REFUSED.contains(&row.name))
-                    {
-                        assert!(
-                            message.contains(&format!("{} ({halt_entry}, default ", row.name))
-                                && message
-                                    .contains(&format!("ticket krust-rel51-pending-{}", row.name))
-                                && message.contains(
-                                    "krust does not compute the default yet, and refuses \
-                                     rather than lex the token another way"
-                                ),
-                            "{program}: {error}"
-                        );
-                    }
+                        .find(|row| row.entry == halt_entry && TIE_ROWS.contains(&row.name))
+                        .unwrap_or_else(|| panic!("{program}: a halt at {halt_entry}: {error}"));
+                    assert!(
+                        message.contains(&format!("{} ({halt_entry}, default ", row.name))
+                            && message
+                                .contains(&format!("ticket krust-rel51-pending-{}", row.name))
+                            && message.contains(
+                                "at the same highest precedence, 2, which places none of them \
+                                 first, and the K user manual leaves the choice between them \
+                                 arbitrary; krust takes no reading of the choice, and refuses \
+                                 rather than lex the token as one of them"
+                            )
+                            && !message.contains("does not compute the default"),
+                        "{program}: {error}"
+                    );
                     Outcome::Halt(halt_entry)
                 }
                 ParseError::NoParse { .. } => {
@@ -428,7 +435,7 @@ fn a_literal_at_two_precedences_lexes_as_the_token_of_the_higher() {
         "{t433:?}"
     );
 
-    for row in REFUSED {
+    for row in TIE_ROWS {
         assert!(
             FRONTEND_ROWS.iter().any(|frontend| frontend.name == row),
             "{row} is a frontend row"

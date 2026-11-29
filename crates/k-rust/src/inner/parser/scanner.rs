@@ -199,17 +199,17 @@ struct Lexeme {
     /// is then a literal token production's own precedence, at which lexing may halt,
     /// [`Scanner::halt_at`]); `None` when no token production writes one, and for a regex.
     token_precedence_site: Option<DeclarationSite>,
-    /// For a literal two productions give two precedences, the first two such declarations, in
-    /// their order ([`Scanner::register`]); lexing halts at a token it spells, or leaves the
-    /// stop to the parse's outcome ([`Scanner::halt_at`]). `None` while every production gives
-    /// it one precedence.
+    /// For a literal two productions give two precedences, the first two declarations that give
+    /// it different ones, sorted ([`Scanner::register`]): the literal lexes as the token written
+    /// at the highest precedence, and lexing halts at a token it spells only where two tokens
+    /// share that precedence or the layout spells it ([`Scanner::halt_at`],
+    /// [`Scanner::halt_at_layout`]). `None` while every production gives it one precedence.
     precedence_conflict: Option<Vec<TokenPrecedenceDeclaration>>,
     /// The sorts of the productions that registered the lexeme.
     sorts: BTreeSet<Sort>,
     /// For a literal, the tokens its productions write, by the precedence each has in the order
-    /// among literals of one text ([`literal_order`]), each marked with whether some production
-    /// of it writes `prec`. Empty for a regex.
-    writings: BTreeMap<i32, BTreeMap<LiteralToken, bool>>,
+    /// among literals of one text ([`literal_order`]). Empty for a regex.
+    writings: BTreeMap<i32, BTreeMap<LiteralToken, Writing>>,
     /// For a literal two productions give two precedences, the precedence at which the one token
     /// that per-production lexing gives is written, when one token holds the highest
     /// ([`Lexeme::top_writing`]): only the productions that write the literal at it take the
@@ -224,6 +224,17 @@ struct Lexeme {
 enum LiteralToken {
     Keyword,
     Token(Sort),
+}
+
+/// How the productions of one [`LiteralToken`] write a literal at one precedence
+/// ([`Lexeme::writings`]).
+#[derive(Clone, Debug)]
+struct Writing {
+    /// Whether some production of the token writes `prec` there.
+    declared: bool,
+    /// The first production of the token that writes the literal there, as a halt at two tokens
+    /// that share the highest precedence reports it ([`HaltReason::TiedTokens`]).
+    first: TokenPrecedenceDeclaration,
 }
 
 /// The precedence a production that writes a literal gives it in the order among literals of
@@ -289,23 +300,53 @@ impl Lexeme {
     fn top_writing(&self) -> Option<(i32, &LiteralToken, bool)> {
         let (order, tokens) = self.writings.last_key_value()?;
         let mut tokens = tokens.iter();
-        let (token, declared) = tokens.next()?;
+        let (token, writing) = tokens.next()?;
         tokens
             .next()
             .is_none()
-            .then_some((*order, token, *declared))
+            .then_some((*order, token, writing.declared))
+    }
+
+    /// For a literal two productions give two precedences, the halt at a token it spells where
+    /// two tokens share the highest precedence its productions write it at ([`Self::top_writing`]
+    /// is `None`), which neither `literal-two-token-productions` nor
+    /// `literal-keyword-and-token-production` orders; `None` otherwise.
+    fn tie(&self) -> Option<HaltReason> {
+        self.precedence_conflict.as_ref()?;
+        let (order, tokens) = self.writings.last_key_value()?;
+        (tokens.len() > 1).then(|| {
+            let mut declarations = tokens
+                .values()
+                .map(|writing| writing.first.clone())
+                .collect::<Vec<_>>();
+            declarations.sort();
+            HaltReason::TiedTokens {
+                literal: self.item.description(),
+                precedence: *order,
+                declarations,
+            }
+        })
     }
 
     /// Record that a production writes this literal as `token` at `order`
-    /// ([`literal_order`]), writing `prec` or not, and update the precedence the token is
-    /// taken at ([`Self::taken_at`]).
-    fn record_writing(&mut self, token: LiteralToken, order: i32, declared: bool) {
-        *self
-            .writings
+    /// ([`literal_order`]), writing `prec` or not (`declared`), as `declaration` reports the
+    /// production, and update the precedence the token is taken at ([`Self::taken_at`]).
+    fn record_writing(
+        &mut self,
+        token: LiteralToken,
+        order: i32,
+        declared: bool,
+        declaration: &DeclarationSite,
+    ) {
+        self.writings
             .entry(order)
             .or_default()
             .entry(token)
-            .or_default() |= declared;
+            .or_insert_with(|| Writing {
+                declared: false,
+                first: declaration.declaration(declared.then_some(order)),
+            })
+            .declared |= declared;
         self.taken_at = self
             .precedence_conflict
             .as_ref()
@@ -399,7 +440,7 @@ impl Scanner {
     /// `literal-keyword-and-token-production`, decided per-production and per-production-token,
     /// [`Lexeme::top_writing`]), and only its productions take it ([`Self::admits`]). Where two
     /// tokens share the highest, lexing halts at a token the literal spells ([`Self::halt_at`],
-    /// [`HaltReason::TwoPrecedences`]), taking no reading.
+    /// [`HaltReason::TiedTokens`]), taking no reading.
     pub(super) fn register(
         &mut self,
         item: &Item,
@@ -448,7 +489,7 @@ impl Scanner {
             }
             lexeme.sorts.insert(declaration.sort.clone());
             if let Some((token, order, declared)) = writing {
-                lexeme.record_writing(token, order, declared);
+                lexeme.record_writing(token, order, declared, declaration);
             }
             if lexeme.token_precedence_site.is_none() {
                 lexeme.token_precedence_site = token_precedence_site;
@@ -484,7 +525,11 @@ impl Scanner {
             sorts: BTreeSet::from([declaration.sort.clone()]),
             writings: writing
                 .map(|(token, order, declared)| {
-                    BTreeMap::from([(order, BTreeMap::from([(token, declared)]))])
+                    let writing = Writing {
+                        declared,
+                        first: declaration.declaration(declared.then_some(order)),
+                    };
+                    BTreeMap::from([(order, BTreeMap::from([(token, writing)]))])
                 })
                 .unwrap_or_default(),
             taken_at: None,
@@ -557,7 +602,7 @@ impl Scanner {
     /// (`kk:t431-literal-keyword-and-token` (4)), which is literal-first; a top token production
     /// that writes `prec(p)` beside a regex at `p` or above records literal-first as above. Where
     /// two tokens share the highest precedence, which neither row orders, lexing stops at the
-    /// token ([`HaltReason::TwoPrecedences`]), and its headline names the rows.
+    /// token ([`HaltReason::TiedTokens`]), and its headline names the row of the tied pairing.
     pub(super) fn halt_at(
         &self,
         input: &str,
@@ -576,13 +621,11 @@ impl Scanner {
         );
         let mut readings = Vec::new();
         // The precedence a literal token production that writes `prec` gives the token taken.
-        let written = if let Some(declarations) = &literal.precedence_conflict {
-            let Some((order, top, declared)) = literal.top_writing() else {
-                return Some(TokenLexing::Halt(HaltReason::TwoPrecedences {
-                    literal: literal.item.description(),
-                    declarations: declarations.clone(),
-                }));
-            };
+        let written = if literal.precedence_conflict.is_some() {
+            if let Some(tie) = literal.tie() {
+                return Some(TokenLexing::Halt(tie));
+            }
+            let (order, top, declared) = literal.top_writing()?;
             let lower = || {
                 literal
                     .writings
@@ -677,7 +720,10 @@ impl Scanner {
     /// takes none and stops. At `p` zero the registry row `literal-equal-prec-regex` decides
     /// literal-first, which would give the literal; the scanner gives layout the text, so
     /// lexing stops there rather than read it against the default (`weaker`). A literal two
-    /// productions give two precedences stops there too.
+    /// productions give two precedences stops there too: at two tokens that share the highest
+    /// precedence as it does everywhere ([`HaltReason::TiedTokens`]), and otherwise because the
+    /// scanner gives the layout a text the decided defaults give the top token
+    /// ([`HaltReason::TwoPrecedences`]).
     pub(super) fn halt_at_layout(
         &self,
         layout: &Layout,
@@ -687,6 +733,9 @@ impl Scanner {
         view: LexingView,
     ) -> Option<HaltReason> {
         let (_, literal) = self.literal_at(input, position, end)?;
+        if let Some(tie) = literal.tie() {
+            return Some(tie);
+        }
         if let Some(declarations) = &literal.precedence_conflict {
             return Some(HaltReason::TwoPrecedences {
                 literal: literal.item.description(),
@@ -1060,10 +1109,11 @@ fn lexeme_key(item: &Item) -> Option<LexemeKey> {
 /// krust adds that only reads a literal of the text declares none and shares its lexeme
 /// ([`Scanner::register_shared`]). A regex at two precedences is two lexemes
 /// ([`LexemeIdentity`]); a literal two productions order differently, whatever their order in
-/// the grammar, is an open point of which krust takes no reading (`kk:t430-literal-two-prec` and
-/// `kk:t431-literal-keyword-and-token`, both unsettled): [`Scanner::register`] records it, and
-/// lexing halts at every token the literal spells, in every view (a context alias aside, whose
-/// parse keeps krust's lexing), with [`HaltReason::TwoPrecedences`].
+/// the grammar, lexes as the token written at the highest precedence in the order among literals
+/// ([`literal_order`]; `kk:t430-literal-two-prec` and `kk:t431-literal-keyword-and-token`,
+/// decided per-production and per-production-token): [`Scanner::register`] records it, and lexing
+/// halts at a token the literal spells only where two tokens share the highest precedence
+/// ([`HaltReason::TiedTokens`]) or the layout spells it ([`Scanner::halt_at_layout`]).
 fn token_precedence(item: &Item, precedence: Option<&str>) -> Result<i32, ParseError> {
     let Some(value) = precedence else {
         return Ok(if matches!(item, Item::Terminal(_)) {

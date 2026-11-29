@@ -170,16 +170,15 @@ impl Scanner {
                             continue;
                         };
                         // A regex at another precedence is another token (`TokenIdentity`). A
-                        // literal is keyed by its text alone, and K's text does not settle
-                        // whether a literal may have two precedences or how it then lexes
-                        // (`kk:t430-literal-two-prec`, `kk:t431-literal-keyword-and-token`, both
-                        // unsettled); the text is valid under each reading, so the export keeps
-                        // the first precedence and its scanner halts at the literal's tokens
-                        // (`HaltReason::TwoPrecedences`), taking no reading. The in-process
-                        // scanner leaves one case to the parse's outcome, two token productions
-                        // that write `prec` with one sort at the top and no regex at the token
-                        // (`TokenLexing::DecidedByParse`); a generated scanner cannot see the
-                        // parse, so it halts there too (docs/compatibility.md).
+                        // literal is keyed by its text alone. A literal two productions give two
+                        // precedences lexes as the token written at the highest
+                        // (`kk:t430-literal-two-prec`, `kk:t431-literal-keyword-and-token`,
+                        // decided per-production and per-production-token), which the in-process
+                        // scanner computes by letting only that token's productions take it. A
+                        // generated scanner gives each literal one token kind, so the export
+                        // keeps the first precedence and its scanner halts at the literal's
+                        // tokens (`HaltReason::TwoPrecedences`), the default not computed there
+                        // (docs/compatibility.md).
                         let precedence = token_precedence(&key, declared);
                         // The in-process program grammar reads no `#Layout` production as a
                         // token, so the check does not count one either.
