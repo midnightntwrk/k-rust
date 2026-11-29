@@ -94,6 +94,28 @@ def readingItem (k : Kore.Definition) (key : String) (ax : Kore.Axiom) : Item :=
 theorem ofDefinition_axioms (k : Kore.Definition) :
     (Theory.ofDefinition k).axioms = k.axiomDecls.map (axiomItem k) := rfl
 
+/-- `List.eraseDups` by `DecidableEq` (`KSort`'s derived `BEq` does not reduce in the kernel). -/
+def dedup {α : Type} [DecidableEq α] (xs : List α) : List α :=
+  xs.foldl (fun acc a => if acc.any (fun b => decide (a = b)) then acc else acc ++ [a]) []
+
+/-- The written subsort pairs: `(A, B)` for each attribute `subsort{A, B}()` of an axiom (kk:t399-inj-coherence-convention
+`[ruling.kore]` (4)). -/
+def subsortPairs (k : Kore.Definition) : List (Kore.KSort × Kore.KSort) :=
+  dedup (k.axiomDecls.flatMap fun ad => ad.ax.attributes.filterMap fun a =>
+    if a.head.ident.name = "subsort" then
+      match a.sorts, a.args with
+      | [A, B], [] => some (A, B)
+      | _, _ => none
+    else none)
+
+/-- The text's injection: the symbol declared with `sortInjection{}()` (kk:t399-inj-coherence-convention `[ruling.kore]` (4)).
+A text that declares none, or more than one, is not ruled: `none`. It is applied as `inj{A, B}(x)`,
+so a declaration of another shape gives `none` too. -/
+def injName? (k : Kore.Definition) : Option String :=
+  match (symDecls k).filter (hasAttr ·.attrs "sortInjection") with
+  | [d] => if d.params.length == 2 && d.args.length == 1 then some d.name else none
+  | _ => none
+
 /-! ## The sorts at which t405 states a domain (kk:t405-hook-attribute (2)) -/
 
 /-- The sort `Sort{N}{}`. -/
@@ -320,6 +342,12 @@ inductive ReadingId where
   | ctorsForSort
   | functionalAttr
   | totalAttr
+  /-- At a symbol carrying `injective{}()` and either lacking `function{}()` or carrying `anywhere{}()`,
+  the label states no confusion with itself. Applications at different arguments share no element
+  (introduction-to-matching-logic.tex:1017–1027). This places no bound on the number of values.
+  Following kk:t396-ctor-attribute-alone (10), a no-claim equation giving the symbol's value takes precedence for the entire symbol.
+  Attribute semantics should correspond to explicit axioms (kore-syntax.md:223–228).
+  Where equations give the values the label adds nothing. Elsewhere its word names this definite sentence (kk:t758-update-attribute (3)). -/
   | injectiveAttr
   | freeSequences
   /-- kk:t207-hook-result-sort's reading `dedup`: SET.concat at a cell Set is idempotent on overlap. It adds back the
@@ -337,7 +365,7 @@ def ReadingId.key : ReadingId → String
   | .ctorsForSort => "kk:t396-ctor-attribute-alone#constructors-for-sort"
   | .functionalAttr => "kk:t397-functional-attribute-alone#functional-axiom"
   | .totalAttr => "kk:t464-total-attribute-alone#at-least-one"
-  | .injectiveAttr => "kk:t493-injective-attribute-alone#unique-output"
+  | .injectiveAttr => "kk:t493-injective-attribute-alone#injectivity-unless-equated"
   | .freeSequences => "kk:t104-kseq-attributes#free-sequences"
   | .cellSetDedup => "kk:t207-hook-result-sort#dedup"
   | .tokenDistinctElements => "kk:t440-hookless-token-dv#distinct-elements"
@@ -433,32 +461,6 @@ def finiteSequenceAxioms (k : Kore.Definition) : List Kore.Axiom := Id.run do
 private def hasUnitSymbol (d : SymDecl) : Bool :=
   d.attrs.any fun a =>
     a.head.ident.name == "unit" && a.sorts.isEmpty && (a.args matches [.app _ [] []])
-
-/-- The sentences each finite reading states, as KORE axioms.
-KCore's default takes constructor to add only the stated laws at a declaration carrying
-`unit{}(e{}())`: kk:t100-ctor-unit [ruling.kore] (4) identifies both no-confusion forms there as errata. -/
-def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
-  | .ctorNoConfusion =>
-    let cs := (symDecls k).filter fun d => hasAttr d.attrs "constructor" && !hasUnitSymbol d
-    cs.map noConfusionSelf ++
-      ((pairs cs).filter fun (c, d) => c.name ≠ d.name && c.result = d.result).map
-        fun (c, d) => noConfusionPair c d
-  | .ctorsForSort => seqCtorAxioms k
-  | .functionalAttr => ((symDecls k).filter (hasAttr ·.attrs "functional")).map functionalAxiom
-  | .totalAttr => ((symDecls k).filter fun d =>
-      d.attrs.contains (KoreAML.attr "total") && !d.attrs.contains (KoreAML.attr "function")).map totalAxiom
-  | .injectiveAttr => ((symDecls k).filter fun d =>
-      d.attrs.contains (KoreAML.attr "injective") &&
-        (!d.attrs.contains (KoreAML.attr "function") || d.attrs.contains (KoreAML.attr "anywhere"))).map functionalAxiom
-  | .freeSequences => finiteSequenceAxioms k
-  | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (·.ax)
-  | .tokenDistinctElements => [] -- the strings range over an infinite schema below
-
-/-- The items of a finite reading. `kk:t207-hook-result-sort#dedup` gives back the held-open axioms, each
-translated exactly as `spec` would have. -/
-def readings (k : Kore.Definition) : ReadingId → List Item
-  | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (axiomItem k ·)
-  | R => (readingAxioms k R).map (readingItem k R.key)
 
 /-! ## The hook conventions (kk:t405-hook-attribute, settled) -/
 
@@ -1028,6 +1030,80 @@ theorem hookLitAxiom?_silent (d : SymDecl) (ls : List Lit) (h : Sym) (sig : Ctor
     (hs : silent h (litVals sig ls) = true) : hookLitAxiom? d ls = none := by
   simp only [hookLitAxiom?, hd, bind, Option.bind, litRhs?_silent h sig _ ls _ hn hs]
   split <;> rfl
+
+/-! ## Sentences contributed by the finite readings -/
+
+/-- The left side in the equation shapes used by the reader and the tie.
+The guarded form includes anywhere and function equations. The bare form includes overloads. -/
+def equationLhs? : Kore.Pattern → Option Kore.Pattern
+  | .implies _ _ (.equals _ _ lhs _) | .equals _ _ lhs _ => some lhs
+  | _ => none
+
+private def lhsHeads : Kore.Pattern → List String
+  | .app h _ _ => [h.ident.name]
+  | .and _ ps => ps.flatMap lhsHeads
+  | _ => []
+
+private def equationHeads : Kore.Pattern → List String
+  | .forall _ _ body => equationHeads body
+  | p => (equationLhs? p).elim [] lhsHeads
+
+/-- Membership means a written no-claim equation gives a value at that declared head.
+Read through a universal prefix and through conjuncts of the left side. Skip simplification claims.
+Sort instances narrow the whole declaration. The premise, right side and application arguments contribute no heads.
+Priority restriction preserves the written head, and the overload readings add no further equation. -/
+private def writtenEquationHeads (k : Kore.Definition) : List String :=
+  k.axiomDecls.flatMap fun ad =>
+    if hasAttr ad.ax.attributes "simplification" then [] else equationHeads ad.ax.pattern
+
+/-- Other conventions can give a value even without a written equation.
+The unit law is keyed on the declaration even where KCore has no separate unit-law item.
+Injection triangles and the cell singleton equations have the injection on the left.
+For cell edges we conservatively allow the singleton reading.
+Hook conventions supply the literal graph, conditional branches, collection concatenation laws and empty-map size.
+For an infinite literal graph we test its signature and reach without evaluating its tuples. -/
+private def conventionEquates (k : Kore.Definition) (d : SymDecl) : Bool := Id.run do
+  if hasUnitSymbol d then return true
+  if hasAttr d.attrs "sortInjection" && injName? k == some d.name then
+    let edges := subsortPairs k
+    if edges.any (fun (a, b) => (cellElementSorts k b).any (fun es => es.getLast? == some a) ||
+        edges.any (fun (b', c) => b == b' && a != b && b != c && a != c)) then return true
+  let some h := hookAttr? d.attrs | return false
+  if h == "KEQUAL.ite" then return (iteCondition? k d).isSome
+  if h == "MAP.size" then return (emptyMapSizePairs k).any (·.1.name == d.name)
+  if collDomains.any (fun (_, _, _, _, concat) => concat == h) then
+    return (collAts k).any (·.concat == d.name)
+  return (hookOf? d).any (fun (_, sig) => (sig.result :: sig.args).all litSorts.contains) &&
+    hookReach? k d == some .spec
+
+/-- The sentences each finite reading states, as KORE axioms.
+KCore's default takes constructor to add only the stated laws at a declaration carrying
+`unit{}(e{}())`: kk:t100-ctor-unit [ruling.kore] (4) identifies both no-confusion forms there as errata. -/
+def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
+  | .ctorNoConfusion =>
+    let cs := (symDecls k).filter fun d => hasAttr d.attrs "constructor" && !hasUnitSymbol d
+    cs.map noConfusionSelf ++
+      ((pairs cs).filter fun (c, d) => c.name ≠ d.name && c.result = d.result).map
+        fun (c, d) => noConfusionPair c d
+  | .ctorsForSort => seqCtorAxioms k
+  | .functionalAttr => ((symDecls k).filter (hasAttr ·.attrs "functional")).map functionalAxiom
+  | .totalAttr => ((symDecls k).filter fun d =>
+      d.attrs.contains (KoreAML.attr "total") && !d.attrs.contains (KoreAML.attr "function")).map totalAxiom
+  | .injectiveAttr =>
+    let equated := writtenEquationHeads k
+    ((symDecls k).filter fun d =>
+      d.attrs.contains (KoreAML.attr "injective") &&
+        (!d.attrs.contains (KoreAML.attr "function") || d.attrs.contains (KoreAML.attr "anywhere")) &&
+        !equated.contains d.name && !conventionEquates k d).map noConfusionSelf
+  | .freeSequences => finiteSequenceAxioms k
+  | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (·.ax)
+  | .tokenDistinctElements => [] -- the strings range over an infinite schema below
+
+/-- The items of a finite reading. `kk:t207-hook-result-sort#dedup` gives back the held-open axioms, each
+translated exactly as `spec` would have. -/
+def readings (k : Kore.Definition) : ReadingId → List Item
+  | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (axiomItem k ·)
+  | R => (readingAxioms k R).map (readingItem k R.key)
 
 /-! ## The readings, together -/
 

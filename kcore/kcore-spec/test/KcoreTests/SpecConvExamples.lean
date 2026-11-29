@@ -358,6 +358,39 @@ private def injectiveAt? (ax : Kore.Axiom) : Option String :=
   | .implies _ (.and _ [.app h _ _, .app _ _ _]) _ => some h.ident.name
   | _ => none
 
+/- The general overload and the anywhere equation give values at their left heads.
+The specific overload, the head in the premise and the head of a simplification retain self-no-confusion.
+Comparing the entire list also checks that the reading contributes no functional sentence. -/
+#guard
+  let inj := ap "injective"
+  let both := [inj, ap "function", ap "anywhere"]
+  let term := fun n => f n [X]
+  let equation := fun l r => Kore.Pattern.equals S S l r
+  let k := onlyText [
+    sym1 "general" [S] S [inj], sym1 "specific" [S] S [inj],
+    sym1 "guarded" [S] S both, sym1 "premise" [S] S both,
+    sym1 "lemma" [S] S [inj], sym1 "functionOnly" [S] S [inj, ap "function"],
+    sym1 "unmarked" [S] S [], sym1 "withUnit" [S, S] S [inj, ap "unit" [f "e" []]],
+    sym1 "e" [] S [inj],
+    .axiom ⟨[], equation (term "general") (term "specific"),
+      [ap "symbol-overload" [f "general" [], f "specific" []]]⟩,
+    .axiom ⟨[], .forall S (evarK "X" S) (.implies S (term "premise")
+      (equation (.and S [.top S, term "guarded"]) X)), []⟩,
+    .axiom ⟨[], equation (term "lemma") X, [ap "simplification"]⟩,
+    .axiom ⟨[], .exist S (evarK "Y" S) (equation (term "specific") (ev "Y" S)), []⟩]
+  let expected := (symDecls k).filter (fun d => ["specific", "premise", "lemma", "e"].contains d.name)
+  readingAxioms k .injectiveAttr == expected.map noConfusionSelf
+
+/- A single subsort edge gives the injection a value-count sentence.
+Adding a second edge materialises a triangle equation headed by the injection. -/
+#guard
+  let inj := match injSym "inj" with
+    | .symbol d => Kore.Sentence.symbol { d with attributes := ap "injective" :: d.attributes }
+    | s => s
+  let k := onlyText [inj, subAx A B]
+  readingAxioms k .injectiveAttr == ((symDecls k).filter (·.name == "inj")).map noConfusionSelf &&
+    (readingAxioms (onlyText [inj, subAx A B, subAx B C]) .injectiveAttr).isEmpty
+
 /-- The `ctorNoConfusion` reading (t396) skips the constructor `g` carrying `unit{}(e{}())`
 (kk:t100-ctor-unit [ruling.kore] (4)). On this text it supplies injectivity at `e`, `o1`, `o2`
 and `dotk`, and t399 supplies it at the four injections. t401 admits `q` for apartness only,

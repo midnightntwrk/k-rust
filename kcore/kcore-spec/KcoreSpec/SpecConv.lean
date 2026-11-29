@@ -102,10 +102,6 @@ open ML KoreAML
 
 /-! ## Rules and their numbers -/
 
-/-- `List.eraseDups` by `DecidableEq` (`KSort`'s derived `BEq` does not reduce in the kernel). -/
-def dedup {α : Type} [DecidableEq α] (xs : List α) : List α :=
-  xs.foldl (fun acc a => if acc.any (fun b => decide (a = b)) then acc else acc ++ [a]) []
-
 mutual
   /-- A predicate: a pattern that is everything or nothing at its sort. -/
   def isPred : Kore.Pattern → Bool
@@ -642,16 +638,6 @@ def stepReading (k : Kore.Definition) (t : AppReading) : List (Nat × Kore.Axiom
 
 /-! ## Injections -/
 
-/-- The written subsort pairs: `(A, B)` for each attribute `subsort{A, B}()` of an axiom (kk:t399-inj-coherence-convention
-`[ruling.kore]` (4)). -/
-def subsortPairs (k : Kore.Definition) : List (Kore.KSort × Kore.KSort) :=
-  dedup (k.axiomDecls.flatMap fun ad => ad.ax.attributes.filterMap fun a =>
-    if a.head.ident.name = "subsort" then
-      match a.sorts, a.args with
-      | [A, B], [] => some (A, B)
-      | _, _ => none
-    else none)
-
 def transStep (ps : List (Kore.KSort × Kore.KSort)) : List (Kore.KSort × Kore.KSort) :=
   dedup (ps ++ ps.flatMap fun (a, b) => ps.filterMap fun (b', c) => if b = b' then some (a, c) else none)
 
@@ -663,14 +649,6 @@ def subsortRel (k : Kore.Definition) : List (Kore.KSort × Kore.KSort) :=
 /-- `a` below or equal to `b`. -/
 def leS (rel : List (Kore.KSort × Kore.KSort)) (a b : Kore.KSort) : Bool :=
   decide (a = b) || rel.any fun p => decide (p = (a, b))
-
-/-- The text's injection: the symbol declared with `sortInjection{}()` (kk:t399-inj-coherence-convention `[ruling.kore]` (4)).
-A text that declares none, or more than one, is not ruled: `none`. It is applied as `inj{A, B}(x)`,
-so a declaration of another shape gives `none` too. -/
-def injName? (k : Kore.Definition) : Option String :=
-  match (symDecls k).filter (hasAttr ·.attrs "sortInjection") with
-  | [d] => if d.params.length == 2 && d.args.length == 1 then some d.name else none
-  | _ => none
 
 def injApp (n : String) (A B : Kore.KSort) (x : Kore.Pattern) : Kore.Pattern :=
   .app ⟨⟨n⟩⟩ [A, B] [x]
