@@ -29,7 +29,8 @@ use std::borrow::Cow;
 use num_bigint::BigInt;
 
 use super::{
-    BuiltinError, BuiltinResult, HookResult, ResultCollection, UnsupportedHookReason, bool_term,
+    BuiltinError, BuiltinResult, HookResult, ResultCollection, UnsupportedHookReason,
+    answer_reading_one_values, bool_term,
     collection_item::{self, Operand},
     expect_arity, expect_sort, int_term,
     result_collection::MapResult,
@@ -452,13 +453,10 @@ fn update_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
     if original_rest.is_some() {
         // A map updated by itself is itself only where its keys are read as the same keys,
         // which holds only where each denotes at most one element
-        // (`Term::constructor_one_value_read`).
+        // (`Term::constructor_one_value_read`), asked once the result is adopted.
         return Ok(
-            if original_entries == update_entries
-                && original_rest == update_rest
-                && original.constructor_one_value_read()
-            {
-                into.adopt(original)
+            if original_entries == update_entries && original_rest == update_rest {
+                answer_reading_one_values(into.adopt(original), [original])
             } else {
                 None
             },
@@ -472,19 +470,15 @@ fn update_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
     // trees. The keys both bind (`shared`) say which keys the updates leave untouched and which
     // they add, and the entries' summaries how many of each are not constructor-like.
     let mut kept = original_entries.clone();
-    let (mut shared, mut shared_symbolic) = (0, 0);
+    let (mut replaced, mut shared_symbolic) = (Vec::new(), 0);
     for (key, _) in update_entries {
         if let Some(index) = bound_at(&kept, key) {
-            // The update replaces the original's binding of a key both bind only where the key
-            // denotes at most one element (`Term::constructor_one_value_read`).
-            if !key.constructor_one_value_read() {
-                return Ok(None);
-            }
             kept = kept.remove_at(index).0;
-            shared += 1;
+            replaced.push(key);
             shared_symbolic += usize::from(!key.attributes().constructor_like);
         }
     }
+    let shared = replaced.len();
     let untouched = original_entries.len() - shared;
     let added = update_entries.len() - shared;
     let untouched_and_added_constructor_like = original_entries.symbolic_keys() == shared_symbolic
@@ -494,11 +488,15 @@ fn update_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
     if !can_apply {
         return Ok(None);
     }
-    Ok(into.build_from(
+    let built = into.build_from(
         Cow::Owned(kept.union(update_entries)),
         definition,
         update_rest.clone(),
-    ))
+    );
+    // The update replaces the original's binding of a key both bind only where the key denotes
+    // at most one element (`Term::constructor_one_value_read`), asked once the result is built:
+    // an update left undecided (`can_apply`) or unbuilt rests on no reading.
+    Ok(answer_reading_one_values(built, replaced))
 }
 
 fn remove(
@@ -585,17 +583,19 @@ fn remove_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
     };
     // One removal per element the map binds, each a search and a path copy, `O(log n)` nodes.
     let mut kept = entries.clone();
+    let mut removing = Vec::new();
     for element in elements {
         if let Some(index) = bound_at(&kept, element) {
-            // The element removes the binding of the key that is the same term only where it
-            // denotes at most one element (`Term::constructor_one_value_read`).
-            if !element.constructor_one_value_read() {
-                return Ok(None);
-            }
             kept = kept.remove_at(index).0;
+            removing.push(element);
         }
     }
-    Ok(into.build_from(Cow::Owned(kept), definition, None))
+    // An element removes the binding of the key that is the same term only where it denotes at
+    // most one element (`Term::constructor_one_value_read`), asked once the result is built.
+    Ok(answer_reading_one_values(
+        into.build_from(Cow::Owned(kept), definition, None),
+        removing,
+    ))
 }
 
 fn size(arguments: &[Term]) -> HookResult<Option<Term>> {
@@ -1006,10 +1006,18 @@ fn difference(
         _ => None,
     };
     // A map without its own bindings is empty only where its keys and values are read as the
-    // same ones, each denoting at most one element (`Term::constructor_one_value_read`).
-    if (left == right && left.constructor_one_value_read())
-        || (source.is_some() && closed_empty(left))
-    {
+    // same ones, each denoting at most one element (`Term::constructor_one_value_read`), asked
+    // once the empty result is built. Not read, the bindings below are the same terms and
+    // rest on the same reading, so nothing else decides the application.
+    if left == right {
+        return Ok(answer_reading_one_values(
+            result
+                .map(source)
+                .and_then(|into| into.build(Vec::new(), None)),
+            [left],
+        ));
+    }
+    if source.is_some() && closed_empty(left) {
         return Ok(result
             .map(source)
             .and_then(|into| into.build(Vec::new(), None)));
@@ -1043,14 +1051,7 @@ fn difference(
     let mut removed = Vec::new();
     for (index, (key, value)) in entries.iter().enumerate() {
         let remove = match bound_at(right_entries, key).and_then(|at| right_entries.get(at)) {
-            // The binding is the right one, the same key and value terms, only where each
-            // denotes at most one element (`Term::constructor_one_value_read`).
-            Some((_, other)) if value == other => {
-                if !key.constructor_one_value_read() || !value.constructor_one_value_read() {
-                    return Ok(None);
-                }
-                true
-            }
+            Some((_, other)) if value == other => true,
             Some((_, other)) if values_differ(sorts, value, other) => false,
             Some(_) => return Ok(None),
             None if absent(sorts, key, right_entries, right_rest) => false,
@@ -1068,7 +1069,16 @@ fn difference(
         .iter()
         .rev()
         .fold(entries.clone(), |kept, &index| kept.remove_at(index).0);
-    Ok(into.build_from(Cow::Owned(kept), definition, None))
+    // A removed binding is the right one, the same key and value terms, only where each
+    // denotes at most one element (`Term::constructor_one_value_read`), asked once every
+    // binding is decided and the result built.
+    Ok(answer_reading_one_values(
+        into.build_from(Cow::Owned(kept), definition, None),
+        removed.iter().flat_map(|&index| {
+            let (key, value) = entries.get(index).expect("a removed binding's entry");
+            [key, value]
+        }),
+    ))
 }
 
 fn map_sort(definition: &MapDefinition) -> crate::term::Sort {

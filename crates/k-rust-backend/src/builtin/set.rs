@@ -24,7 +24,8 @@ use std::sync::Arc;
 use num_bigint::BigInt;
 
 use super::{
-    BuiltinResult, HookResult, ResultCollection, UnsupportedHookReason, bool_term,
+    BuiltinResult, HookResult, ResultCollection, UnsupportedHookReason, answer_reading_one_values,
+    bool_term,
     collection_item::{self, Operand},
     expect_arity, int_term, values_differ,
 };
@@ -533,17 +534,18 @@ fn intersection(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<
         return Ok(None);
     };
     let (smaller, larger) = smaller_first(left_elements, right_elements);
-    let common: Vec<Term> = smaller
+    let common: Vec<&Term> = smaller
         .iter()
         .filter(|element| larger.search(element).is_ok())
-        .cloned()
         .collect();
+    let built = into.build_from(
+        Items::from_vec(common.iter().map(|&element| element.clone()).collect()),
+        &definition.element_sort,
+        None,
+    );
     // A common element is kept as one element only where it denotes at most one
-    // (`Term::constructor_one_value_read`).
-    if !common.iter().all(Term::constructor_one_value_read) {
-        return Ok(None);
-    }
-    Ok(into.build_from(Items::from_vec(common), &definition.element_sort, None))
+    // (`Term::constructor_one_value_read`), asked once the result is built.
+    Ok(answer_reading_one_values(built, common))
 }
 
 /// The two operands, the one with fewer elements first (the left one when they hold as many).
@@ -590,21 +592,22 @@ fn union(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<
     // united with the larger operand's tree: `O(m log n)` for operands of `m <= n` elements, and
     // the result shares the larger tree's nodes that receive none of them.
     let (smaller, larger) = smaller_first(left_elements, right_elements);
-    let mut missing = Vec::new();
+    let (mut missing, mut shared) = (Vec::new(), Vec::new());
     for element in smaller.iter() {
         if larger.search(element).is_err() {
             missing.push(element.clone());
-        } else if !element.constructor_one_value_read() {
-            // An element both hold is kept once only where it denotes at most one element
-            // (`Term::constructor_one_value_read`).
-            return Ok(None);
+        } else {
+            shared.push(element);
         }
     }
-    Ok(into.build_from(
+    let built = into.build_from(
         larger.union(&Items::from_vec(missing)),
         &definition.element_sort,
         None,
-    ))
+    );
+    // An element both hold is kept once only where it denotes at most one element
+    // (`Term::constructor_one_value_read`), asked once the result is built.
+    Ok(answer_reading_one_values(built, shared))
 }
 
 fn list_to_set(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<Term>> {
@@ -632,16 +635,18 @@ fn list_to_set(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<O
         return Ok(None);
     };
     elements.sort();
-    // A repeat is one element only where it denotes at most one
-    // (`Term::constructor_one_value_read`).
-    if elements
+    let repeats: Vec<Term> = elements
         .windows(2)
-        .any(|pair| pair[0] == pair[1] && !pair[0].constructor_one_value_read())
-    {
-        return Ok(None);
-    }
+        .filter(|pair| pair[0] == pair[1])
+        .map(|pair| pair[0].clone())
+        .collect();
     elements.dedup();
-    Ok(into.build(elements, None))
+    // A repeat is one element only where it denotes at most one
+    // (`Term::constructor_one_value_read`), asked once the result is built.
+    Ok(answer_reading_one_values(
+        into.build(elements, None),
+        &repeats,
+    ))
 }
 
 fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
