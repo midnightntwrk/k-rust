@@ -1432,14 +1432,6 @@ misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at it
   replace = '''rule [t245-direction-at-or-before]: rfindDir(L, B, I) => #if L ==K h2Val(B) #then h2Val(#if B ==Int I #then B #else -1 #fi) #else L #fi'''
 
 [[mutation]]
-id = "t245-length-direction-at-or-after-taken"
-misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction, at the one input rule t245-direction-at-or-before does not take: rfindString(S, \"\", I) at I >= n, n the length. The last occurrence, starting at I, is the last index at least I where the empty string occurs (against the decided default at-or-before, KCore's row rfind-direction: the last at most I, which is the last overall, the length point's answer). No index past n is one where \"\" occurs under any reading of the length point (kk:t185-find-empty-needle (2)), so at I > n the answer is -1, and at I = n it is n where \"\" occurs at n, else -1: findString(S, \"\", n), the length point's (F, findAtLength at n), a residual under its decided rest. native/controls/c279-strslice-search-at-length kills it: go => c(fnd(\"ab\", \"\", 2), rfnd(\"ab\", \"\", 5)) ends at the two residuals; taken, rfnd(\"ab\", \"\", 5) is -1 at 5 > 2, {c(fnd(\"ab\", \"\", 2), -1)}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t245-length-direction-at-or-before]: rfindEmptyPast(L, _, _, _) => L'''
-  replace = '''rule [t245-length-direction-at-or-before]: rfindEmptyPast(_, F, I, N) => #if I >Int N #then h2Val(-1) #else F #fi'''
-
-[[mutation]]
 id = "t184-from-start-taken"
 misunderstanding = "kk:t184-find-negative-index's reading from-start is taken: read as a bound, the first occurrence at or after a negative index is the first from 0, so findString and findChar at I < 0 give their answer at 0 (against the decided default rest, KCore's staged row find-negative-index: the application stays a residual). The edit answers findDom's answer at 0, read at the index 0 (h2From), so that each hook's own value at 0 is taken: findChar's equation at 0, not findString of the whole search string. native/controls/c268-strslice-findchar-neg kills it: go => c(fch(\"ab\", \"b\", -1)) ends {c(fch(\"ab\", \"b\", -1))}, the residual; taken, {c(1)}"
   [[mutation.edit]]

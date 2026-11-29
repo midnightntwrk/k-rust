@@ -763,16 +763,12 @@ labels = ["KORE-NATIVE.t451-choice-order-refused", "KORE-NATIVE.t451-list-order-
 #   c275: rfch("ab", "b", 2), at the length, 1;
 #   c274: rfnd("abc", "d", 3), -1, and c261-strslice-search-values: three values both directions
 #         give (the last occurrence at the index, or none), which kill nothing.
-# rfindEmptyPast: the same choice at the one input rfindDir does not take, rfindString(S, "", I) at
-# I >= n: the last index at most I where "" occurs, the length point's answer (a residual under its
-# decided rest). Alternative at-or-after: t245-length-direction-at-or-after-taken (-1 at I > n),
-# killed by c279-strslice-search-at-length: rfnd("ab", "", 5), the residual; taken, -1.
 [[default]]
 entry = "kk:t245-rfind-direction"
 parameter = "rfind-direction"
 point = "direction"
 reading = "kk:t245-rfind-direction/direction#at-or-before"
-labels = ["KORE-NATIVE.t245-direction-at-or-before", "KORE-NATIVE.t245-length-direction-at-or-before"]
+labels = ["KORE-NATIVE.t245-direction-at-or-before"]
 
 # searchAtLength: whether the empty string occurs at index n, n the length, one choice for
 # findString(S, "", n) and rfindString(S, "", I) at I >= n (findAtLength, rfindAtLength), decided

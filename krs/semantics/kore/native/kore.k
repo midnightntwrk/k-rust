@@ -7128,9 +7128,8 @@ module KORE-NATIVE
   //     at every index 0 to n, so the last position at most I is I itself, and at-or-before gives I
   //     (rfindDir, B = I). The last position in S is n or n - 1 by the length point (rfindAtLength
   //     at n), which only another direction reads.
-  //   - The empty T in rfindString at I >= n: under at-or-before ([t245-length-direction-at-or-before],
-  //     rfindEmptyPast) the last index at most I where "" occurs, which is the length point's
-  //     (searchAtLength, at findDom): rfindAtLength.
+  //   - The empty T in rfindString at I >= n: the last index at most I where "" occurs, which is
+  //     the length point's (searchAtLength, at findDom): rfindAtLength.
   //   - I < 0, t494's point "below-zero" (rfindString at every T, rfindChar at a T not empty): the
   //     text's reading, under at-or-before, is -1, no occurrence starting at or before a negative
   //     index. The registry row departs from it to rest (row rfind-below-zero, kind depart;
@@ -7141,8 +7140,7 @@ module KORE-NATIVE
   //     t494-below-zero-bound-at-or-after-taken (the last occurrence in S).
   syntax HDom ::= rfindBelowZero() [function, total, symbol(rfindBelowZero)]
   rule rfindDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => rfindBelowZero() requires I <Int 0
-  rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
-    => rfindEmptyPast(rfindAtLength(searchAtLength(), lengthString(S)), findAtLength(searchAtLength(), lengthString(S)), I, lengthString(S))
+  rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => rfindAtLength(searchAtLength(), lengthString(S))
     requires I >=Int lengthString(S) andBool T ==String ""
   rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => rfindDir(rfindAtLength(searchAtLength(), lengthString(S)), I, I)
     requires I >=Int 0 andBool I <Int lengthString(S) andBool T ==String ""
@@ -7161,19 +7159,6 @@ module KORE-NATIVE
   // t245's direction, one rule for both hooks: L the last position in S (an answer), B the last at
   // most I.
   rule [t245-direction-at-or-before]: rfindDir(_, B, _) => h2Val(B)
-  // t245's direction at the empty needle and I >= n (kk:t245-rfind-direction (4); past the length
-  // kk:t494-rfind-out-of-range has no row, its answer being rfind-direction's pick): the decided
-  // at-or-before, registry row rfind-direction (native/DEFAULTS.toml), the same choice as
-  // [t245-direction-at-or-before], at the one input that rule does not take. Every index where ""
-  // occurs is at most n, so at most I, and the last at most I is the last overall, L: the length
-  // point's answer (rfindAtLength at n), which under its decided rest is a residual (h2Rest). L is an
-  // answer, not an Int, so this is a rule of its own rather than rfindDir's. Its arguments: L, F
-  // (findAtLength at n, whether "" occurs at n), I and n. The alternative, taken (MUTATIONS.toml):
-  // t245-length-direction-at-or-after-taken, the last index at least I where "" occurs: none at
-  // I > n under every reading of the length point (-1), and at I = n, n where "" occurs there, else
-  // -1, which is F.
-  syntax HDom ::= rfindEmptyPast(HDom, HDom, Int, Int) [function, total, symbol(rfindEmptyPast)]   // L, F, I, n
-  rule [t245-length-direction-at-or-before]: rfindEmptyPast(L, _, _, _) => L
   // replaceAll(S, T, R) is replace(S, T, R, countAllOccurrences(S, T)) (domains.md:1917): at a
   // non-empty T the count's value, and replace's at it (h2In). Not countDom there: at a needle two of
   // whose occurrences in S overlap the count is [t733-count-overlap-rest]'s rest, but replaceAll at such a

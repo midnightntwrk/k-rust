@@ -159,7 +159,6 @@ t186-not-past-length-taken = ["defaults"]
 # t494-below-zero-bound-at-or-after-taken edits the two rules that reach t494's labelled rule, which
 # takes no argument, and takes a reading of the same decided point, so it is `defaults` too.
 t245-direction-at-or-after-taken = ["defaults"]
-t245-length-direction-at-or-after-taken = ["defaults"]
 t184-from-start-taken = ["defaults"]
 t184-no-value-taken = ["defaults"]
 t245-length-occurs-at-length-taken = ["defaults"]
