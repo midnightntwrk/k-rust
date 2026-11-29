@@ -171,10 +171,10 @@ of the checkout (a JSON array of {"name", "point"}, in PENDING_ROWS' order). Whe
 absent there is no pending state, and one line says so; a file that does not decode, or is not of
 that form, fails the run.
 
-Every [[reading]] of an entry a registry row names carries `value` (some, none, some-or-none or
-not-a-value: SCHEMA.md 2.4, "A reading's value"). A reading of such an entry without it fails the
-registry rule, whether or not another of its readings has one (k-rust-a8, 2026-11-28: no entry is
-pending any more), and a value outside the four is a schema fault.
+Every [[reading]] of an entry a registry row names carries `value` (some, none, some-or-none,
+not-a-value or nomodel: SCHEMA.md 2.4, "A reading's value"). A reading of such an entry without it
+fails the registry rule, whether or not another of its readings has one (k-rust-a8, 2026-11-28: no
+entry is pending any more), and a value outside the five is a schema fault.
 
 An implementation that differs from the ruling under a disposition is not a failure, whichever
 implementation it is. The implementations are the rows of evidence.json and, for a case, kore.k
@@ -298,15 +298,19 @@ ALIAS_KEYS = {'name', SAME_AS}
 # alias's name, and compare matches the implementations' results against them as against any
 # reading's finals. An alias at a text entry holds none: there its answer is its target's (ALIAS_KEYS)
 ALIAS_FINALS = ('finals', 'finals_canonical')
-CASE_ALIAS_KEYS = ALIAS_KEYS | set(ALIAS_FINALS)
+# or, in their place, `kore` (k-rust-a8, 2026-11-29): [reading.kore.end] nomodel = "kk:<target entry>",
+# where the target's reading leaves the case's text no model (alias_faults, reading_end_faults)
+CASE_ALIAS_KEYS = ALIAS_KEYS | set(ALIAS_FINALS) | {'kore'}
 ALIAS_FORM = re.compile(r'kk:([^/#\s]+)(?:/([^/#\s]+))?#([^/#\s]+)\Z')
 # a [[reading]]'s value (SCHEMA.md 2.4, "A reading's value"; k-rust-a8, READVALUE): the reading's own
 # claim on whether the application its point is about has a value, judged by hand and read as
 # written, one of this closed set; at an entry of several points a table keyed by exactly the
 # reading's points, each value one of the set (value_form_faults; k-rust-a8, Q1). Every reading of an
-# entry a registry row names carries it, a fault at each that does not (reading_value_faults)
+# entry a registry row names carries it, a fault at each that does not (reading_value_faults).
+# nomodel (k-rust-a8, 2026-11-29): under the reading the text has no model, so it gives no finals
+# and its end is no model, whatever the application; no application is asked for a value there
 VALUE = 'value'
-READING_VALUES = ('some', 'none', 'some-or-none', 'not-a-value')
+READING_VALUES = ('some', 'none', 'some-or-none', 'not-a-value', 'nomodel')
 # a [[reading]]'s kore holds end alone, [reading.kore.end]: the end of the written KORE under the
 # reading, of the forms of [ruling.kore].end (SCHEMA.md, section 2.3, "The end under a reading")
 READING_KORE_KEYS = {'end'}
@@ -881,11 +885,22 @@ def alias_target(package, target, cache, current=None):
     return None
 
 
+def alias_nomodel_end(r):
+    """Whether the reading's kore is [reading.kore.end] of nomodel alone, the one end a case alias
+    states (k-rust-a8, 2026-11-29). Its id, the alias's target entry, is end_form_faults'
+    (alias_nomodel)."""
+    kore = r.get('kore') if isinstance(r, dict) else None
+    return (isinstance(kore, dict) and set(kore) == READING_KORE_KEYS and isinstance(kore['end'], dict)
+            and set(kore['end']) == {'nomodel'})
+
+
 def alias_faults(entry, package):
     """The faults of the entry's reading aliases against the catalogue (SCHEMA.md 2.4, "A reading
     alias"): an alias holds name and same_as only, and at a case its finals beside them, finals or
     finals_canonical (one or both, each a list of texts), which it must hold there (CASE_ALIAS_KEYS:
-    the case's final configurations under the target's reading); its target is a reading id of the catalogue,
+    the case's final configurations under the target's reading), or in their place, where under the
+    target's reading the case's text has no model, a [reading.kore.end] of nomodel alone (k-rust-a8,
+    2026-11-29; its id is reading_end_faults'), never both; its target is a reading id of the catalogue,
     kk:<id>[/<point>]#<reading>, whose reading is no alias itself (no chain; a walk that leads back
     to the alias is a cycle, an alias of itself one too); an entry of one point has its own readings
     or aliases, not both, since both would be of its one point, and an entry whose readings are
@@ -923,10 +938,21 @@ def alias_faults(entry, package):
                            + ' or '.join(ALIAS_FINALS) + ') only'
                            + (f', not {", ".join(extra)}: they are read from its target' if extra else ''))
             held = [k for k in ALIAS_FINALS if k in r]
-            if not held:
+            if 'kore' in r:
+                # (k-rust-a8, 2026-11-29) the end of the case under the target's reading may be no
+                # model while the case stays open: the alias then states that end, which has no
+                # final configuration, in place of its finals
+                if not alias_nomodel_end(r):
+                    out.append(f'{where}.kore: a case alias\'s kore holds end alone, whose one key is '
+                               'nomodel')
+                if held:
+                    out.append(f'{where}: a case alias whose end is no model holds no finals '
+                               f'({", ".join(held)}): under no model the program has no final configuration')
+            elif not held:
                 out.append(f'{where}: a case alias needs its finals ({" or ".join(ALIAS_FINALS)}), the '
                            "final configurations of the case's program under its target's reading, "
-                           'which the target does not state')
+                           'which the target does not state, or, where that reading leaves the case no '
+                           'model, a [reading.kore.end] of nomodel')
             for k in held:
                 if not is_texts(r[k]):
                     out.append(f'{where}.{k} is a list of texts')
@@ -1508,8 +1534,8 @@ def readings_without_value(entry):
 
 def value_form_faults(entry, i, r):
     """The faults of the form of reading i's value (SCHEMA.md 2.4, "A reading's value"): at an entry
-    of one point one of the four; at an entry of several points a table whose keys are exactly the
-    reading's points, each value one of the four. A reading there whose points is absent or not a
+    of one point one of the five; at an entry of several points a table whose keys are exactly the
+    reading's points, each value one of the five. A reading there whose points is absent or not a
     non-empty list is points_faults' fault, found before its value is read, so its value is not
     judged here. Which value a reading claims is judged by hand, and no rule here judges it."""
     if VALUE not in r:
@@ -1658,7 +1684,8 @@ def end_faults(entry, directory, index):
 
 
 def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at=None,
-                    open_rule='an id of ruling.kore.end whose entry decides no default'):
+                    open_rule='an id of ruling.kore.end whose entry decides no default',
+                    alias_nomodel=None):
     """The faults of one end table at `where`, of the forms of [ruling.kore].end. `open_at` is None for
     the strict end. For the default-mode end it is the set of ids an open default end may name: the
     strict end's ids whose entry decides no default; and there finals and nomodel are answers under
@@ -1678,7 +1705,12 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
     priority-smaller's one number) is the statement's claim: no TOML field marks a reading that fixes
     no single value, so it is not tested here. Naming that id is no self-refusal of an invalid or
     refusing text, so the self-naming rule does not reach it. A reading's end passes no `refuse_at`
-    (its reading fixes its point; `open_rule` names what its open set may name)."""
+    (its reading fixes its point; `open_rule` names what its open set may name).
+    `alias_nomodel` is the alias's target entry's full id at a case alias's end only
+    (reading_end_faults): its nomodel names that entry, the one whose ruling yields the no model,
+    settled or not, and no other, the case's own included (k-rust-a8, 2026-11-29); every other end
+    keeps the settled
+    rule."""
     ruling = entry['ruling']
     if not isinstance(end, dict) or len(end) != 1 or next(iter(end)) not in END_KEYS:
         return [f'{where} has exactly one of {", ".join(END_KEYS)}']
@@ -1720,6 +1752,13 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
     elif key == 'nomodel':
         if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
             out.append(f'{where}.nomodel: {value!r} names no entry by its full id')
+        elif alias_nomodel is not None:
+            # a case alias's end (k-rust-a8, 2026-11-29): a nomodel end names the entry whose ruling
+            # yields the no model, here the alias's target entry, under whose reading the case's
+            # text has none; settled or not, and no other id, the case's own included
+            if value != alias_nomodel:
+                out.append(f'{where}.nomodel: {value} is not the alias\'s target entry, {alias_nomodel}, '
+                           'the one id a case alias\'s nomodel names')
         elif index[value[3:]] != 'settled':
             out.append(f'{where}.nomodel: {value} is not settled')
         elif value != own and value not in rests:
@@ -1832,7 +1871,9 @@ def reading_end_faults(entry, directory, index):
     """The faults of each [[reading]]'s kore, [reading.kore.end] (SCHEMA.md, section 2.3, "The end
     under a reading"): a table holding end alone, beside an open [ruling.kore].end that names the
     entry, its one end key of the forms of ruling.kore.end, answered under the reading (so finals
-    and nomodel stand at an unsettled entry), an open naming only the strict end's other ids. And
+    and nomodel stand at an unsettled entry), an open naming only the strict end's other ids. A case
+    alias's end is nomodel naming its target entry, beside a strict end open on that entry
+    (alias_nomodel; k-rust-a8, 2026-11-29). And
     the reading default_end restates (restated_readings) carries one: without it expect.ts's
     DEFAULT_END_RESTATES leaves the restatement unchecked. Which end it is, is the entry's claim,
     compared with default_end by meaning in expect.ts, never here."""
@@ -1848,6 +1889,21 @@ def reading_end_faults(entry, directory, index):
             continue
         where = f'reading[{i}].kore'
         value = r['kore']
+        if is_alias(r):
+            # a case alias's end (k-rust-a8, 2026-11-29): nomodel alone (its form is alias_faults'),
+            # the end of the case under its target's reading, which fixes the target entry's point,
+            # so the strict end is open on that entry; its id is that entry's (alias_nomodel)
+            m = ALIAS_FORM.match(r[SAME_AS]) if isinstance(r[SAME_AS], str) else None
+            if entry.get('kind') != 'case' or not alias_nomodel_end(r) or m is None:
+                continue
+            target = f'kk:{m.group(1)}'
+            if target not in strict:
+                out.append(f'{where}.end stands beside an open ruling.kore.end that names the alias\'s '
+                           f'target entry, {target}, whose point the alias fixes')
+                continue
+            out += end_form_faults(entry, directory, index, value['end'], f'{where}.end',
+                                   open_at=strict - {target}, alias_nomodel=target)
+            continue
         if not isinstance(value, dict) or set(value) != READING_KORE_KEYS:
             out.append(f'{where} is a table holding end alone')
             continue

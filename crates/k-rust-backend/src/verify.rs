@@ -527,7 +527,16 @@ impl<'a> VerifyContext<'a> {
                     ));
                 };
                 let info = &ctx.sorts[name];
-                if !info.has_domain_values {
+                // A sort declared with a builtin domain's hook is that domain whether or not it
+                // carries hasDomainValues (kk:t405-hook-attribute [ruling.kore] (3), keyed on the
+                // hook alone), so its \dv denotes the hook's value; any other sort's \dv is read
+                // only where the sort declares domain values.
+                if !info.has_domain_values
+                    && !info
+                        .hook
+                        .as_deref()
+                        .is_some_and(k_rust_domain::DomainKind::is_builtin_domain_hook)
+                {
                     return Err(ctx.error(
                         "Sorts used with domain value must have the hasDomainValues attribute.",
                     ));

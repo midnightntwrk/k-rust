@@ -1,0 +1,384 @@
+//@ 7
+  sort SortS{} []
+//@ 15
+  sort Sort64{} [nat{}("64")]
+//@ 16
+  sort Sort8{} [nat{}("8")]
+//@ 50
+  symbol Lblc'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(SortMInt{Sort64{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+//@ 51
+  symbol Lbld'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(SortMInt{Sort8{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+//@ 58
+  symbol Lblis64{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 59
+  symbol Lblis8{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 72
+  symbol LblisMInt'LBra'64'RBra'{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 73
+  symbol LblisMInt'LBra'8'RBra'{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 75
+  symbol LblisS{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 93
+  symbol Lblproject'Coln'MInt'LBra'64'RBra'{}(SortK{}) : SortMInt{Sort64{}} [function{}()]
+//@ 94
+  symbol Lblproject'Coln'MInt'LBra'8'RBra'{}(SortK{}) : SortMInt{Sort8{}} [function{}()]
+//@ 96
+  symbol Lblproject'Coln'S{}(SortK{}) : SortS{} [function{}()]
+//@ 117
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortS{}, SortKItem{}} (From:SortS{}))) [subsort{SortS{}, SortKItem{}}()] // subsort
+//@ 121
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortMInt{Sort8{}}, SortKItem{}} (From:SortMInt{Sort8{}}))) [subsort{SortMInt{Sort8{}}, SortKItem{}}()] // subsort
+//@ 122
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortMInt{Sort64{}}, SortKItem{}} (From:SortMInt{Sort64{}}))) [subsort{SortMInt{Sort64{}}, SortKItem{}}()] // subsort
+//@ 160
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(K0:SortMInt{Sort64{}}))) [functional{}()] // functional
+//@ 161
+  axiom{}\implies{SortS{}} (\and{SortS{}} (Lblc'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(X0:SortMInt{Sort64{}}), Lblc'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(Y0:SortMInt{Sort64{}})), Lblc'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(\and{SortMInt{Sort64{}}} (X0:SortMInt{Sort64{}}, Y0:SortMInt{Sort64{}}))) [constructor{}()] // no confusion same constructor
+//@ 162
+  axiom{}\not{SortS{}} (\and{SortS{}} (Lblc'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(X0:SortMInt{Sort64{}}), Lbld'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(Y0:SortMInt{Sort8{}}))) [constructor{}()] // no confusion different constructors
+//@ 163
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(K0:SortMInt{Sort8{}}))) [functional{}()] // functional
+//@ 164
+  axiom{}\implies{SortS{}} (\and{SortS{}} (Lbld'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(X0:SortMInt{Sort8{}}), Lbld'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(Y0:SortMInt{Sort8{}})), Lbld'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(\and{SortMInt{Sort8{}}} (X0:SortMInt{Sort8{}}, Y0:SortMInt{Sort8{}}))) [constructor{}()] // no confusion same constructor
+//@ 167
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lblis64{}(K0:SortK{}))) [functional{}()] // functional
+//@ 168
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lblis8{}(K0:SortK{}))) [functional{}()] // functional
+//@ 181
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblisMInt'LBra'64'RBra'{}(K0:SortK{}))) [functional{}()] // functional
+//@ 182
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblisMInt'LBra'8'RBra'{}(K0:SortK{}))) [functional{}()] // functional
+//@ 184
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblisS{}(K0:SortK{}))) [functional{}()] // functional
+//@ 204
+  axiom{} \or{SortKItem{}} (\exists{SortKItem{}} (Val:SortBool{}, inj{SortBool{}, SortKItem{}} (Val:SortBool{})), \exists{SortKItem{}} (Val:SortGeneratedCounterCell{}, inj{SortGeneratedCounterCell{}, SortKItem{}} (Val:SortGeneratedCounterCell{})), \exists{SortKItem{}} (Val:SortGeneratedCounterCellOpt{}, inj{SortGeneratedCounterCellOpt{}, SortKItem{}} (Val:SortGeneratedCounterCellOpt{})), \exists{SortKItem{}} (Val:SortGeneratedTopCell{}, inj{SortGeneratedTopCell{}, SortKItem{}} (Val:SortGeneratedTopCell{})), \exists{SortKItem{}} (Val:SortGeneratedTopCellFragment{}, inj{SortGeneratedTopCellFragment{}, SortKItem{}} (Val:SortGeneratedTopCellFragment{})), \exists{SortKItem{}} (Val:SortInt{}, inj{SortInt{}, SortKItem{}} (Val:SortInt{})), \exists{SortKItem{}} (Val:SortKCell{}, inj{SortKCell{}, SortKItem{}} (Val:SortKCell{})), \exists{SortKItem{}} (Val:SortKCellOpt{}, inj{SortKCellOpt{}, SortKItem{}} (Val:SortKCellOpt{})), \exists{SortKItem{}} (Val:SortKConfigVar{}, inj{SortKConfigVar{}, SortKItem{}} (Val:SortKConfigVar{})), \exists{SortKItem{}} (Val:SortList{}, inj{SortList{}, SortKItem{}} (Val:SortList{})), \exists{SortKItem{}} (Val:SortMInt{Sort64{}}, inj{SortMInt{Sort64{}}, SortKItem{}} (Val:SortMInt{Sort64{}})), \exists{SortKItem{}} (Val:SortMInt{Sort8{}}, inj{SortMInt{Sort8{}}, SortKItem{}} (Val:SortMInt{Sort8{}})), \exists{SortKItem{}} (Val:SortMap{}, inj{SortMap{}, SortKItem{}} (Val:SortMap{})), \exists{SortKItem{}} (Val:SortS{}, inj{SortS{}, SortKItem{}} (Val:SortS{})), \exists{SortKItem{}} (Val:SortSet{}, inj{SortSet{}, SortKItem{}} (Val:SortSet{})), \bottom{SortKItem{}}()) [constructor{}()] // no junk
+//@ 205
+  axiom{} \or{SortMInt{Sort64{}}} (\top{SortMInt{Sort64{}}}(), \bottom{SortMInt{Sort64{}}}()) [constructor{}()] // no junk (TODO: fix bug with \dv)
+//@ 206
+  axiom{} \or{SortMInt{Sort8{}}} (\top{SortMInt{Sort8{}}}(), \bottom{SortMInt{Sort8{}}}()) [constructor{}()] // no junk (TODO: fix bug with \dv)
+//@ 207
+  axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortMInt{Sort64{}}, Lblc'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(X0:SortMInt{Sort64{}})), \exists{SortS{}} (X0:SortMInt{Sort8{}}, Lbld'LParUndsRParUnds'T800-MINT-KORE-WIDTH'Unds'S'Unds'MInt{}(X0:SortMInt{Sort8{}})), \bottom{SortS{}}()) [constructor{}()] // no junk
+//@ 213
+// rule is64(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(309d69e30e85e46cd3add95f1586a34f6ffee4e05119b363eba7aefa4798bd0f), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:Sort64{},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{Sort64{}, SortKItem{}}(Var'Unds'Gen0:Sort64{}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      Lblis64{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("309d69e30e85e46cd3add95f1586a34f6ffee4e05119b363eba7aefa4798bd0f"), owise{}()]
+//@ 214
+// rule is64(inj{64,KItem}(64))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(a5ccaf5af9a65df630230e540092eb2765cb936a3b6be9e3ae0b84f1998ee1b0)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{Sort64{}, SortKItem{}}(Var64:Sort64{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      Lblis64{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("a5ccaf5af9a65df630230e540092eb2765cb936a3b6be9e3ae0b84f1998ee1b0")]
+//@ 215
+// rule is8(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(2693b34deac73e1411d745533a5673c7108f2ffdf2d1de825a8f339042505087), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:Sort8{},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{Sort8{}, SortKItem{}}(Var'Unds'Gen0:Sort8{}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      Lblis8{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("2693b34deac73e1411d745533a5673c7108f2ffdf2d1de825a8f339042505087"), owise{}()]
+//@ 216
+// rule is8(inj{8,KItem}(8))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(42dbfef0cc222566717dc14d605a28a13cd4f1ae758af6b7068bd1b5a4b7af24)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{Sort8{}, SortKItem{}}(Var8:Sort8{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      Lblis8{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("42dbfef0cc222566717dc14d605a28a13cd4f1ae758af6b7068bd1b5a4b7af24")]
+//@ 240
+// rule `isMInt{64}`(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(cb62dfeb7ce13fecc41740092599566cb2fcc11688f0571c23cf42732b214656), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:SortMInt{Sort64{}},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{SortMInt{Sort64{}}, SortKItem{}}(Var'Unds'Gen0:SortMInt{Sort64{}}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      LblisMInt'LBra'64'RBra'{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("cb62dfeb7ce13fecc41740092599566cb2fcc11688f0571c23cf42732b214656"), owise{}()]
+//@ 241
+// rule `isMInt{64}`(inj{MInt,KItem}(MInt))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(63035413b949c0bac193564937cd502a2c3aa53182ed2de338fa33c703cbf28f)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortMInt{Sort64{}}, SortKItem{}}(VarMInt:SortMInt{Sort64{}}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblisMInt'LBra'64'RBra'{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("63035413b949c0bac193564937cd502a2c3aa53182ed2de338fa33c703cbf28f")]
+//@ 242
+// rule `isMInt{8}`(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(c524ef7af377d50f6e353d4405ff96ab03c5f8bf1a73f9de692ab8bce7eb8172), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:SortMInt{Sort8{}},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{SortMInt{Sort8{}}, SortKItem{}}(Var'Unds'Gen0:SortMInt{Sort8{}}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      LblisMInt'LBra'8'RBra'{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("c524ef7af377d50f6e353d4405ff96ab03c5f8bf1a73f9de692ab8bce7eb8172"), owise{}()]
+//@ 243
+// rule `isMInt{8}`(inj{MInt,KItem}(MInt))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(023f885d6950498760bc9a5ab8b2d471d0ce16dacec268c553169b40e375df70)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortMInt{Sort8{}}, SortKItem{}}(VarMInt:SortMInt{Sort8{}}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblisMInt'LBra'8'RBra'{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("023f885d6950498760bc9a5ab8b2d471d0ce16dacec268c553169b40e375df70")]
+//@ 246
+// rule isS(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(339597adb45840fb2474351fa61eff289b43cae465f29c1c8cd39a39e33810bf), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:SortS{},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{SortS{}, SortKItem{}}(Var'Unds'Gen0:SortS{}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      LblisS{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("339597adb45840fb2474351fa61eff289b43cae465f29c1c8cd39a39e33810bf"), owise{}()]
+//@ 247
+// rule isS(inj{S,KItem}(S))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(5e40b2e5f58c66c937ce9330c1d3dabc618df014edc131b5bf7f417ebf857a7a)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortS{}, SortKItem{}}(VarS:SortS{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblisS{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("5e40b2e5f58c66c937ce9330c1d3dabc618df014edc131b5bf7f417ebf857a7a")]
+//@ 261
+// rule `project:MInt{64}`(inj{MInt,KItem}(K))=>K requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(7f14eb6497f756642828728a6f83c13ac9c7e3c39e956f4ccebb2a5169359142), projection]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortMInt{Sort64{}}, SortKItem{}}(VarK:SortMInt{Sort64{}}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortMInt{Sort64{}},R} (
+      Lblproject'Coln'MInt'LBra'64'RBra'{}(X0:SortK{}),
+     \and{SortMInt{Sort64{}}} (
+       VarK:SortMInt{Sort64{}},
+        \top{SortMInt{Sort64{}}}())))
+  [UNIQUE'Unds'ID{}("7f14eb6497f756642828728a6f83c13ac9c7e3c39e956f4ccebb2a5169359142")]
+//@ 262
+// rule `project:MInt{8}`(inj{MInt,KItem}(K))=>K requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(1a08906672ed661e62b7898cc2e6c229203893f6e04c898ae5e5517f2cd0451a), projection]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortMInt{Sort8{}}, SortKItem{}}(VarK:SortMInt{Sort8{}}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortMInt{Sort8{}},R} (
+      Lblproject'Coln'MInt'LBra'8'RBra'{}(X0:SortK{}),
+     \and{SortMInt{Sort8{}}} (
+       VarK:SortMInt{Sort8{}},
+        \top{SortMInt{Sort8{}}}())))
+  [UNIQUE'Unds'ID{}("1a08906672ed661e62b7898cc2e6c229203893f6e04c898ae5e5517f2cd0451a")]
+//@ 264
+// rule `project:S`(inj{S,KItem}(K))=>K requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(6b18df72f5f0af53453111271577dd5ec06985f2d239fe52dc61fb1afde41e4c), projection]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortS{}, SortKItem{}}(VarK:SortS{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortS{},R} (
+      Lblproject'Coln'S{}(X0:SortK{}),
+     \and{SortS{}} (
+       VarK:SortS{},
+        \top{SortS{}}())))
+  [UNIQUE'Unds'ID{}("6b18df72f5f0af53453111271577dd5ec06985f2d239fe52dc61fb1afde41e4c")]

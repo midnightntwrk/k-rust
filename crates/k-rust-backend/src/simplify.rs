@@ -5086,10 +5086,24 @@ fn has_equations(definition: &BackendDefinition, term: &Term) -> bool {
         || definition.simplification_theory().contains_key(&index)
 }
 
-/// The reason to refuse `term`, a hooked application on constructor-like arguments that term
+/// The reason to refuse `term`, a hooked application on concrete arguments that term
 /// simplification left unevaluated because the backend does not compute it: a result above a
 /// size bound, or an uncomputed application the backend defers ([`defers_uncomputed`]). `None`
 /// for any other term.
+///
+/// Concrete arguments are variable-free trees of constructors, plain symbols and domain values
+/// (`concrete_after_normalization`), the constructor-like ones among them. Each denotes one
+/// element in a model, so the application denotes one value there too; where the evaluator could
+/// not tell which (`KEQUAL.eq` of `kseq(a, dotk)` and `kseq(b, dotk)` when no written fact sets
+/// `a` and `b` apart, true in some models and false in others), the value is no less uncomputed
+/// than on constructor-like arguments, and a final or a condition holding it would read as the
+/// semantics' answer. An application over a variable is not refused here: it is a symbolic
+/// state's description, whatever the variable's value.
+///
+/// Off constructor-like arguments only that case is refused, an evaluator that met the arguments
+/// and gave no value (`NotApplicable`). An evaluator's own reason there (no evaluator, an argument
+/// sort it does not read, a value the definition leaves open) is not taken up: the other checks
+/// of the run (an open point's halt among them) still answer such an application as before.
 fn uncomputed_refusal(
     definition: &BackendDefinition,
     term: &Term,
@@ -5105,13 +5119,17 @@ fn uncomputed_refusal(
     };
     if !arguments
         .iter()
-        .all(|argument| argument.attributes().constructor_like)
+        .all(|argument| argument.attributes().concrete_after_normalization)
     {
         return Ok(None);
     }
+    let constructor_like = arguments
+        .iter()
+        .all(|argument| argument.attributes().constructor_like);
     let outcome =
         match evaluate_builtin(term, definition)?.map_err(SimplificationError::of_builtin)? {
             BuiltinResult::NotApplicable => None,
+            BuiltinResult::Unsupported(_) if !constructor_like => return Ok(None),
             BuiltinResult::Unsupported(reason) => Some(reason),
             BuiltinResult::Value(_) | BuiltinResult::Bottom(_) | BuiltinResult::Effect(_) => {
                 return Ok(None);

@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "0ff30f8faf542e1b0c6c71af6ad57d0b8ccaf89caab68ba5f6f25e8caa1348cc",
+  "t800-mint-kore-width.k": "13090c71350fb9e3821202aa5c0a72396aafa657527697a256486296c7f973f3"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t800-mint-kore-width.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "94ea3f0dc239d7e164e980114144c082b9e7355c818fdb61bc82d7af6872004b",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

@@ -1351,10 +1351,12 @@ fn a_value_nested_too_deep_is_refused_without_exhausting_the_stack() {
 }
 
 /// FZ-G6+09 review N8: a builtin hooked under a second name without literal syntax of its own
-/// (`AInt`) has no domain values, so a hole of it is refused when the campaign is built
-/// (`NoGenerator`), not run case after case with a base literal that reads back at no sort it
-/// has. A renamed sort with its own literals (`MyInt`) prints a text that reads back as its
-/// value. A renamed sort whose literal syntax has another shape than its base's (a hexadecimal
+/// (`AInt`) has its base's values (kk:t405-hook-attribute D), so where values are KORE a hole of
+/// it is the renamed Int, `\dv{SortAInt}("5")` being 5. K text has no literal of it: a base
+/// literal reads back as an `Int`, at no sort the hole has, so where values are K text the hole
+/// is refused when the campaign is built (`NoGenerator`), not run case after case. Before the
+/// hook alone gave the sort its domain, both routes refused it. A renamed sort with its own
+/// literals (`MyInt`) prints a text that reads back as its value. A renamed sort whose literal syntax has another shape than its base's (a hexadecimal
 /// token over `INT.Int`) would print a base literal its grammar does not read; the per-case round
 /// trip refuses such a case (`rejected`), so no witness carries that text.
 #[test]
@@ -1363,7 +1365,11 @@ fn a_renamed_sort_without_its_own_literals_is_refused() {
     let syntax = values_syntax();
     assert_eq!(
         resolve_value_sort("AInt", &none(), &definition.backend),
-        Err(SortRefusal::NoGenerator)
+        Ok(ValueSort::Renamed {
+            sort: "AInt".into(),
+            kore_sort: "SortAInt".into(),
+            base: Box::new(ValueSort::Int),
+        })
     );
     assert_eq!(
         syntax.resolve("AInt", &none(), &definition.backend),

@@ -1437,3 +1437,316 @@ fn a_run_under_named_readings_lists_them_or_could_not_apply_them() {
         }
     }
 }
+
+// N is Int's domain by its sort hook alone: no hasDomainValues{}(). E has neither, so a \dv of
+// it is read by no convention.
+const HOOK_ALONE: &str = r#"
+[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}()]
+  symbol Lbld{}(SortE{}) : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), Lblc{}(\dv{SortN{}}("07"))) []
+endmodule []
+"#;
+
+/// A sort declared with a builtin domain's hook is that domain whether or not it carries
+/// `hasDomainValues{}()`: kk:t405-hook-attribute [ruling.kore] (3) keys the sort convention on the
+/// hook attribute alone, and KORE's validity conditions name no attribute
+/// (kk:t440-hookless-token-dv (2)). So `\dv{SortN{}}("07")` in the text is the integer 7, its
+/// canonical text `7`, and the run answers finals; before, the load refused the text for the
+/// missing attribute. A start that writes such a literal is read too. The contrast: a `\dv` of a
+/// sort with neither attribute is still refused at the start.
+#[test]
+fn a_domain_value_at_a_sort_hooked_alone_is_its_hooks_value() {
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match direct_record(HOOK_ALONE, "M", "Lblgo{}()", BUDGET, mode)
+            .unwrap()
+            .answer
+        {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(
+                    printed(&finals),
+                    [compact(r#"Lblc{}(\dv{SortN{}}("7"))"#)],
+                    "{mode:?}"
+                );
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+        let start = r#"Lblc{}(\dv{SortN{}}("5"))"#;
+        match direct_record(HOOK_ALONE, "M", start, BUDGET, mode)
+            .unwrap()
+            .answer
+        {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), [compact(start)], "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+        let unread = r#"Lbld{}(\dv{SortE{}}("5"))"#;
+        let answer = direct_record(HOOK_ALONE, "M", unread, BUDGET, mode)
+            .unwrap()
+            .answer;
+        assert!(
+            !matches!(answer, DirectAnswer::Finals(_)),
+            "{mode:?}: {answer:?}"
+        );
+    }
+}
+
+/// The record of the native control `control` in `mode`.
+fn control_record(control: &str, mode: ReadingModeArg) -> k_rust::direct_answer::DirectRecord {
+    let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+    let (text, start, module) = case_inputs(&document);
+    direct_record(&text, &module, &start, BUDGET, mode).unwrap()
+}
+
+/// The finals `end.toml` of the native control `control` states as its one end.
+fn control_finals(control: &str) -> Vec<String> {
+    let end: toml::Table = fs::read_to_string(catalogue().join(format!(
+        "native/controls/{control}/end.toml"
+    )))
+    .unwrap()
+    .parse()
+    .unwrap();
+    end["end"].as_array().unwrap()[0]["finals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|final_| compact(final_.as_str().unwrap()))
+        .collect()
+}
+
+/// c56-h3-keq-true: `KEQUAL.eq` at `(K, K) : B`, `B` hooked `BOOL.Bool` under another name than
+/// `SortBool`. The library's value `true` is a Boolean, an element of `B` (kk:t405-hook-attribute
+/// D), so it stands at the declared sort as `\dv{SortB{}}("true")` (kk:t207-hook-result-sort
+/// (1)), and the end is end.toml's in both modes. Before, the evaluator's `\dv{SortBool{}}` was
+/// dropped as of another sort, and the run stopped at an unevaluated `KEQUAL.eq`.
+#[test]
+fn c56_keq_at_a_bool_sort_of_another_name_answers_its_end() {
+    let control = "c56-h3-keq-true";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
+// c58-h3-keq-ctors-apart's KEQUAL part with its apartness carried by `constructor{}()`, not by
+// written facts (c58's own, which the c58 test below reads): `a` and `b` two constructors of KItem.
+const KEQ_CTORS_APART: &str = r#"
+[]
+module M
+  sort SortS{} []
+  sort SortK{} []
+  sort SortKItem{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), functional{}(), hook{}("KEQUAL.eq")]
+  hooked-symbol Lblnek{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), functional{}(), hook{}("KEQUAL.ne")]
+  symbol Lbld{}(SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), Lbld{}(Lbleqk{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lblb{}(), dotk{}())), Lblnek{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lblb{}(), dotk{}())))) []
+endmodule []
+"#;
+
+/// The KEQUAL part of c58-h3-keq-ctors-apart and c57-h3-keq-literals-apart: `KEQUAL.eq` and
+/// `KEQUAL.ne` of two different sequences at `(K, K) : B`, `B` hooked `BOOL.Bool`. The values
+/// `false` and `true` are Booleans, elements of `B`, and stand at the declared sort
+/// (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1)): the final is
+/// `d(\dv{SortB{}}("false"), \dv{SortB{}}("true"))`, c57's shape with c58's arguments.
+#[test]
+fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match direct_record(KEQ_CTORS_APART, "M", "Lblgo{}()", BUDGET, mode)
+            .unwrap()
+            .answer
+        {
+            DirectAnswer::Finals(finals) => assert_eq!(
+                printed(&finals),
+                [compact(
+                    r#"Lbld{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))"#
+                )],
+                "{mode:?}"
+            ),
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// c57-h3-keq-literals-apart: `KEQUAL.eq` and `KEQUAL.ne` of `kseq(k(7), dotk)` and
+/// `kseq(k(8), dotk)` at `(K, K) : B`. The two literals of `N`, a sort hooked `INT.Int` alone, are
+/// different integers and so apart (kk:t405-hook-attribute [ruling.kore] (3)); `k` and `kseq` are
+/// one way by written facts, which carry that apartness up to the sequences. The end is end.toml's
+/// `c(false, true)` in both modes.
+#[test]
+fn c57_keq_of_sequences_of_apart_literals_answers_its_end() {
+    let control = "c57-h3-keq-literals-apart";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// c58-h3-keq-ctors-apart: `KEQUAL.eq` of `kseq(a, dotk)` and `kseq(b, dotk)`, where the text writes
+/// that `a` and `b` are apart and that `kseq` is one way, so the sequences are different elements.
+/// The end is end.toml's `c(false)` in both modes.
+#[test]
+fn c58_keq_of_sequences_of_written_apart_items_answers_its_end() {
+    let control = "c58-h3-keq-ctors-apart";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
+// c58-h3-keq-ctors-apart without its fact that `a` and `b` are apart: some models make them one
+// element and others two, so `eqk(kseq(a, dotk), kseq(b, dotk))` is true in some and false in
+// others.
+const KEQ_ITEMS_UNDECIDED: &str = r#"
+[]
+module M
+  sort SortS{} []
+  sort SortK{} []
+  sort SortKItem{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  axiom{} \implies{SortK{}} (\and{SortK{}} (kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}} (X1:SortK{}, Y1:SortK{}))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbleqk{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lblb{}(), dotk{}())))) []
+endmodule []
+"#;
+
+// c57-h3-keq-literals-apart without its fact that `k` is one way: some models send 7 and 8 to one
+// item, so the two sequences are one element there and two elsewhere.
+const KEQ_LITERALS_UNDECIDED: &str = r#"
+[]
+module M
+  sort SortS{} []
+  sort SortK{} []
+  sort SortKItem{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}, SortB{}) : SortS{} []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  symbol Lblk{}(SortN{}) : SortKItem{} []
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  hooked-symbol Lblnek{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.ne")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblk{}(K0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}))) []
+  axiom{} \implies{SortK{}} (\and{SortK{}} (kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}} (X1:SortK{}, Y1:SortK{}))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbleqk{}(kseq{}(Lblk{}(\dv{SortN{}}("7")), dotk{}()), kseq{}(Lblk{}(\dv{SortN{}}("8")), dotk{}())), Lblnek{}(kseq{}(Lblk{}(\dv{SortN{}}("7")), dotk{}()), kseq{}(Lblk{}(\dv{SortN{}}("8")), dotk{}())))) []
+endmodule []
+"#;
+
+/// c57's and c58's texts without the fact that sets their sequences apart: `KEQUAL.eq` of them is
+/// true in some models and false in others, which the evaluator cannot tell. The run does not
+/// present the state holding the unevaluated `eqk` (and `nek`) as a final, which would read as
+/// the semantics' answer; it stops at the hook, as it does for one on constructor-like arguments.
+/// Before, both texts answered that state as their one final in both modes.
+#[test]
+fn keq_of_sequences_not_known_apart_stops_at_the_hook() {
+    for text in [KEQ_ITEMS_UNDECIDED, KEQ_LITERALS_UNDECIDED] {
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            match direct_record(text, "M", "Lblgo{}()", BUDGET, mode)
+                .unwrap()
+                .answer
+            {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(ticket, tickets::HOOK, "{mode:?}: {cause}");
+                    assert!(cause.contains("KEQUAL"), "{mode:?}: {cause}");
+                }
+                other => panic!("{mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// c59-h3-keq-undecided: c58's text with `e` in `b`'s place and no fact that sets `a` and `e`
+/// apart, so `eqk` of the two sequences is true in some models and false in others. end.toml's end
+/// is unsupported (kore.k's KK-WAVE0-L3-UNSTATED); krust stops at the hook in both modes. Before,
+/// it answered the state holding the unevaluated `eqk` as its one final.
+#[test]
+fn c59_keq_of_sequences_not_known_apart_is_unsupported() {
+    let control = "c59-h3-keq-undecided";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::HOOK, "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// c1203-kdparam-t207-free-other-sig: `fr` hooked `FFI.free` at `(N) : N`, `N` hooked `INT.Int`.
+/// The library's value `.K` is no integer, so it lies outside the declared result sort, the
+/// point kk:t207-hook-result-sort (7). A strict run stops there, naming the row
+/// hook-at-declared-sort. Under its decided default `hook-carries` (the row's scope note at (7))
+/// `fr(5)` has no value; go's right side then denotes nothing, and under t03's default
+/// `applied-blocks` go has no successor and is no final: the end is no finals, both readings
+/// recorded. Before, every mode stopped at `FFI.free` having no evaluator (after the load, which
+/// refused `\dv{SortN{}}` for want of hasDomainValues). end.toml states the same: the end open on
+/// t207 and t03, and `[default_end]` no finals under those two defaults.
+#[test]
+fn c1203_free_at_an_int_sort_has_no_value_under_hook_carries() {
+    let control = "c1203-kdparam-t207-free-other-sig";
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("hook-at-declared-sort"), "{cause}");
+        }
+        other => panic!("strict: {other:?}"),
+    }
+    let record = control_record(control, ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => assert!(finals.is_empty(), "{finals:?}"),
+        other => panic!("default: {other:?}"),
+    }
+    for reading in [
+        "kk:t207-hook-result-sort#hook-carries",
+        "kk:t03-applied-rule-blocks#applied-blocks",
+    ] {
+        assert!(
+            record.readings.iter().any(|taken| taken == reading),
+            "{reading}: {:?}",
+            record.readings
+        );
+    }
+}
