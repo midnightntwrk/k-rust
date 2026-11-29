@@ -5325,6 +5325,35 @@ mod tests {
         }
     }
 
+    /// `Z3Solver::in_scope` makes no options of its own: the solver it hands a scope that takes no
+    /// prelude readings is the reading-free variant, built with the handle's options, so its
+    /// budget is the one the handle was given (units by default).
+    #[test]
+    fn the_reading_free_variant_keeps_the_handles_options() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let definition = functional_alone_lemma_definition();
+        let options = Z3Options {
+            budget: SmtBudget::Units(std::num::NonZeroU32::new(1234).expect("nonzero")),
+            retry_limit: 2,
+        };
+        let solver = Z3Solver::with_options(&definition, options).expect("Z3 should start");
+        assert!(solver.reading_free.is_some());
+        let _scope = ReadingScope::enter(ReadingMode::Strict);
+        let used = solver.in_scope();
+        assert!(
+            !std::ptr::eq(used, &solver),
+            "a strict scope uses the reading-free variant"
+        );
+        assert_eq!(used.options, options);
+        assert_eq!(
+            Z3Solver::new(&definition)
+                .expect("Z3 should start")
+                .in_scope()
+                .options,
+            Z3Options::DEFAULT
+        );
+    }
+
     /// a8 ruling: a lemma whose statement rests on a reading is in the default prelude, with the
     /// reading, and out of the prelude that holds in every reading. `p-zero` rests on
     /// `functional-axiom` alone.

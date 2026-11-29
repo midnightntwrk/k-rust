@@ -2044,6 +2044,7 @@ pub(crate) fn read_for_prelude<T>(
 /// they are decided. A strict scope, a withholding one, work in no scope, and a scope under named
 /// readings (which may name another reading of a parameter the prelude rests on) use the
 /// prelude without those lemmas, which holds in every reading; nothing is recorded then.
+#[cfg(feature = "z3")]
 pub(crate) fn takes_prelude_readings(readings: &[ParameterReading]) -> bool {
     if !matches!(scope_key(), Some((ReadingMode::Default, _, 0))) {
         return false;

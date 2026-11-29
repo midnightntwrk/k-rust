@@ -190,6 +190,15 @@ const PRODUCERS: &[Producer] = &[
         item: "Z3Solver::with_options_and_prelude",
         test: (THIS, "library_defaults_are_units"),
     },
+    // The variant a scope uses (the prelude keyed by reading scope): the handle's own options.
+    Producer {
+        file: "crates/k-rust-backend/src/smt/z3.rs",
+        item: "Z3Solver::in_scope",
+        test: (
+            "crates/k-rust-backend/src/smt/z3.rs",
+            "the_reading_free_variant_keeps_the_handles_options",
+        ),
+    },
     // The wire and the bindings' fields.
     Producer {
         file: "crates/k-rust/src/backend/mod.rs",
