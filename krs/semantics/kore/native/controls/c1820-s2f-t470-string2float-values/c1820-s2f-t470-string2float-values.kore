@@ -1,0 +1,24 @@
+[]
+module C1820-S2F-T470-STRING2FLOAT-VALUES
+  sort SortS{} []
+  // F is Float's domain and T String's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc1{}(SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc2{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // String2Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1815)
+  hooked-symbol Lbls2f{}(SortT{}) : SortF{} [function{}(), hook{}("STRING.string2float")]
+  // go steps to c1 of s2f at two literals of both of t90's readings, and to c2 of s2f at " 1.0"
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc1{}(Lbls2f{}(\dv{SortT{}}("1.5")), Lbls2f{}(\dv{SortT{}}("2.5e-1f")))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc2{}(Lbls2f{}(\dv{SortT{}}(" 1.0")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc1{}(Y0:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc2{}(Y0:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc1{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc1{}(X0:SortF{}, X1:SortF{}), Lblc1{}(Y0:SortF{}, Y1:SortF{})), Lblc1{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblc1{}(X0:SortF{}, X1:SortF{}), Lblc2{}(Y0:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc2{}(K0:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc2{}(X0:SortF{}), Lblc2{}(Y0:SortF{})), Lblc2{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, Lblc1{}(X0:SortF{}, X1:SortF{}))), \exists{SortS{}}(X0:SortF{}, Lblc2{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

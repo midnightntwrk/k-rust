@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c1908-kdlistpat-t38-list-no-frame-longer (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDLISTPAT); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries a List pattern of two element patterns and no frame at a list of
+# three items: no valuation, so the start is final (a pattern with no frame is not a prefix).
+module = "C1908-KDLISTPAT-T38-LIST-NO-FRAME-LONGER"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+the tool adds nothing).
+The text: c1907-kdlistpat-t38-list-no-frame-same-length's, the rewrite axiom
+a(concat(elem(X), elem(Y))) => b(X, Y) at T, the library's List sort. The start is
+a(concat(elem(1), concat(elem(2), elem(3)))), a(t) with t the list 1, 2, 3 in that order
+(kk:t34-collection-values [ruling] and [ruling.kore] (2)(b)).
+The match. By a's no-confusion axiom, a(concat(elem(X), elem(Y))) denotes a(t) exactly where
+concat(elem(X), elem(Y)) denotes t (kk:t38-collection-patterns [ruling] reason (2), said of any left
+side). concat(elem(X), elem(Y)) is the list X, Y, of two items, at every valuation; two lists of a
+different number of items are different lists (kk:t34-collection-values [ruling.kore] (2)(c): P is
+\bottom where n and m differ, and (3)). t has three items, so the left side denotes a(t) at no
+valuation, and the axiom states nothing at a(t).
+The step. No rule gives a(t) a successor: a(t) is final (kk:t06-final-configuration).
+The end: the final a(t), its list written right-nested, concat(elem(1), concat(elem(2), elem(3)))
+(../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled entry
+bears: unit, elem and concat are one element each by their hooks (kk:t405-hook-attribute [ruling] (A))
+and by their written sentences, and a by its written sentences. The end is the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lbla{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3")))))''',
+]

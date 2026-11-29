@@ -1,0 +1,62 @@
+# The end the native kore.k must give the control c1308-strslice-t712-chrchar-surrogate-no-value (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1308-STRSLICE-T712-CHRCHAR-SURROGATE-NO-VALUE"
+argument = '''
+Text K-shaped: kompileShape (native/tools/kshape.ts's binding call) adds nothing to it; the derivation
+below uses only the hand-written sentences.
+KSHAPE3: the written facts beyond the rules are go's, d's and c's (apart, one-to-one, no junk); chr, not
+total, has no one-value axiom, so they state nothing of chr(55296): neither its value nor that it has
+none.
+The text: c820-kddefcite-t712-chrchar-surrogate's, with a constant d and a second rewrite axiom go => d,
+as c1303-depart-t470-string2float-off-syntax adds one to its text. A sort T declared with
+hook{}("STRING.String") and N with hook{}("INT.Int"); chr declared with hook{}("STRING.chr") at
+(N) : T, function{}() and no total{}(), as K's text declares chrChar (domains.md:1742); constants go and
+d, and c of one argument at T; and two rewrite axioms, neither with a priority attribute, so of one
+priority: (1) go => c(chr(55296)) and (2) go => d. No name is read (kk:t405-hook-attribute
+[ruling.kore] (1) to (3)): T is String's domain and N Int's by their sort hooks, and chr passes t405
+(2)'s test at the sorts K's text states STRING.chr at, (Int) : String.
+The value of chr(55296). chrChar(n) is the character whose number is n (domains.md:1738-1739). 55296 is
+0xD800, the first surrogate: a code point, so no point of kk:t174-chr-off-range's. Whether a String
+holds it is kk:t802-string-surrogate-characters's point, which the text leaves open (its readings
+scalar-values-only, surrogates-are-characters and rest), and under scalar-values-only no character has
+the number 55296, kk:t712-chrchar-surrogate's point, which the text leaves open too.
+The strict end. Under the text the end is open on two points. Under t802's surrogates-are-characters
+chr(55296) is the String of the one character U+D800, which no KORE literal writes (kore-syntax.md:33),
+so c of it is a successor of go under (1), beside d. Under scalar-values-only it is what t712's reading
+gives, and t712's readings alone part the end there: {d} under no-value, {c(chr(55296)), d} under
+rest. Each entry's readings change the end with the other's fixed, so the open set is both: the
+strict block is open on kk:t712-chrchar-surrogate and kk:t802-string-surrogate-characters
+(../SCHEMA.md 2.3, the open set).
+The default end. Under the registry's decided readings, string-surrogate-code-points = scalar-values-only
+(kk:t802-string-surrogate-characters) and chrchar-surrogate-number = no-value (kk:t712-chrchar-surrogate,
+row of rel51): no String holds a surrogate, so no character has the number 55296, and chr(55296) has no
+value. The defaults name chrchar-surrogate-number alone: its no-value states that chr(55296) has no
+value by itself, and string-surrogate-code-points has no mutant (below), so naming it would test
+nothing. c of it has none (kk:t10-fn-innermost (2)), and (1) gives go no successor, a point every
+reading of kk:t03-applied-rule-blocks shares (its (2)). (2) has no requires and its right side d has a
+value, so it applies at go. (1) and (2) are of one priority, so no rule is of a larger number and
+t03's question, whether a rule applied with no result blocks one of a larger number, does not arise.
+kk:t02-step-successors (settled) makes go's successors the results of the rules that apply at the
+least priority number at which some rule applies: d alone. d is a constructor no left side matches,
+final (kk:t06-final-configuration). The [default_end] is {d}.
+Why two rules. With (1) alone, go would have no successor under no-value, and whether it is then final
+is t03's question (t06 leaves that case to t03), as at c1303; (2) gives go a successor in every model,
+so the end rests on t03's shared point only.
+What this control tells. rest at chrchar-surrogate-number, main's default before rel51 and its mutant
+after (t712-rest-taken, h2Rest at kore.k's [t712-chrchar-surrogate-no-value]), leaves chr(55296) a
+residual of unknown definedness: where it is one element v, go's successors are c(v) and d; where it is
+none, d alone; the end is {c(chr(55296)), d}, the residual absorbed (../SCHEMA.md 2.3, CONDNF), as
+c820 gives {c(chr(55296))} under it. That is not {d}, so the control kills it. fffd-substitution (chr(55296) the String of U+FFFD)
+gives {c(s), d}, s the String of the one character U+FFFD, not {d}. surrogates-are-characters has no mutant: kore.k's
+Strings are the host's (native/UNMUTATED.toml, kk:t712-chrchar-surrogate#surrogate-string). A reader
+that lets (1), applied with no result, block (2) at its own priority gives {}.
+'''
+
+[[end]]
+open = ["kk:t712-chrchar-surrogate", "kk:t802-string-surrogate-characters"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { chrchar-surrogate-number = "no-value" }

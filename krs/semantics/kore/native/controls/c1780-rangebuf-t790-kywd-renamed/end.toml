@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c1780-rangebuf-t790-kywd-renamed (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file. It kills t790-by-kywd-taken-range and t790-rest-taken-range (MUTATIONS.toml).
+module = "C1780-RANGEBUF-T790-KYWD-RENAMED"
+argument = '''
+The text: c1400-rangebuf-rangemap-in-keys-or-default's, byte for byte but for its module name and one
+mark: the range constructor's id is LblRangeMap'Coln'Range, the id kompile writes for K's
+RangeMap:Range, and its symbol'Kywd' holds "RangeMap:Interval", which names no production of RANGEMAP.
+The start and the program are c1400's: r(ink(0, runit), lod(runit, 3, 9), ink(4, M2), ...), M2 the
+concatenation of [0, 2) r|-> 1 and [5, 7) r|-> 2, each range written with that constructor.
+The range constructor. Its two marks part: the id names RangeMap:Range and symbol'Kywd' names none.
+That is kk:t790-hook-constant-recognition's point (5) at RANGEMAP (t790 (9)), unsettled, its readings
+by-kywd (the symbol is none of Range's constructors: an element foreign to Range,
+kk:t761-library-constructor-sorts's point, no range of the map), by-id (the symbol is RangeMap:Range)
+and rest (a range written with it has no stated value).
+The strict end. The text does not choose, and the readings give different ends: the end is open on
+kk:t790-hook-constant-recognition.
+The end under the registry's decided default by-id (kk:t790-hook-constant-recognition [default];
+parameter hook-constant-recognition). The symbol is RangeMap:Range, so every range is read as at c1400,
+and every value is c1400's (kk:t735-rangemap-unit-in-keys-or-default, points 2, 4, 5, 6; c1400's
+argument): false and 9 at the unit; false, true, true, false; 1, 1, 2, 2, and 9 at -1, 2 and 7. The end
+is c1400's one final.
+What this control tells. t790-by-kywd-taken-range reads the symbol as no constructor of Range, an
+element kore.k does not read: KK-WAVE0-S2-RANGE-ARG. t790-rest-taken-range answers its rest ticket,
+KK-WAVE0-S2-RANGE-MARKS. Neither is the final.
+'''
+
+[[end]]
+open = "kk:t790-hook-constant-recognition"
+
+[default_end]
+finals = ['''Lblr{}(\dv{SortB{}}("false"), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))''']
+defaults = { hook-constant-recognition = "by-id" }

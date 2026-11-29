@@ -14,15 +14,10 @@
   A finite nonzero datum is kept as `m·2^q` with `q` the exponent of its last significand digit
   (`tnIsDatum`), so that a datum has one form and one encoding (`tnPack`, `tnUnpack`).
 
-  **Rounding.** One rounding, of a positive rational `N / D` to the nearest datum (`tnRound`): the
-  last digit's exponent `q` is the one of the binade of `N / D` (`tnLog`), or the format's smallest;
-  the significand is the integer nearest `N / (D·2^q)`; a value halfway between two integers goes to
-  the even one, and has no rounding at `p = 1`, where a significand is the one digit 1 and neither
-  neighbour is even. The rounding is no operation's value: an operation's value is the exact result
-  where it is a nonzero datum of the format (FloatDomain.lean), found by this rounding and kept where
-  it is the value itself (`tnHeld?`, `tnQuot?`); the operations are the formulas of FloatDomain.lean
-  over it (`sumBy` … `ofIntBy`, of which the operations there are the instances at Lean core's
-  rounding). At `(1, 1)` the format has no nonzero finite datum (`tnMax?`, `tnMin?`).
+  **Rounding.** `roundRatio` supplies nearest-even arithmetic and conversions at a thin format.
+  The literal reader uses the same rational input with the t90 tie and overflow rules. Operations
+  requiring an exactly representable nonzero result use `tnHeld?`. At (1, 1) only the zeros
+  are finite.
   Its zeros, infinities and NaN take the same measured special-operand results as in other formats.
 -/
 import KcoreSpec.FloatDomain
@@ -117,13 +112,42 @@ the format's smallest, `1 − shift`; the significand is the integer nearest `N 
 being `2^(p−1)` at the next exponent. A tie goes to the even significand; at `p = 1` it has no
 value. None where the significand is 0 (a rounding to zero) and where the result is no datum of the
 format (above its largest finite one). -/
-def tnRound (p e : Nat) (sg : Sign) (N D : Nat) : Option UnpackedFloat :=
+def tnRound (p e : Nat) (sg : Sign) (N D : Nat) (even : Bool := decide (2 ≤ p)) : Option UnpackedFloat :=
   let q : Int := max (tnLog N D - ((p - 1 : Nat) : Int)) (1 - (shift p e : Int))
-  (tnNearInt (decide (2 ≤ p)) (N * 2 ^ (-q).toNat) (D * 2 ^ q.toNat)).bind fun n =>
+  (tnNearInt even (N * 2 ^ (-q).toNat) (D * 2 ^ q.toNat)).bind fun n =>
     if n = 2 ^ p then tnMk? p e sg (2 ^ (p - 1)) (q + 1) else tnMk? p e sg n q
+
+/-- Round a rational magnitude for a literal or a finite arithmetic result.
+At the upper edge, compare with the midpoint to the next unbounded-exponent grid point.
+A subnormal maximum needs its significand normalized to p bits for that comparison.
+Interior literal ties are unspecified; arithmetic uses ties to even. -/
+def roundRatio (p e : Nat) (sg : Sign) (N D : Nat) (even : Bool) : Option UnpackedFloat :=
+  if N = 0 then some (.zero sg)
+  else match tnMax? p e with
+    | some (.finite _ M Q _) =>
+      if cmpScaled N 0 (D * M) Q = .gt then
+        let extra := p - (M.log2 + 1)
+        let sig := M * 2 ^ extra
+        let half := cmpScaled N 0 (D * (2 * sig + 1)) (Q - extra - 1)
+        if half = .lt ∨ (half = .eq ∧ sig % 2 = 0) then tnMk? p e sg M Q
+        else some (.infinity sg)
+      else
+        let halfMin := cmpScaled N 0 D (-(shift p e : Int))
+        if halfMin = .lt ∨ (even ∧ halfMin = .eq) then some (.zero sg)
+        else tnRound p e sg N D even
+    | _ => some (.infinity sg)
+
+/-- The magnitude of a decimal literal, with no prescribed datum on overflow. -/
+def literalDecimal? (p e m : Nat) (x : Int) : Option UnpackedFloat := do
+  let u ← roundRatio p e .positive (m * 10 ^ x.toNat) (10 ^ (-x).toNat) false
+  if isInf u then none else some u
 
 /-- The sign of a nonzero Int. -/
 def tnSign (a : Int) : Sign := if a < 0 then .negative else .positive
+
+/-- Round a nonzero dyadic at a thin target with the decided arithmetic tie rule. -/
+def tnRoundNonzero (p e : Nat) (a q : Int) : Option UnpackedFloat :=
+  if a = 0 then none else roundRatio p e (tnSign a) (a.natAbs * 2 ^ q.toNat) (2 ^ (-q).toNat) true
 
 /-- The value `a·2^q` rounded to the format `(p, e)` (`tnRound`), on the region of `nearest?`: the
 value is not zero and its magnitude is at most the format's largest finite datum. `none` elsewhere,
@@ -149,17 +173,6 @@ def heldBy (nr : Int → Int → Option UnpackedFloat) (a q : Int) : Option Unpa
 def prodBy (nr : Int → Int → Option UnpackedFloat) (u v : UnpackedFloat) : Option UnpackedFloat :=
   match exact u, exact v with
   | some (a, qa), some (b, qb) => nr (a * b) (qa + qb)
-  | _, _ => none
-
-/-- `remainder` over `hd`, the datum of a value the format holds. -/
-def remainderBy (hd : Int → Int → Option UnpackedFloat) : UnpackedFloat → UnpackedFloat → Option UnpackedFloat
-  | .finite sx mx qx _, .finite _ my qy _ =>
-    let q := min qx qy
-    let X := mx * 2 ^ (qx - q).toNat
-    let Y := my * 2 ^ (qy - q).toNat
-    let r := X % Y
-    if 2 * r = Y then none
-    else hd (sx.apply (if Y < 2 * r then (r : Int) - Y else r)) q
   | _, _ => none
 
 /-- `convertFormat` over `hd`, the datum of a value the target format holds. -/
@@ -195,6 +208,12 @@ the format holds it (`tnQuotNearest?`, kept where it is the quotient itself, `qu
 elsewhere. -/
 def tnQuot? (p e : Nat) (u v : UnpackedFloat) : Option UnpackedFloat :=
   (tnQuotNearest? p e u v).filter (quotExact u v)
+
+/-- Round the exact magnitude ratio once, in the operand format. -/
+def tnRoundedQuot (p e : Nat) : UnpackedFloat → UnpackedFloat → Option UnpackedFloat
+  | .finite sx x qx _, .finite sy y qy _ =>
+    roundRatio p e (sx / sy) (x * 2 ^ (qx - qy).toNat) (y * 2 ^ (qy - qx).toNat) true
+  | _, _ => none
 
 /-- `sqrtFloat` at the format `(p, e)` (`sqrt?`): at a positive finite datum `m·2^q`, written
 `m'·2^q'` with `q'` even, the datum `r·2^(q'/2)` where `m' = r²` and the format holds that value.

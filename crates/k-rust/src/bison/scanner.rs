@@ -975,10 +975,13 @@ mod tests {
             Ok(i32::MAX)
         );
 
-        let two_tokens = "literal-two-token-productions (kk:t430-literal-two-prec, decided rest)";
+        let two_tokens = "literal-two-token-productions (kk:t430-literal-two-prec, default \
+                          per-production; ticket \
+                          krust-rel51-pending-literal-two-token-productions)";
         let keyword_and_token = "literal-keyword-and-token-production \
-                                 (kk:t431-literal-keyword-and-token, decided rest, which rests on \
-                                 kk:t430-literal-two-prec)";
+                                 (kk:t431-literal-keyword-and-token, default per-production-token, \
+                                 which rests on kk:t430-literal-two-prec; ticket \
+                                 krust-rel51-pending-literal-keyword-and-token-production)";
         let one_undeclared = format!(
             "one production gives the literal \"ab\" precedence -1 and another none (krust reads a \
              literal without prec at the largest precedence, {})",
@@ -1013,8 +1016,9 @@ mod tests {
             ),
         ] {
             let expected = format!(
-                "stopped at the token \"ab\", whose lexing may depend on {entry}: {given}; the \
-                 frontend's choice there is to refuse, as kompile refuses the row's text"
+                "stopped at the token \"ab\", whose lexing may depend on {entry}: {given}; krust \
+                 does not compute the default yet, and refuses rather than lex the token another \
+                 way"
             );
             let halt_rule = format!(
                 "\"ab\" {{\n  KRUST_LOCATE;\n  yyerror(yylloc, yyscanner, {});\n  exit(1);\n }}\n",
@@ -1128,7 +1132,8 @@ mod tests {
             (
                 1,
                 "2",
-                "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest)",
+                "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, default \
+                 literal-first; ticket krust-rel51-pending-literal-own-prec-below-regex)",
             ),
             (2, "2", "kk:t434-literal-equal-prec-regex (unsettled"),
         ] {

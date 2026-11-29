@@ -3198,7 +3198,7 @@ def account (koreFile : String) : IO UInt32 := do
             | _ => false
           ((i?.map (off + ·)), decodeK (d.sem.symName f.label))
       unless asides.isEmpty do
-        IO.println s!"equations read as aside clauses (non-executable, or a symbol-overload axiom of a function: no [owise] premise negates them, Clause.aside; such an equation competes with every equation of a larger priority of its function): {asides.length}"
+        IO.println s!"equations read as aside clauses (symbol-overload axioms outside the numerical order, Clause.aside): {asides.length}"
         for (i?, fn) in asides do
           IO.println s!"      sentence {(i?.map toString).getD "?"} ({fn})"
       IO.println s!"parse: ok; wf {wf d}; failing: {(d.report.filter (!·.2)).map (·.1)}"
@@ -4260,12 +4260,12 @@ private def readOracleRegistry (registry path : String) : IO (List String) := do
   let .ok table ← (Lake.Toml.loadToml (Lean.Parser.mkInputContext registry path)).toBaseIO
     | throw (IO.userError "invalid oracle reading registry")
   let some (.array _ rows) := table.find? `parameter | throw (IO.userError "missing registry parameters")
-  -- Constructor discrimination and token equality are reader hypotheses. Clause.aside
-  -- skips non-executable competitors, uncovered overload values retain their heads, and
+  -- Constructor discrimination and token equality are reader hypotheses.
+  -- Uncovered overload values retain their heads, and
   -- fnRest at HookParams.none has empty closure. The frozen hook and literal interpretations
   -- also fix points without a decided registry row (TieCount.graphPoints, SchemaDomainPoints).
   let mut keys := [Spec.ReadingId.ctorNoConfusion.key, Spec.ReadingId.tokenDistinctElements.key,
-    Spec.ConvReading.eqNonExecOutsideOrder.key, Spec.ConvReading.overloadEqual.key,
+    Spec.ConvReading.overloadEqual.key,
     "kk:t13-fn-no-equation#closure-none",
     "kk:t13-fn-no-equation#rest", "kk:t447-replaceat-memset-negative-start#no-value",
     "kk:t447-replaceat-memset-negative-start#rest", "kk:t448-replaceat-empty-off-range#letter",

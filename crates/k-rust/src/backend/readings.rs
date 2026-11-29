@@ -17,8 +17,8 @@
 //!
 //! ```json
 //! [
-//! {"parameter":"chrchar-surrogate-number","reading":"no-value","entry":"kk:t712-chrchar-surrogate","pick":true},
-//! {"parameter":"mint-literal-out-of-range","reading":"residue","entry":"kk:t427-mint-literal-width"}
+//! {"parameter":"mint-literal-out-of-range","reading":"residue","entry":"kk:t427-mint-literal-width"},
+//! {"parameter":"string-count-overlapping-occurrences","reading":"left-to-right","entry":"kk:t733-string-count-overlap","pick":true}
 //! ]
 //! ```
 //!
@@ -205,45 +205,42 @@ mod tests {
 
     /// A pick's row carries `"pick":true` and keeps its other keys; a decided reading of the
     /// same name at another row (`no-value` at int-pow-negative) carries no mark, and a report of
-    /// decided readings only is written as before.
+    /// decided readings only is written as before. Moved: chrchar-surrogate-number's `no-value`
+    /// carries no mark, the row's default now, and find-negative-index's `from-start` is no
+    /// pick, no row now (cause: KCore's rel51). Moved: replaceat-empty-off-range's `letter`
+    /// carries no mark, the row decided `description`, and string-count-overlapping-occurrences'
+    /// `left-to-right` stands for a recorded pick (cause: KCore's rel44a).
     #[test]
     fn the_report_marks_krusts_picks_on_their_rows() {
         let row = |parameter, reading| ParameterReading { parameter, reading };
         let surrogate = row("chrchar-surrogate-number", "no-value");
-        let total_surrogate = row("chrchar-surrogate-number", "unspecified");
         let float_to_int = row("float-to-int-non-finite", "unspecified");
-        let from_start = row("find-negative-index", "from-start");
+        let letter = row("replaceat-empty-off-range", "letter");
+        let overlap = row("string-count-overlapping-occurrences", "left-to-right");
         let power = row("int-pow-negative", "no-value");
         let residue =
             decided_reading("mint-literal-out-of-range", "residue").expect("residue is decided");
-        let report = report_json(&[
-            power,
-            surrogate,
-            residue,
-            total_surrogate,
-            float_to_int,
-            from_start,
-        ]);
+        let report = report_json(&[power, surrogate, residue, float_to_int, letter, overlap]);
         let rows: serde_json::Value = serde_json::from_str(&report).expect("the report is JSON");
         let entry = |parameter| Parameter::named(parameter).unwrap().entry;
         assert_eq!(
             rows,
             serde_json::json!([
                 {"parameter": "chrchar-surrogate-number", "reading": "no-value",
-                 "entry": entry("chrchar-surrogate-number"), "pick": true},
-                {"parameter": "chrchar-surrogate-number", "reading": "unspecified",
-                 "entry": entry("chrchar-surrogate-number"), "pick": true},
-                {"parameter": "find-negative-index", "reading": "from-start",
-                 "entry": entry("find-negative-index"), "pick": true},
+                 "entry": entry("chrchar-surrogate-number")},
                 {"parameter": "float-to-int-non-finite", "reading": "unspecified",
                  "entry": entry("float-to-int-non-finite"), "pick": true},
                 {"parameter": "int-pow-negative", "reading": "no-value",
                  "entry": entry("int-pow-negative")},
                 {"parameter": "mint-literal-out-of-range", "reading": "residue",
                  "entry": entry("mint-literal-out-of-range")},
+                {"parameter": "replaceat-empty-off-range", "reading": "letter",
+                 "entry": entry("replaceat-empty-off-range")},
+                {"parameter": "string-count-overlapping-occurrences", "reading": "left-to-right",
+                 "entry": entry("string-count-overlapping-occurrences"), "pick": true},
             ])
         );
-        assert!(!report_json(&[power, residue]).contains("pick"));
+        assert!(!report_json(&[power, surrogate, residue, letter]).contains("pick"));
     }
 
     #[test]

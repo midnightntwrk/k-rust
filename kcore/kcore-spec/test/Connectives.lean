@@ -16,9 +16,8 @@
     g negation, read through the cut as `go(X) => ?Z` with `post := Z ∈ f(X) ∧ Z ∈ g(X)`
     (`andTermsCut`; the steps in test/PredFixtures.lean, `RhsAnd.MlAndT`).
   - `f2-examples/mlceil` (e3-ml-req-ceil): `go(X) => done requires #Ceil(1 /Int X)` beside
-    `go(_) => other` of priority 60, the first `requires` read as `false` (`predicateAtBool`: a
-    predicate at Bool is `\top` or `\bottom`, neither `true`): the first never applies, and `go(1)`
-    steps to `other`.
+    `go(_) => other` of priority 60. Defined division lets `go(1)` step to `done`;
+    at zero the fallback gives `other`.
   - `f2-examples/mleqand` (e3-ml-eq-rhs-and-pred): `f(X) => X #And {(X >Int 0) #Equals true}`, the
     clause `f(X) = X ensures X >Int 0` (`andAsEnsures`): `f(1) = 1`, `f(0)` has no value.
   - `f2-examples/mlandc` (e3-ml-rule-rhs-and-ctor): `c(X) => X #And a()`, read through the cut as
@@ -252,25 +251,26 @@ namespace MlCeil
 
 definition_of defn from "f2-examples/mlceil.kompile.kore"
 noncomputable abbrev c : Semantics := defn.sem
+def done : Sym := 385
 def go : Sym := 386
 def other : Sym := 387
 def exp : Srt := 32
-theorem names_ok : c.symName go = "Lblgo" ∧ c.symName other = "Lblother" ∧ c.sortName exp = "Exp" := by
-  decide +kernel
-/-- The `requires` `#Ceil(1 /Int X)` is the literal `false`. -/
-theorem req_false : c.rules.map (fun r => r.req.map (Term.beq (.dv Srt.bool (.bool false)))) = [some true, none] := by
-  decide +kernel
-theorem ok : c.ok = true := by decide +kernel
-theorem srReady : c.srReady = true := by decide +kernel
-theorem matchReady : c.matchReady = true := by decide +kernel
-theorem coherent : CoherentAll c :=
-  Det.coherentAll_of_nil ok srReady matchReady (by decide +kernel) (by decide +kernel)
+theorem names_ok : c.symName go = "Lblgo" ∧ c.symName done = "Lbldone" ∧ c.symName other = "Lblother" ∧
+    c.sortName exp = "Exp" := by decide +kernel
+
 def cfg (e : GroundTerm) : GroundTerm := cfgOf 383 (.inj exp Srt.kitem e)
 def Go1 : Config c := ⟨cfg (.ctor go [.dv Srt.int (.int 1)]), by decide +kernel⟩
-def Other : Config c := ⟨cfg (.ctor other []), by decide +kernel⟩
-/-- The first rule never applies; the rule of priority 60 steps. -/
-theorem step_go1 : Step c Go1 Other :=
-  (Exec.step_iff_of_ok c ok srReady matchReady coherent _ _).mpr ⟨100, by decide +kernel⟩
+def Done : Config c := ⟨cfg (.ctor done []), by decide +kernel⟩
+
+/-- Defined division enables the priority-50 rule. Undefined division enables its fallback. -/
+theorem successors : CExec.successorsN c 50 Go1.val = [Done.val] ∧
+    CExec.successorsN c 50 (cfg (.ctor go [.dv Srt.int (.int 0)])) = [cfg (.ctor other [])] := by
+  decide +kernel
+
+theorem step_go1 : Step c Go1 Done := by
+  have hy : Done.val ∈ CExec.successorsN c 50 Go1.val := by rw [successors.1]; simp
+  obtain ⟨_, hs⟩ := CExec.successorsN_step_ready (by decide +kernel : CExec.execReady c = true) (x := Go1) hy
+  exact hs
 
 end MlCeil
 

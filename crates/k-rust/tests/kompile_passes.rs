@@ -5052,10 +5052,15 @@ fn folds_string_chr_only_for_unicode_scalar_values() {
     };
     // Moved: 55295, 57344 and 1114111 folded to "\ud7ff", "\ue000" and "\U0010ffff" here (cause:
     // KCore's row string-code-point-above-255, decided rest: the byte sense holds no string of one
-    // such character, so outside a run the value is withheld and the fold writes none; they stay
-    // as written below).
-    {
-        let (codepoint, token, scalar) = ("65", r#""A""#, "A");
+    // such character, so outside a run the value is withheld and the fold writes none; they stayed
+    // as written). Moved again: they fold, a String being code points (cause: KCore's rel51
+    // dropped the row, its entry settled at code-points, so the value rests on no reading).
+    for (codepoint, token, scalar) in [
+        ("65", r#""A""#, "A"),
+        ("55295", r#""\ud7ff""#, "\u{d7ff}"),
+        ("57344", r#""\ue000""#, "\u{e000}"),
+        ("1114111", r#""\U0010ffff""#, "\u{10ffff}"),
+    ] {
         let (transformed, right) = folded(codepoint);
         assert_eq!(
             right,
@@ -5066,17 +5071,19 @@ fn folds_string_chr_only_for_unicode_scalar_values() {
         );
         let kore = term_to_kore(&transformed, "MAIN", &right).unwrap();
         let reparsed = k_rust::kore::parser::parse_pattern(&kore.to_string()).unwrap();
-        assert!(matches!(
-            reparsed,
-            k_rust::kore::ast::Pattern::DomainValue { ref value, .. } if value == scalar
-        ));
+        assert!(
+            matches!(
+                reparsed,
+                k_rust::kore::ast::Pattern::DomainValue { ref value, .. } if value == scalar
+            ),
+            "code point {codepoint}"
+        );
     }
 
-    // A number outside the code points is no character (undefined), and whether a String holds a
-    // surrogate code point the definition does not settle (unspecified): the fold computes
-    // neither, and `chrChar` of one stays as written. Nor does it compute `chrChar` above 255,
-    // which rests on string-code-point-above-255.
-    for codepoint in ["-1", "1114112", "55296", "57343", "55295", "57344", "1114111"] {
+    // A number outside the code points is no character (undefined), and a surrogate's number
+    // is the row chrchar-surrogate-number: the fold computes neither, and `chrChar` of one stays
+    // as written.
+    for codepoint in ["-1", "1114112", "55296", "57343"] {
         let right = constant_folded_right_hand_side(&source(codepoint));
         assert_eq!(
             Printer::new().print_term(&right),

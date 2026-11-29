@@ -301,10 +301,11 @@ const CONTROLS: &[Program] = &[
     program("chr-ord-off-range", GAP, r#"cnd("ab")"#),
     // Moved from the probes, where they were `outside-domain`: `sub(1)`, an empty range strictly
     // inside, reads `empty-range` of substr-empty-range-inside (KCore's row of
-    // kk:t171-substr-empty-range), and `fnd(-1)` reads `rest` of find-negative-index (KCore's row
-    // of kk:t184-find-negative-index), both recorded and no class.
+    // kk:t171-substr-empty-range), recorded and no class. `fnd(-1)` read `rest` of
+    // find-negative-index; KCore's rel51 dropped the row, kk:t184-find-negative-index settled at
+    // the search from 0, which krust computes reading nothing, no class.
     program("substr-empty-range-inside", GAP, "sub(1)"),
-    program("find-negative-index", GAP, "fnd(-1)"),
+    program("kk:t184-find-negative-index", GAP, "fnd(-1)"),
     program("float-rounding", GAP, "i2f(3)"),
     program("float-rounding", GAP, "f2i(2.4)"),
     program("float-rounding", GAP, "rt(4.0, 2)"),

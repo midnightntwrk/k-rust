@@ -29,8 +29,9 @@ private def excluded (binders : List Kore.EVar) (pats : List Kore.Pattern) : Kor
 #guard (excludedAt names clause (excluded [a] [.var (.evar a), .var (.evar b)])).isOk == false
 
 -- A binder shadowing an input cannot be eliminated as a match on that input.
-#guard !(exclusionArgsOK [ev "X0" boolSort, ev "X1" boolSort]
-  (excluded [evar "X0" boolSort] [ev "X0" boolSort, ev "X0" boolSort]))
+example : exclusionArgsOK [ev "X0" boolSort, ev "X1" boolSort]
+    (excluded [evar "X0" boolSort] [ev "X0" boolSort, ev "X0" boolSort]) = false := by
+  decide +kernel
 
 -- Both frontends write an unconditional sibling's disjunct beside one literal pattern.
 -- The reader must install that negative premise on the clause of rank 200.
@@ -41,5 +42,26 @@ private def excluded (binders : List Kore.EVar) (pats : List Kore.Pattern) : Kor
     unless d.sem.fns.any (fun f => f.clauses.any fun cl => cl.prio == 200 &&
         match cl.pre with | .not (.or .top _) | .not (.or _ .top) => true | _ => false) do
       throw <| IO.userError s!"missing written exclusion in {path}"
+
+-- An unread equation may have any natural rank. The rank of a lone equation has no effect.
+#eval show IO Unit from do
+  let n : Names := { sorts := [], syms := ["Lbltest"] }
+  let eqn := fun (attrs : List Kore.AppPattern) =>
+    (⟨"Lbltest", [], none, none, .dv boolSort "true", attrs, none, false⟩ : RawEqn)
+  let read := fun eqs => fnFrom n "" none eqs (pure []) "Lbltest" none [] "Bool" noLoc false
+  -- The empty string is unread as a rank. The presentation's digit fold still gives zero.
+  for (spelling, explicit) in [("", some 0), ("-1", none), ("+5", none)] do
+    let e := eqn [attrStr "priority" spelling]
+    unless (Spec.numOf e.attrs matches .unread _) && eqnPrio e == (explicit, explicit.getD 50) do
+      throw (IO.userError s!"unexpected presentation of priority {repr spelling}")
+    unless (read [e]).isOk do
+      throw (IO.userError "a lone unread rank must not change the premise")
+    for pair in [[e, eqn []], [eqn [], e]] do
+      let .error problem := read pair | throw (IO.userError "equations ordered by an unstated rank")
+      unless problem.reason == .priorityConflict do throw (IO.userError problem.detail)
+    let owise := eqn (attr "owise" :: e.attrs)
+    for eqs in [[owise], [owise, eqn []]] do
+      let .error problem := read eqs | throw (IO.userError "owise with an unread equation number")
+      unless problem.reason == .owisePriority do throw (IO.userError problem.detail)
 
 end KCore.EquationPriorityGuard

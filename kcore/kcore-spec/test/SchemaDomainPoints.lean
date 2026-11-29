@@ -38,9 +38,9 @@ private def points : List Point :=
       "kk:t178-replaceat-end-bound", some "replaceat-end-bound"⟩,
    ⟨bytesReplaceAt, [bytes "abc", int (-1), bytes "xy"], .bottom,
       "kk:t447-replaceat-memset-negative-start", some "bytes-negative-start"⟩,
-   ⟨bytesMemset, [bytes "abc", int (-1), int 2, int 0], .fallback,
+   ⟨bytesMemset, [bytes "abc", int (-1), int 2, int 0], .bottom,
       "kk:t447-replaceat-memset-negative-start", some "bytes-negative-start"⟩,
-   ⟨bytesReplaceAt, [bytes "a", int 2, bytes ""], .bottom,
+   ⟨bytesReplaceAt, [bytes "a", int 2, bytes ""], .fallback,
       "kk:t448-replaceat-empty-off-range", some "replaceat-empty-off-range"⟩,
    ⟨bytesMemset, [bytes "ab", int 0, int 1, int 200], .fallback,
       "kk:t450-memset-value-range", some "memset-value-range"⟩,
@@ -169,7 +169,7 @@ private def otherPoints : List OtherPoint :=
      some "hook-at-declared-sort"⟩]
 
 #guard ["MINT.srem", "MINT.urem", "MINT.sdiv", "MINT.udiv"].all (fun h => (regHookOf h).isNone)
-#guard (Parse.floatLit? "1e3").isSome && (Parse.floatLit? "+.5").isNone
+#guard (Parse.floatLit? "1e3").isSome && (Parse.floatLit? "+.5").isSome
 #guard (Parse.floatLit? "-0.0f").any fun lit => GroundTerm.cmp (.dv Srt.float lit) (f32 0x80000000) == .eq
 
 example (c : Semantics) : Srt.kconfigVar ∈ distinctSorts c ∧ ∀ s ∈ c.lib.tokenSorts, s ∈ distinctSorts c := by

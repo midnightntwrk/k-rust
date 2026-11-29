@@ -221,9 +221,10 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// the in-domain applications too, for want of an evaluator. A key ending in `.` names every hook
 /// of that namespace. No `RANGEMAP` refusal names a row: every `RANGEMAP` row's point
 /// (rangemap-off-domain, rangemap-empty-range-element, rangemap-update-improper-range at
-/// `updateRng`, rangemap-remove-improper-range at `removeRng` and `removeAll`) is read by an
-/// evaluator (`builtin::rangemap`), and the one hook still without one (`.RangeMap`) has no row
-/// of its own.
+/// `updateRng`) is read by an evaluator (`builtin::rangemap`), and the one hook still without one
+/// (`.RangeMap`) has no row of its own. `removeRng` and `removeAll` at an improper range give `M`
+/// unchanged, the text's answer at kk:t717-rangemap-update-improper-range's settled point
+/// remove-improper-range (KCore's rel51 dropped its row), which no row reads.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
     (

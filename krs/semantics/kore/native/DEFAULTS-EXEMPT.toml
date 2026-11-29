@@ -74,7 +74,7 @@ reason = "The start of a run is kore.k's input, not a sentence it reads: K's tex
 [[exempt]]
 parameter = "encodebytes-surrogate"
 class = "no-instance"
-reason = "Under the decided string-surrogate-code-points (scalar-values-only), the registry row of kk:t802-string-surrogate-characters's point, no String kore.k holds has a surrogate code point, so kk:t543-encodebytes-surrogate's point has no instance and its default rest needs no choice rule: no case reaches encodeBytes at such a String (native/UNMUTATED.toml's record of kk:t543-encodebytes-surrogate#no-value). It reopens where kore.k runs under t802's surrogates-are-characters."
+reason = "Under the decided string-surrogate-code-points (scalar-values-only), the registry row of kk:t802-string-surrogate-characters's point, no String kore.k holds has a surrogate code point, so kk:t543-encodebytes-surrogate's point has no instance and its default no-value (a8's ruling on KCore's rel51, 2026-11-29) needs no choice rule: no case reaches encodeBytes at such a String (native/UNMUTATED.toml's record of kk:t543-encodebytes-surrogate#rest). It reopens where kore.k runs under t802's surrogates-are-characters."
 
 # --- equivalence -----------------------------------------------------------------------------
 

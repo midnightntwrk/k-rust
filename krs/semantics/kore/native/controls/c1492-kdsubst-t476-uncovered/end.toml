@@ -22,28 +22,26 @@ reading uncovered-no-value the application denotes nothing and under uncovered-r
 none, as each interpretation gives. No one end follows from the text: the end is open on
 kk:t476-substitution-capture-aware.
 The end under the registry's decided defaults variable-last (parameter
-substitution-variable-position) and uncovered-rest (parameter substitution-uncovered-argument,
-kcore/open-points.toml). The application is its interpretation's own value or none; no sentence
-names it and nothing computes it, so it stays a residual of unknown definedness. go's one rewrite
-axiom has no requires and no competitor, so it applies at go (under kk:t03-applied-rule-blocks's
-decided default applied-blocks, parameter rule-blocks-with-undefined-result, where its right side has
-no value). Where the application is one element, c of it is go's one successor
-(kk:t02-step-successors), which no axiom rewrites, go being apart from every c-term: final
-(kk:t06-final-configuration). Where it has none, c of it has none (kk:t10-fn-innermost (2)) and go
-has no final. So in every model c(x[y / zero]) denotes exactly the finals, its definedness condition
-absorbed, the residual under an application only (../SCHEMA.md 2.3, CONDNF). The end is that one
-final, unconditioned, the application written as itself.
-What this control tells. Under uncovered-no-value
-(t476-uncovered-argument-uncovered-no-value-taken) the application denotes nothing, go's rule gives
-no successor, and the end is {}. Under variable-first (t476-kvar-position-variable-first-taken) the
-end is {c(x)}. Under t03's undefined-rhs-does-not-block
-(t03-undefined-rhs-does-not-block-taken) go is final where the application has none, an end
-conditioned on its definedness; so the end rests on t03's default as well as t476's two.
+substitution-variable-position) and uncovered-no-value (parameter substitution-uncovered-argument,
+kcore/open-points.toml). Under variable-last the KVar's place holds zero, no KVar, so the
+application x[y / zero] has no value (t476 (7), the reading uncovered-no-value), and c of it has
+none (kk:t10-fn-innermost (2)): go's one rewrite axiom, which has no requires and no competitor, has
+a right side with no value at go. Under kk:t03-applied-rule-blocks's decided default applied-blocks
+(parameter rule-blocks-with-undefined-result) the rule applies there and gives no successor, so go
+has no successor and is no final configuration (kk:t06-final-configuration), and no other
+configuration is reached (kk:t02-step-successors). The end is the empty set of finals.
+What this control tells. Under uncovered-rest (t476-uncovered-argument-uncovered-rest-taken) the
+application is a term of Exp or none, as each interpretation gives, and the end is
+{c(x[y / zero])}, the application written as itself (its definedness absorbed, ../SCHEMA.md 2.3,
+CONDNF). Under variable-first (t476-kvar-position-variable-first-taken) the end is {c(x)}. Under
+t03's undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) the rule whose right side
+has no value does not block, no other rule applies at go, and go is final: {go}. So the end rests on
+t03's default as well as t476's two.
 '''
 
 [[end]]
 open = "kk:t476-substitution-capture-aware"
 
 [default_end]
-defaults = { substitution-variable-position = "variable-last", substitution-uncovered-argument = "uncovered-rest", rule-blocks-with-undefined-result = "applied-blocks" }
-finals = ['Lblc{}(Lblsubst{SortExp{}}(inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("y")), inj{SortNat{}, SortKItem{}}(Lblzero{}())))']
+defaults = { substitution-variable-position = "variable-last", substitution-uncovered-argument = "uncovered-no-value", rule-blocks-with-undefined-result = "applied-blocks" }
+finals = []

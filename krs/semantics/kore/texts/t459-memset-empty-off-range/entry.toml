@@ -83,10 +83,9 @@ value = "some-or-none"
 
 [default]
 parameter = "memset-empty-off-range"
-policy = "valid-end-else-none"
-picks = ["description", "no-value"]
+reading = "description"
 decided_by = "KCore"
-reason = "Rule 2, the sense of the evaluating backend, per instance. LLVM's memsetBytes at count = 0 returns dest where index + count is at most the length of dest (llvm-backend runtime/strings/bytes.cpp:290-303: no throw at uend = the length) and throws, a no-value, at index > the length (298-303) and at index < 0 (the start's unsigned conversion, 115-121, 288) [source]; measured beside it, memsetBytes(b\"abcde\", -1, 2, 0) throws at that conversion (crates/k-rust/tests/fixtures/reference/hooks/evidence-exceptions.llvm.err) [measured]. So the policy picks description at index = the length of dest (memsetBytes(b\"abcd\", 4, 0, 0) is b\"abcd\") and no-value at index < 0 and index > the length (memsetBytes(b\"abcd\", 5, 0, 0) and memsetBytes(b\"abcd\", -1, 0, 0) denote nothing). This is the bound row memset-bounds and kk:t449-memset-end-bound take at count >= 1, 0 <= index and index + count at most the length, carried to count = 0. The Haskell backend has no memset evaluator (kore/src/Kore/Builtin/InternalBytes.hs:547-561 lists none) [source]. A default names a hypothesis; it discharges nothing."
+reason = '''memsetBytes replaces the count bytes starting at index (domains.md:2158-2160), the description replaceAtBytes has (2143-2144). At count = 0 no byte is replaced and none is written, so the value is dest at every index, the law of replacing nothing that replaceat-empty-off-range's description takes (kk:t448-replaceat-empty-off-range): memsetBytes(b"abcd", 5, 0, 0) and memsetBytes(b"abcd", -1, 0, 0) are b"abcd". This is consistent with bytes-negative-start, whose no-value is about a written position outside dest, of which count 0 has none, and the exception sentence states nothing there (kk:t449-memset-end-bound (4)). memset-empty-value-range keeps its own reading, its sentence being about v.'''
 
 [rules]
 hook = ["BYTES.memset"]

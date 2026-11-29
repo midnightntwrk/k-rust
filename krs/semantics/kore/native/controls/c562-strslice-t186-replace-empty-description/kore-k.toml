@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c562-strslice-t186-replace-empty-description.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -18,15 +19,16 @@
 #   prose, 1845: the first k occurrences of the empty string, at the indices 0 to k - 1 by
 #   kk:t185-find-empty-needle (5), each replaced by R, which puts R before the character at each) and
 #   equation (1911-1916: R repeated k times, then S). At k = 1 they agree, "xab" (t186 (4)); at k = 2
-#   description gives "xaxb" and equation "xxab". The registry decides the point: row
-#   replace-empty-needle, policy description-within-length-else-rest (kcore/open-points.toml), whose pick
-#   at k <= n is description, the occurrences replaced being those at 0 to k - 1 whether or not the
-#   empty string occurs at n; kore.k computes it ([t186-replace-empty-description], kore.k section 11,
-#   STRSLICE, replaceEmptyPick). So rpl("ab", "", "x", 1) is "xab" and rpl("ab", "", "x", 2) is "xaxb".
-#   go's rule applies at go (no requires) and gives c("xab", "xaxb"), a c-term no rule rewrites: the end
-#   is {c("xab", "xaxb")} (kk:t06-final-configuration).
-#   What this control tells. t186-rest-taken leaves both applications residuals; t186-equation-taken
-#   gives {c("xab", "xxab")}; neither is {c("xab", "xaxb")}.
+#   description gives "xaxb" and equation "xxab". Under either reading both applications have a value,
+#   so go's rule (no requires) gives go one successor, a c-term no rule rewrites, final
+#   (kk:t06-final-configuration): {c("xab", "xaxb")} under description and {c("xab", "xxab")} under
+#   equation, apart (t405 D), so the strict end is open on kk:t186-replace-empty-needle.
+#   The end under the registry's decided default. The row replace-empty-needle decides description (a8's
+#   ruling on KCore's rel51, 2026-11-29): the occurrences replaced are those at 0 to k - 1, so
+#   rpl("ab", "", "x", 1) is "xab" and rpl("ab", "", "x", 2) is "xaxb". The [default_end] is
+#   {c("xab", "xaxb")}, under replace-empty-needle at description.
+#   What this control tells. t186-equation-taken gives {c("xab", "xxab")}, not {c("xab", "xaxb")}.
+#   t186-not-past-length-taken and t186-rest-taken agree with description at k <= n: c563 kills them.
 
 [inputs]
 DEF = { "$file" = "c562-strslice-t186-replace-empty-description.kore" }

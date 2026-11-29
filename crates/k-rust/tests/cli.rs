@@ -9021,14 +9021,17 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
     // `rest`, `occurs-at-length` and `from-start` (cause: the owner's ruling, relayed by a8
     // 2026-11-28, that krust picks its own value at a `rest` row in default mode); each is
     // recorded by name (the report; no decided reading, so `readings::warns` holds of each).
+    // Moved again (cause: KCore's rel51): `occurs-at-length` is search-at-length's default, a
+    // decided reading and no pick, and find-negative-index is no row, its entry settled at the
+    // search from 0, so 0 rests on no reading.
     assert_eq!(actual, expected, "{stdout}");
-    // Each is marked a pick in the report (`"pick":true`).
-    for reading in [
-        "search-at-length=occurs-at-length (krust pick)",
-        "find-negative-index=from-start (krust pick)",
-    ] {
+    assert!(
+        readings.contains(&"search-at-length=occurs-at-length".to_owned()),
+        "{readings:?}"
+    );
+    for reading in &readings {
         assert!(
-            readings.contains(&reading.to_owned()),
+            !reading.contains("krust pick") && !reading.starts_with("find-negative-index="),
             "{reading}: {readings:?}"
         );
     }
@@ -9116,15 +9119,16 @@ fn krun_executes_hook_edges_to_the_backend_results() {
 
 /// Whether a String holds a surrogate code point the definition does not settle (K's string
 /// syntax writes one, KORE's literals cannot): `chrChar(55296)` is the open point
-/// chrchar-surrogate-number, decided `rest`. A default-mode run takes krust's own pick
-/// `no-value` there and records it by name, so the rule that writes `chrChar(55296)` applies
+/// chrchar-surrogate-number, whose default is `no-value`. A default-mode run takes it and
+/// records it, so the rule that writes `chrChar(55296)` applies
 /// with no value on its right-hand side. That step takes rule-blocks-with-undefined-result's
 /// default `applied-blocks` (kk:t03-applied-rule-blocks), a decided reading the run records
 /// too: `surrogate` has no successor and is not final, so the run has no final state and
 /// prints `\bottom` (under `undefined-rhs-does-not-block` it would end at `surrogate`). Moved:
 /// the run kept the application unevaluated, with an unsupported-hook warning, recording
 /// nothing (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value
-/// at a `rest` row in default mode).
+/// at a `rest` row in default mode). Moved again: `no-value` was krust's pick at the row decided
+/// `rest`, and is now its default, the same value, no pick (cause: KCore's rel51).
 #[test]
 fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference/hooks");
@@ -9157,7 +9161,7 @@ fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
     assert_eq!(
         readings,
         [
-            "chrchar-surrogate-number=no-value (krust pick)",
+            "chrchar-surrogate-number=no-value",
             APPLIED_BLOCKS_READING,
             START_COUNTER_READING
         ],
@@ -9366,15 +9370,17 @@ endmodule
             readings,
         )
     };
-    // Each pick is reported by name, marked a pick (`"pick":true`); none is a decided reading.
+    // Each default is reported by name, a decided reading and no pick. Moved: each was krust's
+    // pick at a row decided `rest`, marked so, and replaceAll's was named
+    // `description-past-length`; the values are now the rows' defaults (cause: KCore's rel51).
     // The run's start records start-counter's decided reading beside them.
     for (program, value, picks) in [
         (
             "count",
             r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3"))"#,
             &[
-                "count-empty-needle=description (krust pick)",
-                "search-at-length=occurs-at-length (krust pick)",
+                "count-empty-needle=description",
+                "search-at-length=occurs-at-length",
                 START_COUNTER_READING,
             ][..],
         ),
@@ -9382,9 +9388,9 @@ endmodule
             "replace",
             r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("xaxbx"))"#,
             &[
-                "count-empty-needle=description (krust pick)",
-                "replace-empty-needle=description-past-length (krust pick)",
-                "search-at-length=occurs-at-length (krust pick)",
+                "count-empty-needle=description",
+                "replace-empty-needle=description",
+                "search-at-length=occurs-at-length",
                 START_COUNTER_READING,
             ][..],
         ),
@@ -10851,7 +10857,10 @@ endmodule
 /// fold leaves ([`FOLD_LEAVES`]); `chrChar(128000)` and `lengthString("héllo\U0001f980")` are
 /// replaced by neighbours every reading determines alike (`chrChar(233)`,
 /// `lengthString("héllo")`, beside `ordChar("\xff")`), and `chrChar` above 255 is pinned
-/// unfolded in `kompile_passes` (`folds_string_chr_only_for_unicode_scalar_values`).
+/// unfolded in `kompile_passes` (`folds_string_chr_only_for_unicode_scalar_values`). Moved:
+/// KCore's rel51 dropped the row, its entry settled at code points, so the fold computes
+/// `chrChar(955)` and `ordChar("\U0001f980")`, which stay cases, now folded, and
+/// `kompile_passes` pins `chrChar` above 255 folded.
 ///
 /// float-zero-literal-sign re-pin: the fold is work that must hold in every reading, so it leaves
 /// as written the cases whose result rests on which zero a zero token names.
@@ -11010,18 +11019,14 @@ fn folded_and_evaluated_applications_agree() {
 ///   sign); a run takes written-sign. (`-0.0 +Float 0.0` is no case: it is also the t143 point
 ///   zero-result-sign, and `FLOAT.add`'s cases replace it by `-0.0 +Float 1.5`, which rests on no
 ///   zero's sign.)
-/// - string-code-point-above-255 (decided `rest`), where the byte sense holds no string of one
-///   character above 255: `chrChar(955)` and `ordChar("\U0001f980")`; a run takes krust's pick
-///   code-points, the string of the one character U+03BB and the code point 0x1F980 = 129408.
 /// - string-count-overlapping-occurrences (decided `rest`), where counting at every index and
 ///   counting disjoint matches left to right differ: `countAllOccurrences("aaaa", "aa")`, 3 or 2;
-///   a run takes krust's pick left-to-right, 2.
-/// - string-replace-overlapping-occurrences (decided `rest`), where two occurrences of the needle
-///   share a character: `replaceAll("aaa", "aa", "")`; a run takes the text's sense,
-///   consume-disjoint-matches, `"a"`.
+///   a run takes krust's pick left-to-right, 2, which the report marks `(krust pick)`.
 ///
-/// The readings at the three rows decided `rest` are krust's picks, so the report marks them
-/// `(krust pick)`.
+/// Moved: `chrChar(955)`, `ordChar("\U0001f980")` (string-code-point-above-255) and
+/// `replaceAll("aaa", "aa", "")` (string-replace-overlapping-occurrences) were left too; KCore's
+/// rel51 dropped both rows, their entries settled at the values krust computes (code points,
+/// disjoint matches), so the fold computes them with no reading.
 const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
     (
         "FLOAT.mul",
@@ -11042,28 +11047,10 @@ const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
         r#"\dv{SortBool{}}("true")"#,
     ),
     (
-        "STRING.chr",
-        &["955"],
-        "string-code-point-above-255=code-points (krust pick)",
-        r#"\dv{SortString{}}("λ")"#,
-    ),
-    (
-        "STRING.ord",
-        &[r#""\U0001f980""#],
-        "string-code-point-above-255=code-points (krust pick)",
-        r#"\dv{SortInt{}}("129408")"#,
-    ),
-    (
         "STRING.countAllOccurrences",
         &[r#""aaaa""#, r#""aa""#],
         "string-count-overlapping-occurrences=left-to-right (krust pick)",
         r#"\dv{SortInt{}}("2")"#,
-    ),
-    (
-        "STRING.replaceAll",
-        &[r#""aaa""#, r#""aa""#, r#""""#],
-        "string-replace-overlapping-occurrences=consume-disjoint-matches (krust pick)",
-        r#"\dv{SortString{}}("a")"#,
     ),
 ];
 
@@ -16303,7 +16290,11 @@ endmodule
 /// a strict proof decides none of them. Moved: the three were undecided in both modes, the
 /// application keeping a value of unknown definedness (cause: krust's picks at the rows decided
 /// `rest`, owner ruling relayed by a8 2026-11-28); likewise `vac-fnd`, whose `requires` the pick
-/// `from-start` makes false. `findString` past the length is -1 with no reading (no occurrence starts there,
+/// `from-start` makes false. Moved again (cause: KCore's rel51): find-negative-index is no row,
+/// its entry settled at the search from 0, so `fnd-negative` and `fch-negative` rest on no
+/// reading and a strict proof proves them too; rfind-below-zero's default is
+/// `bound-at-or-before`, decided, so it is recorded and warned of nowhere, and `rfnd-negative`
+/// stays a default-mode proof. `findString` past the length is -1 with no reading (no occurrence starts there,
 /// kk:t172-find-out-of-range), proven in both modes (`fnd-past`), and from a start in
 /// `0..=length` it is determined (`fnd-end`, `*-in-range`). `rfindString` past the length and
 /// at it (`rfnd-past`, `rfnd-end`) is the open point rfind-direction, whose default
@@ -16403,10 +16394,15 @@ endmodule
         "ss-empty",
         "rfnd-past",
         "rfnd-end",
-        "fnd-negative",
         "rfnd-negative",
-        "fch-negative",
     ];
+    for claim in ["fnd-negative", "fch-negative"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "proven",
+            "{claim}: {output}"
+        );
+    }
     for claim in read_in_default_mode {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
@@ -16421,27 +16417,21 @@ endmodule
         ("bytes-negative-start", "no-value"),
         ("substr-empty-range-inside", "empty-range"),
         ("rfind-direction", "at-or-before"),
-        // krust's two picks, which the report marks as such.
-        ("find-negative-index", "from-start (krust pick)"),
-        ("rfind-below-zero", "bound-at-or-before (krust pick)"),
+        ("rfind-below-zero", "bound-at-or-before"),
     ] {
         assert!(
             readings.contains(&format!("{parameter}={reading}")),
             "{parameter}: {readings:?}"
         );
     }
-    // The decided readings are warned of nowhere; krust's two picks, which no registry choice
-    // admits, are the only readings a proof is warned to have taken.
-    for line in output
-        .lines()
-        .filter(|line| line.contains("took the reading"))
-    {
-        assert!(
-            line.contains("from-start of the open parameter find-negative-index")
-                || line.contains("bound-at-or-before of the open parameter rfind-below-zero"),
-            "{line}: {output}"
-        );
-    }
+    assert!(
+        !readings
+            .iter()
+            .any(|reading| reading.starts_with("find-negative-index=")),
+        "{readings:?}"
+    );
+    // Every reading taken is decided, and the decided readings are warned of nowhere.
+    assert!(!output.contains("took the reading"), "{output}");
     // The open-point stop stays the strict utility: a strict proof stops at each of these steps,
     // `rpl-negative`'s at bytes-negative-start included, and proves none of their claims.
     let (strict, strict_output) =
@@ -16463,11 +16453,13 @@ endmodule
         assert_undecided(&verdicts, claim, &output);
     }
     assert!(!output.contains("find-past-end"), "{output}");
-    assert_eq!(
-        claim_verdict(&strict, "fnd-past", &strict_output),
-        "proven",
-        "{strict_output}"
-    );
+    for claim in ["fnd-past", "fnd-negative", "fch-negative"] {
+        assert_eq!(
+            claim_verdict(&strict, claim, &strict_output),
+            "proven",
+            "{claim}: {strict_output}"
+        );
+    }
     for claim in [
         "upd-some",
         "upd-in-range",
@@ -17121,16 +17113,16 @@ endmodule
 /// GAP A2: a nonzero Float literal rounding to a zero names the zero of its sign, so the zero
 /// `-1.0e-400` rounds to is negative and `tiny` is proven.
 ///
-/// float-literal-above-range re-pin (krust's pick): `1.0e400`, where IEEE 754 overflows, is the
-/// open point float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses
-/// of the value sentence part there (the format's nearest value, the largest finite one, against
-/// +Infinity). A default-mode proof takes krust's pick `overflow-to-infinity` where it separates
-/// such a literal from another Float, and says so: `g(1.0e400) = 1` does not apply at the
-/// largest finite value, so `gidx`, `grhs` and `gctor` are proven under the pick, each naming
-/// it, and not saved (`tiny` is not saved either: its circularities are those proofs). The
-/// destination check at `r(1.0e400)` against `r(Infinity)`, which the pick reads as one
-/// infinity but the term layer does not identify, stays undecided (`big-inf`, `eq-inf`,
-/// `id-lit`).
+/// float-literal-above-range: `1.0e400`, where IEEE 754 overflows, is the open point
+/// float-literal-above-range (kk:t90-float-literal-forms): the senses of the value sentence part
+/// there (the format's nearest value, the largest finite one, against +Infinity). A default-mode
+/// proof takes the reading `overflow-to-infinity` where it separates such a literal from another
+/// Float: `g(1.0e400) = 1` does not apply at the largest finite value, so `gidx`, `grhs` and
+/// `gctor` are proven under it, and the readings report lists it. Moved: it was krust's pick at
+/// the row's `rest`, warned of and not saved (cause: KCore's rel51 makes it the row's default, a
+/// decided reading, which is warned of nowhere). The destination check at `r(1.0e400)` against
+/// `r(Infinity)`, which the reading makes one infinity but the term layer does not identify,
+/// stays undecided (`big-inf`, `eq-inf`, `id-lit`).
 #[test]
 fn kprove_proves_claims_through_every_float_literal_on_its_one_element() {
     let source = format!(
@@ -17147,7 +17139,7 @@ module LIT-SPEC
 endmodule
 "
     );
-    let (verdicts, output) = order_claim_verdicts(&source, "LIT", "LIT-SPEC");
+    let (verdicts, output, readings) = claim_verdicts_and_readings(&source, "LIT", "LIT-SPEC", &[]);
     assert_eq!(
         claim_verdict(&verdicts, "tiny", &output),
         "proven",
@@ -17162,14 +17154,12 @@ endmodule
             "proven",
             "{claim}: {output}"
         );
-        assert!(
-            output.contains(&format!(
-                "the proof of claim LIT-SPEC.{claim} took the reading overflow-to-infinity of \
-                 the open parameter float-literal-above-range"
-            )),
-            "{claim}: {output}"
-        );
     }
+    assert!(
+        readings.contains(&"float-literal-above-range=overflow-to-infinity".to_owned()),
+        "{readings:?}"
+    );
+    assert!(!output.contains("took the reading"), "{output}");
 }
 
 /// GAP K3 fix round 1: two rewrite rules holding an open literal, beside rules that hold none,
@@ -21424,11 +21414,11 @@ endmodule
     let headline = |at: &str| {
         format!(
             "stopped at the token \"ab\"{at}, whose lexing may depend on \
-             literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest): a \
-             literal token production writes it at prec(-1), and the regex r\"[a-z]+\" at \
-             precedence 0 (its production writes no prec), a higher precedence, matches it at its \
-             whole length; the frontend's choice there is to refuse, as kompile refuses the row's \
-             text"
+             literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, default \
+             literal-first; ticket krust-rel51-pending-literal-own-prec-below-regex): a literal \
+             token production writes it at prec(-1), and the regex r\"[a-z]+\" at precedence 0 \
+             (its production writes no prec), a higher precedence, matches it at its whole \
+             length; {REFUSE_AS_KOMPILE}"
         )
     };
     let (root, parser) = generate_parser(&definition(", prec(-1)"), "PREC-SYNTAX", &[]);
@@ -27165,23 +27155,29 @@ fn two_precedences_halt_headline(token: &str, at: &str, entry: &str, given: &str
     )
 }
 
-/// The close of a halt at a registry row decided rest where the frontend's choice is to refuse.
+/// The close of a halt at a registry row whose default (KCore's rel51) the frontend does not
+/// compute yet, where it refuses. Moved: the row was decided rest, the refusal the frontend's
+/// choice, "as kompile refuses the row's text" (cause: KCore's rel51).
 const REFUSE_AS_KOMPILE: &str =
-    "the frontend's choice there is to refuse, as kompile refuses the row's text";
+    "krust does not compute the default yet, and refuses rather than lex the token another way";
 
-/// The registry row, and its catalogue entry, of two literal token productions at two
-/// precedences.
-const TWO_LITERAL_TOKENS_ENTRY: &str =
-    "literal-two-token-productions (kk:t430-literal-two-prec, decided rest)";
+/// The registry row, its catalogue entry, its default and its ticket, of two literal token
+/// productions at two precedences.
+const TWO_LITERAL_TOKENS_ENTRY: &str = "literal-two-token-productions \
+     (kk:t430-literal-two-prec, default per-production; ticket \
+     krust-rel51-pending-literal-two-token-productions)";
 
-/// The registry row, and its catalogue entry, of a keyword beside a literal token production.
+/// The registry row, its catalogue entry, its default and its ticket, of a keyword beside a
+/// literal token production.
 const KEYWORD_AND_LITERAL_TOKEN_ENTRY: &str = "literal-keyword-and-token-production \
-     (kk:t431-literal-keyword-and-token, decided rest, which rests on kk:t430-literal-two-prec)";
+     (kk:t431-literal-keyword-and-token, default per-production-token, which rests on \
+     kk:t430-literal-two-prec; ticket krust-rel51-pending-literal-keyword-and-token-production)";
 
-/// The registry row, and its catalogue entry, of a literal token production beside a regex at a
-/// higher precedence, in a program view.
-const LITERAL_BELOW_REGEX_ENTRY: &str =
-    "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest)";
+/// The registry row, its catalogue entry, its default and its ticket, of a literal token
+/// production beside a regex at a higher precedence, in a program view.
+const LITERAL_BELOW_REGEX_ENTRY: &str = "literal-own-prec-below-regex \
+     (kk:t433-literal-own-prec-before-regex, default literal-first; ticket \
+     krust-rel51-pending-literal-own-prec-below-regex)";
 
 /// A literal that one production gives `prec(-1)` and another mentions without `prec` is given
 /// two precedences: two token productions of the literal, or a token production and an ordinary
@@ -27550,8 +27546,9 @@ fn a_literal_token_with_its_own_prec_stops_a_program_of_a_module_reaching_id_syn
     };
     for (prec, entry, relation) in [(
         "1",
-        "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest, with \
-             kk:t438-id-syntax-program-view as the view's basis)",
+        "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, default \
+             literal-first, with kk:t438-id-syntax-program-view as the view's basis; ticket \
+             krust-rel51-pending-literal-own-prec-below-regex)",
         "a higher precedence",
     )] {
         let source = source("", prec);
@@ -27648,11 +27645,16 @@ fn a_literal_token_with_its_own_prec_and_no_higher_regex_in_view_compiles_and_le
 /// literal token production writing `prec(literal_prec)` beside K's `#LowerId` at `prec(2)` in
 /// the rule view (`kk:t437-lexemes-in-rule-view`), at line `line` of the source.
 fn rule_view_halt_headline(literal_prec: i32, line: u32) -> String {
-    let (entry, relation) = if literal_prec < 2 {
+    // Moved: a higher precedence cited kk:t433-literal-own-prec-before-regex, unsettled, and
+    // krust took no reading of it; the row literal-own-prec-in-rule-view now has the default
+    // literal-first, which krust does not compute yet (cause: KCore's rel51).
+    let (entry, relation, close) = if literal_prec < 2 {
         (
-            "kk:t433-literal-own-prec-before-regex (unsettled, with \
-             kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view)",
+            "literal-own-prec-in-rule-view (kk:t435-literal-rule-view, default literal-first, \
+             with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view; \
+             ticket krust-rel51-pending-literal-own-prec-in-rule-view)",
             "a higher precedence",
+            REFUSE_AS_KOMPILE,
         )
     } else {
         (
@@ -27660,13 +27662,13 @@ fn rule_view_halt_headline(literal_prec: i32, line: u32) -> String {
              kk:t433-literal-own-prec-before-regex, with kk:t437-lexemes-in-rule-view as the \
              view's basis, by kk:t435-literal-rule-view)",
             "the same precedence",
+            "krust takes no reading of it",
         )
     };
     format!(
         "stopped at the token \"abc\" ({line}:{{column}}), whose lexing may depend on {entry}: a \
          literal token production writes it at prec({literal_prec}), and the regex \
-         r\"[a-z][a-zA-Z0-9]*\" at prec(2), {relation}, matches it at its whole length; krust \
-         takes no reading of it"
+         r\"[a-z][a-zA-Z0-9]*\" at prec(2), {relation}, matches it at its whole length; {close}"
     )
 }
 
@@ -27837,8 +27839,9 @@ fn the_catalogue_texts_capitalized_name_in_a_rule_is_a_variable() {
 
 /// A configuration variable's text is read with the syntax module's grammar first, then the main
 /// module's. Where the syntax module's parse stops at a halt of lexing, that grammar's reading of
-/// the text is undecided (`kk:t433-literal-own-prec-before-regex`: `abc`, a literal token at
-/// `prec(1)`, beside the syntax module's `Name ::= r"[a-c]+"` at `prec(2)`), so the bind stops
+/// the text is one krust does not compute (`kk:t433-literal-own-prec-before-regex`: `abc`, a
+/// literal token at `prec(1)`, beside the syntax module's `Name ::= r"[a-c]+"` at `prec(2)`,
+/// whose rel51 default `literal-first` krust refuses, naming its ticket), so the bind stops
 /// there with the halt, though the main module's grammar, which holds no such regex, would read
 /// `kw(abc)`: trying it would decide the point without saying so. With the syntax module's regex
 /// at `prec(0)`, below the literal, both readings give the literal and the value binds.
@@ -27874,12 +27877,11 @@ fn a_configuration_value_whose_syntax_module_parse_halts_is_not_read_by_the_main
         assert_eq!(output.status.success(), !halts, "prec({prec}): {stderr}");
         if halts {
             assert!(
-                stderr.contains(
+                stderr.contains(&format!(
                     "configuration variable `$V` at sort Val: program as Val with module \
                      \"MAIN-SYNTAX\": stopped at the token \"abc\" (1:4), whose lexing may depend \
-                     on literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, \
-                     decided rest)"
-                ),
+                     on {LITERAL_BELOW_REGEX_ENTRY}"
+                )),
                 "{stderr}"
             );
             assert!(!stderr.contains("could not parse"), "{stderr}");

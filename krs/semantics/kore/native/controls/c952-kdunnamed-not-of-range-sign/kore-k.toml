@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c952-kdunnamed-not-of-range-sign.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -15,20 +16,27 @@
 #   of every c-term; the apart axiom; and the one rewrite axiom go => c(not(sign(1.0e39f))), the literal a
 #   \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   The literal. 1.0e39f is 10^39 in binary32, above its format's overflow threshold: t90's point
-#   out-of-range-literal, decided rest, value some, one datum of the format no sentence names, one element
-#   (rule t90-out-of-range-one-value).
-#   sign(1.0e39f). kk:t296-total-silent-hook: sign is declared total, so it has one value there, and no
-#   sentence states the literal's datum, so none its sign bit: the unnamed application (rule
-#   t296-range-sign-unnamed), one element, true or false.
-#   not(sign(1.0e39f)). t296 again, at not's own application: not is declared total and its functional
-#   axiom states one value there. notBool is one-to-one on Bool (domains.md:1120 with the BOOL literals'
-#   facts, t405 [ruling.kore] (3)), so its value is false or true as its argument is true or false, and
-#   no sentence names which (t296 (5)). The application is the unnamed one, written as itself (rule
-#   t296-hook-arg-unnamed), one element. c's one-value axiom gives the c-term one value and nothing
-#   applies to c-terms, so the end is {c(not(sign(1.0e39f)))}.
-#   What this control tells. A total hook outside FLOAT over an unnamed argument reads it as the FLOAT
-#   hooks do. Before KDUNNAMED kore.k answered KK-WAVE0-S2-HOOK-ARG here; the ticket kept (mutation
-#   t296-hook-arg-unnamed-unread) answers it again.
+#   out-of-range-literal, whose readings both have the value some, one datum of the format per
+#   interpretation, one element.
+#   Under the reading rest no sentence names that datum. sign(1.0e39f): kk:t296-total-silent-hook, sign
+#   is declared total, so it has one value there, and none states the literal's sign bit: the unnamed
+#   application, true or false. not(sign(1.0e39f)): t296 again, at not's own application: not is
+#   declared total and its functional axiom states one value there; notBool is one-to-one on Bool
+#   (domains.md:1120 with the BOOL literals' facts, t405 [ruling.kore] (3)), so its value is false or
+#   true as its argument is true or false, and no sentence names which (t296 (5)): the unnamed
+#   application, the end {c(not(sign(1.0e39f)))}.
+#   Under the reading overflow-to-infinity 1.0e39f names binary32's positive infinity, whose sign bit is
+#   clear (domains.md:1532-1536), a value the reading names itself: sign(1.0e39f) is false, and
+#   not(false) is true (domains.md:1120). c's one-value axiom gives the c-term one value and nothing
+#   applies to c-terms: the end {c(true)}.
+#   The readings give different ends, so the strict end is t90's open point. The registry decides
+#   overflow-to-infinity (parameter float-literal-above-range, KCore's rel51), the one reading the end
+#   rests on: in default mode the end is {c(true)}, the [default_end] below.
+#   What this control tells. Since KDT90 the default end names a value, so it no longer exercises a
+#   total hook outside FLOAT over an unnamed argument (rule t296-hook-arg-unnamed, whose probe
+#   t296-hook-arg-unnamed-unread other controls kill). The reading rest at t90 (mutation
+#   t90-out-of-range-literal-rest-taken) gives the unnamed c(not(sign(1.0e39f))); a hook that does not
+#   read the literal as the infinity it names keeps its ticket, KK-WAVE0-S2-FLOAT-RANGE.
 
 [inputs]
 DEF = { "$file" = "c952-kdunnamed-not-of-range-sign.kore" }
@@ -37,4 +45,4 @@ MODULE = "C952-KDUNNAMED-NOT-OF-RANGE-SIGN"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblnot\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblsign\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0e39f\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

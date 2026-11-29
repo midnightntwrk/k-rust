@@ -144,7 +144,7 @@ structure Clause where
   rhs : Term
   ens : Option Term
   prio : Nat := 50
-  /-- an equation no `[owise]` premise negates (`non-executable`): it blocks no clause -/
+  /-- an equation outside the numerical order (a symbol-overload axiom): it blocks no clause -/
   aside : Bool := false
   /-- the variables the right side binds by `\exists`, indices of `vars` -/
   exs : List Nat := []

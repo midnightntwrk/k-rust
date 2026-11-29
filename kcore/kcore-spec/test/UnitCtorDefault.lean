@@ -14,8 +14,8 @@ Check what the default readings add independently of what kompile wrote in the f
   let e ← decl "Lbl'Stop'E"
   let plus ← decl "Lblplus"
   let x ← decl "Lblx"
-  -- TieCount.defaultKeys, split as in test/TiePin.lean.
-  let rs := [ReadingId.ctorNoConfusion, .functionalAttr, .ctorsForSort]
+  -- The constructor, functional and injective readings selected by TieCount.defaultKeys.
+  let rs := [ReadingId.ctorNoConfusion, .functionalAttr, .injectiveAttr, .ctorsForSort]
   let cs := [ConvReading.appliedRuleBlocks]
   let selected := rs.flatMap (readingAxioms k) ++
     cs.flatMap (fun c => (convReadingAxioms k c).map (·.2))

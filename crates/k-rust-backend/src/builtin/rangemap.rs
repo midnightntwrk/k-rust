@@ -58,10 +58,6 @@
 //!
 //! - rangemap-update-improper-range (kk:t717-rangemap-update-improper-range): `M [ R <- V ]` at a
 //!   range that holds no key: `update-no-value` gives none, `update-unchanged` gives `M`.
-//! - rangemap-remove-improper-range (the same entry): `M [ R <- undef ]` and `removeAll(M, S)` at
-//!   such a range (an element of `S`): decided `rest`, where a default-mode run takes krust's own
-//!   pick `remove-unchanged` (the range removes no key, the text's answer, t717 (2)) and records
-//!   it as krust's pick; `remove-no-value` gives none.
 //! - rangemap-adjacent-keys-and-size (kk:t736-rangemap-keys-size): where an update writes a
 //!   range it inserts contiguous to a range of the map it updates, of one value, `merged` gives
 //!   the one range they make. A result whose inserted ranges fuse with none takes no reading.
@@ -70,7 +66,10 @@
 //! of the second bound to the same value. `difference` (domains.md:584-588) unbinds the keys the
 //! second map binds to the value the first binds them to; `updateAll` (596-602) binds the second
 //! map's keys to its values and every other key as the first map does; `removeRng` and
-//! `removeAll` (574-577, 610-613) unbind the keys of the range, of each range of the set.
+//! `removeAll` (574-577, 610-613) unbind the keys of the range, of each range of the set. A
+//! range that holds no key, empty or reversed, unbinds none, so `removeRng` there gives `M` and
+//! `removeAll` the removal of the set's other ranges, with no reading (t717 (2); KCore's rel51
+//! settles the point there and drops its row, rangemap-remove-improper-range).
 
 use num_bigint::BigInt;
 
@@ -90,8 +89,6 @@ use std::sync::Arc;
 /// The registry's reading names this module reads.
 const UPDATE_NO_VALUE: &str = "update-no-value";
 const UPDATE_UNCHANGED: &str = "update-unchanged";
-const REMOVE_NO_VALUE: &str = "remove-no-value";
-const REMOVE_UNCHANGED: &str = "remove-unchanged";
 const NO_VALUE: &str = "no-value";
 const EMPTY_RANGE_NO_VALUE: &str = "empty-range-no-value";
 const MERGED: &str = "merged";
@@ -912,27 +909,10 @@ fn update_all(
     updated(symbols, base, inserted, sorts, &arguments[0])
 }
 
-/// A removal at a range that holds no key, empty or reversed (rangemap-remove-improper-range,
-/// decided `rest`): `remove-unchanged` gives `unchanged`, the removal's answer with that range
-/// unbinding no key, which is what the text gives (kk:t717-rangemap-update-improper-range (2):
-/// such a range contains no key); `remove-no-value` gives none. A default-mode run takes krust's
-/// own pick `remove-unchanged` at the row's `rest` and records it as krust's pick
-/// ([`chosen_or_picked`]); a strict run stops there, and work that must hold in every reading
-/// leaves the removal unevaluated.
-fn removed_at_improper_range(at: &Term, unchanged: BuiltinResult) -> HookResult<BuiltinResult> {
-    let point = OpenPoint::RANGEMAP_REMOVE_IMPROPER_RANGE;
-    let reading = chosen_or_picked(point, false, REMOVE_UNCHANGED);
-    at_open_point(point, &[reading], at, || match reading? {
-        REMOVE_UNCHANGED => Some(Stated::Answer(unchanged)),
-        REMOVE_NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
-        REST => Some(Stated::Nothing),
-        _ => None,
-    })
-}
-
-/// `M [ R <- undef ]` (domains.md:574-577): `M` with the keys of `R` unbound. At a range that
-/// holds no key the answer rests on rangemap-remove-improper-range, whose `remove-unchanged`
-/// gives `M`.
+/// `M [ R <- undef ]` (domains.md:574-577): `M` with the keys of `R` unbound. A range that holds
+/// no key, empty or reversed, unbinds none, so the answer there is `M` itself, in every mode and
+/// with no reading (kk:t717-rangemap-update-improper-range (2), the point KCore's rel51 settles
+/// at `M`).
 fn remove(
     arguments: &[Term],
     _: Option<&SortGraph>,
@@ -943,10 +923,7 @@ fn remove(
         return Ok(BuiltinResult::NotApplicable);
     };
     if range.0 >= range.1 {
-        return removed_at_improper_range(
-            &arguments[0],
-            BuiltinResult::Value(arguments[0].clone()),
-        );
+        return Ok(BuiltinResult::Value(arguments[0].clone()));
     }
     Ok(BuiltinResult::Value(write(
         symbols,
@@ -955,9 +932,9 @@ fn remove(
 }
 
 /// `removeAll(M, S)` (domains.md:610-613): `M` with the keys of every range of `S`, a closed set
-/// of ranges (each a `KItem`, the injection of a range or a range), unbound. Where `S` holds a
-/// range that holds no key the answer rests on rangemap-remove-improper-range, whose
-/// `remove-unchanged` gives the removal of `S`'s other ranges.
+/// of ranges (each a `KItem`, the injection of a range or a range), unbound. A range of `S` that
+/// holds no key, empty or reversed, unbinds none, so the answer is the removal of `S`'s other
+/// ranges, with no reading (as at `removeRng`, [`remove`]).
 fn remove_all(
     arguments: &[Term],
     _: Option<&SortGraph>,
@@ -978,7 +955,6 @@ fn remove_all(
     if elements.symbolic_keys() > 0 {
         return Ok(BuiltinResult::NotApplicable);
     }
-    let mut improper = false;
     for element in elements.iter() {
         let element = match element.kind() {
             TermKind::Injection { term, .. } => term,
@@ -987,17 +963,11 @@ fn remove_all(
         let Some(range) = written_range(element) else {
             return Ok(BuiltinResult::NotApplicable);
         };
-        if range.0 >= range.1 {
-            improper = true;
-            continue;
+        if range.0 < range.1 {
+            pieces = without(pieces, &cut_of(&range));
         }
-        pieces = without(pieces, &cut_of(&range));
     }
-    let removed = BuiltinResult::Value(write(symbols, &pieces));
-    if improper {
-        return removed_at_improper_range(&arguments[0], removed);
-    }
-    Ok(removed)
+    Ok(BuiltinResult::Value(write(symbols, &pieces)))
 }
 
 /// `M1 -RangeMap M2` (domains.md:584-588): `M1` with the keys unbound that `M2` binds to the value

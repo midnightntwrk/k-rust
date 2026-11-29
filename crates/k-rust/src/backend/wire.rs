@@ -2012,8 +2012,8 @@ impl From<k_rust_backend::open_point::ParameterReading> for ReadingOutput {
 /// (`k_rust_backend::open_point::Parameter::krust_pick`, `unspecified` included): `row` the
 /// row's registry name, `pick` the pick's name. Beside a list of `readings`, which names a pick
 /// as it names any reading, a list of `picks` names those of them krust chose itself, so that a
-/// consumer tells a pick from a decided reading of the same name at another row (`no-value` at
-/// chrchar-surrogate-number, a pick, and at int-pow-negative, a decided reading).
+/// consumer tells a pick from a decided reading of the same name at another row (`unspecified`
+/// at float-to-int-non-finite, a pick, and a decided reading at a row whose choice gives it).
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PickOutput {

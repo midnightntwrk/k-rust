@@ -6,14 +6,14 @@
   - The table against the builtin text (native): an interpreted symbol is a key of `silentTable`
     whose declaration in the library's text carries `total` (or `functional`) exactly when it is in
     `totalSilentKeys`; the symbols the text declares `total` that are neither off `partialHooks` nor
-    in `totalSilentKeys` are exactly `--Float`, `isNaN`, `precisionFloat` and `exponentBitsFloat` (`floatLitTotal`), which
+    in `totalSilentKeys` are exactly `--Float`, `absFloat`, `isNaN`, `precisionFloat` and `exponentBitsFloat` (`floatLitTotal`), which
     `total_hook_value` covers where every Float value is a Float literal (`floatShapeOK`): every
     interpreted symbol the text declares `total` is in one of its three cases.
   - Non-vacuity: `HookParams.totals` meets `silentTotal` in every semantics (`silentTotal_totals`,
     kernel); `HookParams.none` does not (`none_not_silentTotal`).
   - Both directions at one point per key, in the semantics of `f2-examples/strbytes.kompile.kore`:
     `Int2Bytes(-1, 0, BE)`, `countAllOccurrences("a", "")`,
-    `replaceAll("a", "", "b")`, `isInfinite` at `0.0p1x1`, and `absFloat` at zero and `floorFloat`,
+    `replaceAll("a", "", "b")`, `isInfinite` at `0.0p1x1`, and `floorFloat`,
     `ceilFloat`, `truncFloat` at `NaNp1x1`: under `HookParams.none` Γ states the application ⊥ (the
     text's `functional` sentence fails there), under `HookParams.totals` it states a value
     (`both_ways`), and the result has a value (`total_hook_value`'s conclusion, `totals_value`).
@@ -21,9 +21,9 @@
     no key, has `hook`'s value at every Float where every Float value is a Float literal
     (`isNaN_value`).
   - The interpretations the text admits (`Semantics.libAdmitted`, LibAdmitted.lean), in the same
-    semantics: `HookParams.lib` meets every condition (`lib_admitted`); each of `isInfiniteEq`,
+    semantics: `HookParams.lib` meets every condition (`lib_admitted`); each of
     `rfindCharEq`, `findCharEq`, `sqrtFloatEq` fails at one point under an interpretation that gives
-    values the sentence does not hold with (`HookParams.totals` at `0.0p1x1`; `rc5`, `rfindChar` 5,
+    values the sentence does not hold with (`rc5`, `rfindChar` 5,
     at `("ab", "a", -1)`; `fc5`, `findChar` 5 and `findString` 7, at `("abc", "a", -1)`; `root3`,
     `rootFloat` 3.0, at binary64 4.0, where `hook` gives `sqrtFloat` 2.0; `HookParams.totals`,
     `replaceAll` `""` and `countAllOccurrences` 0, at `("a", "", "b")`, where `replace("a", "", "b", 0)`
@@ -86,10 +86,8 @@ def b (t : String) : GroundTerm := bytesV t.toList
 def be : GroundTerm := .ctor bigEndianBytes []
 /-- `1.0p1x2`: the format with a precision of 1 and an exponent width of 2 (`KFloat.thinOK`). -/
 def t12 : GroundTerm := .dv Srt.float (.float 1 2 1)
-/-- `0.0p1x1` and `NaNp1x1` (codes 0 and 4): the format with a precision of 1 and an exponent width
-of 1, whose finite data are the two zeros, so that `maxValueFloat(1, 1)` and with it `isInfinite`
-have no value there (`thinAt`, `tflInf`); the roundings to an integer have none at a
-NaN. -/
+/-- The positive zero and NaN of p1x1. The fixed maxValueFloat hook delegates to the
+interpretation, and admission requires a signed zero. The integral roundings are silent at NaN. -/
 def z11 : GroundTerm := .dv Srt.float (.float 1 1 0)
 def n11 : GroundTerm := .dv Srt.float (.float 1 1 4)
 
@@ -121,7 +119,7 @@ structure Pt where
 def pts : List Pt :=
   [⟨int2Bytes, [int (-1), int 0, be], b ""⟩,
    ⟨floatIsInfinite, [z11], bool false⟩,
-   ⟨floatAbs, [z11], z11⟩, ⟨floatFloor, [n11], n11⟩,
+   ⟨floatFloor, [n11], n11⟩,
    ⟨floatCeil, [n11], n11⟩, ⟨floatTrunc, [n11], n11⟩,
    ⟨stringCountAll, [s "a", s ""], int 0⟩, ⟨stringReplaceAll, [s "a", s "", s "b"], s ""⟩]
 
@@ -225,12 +223,16 @@ theorem c_floatShapeOK : c.floatShapeOK = true := by decide +kernel
 /-- **`HookParams.lib` is admitted** in the semantics of strbytes. -/
 theorem lib_admitted : (c.withHooks HookParams.lib).libAdmitted := libAdmitted_lib c c_floatShapeOK
 
-/-- `isInfinite`'s condition fails under `HookParams.totals` at `0.0p1x1`: `isInfinite` has its
-value `false` there and `maxValueFloat(1, 1)` none, so the right side has none. -/
-theorem totals_not_isInfiniteEq : ¬ (c.withHooks HookParams.totals).isInfiniteEq := by
-  intro h
-  have := h z11 (by rw [Semantics.sortOf_withHooks _ _ noRaw]; decide +kernel) (by decide +kernel)
-  revert this
+/-- t525 states the value zero and leaves its sign to the interpretation. -/
+example : (c.withHooks HookParams.lib).max11Zero := Or.inl (max11_lib c)
+
+example : (c.withHooks ⟨fun _ _ => some (.dv Srt.float (.float 1 1 2))⟩).max11Zero := by
+  right
+  decide +kernel
+
+/-- Rounding NaN to an integer remains a silent point of the total floor function. -/
+theorem none_not_floor_total : (c.withHooks HookParams.none).hookRes floatFloor [n11] = some none ∧
+    (c.withHooks HookParams.totals).hookRes floatFloor [n11] = some (some n11) := by
   decide +kernel
 
 /-- `rfindChar` 5 at its silent points, `rfindString` none. -/
@@ -301,7 +303,7 @@ theorem fmt_values :
 #print axioms floatShapeOK_of_coreOK
 #print axioms libAdmitted_lib_of_coreOK
 #print axioms libAdmitted_lib
-#print axioms totals_not_isInfiniteEq
+#print axioms none_not_floor_total
 #print axioms isNaN_value
 #print axioms neFloat_value
 #print axioms rc5_not_rfindCharEq
