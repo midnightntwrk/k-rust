@@ -82,6 +82,12 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c207-strslice-t176-count-empty": "cnt's added one-value axiom gives cnt(\"ab\", \"\") a value, which t176's reading 1898-holds denies; the argument holds that reading open",
   "c264-strslice-t176-replaceall-empty": "as c207: rpa's added one-value axiom gives rpa(\"ab\", \"\", \"x\") a value, which t176's reading 1898-holds denies",
   "c402-setvar-rhs-both-sides": "the added injectivity axioms and the no-junk axiom of SortS{} state what the argument says the text says nothing of: whether b is injective and what else SortS{} holds",
+  // KSHAPE5 (2026-11-29), the test stated: a reading of a point the end rests on gives no value at
+  // element arguments of a symbol whose one-value axiom the shaped text adds.
+  "c796-kd790-t790-endian-swapped": "i2b's added one-value axiom gives i2b(2, 258, LblbigEndianBytes) a value, which t790's decided reading rest (some-or-none) leaves possibly none at those element arguments; the argument holds its definedness unknown",
+  "c797-kd790-t790-sign-swapped": "as c796: b2i's added one-value axiom gives b2i(<FF FE>, BE, LblsignedBytes) a value, which t790's reading rest leaves possibly none",
+  "c798-kd790-t790-id-renamed": "as c796: i2b's added one-value axiom gives i2b(2, 258, le) a value, which t790's reading rest leaves possibly none",
+  "c799-kd790-t790-kywd-renamed": "as c796: i2b's added one-value axiom gives i2b(2, 258, LbllittleEndianBytes) a value, which t790's reading rest leaves possibly none",
 };
 
 const args = process.argv.slice(2);

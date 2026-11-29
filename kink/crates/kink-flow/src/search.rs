@@ -246,16 +246,17 @@
 //! within the kill search, after the baseline pool has drained.
 //!
 //! Leads are made across mutations too ([`ahead::Leads`]). While the calling thread runs one
-//! mutation, the first program of the first call of each of the next N mutations (N the
-//! ceiling) is run on a worker, on a fork of the command's session, for each that would make a
+//! mutation, the first programs of the first call of each of the next N mutations (N the
+//! ceiling; at most `Search::lead_runs`'s cap each, and every lead's runs held within its
+//! budget) are run on a worker, on a fork of the command's session, for each that would make a
 //! live call given the stores then (`Search::lead_job`: a rule mutation, tier 1 on and not
 //! deciding it, every program of the call with its test already built, since building a test is
 //! the call's own step and its refusal the call's corpus error): the recorded killer alone where
 //! the lock names one with no valid record (first-kill, tier 2), else the first of the call's own
 //! order over every program of O with no valid record. At the mutation's turn its lead is taken
 //! (one still waiting is dropped, one in flight waited for), and only the call over exactly the
-//! lead's programs takes it, as its own lead: its run under the rule above, its reading of the
-//! call (refused, killed) for queueing the rest. A guess the search then does not follow, and a
+//! lead's programs takes it, as its own lead: its runs under the rule above, its reading of the
+//! call (refused, killed, how many tests it ran) for queueing the rest. A guess the search then does not follow, and a
 //! lead of a mutation the run never reaches, are dropped unread, so they change no output. The
 //! leads and the calls' own jobs share one admission ([`crate::jobs::Admission`]).
 //!
@@ -266,9 +267,15 @@
 //! claims' and its discharge's stack stops, and a full critical-pair check with none). The call
 //! takes it in place of loading and checking again where every run kept from it is inside the
 //! promise as well; otherwise the call loads and checks at its turn, as the serial call does. A
-//! lead's load held before its turn counts against admission at the declared peak until it is
-//! taken or dropped ([`crate::jobs::Admission::hold`]), and leads are admitted only beside it
-//! ([`crate::jobs::Admission::enter_ahead`]), so at most the window's loads are held at once.
+//! lead's load held before its turn is counted held until it is taken or dropped
+//! ([`crate::jobs::Admission::hold`]): at most one per lead, and a lead is made only for a turn
+//! in the window, so at most the window's loads are held at once. A held load is made, so its
+//! memory is in the `MemAvailable` every admission reads, and it is not counted again at a
+//! declared peak; nor is it counted against the ceiling, which bounds the jobs running. Work
+//! ahead with a load held and nothing running still reads the memory
+//! ([`crate::jobs::Admission::enter_ahead`]). Under `--progress` each turn's line is followed by
+//! what work ahead was admitted, adopted and refused so far ([`crate::jobs::AheadStats`]), which
+//! no output reads.
 //!
 //! `run --verify` ([`RunMode::Verify`]) decides nothing from tier 1: it runs step 4 with tier 1
 //! off for every mutation (under first-kill k alone when k is in O, then the cold call over O

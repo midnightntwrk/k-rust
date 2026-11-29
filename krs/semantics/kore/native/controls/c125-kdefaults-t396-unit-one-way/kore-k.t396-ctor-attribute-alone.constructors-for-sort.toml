@@ -18,39 +18,49 @@
 #   confusion of c with itself (introduction-to-matching-logic.tex:1017-1027): their meet is in
 #   c(r and x, x), and c of the empty set is empty. No sentence writes c's injectivity; it is
 #   kk:t396-ctor-attribute-alone's, c carrying constructor{}().
-#   Under t396's registry default constructors-for-sort (parameter constructor-attribute-meaning) the
-#   attribute states that no confusion at every symbol that carries it, whatever sentences stand, a
-#   symbol with unit{}() among them (t396 [ruling.kore] (4), "The readings do reach the symbol"). So no
-#   rule would apply at c(x, x), which would be final (kk:t06-final-configuration), were there a model.
-#   The theory has no model under the decided defaults (NOMODEL, 2026-11-28; this control's end was the
-#   finals c(x, x) before). Where e carries no constructor{}(), t396 [ruling.kore] (4) finds models of
-#   the default with the unit law only where e() denotes every element of S: an element a is in c(a, u1)
-#   and in c(u2, a) for some u1, u2 of e(), so by c's injectivity in c(a and u2, u1 and a), which is
-#   empty unless a is u2. e, x and r carry none of the attributes kk:t400-ctor-functional's reader's
-#   test excludes, so under its registry default one-value (parameter constructor-term-value-count) each
-#   is one element; so S is e(), one element. r and x are then that one element, which the written apart
-#   axiom denies: no model (kk:t100-ctor-unit [ruling.kore] (3)'s steps: x is in c(x, e) and c(e, x), and
-#   the injectivity puts it in c(x and e, e and x), empty where x and e are two elements). The argument
-#   before NOMODEL gave the model S = {0} with r empty, which t400's default (KD-T400, after this control
-#   was written) takes away. The no model is ruled by kk:t100-ctor-unit, a settled entry ((3), and (5)
-#   under t396's constructors-for-sort): the end is nomodel("kk:t100-ctor-unit").
-#   The strict run. kore.k computes the decided defaults in every run (KDEFAULTS): ctorOneWay gives c one
-#   way (kore.k section 3, rule t396-one-way), oneValueWhy gives e, x and r one value each (rule
-#   t400-constructor-term-value-count), and the written apart axiom makes r and x apart: section 3's
-#   "no model under the unit law", case (c), answers nomodel("kk:t100-ctor-unit") before any step.
-#   Under the hypothesis kk:t396-ctor-attribute-alone#constructors-for-sort the run is the same, and the
-#   end is the same.
-#   Under stated-laws-only (no hypothesis kore.k reads; the mutation t396-stated-laws-only-taken) the
-#   unit law equates c's terms with others of S, and the attribute states no no confusion of c (t396
-#   [reading] stated-laws-only). c's injectivity is then silent: in the model S = {0, 1}, e = r = {0},
-#   x = {1}, c(1, 1) = {0} and the law's values elsewhere, c(r, x) is {1} and c(x, x) is {0}, final; with
-#   c(1, 1) = {1} instead, c(x, x) is c(r, x)'s element and steps. The ends differ by models, and kore.k
-#   answers unsupported("KK-WAVE0-L3-UNSTATED") (no case of the no-model check holds without c's one-way
-#   fact), which is not nomodel("kk:t100-ctor-unit"). This control kills the mutation, whose one edit is
-#   at rule t396-one-way (stated-laws-only at the apart fact, rule t396-apart, is the mutation
-#   t396-stated-laws-only-taken-apart, which native/controls/c170-nomodel-t396-unit-ctor kills; c's apart
-#   fact against another symbol is never asked here, c being the one symbol of S that carries
-#   constructor{}()).
+#   Under constructors-for-sort and no-confusion. Both readings state that no confusion at every
+#   symbol that carries the attribute, whatever sentences stand, a symbol with unit{}() among them (t396
+#   [ruling.kore] (4), "The readings do reach the symbol"). With the unit law, t396 [ruling.kore] (4)
+#   ("Where e does not carry constructor{}()") finds models only where e() denotes every element of S:
+#   an element a is in c(a, u1) and in c(u2, a) for some u1, u2 of e(), so by c's injectivity in
+#   c(a and u2, u1 and a), which is empty unless a is u2 (a conjunction of two different elements is
+#   empty, and a symbol applied to the empty set is empty: kk:t100-ctor-unit [ruling.kore] (3)'s steps).
+#   So S is e(). S then has one element under either reading of kk:t400-ctor-functional (parameter
+#   constructor-term-value-count); e, x, r and c carry none of the attributes its reader's test
+#   ([ruling.kore] (3)) excludes, so the test selects all four.
+#   - one-value (its registry default): e is one element ([ruling.kore] (4)), so S, which is e(), is one
+#     element.
+#   - at-least-one: the written one-value axiom of c stands for its at-least part (t400 [ruling.kore]
+#     (1), (4)), so c(a, b) has an element at all elements a and b. b is e()'s, so c(a, b) is within
+#     c(a, e()), which is a; a is e()'s, so c(a, b) is within c(e(), b), which is b. So a is b: S has
+#     one element.
+#   r and x each have an element (t400 [ruling.kore] (4) under both readings; x's written axiom too),
+#   so both are that one element, which the written apart axiom denies: the theory has no model. The no
+#   model is ruled by kk:t100-ctor-unit, a settled entry ((3), and (5) under t396's no-confusion and
+#   constructors-for-sort): the end is nomodel("kk:t100-ctor-unit"), under both readings of t400, which
+#   therefore does not bear here (../SCHEMA.md 2.3, "Where a point bears"). (Before NOMODEL, 2026-11-28,
+#   this control's end was the finals c(x, x), on the model S = {0} with r empty, which t400's
+#   existence of r takes away.)
+#   Under stated-laws-only. The unit law equates c's terms with others of S, and the attribute states no
+#   no confusion of c (t396 [reading] stated-laws-only; [ruling.kore] (4), "Under stated-laws-only").
+#   c's injectivity is then stated by no sentence, and the theory has models whose ends differ: in
+#   S = {0, 1}, e = r = {0}, x = {1}, c(0, 0) = {0}, c(1, 0) = c(0, 1) = {1} (the law) and c(1, 1) = {0},
+#   c(r, x) is {1} and c(x, x) is {0}, which no rule's left side holds, final
+#   (kk:t06-final-configuration); with c(1, 1) = {1} instead, c(x, x) is c(r, x)'s element and steps
+#   (kk:t02-step-successors [ruling.kore] (1), (2)). Every term of both models is one element, so both
+#   are models under either reading of t400, and the theory fixes no list of ends there under either.
+#   The strict end. stated-laws-only gives no set of ends and the other two readings give no model, so
+#   t396's point bears and the strict end is open("kk:t396-ctor-attribute-alone"). In default mode the
+#   registry decides constructor-attribute-meaning as constructors-for-sort, and the end is
+#   nomodel("kk:t100-ctor-unit"), the [default_end] below; under the hypothesis
+#   kk:t396-ctor-attribute-alone#constructors-for-sort it is the same end.
+#   What this control kills. t396-stated-laws-only-taken (MUTATIONS.toml) withholds c's one-way fact at
+#   a symbol whose declaration gives the unit law (rule t396-one-way). Its end is not this one: without
+#   c's one-way fact kore.k section 3's no-model check meets no case, and the run answers
+#   unsupported("KK-WAVE0-L3-UNSTATED") at the match of c(r, x) against c(x, x). stated-laws-only at the
+#   apart fact, rule t396-apart, is t396-stated-laws-only-taken-apart, which
+#   native/controls/c170-nomodel-t396-unit-ctor kills; c's apart fact against another symbol is never
+#   asked here, c being the one symbol of S that carries constructor{}().
 
 [inputs]
 DEF = { "$file" = "c125-kdefaults-t396-unit-one-way.kore" }

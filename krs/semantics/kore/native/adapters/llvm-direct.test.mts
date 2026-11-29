@@ -241,7 +241,17 @@ describe("codegen's refusal and no answer", () => {
     if (answer.end === "could-not-apply") {
       expect(answer.class).toBe("backend-internal-error");
       expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by SIGABRT (exit 134)`)).toBe(true);
-      expect(answer.reason).toContain("std::out_of_range"); // the runtime's report is kept
+      // The runtime's report is kept: the exception's type and its message.
+      expect(answer.reason).toContain("terminate called after throwing an instance of 'std::out_of_range'");
+      expect(answer.reason).toContain("what():  map::at");
+    }
+    // A long log ahead of the report (the reason keeps the log's tail) keeps the report too.
+    const long = { ...build, codegen: { ...build.codegen, log: `${"llvm-kompile: note\n".repeat(500)}${build.codegen.log}` } };
+    const longer = await replay(c320, [{ ...t[0], reply: long }, ...t.slice(1)]);
+    expect(longer.end).toBe("could-not-apply");
+    if (longer.end === "could-not-apply") {
+      expect(longer.reason).toContain("'std::out_of_range'");
+      expect(longer.reason).toContain("what():  map::at");
     }
   });
 
@@ -253,7 +263,12 @@ describe("codegen's refusal and no answer", () => {
     const answer = await replay(c320, [transcript("c320")[0], { call: "run", reply }]);
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
-    if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} `)).toBe(true);
+    if (answer.end === "could-not-apply") {
+      expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} the search interpreter exited 134`)).toBe(true);
+      // The runtime's report is kept: the exception's type and its message.
+      expect(answer.reason).toContain("'std::invalid_argument'");
+      expect(answer.reason).toContain("what():  Division by zero");
+    }
     expect(runCrashed({ ...reply, log: report.replace("std::invalid_argument", "std::bad_alloc") })).toBe(false);
     expect(runCrashed({ ...reply, exit: 139, log: "" })).toBe(false);
     expect(runCrashed({ ...reply, exit: 0 })).toBe(false);

@@ -3,8 +3,9 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): i2b's added one-value axiom
+#   gives i2b(2, 258, LblbigEndianBytes) a value, which t790's decided reading rest (some-or-none) leaves
+#   possibly none at those element arguments; the argument holds its definedness unknown.
 #   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E;
 #   two constants at E with BE's and LE's keywords exchanged: the symbol whose id is LblbigEndianBytes
 #   (the id kompile writes for BE, Lbl followed by BE's symbol(_) argument, user_manual.md:341-344)

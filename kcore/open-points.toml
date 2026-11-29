@@ -522,7 +522,7 @@ kind = "depart"
 columns = [
   { source = "text", relation = "departs", outcome = "from-start: the first occurrence from 0", mutant = "from-start", evidence = "krs/semantics/kore/texts/t184-find-negative-index/entry.toml" },
   { source = "llvm", relation = "departs", outcome = "throws: no value", mutant = "no-value", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-exceptions.llvm.err" },
-  { source = "haskell", relation = "departs", outcome = "from-start: findString(\"abc\", \"c\", -1) = 2", mutant = "from-start", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.haskell.out" },
+  { source = "haskell", relation = "departs", outcome = "from-start: findString(\"abc\", \"c\", -1) = 2", mutant = "from-start", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.haskell.err" },
   { source = "kompile", outcome = "unmeasured" },
   { source = "krust", outcome = "unmeasured" },
 ]
@@ -580,8 +580,8 @@ lean = "A differ, stronger than the decision: isPos admits I = length (StringDom
 kind = "depart"
 columns = [
   { source = "text", relation = "departs", outcome = "findString(S, \"\", n) = n and findString(\"\", \"\", 0) = 0", mutant = "occurs-at-length", evidence = "krs/semantics/kore/texts/t245-rfind-direction/entry.toml" },
-  { source = "llvm", relation = "departs", outcome = "findString(S, \"\", n) = -1, the empty haystack included", mutant = "not-at-length", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.llvm.out" },
-  { source = "haskell", relation = "departs", outcome = "0 at both: the text's value at (\"\", \"\", 0), the un-rebased offset at n > 0", mutant = "un-rebased-offset", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.haskell.out" },
+  { source = "llvm", relation = "departs", outcome = "findString(S, \"\", n) = -1, the empty haystack included", mutant = "not-at-length", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.llvm.err" },
+  { source = "haskell", relation = "departs", outcome = "0 at both: the text's value at (\"\", \"\", 0), the un-rebased offset at n > 0", mutant = "un-rebased-offset", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.haskell.err" },
   { source = "kompile", outcome = "unmeasured" },
   { source = "krust", outcome = "unmeasured" },
 ]
@@ -1294,7 +1294,7 @@ name = "rangemap-update-improper-range"
 entry = "kk:t717-rangemap-update-improper-range"
 point = "update-improper-range"
 default = "update-no-value"
-reason = '''At K 4a46d12314, domains.md:564-569 describes inserting a range/value pair. At an empty or reversed Int range the keywise update changes no binding (update-unchanged). Read as inserting the element constructed at 521-525, it has no pair to insert under rangemap-empty-range-element's empty-range-no-value (kk:t469-rangemap-element-choice-writings). That decision permits update-no-value, while the keywise reading remains possible independently of the element. No domain sentence excludes the Range argument. LLVM's insert rejects start >= end (runtime/collections/rangemaps.cpp:76-84 and include/runtime/collections/rangemap.h:87,382-385 [source]). On [0,5) mapped to 1, all four updates at [3,3), [4,2), [9,9) and [9,7) reported “Insert empty range in range map” with no result (krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:112 [measured]). Rule 7 counts the abort as no value and rule 2 takes update-no-value. update-unchanged is the mutant. A default names a hypothesis; it discharges nothing.'''
+reason = '''At K 4a46d12314, domains.md:564-569 describes inserting a range/value pair. At an empty or reversed Int range the keywise update changes no binding (update-unchanged). Read as inserting the element constructed at 521-525, it has no pair to insert under rangemap-empty-range-element's empty-range-no-value (kk:t469-rangemap-element-choice-writings). That decision permits update-no-value, while the keywise reading remains possible independently of the element. No domain sentence excludes the Range argument. LLVM's insert rejects start >= end (runtime/collections/rangemaps.cpp:76-84 and include/runtime/collections/rangemap.h:87,382-385 [source]). On [0,5) mapped to 1, all four updates at [3,3), [4,2), [9,9) and [9,7) reported “Insert empty range in range map” with no result (krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:96 [measured]). Rule 7 counts the abort as no value and rule 2 takes update-no-value. update-unchanged is the mutant. A default names a hypothesis; it discharges nothing.'''
 status = "decided"
 lean = "Agrees at HookParams.none. asRange requires a < b (KcoreSpec/Value.lean:231-236), so rmUpdate returns none (KcoreSpec/Hooks.lean:793-796). The point is silent and a different hook parameter can supply a value (KcoreSpec/RangeMapHooks.lean:56-65 and KcoreSpec/Evaluation.lean:72-82)."
 
@@ -1304,12 +1304,12 @@ entry = "kk:t717-rangemap-update-improper-range"
 point = "remove-improper-range"
 default = "rest"
 kind = "depart"
-reason = '''At K 4a46d12314, domains.md:574-579 removes the part of a range present in M, and 610-616 removes that part for every range in the set. An empty or reversed Int range contains no key. Thus the text gives removeRng(M,R) = M and removeAll(M,SetItem(R)) = M (kk:t717-rangemap-update-improper-range (2)), the entry's reading remove-unchanged; the abort is its reading remove-no-value. Neither operation needs to construct a range/value pair. Both LLVM hooks call deleted, which rejects start >= end (runtime/collections/rangemaps.cpp:87-94,207-214 and include/runtime/collections/rangemap.h:87,445-448 [source]). For both forms each of [3,3), [4,2), [9,9) and [9,7) reported “Delete empty range from range map” with no result (krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:112 [measured]). Rule 7 counts the abort as no value. The stated M and the observed no-value have no common outcome, so rule 3 decides rest. A default names a hypothesis; it discharges nothing.'''
+reason = '''At K 4a46d12314, domains.md:574-579 removes the part of a range present in M, and 610-616 removes that part for every range in the set. An empty or reversed Int range contains no key. Thus the text gives removeRng(M,R) = M and removeAll(M,SetItem(R)) = M (kk:t717-rangemap-update-improper-range (2)), the entry's reading remove-unchanged; the abort is its reading remove-no-value. Neither operation needs to construct a range/value pair. Both LLVM hooks call deleted, which rejects start >= end (runtime/collections/rangemaps.cpp:87-94,207-214 and include/runtime/collections/rangemap.h:87,445-448 [source]). For both forms each of [3,3), [4,2), [9,9) and [9,7) reported “Delete empty range from range map” with no result (krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:96 [measured]). Rule 7 counts the abort as no value. The stated M and the observed no-value have no common outcome, so rule 3 decides rest. A default names a hypothesis; it discharges nothing.'''
 status = "decided"
 lean = "rmRemove and rmRemoveAll require proper ranges (KcoreSpec/Value.lean:231-241 and KcoreSpec/Hooks.lean:797-800,808-812). Both failures are silent, yielding no value at HookParams.none. The general sort-checked fallback also permits maps other than M, so it is weaker than rest between M and no value (KcoreSpec/RangeMapHooks.lean:56-65 and KcoreSpec/Evaluation.lean:72-82)."
 columns = [
   { source = "text", relation = "departs", outcome = "M at both removals", mutant = "remove-unchanged", evidence = "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:18" },
-  { source = "llvm", relation = "departs", outcome = "no value at both removals (delete abort)", mutant = "remove-no-value", evidence = "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:112" },
+  { source = "llvm", relation = "departs", outcome = "no value at both removals (delete abort)", mutant = "remove-no-value", evidence = "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:96" },
   { source = "haskell", outcome = "unmeasured" },
   { source = "kompile", outcome = "unmeasured" },
   { source = "krust", outcome = "unmeasured" },
@@ -1458,5 +1458,5 @@ columns = [
   { source = "llvm", relation = "departs", outcome = "(let y = x in y)[y / x] is let y = y0 in y: the inserted free variable renamed", mutant = "rename-inserted", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe19-subst-05.llvm.out" },
   { source = "haskell", relation = "unsettled", outcome = "missing hook for SUBSTITUTION.substOne: no evaluator, no evidence", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe19-subst-05.haskell.err" },
   { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", relation = "agrees", outcome = "follows the decision since 45ca4926a1: records rest and leaves the application unevaluated (before: let y = y in y, PROBE19 case 05)", evidence = "crates/k-rust-backend/src/builtin/substitution.rs:419" },
+  { source = "krust", outcome = "unmeasured" },
 ]

@@ -67,16 +67,28 @@ module KORE-NATIVE
       <missing> .Set </missing>  // the module names in $MODULE's scope that no module of the text has
       <attrs> .Map </attrs>      // symbol or sort name |-> its attributes, a List of KoreApp
       <answer> .K </answer> <readings> $READINGS:KorePattern </readings>   // the hypotheses, never rewritten (section 14)
+      <namesNoDatum> noFinalsRun </namesNoDatum>   // whether every final of each run names no datum (section 5, finalsNameNoDatum); decides no end
     </kore>
 
   // The declared ends (kink's, FLOW.toml [[end]]). done(_), open(_) and nomodel(_) finish: an open
   // answer is a named silence, a nomodel one an inconsistency a settled entry rules. refused(_), a
   // ruled refusal, and unsupported(_), a construct not read yet, each refuse at an end of its own,
   // so no reason's form tells them apart. The reason is the id or ticket, a String. No answer: no class.
+  // Every done(Fs) finishes (../SCHEMA.md 2.3): Fs states the end in full, and a final holding an
+  // application whose value the text names none of (a residual or an unnamed value, section 7) is
+  // a complete answer, the term denoting that value.
+  // names-no-datum, a comparison property and no end: answerNamesNoDatum holds at a done(Fs) whose
+  // every final holds an element no datum names (finalsNameNoDatum, section 5, into the cell
+  // <namesNoDatum>). Such a final is compared as any other; the mark only explains a difference
+  // from an answer naming a datum there, one interpretation of the application. No [[end]] names
+  // it (FLOW.toml), so it decides no class.
   syntax Bool   ::= answerFinished(KoreCell)    [function, total, symbol(answerFinished)]
                   | answerRefused(KoreCell)     [function, total, symbol(answerRefused)]
                   | answerUnsupported(KoreCell) [function, total, symbol(answerUnsupported)]
+                  | answerNamesNoDatum(KoreCell) [function, total, symbol(answerNamesNoDatum)]
   syntax String ::= answerReason(KoreCell)      [function, symbol(answerReason)]
+  rule answerNamesNoDatum(<kore> <answer> done(_) </answer> <namesNoDatum> noDatum(B) </namesNoDatum> ... </kore>) => B
+  rule answerNamesNoDatum(_) => false [owise]
   rule answerFinished(<kore> <answer> done(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> open(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> nomodel(_) </answer> ... </kore>) => true
@@ -2112,7 +2124,12 @@ module KORE-NATIVE
   rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy
     requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool symHas(At, F, #token("functional", "KoreId"))
   // One value unstated: outside kk:t423-unstated-fact-conditional-end's ruling (its reason (7)).
-  rule oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
+  // Where the symbol is kk:t801-injective-function-symbol's (injFunctionOpen, section 3 "the decided
+  // defaults"), the one value turns on that entry's open point (unique-output states it, its other
+  // readings do not), which has no registry row: the ticket KK-T801-INJECTIVE-FUNCTION
+  // (TICKETS.toml), not a decided absence.
+  rule oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId)
+    => why(unsupported(#if injFunctionOpen(At, F) #then ticketInjFunction() #else ticketUnstated() #fi))
     requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool notBool symHas(At, F, #token("functional", "KoreId"))
   // Apart: a written sentence, or ctorApart (below: both symbols carry constructor{}(), under
   // kk:t396-ctor-attribute-alone's default constructors-for-sort). Two rules, one the negation of
@@ -2396,8 +2413,25 @@ module KORE-NATIVE
   // (tex:1017-1027) and no one value.
   syntax Bool ::= injectiveOneValue(Map, KoreSymbolId) [function, total, symbol(injectiveOneValue)]
                 | injectiveOneWay(Map, KoreSymbolId)   [function, total, symbol(injectiveOneWay)]
-  rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))
+  // Its scope, the registry row's (keyed on the attributes written on the symbol): a symbol that
+  // does not carry function{}(), or that carries anywhere{}(). At a symbol that carries function{}()
+  // and not anywhere{}() the row does not reach: at RangeMap's r|-> (hook{}("RANGEMAP.elementRng"))
+  // kk:t469-rangemap-element-choice-writings's injective-word, which states no one value; at every
+  // other such symbol kk:t801-injective-function-symbol, unsettled with no registry row, which
+  // kore.k does not read (injFunctionOpen; oneValueWhy answers its ticket where the one value would
+  // rest on the attribute alone).
+  rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
   rule [t493-one-way]: injectiveOneWay(_, _:KoreSymbolId) => false
+  // kk:t801-injective-function-symbol's symbols: injective{}() and function{}(), no anywhere{}(),
+  // and not r|-> (t469's). Its readings agree at the corpus's only such symbols, _|->_ and SetItem,
+  // which also carry functional{}(), so t397's default gives their one value first and they never
+  // reach the ticket.
+  syntax Bool ::= injFunctionOpen(Map, KoreSymbolId) [function, total, symbol(injFunctionOpen)]
+  syntax String ::= ticketInjFunction() [function, total, symbol(ticketInjFunction)]
+  rule injFunctionOpen(At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) =/=String "RANGEMAP.elementRng"
+  rule ticketInjFunction() => "KK-T801-INJECTIVE-FUNCTION"
   //
   // kk:t397-functional-attribute-alone, parameter functional-attribute-meaning, default
   // functional-axiom. The reading's statement: functional{}() "states the pattern for all x there is
@@ -3030,6 +3064,46 @@ module KORE-NATIVE
   rule endOfEv(evNoModel) => noModelEnd
   rule endOfEv(evNoModelAt(Id)) => noModelEndAt(Id)
   rule endOfEv(_) => stopEnd(unsupported(ticketEqS1())) [owise]   // several values where one is due
+  // Whether a run's finals name no datum (names-no-datum, answerNamesNoDatum, beside the declared
+  // ends; an observation that decides no end and changes no answer): read where the run
+  // ends with its finals (explore), under the readings it ran under, before they are written
+  // (endInOrder). Each run of the program (ordersRun's, a fork's one reading) joins its own, so the
+  // cell holds true only where every final of every run that reached its finals holds such an
+  // element; noFinalsRun where no run did (begun at no value, or a run that stopped). A run of no
+  // final is false: done of the empty set names that no state exists, a decided end.
+  // A final holds an element no datum names where it holds, at any depth, an application that is
+  //   - marked a residual in the readings (pResid, section 7, residual: [t13-rest], a hook's rest
+  //     through hookRestBy, t409's classes), of either definedness; or
+  //   - an unnamed value: of a function symbol the evaluation reads (unnamedSym, as match reads it,
+  //     section 4: a value holds no other application of one), or of an H1 hook whose value at
+  //     these arguments is hUnnamed (hookUnnamedAt, as headValueWhy reads it, section 12).
+  // Every other application is entered by its arguments; a \dv, a variable or another form names
+  // its datum or is no element of this kind.
+  syntax NoDatum ::= "noFinalsRun"    [symbol(noFinalsRun)]
+                   | noDatum(Bool)    [symbol(noDatum)]
+  syntax NoDatum ::= noDatumJoin(NoDatum, Bool) [function, total, symbol(noDatumJoin)]
+  rule noDatumJoin(noFinalsRun, B) => noDatum(B)
+  rule noDatumJoin(noDatum(A), B) => noDatum(A andBool B)
+  syntax Bool ::= finalsNameNoDatum(Facts, Map, List)                               [function, total, symbol(finalsNameNoDatum)]
+                | everyNamesNoDatum(Facts, Map, List)                               [function, total, symbol(everyNamesNoDatum)]
+                | namesNone(Facts, Map, KorePattern)                                [function, total, symbol(namesNone)]
+                | namesNoneAll(Facts, Map, KorePatterns)                            [function, total, symbol(namesNoneAll)]
+                | namesNoneAt(Bool, Facts, Map, KorePatterns)                       [function, total, symbol(namesNoneAt)]
+  rule finalsNameNoDatum(_, _, .List) => false
+  rule finalsNameNoDatum(Fa, Sg, L) => everyNamesNoDatum(Fa, Sg, L) [owise]
+  rule everyNamesNoDatum(_, _, .List) => true
+  rule everyNamesNoDatum(Fa, Sg, ListItem(P:KorePattern) L) => namesNone(Fa, Sg, P) andBool everyNamesNoDatum(Fa, Sg, L)
+  rule everyNamesNoDatum(_, _, _) => false [owise]
+  rule namesNone(_, Sg, P:KorePattern) => true requires pResid(P) in_keys(Sg)
+  rule namesNone(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => namesNoneAt(unnamedSym(Fa, F) orBool hookUnnamedAt(h1Sym(cxSyOf(Fa), cxAtOf(Fa), F), Fa, F, Ps), Fa, Sg, Ps)
+    requires notBool pResid(`kore'App`(F, Ss, Ps)) in_keys(Sg)
+  rule namesNone(_, _, _) => false [owise]
+  rule namesNoneAt(true, _, _, _) => true
+  rule namesNoneAt(false, Fa, Sg, Ps) => namesNoneAll(Fa, Sg, Ps)
+  rule namesNoneAll(_, _, .KorePatterns) => false
+  rule namesNoneAll(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => namesNone(Fa, Sg, P) orBool namesNoneAll(Fa, Sg, Ps)
+
   syntax Answer ::= endAnswer(RunEnd) [function, total, symbol(endAnswer)]
                   | outAnswer(Answer) [function, total, symbol(outAnswer)]
   rule endAnswer(finalsEnd(Fs, _)) => done(Fs)
@@ -3240,7 +3314,8 @@ module KORE-NATIVE
     requires (notBool isValue(E) andBool notBool isNeeds(E)) orBool sizeOfVals(E) >=Int 2
   rule <k> begun(Cx, Rs, Sg, P:KorePattern, evNeeds(Pm, Rds)) => fork(Pm, Rds, begin(Cx, Rs, Sg, P)) ... </k>
 
-  rule <k> explore(_, _, _, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
+  rule <k> explore(Cx, _, Sg, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
+       <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), Sg, FL)) </namesNoDatum>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
   // The verdicts, the requires judged as far as a number bears (judgeReqs, above), once; then the
@@ -4225,7 +4300,12 @@ module KORE-NATIVE
   rule oneOf(Cx, vals(L)) => onlyValue(Cx, distinct(L, .List))
   rule oneOf(_, E) => E requires notBool isValue(E)
   rule settled(Cx, F:KoreSymbolId, Vs:KorePatterns, evNoMember) => uncovered(Cx, F, Vs)
-  rule settled(Cx, F:KoreSymbolId, _, vals(.List)) => #if oneValueWhy(cxFa(Cx), F) ==K noWhy #then evNoModel #else vals(.List) #fi
+  // No value by the equations: no model where F's one value is stated; at a symbol of
+  // kk:t801-injective-function-symbol's point (injFunctionOpen, section 3) whose one value nothing
+  // else states, the readings part (unique-output: no model; the others: no value), and no registry
+  // row decides them: the ticket KK-T801-INJECTIVE-FUNCTION; else no value.
+  rule settled(Cx, F:KoreSymbolId, _, vals(.List))
+    => #if oneValueWhy(cxFa(Cx), F) ==K noWhy #then evNoModel #else #if injFunctionOpen(cxAt(Cx), F) #then evStop(unsupported(ticketInjFunction())) #else vals(.List) #fi #fi
   rule settled(_, _, _, E) => E [owise]
 
   // The equalities of f at Vs (section 6), each judged as an equation is (jdgEq), against the
@@ -4988,10 +5068,12 @@ module KORE-NATIVE
   rule ticketHook()      => "KK-WAVE0-S2-HOOK"
   rule ticketParam()     => "KK-WAVE0-S2-PARAM"
   // FFI.free where section 11's KKWORLD does not read it (worldDecl): at a signature other than K's
-  // (SortKItem{}) : SortK{}, or in a text that declares no dotk{}() : SortK{}. K's text states #free's
-  // value, .K, at K's sorts only (kk:t778-ffi-hooks-ffitype (2)); what a hook is at other sorts is
-  // kk:t207-hook-result-sort's point, which kore.k does not read for FFI.free: its ticket, named
-  // under t207 (hookTicket, given to the gate's symGate where it names a hooked symbol).
+  // (SortKItem{}) : SortK{} at the result sort SortK{} (another argument sort or arity), or in a text
+  // that declares no dotk{}() : SortK{}, or without function{}(). K's text states #free's value, .K,
+  // at K's sorts only (kk:t778-ffi-hooks-ffitype (2)); what a hook is at other sorts is
+  // kk:t207-hook-result-sort's point, which kore.k reads for FFI.free only at one argument and a
+  // result sort other than SortK{} ([t207-free-off-sort-no-value], section 11): elsewhere its ticket,
+  // named under t207 (hookTicket, given to the gate's symGate where it names a hooked symbol).
   syntax String ::= ticketFreeSig()             [function, total, symbol(ticketFreeSig)]
                   | hookTicket(Map, KoreSymbolId) [function, total, symbol(hookTicket)]
   rule ticketFreeSig() => "KK-T207-FFI-FREE-SIG"
@@ -6217,7 +6299,11 @@ module KORE-NATIVE
   // KDPARAM (silentParamApp), by these rules; one without function{}() keeps the gate's ticket:
   // t468's point is of a function. FFI.free at another signature, or where the text declares no
   // dotk{}() : SortK{}, is kk:t207-hook-result-sort's point (a hook at sorts where K's text does not
-  // state it) and answers its ticket, KK-T207-FFI-FREE-SIG (hookTicket, section 10).
+  // state it). At one argument and a result sort other than SortK{} it has no value under t207's
+  // decided hook-carries ([t207-free-off-sort-no-value], freeOffDecl: .K is no element of that
+  // sort); at the result sort SortK{} with another argument sort or another arity, or at K's
+  // signature where the text declares no dotk{}(), it answers its ticket, KK-T207-FFI-FREE-SIG
+  // (hookTicket, section 10).
   //   Which hooks are world-dependent is a fact of the catalogue, not of kore.k's rules: worldClass is
   // its explicit set, the 42 hooks N1.json's hook rows class W (n1/N1.json rows[].detail.class), each
   // under the entry N1's row names; native/tools/undescribed.ts --check compares this set with N1's by
@@ -6280,6 +6366,7 @@ module KORE-NATIVE
                 | worldSym(Map, Map, KoreSymbolId)        [function, total, symbol(worldSym)]
                 | worldDecl(WorldClass, Map, SymDecl)     [function, total, symbol(worldDecl)]
                 | freeDecl(SymDecl)                       [function, total, symbol(freeDecl)]
+                | freeOffDecl(SymDecl)                    [function, total, symbol(freeOffDecl)]
                 | dotkDecl(Map)                           [function, total, symbol(dotkDecl)]
                 | dotkIs(SymDecl)                         [function, total, symbol(dotkIs)]
   rule worldHook(H) => worldClass(H) =/=K wNone
@@ -6287,11 +6374,17 @@ module KORE-NATIVE
     => worldHook(hookOf(At, F)) andBool worldDecl(worldClass(hookOf(At, F)), Sy, {Sy:Map [ F ]}:>SymDecl) andBool symHas(At, F, #token("function", "KoreId"))
     requires F in_keys(Sy)
   rule worldSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
-  rule worldDecl(wFree, Sy, D) => freeDecl(D) andBool dotkDecl(Sy)
+  rule worldDecl(wFree, Sy, D) => (freeDecl(D) andBool dotkDecl(Sy)) orBool freeOffDecl(D)
   rule worldDecl(W, _, D) => undDecl(D) requires W =/=K wFree
   rule freeDecl(sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), R:KoreSort, _))
     => A ==K `kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts) andBool R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
   rule freeDecl(_) => false [owise]
+  // FFI.free at one argument and a declared result sort other than SortK{} (kk:t207-hook-result-sort
+  // (7)): the library's value .K is no element of that sort, which [t207-free-off-sort-no-value]
+  // (encodeH at hDotK) answers.
+  rule freeOffDecl(sym(.KoreSortVars, `kore'Sorts`(_:KoreSort, .KoreSorts), R:KoreSort, _))
+    => R =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+  rule freeOffDecl(_) => false [owise]
   rule dotkDecl(Sy) => dotkIs({Sy:Map [ #token("dotk", "KoreId") ]}:>SymDecl) requires #token("dotk", "KoreId") in_keys(Sy)
   rule dotkDecl(Sy) => false requires notBool (#token("dotk", "KoreId") in_keys(Sy))
   rule dotkIs(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _)) => R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
@@ -6310,7 +6403,20 @@ module KORE-NATIVE
   syntax HVal ::= "hDotK"               [symbol(hDotK)]   // .K, the empty sequence dotk{}() (kk:t104-kseq-attributes)
                 | worldOne(WorldClass)  [function, total, symbol(worldOne)]
                 | worldRest(WorldClass) [function, total, symbol(worldRest)]
-  rule encodeH(_, hDotK) => vals(ListItem(`kore'App`(#token("dotk", "KoreId"), .KoreSorts, .KorePatterns)))
+  rule encodeH(R:KoreSort, hDotK) => vals(ListItem(`kore'App`(#token("dotk", "KoreId"), .KoreSorts, .KorePatterns)))
+    requires R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+  // The library's value .K at a declared result sort other than SortK{}: FFI.free there
+  // (freeOffDecl), kk:t207-hook-result-sort's point (7), registry row hook-at-declared-sort, decided
+  // hook-carries (native/DEFAULTS.toml): the hooked symbol is the library operation's graph at the
+  // declared sorts, its result taken at the declared result sort. .K is an element of K's sort and of
+  // no other (t207 (1): a value outside the declared sort is never the application's), so that graph
+  // holds no pair at the argument, and the application has no value, as at an argument where an
+  // operation has none (kk:t778-ffi-hooks-ffitype (2) states the operation's value, so the point is
+  // not silent). The alternative, taken (MUTATIONS.toml): t207-free-off-sort-rest-taken, rest's
+  // reading at (7), an element of the declared sort or none per interpretation (the residual). dedup
+  // is hook-carries' at (7) and has no edit here.
+  rule [t207-free-off-sort-no-value]: encodeH(R:KoreSort, hDotK) => vals(.List)
+    requires R =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
   rule [t771-remove-unnamed]: worldOne(wRemove) => hUnnamed
   rule [t296-world-unnamed]: worldOne(W) => hUnnamed requires W =/=K wRemove andBool W =/=K wFree andBool W =/=K wNone
   rule worldOne(wFree) => worldRest(wFree)   // the stated value, whether or not a one-value fact is written
@@ -8465,7 +8571,7 @@ module KORE-NATIVE
   // row decides with the value 'some' states exactly one value and names none (../SCHEMA.md 2.2):
   // the operation is a function, so its application there is one element. kore.k writes that
   // decision once, in the hook's value: hookValue answers hUnnamed at the point (section 15's
-  // FLOATSLICE: rule t143-zero-result-sign-rest; maxValueFloat's zero, fMaxBy, the text's own
+  // FLOATSLICE: rule t145-mixed-formats-some-value; maxValueFloat's zero, fMaxBy, the text's own
   // statement), and hookApp writes the application itself (hookRestBy, unnamedValue). So the head's
   // one value is read from that same answer, never from a second statement of the row: F an H1 hook
   // at its signature (h1Sym, the dispatch evAppAt takes) whose value at these arguments, read as
