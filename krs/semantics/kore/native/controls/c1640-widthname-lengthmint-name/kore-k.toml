@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1640-widthname-lengthmint-name.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
+#   hook{}("MINT.MInt") at one parameter, the width sort declared sort Sort64{} [] and a plain sort E
+#   with BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes; i2b declared
+#   with BYTES.int2bytes, and len with BYTES.lengthMInt at (B) : M{Sort64}, declared without sort
+#   parameters, function and total, an instance of K's {Width} MInt{Width} ::= lengthBytes(Bytes)
+#   (domains.md:2206; kk:t454-sort-parametric-hook-signature, per instance); c of one argument at
+#   M{Sort64}; the one-value axioms of go, every c-term and BE; go and c apart; and the one rewrite axiom
+#   go => c(len(i2b(3, 6382179, BE))). No symbol's name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The Bytes. i2b(3, 6382179, BE) is the three bytes 97, 98, 99, most significant first
+#   (kk:t180-int2bytes-length (2)), so its length n is 3 (domains.md:2201-2202).
+#   The width. No MInt literal is written at M{Sort64}, so kk:t800-mint-kore-width (3a) does not bear,
+#   and the width is what the sort's own marks write, t800's open point ((5)). Sort64 carries one mark,
+#   its name, Sort followed by the numeral 64, and no nat. The ends per reading of t800:
+#   - by-name: Sort64 writes 64. n = 3 < 2^63, so one machine integer of 64 bits has 3 as its unsigned
+#     and as its signed value, and len's value is it under every reading of
+#     kk:t538-bytes-mint-signedness ((9)): 3p64, at M{Sort64} in its one spelling "3p64". go steps to the
+#     one element of c(3p64) and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)), final by
+#     the apart axiom (kk:t06-final-configuration): the end is {c(3p64)}.
+#   - by-nat: a sort with no nat writes no width, so no width of len's result is written, and no entry
+#     states len's value at M{Sort64} (t800 (8), with kk:t207-hook-result-sort (7)): no stated end.
+#   - rest: X writes a width only where both marks give it; Sort64 carries its name only: as by-nat.
+#   by-name gives {c(3p64)} and by-nat none, which differ, so the end is t800's open point,
+#   open("kk:t800-mint-kore-width") (../SCHEMA.md 2.3, `open`), the strict block.
+#   The default-mode end. KCore decides t800's point, parameter mint-kore-width, at by-name (rel33b,
+#   accepted by k-rust-a8 2026-11-29; its registry row lands with e1 on the kcore/ side). The end rests on
+#   that reading only (t538's point is not met at n = 3): {c(3p64)}, the [default_end] below. It kills
+#   the mutant t800-result-width-unread (lengthMInt's result width read as none, by-nat's and rest's
+#   answer at a sort with no nat: KK-WAVE0-S2-MINT-WIDTH).
+
+[inputs]
+DEF = { "$file" = "c1640-widthname-lengthmint-name.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1640-WIDTHNAME-LENGTHMINT-NAME"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort64\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"3p64\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1881-kdjsoninj-t332-even-inverts.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: kk:t332-ovl-fun-lhs-int's text as kompile writes it (its kore.txt), without the
+#   configuration cells: Exp with Int below it, the constructor production dblExp at (Exp) : Exp and
+#   its more specific overload, the total function dblInt at (Int) : Int, their overload axiom
+#   dblExp(inj{Int, Exp}(K0)) = inj{Int, Exp}(dblInt(K0)), the result-injected form (kore.txt:112),
+#   dblInt's equation dblInt(I) = 2 *Int I (_*Int_ by its hook attribute INT.mul), Exp's no-junk axiom
+#   (kore.txt:106), dblExp's same-constructor axiom, run and done at Pgm with their one-value and apart
+#   axioms, and the two rewrite axioms at Pgm: run(dblExp(V)) => done(0), and run(W) => done(1) with
+#   owise{}(). The start is run(inj{Int, Exp}(4)), an even n.
+#   The end, from t332's ruling. dblInt(2) = 2 *Int 2 = 4 (kk:t11-eq-applies; domains.md:1232), so by
+#   the overload axiom at K0 = 2, dblExp(inj(2)) = inj(4) (t332 (1)). The first rule's left side
+#   run(dblExp(V)) denotes, at the element v = inj(2) of Exp, run(inj(4)), the start, so the first rule
+#   applies and gives done(0) (kk:t02-step-successors; t332 (2)); dblExp is injective at the injected
+#   integers (t332 (1)), and every v it applies at gives the same right side. The owise rule is tried only
+#   where the first does not apply (kk:t04-rule-priority-owise), so it gives no successor. done(0) is one
+#   element (done's one-value axiom, 0 a domain value) and apart from every run-term, so no left side
+#   holds it, and it is final (kk:t06-final-configuration): {done(0)}.
+#   t332's point parts the readings at an odd n only, whether some element of Exp outside the injected
+#   integers is taken by dblExp to inj(n) (t332 (3)). At an even n both terms-only and rest answer
+#   done(0) alone (their answers: "run(n) steps to done(0) alone at every even n"), and the registry's
+#   overloading-constructor-in-left-side row says the same of the text (kcore/open-points.toml: "At an
+#   even n the text states done(0) under both readings"). So the end is settled under every reading, and
+#   it rests on no decided reading: t331, t11, t02 and t04 are settled, and no other entry's point is met.
+#   What this control tells. Reaching done(0) needs the matcher to find the V with dblExp(V) = inj(4)
+#   through the function's equation, that is, to invert dblInt at 4. A reader that never matches
+#   run(dblExp(V)) at an injected integer (the backends' sense, the registry's column owise-at-every-integer)
+#   gives {done(1)}; a reader that does not read the overload axiom's result-injected form answers a
+#   ticket.
+
+[inputs]
+DEF = { "$file" = "c1881-kdjsoninj-t332-even-inverts.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1881-KDJSONINJ-T332-EVEN-INVERTS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

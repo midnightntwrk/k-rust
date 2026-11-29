@@ -1,0 +1,51 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1588-mintwidth-t800-name-only-parts.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1582-mintwidth-t800-marks-slice's, with the width sort declared sort Sort64{} []: a sort
+#   M{W} declared with hook{}("MINT.MInt"), the width sort Sort64 with no attribute and a sort N
+#   declared with hook{}("INT.Int"); uv (MINT.uvalue) at (M{Sort64}) : N, declared without sort
+#   parameters, an instance of MInt2Unsigned's signature (domains.md:2924;
+#   kk:t454-sort-parametric-hook-signature, settled); constants go and c of one argument at N; the
+#   one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X1))); and the one
+#   rewrite axiom go => c(uv(\dv{M{Sort64}}("5p8"))). No symbol's name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The sort's own marks. Of the two marks kk:t800-mint-kore-width (2) names, Sort64 carries one, its
+#   name, Sort followed by the numeral 64; its declaration carries no nat. Whether that name writes a
+#   width is t800's open point ((5)), and its readings part here.
+#   The literal. 5p8 is MInt's token with v = 5 and suffix 8 (kk:t427-mint-literal-width (2), (3)), and
+#   0 <= 5 < 2^7, so no reading of t427's point is leaned on. A literal marks its sort's width where the
+#   sort's own marks write no other width (t800 (3a); t427 (4)).
+#   The ends per reading of t800:
+#   - by-name: Sort64 writes 64 by its name, whatever its declaration's attributes, and the suffix is 8.
+#     That is the \dv t800 (8) and t427 (4) leave unruled, a literal whose suffix differs from the width
+#     its sort's marks write (t800 (8)'s example \dv{SortMInt{Sort64{}}}("0p8")): no entry states that
+#     5p8 is a machine integer of 8 bits at M{Sort64}, nor of 64 bits, nor uv's value at it, so no end is
+#     stated (c1582's case, where both marks write 64).
+#   - by-nat: a sort with no nat writes no width of its marks, so no mark writes another width; by (3a)
+#     M{Sort64} is MInt{8}, uv passes at width 8 (t454 [ruling.kore] (2)), MInt2Unsigned(5p8) is 5
+#     (domains.md:2911-2915; kk:t521-mint-to-int), go steps to the one element of c(5) and to no other
+#     (kk:t02-step-successors [ruling.kore] (2) and (3)), which is final by the apart axiom
+#     (kk:t06-final-configuration): the end is {c(5)}.
+#   - rest: X writes a width only where both marks give it; Sort64 carries one, so its marks write no
+#     width, and by (3a) as under by-nat the end is {c(5)}.
+#   by-name gives no stated end and by-nat {c(5)}, which differ, so the end is t800's open point,
+#   open("kk:t800-mint-kore-width") (../SCHEMA.md 2.3, `open`), the strict block.
+#   The default-mode end. KCore decides t800's point, parameter mint-kore-width, at by-name (rel33b,
+#   accepted by k-rust-a8 2026-11-29; its registry row lands with e1 on the kcore/ side). The end rests
+#   on that reading: under by-nat or rest it would be {c(5)}. Under by-name the \dv is t800 (8)'s and
+#   t427 (4)'s unruled point, so the decided end is that point's ticket, KK-WAVE0-S2-MINT-WIDTH
+#   (native/TICKETS.toml), open work, never coverage: the [default_end] below. It kills the mutants
+#   t800-by-nat-taken (taken, Sort64 with no nat writes no width, and the literal gives {c(5)}) and
+#   t800-rest-taken (taken, one mark only writes no width: {c(5)}).
+
+[inputs]
+DEF = { "$file" = "c1588-mintwidth-t800-name-only-parts.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1588-MINTWIDTH-T800-NAME-ONLY-PARTS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }]

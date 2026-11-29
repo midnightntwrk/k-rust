@@ -1,0 +1,51 @@
+# The end the native kore.k must give the control c1589-mintwidth-t800-name-parts-nat (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file, from [default_end]. The mutants t800-by-nat-taken's and
+# t800-rest-taken's control (MUTATIONS.toml), with c1588: a sort whose name parts from its nat.
+module = "C1589-MINTWIDTH-T800-NAME-PARTS-NAT"
+argument = '''
+The text: c1582-mintwidth-t800-marks-slice's, with the width sort declared sort Sort64{}
+[nat{}("8")]: a sort M{W} declared with hook{}("MINT.MInt"), the width sort Sort64 and a sort N
+declared with hook{}("INT.Int"); uv (MINT.uvalue) at (M{Sort64}) : N, declared without sort
+parameters, an instance of MInt2Unsigned's signature (domains.md:2924;
+kk:t454-sort-parametric-hook-signature, settled); constants go and c of one argument at N; the
+one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X1))); and the one
+rewrite axiom go => c(uv(\dv{M{Sort64}}("5p8"))). No symbol's name is read
+(kk:t405-hook-attribute [ruling.kore] (1)).
+The sort's own marks. Sort64 carries both marks kk:t800-mint-kore-width (2) names, and they part:
+its name, Sort followed by the numeral 64, and the key nat holding the numeral 8. Which mark writes
+the width, if either, is t800's open point ((5)), and its readings part here.
+The literal. 5p8 is MInt's token with v = 5 and suffix 8 (kk:t427-mint-literal-width (2), (3)), and
+0 <= 5 < 2^7, so no reading of t427's point is leaned on. A literal marks its sort's width where the
+sort's own marks write no other width (t800 (3a); t427 (4)).
+The ends per reading of t800:
+- by-name: Sort64 writes 64 by its name, whatever its declaration's attributes, and the suffix is 8.
+  That is the \dv t800 (8) and t427 (4) leave unruled, a literal whose suffix differs from the width
+  its sort's marks write (t800 (8)'s example \dv{SortMInt{Sort64{}}}("0p8")): no entry states that
+  5p8 is a machine integer of 8 bits at M{Sort64}, nor of 64 bits, nor uv's value at it, so no end is
+  stated (c1582's case, where both marks write 64).
+- by-nat: nat writes 8, whatever X's name, the literal's width; by (3a) M{Sort64} is MInt{8}, uv
+  passes at width 8 (t454 [ruling.kore] (2)), MInt2Unsigned(5p8) is 5 (domains.md:2911-2915;
+  kk:t521-mint-to-int), go steps to the one element of c(5) and to no other
+  (kk:t02-step-successors [ruling.kore] (2) and (3)), which is final by the apart axiom
+  (kk:t06-final-configuration): the end is {c(5)}.
+- rest: X writes a width only where both marks give it; here they give 64 and 8, so the marks write
+  no width, and by (3a) as under by-nat the end is {c(5)}.
+by-name gives no stated end and by-nat {c(5)}, which differ, so the end is t800's open point,
+open("kk:t800-mint-kore-width") (../SCHEMA.md 2.3, `open`), the strict block.
+The default-mode end. KCore decides t800's point, parameter mint-kore-width, at by-name (rel33b,
+accepted by k-rust-a8 2026-11-29; its registry row lands with e1 on the kcore/ side): nat is a hint
+that cannot make Sort64 another sort. The end rests on that reading: under by-nat or rest it would be
+{c(5)}. Under by-name the \dv is t800 (8)'s and t427 (4)'s unruled point, so the decided end is that
+point's ticket, KK-WAVE0-S2-MINT-WIDTH (native/TICKETS.toml), open work, never coverage: the
+[default_end] below. It kills the mutants t800-by-nat-taken (taken, nat writes 8, the literal's
+width: {c(5)}) and t800-rest-taken (taken, the marks part and write no width: {c(5)}).
+'''
+
+[[end]]
+open = "kk:t800-mint-kore-width"
+
+[default_end]
+unsupported = "KK-WAVE0-S2-MINT-WIDTH"
+defaults = { mint-kore-width = "by-name" }

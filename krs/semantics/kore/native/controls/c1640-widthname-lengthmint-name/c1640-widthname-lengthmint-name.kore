@@ -1,0 +1,22 @@
+[]
+module C1640-WIDTHNAME-LENGTHMINT-NAME
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  // M is MInt by its sort hook, at one parameter; Sort64's name writes 64 and it carries no nat
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort64{} []
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{Sort64{}}) : SortS{} []
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes")]
+  // lengthBytes at the one instance M{Sort64}, declared without sort parameters: no argument is an MInt
+  hooked-symbol Lbllen{}(SortB{}) : SortM{Sort64{}} [function{}(), total{}(), hook{}("BYTES.lengthMInt")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortM{Sort64{}}))) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortM{Sort64{}}))) []
+  // the length of the three bytes 97, 98, 99 at M{Sort64}, a sort no MInt literal reaches
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllen{}(Lbli2b{}(\dv{SortN{}}("3"), \dv{SortN{}}("6382179"), LblbigEndianBytes{}())))) []
+endmodule []

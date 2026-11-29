@@ -17,21 +17,25 @@ and d, and c of one Bytes argument; the one-value axioms of go, every c-term, d 
 axioms; and the rewrite axioms go => c(rat(i2b(2, 0, BE), -1, i2b(0, 0, BE))) and c(X) => d. The run
 starts at go, as c741-resid-dropped-by-step's does.
 The value of rat(..). dest is two zero bytes and src no bytes (kk:t180-int2bytes-length (2)). replaceAt
-of an empty src at index -1, below 0: kk:t448-replaceat-empty-off-range's point. The #False sentence
-gives no value there (letter) and the description gives dest, the vacuous replacement (description);
-no outcome satisfies both, so the text states nothing, and the registry row replaceat-empty-off-range
-decides the point rest: each interpretation gives its own Bytes or none, the application a residual of
-unknown definedness (kore.k BYTESSLICE, [t448-replaceat-empty-rest], replAtDom; hookRestBy).
-The end, per interpretation. Where rat(..) has a value, go steps to the c-term holding it, the c-term to
-d, and d is final, apart from go and every c-term: {d}. Where it has none, go's right side denotes
-nothing, and under t03's decided default applied-blocks go's rule applies and gives no successor, so no
-state is final: {}. The end is conditioned on the residual's definedness; kore.k writes no conditioned
-end, so the answer is KK-EQ-SILENT (../SCHEMA.md 2.3, "A value the text names none of"), at the step
+of an empty src at index -1, below 0: kk:t448-replaceat-empty-off-range's point, which the registry
+row replaceat-empty-off-range decides at its default description. The value is dest with the N bytes
+starting at the index replaced by src's (domains.md:2143-2144), and the #False sentence (2146-2147) is
+about those replaced positions. src has no byte, so there is no replaced position, none lies outside
+dest, and nothing is replaced: rat(..) is dest, two zero bytes, one element (kore.k BYTESSLICE,
+[t448-replaceat-empty-description], replAtDom).
+The end. go steps to c(dest), one element (c's one-value axiom), apart from go. The c-term steps to
+d, which is one element and final: the left sides go and c(X) are each apart from d by the written
+axioms, so no rule applies there (kk:t06-final-configuration). The c-term is no final configuration,
+c(X) matching it. The end is {d}.
+What this control tells. t448-letter-taken (no value) leaves go's right side denoting nothing, and
+under t03's decided default applied-blocks go's rule applies and gives no successor, so no state is
+final: {}. t448-rest-taken leaves rat(..) a residual of unknown definedness: {d} where it has a value
+and {} where it has none, an end conditioned on the residual's definedness, which kore.k does not
+write, so it answers KK-EQ-SILENT (../SCHEMA.md 2.3, "A value the text names none of") at the step
 from the c-term, whose successor d does not hold the residual the match bound to X (residsKeptWhy,
-stepped), as at c741.
-What this control tells. t448-letter-taken (no value) gives go no successor, {}; t448-description-taken
-(dest) gives go the successor c(dest) and that d, {d}. Neither is KK-EQ-SILENT.
+stepped), as at c741. Neither is {d}.
 '''
 
 [[end]]
-unsupported = "KK-EQ-SILENT"
+defaults = {replaceat-empty-off-range = "description"}
+finals = ["Lbld{}()"]
