@@ -1170,25 +1170,24 @@ fn pick(row: &str, pick: &str) -> PickOutput {
 /// the second the value of a settled entry, no row (cause: KCore's rel51).
 #[test]
 fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
-    for (program, row, name) in [("nan", "float-to-int-non-finite", "unspecified")] {
-        let (definition, start) = compile(PICKS, program);
-        let record =
-            direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
-        assert_eq!(record.picks, [pick(row, name)], "{program}: {record:?}");
-        let id = k_rust_backend::open_point::Parameter::named(row)
-            .unwrap()
-            .reading_id(name);
-        assert!(record.readings.contains(&id), "{program}: {record:?}");
-        let document = serde_json::to_value(record.document().unwrap()).unwrap();
-        assert_eq!(
-            document["picks"],
-            json!([{"row": row, "pick": name}]),
-            "{program}"
-        );
-        let strict =
-            direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Strict).unwrap();
-        assert!(strict.picks.is_empty(), "{program}: {strict:?}");
-    }
+    let (program, row, name) = ("nan", "float-to-int-non-finite", "unspecified");
+    let (definition, start) = compile(PICKS, program);
+    let record =
+        direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
+    assert_eq!(record.picks, [pick(row, name)], "{program}: {record:?}");
+    let id = k_rust_backend::open_point::Parameter::named(row)
+        .unwrap()
+        .reading_id(name);
+    assert!(record.readings.contains(&id), "{program}: {record:?}");
+    let document = serde_json::to_value(record.document().unwrap()).unwrap();
+    assert_eq!(
+        document["picks"],
+        json!([{"row": row, "pick": name}]),
+        "{program}"
+    );
+    let strict =
+        direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Strict).unwrap();
+    assert!(strict.picks.is_empty(), "{program}: {strict:?}");
     let (definition, start) = compile(PICKS, "chr(-1)");
     let decided =
         direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();

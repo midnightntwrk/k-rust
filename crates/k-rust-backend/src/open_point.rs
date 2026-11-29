@@ -3446,13 +3446,12 @@ mod tests {
     /// find-negative-index is no row (cause: KCore's rel51).
     #[test]
     fn krust_picks_at_rest_rows_are_recorded_and_not_admitted() {
-        for (parameter, pick) in [("replaceat-empty-off-range", "letter")] {
-            let row = Parameter::named(parameter).expect("a registry row");
-            assert!(row.krust_pick(pick), "{parameter} {pick}");
-            assert!(row.records(pick), "{parameter} {pick}");
-            assert!(!row.choice.admits(pick), "{parameter} {pick}");
-            assert!(!row.krust_pick(REST), "{parameter}");
-        }
+        let (parameter, pick) = ("replaceat-empty-off-range", "letter");
+        let row = Parameter::named(parameter).expect("a registry row");
+        assert!(row.krust_pick(pick), "{parameter} {pick}");
+        assert!(row.records(pick), "{parameter} {pick}");
+        assert!(!row.choice.admits(pick), "{parameter} {pick}");
+        assert!(!row.krust_pick(REST), "{parameter}");
         for (parameter, default) in [
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),
