@@ -894,7 +894,11 @@ fn a_marks_answer_names_its_row() {
 
 /// A default run past chrChar's range takes the registry's reading of chr-ord-off-range and the
 /// record names it by its full id; the same text in strict mode stops there and the record
-/// names no reading.
+/// names no reading. Under `no-value` the rule `chr(N) => done(chrChar(N))` applies with no value
+/// on its right-hand side, so the run also takes rule-blocks-with-undefined-result's default
+/// `applied-blocks` (kk:t03-applied-rule-blocks): `chr(-1)` has no successor and is not final,
+/// so the run has no final state, where under `undefined-rhs-does-not-block` `chr(-1)` would be
+/// one. The record names both.
 #[test]
 fn a_default_run_records_its_readings_and_a_strict_run_none() {
     let (definition, start) = compile(HOOKS, "chr(-1)");
@@ -902,7 +906,7 @@ fn a_default_run_records_its_readings_and_a_strict_run_none() {
         direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
     assert_eq!(
         default.readings,
-        ["kk:t174-chr-off-range#no-value"],
+        [APPLIED_BLOCKS, "kk:t174-chr-off-range#no-value"],
         "{:?}",
         default.answer
     );
@@ -953,6 +957,10 @@ module MAIN
 endmodule
 "#;
 
+/// The full id of rule-blocks-with-undefined-result's default `applied-blocks`, which a default
+/// run takes at a step whose rule applies with no value on its right-hand side.
+const APPLIED_BLOCKS: &str = "kk:t03-applied-rule-blocks#applied-blocks";
+
 fn pick(row: &str, pick: &str) -> PickOutput {
     PickOutput {
         row: row.to_owned(),
@@ -964,8 +972,9 @@ fn pick(row: &str, pick: &str) -> PickOutput {
 /// gives `rest`, by row and pick: `no-value` at chrChar of a surrogate's number
 /// (chrchar-surrogate-number), `unspecified` at a `total` symbol hooked to chrChar there and at
 /// `Float2Int` of NaN (float-to-int-non-finite, the hook declared `total`), and `from-start` at
-/// a find from a negative index (find-negative-index). A run reading only a decided row
-/// (chr-ord-off-range's `no-value` at chrChar(-1), the same name as a pick elsewhere) and a
+/// a find from a negative index (find-negative-index). A run reading only decided rows
+/// (chr-ord-off-range's `no-value` at chrChar(-1), the same name as a pick elsewhere, and the
+/// `applied-blocks` of rule-blocks-with-undefined-result its step then takes, kk:t03) and a
 /// strict run record none, and the document writes `picks` as `[]`.
 #[test]
 fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
@@ -996,7 +1005,11 @@ fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
     let (definition, start) = compile(PICKS, "chr(-1)");
     let decided =
         direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
-    assert_eq!(decided.readings, ["kk:t174-chr-off-range#no-value"], "{decided:?}");
+    assert_eq!(
+        decided.readings,
+        [APPLIED_BLOCKS, "kk:t174-chr-off-range#no-value"],
+        "{decided:?}"
+    );
     assert!(decided.picks.is_empty(), "{decided:?}");
     let document = serde_json::to_value(decided.document().unwrap()).unwrap();
     assert_eq!(document["picks"], json!([]));

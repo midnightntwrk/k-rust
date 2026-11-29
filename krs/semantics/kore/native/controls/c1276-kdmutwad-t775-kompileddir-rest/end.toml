@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c1276-kdmutwad-t775-kompileddir-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1276-KDMUTWAD-T775-KOMPILEDDIR-REST"
+argument = '''
+The text: c995-kdworld-t468-time-rest's shape, with kd declared with hook{}("KREFLECTION.kompiledDir")
+at () : T, T a sort hooked STRING.String, function{}() and no total{}(), as K's text declares
+#kompiledDirectory (domains.md:2387), and the rewrite axiom go => c(kd()). No name is read.
+The value of kd(). KREFLECTION.kompiledDir is world-dependent: what a run reads (the directory the
+definition was compiled into) is outside the text, and no sentence names the element an application
+is (kk:t775-kreflection-world). kd is a function, so kd() is one string or nothing, the same at every
+occurrence in a model; no one-value fact is written. Whether it has a value is
+kk:t468-rand-uuid-results's point (its (5)), which kk:t775-kreflection-world (8) takes at
+KREFLECTION's world hooks with t468's readings. The answer is taken under the registry row
+random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation gives the
+application its own String or none, and kore.k computes nothing there, the application staying a
+residual of unknown definedness (kore.k section 11, KKWORLD, [t468-world-rest]). go's rule has no
+requires, so it applies at go under t03's decided default applied-blocks; where kd() is one element v,
+c(v) is go's one successor, final (kk:t06-final-configuration); where it is none, c of it is none
+(kk:t10-fn-innermost (2)) and go has no final. So in every model c(kd()) denotes exactly the finals, its
+definedness condition absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
+CONDNF), as at c995. The end is that one final, unconditioned.
+What this control tells. t775-closure-none-taken (no value at any argument, at KREFLECTION's world
+hooks) gives go no successor under applied-blocks, {}; that is not the residual. Its any-member
+(t775-any-member-taken) writes the same final, the unnamed application; c1277 tells it.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblkd{}())']

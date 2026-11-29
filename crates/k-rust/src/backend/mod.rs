@@ -3028,7 +3028,7 @@ fn proof_leaf_open_point(outcome: &k_rust_backend::proof::ProofLeafOutcome) -> O
         } => point,
         _ => return None,
     };
-    Some(point.parameter.to_owned())
+    Some(point.parameter_name().to_owned())
 }
 
 /// Where the proof left one state of the claim's search.

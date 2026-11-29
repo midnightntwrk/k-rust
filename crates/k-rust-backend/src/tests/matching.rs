@@ -1215,9 +1215,7 @@ fn hookless_list_definition() -> BackendDefinition {
 /// a branch, a strict scope stops there, and a default one records that reading.
 #[test]
 fn an_item_between_two_list_parts_of_an_empty_hookless_list_has_no_branch_and_reads_nothing() {
-    use crate::open_point::{
-        DISTINCT_ELEMENTS, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
-    };
+    use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint, ReadingMode, ReadingScope};
 
     let definition = hookless_list_definition();
     let (a, b) = (list_element("a"), list_element("b"));
@@ -1279,10 +1277,10 @@ fn an_item_between_two_list_parts_of_an_empty_hookless_list_has_no_branch_and_re
         assert_eq!(scope.opened(), None);
         assert_eq!(
             scope.readings(),
-            vec![ParameterReading {
-                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
-                reading: DISTINCT_ELEMENTS,
-            }]
+            vec![crate::open_point::parameter_reading!(
+                OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                DISTINCT_ELEMENTS
+            )]
         );
     }
 }

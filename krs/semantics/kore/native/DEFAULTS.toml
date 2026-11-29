@@ -389,12 +389,17 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 # point at, with t468's readings and this row) and IO.remove declared without its one-value fact
 # (kk:t771-io-world-hooks (13)); the application stays a residual (the gate's KK-WAVE0-S2-HOOK it
 # answered before). Alternative: closure-none, t468-world-closure-none-taken (c995), {} in place of the
-# residual final.
+# residual final. The family entries' own readings at each class (KDMUTWAD): closure-none,
+# t787-/t775-/t781-/t788-closure-none-taken (c995, c1276, c1278, c1280); any-member,
+# t787-/t775-/t781-/t788-any-member-taken and t792-any-member-taken (the dropped controls c1275,
+# c1277, c1279, c1281, c1282: {d} in place of KK-EQ-SILENT). KDPARAM: UNIFICATION's seven
+# (kk:t789-unification-world-results) at a rule of their own, t789-unification-rest, read at
+# sort-parametric instances too; alternatives t789-closure-none-taken and t789-any-member-taken (c1200).
 [[default]]
 entry = "kk:t468-rand-uuid-results"
 parameter = "random-and-uuid-results"
 reading = "kk:t468-rand-uuid-results#rest"
-labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest"]
+labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest", "KORE-NATIVE.t789-unification-rest"]
 
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
@@ -673,22 +678,28 @@ parameter = "collection-order-and-choice"
 reading = "kk:t206-collection-order-choice#empty-no-value"
 labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
 
-# NDHOOKS, increment 1 (kore.k section 12b, choiceOf): SET.choice and MAP.choice at two or more
-# members give the least member (key) under the total order on KItem kore.k names, ../SCHEMA.md
-# 2.3's order of patterns (patOrder, section 13) on named values (\dv literals of Int, Bool and
-# String, constructor terms of named values at an unhooked sort, and since KDCOLL4 injections of named
-# values from a sort with no sort below it into an unhooked sort); a member that is no named value
-# answers KK-NDHOOKS-CHOICE-UNNAMED. Alternatives: rest, t451-rest-taken (c422, c423, c424); and a
-# probe, no reading: the greatest member under the same order, nd-choice-greatest-in-kore-order (c422,
-# c423, c424). least-first and greatest-first fix integer members, injections of Int literals:
-# t451-least-first-taken and t451-greatest-first-taken (c780, KDCOLL4). t451's readings are value-order, least-first, greatest-first and rest;
-# Set2List, keys_list and values are not computed yet (increment 2), so this row's labels cover
-# choice only.
+# kore.k section 12b. value-order takes one total order on KItem and names none, so its
+# interpretations are the total orders; at two or more members (keys) apart, which dec has decided,
+# some order gives each member first. So since lane KKCOLLQ2b (k-rust-a8's ruling, 2026-11-29,
+# option (a); ../SCHEMA.md 2.3, the refused row's last case, as kk:t409-priority-not-numeral's
+# classes) SET.choice and MAP.choice at two or more members (rule t451-choice-order-refused), and
+# Set2List, keys_list and values at two or more entries whose listing an order fixes (rule
+# t451-list-order-refused), answer refused("kk:t451-collection-member-order"): the request has no end
+# the same in every model of the default. What every interpretation agrees on is computed: none or
+# one member, and values at bindings whose values are pairwise one element. Before KKCOLLQ2b kore.k
+# chose and listed by ../SCHEMA.md 2.3's order of patterns (NDHOOKS, KDCOLL4, KDCOLLQ2), one
+# interpretation's end given as the default's. Alternatives: rest, t451-rest-taken (c422 to c425, c780,
+# c781) and t451-rest-taken-lists (c1131, c1132, c1133); least-first and greatest-first at integer
+# members, t451-least-first-taken and t451-greatest-first-taken (c780), t451-least-first-taken-lists
+# and t451-greatest-first-taken-lists (c1131); probes, no reading: nd-choice-least-in-kore-order,
+# t451-lists-in-kore-order and nd-choice-first-written (a choice or listing where the default
+# refuses), and t451-values-refuses-when-one-value (a refusal where every order agrees, c1130).
+# t451's readings are value-order, least-first, greatest-first and rest.
 [[default]]
 entry = "kk:t451-collection-member-order"
 parameter = "collection-member-order"
 reading = "kk:t451-collection-member-order#value-order"
-labels = ["KORE-NATIVE.t451-choice-value-order"]
+labels = ["KORE-NATIVE.t451-choice-order-refused", "KORE-NATIVE.t451-list-order-refused"]
 
 # KDSTRLAG's STRING search points (kore.k section 11, STRSLICE), each answered by one labelled rule
 # that every hook meeting the point shares. The controls are read in each control's end argument.
@@ -728,7 +739,7 @@ labels = ["KORE-NATIVE.t245-search-at-length-rest"]
 
 # rfindBelowZero: rfindString and rfindChar at I < 0, decided rest (the registry row departs from the
 # text's -1 under at-or-before), the application staying a residual. Alternatives: the readings
-# bound-at-or-before (-1; the edit of the text column's mutant, t494-below-zero-below-zero-not-found-taken)
+# bound-at-or-before (-1, the text column's), t494-below-zero-bound-at-or-before-taken,
 # and bound-at-or-after, t494-below-zero-bound-at-or-after-taken (the last occurrence in S); the
 # LLVM column, t494-below-zero-below-zero-no-value-taken. Controls, each killing all three:
 #   c269-strslice-rfind-neg:     rfnd("ab", "b", -1), the residual;

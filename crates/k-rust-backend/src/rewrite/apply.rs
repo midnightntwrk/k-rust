@@ -418,7 +418,7 @@ pub(super) struct MapNotInKeysSplit {
 /// `model-condition`, under which a step is an instance of the rule at some valuation, set
 /// variables included.
 pub(super) fn model_condition() -> crate::open_point::ParameterReading {
-    crate::open_point::ParameterReading::of(
+    crate::open_point::parameter_reading!(
         crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
         crate::open_point::MODEL_CONDITION,
     )
