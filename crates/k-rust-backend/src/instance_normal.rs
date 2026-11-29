@@ -178,7 +178,10 @@ impl BackendDefinition {
     /// nothing more of `t`, so it leaves the instance a normal form, as the evaluator, which
     /// ends a lineage where an equation gives its subject back, leaves it.
     fn excluded(&self, rule: &RewriteRule, arguments: NormalArguments<'_>) -> bool {
+        // Nor is one resting on a reading of its K text (`RuleAttributes::frontend_readings`),
+        // whose left-hand side both tests read under that reading.
         rule.computed_attributes.open_literals.is_empty()
+            && !rule.attributes.rests_on_readings()
             && (!may_unify(self, &rule.lhs, arguments)
                 || self.matching_refutes(&rule.lhs, arguments.subject())
                 || self.gives_subject_back(rule, arguments.subject()))

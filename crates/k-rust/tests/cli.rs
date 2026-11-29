@@ -4060,6 +4060,115 @@ fn krun_runs_a_function_rule_marked_owise_and_priority_as_its_premise_states() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// hookless-token-beyond-regex (kk:t443-hookless-token-beyond-regex, default `element`), end to
+/// end through `krust krun`: `Key` is a hookless token sort whose one regex reads no `"x y"`, so
+/// `take`, whose left side holds `#token("x y", "Key")`, and `feed`, whose right side builds it,
+/// each list `element` on their KORE. A default run from `start` steps by both, reaches `stop`,
+/// and reports the reading; a strict run (granted only the start's reading) stops at the first
+/// of them, naming the row, and reports nothing; a run from `plain`, through neither, reports
+/// nothing in either mode. The program parser reads no `"x y"` as a `Key`, so the token reaches
+/// the configuration through `feed`.
+#[test]
+fn krun_records_a_hookless_token_beyond_its_productions_and_strict_stops_there() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        "module MAIN\n  syntax Key ::= r\"[a-z]+\" [token]\n  syntax Pgm ::= \"start\" [symbol(start)] | \"plain\" [symbol(plain)] | go(Key) [symbol(go)] | \"stop\" [symbol(stop)]\n  configuration <k> $PGM:Pgm </k>\n  rule [feed]: <k> start => go(#token(\"x y\", \"Key\")) </k>\n  rule [take]: <k> go(#token(\"x y\", \"Key\")) => stop </k>\n  rule [direct]: <k> plain => stop </k>\nendmodule\n",
+    )
+    .unwrap();
+    let run = |program: &str, strict: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command.args([
+            "krun",
+            definition.to_str().unwrap(),
+            "-m",
+            "MAIN",
+            "-s",
+            "Pgm",
+            "-e",
+            program,
+        ]);
+        if strict {
+            // Granted the start's reading and hookless-token-literal's, which the step building
+            // the token also rests on, so that the run stops at this row.
+            command
+                .arg("--strict-readings")
+                .args(START_COUNTER_GRANT)
+                .args(["--reading", "kk:t440-hookless-token-dv#distinct-elements"]);
+        }
+        let (output, readings) = output_with_readings(command.stdin(Stdio::null()));
+        let text = format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (output.status.success(), text, readings)
+    };
+    let element = "hookless-token-beyond-regex=element".to_owned();
+    let (success, text, readings) = run("start", false);
+    assert!(success, "{text}");
+    assert!(readings.contains(&element), "{readings:?}\n{text}");
+    let (_, text, readings) = run("start", true);
+    assert!(!readings.contains(&element), "{readings:?}\n{text}");
+    assert!(text.contains("hookless-token-beyond-regex"), "{text}");
+    for strict in [false, true] {
+        let (success, text, readings) = run("plain", strict);
+        assert!(success, "strict {strict}: {text}");
+        assert!(
+            !readings.contains(&element),
+            "strict {strict}: {readings:?}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A configuration holding a hookless token beyond its sort's productions (`<tag> #token("x y",
+/// "Key") </tag>`) is refused, naming the row, in default and strict mode alike. Moved: krun's
+/// admitted start built `<tag>(\dv{SortKey{}}("x y"))` from the initializer and a default run
+/// reported only `start-counter=initializer-value`, the reading `element` neither recorded nor
+/// stopped at, so the definition is refused until the start routes ask it.
+#[test]
+fn krun_refuses_an_initializer_holding_a_hookless_token_beyond_naming_the_row() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        "module MAIN\n  syntax Key ::= r\"[a-z]+\" [token]\n  syntax Pgm ::= \"plain\" [symbol(plain)] | \"stop\" [symbol(stop)]\n  configuration <k> $PGM:Pgm </k> <tag> #token(\"x y\", \"Key\") </tag>\n  rule [direct]: <k> plain => stop </k>\nendmodule\n",
+    )
+    .unwrap();
+    let run = |strict: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command.args([
+            "krun",
+            definition.to_str().unwrap(),
+            "-m",
+            "MAIN",
+            "-s",
+            "Pgm",
+            "-e",
+            "plain",
+        ]);
+        if strict {
+            command.arg("--strict-readings").args(START_COUNTER_GRANT);
+        }
+        let output = command.stdin(Stdio::null()).output().unwrap();
+        let text = format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (output.status.success(), text)
+    };
+    for strict in [false, true] {
+        let (success, text) = run(strict);
+        assert!(!success, "strict {strict}: {text}");
+        assert!(
+            text.contains("hookless-token-beyond-regex"),
+            "strict {strict}: {text}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn krun_runs_a_definition_that_declares_no_program_variable() {
     // K regression-new issue-946: `krun --definition test-kompiled` with no positional

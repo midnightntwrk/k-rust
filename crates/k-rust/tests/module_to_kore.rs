@@ -4705,3 +4705,145 @@ fn compiled_kore(source: &str, backend: CompilationBackend) -> k_rust_kore::kore
     .unwrap();
     parse_definition(&artifacts.definition_kore).unwrap()
 }
+
+/// The `kRustAxiomReadings` arguments of the axiom labelled `label` in `definition`, as strings;
+/// `None` where it lists none.
+fn axiom_readings(definition: &k_rust::kore::ast::Definition, label: &str) -> Option<Vec<String>> {
+    let labelled = |arguments: &[Pattern]| arguments == [Pattern::String(label.into())];
+    let attributes = definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .find_map(|sentence| match sentence {
+            Sentence::Axiom { attributes, .. }
+                if attributes.0.iter().any(|attribute| {
+                    matches!(attribute, Pattern::Application { symbol, arguments }
+                        if symbol.name == "label" && labelled(arguments))
+                }) =>
+            {
+                Some(attributes)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("the rule {label} should be emitted"));
+    attributes.0.iter().find_map(|attribute| match attribute {
+        Pattern::Application { symbol, arguments } if symbol.name == "kRustAxiomReadings" => Some(
+            arguments
+                .iter()
+                .map(|argument| match argument {
+                    Pattern::String(text) => text.as_utf8().expect("UTF-8").to_owned(),
+                    other => panic!("a reading argument is a string: {other}"),
+                })
+                .collect(),
+        ),
+        _ => None,
+    })
+}
+
+/// hookless-token-beyond-regex (kk:t443-hookless-token-beyond-regex, default element): an
+/// axiom holding `#token("t", "S")` at a hookless sort `S`, where no token production of `S`
+/// or of a sort below it reads `t` at its full length, rests on `element`, and lists it on its
+/// KORE (`kRustAxiomReadings`): a rewrite rule (`beyond`) and a function equation (`feq`).
+/// Controls list nothing: a text the regex of `Key` reads (`inside`), one the token production
+/// of `Key` over the nonterminal `Up` reads through `Up`'s regex (`nonterminal`), one the
+/// literal token production of `Kw` reads (`literal`), and a rule holding no such token
+/// (`plain`). A text beyond `Kw`'s literal (`literalBeyond`) meets the point.
+#[test]
+fn an_axiom_holding_a_hookless_token_beyond_its_productions_lists_element() {
+    let source = indoc! {r#"
+        module TOK
+          syntax Key ::= r"[a-z]+" [token]
+          syntax Up ::= r"[A-Z]+" [token]
+          syntax Key ::= Up [token]
+          syntax Kw ::= "abc" [token]
+          syntax Key ::= f() [function]
+          syntax Exp ::= go(Key) | kw(Kw) | done(Key) | "stop"
+          configuration <k> $PGM:Exp </k>
+          rule [beyond]: <k> go(#token("x y", "Key")) => stop </k>
+          rule [inside]: <k> go(#token("xy", "Key")) => stop </k>
+          rule [nonterminal]: <k> go(#token("XY", "Key")) => stop </k>
+          rule [literal]: <k> kw(#token("abc", "Kw")) => stop </k>
+          rule [literalBeyond]: <k> kw(#token("abd", "Kw")) => stop </k>
+          rule [plain]: <k> done(_) => stop </k>
+          rule [feq]: f() => #token("q r", "Key")
+        endmodule
+    "#};
+    let definition = compiled_probe(source, "TOK");
+    let element = Some(vec![
+        "hookless-token-beyond-regex".to_owned(),
+        "element".to_owned(),
+    ]);
+    for label in ["TOK.beyond", "TOK.literalBeyond", "TOK.feq"] {
+        assert_eq!(axiom_readings(&definition, label), element, "{label}");
+    }
+    for label in ["TOK.inside", "TOK.nonterminal", "TOK.literal", "TOK.plain"] {
+        assert_eq!(axiom_readings(&definition, label), None, "{label}");
+    }
+}
+
+/// An `owise` equation's premise holds copies of its competitors' sides, so the equation rests
+/// on what a competitor's token denotes: `gOwise`, beside `gBeyond`'s `#token("x y", "Key")`,
+/// lists `element`; `hOwise`, beside a competitor whose token `Key`'s regex reads, lists nothing.
+#[test]
+fn an_owise_equation_beside_a_competitor_holding_a_token_beyond_lists_element() {
+    let source = indoc! {r#"
+        module TOK
+          syntax Key ::= r"[a-z]+" [token]
+          syntax Exp ::= g(Key) [function] | h(Key) [function] | "one" | "two"
+          configuration <k> $PGM:Exp </k>
+          rule [gBeyond]: g(#token("x y", "Key")) => one
+          rule [gOwise]: g(_) => two [owise]
+          rule [hInside]: h(#token("ab", "Key")) => one
+          rule [hOwise]: h(_) => two [owise]
+        endmodule
+    "#};
+    let definition = compiled_probe(source, "TOK");
+    let element = Some(vec![
+        "hookless-token-beyond-regex".to_owned(),
+        "element".to_owned(),
+    ]);
+    for label in ["TOK.gBeyond", "TOK.gOwise"] {
+        assert_eq!(axiom_readings(&definition, label), element, "{label}");
+    }
+    for label in ["TOK.hInside", "TOK.hOwise"] {
+        assert_eq!(axiom_readings(&definition, label), None, "{label}");
+    }
+}
+
+/// The token productions that decide the point are the definition's, not the main module's
+/// view alone: a rule of a module that imports its syntax privately, which the main module does
+/// not see, holds a lexed token of `Key` and lists nothing (`lexed`), nor does `#token("x",
+/// "Id")`, whose regex stands in `Id`'s program-parsing module (`idToken`); `#token("x y",
+/// "Id")`, which no production of `Id` reads, lists `element` (`idBeyond`).
+#[test]
+fn the_token_productions_deciding_beyond_regex_are_the_definitions() {
+    let source = indoc! {r#"
+        module TOK-SYNTAX
+          imports ID-SYNTAX
+          syntax Key ::= r"%[a-z]+" [token]
+          syntax Exp ::= go(Key) | name(Id) | "stop"
+        endmodule
+        module TOK-RULES
+          imports private TOK-SYNTAX
+          rule [lexed]: go(%ab) => stop
+          rule [idToken]: name(#token("x", "Id")) => stop
+          rule [idBeyond]: name(#token("x y", "Id")) => stop
+        endmodule
+        module TOK
+          imports TOK-RULES
+          imports ID
+          configuration <k> $PGM:K </k>
+        endmodule
+    "#};
+    let definition = compiled_probe(source, "TOK");
+    for label in ["TOK-RULES.lexed", "TOK-RULES.idToken"] {
+        assert_eq!(axiom_readings(&definition, label), None, "{label}");
+    }
+    assert_eq!(
+        axiom_readings(&definition, "TOK-RULES.idBeyond"),
+        Some(vec![
+            "hookless-token-beyond-regex".to_owned(),
+            "element".to_owned()
+        ])
+    );
+}

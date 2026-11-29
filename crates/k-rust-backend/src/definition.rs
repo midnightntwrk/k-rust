@@ -232,7 +232,8 @@ pub const fn execution_role(attribute: KoreAttribute) -> ExecutionRole {
         | KoreAttribute::Subsort
         | KoreAttribute::TopCellInitializer
         | KoreAttribute::Overload
-        | KoreAttribute::ClaimReadings => ExecutionRole::Semantic,
+        | KoreAttribute::ClaimReadings
+        | KoreAttribute::AxiomReadings => ExecutionRole::Semantic,
     }
 }
 
@@ -2261,6 +2262,13 @@ pub enum UnstatedDefinedness {
     /// backend's simplifier and solver read each term as denoting at most one, so no decision
     /// over it is given; a claim holding one is not proven.
     SetVariable(String),
+    /// Not a definedness: the claim rests on this reading of a registry parameter, which the
+    /// frontend took of its K text and lists on it (`kRustAxiomReadings`; for
+    /// `hookless-token-beyond-regex`, a `#token` of a hookless sort beyond its token
+    /// productions). A proof has no channel for such readings yet (ticket
+    /// krust-hookless-dv-reading-claims), so a proof would state the claim under a reading it
+    /// neither records nor stops at: the claim is not proven.
+    AxiomReading(crate::open_point::ParameterReading),
 }
 
 impl From<crate::definedness::PredicateDefinednessFailure> for UnstatedDefinedness {
@@ -2292,6 +2300,12 @@ impl fmt::Display for UnstatedDefinedness {
                 formatter,
                 "it holds the set variable `{variable}` free, which may denote several elements \
                  or none, and the backend reads each term as denoting at most one element"
+            ),
+            Self::AxiomReading(reading) => write!(
+                formatter,
+                "it rests on the reading {}={} of its K text, which a proof neither records nor \
+                 stops at yet (ticket krust-hookless-dv-reading-claims)",
+                reading.parameter, reading.reading
             ),
         }
     }
@@ -2609,7 +2623,10 @@ impl fmt::Display for DefinitionError {
                 formatter,
                 "The predicates of the pattern cannot be read faithfully: {error}"
             ),
-            Self::UnstatedDefinedness(reason @ UnstatedDefinedness::SetVariable(_)) => {
+            Self::UnstatedDefinedness(
+                reason @ (UnstatedDefinedness::SetVariable(_)
+                | UnstatedDefinedness::AxiomReading(_)),
+            ) => {
                 write!(formatter, "The pattern cannot be read faithfully: {reason}")
             }
             Self::OpenLiteral(literal) => write!(
@@ -2897,7 +2914,7 @@ fn ground_equation_head_patterns(definition: &BackendDefinition) -> Vec<(Term, V
         .predicate_simplification_theory
         .values()
         .flatten()
-        .filter(|rule| rule.open_literals.is_empty())
+        .filter(|rule| rule.open_literals.is_empty() && !rule.attributes.rests_on_readings())
     {
         rule.lhs
             .visit_terms(&mut |term| predicate_terms.push(term.clone()));
@@ -2907,7 +2924,12 @@ fn ground_equation_head_patterns(definition: &BackendDefinition) -> Vec<(Term, V
         .flat_map(BTreeMap::values)
         .flat_map(BTreeMap::values)
         .flatten()
-        .filter(|rule| rule.computed_attributes.open_literals.is_empty())
+        // Nor does one resting on a reading of its K text (`RuleAttributes::frontend_readings`),
+        // whose terms denote what they denote under that reading only.
+        .filter(|rule| {
+            rule.computed_attributes.open_literals.is_empty()
+                && !rule.attributes.rests_on_readings()
+        })
         .map(|rule| crate::term::immediate_children(rule.lhs.kind()))
         .chain(predicate_terms.iter().map(|term| vec![term]));
     for start in starts {
@@ -3043,7 +3065,10 @@ impl BackendDefinition {
                             // A rule holding a literal whose element the definition leaves open
                             // keeps its obligation: whether its terms are defined may depend on
                             // that element (`crate::literal`).
-                            let open = !rule.rule.computed_attributes.open_literals.is_empty();
+                            // So does one resting on a reading of its K text
+                            // (`RuleAttributes::frontend_readings`).
+                            let open = !rule.rule.computed_attributes.open_literals.is_empty()
+                                || rule.rule.attributes.rests_on_readings();
                             discharged.push((
                                 index.clone(),
                                 *priority,

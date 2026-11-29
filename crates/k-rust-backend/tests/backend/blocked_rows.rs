@@ -15,6 +15,19 @@
 //! start's admission with its readings; the routes that still run the assembled initializer
 //! application (kink, krs-exec) pass no start readings (docs/compatibility.md, pending).
 //!
+//! `hookless-token-beyond-regex` (element) is recorded at each rewrite step and each equation
+//! application by an axiom that lists it (`kRustAxiomReadings`, which the frontend writes on an
+//! axiom holding `#token(t, S)` at a hookless sort whose token productions read no `t`;
+//! `RuleAttributes::frontend_readings`), where the axiom applies; a strict run stops there
+//! (below). Its other uses answer it too: an `smt-lemma` statement and a conditional ceil lemma
+//! are stated only in a scope that takes it (`smt::z3`'s and `definedness`'s tests), the
+//! definedness fold, the deferred atom's steps and a predicate simplification ask it where the
+//! instance applies, the critical-pair check pairs such an equation with nothing (below) and the
+//! hook-law sampling skips its instances (`Skipped::requires_reading`), an `owise` equation beside a competitor
+//! holding the token lists it (`module_to_kore`'s tests), and a claim listing it is refused,
+//! naming the row (below; ticket krust-hookless-dv-reading-claims for a claim channel). A
+//! configuration holding such a token is refused at KORE emission (`cli`'s tests).
+//!
 //! `requires-of-several-values-or` and `requires-predicate-at-bool` (can-evaluate-to-true) are
 //! recorded wherever a decision rests on them: a rewrite rule's, a term equation's and a predicate
 //! simplification's (`PredicateRewriteRule`) `requires` at the simplifier's attempts, a ceil
@@ -45,7 +58,12 @@
 //!    `two_bindings_of_one_variable_at_the_two_zeros_read_written_sign` and
 //!    `a_domain_resting_on_two_zero_keys_reads_written_sign_symbolically`); ticket
 //!    krust-float-zero-literal-sign.)
-//! 3. `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
+//! 3. `hookless-token-beyond-regex`: element, at the uses of a listing axiom not yet opened
+//!    (the ceil-theory uses in `definedness`'s first ceil walk, `simplify`'s second ceil site,
+//!    `transition`, `observation`'s products, lists and maps, and the coverage untried entries
+//!    of `simplify::scan` and `rewrite::step`), and at krun's start route, which evaluated a
+//!    listing initializer without recording it (a configuration holding the token is refused at
+//!    emission; a function the initializer calls whose rule holds it is not yet probed); ticket
 //!    krust-hookless-dv-reading.
 //! 4. (`claim-without-path-attribute` is recorded: the frontend lists claim-all-path on the
 //!    claim's KORE, `kRustClaimReadings`, and the claim's proof takes it before its first step,
@@ -4057,4 +4075,199 @@ fn map_update_all_left_undecided_by_an_opaque_rest_asks_no_one_value() {
     let both = map_of(&[(&c, &d), (&e, &f)], None);
     let open_update = map_of(&[(&c, &e)], Some("Rest:SortMap{}"));
     assert_hook_asks_nothing(&definition, "MAP.updateAll", &[&both, &open_update]);
+}
+
+/// A rewrite rule `marked` (`a() => b()`) and a function equation `f() = c()` that list
+/// `hookless-token-beyond-regex=element` (`kRustAxiomReadings`, which the frontend writes on an
+/// axiom holding `#token(t, S)` at a hookless sort whose token productions match no `t`), and
+/// a rule `plain` (`b() => c()`) that lists nothing.
+const AXIOM_READINGS_TEXT: &str = r#"
+  sort SortS{} []
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
+  symbol c{}() : SortS{} [constructor{}(), functional{}()]
+  symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol f{}() : SortS{} [function{}()]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(a{}(), \top{SortS{}}()),
+      \and{SortS{}}(b{}(), \top{SortS{}}())
+  ) [label{}("marked"), kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(b{}(), \top{SortS{}}()),
+      \and{SortS{}}(c{}(), \top{SortS{}}())
+  ) [label{}("plain")]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortS{}, R}(f{}(), \and{SortS{}}(c{}(), \top{SortS{}}()))
+  ) [label{}("feq"), kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
+"#;
+
+/// Whether `reason` names the point of `hookless-token-beyond-regex`.
+fn names_beyond_regex_row(reason: &IndeterminateReason) -> bool {
+    matches!(
+        reason,
+        IndeterminateReason::OpenPoint { point, .. }
+            if *point == OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX
+    )
+}
+
+/// hookless-token-beyond-regex (kk:t443-hookless-token-beyond-regex, decided element): the
+/// frontend writes `#token("t", "S")` at a hookless sort as a domain value, where the sort's
+/// token productions match no `t`, and lists the reading it took on the axiom; each step by that
+/// axiom rests on it, and no other. A default run takes the step `a() => b()` and records
+/// `element`, then steps by `plain`, which adds nothing; a strict run stops at `a()` naming the
+/// row, before the step; a run from `b()`, through `plain` alone, records nothing (precision).
+#[test]
+fn a_step_by_an_axiom_listing_a_reading_records_it_and_a_strict_run_stops_there() {
+    let definition = load(AXIOM_READINGS_TEXT);
+    let element = k_rust_backend::open_point::HOOKLESS_TOKEN_ELEMENT;
+    let c = internal_term(&definition, "c{}()");
+    let default = run(&definition, "a{}()", ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == c
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings().contains(&element)
+        ),
+        "{default:#?}"
+    );
+    let strict = run(&definition, "a{}()", ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, "a{}()")
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_beyond_regex_row(reason))
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let plain = run(&definition, "b{}()", mode);
+        assert!(
+            matches!(
+                plain.as_slice(),
+                [leaf] if leaf.pattern.term == c
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && !leaf.readings().contains(&element)
+            ),
+            "{mode:?}: {plain:#?}"
+        );
+    }
+}
+
+/// The equation `feq` (`f() = c()`) lists the reading too: a default run evaluates `g(f())` to
+/// `g(c())` by it and records `element`; a strict run stops at the application naming the row,
+/// taking no reading.
+#[test]
+fn an_equation_listing_a_reading_records_it_where_it_applies() {
+    let definition = load(AXIOM_READINGS_TEXT);
+    let element = k_rust_backend::open_point::HOOKLESS_TOKEN_ELEMENT;
+    let default = run(&definition, "g{}(f{}())", ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, "g{}(c{}())")
+                && leaf.readings().contains(&element)
+        ),
+        "{default:#?}"
+    );
+    let strict = run(&definition, "g{}(f{}())", ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if matches!(&leaf.halt_reason, HaltReason::Simplification(
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
+                    if *point == OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX)
+                && !leaf.readings().contains(&element)
+        ),
+        "{strict:#?}"
+    );
+}
+
+/// An axiom whose `kRustAxiomReadings` names no registry reading states something unknown, and
+/// the load refuses it.
+#[test]
+fn an_axiom_listing_no_registry_reading_is_refused() {
+    let source = r#"[]
+module MAIN
+  sort SortS{} []
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(a{}(), \top{SortS{}}()),
+      \and{SortS{}}(b{}(), \top{SortS{}}())
+  ) [label{}("marked"), kRustAxiomReadings{}("hookless-token-beyond-regex", "no-such")]
+endmodule []
+"#;
+    let syntax = parse_definition(source).expect("the definition parses");
+    assert!(BackendDefinition::internalize(&syntax, "MAIN").is_err());
+}
+
+/// The critical-pair check takes no reading, so an equation listing one (`feq`) is paired with
+/// no equation and reported on its own, naming the row (`UnjoinedReason::AxiomReading`), as an
+/// equation holding an open literal is: no overlap verdict rests on the reading.
+#[test]
+fn the_critical_pair_check_pairs_an_equation_listing_a_reading_with_nothing() {
+    use k_rust_backend::confluence::{CheckScope, UnjoinedReason};
+    let definition = load(AXIOM_READINGS_TEXT);
+    let claims = definition.value_claims_in_scope(CheckScope::All);
+    assert!(
+        claims.unjoined().iter().any(|pair| {
+            pair.first.attributes.unique_id == "feq"
+                && pair.reason == UnjoinedReason::AxiomReading("hookless-token-beyond-regex")
+        }),
+        "{:?}",
+        claims.unjoined()
+    );
+}
+
+/// A claim listing a reading of its K text (`kRustAxiomReadings`) is not proven, in either mode:
+/// a proof has no channel for the reading yet, so the claim is refused naming the row and the
+/// ticket (krust-hookless-dv-reading-claims). The same claim without the list is proven.
+#[test]
+fn a_claim_listing_a_reading_is_refused_naming_the_row() {
+    let definition = load(&format!(
+        r#"{AXIOM_READINGS_TEXT}
+  alias weakAlwaysFinally{{S}}(S) : S where weakAlwaysFinally{{S}}(@X:S) := @X:S []
+  claim{{}} \implies{{SortS{{}}}}(
+      \and{{SortS{{}}}}(b{{}}(), \top{{SortS{{}}}}()),
+      weakAlwaysFinally{{SortS{{}}}}(\and{{SortS{{}}}}(c{{}}(), \top{{SortS{{}}}}()))
+  ) [label{{}}("listing"), kRustAxiomReadings{{}}("hookless-token-beyond-regex", "element")]
+  claim{{}} \implies{{SortS{{}}}}(
+      \and{{SortS{{}}}}(b{{}}(), \top{{SortS{{}}}}()),
+      weakAlwaysFinally{{SortS{{}}}}(\and{{SortS{{}}}}(c{{}}(), \top{{SortS{{}}}}()))
+  ) [label{{}}("plain-claim")]
+"#
+    ));
+    let claim = |label: &str| {
+        definition
+            .reachability_claims()
+            .iter()
+            .find(|claim| claim.attributes.label.as_deref() == Some(label))
+            .unwrap_or_else(|| panic!("the claim {label} exists"))
+    };
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let prove = |label: &str| {
+            k_rust_backend::proof::prove_claim(
+                &definition,
+                claim(label),
+                &[],
+                k_rust_backend::proof::ProofOptions {
+                    reading_mode: mode,
+                    ..k_rust_backend::proof::ProofOptions::default()
+                },
+                &k_rust_backend::smt::NoSolver,
+            )
+        };
+        let refused = prove("listing").expect_err("the claim is refused");
+        let message = refused.to_string();
+        assert!(
+            message.contains("hookless-token-beyond-regex")
+                && message.contains("krust-hookless-dv-reading-claims"),
+            "{mode:?}: {message}"
+        );
+        assert!(prove("plain-claim").is_ok(), "{mode:?}");
+    }
 }

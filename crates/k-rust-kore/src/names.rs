@@ -208,10 +208,17 @@ pub enum KoreAttribute {
     /// a claim does not mention). String arguments in pairs, each a parameter's registry name
     /// followed by the reading. What the claim states rests on them, so its proof does.
     ClaimReadings,
+    /// On an axiom (a rewrite rule or an equation): the readings of KCore's open parameters
+    /// (`kcore/open-points.toml`) the axiom rests on at points of the K text its KORE no longer
+    /// shows (a `#token` of a hookless sort whose text no token production of the sort matches,
+    /// `hookless-token-beyond-regex`). String arguments in pairs, each a parameter's registry
+    /// name followed by the reading. The axiom states what the K text states under them only,
+    /// so each step or application by it rests on them.
+    AxiomReadings,
 }
 
 impl KoreAttribute {
-    pub const ALL: [Self; 62] = [
+    pub const ALL: [Self; 63] = [
         Self::Label,
         Self::Concrete,
         Self::Symbolic,
@@ -274,17 +281,19 @@ impl KoreAttribute {
         Self::TopCellInitializer,
         Self::Overload,
         Self::ClaimReadings,
+        Self::AxiomReadings,
     ];
 
-    /// The variants no K attribute key produces: the five markers the emitter or the prelude
+    /// The variants no K attribute key produces: the six markers the emitter or the prelude
     /// writes by hand, and the legacy `overload` the backend only reads.
-    pub const WITHOUT_KEY: [Self; 6] = [
+    pub const WITHOUT_KEY: [Self; 7] = [
         Self::ValueProduction,
         Self::SortInjection,
         Self::Subsort,
         Self::TopCellInitializer,
         Self::Overload,
         Self::ClaimReadings,
+        Self::AxiomReadings,
     ];
 
     /// The KORE identifier as written in `definition.kore`.
@@ -352,6 +361,7 @@ impl KoreAttribute {
             Self::TopCellInitializer => "topCellInitializer",
             Self::Overload => "overload",
             Self::ClaimReadings => "kRustClaimReadings",
+            Self::AxiomReadings => "kRustAxiomReadings",
         }
     }
 }

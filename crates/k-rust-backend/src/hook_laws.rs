@@ -229,7 +229,9 @@ pub struct Skipped {
     /// `\equals{Bool, S}(P, true)` with `P` not a term, as "`P` holds", where the written equality
     /// states that `P` denotes `true` alone: the registry rows `requires-predicate-at-bool` and
     /// `requires-of-several-values-or` (`rule::RequiresReads::decision_rests_on_rows`), which the
-    /// checker takes no reading of.
+    /// checker takes no reading of; or `requires` held on the assignment of an equation resting on
+    /// a reading of its K text (`rule::RuleAttributes::frontend_readings`), which it takes none
+    /// of either.
     pub requires_reading: usize,
     /// A higher-priority equation of the same symbol rewrote the left-hand side (function
     /// equations only).
@@ -542,6 +544,10 @@ struct Law<'a> {
     /// holds" (`RewriteRule`'s `computed_attributes.requires_reads`,
     /// `PredicateRewriteRule::requires_reads`).
     requires_reads: RequiresReads,
+    /// Whether the equation rests on a reading of its K text
+    /// (`RuleAttributes::rests_on_readings`): an instance where its `requires` holds is what it
+    /// states only under that reading, which the checker takes none of.
+    rests_on_readings: bool,
     ensures: Option<&'a Condition>,
     /// Its `unique_id` (`UNKNOWN` when it has none, which is then matched conservatively: any
     /// unnamed equation applied counts as this one).
@@ -601,6 +607,7 @@ impl<'a> Checker<'a> {
                         sides,
                         requires: &rule.requires,
                         requires_reads: rule.computed_attributes.requires_reads,
+                        rests_on_readings: rule.attributes.rests_on_readings(),
                         ensures: Some(&rule.ensures),
                         unique_id: &rule.attributes.unique_id,
                         preempting,
@@ -635,6 +642,7 @@ impl<'a> Checker<'a> {
             sides: Sides::Predicate(&rule.lhs, &rule.rhs),
             requires: &rule.requires,
             requires_reads: rule.requires_reads,
+            rests_on_readings: rule.attributes.rests_on_readings(),
             ensures: None,
             unique_id: &rule.attributes.unique_id,
             preempting: BTreeSet::new(),
@@ -779,6 +787,11 @@ impl<'a> Checker<'a> {
         // `requires` may hold. The checker takes no reading, so such an instance is skipped.
         match holds {
             Some(holds) if law.requires_reads.decision_rests_on_rows(holds) => {
+                return Ok(Instance::Skipped(Skip::RequiresReading));
+            }
+            // So is one where it holds of an equation resting on a reading of its K text: the
+            // instance it states holds under that reading only.
+            Some(true) if law.rests_on_readings => {
                 return Ok(Instance::Skipped(Skip::RequiresReading));
             }
             Some(true) => {}

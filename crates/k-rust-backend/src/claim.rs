@@ -276,6 +276,15 @@ pub(crate) fn internalize_reachability_claim(
     }
     let parsed_attributes =
         RuleAttributes::parse(&claim.attributes).map_err(DefinitionError::Axiom)?;
+    // A claim resting on a reading the frontend took of its K text (`kRustAxiomReadings`) states
+    // its sides under that reading only, and a proof has no channel for it yet: refused alone,
+    // as unstated, ahead of any other reason (ticket krust-hookless-dv-reading-claims).
+    let unstated = parsed_attributes
+        .frontend_readings
+        .first()
+        .copied()
+        .map(UnstatedDefinedness::AxiomReading)
+        .or(unstated);
     let origin = parsed_attributes
         .origins
         .into_iter()

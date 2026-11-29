@@ -748,6 +748,8 @@ fn emit_owise_equation(
     condition_form: ConditionForm,
 ) -> Result<KoreSentence, ModuleToKoreError> {
     owise_competitors.scan_once(module_rules, injector, productions);
+    // Every candidate, accepted below or not, is noted: a wider set only lists more readings.
+    owise_competitors.premise_rules = owise_competitors.candidates(&equation).0.to_vec();
     let (candidates, failure) = owise_competitors.candidates(&equation);
     // Each competitor's classified variables are predicate sorts, so equal names may share a
     // binder without identifying symbol instances or term carriers.
@@ -1056,6 +1058,9 @@ pub(super) struct OwiseCompetitors {
     failure: Option<ModuleToKoreError>,
     /// The generated equations by the name of their head symbol, in emission order.
     generated: BTreeMap<String, Vec<GeneratedEquation>>,
+    /// The positions in the module's rules of the competitors whose sides the last emitted
+    /// `owise` premise holds, until taken ([`Self::take_premise_rules`]).
+    premise_rules: Vec<usize>,
 }
 
 /// An equation `\equals(g(p0..pn), _)` that a generated axiom of the module states.
@@ -1108,6 +1113,13 @@ impl OwiseCompetitors {
             generated,
             ..Self::default()
         }
+    }
+
+    /// The positions in the module's rules of the competitors whose sides the `owise` premise
+    /// emitted since the last call holds (none where no `owise` equation was emitted): what that
+    /// axiom states rests on what their terms denote too.
+    pub(super) fn take_premise_rules(&mut self) -> Vec<usize> {
+        std::mem::take(&mut self.premise_rules)
     }
 
     /// The generated equations whose head symbol is named `name`, in emission order.
