@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1414-range5-t469-choice-empty.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane RANGE5: RANGEMAP.choice at .RangeMap, declared as K's library declares it (function only).
+#   The text: Int (N) by its sort hook, RangeMap (R) by its, Range by its KORE name with the constructor
+#   both of whose marks name RangeMap:Range, the subsorts N < KItem and Range < KItem, and the
+#   constructor t.
+#   kk:t469-rangemap-element-choice-writings's choice-empty at the registry's decided default
+#   empty-no-value (parameter rangemap-choice-empty): choice(.RangeMap) has no value, so the start
+#   t(choice(.RangeMap)) denotes nothing and the run has no final.
+#   The end: no final. Under t469-choice-empty-empty-some-value-taken choice(.RangeMap) is one element the
+#   text names none of, and the one final is t(ch(runit())).
+
+[inputs]
+DEF = { "$file" = "c1414-range5-t469-choice-empty.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1414-RANGE5-T469-CHOICE-EMPTY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

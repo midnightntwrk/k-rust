@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c1415-range5-t716-choice-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1415-RANGE5-T716-CHOICE-REST"
+argument = '''
+Lane RANGE5: RANGEMAP.choice at a range map binding two keys, declared as K's library declares it
+(function only).
+The text: Int (N) by its sort hook, RangeMap (R) by its, Range by its KORE name with the constructor
+both of whose marks name RangeMap:Range, the subsorts N < KItem and Range < KItem, and the
+constructor t.
+choice(([10, 11) r|-> 2) ([0, 1) r|-> 1)) binds the keys 10 and 0. Under kk:t469's decided default
+choice-key it is a key the map binds; which one is kk:t716-rangemap-choice-which-key's point, at the
+registry's decided default rest (parameter rangemap-choice-which-key): each interpretation gives one of
+0 and 10, the same at every writing of the map. That is a defined residual over the keys the map binds,
+which section 12 (d) does not build (a key inside a range has no written term), so the answer is the
+ticket KK-WAVE0-S2-RANGE-REST (native/TICKETS.toml).
+Under t716-least-first-taken the one final is t(0).
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-RANGE-REST"

@@ -3121,6 +3121,38 @@ misunderstanding = "kk:t736-rangemap-keys-size's reading as-written is taken: si
   replace = '''rule [t736-merged]: rmMergeJoin(Fa, Done, X:RItem, _:RItem, Rest, kSame) => rmMergeAt(Fa, Done ListItem(X), Rest)'''
 
 [[mutation]]
+id = "t736-rest-taken"
+misunderstanding = "kk:t736-rangemap-keys-size's reading rest is taken: whether contiguous pairs of one value are one pair is one interpretation's, so keys and size at such a map have no stated value, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default merged, parameter rangemap-adjacent-keys-and-size). The edit is at rule t736-merged (kore.k section 12 (d), rmMerge, RANGE4), which keys (RANGE5) and size both read. native/controls/c1412-range4-rangemap-two-maps kills it (size(([0, 1) r|-> 1) [ [1, 2) <- 1 ]), its tenth argument), and native/controls/c1413-range5-rangemap-keys-lists (keys of the split writing, its first): under the default the one final; taken, unsupported(KK-WAVE0-S2-HOOK) (direct krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t736-merged]: rmMergeJoin(Fa, Done, X:RItem, Y:RItem, Rest, kSame) => rmMergeAt(Fa, .List, rmDrop(Y, Done Rest) ListItem(rmJoin(X, Y)))'''
+  replace = '''rule [t736-merged]: rmMergeJoin(_, _, _:RItem, _:RItem, _, kSame) => decStop(evStop(unsupported(ticketHook())))'''
+
+[[mutation]]
+id = "t469-choice-key-or-range-choice-range-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading choice-range is taken at choice-key-or-range: choice(M) at a range map with a binding is one of its ranges, written as a KItem by the text's injection (against the registry's decided default choice-key, parameter rangemap-choice-key-or-range: a key the map binds). The edit is at rule t469-choice-key (kore.k section 12 (d), RANGE5), the map binding one key, whose one range the reading gives. native/controls/c1413-range5-rangemap-keys-lists kills it: under the default choice([0, 1) r|-> 1), its seventh argument, is 0; taken, inj{SortRange{}, SortKItem{}}([0, 1)) (direct krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-choice-key]: rmChoiceBy(_, decItems(ListItem(X:RItem))) => vals(ListItem(rLow(X))) requires rmKeyCount(ListItem(X)) ==Int 1'''
+  replace = '''rule [t469-choice-key]: rmChoiceBy(Cx, decItems(ListItem(X:RItem))) => rmRangeOne(Cx, rmInjSym(Cx), X) requires rmKeyCount(ListItem(X)) ==Int 1'''
+
+[[mutation]]
+id = "t469-choice-empty-empty-some-value-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-some-value is taken at choice-empty: choice(.RangeMap) has one value the text does not name, as kk:t206-collection-order-choice's empty-some-value takes of Map and Set, so it is the unnamed value, the application itself (against the registry's decided default empty-no-value, parameter rangemap-choice-empty). The edit is at rule t469-choice-empty-no-value (kore.k section 12 (d), RANGE5). native/controls/c1414-range5-t469-choice-empty kills it: under the default no final; taken, the one final t(ch(runit())) (direct krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => vals(.List)'''
+  replace = '''rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => evRangeUnnamed'''
+
+[[mutation]]
+id = "t716-least-first-taken"
+misunderstanding = "kk:t716-rangemap-choice-which-key's reading least-first is taken: choice(M) at a range map binding two or more keys is the least key M binds by Int's order, the lower bound of M's lowest range (against the registry's decided default rest, parameter rangemap-choice-which-key: one bound key per map in each interpretation, the text naming none). The edit is at rule t716-choice-rest (kore.k section 12 (d), RANGE5). native/controls/c1415-range5-t716-choice-rest kills it: under the default the ticket KK-WAVE0-S2-RANGE-REST; taken, the one final t(0) at choice(([10, 11) r|-> 2) ([0, 1) r|-> 1)) (direct krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evStop(unsupported(ticketRangeRest())) requires rmKeyCount(L) >Int 1'''
+  replace = '''rule [t716-choice-rest]: rmChoiceBy(_, decItems(ListItem(X:RItem) L)) => vals(ListItem(rLow(rmLeast(X, L)))) requires rmKeyCount(ListItem(X) L) >Int 1'''
+
+[[mutation]]
 id = "t770-exhaustive-taken"
 misunderstanding = "kk:t770-io-result-error-sorts's reading exhaustive is taken: the either-or sentence of domains.md:2505-2506 states the whole carriers of IOInt and IOString, so every element of a sort declared SortIOInt{} or SortIOString{} with no hook attribute (which the sentence reaches by that name, kk:t798-hookless-library-sort-recognition [ruling.kore] (5)) is an injected Int, String or IOError (against the registry's decided default inclusive, parameter io-result-sort-membership: the sentence names what the sorts contain and says nothing of other elements). The edit is at the labelled rule t770-io-result-inclusive (kore.k section 18, the either-or sentence of IOInt and IOString), whose right side becomes the meeting t770Point computes: a symbol of the sort that kk:t401-inj-ctor-distinct's scope test selects, with a sort below the sort in the closed subsort relation and a value; its element is apart from every injection into the sort (t401 (1)), so under the reading the theory has no model and the run answers nomodel(kk:t401-inj-ctor-distinct), the apart fact the reading meets, before any step. Not modelled: which of the text's sorts below the sort are K's Int, String and IOError (the edit reads only that some sort lies below it, every injection into it being apart from the symbol), and a text where the added symbol has no value or is outside t401's scope, where the reading adds a fact no answer here reads. native/controls/c1065-sort-io-result-sorts kills it: IOInt with the injections of Int and IOError and the added constructor extra(); under inclusive go steps to c(extra(), inj(#EOF)), which neither c rule matches (extra apart from both injections), the end {c(extra(), inj{IOError,IOFile}(#EOF))}; taken, nomodel(kk:t401-inj-ctor-distinct) (krust krun of the mutant, answer.ts)"
   [[mutation.edit]]

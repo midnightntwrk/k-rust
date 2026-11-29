@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c1414-range5-t469-choice-empty (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1414-RANGE5-T469-CHOICE-EMPTY"
+argument = '''
+Lane RANGE5: RANGEMAP.choice at .RangeMap, declared as K's library declares it (function only).
+The text: Int (N) by its sort hook, RangeMap (R) by its, Range by its KORE name with the constructor
+both of whose marks name RangeMap:Range, the subsorts N < KItem and Range < KItem, and the
+constructor t.
+kk:t469-rangemap-element-choice-writings's choice-empty at the registry's decided default
+empty-no-value (parameter rangemap-choice-empty): choice(.RangeMap) has no value, so the start
+t(choice(.RangeMap)) denotes nothing and the run has no final.
+The end: no final. Under t469-choice-empty-empty-some-value-taken choice(.RangeMap) is one element the
+text names none of, and the one final is t(ch(runit())).
+'''
+
+[[end]]
+finals = []

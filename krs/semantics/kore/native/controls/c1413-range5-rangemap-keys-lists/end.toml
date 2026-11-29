@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c1413-range5-rangemap-keys-lists (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1413-RANGE5-RANGEMAP-KEYS-LISTS"
+argument = '''
+Lane RANGE5: RANGEMAP.keys, keys_list, values and choice, each at the library's signature and declared
+as K's library declares it (keys total; keys_list, values and choice function only).
+The text: Int (N) by its sort hook, RangeMap (R), Set (T) and List (L) by theirs, Range by its KORE
+name with the constructor both of whose marks name RangeMap:Range, the subsorts N < KItem and
+Range < KItem, the injection inj declared with sortInjection{}(), and the constructor t. Write n for
+inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")), [a, b) for LblRangeMap'Coln'Range{}(a, b) and
+I([a, b)) for inj{SortRange{}, SortKItem{}}([a, b)).
+The values, argument by argument of t:
+(1) kk:t736-rangemap-keys-size at the registry's decided default merged (parameter
+rangemap-adjacent-keys-and-size): keys(([0, 1) r|-> 1) ([1, 2) r|-> 1)) is SetItem([0, 2)), the range
+a KItem by the text's injection: sel(I([0, 2))).
+(2)-(3) kk:t566-rangemap-keys-list-values (settled): keys_list(.RangeMap) is .List, lnil(), and
+keys_list([0, 2) r|-> 1) is ListItem([0, 2)), lel(I([0, 2))).
+(4) t566 (3): keys_list(([0, 2) r|-> 1) ([5, 7) r|-> 2)) is exactly one List that the text names none
+of, the order of two pairs unstated: kk:t14-total-no-equation's shape, the unnamed value, the
+application itself kl(rcat(elem([0, 2), 1), elem([5, 7), 2))).
+(5) t566's point: values(([0, 1) r|-> 5) ([3, 4) r|-> 5)), two pairs apart of one value, is
+ListItem(5) ListItem(5), lcat(lel(5), lel(5)).
+(6) t566 (3): values(([0, 2) r|-> 1) ([5, 7) r|-> 2)), two values apart, is the unnamed value
+vs(rcat(elem([0, 2), 1), elem([5, 7), 2))).
+(7) kk:t469-rangemap-element-choice-writings at the registry's decided default choice-key (parameter
+rangemap-choice-key-or-range): choice([0, 1) r|-> 1), a map binding the one key 0, is 0. Under
+t469-choice-key-or-range-choice-range-taken it is the range, I([0, 1)).
+The end: the one final t(sel(I([0, 2))), lnil(), lel(I([0, 2))), kl(..), lcat(lel(5), lel(5)), vs(..), 0).
+'''
+
+[[end]]
+finals = ['''Lblt{}(Lblsel{}(inj{SortRange{}, SortKItem{}}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lbllnil{}(), Lbllel{}(inj{SortRange{}, SortKItem{}}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lblkl{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("7"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lbllcat{}(Lbllel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5"))), Lbllel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5")))), Lblvs{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("7"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")))''']

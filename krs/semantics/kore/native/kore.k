@@ -7805,6 +7805,10 @@ module KORE-NATIVE
   rule cSigOf("RANGEMAP.inclusion")       => csig(ListItem(collRMap) ListItem(collRMap), collBool)
   rule cSigOf("RANGEMAP.removeAll")       => csig(ListItem(collRMap) ListItem(collSet), collRMap)
   rule cSigOf("RANGEMAP.size")            => csig(ListItem(collRMap), collInt)
+  rule cSigOf("RANGEMAP.keys")            => csig(ListItem(collRMap), collSet)    // RANGE5
+  rule cSigOf("RANGEMAP.keys_list")       => csig(ListItem(collRMap), collList)
+  rule cSigOf("RANGEMAP.values")          => csig(ListItem(collRMap), collList)
+  rule cSigOf("RANGEMAP.choice")          => csig(ListItem(collRMap), collKItem)
   // KDCOLLQ2 (section 12b): the listings of kk:t451, at (Set) : List and (Map) : List (domains.md:349, 365, 1069).
   rule cSigOf("SET.set2list")     => csig(ListItem(collSet), collList)
   rule cSigOf("MAP.keys_list")    => csig(ListItem(collMap), collList)
@@ -9200,7 +9204,10 @@ module KORE-NATIVE
   syntax Bool ::= rmOnOp(String) [function, total, symbol(rmOnOp)]
   rule rmOnOp(H) => H ==String "RANGEMAP.removeRng" orBool H ==String "RANGEMAP.difference" orBool H ==String "RANGEMAP.updateAll"
                     orBool H ==String "RANGEMAP.inclusion" orBool H ==String "RANGEMAP.removeAll" orBool H ==String "RANGEMAP.size"
+                    orBool H ==String "RANGEMAP.keys" orBool H ==String "RANGEMAP.keys_list" orBool H ==String "RANGEMAP.values"
+                    orBool H ==String "RANGEMAP.choice"
   syntax EvRes ::= "evRangeRest" [symbol(evRangeRest)]
+                 | "evRangeUnnamed" [symbol(evRangeUnnamed)]   // the value is one element the text names none of: F(Vs) itself
   syntax EvRes ::= rmOn(String, Ctx, Map, List, Map, KoreSymbolId, EvArgs)       [function, total, symbol(rmOn)]
                  | rmOnBy(String, Ctx, Map, List, Map, KoreSort, KorePatterns)   [function, total, symbol(rmOnBy)]
                  | rmRestOf(KoreSymbolId, KorePatterns, EvRes)                   [function, total, symbol(rmRestOf)]
@@ -9222,6 +9229,7 @@ module KORE-NATIVE
   rule rmOn(_, _, _, _, _, _, argStop(E)) => E
   rule rmOn(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // evArgs's three forms: none reaches it
   rule rmRestOf(F:KoreSymbolId, Vs:KorePatterns, evRangeRest) => residual(F, Vs, resUnknown)
+  rule rmRestOf(F:KoreSymbolId, Vs:KorePatterns, evRangeUnnamed) => unnamedValue(F, Vs)
   rule rmRestOf(_, _, E) => E [owise]
   rule rmOnBy("RANGEMAP.removeRng", Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(M:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)))
     => rmRemD(Cx, R, rmRng(Cx, Q), rmDec(Cx, Sg, Stk, Th, M))
@@ -9229,6 +9237,11 @@ module KORE-NATIVE
     => rmSizeBy(R, rmMerge(cxFa(Cx), rmDec(Cx, Sg, Stk, Th, M)))
   rule rmOnBy("RANGEMAP.removeAll", Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(M:KorePattern, `kore'Patterns`(S:KorePattern, .KorePatterns)))
     => rmRemAll(Cx, R, rmDec(Cx, Sg, Stk, Th, M), dec(collSet, Cx, Sg, Stk, Th, S))
+  rule rmOnBy(H, Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(M:KorePattern, .KorePatterns))
+    => rmListBy(H, Cx, R, rmMerge(cxFa(Cx), rmDec(Cx, Sg, Stk, Th, M)))
+    requires H ==String "RANGEMAP.keys" orBool H ==String "RANGEMAP.keys_list" orBool H ==String "RANGEMAP.values"
+  rule rmOnBy("RANGEMAP.choice", Cx, Sg, Stk, Th, _, `kore'Patterns`(M:KorePattern, .KorePatterns))
+    => rmChoiceBy(Cx, rmDec(Cx, Sg, Stk, Th, M))
   rule rmOnBy(H, Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(M1:KorePattern, `kore'Patterns`(M2:KorePattern, .KorePatterns)))
     => rmTwo(H, Cx, R, rmDec(Cx, Sg, Stk, Th, M1), rmDec(Cx, Sg, Stk, Th, M2))
     requires H ==String "RANGEMAP.difference" orBool H ==String "RANGEMAP.updateAll" orBool H ==String "RANGEMAP.inclusion"
@@ -9319,6 +9332,82 @@ module KORE-NATIVE
   syntax List ::= rmDrop(RItem, List) [function, total, symbol(rmDrop)]
   rule rmDrop(_, .List) => .List
   rule rmDrop(Y, ListItem(Z) L) => #if Z ==K Y #then L #else ListItem(Z) rmDrop(Y, L) #fi
+  // Lane RANGE5: keys, keys_list, values and choice, through rmOn.
+  //   - keys(M) (kk:t736-rangemap-keys-size, at its decided default merged, rmMerge): the Set of M's
+  //     ranges, each written as a KItem by the text's own injection symbol (the one declared with
+  //     sortInjection{}(), injSymIn) from the range constructor's result sort to SortKItem{}
+  //     (rmInjRange; rule [t736-keys]); where the text declares no such injection at those sorts
+  //     (injLink), KK-WAVE0-S2-COLL-UNWRITTEN.
+  //   - keys_list(M) and values(M) (kk:t566-rangemap-keys-list-values, settled, over the same merged
+  //     pairs): at none or one pair the list of them, .List or the one item; values where every value
+  //     is one element with the first (sameAll, the matcher's verdict) is that value once per pair, the
+  //     same list under every order. Elsewhere, at two or more pairs whose orders part, t566 (3) states
+  //     exactly one List and names none of the orders: kk:t14-total-no-equation's shape, the unnamed
+  //     value F(Vs) (marker evRangeUnnamed, which rmOn turns into unnamedValue), as FLOATSLICE's
+  //     hUnnamed gives one. kk:t451-collection-member-order is not named: its value-order is an order
+  //     on Map's and Set's members, which the registry's t716 row finds no sentence extends to RangeMap.
+  //   - choice(M) (kk:t469-rangemap-element-choice-writings): at .RangeMap the decided default
+  //     empty-no-value (parameter rangemap-choice-empty), no value ([t469-choice-empty-no-value]); at a
+  //     map binding one key, under the decided default choice-key (parameter rangemap-choice-key-or-range),
+  //     that key, written as the range's lower bound term ([t469-choice-key]); at a map binding two or
+  //     more keys, kk:t716-rangemap-choice-which-key's decided default rest (parameter
+  //     rangemap-choice-which-key): each interpretation gives one bound key, a defined residual over the
+  //     keys M binds, which is not built (a key inside a range has no written term), so
+  //     KK-WAVE0-S2-RANGE-REST ([t716-choice-rest]).
+  syntax EvRes ::= rmListBy(String, Ctx, KoreSort, Dec)                 [function, total, symbol(rmListBy)]
+                 | rmRangesOut(Ctx, CollSort, KoreSort, MaybeSym, List) [function, total, symbol(rmRangesOut)]
+                 | rmRangeOne(Ctx, MaybeSym, RItem)                     [function, total, symbol(rmRangeOne)]
+                 | rmValuesOut(Ctx, KoreSort, KeyV, List)               [function, total, symbol(rmValuesOut)]
+                 | rmChoiceBy(Ctx, Dec)                                 [function, total, symbol(rmChoiceBy)]
+  syntax MaybeSym ::= rmInjSym(Ctx) [function, total, symbol(rmInjSym)]
+  rule rmInjSym(Cx) => injSymIn(cxAt(Cx), keys_list(cxAt(Cx)))
+  rule [t736-keys]: rmListBy("RANGEMAP.keys", Cx, R:KoreSort, decItems(L)) => rmRangesOut(Cx, collSet, R, rmInjSym(Cx), L)
+  rule [t566-keys-list]: rmListBy("RANGEMAP.keys_list", Cx, R:KoreSort, decItems(L)) => rmRangesOut(Cx, collList, R, rmInjSym(Cx), L)
+    requires size(L) <=Int 1
+  rule [t566-keys-list-unnamed]: rmListBy("RANGEMAP.keys_list", _, _, decItems(L)) => evRangeUnnamed requires size(L) >Int 1
+  rule rmListBy("RANGEMAP.values", Cx, R:KoreSort, decItems(L)) => rmValuesOut(Cx, R, sameAll(cxFa(Cx), rmVals(L)), rmVals(L))
+  rule rmListBy(_, _, _, D) => rmDecEnd(D) [owise]   // decNone or decStop; rmOnBy's three hooks
+  rule rmRangesOut(Cx, K, R:KoreSort, someSym(I:KoreSymbolId), L) => collOut(Cx, K, R, rmInjAll(Cx, I, L)) requires rmInjOk(Cx, I, L)
+  rule rmRangesOut(_, _, _, _, _) => evStop(unsupported(ticketCollUnwritten())) [owise]
+  rule rmRangeOne(Cx, someSym(I:KoreSymbolId), X:RItem) => vals(ListItem(rmInjRange(Cx, I, X))) requires rmInjOk(Cx, I, ListItem(X))
+  rule rmRangeOne(_, _, _) => evStop(unsupported(ticketCollUnwritten())) [owise]
+  rule [t566-values]: rmValuesOut(Cx, R:KoreSort, kSame, Vs) => collOut(Cx, collList, R, Vs)
+  rule [t566-values-unnamed]: rmValuesOut(_, _, kApart, _) => evRangeUnnamed
+  rule rmValuesOut(_, _, kUndec(why(A:Answer)), _) => evStop(A)
+  rule rmValuesOut(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // sameAll's verdicts: none reaches it
+  rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => vals(.List)
+  rule [t469-choice-key]: rmChoiceBy(_, decItems(ListItem(X:RItem))) => vals(ListItem(rLow(X))) requires rmKeyCount(ListItem(X)) ==Int 1
+  rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evStop(unsupported(ticketRangeRest())) requires rmKeyCount(L) >Int 1
+  rule rmChoiceBy(_, D) => rmDecEnd(D) [owise]   // decNone or decStop: a read entry holds a key, so the three above take every decItems
+  // A range as a KItem: inj{S, SortKItem{}}(G(A', B')), S the constructor's result sort.
+  syntax KorePattern ::= rmInjRange(Ctx, KoreSymbolId, RItem) [function, total, symbol(rmInjRange)]
+                       | rLow(RItem)                          [function, total, symbol(rLow)]
+  syntax KoreSorts ::= rmInjSorts(Ctx, RItem) [function, total, symbol(rmInjSorts)]
+  syntax List ::= rmInjAll(Ctx, KoreSymbolId, List) [function, total, symbol(rmInjAll)]
+                | rmVals(List)                      [function, total, symbol(rmVals)]
+  syntax Bool ::= rmInjOk(Ctx, KoreSymbolId, List) [function, total, symbol(rmInjOk)]
+  syntax Int ::= rmKeyCount(List) [function, total, symbol(rmKeyCount)]
+  syntax RItem ::= rmLeast(RItem, List) [function, total, symbol(rmLeast)]   // the entry of least lower bound (t716's least-first)
+  rule rmInjSorts(Cx, ri(_, _, _, _, _, G:KoreSymbolId)) => `kore'Sorts`(resultAt(cxSy(Cx), G), `kore'Sorts`(kitemSort(), .KoreSorts))
+  rule rmInjRange(Cx, I:KoreSymbolId, ri(A, AP:KorePattern, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId))
+    => `kore'App`(I, rmInjSorts(Cx, ri(A, AP, B, BP, V, G)), `kore'Patterns`(`kore'App`(G, .KoreSorts, `kore'Patterns`(AP, `kore'Patterns`(BP, .KorePatterns))), .KorePatterns))
+  rule rLow(ri(_, AP:KorePattern, _, _, _, _)) => AP
+  rule rmInjAll(_, _, .List) => .List
+  rule rmInjAll(Cx, I:KoreSymbolId, ListItem(X:RItem) L) => ListItem(rmInjRange(Cx, I, X)) rmInjAll(Cx, I, L)
+  rule rmInjAll(Cx, I:KoreSymbolId, ListItem(_) L) => rmInjAll(Cx, I, L) [owise]
+  rule rmInjOk(_, _, .List) => true
+  rule rmInjOk(Cx, I:KoreSymbolId, ListItem(X:RItem) L) => injLink(cxFa(Cx), I, rmInjSorts(Cx, X)) andBool rmInjOk(Cx, I, L)
+  rule rmInjOk(Cx, I:KoreSymbolId, ListItem(_) L) => rmInjOk(Cx, I, L) [owise]
+  rule rmVals(.List) => .List
+  rule rmVals(ListItem(X:RItem) L) => ListItem(rVal(X)) rmVals(L)
+  rule rmVals(ListItem(_) L) => rmVals(L) [owise]
+  rule rmKeyCount(.List) => 0
+  rule rmKeyCount(ListItem(ri(A, _, B, _, _, _)) L) => (B -Int A) +Int rmKeyCount(L)
+  rule rmKeyCount(ListItem(_) L) => rmKeyCount(L) [owise]
+  rule rmLeast(X:RItem, .List) => X
+  rule rmLeast(ri(A, AP:KorePattern, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ListItem(ri(C, CP:KorePattern, D, DP:KorePattern, W:KorePattern, H:KoreSymbolId)) L)
+    => #if C <Int A #then rmLeast(ri(C, CP, D, DP, W, H), L) #else rmLeast(ri(A, AP, B, BP, V, G), L) #fi
+  rule rmLeast(X:RItem, ListItem(_) L) => rmLeast(X, L) [owise]
 
   // ================================================================ 12 (e). BUFFER (lane BUFFER)
   //

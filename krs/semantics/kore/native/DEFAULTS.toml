@@ -921,6 +921,25 @@ point = "contiguous-split-writing"
 reading = "kk:t469-rangemap-element-choice-writings/contiguous-split-writing#merged"
 labels = ["KORE-NATIVE.t469-contiguous-split-merged-right", "KORE-NATIVE.t469-contiguous-split-merged-left"]
 
+# RANGE5: choice at a map binding one key gives that key, its range's lower bound term (kore.k section
+# 12 (d), rmChoiceBy). Alternative choice-range: t469-choice-key-or-range-choice-range-taken
+# (native/controls/c1413-range5-rangemap-keys-lists).
+[[default]]
+entry = "kk:t469-rangemap-element-choice-writings"
+parameter = "rangemap-choice-key-or-range"
+point = "choice-key-or-range"
+reading = "kk:t469-rangemap-element-choice-writings/choice-key-or-range#choice-key"
+labels = ["KORE-NATIVE.t469-choice-key"]
+
+# RANGE5: choice(.RangeMap) has no value (kore.k section 12 (d), rmChoiceBy). Alternative
+# empty-some-value: t469-choice-empty-empty-some-value-taken (native/controls/c1414-range5-t469-choice-empty).
+[[default]]
+entry = "kk:t469-rangemap-element-choice-writings"
+parameter = "rangemap-choice-empty"
+point = "choice-empty"
+reading = "kk:t469-rangemap-element-choice-writings/choice-empty#empty-no-value"
+labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
+
 # RANGE3: the update at a range that holds no key has no value (kore.k section 12 (d), rmUpd).
 # Alternatives: update-unchanged, t717-update-improper-range-update-unchanged-taken; rest,
 # t717-update-improper-range-rest-taken. Control: native/controls/c1408-rangebuf-t717-update-improper.
@@ -951,6 +970,15 @@ entry = "kk:t736-rangemap-keys-size"
 parameter = "rangemap-adjacent-keys-and-size"
 reading = "kk:t736-rangemap-keys-size#merged"
 labels = ["KORE-NATIVE.t736-merged"]
+
+# RANGE5: choice at a map binding two or more keys is the decided rest, a defined residual over the
+# bound keys, not built: KK-WAVE0-S2-RANGE-REST (kore.k section 12 (d), rmChoiceBy). Alternative
+# least-first: t716-least-first-taken (native/controls/c1415-range5-t716-choice-rest).
+[[default]]
+entry = "kk:t716-rangemap-choice-which-key"
+parameter = "rangemap-choice-which-key"
+reading = "kk:t716-rangemap-choice-which-key#rest"
+labels = ["KORE-NATIVE.t716-choice-rest"]
 
 [[default]]
 entry = "kk:t476-substitution-capture-aware"
