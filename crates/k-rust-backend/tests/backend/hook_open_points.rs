@@ -3,10 +3,13 @@
 //! A hook with no evaluator (`LIST.fill`, `STRING.replace`, `BYTES.memset`, the `RANGEMAP`
 //! hooks that build a range map) is a partial function with no equation: a step whose result
 //! holds one of its applications on a symbolic operand takes its successor under `⌈f(a)⌉` and
-//! keeps a trivial leaf under `¬⌈f(a)⌉`, assuming neither (the parameters kk:t356-list-off-range
+//! keeps a leaf under `¬⌈f(a)⌉`, assuming neither (the parameters kk:t356-list-off-range
 //! for `fillList`, kk:t175-replace-negative-count, kk:t179-memset-bounds and
 //! kk:t355-rangemap-off-domain are never read there; `rangeLookup` of a symbolic map is left
-//! unevaluated as such a hook is). On values the application is a term whose value and definedness the
+//! unevaluated as such a hook is). Under `¬⌈f(a)⌉` the rule applies with a right-hand side that
+//! has no value, which rule-blocks-with-undefined-result decides (kk:t03-applied-rule-blocks):
+//! a default-mode step records `applied-blocks`, a strict run stops before the step. On values
+//! the application is a term whose value and definedness the
 //! backend does not compute: that split would rest on its unknown `⌈f(a)⌉`, so the step is the
 //! unsupported-hook refusal instead.
 
@@ -221,11 +224,15 @@ fn assert_refused(wrap: &str, application: &str, hook: &str) {
 }
 
 /// The run from `start` of `left => wrap(application)` splits on the application's definedness
-/// in both reading modes: the instances under `¬⌈instance⌉` and the successor under
-/// `⌈instance⌉`, the application kept unevaluated (`instance`: `application` as the step
-/// instantiates it). The run has no solver, so nothing shows that the undefined instances
-/// exist: their leaf ends `Indeterminate` for the missing solver, naming the rule, never a
-/// trivial leaf.
+/// in default mode: the instances under `¬⌈instance⌉` and the successor under `⌈instance⌉`,
+/// the application kept unevaluated (`instance`: `application` as the step instantiates it).
+/// The run has no solver, so nothing shows that the undefined instances exist: their leaf ends
+/// `Indeterminate` for the missing solver, naming the rule, never a trivial leaf. Nothing
+/// refutes them either, and at them the rule applies with a right-hand side that has no value,
+/// so the step records `applied-blocks` ([`APPLIED_BLOCKS`]): under it they have no successor
+/// and are not final, under `undefined-rhs-does-not-block` no rule applies to them and they are
+/// final. A strict run so stops before the step at `open(rule-blocks-with-undefined-result)`
+/// ([`assert_stops_at_blocking`]).
 fn assert_splits_on_definedness(
     left: &str,
     start: &str,
@@ -234,9 +241,31 @@ fn assert_splits_on_definedness(
     instance: &str,
 ) {
     let definition = definition(&go(left, wrap, application));
-    for mode in MODES {
-        assert_splits_in(&definition, start, wrap, instance, mode, &[]);
-    }
+    assert_splits_in(
+        &definition,
+        start,
+        wrap,
+        instance,
+        ReadingMode::Default,
+        &[APPLIED_BLOCKS],
+    );
+    assert_stops_at_blocking(&definition, start);
+}
+
+/// The strict run of `definition` from `start` stops before its first step at
+/// `open(rule-blocks-with-undefined-result)`, taking no reading: the step's rule applies at
+/// instances not refuted with a right-hand side that has no value, where the readings of the
+/// parameter differ (kk:t03-applied-rule-blocks, kk:t06-final-configuration).
+fn assert_stops_at_blocking(definition: &BackendDefinition, start: &str) {
+    assert_eq!(
+        leaves(&run(definition, start, ReadingMode::Strict)),
+        [(
+            format!("{:?}", internal_term(definition, start)),
+            vec![],
+            Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+        )],
+        "{start}: strict"
+    );
 }
 
 /// [`assert_splits_on_definedness`]'s split in reading mode `mode`, every leaf recording
@@ -533,8 +562,8 @@ fn range_map_choice_reads_its_rows() {
             [(
                 end,
                 vec![
-                    (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter, "choice-key"),
-                    (point.parameter, "least-first"),
+                    (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter_name(), "choice-key"),
+                    (point.parameter_name(),"least-first"),
                 ],
                 None
             )],
@@ -702,8 +731,10 @@ fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
 }
 
 /// On a symbolic operand each of these hooks is a partial function with no equation: the step
-/// takes its successor under `⌈f(a)⌉` and keeps a trivial leaf under `¬⌈f(a)⌉`, in both modes,
-/// taking no reading.
+/// takes its successor under `⌈f(a)⌉` and keeps a leaf under `¬⌈f(a)⌉`, reading none of the
+/// hook's own points. Under `¬⌈f(a)⌉` the rule applies with a right-hand side that has no
+/// value, which `rule-blocks-with-undefined-result` decides: a default-mode run records
+/// `applied-blocks`, a strict run stops before the step.
 #[test]
 fn the_unevaluated_hooks_split_on_their_definedness_at_a_symbolic_operand() {
     let variable = |sort: &str| format!("X:{sort}{{}}");
@@ -761,11 +792,18 @@ enum Pick {
     NoValue,
 }
 
+/// `rule-blocks-with-undefined-result`'s default, which a default-mode step takes where its rule
+/// applies with a right-hand side that has no value (kk:t03-applied-rule-blocks): the rule
+/// applies, so the state has no successor and is not final, while under
+/// `undefined-rhs-does-not-block` no rule applies to it and it is final.
+const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
+
 /// The run of `go() => wrap(application)` from `go()`, `application` at the open point `point`:
 /// a strict run stops before the step at `open(<parameter>)`, taking no reading; a default-mode
 /// run takes the reading `reading` the registry's choice gives there, records it on its leaf,
 /// and gives the successor `wrap(value)`, or none where the reading gives the application no
-/// value (the leaf is then `go()` itself, which no rule rewrites).
+/// value (the leaf is then `go()` itself, to which the rule applies with an undefined result,
+/// so the leaf also records `applied-blocks`, [`APPLIED_BLOCKS`]).
 fn assert_reads(
     wrap: &str,
     application: &str,
@@ -790,7 +828,7 @@ fn assert_reads_beside(
         wrap,
         application,
         point,
-        vec![(point.parameter, reading)],
+        vec![(point.parameter_name(),reading)],
         pick,
     );
 }
@@ -817,9 +855,13 @@ fn assert_reads_with_beside(
         [(start.clone(), vec![], Some(point))],
         "{application}: strict"
     );
+    let mut readings = readings;
     let end = match pick {
         Pick::Value(value) => printed(&format!("{wrap}{{}}({value})")),
-        Pick::NoValue => start,
+        Pick::NoValue => {
+            readings.push(APPLIED_BLOCKS);
+            start
+        }
     };
     assert_eq!(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
@@ -871,7 +913,11 @@ fn a_negative_power_is_the_point_int_pow_negative() {
 /// the open point int-powmod-negative, whose policy picks as int-pow-negative's at the same base
 /// and exponent: `1 ^%Int -3 5 = 1` and `(-1) ^%Int -3 5 = -1`, the t-division remainder of the
 /// power (krs/semantics/kore/texts/t208-int-powmod-negative/entry.toml:34, kk:t203-int-powmod),
-/// and `2 ^%Int -1 5` has no value. A zero modulus is no point.
+/// and `2 ^%Int -1 5` has no value. A zero modulus is no point of the hook: `2 ^%Int -1 0` has
+/// no value by K's text, so the rule applies at `go()` with a right-hand side that has no value,
+/// which `rule-blocks-with-undefined-result` decides (under `applied-blocks` `go()` has no
+/// successor and is not final, under `undefined-rhs-does-not-block` it is final): a default-mode
+/// run records `applied-blocks` ([`APPLIED_BLOCKS`]), a strict run stops before the step.
 #[test]
 fn a_negative_power_modulo_is_the_point_int_powmod_negative() {
     let point = OpenPoint::INT_POWMOD_NEGATIVE;
@@ -891,17 +937,16 @@ fn a_negative_power_modulo_is_the_point_int_powmod_negative() {
     );
     assert_reads("doneI", &powmod(2, -1, 5), point, "no-value", Pick::NoValue);
     let definition = definition(&go("go{}()", "doneI", &powmod(2, -1, 0)));
-    for mode in MODES {
-        assert_eq!(
-            leaves(&run(&definition, "go{}()", mode)),
-            [(
-                format!("{:?}", internal_term(&definition, "go{}()")),
-                vec![],
-                None
-            )],
-            "{mode:?}"
-        );
-    }
+    assert_eq!(
+        leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+        [(
+            format!("{:?}", internal_term(&definition, "go{}()")),
+            vec![APPLIED_BLOCKS],
+            None
+        )],
+        "default"
+    );
+    assert_stops_at_blocking(&definition, "go{}()");
 }
 
 /// kk:t356-list-off-range's instances at `L = ListItem(1) ListItem(2)`, each the open point
@@ -1229,7 +1274,7 @@ fn assert_reads_total(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
         [(
             format!("{:?}", internal_term(&definition, &end)),
-            vec![(point.parameter, reading)],
+            vec![(point.parameter_name(),reading)],
             None
         )],
         "{application}: default"
@@ -1314,7 +1359,7 @@ fn an_answer_on_code_points_above_255_stops_strict_and_is_krusts_pick_by_default
         ] {
             let expected = match mode {
                 ReadingMode::Strict => (start.clone(), vec![], Some(point)),
-                _ => (end.clone(), vec![(point.parameter, "code-points")], None),
+                _ => (end.clone(), vec![(point.parameter_name(),"code-points")], None),
             };
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
@@ -1361,7 +1406,7 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
     for start in ["go{}()", "init{}()"] {
         assert_eq!(
             leaves(&execution(&above, start, ReadingMode::Default)),
-            [(end.clone(), vec![(point.parameter, "code-points")], None)],
+            [(end.clone(), vec![(point.parameter_name(),"code-points")], None)],
             "{start}: default"
         );
         // `lengthString` is `total`: the stop comes when the step's result is simplified.
@@ -1393,7 +1438,7 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
   hooked-symbol replaceAll{}(SortString{}, SortString{}, SortString{}) : SortString{}
     [function{}(), total{}(), hook{}("STRING.replaceAll")]
 "#;
-    let code_points = (point.parameter, "code-points");
+    let code_points = (point.parameter_name(),"code-points");
     let picks_at_length = [
         ("replace-empty-needle", "description-past-length"),
         ("count-empty-needle", "description"),
@@ -1813,8 +1858,8 @@ fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
 "#;
     let point = OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES;
     for (haystack, needle, value, readings) in [
-        ("aaa", "aa", 1, vec![(point.parameter, "left-to-right")]),
-        ("aaaa", "aa", 2, vec![(point.parameter, "left-to-right")]),
+        ("aaa", "aa", 1, vec![(point.parameter_name(),"left-to-right")]),
+        ("aaaa", "aa", 2, vec![(point.parameter_name(),"left-to-right")]),
         ("abab", "ab", 2, vec![]),
     ] {
         let application = format!(
@@ -1985,19 +2030,29 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
             [(stopped, vec![], Some(point))],
             "{application}: strict"
         );
-        // The application is left as written, recording nothing. Beside an opaque rest the step
-        // also keeps its start where the set may be undefined (the rest holding 9 or 10).
-        let unevaluated = (printed(&format!("{wrap}{{}}({application})")), vec![], None);
+        // The application is left as written, recording nothing of collection-member-order.
+        // Beside an opaque rest the step also keeps its start where the set may be undefined
+        // (the rest holding 9 or 10): a configuration at which the rule applies with a
+        // right-hand side that has no value, so the step records `applied-blocks` (under it the
+        // start has no successor there and is not final, under `undefined-rhs-does-not-block` it
+        // is final).
         let default = leaves(&execution(&definition, initial, ReadingMode::Default));
         if initial == with_rest {
+            let unevaluated = (
+                printed(&format!("{wrap}{{}}({application})")),
+                vec![APPLIED_BLOCKS],
+                None,
+            );
             assert!(default.contains(&unevaluated), "{application}: default");
             assert!(
-                default
-                    .iter()
-                    .all(|(_, readings, stopped)| readings.is_empty() && stopped.is_none()),
+                default.iter().all(|(_, readings, stopped)| readings
+                    .as_slice()
+                    .eq(&[APPLIED_BLOCKS])
+                    && stopped.is_none()),
                 "{application}: default"
             );
         } else {
+            let unevaluated = (printed(&format!("{wrap}{{}}({application})")), vec![], None);
             assert_eq!(default, [unevaluated], "{application}: default");
         }
     }
@@ -2172,7 +2227,8 @@ fn a_rule_refuted_past_a_stop_read_as_undecided_does_not_stop() {
 /// `B` reading int-pow-negative at `2 ^Int -1`) still stops a strict run with
 /// open(int-pow-negative) when the run evaluates the function, where the same condition as a
 /// rewrite rule's `requires` does not stop (above). The cause is the point: the equation with
-/// the condition `false` alone does not stop.
+/// the condition `false` alone does not stop at it (the run stops only where `f(0)`, left
+/// unevaluated, may have no value: rule-blocks-with-undefined-result).
 #[test]
 fn an_equation_condition_false_in_every_reading_still_stops_an_over_stop() {
     let reader = format!("eqInt{{}}(pow{{}}({}, {}), {})", int(2), int(-1), int(0));
@@ -2199,9 +2255,14 @@ fn an_equation_condition_false_in_every_reading_still_stops_an_over_stop() {
         points(&format!("andBool{{}}({reader}, {f})")),
         [Some(OpenPoint::INT_POW_NEGATIVE)]
     );
-    assert!(
-        points(f).iter().all(Option::is_none),
-        "the condition false alone stops at no point"
+    // With no equation that applies, `f(0)` of the partial `f` is opaque, defined or not, so
+    // the rule may apply at `go()` with a right-hand side that has no value: the run stops
+    // before the step at rule-blocks-with-undefined-result, which no condition of `f` reads,
+    // and at no point of the condition.
+    assert_eq!(
+        points(f),
+        [Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)],
+        "the condition false alone stops at no point of its own"
     );
 }
 
@@ -2439,9 +2500,10 @@ fn a_member_or_listing_of_two_symbolic_items_is_defined_where_its_collection_is(
 /// The same definedness read by a step, with Z3: from `goXY(X, Y)`, the rule
 /// `goXY(X, Y) => wrap(choice(SetItem(X) SetItem(Y)))` (and the same with `keys_list` of
 /// `X |-> 0  Y |-> 0`) splits on the definedness of its result without a path condition (a
-/// trivial leaf beside the successor), and under the path condition `X =/=Int Y` steps to its one
-/// successor in both modes, with no reading: the condition entails the collection's obligation,
-/// which is all the application's definedness asks.
+/// trivial leaf beside the successor, the step recording `applied-blocks` for the trivial part
+/// `X = Y`, where a strict run stops), and under the path condition `X =/=Int Y` steps to its
+/// one successor in both modes, with no reading: the condition entails the collection's
+/// obligation, which is all the application's definedness asks.
 #[cfg(feature = "z3")]
 #[test]
 fn a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality() {
@@ -2474,8 +2536,8 @@ fn a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality(
             &successor,
         );
         let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
-        for mode in MODES {
-            let free = k_rust_backend::rewrite::execute_with_solver(
+        let free = |mode| {
+            k_rust_backend::rewrite::execute_with_solver(
                 &definition,
                 Pattern {
                     term: internal_term(&definition, start),
@@ -2486,29 +2548,47 @@ fn a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality(
                     ..ExecutionOptions::default()
                 },
                 &solver,
-            );
-            let mut halts = free
-                .leaves
+            )
+        };
+        let default = free(ReadingMode::Default);
+        let mut halts = default
+            .leaves
+            .iter()
+            .map(|leaf| match leaf.halt_reason {
+                HaltReason::Trivial { .. } => "trivial",
+                HaltReason::Stuck => "stuck",
+                _ => "other",
+            })
+            .collect::<Vec<_>>();
+        halts.sort_unstable();
+        assert_eq!(
+            halts,
+            ["stuck", "trivial"],
+            "{wrap}: {:#?}",
+            summary(&default)
+        );
+        // At `X = Y` the rule applies with a right-hand side that has no value: under
+        // `applied-blocks` that state has no successor and is not final, under
+        // `undefined-rhs-does-not-block` it is final. The step so records `applied-blocks`, and
+        // a strict run stops before it.
+        assert!(
+            default.leaves.iter().all(|leaf| leaf
+                .readings()
                 .iter()
-                .map(|leaf| match leaf.halt_reason {
-                    HaltReason::Trivial { .. } => "trivial",
-                    HaltReason::Stuck => "stuck",
-                    _ => "other",
-                })
-                .collect::<Vec<_>>();
-            halts.sort_unstable();
-            assert_eq!(
-                halts,
-                ["stuck", "trivial"],
-                "{wrap} {mode:?}: {:#?}",
-                summary(&free)
-            );
-            assert!(
-                free.leaves.iter().all(|leaf| leaf.readings().is_empty()),
-                "{wrap} {mode:?}: {:#?}",
-                summary(&free)
-            );
-        }
+                .map(|reading| (reading.parameter, reading.reading))
+                .eq([APPLIED_BLOCKS])),
+            "{wrap}: {:#?}",
+            summary(&default)
+        );
+        assert_eq!(
+            leaves(&free(ReadingMode::Strict)),
+            [(
+                format!("{:?}", internal_term(&definition, start)),
+                vec![],
+                Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+            )],
+            "{wrap}: strict"
+        );
     }
 }
 
@@ -2740,7 +2820,8 @@ fn a_bool_fact_of_a_disequality_is_read_in_either_operand_order() {
 /// steps to its one successor in both modes, with no trivial leaf and no reading, and with no
 /// path condition the instances where the items are equal are left undecided beside the
 /// successor: without a solver nothing shows that they exist, so their leaf ends `Indeterminate`
-/// for the missing solver, never a trivial leaf. The run simplifies the start's
+/// for the missing solver, never a trivial leaf. Nothing refutes them either, so that step
+/// records `applied-blocks` and a strict run stops before it. The run simplifies the start's
 /// constraints before the step, which states the fact as `\not(X = Y)` there, so the step reads
 /// the disequality the fact states whichever way it is written.
 #[test]
@@ -2772,7 +2853,9 @@ fn a_member_or_listing_of_two_symbolic_items_steps_under_their_disequality_witho
                     summary(&result)
                 );
             }
-            let free = k_rust_backend::rewrite::execute_with_solver(
+        }
+        let free = |mode| {
+            k_rust_backend::rewrite::execute_with_solver(
                 &definition,
                 Pattern {
                     term: internal_term(&definition, start),
@@ -2783,28 +2866,49 @@ fn a_member_or_listing_of_two_symbolic_items_steps_under_their_disequality_witho
                     ..ExecutionOptions::default()
                 },
                 &solver,
-            );
-            let mut halts = free
-                .leaves
+            )
+        };
+        let default = free(ReadingMode::Default);
+        let mut halts = default
+            .leaves
+            .iter()
+            .map(|leaf| match &leaf.halt_reason {
+                HaltReason::Trivial { .. } => "trivial",
+                HaltReason::Stuck => "stuck",
+                HaltReason::Indeterminate(IndeterminateReason::Smt {
+                    error: k_rust_backend::smt::SmtError::Unavailable,
+                    ..
+                }) => "undecided without a solver",
+                _ => "other",
+            })
+            .collect::<Vec<_>>();
+        halts.sort_unstable();
+        assert_eq!(
+            halts,
+            ["stuck", "undecided without a solver"],
+            "{wrap}: {:#?}",
+            summary(&default)
+        );
+        // Nothing refutes `X = Y`, where the rule applies with a right-hand side that has no
+        // value: the step records `applied-blocks`, and a strict run stops before it.
+        assert!(
+            default.leaves.iter().all(|leaf| leaf
+                .readings()
                 .iter()
-                .map(|leaf| match &leaf.halt_reason {
-                    HaltReason::Trivial { .. } => "trivial",
-                    HaltReason::Stuck => "stuck",
-                    HaltReason::Indeterminate(IndeterminateReason::Smt {
-                        error: k_rust_backend::smt::SmtError::Unavailable,
-                        ..
-                    }) => "undecided without a solver",
-                    _ => "other",
-                })
-                .collect::<Vec<_>>();
-            halts.sort_unstable();
-            assert_eq!(
-                halts,
-                ["stuck", "undecided without a solver"],
-                "{wrap} {mode:?}: {:#?}",
-                summary(&free)
-            );
-        }
+                .map(|reading| (reading.parameter, reading.reading))
+                .eq([APPLIED_BLOCKS])),
+            "{wrap}: {:#?}",
+            summary(&default)
+        );
+        assert_eq!(
+            leaves(&free(ReadingMode::Strict)),
+            [(
+                format!("{:?}", internal_term(&definition, start)),
+                vec![],
+                Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+            )],
+            "{wrap}: strict"
+        );
     }
 }
 
@@ -3227,7 +3331,7 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
             leaf.halt_reason
         );
         assert!(leaf.readings().is_empty(), "{application}: strict");
-        let mut readings = vec![(point.parameter, reading)];
+        let mut readings = vec![(point.parameter_name(),reading)];
         if reading == "neg-flip-zero" {
             readings.push(("float-zero-literal-sign", "written-sign"));
         }
@@ -3393,7 +3497,7 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
         assert!(leaf.readings().is_empty(), "{application}: strict");
         // `--Float` of a NaN also reads which NaN it gives, the rest row
         // float-nan-sign-after-negation: krust's pick sign-kept, recorded by name.
-        let mut readings = vec![(point.parameter, reading)];
+        let mut readings = vec![(point.parameter_name(),reading)];
         if point == OpenPoint::FLOAT_NEG_NAN {
             readings.insert(0, ("float-nan-sign-after-negation", "sign-kept"));
         }
@@ -3556,7 +3660,7 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             float_binary("addFloat", "-0.0", "-0.0"),
         ]
         .contains(&application);
-        let mut readings = vec![(point.parameter, reading)];
+        let mut readings = vec![(point.parameter_name(),reading)];
         if reads_the_sign {
             readings.push(("float-zero-literal-sign", "written-sign"));
         }
@@ -3648,7 +3752,7 @@ fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
                     "{:?}",
                     internal_term(&definition, &format!("doneI{{}}({})", int(0)))
                 ),
-                vec![(point.parameter, "zero")],
+                vec![(point.parameter_name(),"zero")],
                 None
             )],
             "{application}: default"
@@ -3979,7 +4083,7 @@ fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
                     "{:?}",
                     internal_term(&definition, &format!("{wrap}{{}}({value})"))
                 ),
-                vec![(point.parameter, reading)],
+                vec![(point.parameter_name(),reading)],
                 None
             )],
             "{application}: default"
@@ -4280,8 +4384,9 @@ const PARTIAL_ABS: &str = r#"
 /// (strict stops, default records `abs-positive-zero`). The contrast, where some reading gives
 /// none, is the discarded `replaceAtBytes` at replaceat-empty-off-range (`letter`: none, `rest`:
 /// a value or none) and at bytes-negative-start (`no-value`), which a default-mode run reads,
-/// recording krust's pick `letter` (the row is decided `rest`) or `no-value`, and a strict run
-/// stops at. Moved: the default-mode run recorded `rest` at replaceat-empty-off-range (cause:
+/// recording krust's pick `letter` (the row is decided `rest`) or `no-value`, beside
+/// `applied-blocks` for the rule that applies with no value, and a strict run stops at. Moved:
+/// the default-mode run recorded `rest` at replaceat-empty-off-range (cause:
 /// the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a `rest` row
 /// in default mode).
 #[test]
@@ -4325,7 +4430,7 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
                 "{:?}",
                 internal_term(&read, &format!("doneF{{}}({})", float("0.0")))
             ),
-            vec![(point.parameter, "abs-positive-zero")],
+            vec![(point.parameter_name(),"abs-positive-zero")],
             None
         )],
         "{application} default"
@@ -4350,12 +4455,14 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
             [(start, vec![], Some(point))],
             "{conditional} strict"
         );
+        // The reading gives the operand, and so the conditional, no value: the rule applies at
+        // `go()` with a right-hand side that has none, so the step also records `applied-blocks`.
         let default = leaves(&run(&definition, "go{}()", ReadingMode::Default));
         assert!(
             !default.is_empty()
-                && default
-                    .iter()
-                    .all(|leaf| leaf.1 == [(point.parameter, reading)] && leaf.2.is_none()),
+                && default.iter().all(|leaf| leaf.1
+                    == [(point.parameter_name(), reading), APPLIED_BLOCKS]
+                    && leaf.2.is_none()),
             "{conditional} default: {default:?}"
         );
     }
@@ -4365,7 +4472,9 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
 /// reading the run computes: at bytes-negative-start, where `no-value` gives the application
 /// none, an answer, `\bottom`; and at replaceat-end-bound, an ordinary default that names a value
 /// (`description`). At replaceat-empty-off-range, a row decided `rest`, a default-mode run
-/// takes krust's own pick `letter`, records it and gives no value (moved: the default-mode run
+/// takes krust's own pick `letter`, records it and gives no value (where a reading gives no
+/// value the rule applies at `go()` with a right-hand side that has none, so the step also
+/// records `applied-blocks`, [`APPLIED_BLOCKS`]) (moved: the default-mode run
 /// took `rest` and split on the unknown definedness, cause: the owner's ruling, relayed by a8
 /// 2026-11-28, that krust picks its own value at a `rest` row in default mode). At symbols
 /// declared `total`: list-off-range's `no-value` at `totalGet(L, 2)`, which the declaration
@@ -4375,19 +4484,22 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
 #[test]
 fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
     let declarations = format!("{SCALARS}\n{REPLACE_AT}");
+    // Where the reading gives the application no value the rule applies at `go()` with a
+    // right-hand side that has no value, so the step also records `applied-blocks`.
     let cases = [
         (
             replace_at_of("abcde", -1, "XY"),
-            OpenPoint::BYTES_NEGATIVE_START,
-            "no-value",
+            vec![
+                (OpenPoint::BYTES_NEGATIVE_START.parameter_name(), "no-value"),
+                APPLIED_BLOCKS,
+            ],
         ),
         (
             replace_at(1, "xy"),
-            OpenPoint::REPLACEAT_END_BOUND,
-            "description",
+            vec![(OpenPoint::REPLACEAT_END_BOUND.parameter_name(), "description")],
         ),
     ];
-    for (application, point, reading) in cases {
+    for (application, readings) in cases {
         let definition = definition(&format!(
             "{declarations}\n{}",
             go("go{}()", "doneB", &application)
@@ -4397,7 +4509,7 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
             !default_leaves.is_empty()
                 && default_leaves
                     .iter()
-                    .all(|leaf| leaf.1 == [(point.parameter, reading)] && leaf.2.is_none()),
+                    .all(|leaf| leaf.1 == readings && leaf.2.is_none()),
             "{application} default: {default_leaves:?}"
         );
     }
@@ -4411,7 +4523,7 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
         let start = format!("{:?}", internal_term(&definition, "go{}()"));
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
-            vec![(start, vec![(point.parameter, "letter")], None)],
+            vec![(start, vec![(point.parameter_name(), "letter"), APPLIED_BLOCKS], None)],
             "{application} default: krust's pick"
         );
     }
@@ -4428,7 +4540,7 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
                 int(1),
                 bytes("xy")
             ),
-            vec![(OpenPoint::REPLACEAT_END_BOUND.parameter, "description")],
+            vec![(OpenPoint::REPLACEAT_END_BOUND.parameter_name(), "description")],
         ),
     ];
     for (wrap, application, recorded) in totals {
@@ -4448,11 +4560,14 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
 /// nonnegative index the replaced bytes, in both modes; up to the end from a nonnegative index
 /// the point replaceat-end-bound (a strict run stops, a default-mode run takes `description`);
 /// at `N >= 1` an end past the length, an end below 0, or a negative index whose end is the
-/// length, no value in both modes, taking no reading, so the step has no successor.
-/// `BYTES.replaceAtMInt` at the low-bit index `1p8` is the replacement at 1, in both modes,
-/// taking no reading (moved: it was refused as an unsupported hook). At `200p8` with `SRC = x`
-/// the end is past the length under `unsigned` (201) and below 0 under `signed` (-55): no value
-/// under both, so no reading, and no successor in both modes. At `255p8` with `SRC = xy`,
+/// length, no value, reading no point of the hook, so the rule applies at `go()` with a
+/// right-hand side that has no value, which rule-blocks-with-undefined-result decides: a
+/// default-mode run records `applied-blocks` and has no successor, a strict run stops before
+/// the step. `BYTES.replaceAtMInt` at the low-bit index `1p8` is the replacement at 1, in both
+/// modes, taking no reading (moved: it was refused as an unsupported hook). At `200p8` with
+/// `SRC = x` the end is past the length under `unsigned` (201) and below 0 under `signed`
+/// (-55): no value under both, so no reading of the signedness, and the same end as the other
+/// cases with no value. At `255p8` with `SRC = xy`,
 /// `unsigned` gives an end past the length (257), no value, while `signed` gives the start -1
 /// with the end 1 in range, the point bytes-negative-start: the answer rests on the
 /// signedness, so a strict run stops at bytes-mint-argument-signedness, and a default-mode run
@@ -4502,17 +4617,16 @@ fn the_regions_beside_the_open_replacements_keep_their_answers() {
             "{declarations}\n{}",
             go("go{}()", "doneB", &application)
         ));
-        for mode in MODES {
-            assert_eq!(
-                leaves(&run(&definition, "go{}()", mode)),
-                [(
-                    format!("{:?}", internal_term(&definition, "go{}()")),
-                    vec![],
-                    None
-                )],
-                "{application} {mode:?}"
-            );
-        }
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                format!("{:?}", internal_term(&definition, "go{}()")),
+                vec![APPLIED_BLOCKS],
+                None
+            )],
+            "{application} default"
+        );
+        assert_stops_at_blocking(&definition, "go{}()");
     }
     let mint_replacement = format!(
         "replaceAtBytesMInt{{}}({}, {}, {})",
@@ -4626,9 +4740,12 @@ fn the_load_keeps_the_obligation_of_a_rule_at_an_open_point() {
 /// k-rust's ceil equation of `^Int` at an exponent that may be negative, where the open region
 /// `V < 0` is feasible, is read only by a default-mode run, which takes the policy's reading at
 /// the base and records it: from `goI(V)`, `doneI(1 ^Int V)` is defined (`integer-power`), one
-/// successor. A strict run takes no reading and does not stop: the step splits on what every
-/// reading gives (`V >= 0`, or the opaque atom), a successor under it and a trivial leaf under
-/// its negation, which holds in every reading.
+/// successor. A strict run takes no reading of int-pow-negative: the step's definedness is what
+/// every reading gives (`V >= 0`, or the opaque atom), and under its negation, which nothing
+/// refutes, the rule applies with a right-hand side that has no value, so the run stops before
+/// the step at rule-blocks-with-undefined-result (moved: it split, a successor beside a trivial
+/// leaf, which took no reading of that parameter though the leaf is final under
+/// `undefined-rhs-does-not-block` and not under `applied-blocks`).
 #[test]
 fn a_symbolic_power_domain_is_read_only_in_default_mode() {
     let x = "X:SortInt{}";
@@ -4649,23 +4766,12 @@ fn a_symbolic_power_domain_is_read_only_in_default_mode() {
     assert_eq!(
         leaves(&run(&definition, start, ReadingMode::Default)),
         [(
-            successor.clone(),
+            successor,
             vec![("int-pow-negative", "integer-power")],
             None
         )]
     );
-    let strict = leaves(&run(&definition, start, ReadingMode::Strict));
-    assert_eq!(strict.len(), 2, "{strict:#?}");
-    assert!(
-        strict
-            .iter()
-            .all(|(_, readings, open)| readings.is_empty() && open.is_none()),
-        "{strict:#?}"
-    );
-    assert!(
-        strict.iter().any(|(term, _, _)| *term == successor),
-        "{strict:#?}"
-    );
+    assert_stops_at_blocking(&definition, start);
 }
 
 /// The run of `definition` from `start` under the path condition `constraint`, in `mode`, with
@@ -4765,7 +4871,9 @@ fn a_power_whose_open_region_the_path_excludes_is_decided_exactly() {
 /// (b) The same at a list: from `goL(V)` under `size(V) >=Int 2`, `goL(X) => doneK(X[1])` steps
 /// to its one successor in both modes, with no reading, past the end of `V` being excluded.
 /// Without the condition a default-mode run reads list-off-range's `no-value`, recorded, and a
-/// strict one splits on the definedness.
+/// strict one, taking no reading of list-off-range, stops before the step at
+/// rule-blocks-with-undefined-result: past the end of `V`, which nothing refutes, the rule may
+/// apply with a right-hand side that has no value (moved: it split on the definedness).
 #[cfg(feature = "z3")]
 #[test]
 fn a_list_read_whose_open_region_the_path_excludes_is_decided_exactly() {
@@ -4806,12 +4914,14 @@ fn a_list_read_whose_open_region_the_path_excludes_is_decided_exactly() {
         "{:#?}",
         summary(&default)
     );
-    let strict = free(ReadingMode::Strict);
-    assert_eq!(strict.leaves.len(), 2, "{:#?}", summary(&strict));
-    assert!(
-        strict.leaves.iter().all(|leaf| leaf.readings().is_empty()),
-        "{:#?}",
-        summary(&strict)
+    assert_eq!(
+        leaves(&free(ReadingMode::Strict)),
+        [(
+            format!("{:?}", internal_term(&definition, "goL{}(V:SortList{})")),
+            vec![],
+            Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+        )],
+        "strict"
     );
 }
 
@@ -4890,7 +5000,9 @@ fn an_unknown_answer_leaves_the_open_region_feasible() {
 /// open point, and is read in every mode: with `⌈I1 ^Int I2⌉ = (I1 ==Int 7)`,
 /// `goI(X) => doneI(7 ^Int X)` steps to one successor in a strict run too, with no reading.
 /// The same equation as k-rust's own `domains.md` writes it (its `Source`) is read only in
-/// default mode, and a strict run splits on the definedness.
+/// default mode: a strict run leaves the definedness opaque, and under its negation, which
+/// nothing refutes, the rule applies with a right-hand side that has no value, so it stops
+/// before the step at rule-blocks-with-undefined-result (moved: it split on the definedness).
 #[test]
 fn a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode() {
     let rule = go(
@@ -4921,8 +5033,7 @@ fn a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode() {
         "{}\n{rule}",
         ceil_equation_of_pow(&condition, &embedded_domains(3082))
     ));
-    let strict = leaves(&run(&builtin, "goI{}(V:SortInt{})", ReadingMode::Strict));
-    assert_eq!(strict.len(), 2, "{strict:#?}");
+    assert_stops_at_blocking(&builtin, "goI{}(V:SortInt{})");
 }
 
 /// kk:t208-int-powmod-negative: `^%Int`'s point is answered by int-pow-negative's policy at the
@@ -4961,18 +5072,22 @@ fn a_power_and_its_remainder_at_one_base_and_exponent_take_one_pick() {
 /// A strict run's split at a symbolic power whose open region is feasible: the successor's side,
 /// run to its end, keeps the opaque definedness in its path condition, so its end is no decided
 /// one (k-rust-fuzz's decided end has no constraint and no variable, `exec::run`). From `goI(V)`,
-/// `goI(X) => doneI(#if true #then 0 #else 1 ^Int X #fi)`: the conditional is strict in its
-/// untaken branch, the step's result `doneI(0)` holds no power, and its leaf carries the atom.
+/// `goI(X) => doneI(0) ensures ⌈1 ^Int X⌉`: the `ensures` is the opaque atom (the ceil equation
+/// is read only in default mode), the step's result `doneI(0)` holds no power, and its leaf
+/// carries the atom. Where the `ensures` fails the result is emptied by it alone, its right
+/// side defined, which blocks under both readings of rule-blocks-with-undefined-result, so the
+/// strict step does not stop there. (A right-hand side whose own definedness is the atom, as
+/// `doneI(#if true #then 0 #else 1 ^Int X #fi)` is, stops the strict step at that point
+/// before the split: [`a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode`].)
 #[test]
 fn a_split_end_keeps_its_opaque_definedness_and_is_no_decided_end() {
-    let rule = go(
-        "goI{}(X:SortInt{})",
-        "doneI",
-        &format!(
-            r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, pow{{}}({}, X:SortInt{{}}))"#,
-            int(0),
-            int(1)
-        ),
+    let rule = format!(
+        r#"axiom{{}} \rewrites{{SortC{{}}}}(
+            \and{{SortC{{}}}}(goI{{}}(X:SortInt{{}}), \top{{SortC{{}}}}()),
+            \and{{SortC{{}}}}(doneI{{}}({}), \ceil{{SortInt{{}}, SortC{{}}}}(pow{{}}({}, X:SortInt{{}})))
+        ) [label{{}}("go")]"#,
+        int(0),
+        int(1)
     );
     let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
     let result = run(&definition, "goI{}(V:SortInt{})", ReadingMode::Strict);
@@ -5275,10 +5390,11 @@ mod cell_set_overlap {
 /// set's definedness, which states its elements pairwise different, and a match of a set
 /// pattern whose elements the substitution so far makes equal, which fails. At the library's Set
 /// sort (`SortSet`, its element declared at `KItem`) the concatenation of sets with an element in
-/// common has no value (kk:t35-set-concat-overlap), so both are K's text and take no reading. At
-/// `SortISet`, whose element is declared at `Int`, that is the reading `hook-carries` of
-/// hook-at-declared-sort (kk:t207-hook-result-sort (7)): under `dedup` such a set holds the
-/// element once.
+/// common has no value (kk:t35-set-concat-overlap), so both are K's text and take no reading of
+/// hook-at-declared-sort. At `SortISet`, whose element is declared at `Int`, that is the reading
+/// `hook-carries` of hook-at-declared-sort (kk:t207-hook-result-sort (7)): under `dedup` such a
+/// set holds the element once. Where a rule's right-hand side is such a set with no value, the
+/// step also reads rule-blocks-with-undefined-result (kk:t03-applied-rule-blocks).
 mod set_overlap_readings {
     use std::sync::Arc;
 
@@ -5448,6 +5564,17 @@ mod set_overlap_readings {
 
     const POINT: OpenPoint = OpenPoint::HOOK_AT_DECLARED_SORT;
     const CARRIES: (&str, &str) = ("hook-at-declared-sort", "hook-carries");
+    /// The reading a default-mode step takes where its rule applies with a right-hand side that
+    /// has no value (kk:t03-applied-rule-blocks).
+    const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
+
+    /// A strict stop before the step of `rule` at rule-blocks-with-undefined-result.
+    fn blocked(rule: &str) -> Option<(String, OpenPoint)> {
+        Some((
+            rule.to_owned(),
+            OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+        ))
+    }
 
     fn printed(definition: &BackendDefinition, source: &str) -> String {
         format!("{:?}", internal_term(definition, source))
@@ -5497,11 +5624,16 @@ mod set_overlap_readings {
 
     /// `mk-i` builds `{A, B}` at `SortISet` from `mkI(A, B)`. Under `hook-carries` that set is
     /// defined where `A` and `B` differ, so a default-mode run splits on `A = B`, recording the
-    /// reading; under `dedup` it is defined at `A = B` too. A strict run takes no reading: the
-    /// set's definedness is one opaque `\ceil`, on which the step splits, the successor's
-    /// `\ceil` implied by its term. The contrast: `mk-k` builds the set at the library's Set,
-    /// where the split on `A = B` is K's text in every mode, with no reading
-    /// (kk:t35-set-concat-overlap).
+    /// reading; under `dedup` it is defined at `A = B` too. A strict run takes no reading of
+    /// hook-at-declared-sort: the set's definedness is one opaque `\ceil`. The contrast: `mk-k`
+    /// builds the set at the library's Set, where the split on `A = B` is K's text in every
+    /// mode, with no reading of that parameter (kk:t35-set-concat-overlap).
+    ///
+    /// Where the set has no value (`A = B` read, or the opaque `\ceil`'s negation, which nothing
+    /// refutes) the rule applies with a right-hand side that has none, which
+    /// rule-blocks-with-undefined-result decides: a default-mode run records `applied-blocks` on
+    /// both parts, and a strict run stops before the step, naming the rule (moved: the strict
+    /// runs split, and no run recorded `applied-blocks`).
     #[test]
     fn a_set_of_elements_not_shown_distinct_is_defined_under_hook_carries_only() {
         let definition = definition();
@@ -5519,19 +5651,24 @@ mod set_overlap_readings {
             printed(&definition, &format!("builtI{{}}({set})")),
         );
         let read = sorted(vec![
-            (built.clone(), vec![distinct.clone()], vec![CARRIES], None),
-            (start.clone(), vec![equal.clone()], vec![CARRIES], None),
-        ]);
-        let opaque = format!(
-            "{:?}",
-            Predicate::Not(Arc::new(Predicate::Ceil(internal_term(&definition, set))))
-        );
-        let withheld = sorted(vec![
-            (built, vec![], vec![], None),
-            (start, vec![opaque], vec![], None),
+            (
+                built,
+                vec![distinct.clone()],
+                vec![CARRIES, APPLIED_BLOCKS],
+                None,
+            ),
+            (
+                start.clone(),
+                vec![equal.clone()],
+                vec![CARRIES, APPLIED_BLOCKS],
+                None,
+            ),
         ]);
         assert_eq!(run(&definition, initial, ReadingMode::Default), read);
-        assert_eq!(run(&definition, initial, ReadingMode::Strict), withheld);
+        assert_eq!(
+            run(&definition, initial, ReadingMode::Strict),
+            [(start, vec![], vec![], blocked("mk-i"))]
+        );
 
         let library = "mkK{}(A:SortInt{}, B:SortInt{})";
         let split = sorted(vec![
@@ -5542,14 +5679,26 @@ mod set_overlap_readings {
                      setItem{}(inj{SortInt{}, SortKItem{}}(B:SortInt{}))))",
                 ),
                 vec![distinct],
-                vec![],
+                vec![APPLIED_BLOCKS],
                 None,
             ),
-            (printed(&definition, library), vec![equal], vec![], None),
+            (
+                printed(&definition, library),
+                vec![equal],
+                vec![APPLIED_BLOCKS],
+                None,
+            ),
         ]);
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            assert_eq!(run(&definition, library, mode), split, "{mode:?}");
-        }
+        assert_eq!(run(&definition, library, ReadingMode::Default), split);
+        assert_eq!(
+            run(&definition, library, ReadingMode::Strict),
+            [(
+                printed(&definition, library),
+                vec![],
+                vec![],
+                blocked("mk-k")
+            )]
+        );
     }
 
     /// `drop-i`'s pattern `dropI({X} R)` against `dropI({1, 2})`: under `hook-carries` `X` takes
@@ -5833,7 +5982,7 @@ mod set_overlap_readings {
 
     /// Under list-off-range's default `no-value`, `start` has no successor from
     /// `startI({1, 2, 3})` (`[1, 2][-1 <- 9]` has no value): a default run stays there, recording
-    /// it. Each count lists the readings of the states it counts that have no entry of their own.
+    /// it beside `applied-blocks` (`start` applies there with no value). Each count lists the readings of the states it counts that have no entry of their own.
     /// A default run of `dropI({1, 2, 3})`, whose one step, `drop-i`, takes `hook-carries`, the
     /// registry's decided default, gives three states at depth one, `builtI` of each pair, on a
     /// prefix that is clean: with `builtI({X} R)` the first is `firstCleanReach`,
@@ -5913,7 +6062,8 @@ mod set_overlap_readings {
         );
 
         // Under the registry's default `no-value`, `start` has no successor: a default run
-        // stays at `startI({1, 2, 3})`, recording it.
+        // stays at `startI({1, 2, 3})`, recording it, and `applied-blocks`, since `start` then
+        // applies there with a right-hand side that has no value.
         let start = format!("startI{{}}({})", set(&[1, 2, 3]));
         assert_eq!(
             leaves(&k_rust_backend::rewrite::execute_with_solver(
@@ -5925,7 +6075,7 @@ mod set_overlap_readings {
             [(
                 printed(&definition, &start),
                 vec![],
-                vec![("list-off-range", "no-value")],
+                vec![("list-off-range", "no-value"), APPLIED_BLOCKS],
                 None
             )]
         );

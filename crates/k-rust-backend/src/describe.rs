@@ -521,14 +521,18 @@ impl Display for BuiltinError {
     }
 }
 
-/// What an evaluation that stopped at a step depending on `point` met there.
+/// What an evaluation that stopped at a step depending on `point` met there. The arms name the
+/// point constants, so a renamed row fails the build here too.
 fn open_point_what(point: crate::open_point::OpenPoint) -> &'static str {
-    match point.parameter {
-        "hook-at-declared-sort" => "a set holding an element twice at a sort not its hook's own",
-        "mint-literal-out-of-range" => {
+    use crate::open_point::OpenPoint;
+    match point {
+        OpenPoint::HOOK_AT_DECLARED_SORT => {
+            "a set holding an element twice at a sort not its hook's own"
+        }
+        OpenPoint::MINT_LITERAL_OUT_OF_RANGE => {
             "an equation holding a machine-integer literal its width cannot hold may apply here"
         }
-        "equation-nonexecutable-beside-owise" => {
+        OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE => {
             "an owise equation applies here where a non-executable equation of its function may \
              apply (its matching and its requires are not refuted), and whether that equation \
              takes part in the order of the function's equations is kk:t214-eq-nonexec-owise's \

@@ -186,7 +186,7 @@ pub(crate) fn may_hold_open_literal(definition: &BackendDefinition, term: &Term)
 /// hold: `mint-literal-out-of-range`'s default, `residue`, the numeral modulo 2^W, which is the
 /// element k-rust builds (`crate::open_point`).
 fn residue() -> ParameterReading {
-    ParameterReading::of(
+    crate::open_point::parameter_reading!(
         OpenPoint::MINT_LITERAL_OUT_OF_RANGE,
         crate::open_point::RESIDUE,
     )

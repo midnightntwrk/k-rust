@@ -371,6 +371,7 @@ fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
         ])
     );
     assert_eq!(shaped["skipped"], json!([]));
+    assert_eq!(shaped["contradictions"], json!([]));
     let written = read(text_of(&shaped));
     let expected = read(
         "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} [constructor{}(), functional{}(), \
@@ -381,7 +382,35 @@ fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
     assert_eq!(written, expected);
     let again = call(form_rewrites::kompile_shape, text_of(&shaped));
     assert_eq!(again["applied"], json!([]));
+    assert_eq!(again["contradictions"], json!([]));
     assert_eq!(text_of(&again), text_of(&shaped));
+}
+
+/// An anywhere symbol overloaded by a constructor of its own sort (the c380-ovl-covered-lower
+/// shape): the overload equation and the no-confusion axiom deny each other, listed under
+/// `contradictions` on both runs, while the second run's `applied` is empty.
+#[test]
+fn the_kompile_shape_json_lists_an_overload_contradicting_a_no_confusion_on_every_run() {
+    let text = "[]\nmodule M\n  sort SortE{} []\n  sort SortV{} []\n  \
+                symbol inj{From, To}(From) : To [sortInjection{}()]\n  \
+                symbol Lblv{}() : SortV{} []\n  \
+                symbol LblsumEE{}(SortE{}, SortE{}) : SortE{} [anywhere{}(), functional{}(), \
+                injective{}()]\n  \
+                symbol LblsumEI{}(SortE{}, SortV{}) : SortE{} [constructor{}(), functional{}(), \
+                injective{}()]\n  \
+                axiom{R} \\exists{R}(Val:SortE{}, \\equals{SortE{}, R}(Val:SortE{}, \
+                inj{SortV{}, SortE{}}(From:SortV{}))) [subsort{SortV{}, SortE{}}()]\n  \
+                axiom{R} \\equals{SortE{}, R}(LblsumEE{}(K0:SortE{}, inj{SortV{}, SortE{}}(K1:SortV{})), \
+                LblsumEI{}(K0:SortE{}, K1:SortV{})) [symbol-overload{}(LblsumEE{}(), LblsumEI{}())]\n\
+                endmodule []\n";
+    let expected = json!([{ "module": "M", "sentence": 7, "symbol": "LblsumEE",
+                            "other": "LblsumEI", "sort": "SortE{}",
+                            "kind": "overload-vs-no-confusion" }]);
+    let shaped = call(form_rewrites::kompile_shape, text);
+    assert_eq!(shaped["contradictions"], expected);
+    let again = call(form_rewrites::kompile_shape, text_of(&shaped));
+    assert_eq!(again["applied"], json!([]));
+    assert_eq!(again["contradictions"], expected);
 }
 
 /// A census, not a policy: every native control after the two meaning-preserving rewrites,
@@ -405,6 +434,7 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
         std::collections::BTreeMap::new();
     let mut mismatched = Vec::new();
     let mut total_functions = Vec::new();
+    let mut contradicting = Vec::new();
     for dir in &ids {
         let id = dir.file_name().unwrap().to_string_lossy().into_owned();
         let case: toml::Value =
@@ -462,15 +492,36 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                         .entry(entry["reason"].as_str().unwrap().to_owned())
                         .or_default() += 1;
                 }
+                for entry in result["contradictions"].as_array().unwrap() {
+                    contradicting.push(format!(
+                        "{id} ({} {} vs {} at {}, sentence {})",
+                        entry["kind"].as_str().unwrap(),
+                        entry["symbol"].as_str().unwrap(),
+                        entry["other"].as_str().unwrap(),
+                        entry["sort"].as_str().unwrap(),
+                        entry["sentence"],
+                    ));
+                }
                 let again = call(form_rewrites::kompile_shape, text_of(&result));
                 assert_eq!(again["applied"], json!([]), "{id}");
+                assert_eq!(again["contradictions"], result["contradictions"], "{id}");
                 assert_eq!(text_of(&again), text_of(&result), "{id}");
                 if free_stops {
                     mismatched.push(format!("{id} (shaped)"));
                 }
             }
             Err(error) => {
-                let reason = if error.contains("it equates applications of") {
+                // The arms test phrases in turn; the later reasons' phrases come first, as an
+                // earlier reason's phrase may occur in them.
+                let reason = if error.contains("carries anywhere but") {
+                    "anywhere-declaration"
+                } else if error.contains("not the overload equation kompile writes") {
+                    "overload-form"
+                } else if error.contains("kompile writes these laws only for functions") {
+                    "law-on-constructor"
+                } else if error.contains("whose law axioms kompile writes for a function of one") {
+                    "law-form"
+                } else if error.contains("it equates applications of") {
                     "equated-constructor"
                 } else if error.contains("shows its applications evaluated") {
                     "evaluated-class"
@@ -510,7 +561,8 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
     eprintln!(
         "{} controls: {shaped} shaped, {unchanged} unchanged, {} refused ({}); added {added:?}; \
          no-junk skipped {skipped:?}; refused {refused:?}; total functions shaped in \
-         {total_functions:?}; differing from markFreeConstructors' stops {mismatched:?}",
+         {total_functions:?}; contradictions in {contradicting:?}; differing from \
+         markFreeConstructors' stops {mismatched:?}",
         ids.len(),
         refused.values().map(Vec::len).sum::<usize>(),
         counts.join(", ")

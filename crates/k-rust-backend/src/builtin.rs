@@ -3048,14 +3048,15 @@ fn member_order(
     site: MemberOrder,
     result: BuiltinResult,
 ) -> HookResult<BuiltinResult> {
-    use crate::open_point::{Answer, OpenPoint, ParameterReading, VALUE_ORDER, answer};
+    use crate::open_point::{Answer, OpenPoint, VALUE_ORDER, answer};
     let point = OpenPoint::COLLECTION_MEMBER_ORDER;
     if definedness_holds_in_every_reading(point) {
         return Ok(result);
     }
     let sampled = choice_sampling::seed().is_some();
-    let reading = (site == MemberOrder::ValueOrder && !sampled)
-        .then(|| ParameterReading::of(point, VALUE_ORDER));
+    let reading = (site == MemberOrder::ValueOrder && !sampled).then(|| {
+        crate::open_point::parameter_reading!(OpenPoint::COLLECTION_MEMBER_ORDER, VALUE_ORDER)
+    });
     let unspecified = || {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             detail: format!(
@@ -5575,10 +5576,10 @@ mod tests {
             );
             assert_eq!(
                 scope.readings(),
-                vec![crate::open_point::ParameterReading {
-                    parameter: "int-powmod-negative",
-                    reading: "integer-power",
-                }],
+                vec![crate::open_point::parameter_reading!(
+                    crate::open_point::OpenPoint::INT_POWMOD_NEGATIVE,
+                    "integer-power"
+                )],
                 "{base} ^%Int {exponent} {modulus}"
             );
         }
@@ -7094,7 +7095,7 @@ mod tests {
     /// the application unevaluated, its definedness unknown.
     #[test]
     fn unit_bases_have_a_power_for_every_exponent() {
-        use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
         for (base, exponent, expected) in [
             (1, -1, 1),
             (1, -7, 1),
@@ -7113,10 +7114,10 @@ mod tests {
             assert_eq!(
                 scope.readings(),
                 if exponent < 0 {
-                    vec![ParameterReading {
-                        parameter: "int-pow-negative",
-                        reading: "integer-power",
-                    }]
+                    vec![crate::open_point::parameter_reading!(
+                        OpenPoint::INT_POW_NEGATIVE,
+                        "integer-power"
+                    )]
                 } else {
                     Vec::new()
                 },
@@ -7252,10 +7253,10 @@ mod tests {
             );
             assert_eq!(
                 scope.readings(),
-                [crate::open_point::ParameterReading {
-                    parameter: "int-pow-negative",
-                    reading: "no-value",
-                }]
+                [crate::open_point::parameter_reading!(
+                    crate::open_point::OpenPoint::INT_POW_NEGATIVE,
+                    "no-value"
+                )]
             );
         }
         assert_eq!(

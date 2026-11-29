@@ -1010,7 +1010,7 @@ impl RpcService {
                     )
                     | HaltReason::Simplification(SimplificationError::OpenPoint {
                         point, ..
-                    }) => Some(point.parameter),
+                    }) => Some(point.parameter_name()),
                     _ => None,
                 };
                 if let Some(parameter) = open_point {
@@ -1135,7 +1135,7 @@ fn read_request_answer(
     match k_rust_backend::open_point::read_request(mode, definition, literals, work) {
         k_rust_backend::open_point::RequestAnswer::Open(point) => Ok(RpcValue::object([(
             "open-point",
-            RpcValue::from(Value::String(point.parameter.to_owned())),
+            RpcValue::from(Value::String(point.parameter_name().to_owned())),
         )])),
         k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
             let mut value = value?;
@@ -2567,10 +2567,10 @@ fn with_undecided_answer(
     let (point, rule) = match undecided {
         UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
         | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint { rule_id, point }) => {
-            (Some(point.parameter), Some(rule_id))
+            (Some(point.parameter_name()), Some(rule_id))
         }
         UndecidedStep::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-            (Some(point.parameter), None)
+            (Some(point.parameter_name()), None)
         }
         // A fact of a symbol no sentence states (the injectivity of a non-free head a rule
         // matched by one instance, kk:t493): no parameter, but the rule whose match needs it.
@@ -6983,6 +6983,11 @@ endmodule
     /// `no-value` at chrchar-surrogate-number, whose choice gives `rest`: the answer lists it
     /// under `readings` and, beside them, under `picks` as `{row, pick}`. A run that takes a
     /// decided reading only (rule-with-two-priorities' `priority-smaller`) lists no `picks`.
+    /// Under that pick the rule applies with no value on its right-hand side, so the step also
+    /// takes rule-blocks-with-undefined-result's default `applied-blocks`
+    /// (kk:t03-applied-rule-blocks): `go(55296)` has no successor and is not final, where under
+    /// `undefined-rhs-does-not-block` it would be final. That reading is decided, so it is under
+    /// `readings` and not under `picks`.
     #[test]
     fn an_answer_lists_krusts_picks_beside_its_readings() {
         let mut service = RpcService::new(BackendSession::new(
@@ -7010,7 +7015,10 @@ endmodule
         );
         assert_eq!(
             response["result"]["readings"],
-            json!([{ "parameter": "chrchar-surrogate-number", "reading": "no-value" }]),
+            json!([
+                { "parameter": "chrchar-surrogate-number", "reading": "no-value" },
+                { "parameter": "rule-blocks-with-undefined-result", "reading": "applied-blocks" }
+            ]),
             "{response:#}"
         );
         assert_eq!(
