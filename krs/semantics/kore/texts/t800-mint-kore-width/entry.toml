@@ -1,12 +1,12 @@
 id = "t800-mint-kore-width"
 kind = "text"
 family = "integers"
-subject = "Which width a sort SortMInt{X} of a KORE text writes, X the sort at MInt's parameter Width (kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and (4): \"where X writes a width; which sorts write a width, and which width each writes, is not ruled here\"; kk:t427-mint-literal-width (4)). kompile writes K's MInt{64} as SortMInt{Sort64{}} and declares sort Sort64{} [nat{}(\"64\")], marking the width twice, by the sort's name and by the KORE key nat: which mark a reader takes the width from where a written text parts them."
+subject = "Which width a sort SortMInt{X} of a KORE text writes, X the sort at MInt's parameter Width (kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and (4): \"where X writes a width; which sorts write a width, and which width each writes, is not ruled here\"; kk:t427-mint-literal-width (4)). the kompiled text of a K text writing MInt{64} writes it as SortMInt{Sort64{}} and declares sort Sort64{} [nat{}(\"64\")], marking the width twice, by the sort's name and by the KORE key nat: which mark a reader takes the width from where a written text parts them."
 rests_on = ["kk:t405-hook-attribute", "kk:t454-sort-parametric-hook-signature", "kk:t798-hookless-library-sort-recognition"]
 
 [text]
-declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2888 (K 7.1.337)", quote = '''syntax {Width} MInt{Width} [hook(MINT.MInt)]''' }
-kompile = "not-run"
+files = ["t800-mint-kore-width.k"]
+kompile = "accepts"
 
 [ruling]
 status = "unsettled"
@@ -14,9 +14,9 @@ reason = '''
 A bare line number is a line of domains.md.
 What is stated, under every reading.
 (1) K's text at the width. MInt is declared syntax {Width} MInt{Width} [hook(MINT.MInt)] (2888). The braces before a production's sort are "an optional curly-brace-enclosed list of parameters", by which a production has "a sort signature based on parametric polymorphism" (user_manual.md:495-498): Width stands at a sort position, as Sort does in ite's declaration (2330). The prose ties the parameter to a width in one sentence: a machine integer's literal ends "in a suffix `pN` where `N` is an integer indicating the width in bits of the integer. The `MInt` sort is parametric, and this is reflected in the literals. For example, the sort of `0p8` is `MInt{8}`" (2878-2882). So K's machine integers of 8 bits are the sort MInt{8}, MInt with the numeral 8 at its parameter; the library writes MInt{64} and MInt{256} so too (1036). K's text names that parameter by the numeral and says nothing else of it.
-(2) The written text. kompile writes MInt{64} as SortMInt{Sort64{}}, MInt as hooked-sort SortMInt{SortS0} with hook{}("MINT.MInt"), and declares the width sort as sort Sort64{} [nat{}("64")] (the kompile note). So a text kompile writes marks the width twice: by the width sort's name, Sort followed by the numeral, which is the KORE spelling of a K sort's name (kk:t798-hookless-library-sort-recognition [ruling] reason (4); Sort64 is a KORE identifier as it stands, a letter first, kore-syntax.md:101-102), and by the key nat on that sort's declaration, holding the numeral as a string. Both marks come from the one numeral of MInt{64}, so no text kompile writes parts them.
+(2) The written text. The kompiled text of this entry's K text, which writes MInt{64} and MInt{8} (t800-mint-kore-width.k), declares the width sorts as sort Sort64{} [nat{}("64")] and sort Sort8{} [nat{}("8")] (kore.txt:4, 6), and writes MInt{64} and MInt{8} as SortMInt{Sort64{}} and SortMInt{Sort8{}} at the arguments of c and d (kore.txt:8, 10); MInt is the sort of domains.md:2888, hooked MINT.MInt. So such a text marks the width twice: by the width sort's name, Sort followed by the numeral, which is the KORE spelling of a K sort's name (kk:t798-hookless-library-sort-recognition [ruling] reason (4); Sort64 is a KORE identifier as it stands, a letter first, kore-syntax.md:101-102), and by the key nat on that sort's declaration, holding the numeral as a string. In it both marks carry the one numeral that the K text writes at MInt{N}, at each of the two widths, so they do not part there.
 (3) Why a mark is needed. kk:t454-sort-parametric-hook-signature [ruling.kore] (2) passes an instance of a MINT hook or an MInt variant at SortMInt{X} where X writes a width, and K's text states the hooks' values at a width (the MINT entries, kk:t427-mint-literal-width among them). The written sentences carry the hooks' values only by the convention (kk:t405-hook-attribute [ruling]), and the convention needs X's width; the written text marks it by nothing but the two marks of (2). A reader that took no mark would pass no instance of any MINT hook in any text, so that Int2MInt, declared at MInt{Width}, would be at no sort at which K's text states it, against kk:t405-hook-attribute A (kk:t798-hookless-library-sort-recognition reason (5)'s step, here at the parameter). So the width is read from a mark.
-(4) Where the two marks give one width N, every reading below agrees: X writes N, and the hooks' values at SortMInt{X} are those the MINT entries state at width N. Every text kompile writes is of this kind ((2)).
+(4) Where the two marks give one width N, every reading below agrees: X writes N, and the hooks' values at SortMInt{X} are those the MINT entries state at width N. The kompiled text of (2) is of this kind, at both of its widths.
 The open point: a text whose marks part.
 (5) A hand-written or edited text can declare the width sort with its name alone, sort Sort64{} [], with nat alone under another name, sort SortW{} [nat{}("64")], or with the two giving different widths, sort Sort64{} [nat{}("8")]. K's text does not say which mark carries the width. It names the width at the K level only ((1)); kk:t454-sort-parametric-hook-signature reason (6) finds no sentence of K's text that says how a KORE sort writes a width. The name's mark rests on the spelling of kk:t798-hookless-library-sort-recognition reason (4), which the tutorial shows at a name of letters only, Boolean (03_parsing/README.md:41, 170, 206-207), not at a numeral. The key nat is in neither of the manual's attribute indexes (user_manual.md:3024-3123), and the meaning of an attribute is "implementation-defined" (kore-syntax.md:223-228); but it is the one sentence of the written text that holds the width as a number, as symbol'Kywd' holds a constant's identifier at kk:t790-hook-constant-recognition (5), where an attribute K's text gives no meaning is still one of the two marks a reader may take. So the point has readings. by-name: the width is the numeral of X's name. by-nat: it is the string nat holds. rest: X writes a width only where both marks give it.
 (6) No departure. Each reading keeps every sentence of K's text. They differ only at texts whose marks part or that write one mark only, of which K's text says nothing, so the decision between them is a choice where the text is silent.
@@ -62,6 +62,17 @@ source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
 quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
 
+
+[[ruling.basis]]
+source = "kompiled"
+locator = "kore.txt:4"
+quote = '''sort Sort64{} [nat{}("64")]'''
+
+[[ruling.basis]]
+source = "kompiled"
+locator = "kore.txt:8"
+quote = '''(SortMInt{Sort64{}}) : SortS{}'''
+
 [[reading]]
 name = "by-name"
 statement = "A sort X at the parameter of SortMInt writes the width N where X's name, whole, is Sort followed by the decimal numeral of N, N a positive integer with no leading zero, whatever its declaration's attributes. A sort of another name writes no width."
@@ -80,9 +91,5 @@ value = "some-or-none"
 name = "rest"
 statement = "A sort X at the parameter of SortMInt writes the width N only where both marks give N: X's name is Sort followed by the decimal numeral of N and its declaration carries nat{}(\"N\"). Where the marks give different widths, or X carries one of them only, the MINT hooks' applications at SortMInt{X} have no stated value."
 answer = "sort Sort64{} [nat{}(\"64\")] writes 64; sort Sort64{} [], sort SortW{} [nat{}(\"64\")] and sort Sort64{} [nat{}(\"8\")] write no width."
-consequence = "Every text kompile writes has the stated values at every width; a text written by hand states them only where it writes both marks, as kompile does."
+consequence = "A text whose two marks agree, as the kompiled text of (2) at each of its widths, has the stated values at that width; a text written by hand states them only where it writes both marks and they agree."
 value = "some-or-none"
-
-[[note]]
-implementation = "kompile"
-text = "K 7.1.337 (kompile --backend haskell) declares the width sorts of `syntax MInt{64}` and `syntax MInt{8}` as sort Sort64{} [nat{}(\"64\")] and sort Sort8{} [nat{}(\"8\")], and writes MInt{64} as SortMInt{Sort64{}} (kk:t427-mint-literal-width's kompile note; again in a scratch text of n1/CASEPLAN.toml group mint-result-width-reference, 2026-11-29, not committed). Both marks come from the one numeral, so no text kompile writes parts them. Evidence only."
