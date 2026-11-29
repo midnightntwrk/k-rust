@@ -5722,8 +5722,9 @@ module KORE-NATIVE
   // mark of SortMInt{X} is a numeral other than the literal's width N in its one spelling
   // (Int2String(N)), the literal's suffix differs from the width those marks write under some
   // reading of t800's point, and under that reading it is the \dv t800 (8) and t427 (4) leave
-  // unruled; so no value of it is stated under every reading, and it answers ticketMIntWidth
-  // wherever it is read (rule t800-mint-marks-part). A mark spelled with leading
+  // unruled; so no value of it is stated under every reading, and it answers ticketMIntWidth as a
+  // hook's argument (litArg), a fact (litWhy), a match (litMatch) and an MInt index (mIdxLit) (rule
+  // t800-mint-marks-part); as a value by itself it is held as written (dvValue's owise). A mark spelled with leading
   // zeros (Sort08, nat{}("08")) is (8)'s unruled spelling, and answers the same. A sort no mark of
   // which is a numeral (SortEight{} []) is marked by its literals alone (t800 (3a)).
   syntax DvLit ::= mintMarked(Map, KoreSort, DvLit) [function, total, symbol(mintMarked)]
