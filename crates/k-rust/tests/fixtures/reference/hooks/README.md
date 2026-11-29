@@ -1524,6 +1524,19 @@ In 01–04 LLVM threw `std::invalid_argument` with `[hook_LIST_fill]: Length is 
 In 07 it reported `Index is too large for fill: -1`, and in 08 `Index out of range for fill: index=1, length=5, size=2`.
 Haskell reported `Error: missing hook` for `LIST.fill` and krust halted at depth 0 with `unsupported hook 'LIST.fill'` even on the two in-range controls. Neither produced a List.
 
+**Part A, follow-up · what LLVM's "too large" check rejects.** Cases 09–13 were run on LLVM only, with the same definition and the same commands as 01–08, to ask whether the throw at a negative length rejects negativity or a number that does not fit the hook's size type. Cases 01 and 08 were rerun first and reproduced their committed captures byte for byte.
+
+| Program | `index, length, value` | LLVM |
+|---|---|---|
+| [09](evidence-probe20-fill-09.pgm) | `0, 3, 0` | [`[0, 0]`](evidence-probe20-fill-09.llvm.out) (0) |
+| [10](evidence-probe20-fill-10.pgm) | `0, 2^63 − 1, 0` | no result: killed at the 4 GiB memory cap (137) |
+| [11](evidence-probe20-fill-11.pgm) | `0, 2^64 − 1, 0` | no result: killed at the 4 GiB memory cap (137) |
+| [12](evidence-probe20-fill-12.pgm) | `0, 2^64, 0` | [length too large](evidence-probe20-fill-12.llvm.err) (134) |
+| [13](evidence-probe20-fill-13.pgm) | `2^64, 1, 0` | [index too large](evidence-probe20-fill-13.llvm.err) (134) |
+
+In 12 LLVM threw `[hook_LIST_fill]: Length is too large for fill: 18446744073709551616`, the message it gives at a length of −1 (01), and in 13 `Index is too large for fill: 18446744073709551616`, the message it gives at an index of −1 (07). At the lengths 2^64 − 1 and 2^63 − 1 it threw nothing and grew without bound: an uncapped first run of 10 held 40 GB after 51 s and was stopped. 10 and 11 were then run under `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 timeout 60`, which killed each at the cap. Their stdout and stderr were empty and are omitted. 12 and 13 ran under the same scope without `timeout`. At 09, a length that runs past the list's end, LLVM threw nothing and gave `ListItem(0) ListItem(0)`, where 08 (`1, 5, 0`) threw `Index out of range`.
+So the "too large" throw is taken at −1 and at 2^64 alike, and not at 2^64 − 1: it rejects a number outside 0 ≤ n < 2^64, a negative one among them, and does not single out negativity.
+
 **Part B · kk:t800-mint-kore-width.** The `width` program calls `bitwidthMInt(0p64)`.
 The `signed255` program calls `MInt2Signed(Int2MInt(255):MInt{64})` (`MINT.integer` followed by `MINT.svalue`).
 Its operand is an Int with no MInt literal suffix. The signed result for 255 is −1 at eight bits and 255 at 64 bits. [Width fixture](evidence-probe20-width.k) · [Width program](evidence-probe20-width.pgm) · [Conversion fixture](evidence-probe20-signed255.k) · [Conversion program](evidence-probe20-signed255.pgm)
