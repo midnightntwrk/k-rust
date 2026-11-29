@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c1756-kdfollowa-t142-int2float-down (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C1756-KDFOLLOWA-T142-INT2FLOAT-DOWN"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); i2f, not total, gains no
+one-value axiom, so they state no rounding of the tie, and the decided default stands.
+The text: c327-floatslice-t142-int2float-inexact's, with the rewrite axiom
+go => c(i2f(16777219, 24, 8)) in place of go => c(i2f(16777217, 24, 8)): a sort F declared with
+hook{}("FLOAT.Float"), N with hook{}("INT.Int"); i2f declared with hook{}("FLOAT.int2float"), a
+function and not total, at the sorts K's text declares Int2Float (domains.md:1661); constants go and
+c of one argument; the one-value axioms of go and of every c-term; and the apart axiom. No name is
+read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+16777219 is 2^24 + 3, no datum of binary32 (24 bits of precision, so the data from 2^24 to 2^25 are
+2 apart): its neighbours are 2^24 + 2 and 2^24 + 4, and it lies midway between them.
+kk:t142-float-inexact-rounding: neither Int2Float's sentence nor its declaration names a direction of
+rounding, and the text leaves the value open (readings nearest-even, down, up, rest).
+The end under each reading. nearest-even: at the tie the even neighbour is 2^24 + 4, whose
+significand 2^23 + 2 is even (2^24 + 2 has 2^23 + 1), so i2f(16777219, 24, 8) is 2^24 + 4 in binary32,
+written in its one spelling 16777220.0p24x8, and the end is {c(16777220.0p24x8)}. down: the neighbour
+of smaller magnitude, 2^24 + 2, {c(16777218.0p24x8)}. up: the neighbour of larger magnitude, the same
+2^24 + 4, {c(16777220.0p24x8)}. rest: each interpretation gives i2f(16777219, 24, 8) its own Float or
+none, and the application stays a residual of unknown definedness, {c(i2f(16777219, 24, 8))}, its
+definedness condition absorbed (../SCHEMA.md 2.3, CONDNF).
+The strict end. The readings give different ends, so the strict block is open on
+kk:t142-float-inexact-rounding (../SCHEMA.md 2.3, the open set).
+The default end. The registry's row float-inexact-conversion decides t142's point at its reading
+nearest-even, so the [default_end] is nearest-even's end above.
+What this control tells. It is c327's near twin at the other parity: at c327's tie the even neighbour
+is the lower one, so down agrees with nearest-even there and up does not; here the even neighbour is
+the upper one, so down (mutation t142-down-taken) gives 16777218.0p24x8 and is told apart, while up
+agrees with nearest-even. rest (mutation t142-rest-taken) leaves the residual i2f(16777219, 24, 8).
+'''
+
+[[end]]
+open = "kk:t142-float-inexact-rounding"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("16777220.0p24x8"))']
+defaults = { float-inexact-conversion = "nearest-even" }
