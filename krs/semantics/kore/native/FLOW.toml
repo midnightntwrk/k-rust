@@ -457,9 +457,14 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # name agreed with kink; no catalogue reading states it, so `readings` do not; a final's metric
 # llvm-stated-facts-skipped counts the facts its run left out. Acceptance is codegen's (the
 # interpreter is built) and the run's (it ends and its end reads), never the matching step's exit
-# status; codegen's own crash on a text (the signatures the bisection observed) is could-not-apply
-# backend-refused, and the interpreter's death with the C++ runtime's report of an uncaught
-# exception other than bad_alloc is could-not-apply backend-internal-error. Its identity is the two adapter files,
+# status; codegen's own crash on a text (the signatures the bisection observed) and a link refusal
+# after matching (an undefined hook_ symbol, c751-c758) are could-not-apply backend-refused; the
+# interpreter's death with the C++ runtime's report of an uncaught exception other than bad_alloc,
+# or by SIGABRT or SIGSEGV under the guard scope with no stack limit (c266, c35), is could-not-apply
+# backend-internal-error; an end the binding cannot write in kore.k's spelling (a Float with no
+# canonical text, c460, c464) and an unread final on a DEF the binding finds invalid (t412) are
+# could-not-apply adapter-refused (ADAPT4, adapters/llvm-direct.mts's header). A matching step that
+# exits 1 still gives no answer. Its identity is the two adapter files,
 # the pin, kore-syntax.k (as L2's), and `env` LLVM_DIRECT_BINDING, this leg's own variable naming
 # the binding's .node file (a pinned copy of the build at main 26bfc65106), apart from KORE_K_BINDING
 # and KRUST_DIRECT_BINDING so that the L2 and L3 identities
