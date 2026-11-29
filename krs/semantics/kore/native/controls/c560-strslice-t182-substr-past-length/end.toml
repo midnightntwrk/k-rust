@@ -4,6 +4,11 @@
 # it from this file.
 module = "C560-STRSLICE-T182-SUBSTR-PAST-LENGTH"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Decided point read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk
+and sub's one value, which its total{}() already states; none names the value past the length, so
+both readings stay open as below and the registry's default decides.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); sub
 declared with hook{}("STRING.substr") at (T, N, N) : T, function{}() and total{}(); constants go and
 c of two arguments at T; the one-value axioms of go and of every c-term; the apart axiom

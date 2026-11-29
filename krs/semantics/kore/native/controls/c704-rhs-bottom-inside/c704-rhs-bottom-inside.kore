@@ -2,15 +2,19 @@
 module C704-RHS-BOTTOM-INSIDE
   sort SortExp{} []
   sort SortS{} []
-  symbol Lbla{}() : SortExp{} []
-  symbol Lblgo{}(SortExp{}) : SortS{} []
-  symbol Lblpair{}(SortExp{}, SortExp{}) : SortS{} []
+  symbol Lbla{}() : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}(SortExp{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblpair{}(SortExp{}, SortExp{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // a and every go- and pair-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbla{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortExp{}))) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblpair{}(K0:SortExp{}, K1:SortExp{}))) []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblpair{}(K0:SortExp{}, K1:SortExp{}))) [functional{}()]
   // no element is both a go-term and a pair-term
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortExp{}), Lblpair{}(Y0:SortExp{}, Y1:SortExp{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortExp{}), Lblpair{}(Y0:SortExp{}, Y1:SortExp{}))) [constructor{}()]
   // r: go(X) => pair(X, #Bottom), kk:t308-rule-rhs-bottom-inside's go rule with X in place of f(X)
   axiom{} \rewrites{SortS{}} (Lblgo{}(VarX:SortExp{}), Lblpair{}(VarX:SortExp{}, \bottom{SortExp{}}())) []
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblgo{}(X0:SortExp{}), Lblgo{}(Y0:SortExp{})), Lblgo{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblpair{}(X0:SortExp{}, X1:SortExp{}), Lblpair{}(Y0:SortExp{}, Y1:SortExp{})), Lblpair{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}), \and{SortExp{}}(X1:SortExp{}, Y1:SortExp{}))) [constructor{}()]
+  axiom{} \or{SortExp{}}(Lbla{}(), \bottom{SortExp{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortExp{}, Lblgo{}(X0:SortExp{})), \exists{SortS{}}(X0:SortExp{}, \exists{SortS{}}(X1:SortExp{}, Lblpair{}(X0:SortExp{}, X1:SortExp{}))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

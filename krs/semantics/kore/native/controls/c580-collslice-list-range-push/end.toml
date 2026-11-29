@@ -4,6 +4,8 @@
 # it from this file.
 module = "C580-COLLSLICE-LIST-RANGE-PUSH"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 Node COLLSLICE, lane COLL3: LIST.range and LIST.push at their stated values.
 The text: c242's sorts and LIST symbols, with rng hooked LIST.range at (L, N, N) : L and push hooked
 LIST.push at (SortKItem{}, L) : L, so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test

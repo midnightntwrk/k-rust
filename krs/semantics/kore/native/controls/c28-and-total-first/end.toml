@@ -4,6 +4,8 @@
 # file.
 module = "C28-AND-TOTAL-FIRST"
 argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c27: h's added one-value
+axiom removes the point c27 and c28 order.
 The text: c27-and-silent-first's, with the two equalities of e's premise written the other way
 round: h(c) = b first, f(c) = b last. Nothing else differs.
 At k(a). As at c27: the conjunct f(c) = b reads f(c)'s unnamed value (kk:t14-total-no-equation's

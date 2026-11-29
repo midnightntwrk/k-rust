@@ -3,17 +3,20 @@ module C118-KDEFAULTS-T202-UNIT-BASE
   sort SortS{} []
   // N is Int's domain by its sort hook; its name says nothing
   hooked-sort SortN{} [hook{}("INT.Int")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // pow is INT.pow and pm is INT.powmod by their hooks; each is declared function, not total
   hooked-symbol Lblpow{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.pow")]
   hooked-symbol Lblpm{}(SortN{}, SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.powmod")]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}))) []
   // go steps to c(pow(1, -3), pow(-1, -3), pow(-1, -2), pm(-1, -3, 5), pm(1, -2, 1)): the points
   // of kk:t202-int-pow-negative and kk:t208-int-powmod-negative at |A| = 1
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblpow{}(\dv{SortN{}}("1"), \dv{SortN{}}("-3")), Lblpow{}(\dv{SortN{}}("-1"), \dv{SortN{}}("-3")), Lblpow{}(\dv{SortN{}}("-1"), \dv{SortN{}}("-2")), Lblpm{}(\dv{SortN{}}("-1"), \dv{SortN{}}("-3"), \dv{SortN{}}("5")), Lblpm{}(\dv{SortN{}}("1"), \dv{SortN{}}("-2"), \dv{SortN{}}("1")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}), \and{SortN{}}(X2:SortN{}, Y2:SortN{}), \and{SortN{}}(X3:SortN{}, Y3:SortN{}), \and{SortN{}}(X4:SortN{}, Y4:SortN{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, \exists{SortS{}}(X1:SortN{}, \exists{SortS{}}(X2:SortN{}, \exists{SortS{}}(X3:SortN{}, \exists{SortS{}}(X4:SortN{}, Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{})))))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

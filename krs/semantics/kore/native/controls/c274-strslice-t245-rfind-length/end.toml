@@ -4,6 +4,8 @@
 # it from this file.
 module = "C274-STRSLICE-T245-RFIND-LENGTH"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c263-strslice-t172-rfind-past's, with the rewrite axiom go => c(rfnd("abc", "d", 3)).
 rfnd is STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as
 in c263.

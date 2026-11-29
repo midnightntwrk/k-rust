@@ -342,14 +342,10 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # answer.ts. Each waiver goes when the slice that reads its construct lands. FLOATREST (2026-11-29)
 # read FLOAT.exponent, FLOAT.float2int at a NaN and STRING.floatFormat at "%Rb": c1004, c1005 and
 # c1007 equal their ends (krust krun of kore.k at kdfloatrest, answer.ts), and their waivers are gone.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1000-float-transcendental-at-zero/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t725 and t531 (settled) give expFloat and cosFloat 1.0 at a zero and sin, atan, log, tan, asin and acos a zero at their listed instances, which ==Float parts from no zero (t144 (1), (2)): the end is c(1.0, 1.0, true x6); kore.k reads no FLOAT hook but the literal and answers the hook ticket"
-
+# FLOATZERO (2026-11-29) read exp, cos, sin, atan, log, tan, asin, acos and atan2 at their ruled
+# points, a zero whose sign is unnamed read back by the comparisons, and Float2String and
+# String2Float: c1000, c1003 and c1006 equal their ends (krust krun of kore.k at kdfloatzero,
+# answer.ts --expect), and their waivers are gone.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1001-float-integral-max-min-root/kore-k.toml"
@@ -365,62 +361,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t535-float-pow-exact"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k reads none of FLOAT.pow, FLOAT.rem or FLOAT.rat2float and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1003-float-atan2-order/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t532-float-atan2"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "the end is open on t532's argument order, and {c(true)} under its decided default ordinate-first (atan2Float(0.0, 1.0) a zero); kore.k reads no FLOAT.atan2 and answers the hook ticket, so no kore.k mutant takes abscissa-first yet (the end-defaults fault check.py reports, left for the FLOAT slice)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1006-string-float2string-string2float/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t471-float2string-spelling"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t471 (settled) makes String2Float of Float2String(F) F itself, format kept, and t470 (settled) gives String2Float no value at \"abc\": the end is c1(1.5, 1.0f); kore.k reads neither STRING.float2string nor STRING.string2float and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1020-listoff-t356-make/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t356-list-off-range"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "the end is open on t356, and {} under its decided default no-value (makeList at a negative length has no value, so the start denotes nothing); kore.k reads no LIST.make and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1021-listoff-t356-updateall/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t356-list-off-range"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "the end is open on t356, and {} under its decided default no-value (updateList past the end has no value, so the start denotes nothing); kore.k reads no LIST.updateAll and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1022-listoff-t356-fill/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t356-list-off-range"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "the end is open on t356, and {} under its decided default no-value (fillList past the end has no value, so the start denotes nothing); kore.k reads no LIST.fill and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1023-listmint-t456-in-range/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t456-list-mint-variants-off-range"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t456, under every reading at an in-range index with top bit 0: getMInt(L12, 1p64) is k(2) and updateMInt(L12, 0p64, k(9)) the sequence k(9), k(2), so the end is that q; kore.k reads neither LIST.getMInt nor LIST.updateMInt and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1024-listin-t504-values/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t504-list-membership-list2set"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t504 (settled): E in L is true exactly where E is an item of L, so the end is q(true, true, false, false); kore.k reads no LIST.in and answers the hook ticket"
 
 [[waiver]]
 check = "expectation"
@@ -606,7 +546,10 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # backend-internal-error; an end the binding cannot write in kore.k's spelling (a Float with no
 # canonical text, c460, c464) and an unread final on a DEF the binding finds invalid (t412) are
 # could-not-apply adapter-refused (ADAPT4, adapters/llvm-direct.mts's header). A matching step that
-# exits 1 still gives no answer. Its identity is the two adapter files,
+# exits 1 is could-not-apply backend-refused only by a signature (a8, 2026-11-29: the abort's site
+# in the matching log, and the arm's shape in DEF as written, read through the binding;
+# MATCHING_REFUSALS: t421, c651, c450-c452, c652, c27, c28, c18, c403, c93, c94, c36, c680); any
+# other matching abort still gives no answer. Its identity is the two adapter files,
 # the pin, kore-syntax.k (as L2's), and `env` LLVM_DIRECT_BINDING, this leg's own variable naming
 # the binding's .node file (a pinned copy of the build at main 26bfc65106), apart from KORE_K_BINDING
 # and KRUST_DIRECT_BINDING so that the L2 and L3 identities

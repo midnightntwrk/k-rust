@@ -4,6 +4,8 @@
 # this file.
 module = "C751-KDBYTES5-T541-DECODE-ILL-FORMED"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: sorts B, N and T declared with hook{}("BYTES.Bytes"), hook{}("INT.Int") and
 hook{}("STRING.String"); a plain sort E with BE declared with the symbol attribute of K's BE, its KORE id
 LblbigEndianBytes, the one kompile writes for that constant; i2b, dec

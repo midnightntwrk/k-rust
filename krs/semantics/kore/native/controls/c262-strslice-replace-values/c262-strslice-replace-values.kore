@@ -3,17 +3,22 @@ module C262-STRSLICE-REPLACE-VALUES
   sort SortS{} []
   // T is String's domain, by its sort hook; its name says nothing
   hooked-sort SortT{} [hook{}("STRING.String")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortT{}, SortT{}, SortT{}, SortT{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortT{}, SortT{}, SortT{}, SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // rpf and rpa are STRING.replaceFirst and STRING.replaceAll, by their hooks: function and total,
   // as K's text declares them (domains.md:1852, 1854)
-  hooked-symbol Lblrpf{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceFirst")]
-  hooked-symbol Lblrpa{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceAll")]
+  hooked-symbol Lblrpf{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceFirst"), functional{}()]
+  hooked-symbol Lblrpa{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceAll"), functional{}()]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}, K2:SortT{}, K3:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}, K2:SortT{}, K3:SortT{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}, X3:SortT{}))) []
   // go steps to c of four replacements, at needles that are not empty
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrpf{}(\dv{SortT{}}("abab"), \dv{SortT{}}("ab"), \dv{SortT{}}("x")), Lblrpa{}(\dv{SortT{}}("abab"), \dv{SortT{}}("ab"), \dv{SortT{}}("x")), Lblrpa{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("aa"), \dv{SortT{}}("b")), Lblrpf{}(\dv{SortT{}}("abc"), \dv{SortT{}}("d"), \dv{SortT{}}("x")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortT{}, Y1:SortT{}, Y2:SortT{}, Y3:SortT{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}, X3:SortT{}), Lblc{}(Y0:SortT{}, Y1:SortT{}, Y2:SortT{}, Y3:SortT{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}), \and{SortT{}}(X1:SortT{}, Y1:SortT{}), \and{SortT{}}(X2:SortT{}, Y2:SortT{}), \and{SortT{}}(X3:SortT{}, Y3:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblrpf{}(K0:SortT{}, K1:SortT{}, K2:SortT{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblrpa{}(K0:SortT{}, K1:SortT{}, K2:SortT{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortT{}, \exists{SortS{}}(X1:SortT{}, \exists{SortS{}}(X2:SortT{}, \exists{SortS{}}(X3:SortT{}, Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}, X3:SortT{}))))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

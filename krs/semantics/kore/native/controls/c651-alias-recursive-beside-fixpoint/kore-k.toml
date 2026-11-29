@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: c92-alias-recursive's (constants a and b, their one-value and apart axioms, the alias
 #   loop{}(X:SortS{}) := loop{}(X:SortS{}) and the rewrite axiom a => loop(b)), and one more axiom,
 #   \nu{}(@X:SortS{}, @X:SortS{}), a greatest fixpoint, of sort SortS{} (kk:t690-mu-nu-meaning (1)). The start is a.

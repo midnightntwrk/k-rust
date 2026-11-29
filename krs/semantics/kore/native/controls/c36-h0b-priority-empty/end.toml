@@ -3,6 +3,10 @@
 # hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C36-H0B-PRIORITY-EMPTY"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; it states no number of r, so r still
+stands alone at its sort.
 The text: c1-t409-alone's, with r's priority attribute priority{}(""): at the one sort SortS{}, one
 rewrite axiom r = a => b whose priority argument is the empty string. The empty string is no
 non-negative decimal numeral, so r is of kk:t409-priority-not-numeral's form (its reason (4) names

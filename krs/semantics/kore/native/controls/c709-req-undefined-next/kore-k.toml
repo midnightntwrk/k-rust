@@ -3,6 +3,11 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): the added facts are go one-to-one, SortS{}'s no-junk and gt's one value; a
+#   one-value axiom quantifies over elements, so it gives gt(tdiv(10, 0), 0) no value (tdiv, not
+#   total, gains none), and r1's requires still has none.
 #   The text is c707-req-true-applies's, with tdiv the hook INT.tdiv (function, not total) and r1's
 #   requires 10 /Int X >Int 0: r1 = go(X) => b requires gt(tdiv(10, X), 0) (50) and r2 = go(X) => c
 #   [priority(60)], as kompile writes them; kk:t01-rule-applies's text. The start is go(0).

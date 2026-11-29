@@ -4,16 +4,19 @@ module C326-FLOATSLICE-HOST-VALUES
   // F is Float's domain and N Int's, by their sort hooks; their names say nothing
   hooked-sort SortF{} [hook{}("FLOAT.Float")]
   hooked-sort SortN{} [hook{}("INT.Int")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortF{}, SortF{}, SortF{}, SortF{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}, SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // maxValueFloat and Int2Float, by their hook attributes, functions not total, as K's text declares them (domains.md:1625, 1661)
   hooked-symbol Lblmaxv{}(SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.maxValue")]
   hooked-symbol Lbli2f{}(SortN{}, SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.int2float")]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortF{}, K3:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortF{}, K3:SortF{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}, X3:SortF{}))) []
   // go steps to c of the largest values of binary64 and binary32, Int2Float(-3, 24, 8), and the literal 0.1
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblmaxv{}(\dv{SortN{}}("53"), \dv{SortN{}}("11")), Lblmaxv{}(\dv{SortN{}}("24"), \dv{SortN{}}("8")), Lbli2f{}(\dv{SortN{}}("-3"), \dv{SortN{}}("24"), \dv{SortN{}}("8")), \dv{SortF{}}("0.1"))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}, Y3:SortF{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}, X3:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}, Y3:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}), \and{SortF{}}(X2:SortF{}, Y2:SortF{}), \and{SortF{}}(X3:SortF{}, Y3:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, \exists{SortS{}}(X2:SortF{}, \exists{SortS{}}(X3:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}, X3:SortF{}))))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

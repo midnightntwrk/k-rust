@@ -4,6 +4,11 @@
 # beside it from this file. It kills t105-symbolic-rule-not-at-ground-taken (MUTATIONS.toml).
 module = "C903-CASES3-T105-SYMBOLIC-RULE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): "no axiom ... that the attribute brings" is a claim about the attributes,
+which the shaping leaves so; the added facts (a and c one-to-one, b apart from c, SortS{}'s no-junk)
+are kompile's constructor axioms and bring no matching restriction.
 kk:t105-concrete-rule at the attribute symbolic (and concrete) on a rewrite axiom.
 The text: a sort S; symbols a at (S) : S, b at () : S and c at (S) : S; the one-value axioms of every
 a-term, b and every c-term; the apart axioms of the a-terms and b, the a-terms and the c-terms, and

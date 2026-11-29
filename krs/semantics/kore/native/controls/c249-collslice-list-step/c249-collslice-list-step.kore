@@ -5,9 +5,9 @@ module C249-COLLSLICE-LIST-STEP
   // N is Int's domain by its sort hook; L is List's domain by its sort hook, its element el at KItem
   hooked-sort SortN{} [hook{}("INT.Int")]
   hooked-sort SortL{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblnil{}())]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lbla{}(SortL{}) : SortS{} []
-  symbol Lblb{}(SortKItem{}, SortN{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}(SortL{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}(SortKItem{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // k is a constructor; each k-term is one element, k(m) and k(n) apart at apart m and n
   symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
   // cat, el, nil, get and size are LIST.concat, LIST.element, LIST.unit, LIST.get and LIST.size by
@@ -18,7 +18,7 @@ module C249-COLLSLICE-LIST-STEP
   hooked-symbol Lblget{}(SortL{}, SortN{}) : SortKItem{} [function{}(), hook{}("LIST.get")]
   hooked-symbol Lblsize{}(SortL{}) : SortN{} [function{}(), functional{}(), hook{}("LIST.size"), total{}()]
   // go, every a-term and every b-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(X0:SortL{}))) []
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(Y0:SortKItem{}, Z0:SortN{}))) []
   // no element is two of go, an a-term and a b-term
@@ -29,4 +29,19 @@ module C249-COLLSLICE-LIST-STEP
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbla{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("2"))), Lblnil{}())))) []
   // a(X) steps to b of X's item at 1 and X's size
   axiom{} \rewrites{SortS{}} (Lbla{}(X:SortL{}), Lblb{}(Lblget{}(X:SortL{}, \dv{SortN{}}("1")), Lblsize{}(X:SortL{}))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbla{}(Y0:SortL{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblb{}(Y0:SortKItem{}, Y1:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}(K0:SortL{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbla{}(X0:SortL{}), Lbla{}(Y0:SortL{})), Lbla{}(\and{SortL{}}(X0:SortL{}, Y0:SortL{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(X0:SortL{}), Lblb{}(Y0:SortKItem{}, Y1:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblb{}(K0:SortKItem{}, K1:SortN{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblb{}(X0:SortKItem{}, X1:SortN{}), Lblb{}(Y0:SortKItem{}, Y1:SortN{})), Lblb{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblcat{}(K0:SortL{}, K1:SortL{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblnil{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblsize{}(K0:SortL{}))) [functional{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortL{}, Lbla{}(X0:SortL{})), \exists{SortS{}}(X0V2:SortKItem{}, \exists{SortS{}}(X1:SortN{}, Lblb{}(X0V2:SortKItem{}, X1:SortN{}))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

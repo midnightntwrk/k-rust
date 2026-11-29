@@ -3,6 +3,10 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): the added facts are go and pair one-to-one and the no-junk axioms of
+#   SortExp{} and SortS{}; none gives \bottom an element, so pair(a, \bottom) still denotes nothing.
 #   The text: at sort Exp the constant a, at sort S go of one argument and pair of two, a and every go-
 #   and pair-term stated to denote exactly one element, go- and pair-terms stated apart. One rewrite
 #   axiom at S: r = go(X) => pair(X, \bottom{Exp}), kk:t308-rule-rhs-bottom-inside's go rule with the
