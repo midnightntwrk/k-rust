@@ -4,33 +4,49 @@
 # it from this file.
 module = "C1200-KDPARAM-T789-RENAME-REST"
 argument = '''
-The text: c995-kdworld-t468-time-rest's shape, with rn declared with hook{}("UNIFICATION.rename") at
-{S} (S, N) : S, N a sort hooked INT.Int, function{}() and no total{}(), as K's text declares
-#renameMetaKVariables at {Sort} (unification.k:14), and the rewrite axiom go => c(rn{N}(5, 1)). No
-name is read.
+The text: go and c(N) at SortS{}, N a sort hooked INT.Int; rn declared with
+hook{}("UNIFICATION.rename") at {S} (S, N) : S, function{}() and no total{}(), as K's text declares
+#renameMetaKVariables at {Sort} (unification.k:14); the one-value axioms of go and of every c-term and
+their apart axiom; and the rewrite axiom go => c(rn{N}(5, 1)), each literal a \dv of N
+(c995-kdworld-t468-time-rest's shape). No name is read: N is Int's domain by its sort hook, and 5 and 1
+are one integer each (kk:t405-hook-attribute [ruling.kore] (2), (3)).
 The instance. A declaration with a sort parameter is one symbol per instance, and its hook gives each
-instance what K's text states of the hook at that instance's sorts (kk:t454-sort-parametric-hook-signature
-(1)); rn{N} is the instance at N, its arguments N and N and its result N. K's text states no value of
-UNIFICATION.rename at any argument and any sort (kk:t789-unification-world-results (3)), so the symbol
-convention adds nothing at any instance (kk:t405-hook-attribute [ruling.kore] (2), its last sentence),
-and no instance's sorts are tested.
-The value of rn{N}(5, 1). rn is a function, so the application is one element of N or nothing, the
-same at every occurrence in a model (t789 (2)); no one-value fact is written. Whether it has a value is
-kk:t468-rand-uuid-results's point, which t789 (5) takes at UNIFICATION's seven hooks with t468's
-readings, decided under the registry row random-and-uuid-results (kcore/open-points.toml): rest. Each
-interpretation gives the application its own element or none, and kore.k computes nothing there, the
-application staying a residual of unknown definedness, written at its instance, rn{N}(5, 1) (kore.k
-section 16, KDPARAM; section 11, [t789-unification-rest]). go's rule has no requires, so it applies at
-go under t03's decided default applied-blocks; where rn{N}(5, 1) is one element v, c(v) is go's one
-successor, final (kk:t06-final-configuration); where it is none, c of it is none (kk:t10-fn-innermost
-(2)) and go has no final. So in every model c(rn{N}(5, 1)) denotes exactly the finals, its
-definedness condition absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
-CONDNF), as at c995. The end is that one final, unconditioned.
-What this control tells. t789-closure-none-taken (no value at any argument) gives go no successor
-under applied-blocks, {}. t789-any-member-taken (one value, unnamed) writes the unnamed application,
-which rests on a one-value fact this text does not write, KK-WAVE0-L3-UNSTATED. Neither is the
-residual. Before KDPARAM kore.k answered KK-WAVE0-S2-PARAM here.
+instance what K's text states of the hook at that instance's sorts
+(kk:t454-sort-parametric-hook-signature (1)); rn{N} is the instance at N, its arguments N and N and its
+result N. K's text states no value of UNIFICATION.rename at any argument and any sort
+(kk:t789-unification-world-results (1), (3)), so the symbol convention adds nothing at any instance
+(t405 [ruling.kore] (2), its last sentence), and which instances pass its test plays no part.
+The value of rn{N}(5, 1). rn{N} is a function and not total, so in each model the application is one
+integer or nothing, the same at every occurrence (t789 (2)); no one-value fact is written. Whether it
+has a value is kk:t468-rand-uuid-results's point, which t789 (5) takes at UNIFICATION's seven hooks with
+t468's readings: closure-none, any-member, rest.
+The steps, per interpretation. Where rn{N}(5, 1) is one integer v, go's rule gives go the one successor
+c(v), one element by its one-value axiom, and no left side holds it (go and the c-terms are apart), so
+it is final (kk:t06-final-configuration). Where it is none, c(rn{N}(5, 1)) denotes nothing
+(kk:t10-fn-innermost), and whether go is final is kk:t03-applied-rule-blocks's point: under
+applied-blocks go's rule applies and gives no successor, and go is no final configuration (t06); under
+undefined-rhs-does-not-block go's rule has failed and go is final.
+The strict end. Under closure-none the finals are {}, or {go} under undefined-rhs-does-not-block; under
+any-member, the unnamed c(rn{N}(5, 1)). No one end follows from the text, and both points bear
+(../SCHEMA.md 2.3, "Where a point bears"): the end is open on kk:t789-unification-world-results and
+kk:t03-applied-rule-blocks.
+The end under the registry's decided defaults, random-and-uuid-results's rest (kcore/open-points.toml,
+whose members include t789's seven hooks) and rule-blocks-with-undefined-result's applied-blocks. In
+each model the finals are c(v) where rn{N}(5, 1) is v and none where it is none: exactly what the
+pattern c(rn{N}(5, 1)) denotes there, the application written at its instance. Its definedness
+condition is absorbed, the application occurring in it under an application only (../SCHEMA.md 2.3,
+CONDNF, absorption), so the end is that one final, unconditioned. Under undefined-rhs-does-not-block it
+would hold go where the application has none as well, so the end rests on t03's default as well as on
+t468's row.
+What this control tells. t789-closure-none-taken (no value at any argument) gives {}, which is not this
+end. t789-any-member-taken (one value, unnamed) has this end's pattern by meaning; it is told apart
+only where a step reads whether the application has a value. Before KDPARAM kore.k answered
+KK-WAVE0-S2-PARAM here.
 '''
 
 [[end]]
+open = ["kk:t789-unification-world-results", "kk:t03-applied-rule-blocks"]
+
+[default_end]
 finals = ['Lblc{}(Lblrn{SortN{}}(\dv{SortN{}}("5"), \dv{SortN{}}("1")))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
