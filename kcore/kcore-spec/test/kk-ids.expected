@@ -21,55 +21,36 @@ short	kk:t405	KcoreSpec/Hooks.lean
 # the 'measured sense decides / shared ground' rule, and a8's DECISIONS card 'Repairing the withdrawn rule'
 # says existing values stand with no sweep. These rows landed before that and are listed so they stand; each
 # goes from this list when its reason is re-argued from first principles. A new one fails.
-reg-rule	kk:t13-fn-no-equation	open-points.toml:function-application-without-equation.reason
-reg-rule	kk:t142-float-inexact-rounding	open-points.toml:float-inexact-conversion.reason
-reg-rule	kk:t144-float-comparisons	open-points.toml:float-infinity-token-order.reason
-reg-rule	kk:t145-float-arith-two-formats	open-points.toml:float-arith-mixed-formats.reason
-reg-rule	kk:t146-float-rem-tie	open-points.toml:float-rem-quotient-tie.reason
-reg-rule	kk:t181-pad-at-least	open-points.toml:bytes-pad-added-length.reason
+# Widened 2026-11-29: the match ignores case and also catches "the evaluating backend" in any wording;
+# seven rows that the narrower match missed are listed with the rest.
 reg-rule	kk:t184-find-negative-index	open-points.toml:find-negative-index.reason
-reg-rule	kk:t197-overload-ctor	open-points.toml:overload-covered-arguments.reason
-reg-rule	kk:t245-rfind-direction	open-points.toml:rfind-direction.reason
 reg-rule	kk:t245-rfind-direction	open-points.toml:search-at-length.reason
 reg-rule	kk:t330-ovl-fun-ctor	open-points.toml:constructor-overloading-function.reason
 reg-rule	kk:t332-ovl-fun-lhs-int	open-points.toml:overloading-constructor-in-left-side.reason
-reg-rule	kk:t356-list-off-range	open-points.toml:list-off-range.reason
-reg-rule	kk:t405-hook-attribute	open-points.toml:string-surrogate-code-points.reason
 reg-rule	kk:t430-literal-two-prec	open-points.toml:literal-two-token-productions.reason
 reg-rule	kk:t431-literal-keyword-and-token	open-points.toml:literal-keyword-and-token-production.reason
 reg-rule	kk:t433-literal-own-prec-before-regex	open-points.toml:literal-own-prec-below-regex.reason
 reg-rule	kk:t448-replaceat-empty-off-range	open-points.toml:replaceat-empty-off-range.reason
-reg-rule	kk:t456-list-mint-variants-off-range	open-points.toml:list-mint-variants-off-range.reason
 reg-rule	kk:t459-memset-empty-off-range	open-points.toml:memset-empty-off-range.reason
-reg-rule	kk:t460-memset-negative-count	open-points.toml:memset-negative-count.reason
-reg-rule	kk:t468-rand-uuid-results	open-points.toml:random-and-uuid-results.reason
 reg-rule	kk:t470-string2float-off-syntax	open-points.toml:string2float-off-syntax.reason
 reg-rule	kk:t472-floatformat-mpfr-precision	open-points.toml:floatformat-exponent-digits.reason
 reg-rule	kk:t472-floatformat-mpfr-precision	open-points.toml:floatformat-negative-zero-sign.reason
 reg-rule	kk:t475-json-string-conversions	open-points.toml:string2json-invalid-json.reason
-reg-rule	kk:t476-substitution-capture-aware	open-points.toml:substitution-variable-position.reason
 reg-rule	kk:t493-injective-attribute-alone	open-points.toml:injective-attribute-meaning.reason
 reg-rule	kk:t494-rfind-out-of-range	open-points.toml:rfind-below-zero.reason
-reg-rule	kk:t495-bytes-foreign-enum-value	open-points.toml:bytes-conversion-added-enum-constructor.reason
-reg-rule	kk:t532-float-atan2	open-points.toml:atan2-argument-order.reason
 reg-rule	kk:t534-replace-ordinary	open-points.toml:string-replace-large-count.reason
-reg-rule	kk:t538-bytes-mint-signedness	open-points.toml:bytes-mint-argument-signedness.reason
-reg-rule	kk:t541-decodebytes-ill-formed	open-points.toml:decodebytes-ill-formed-input.reason
-reg-rule	kk:t542-decodebytes-partial-code-unit	open-points.toml:decodebytes-partial-code-unit.reason
 reg-rule	kk:t543-encodebytes-surrogate	open-points.toml:encodebytes-surrogate.reason
-reg-rule	kk:t710-ctor-terms-finite	open-points.toml:constructor-terms-finite.reason
-reg-rule	kk:t711-ctor-cycle-through-inj	open-points.toml:constructor-cycle-through-injection.reason
 reg-rule	kk:t712-chrchar-surrogate	open-points.toml:chrchar-surrogate-number.reason
 reg-rule	kk:t713-string-code-point-above-255	open-points.toml:string-code-point-above-255.reason
-reg-rule	kk:t716-rangemap-choice-which-key	open-points.toml:rangemap-choice-which-key.reason
 reg-rule	kk:t717-rangemap-update-improper-range	open-points.toml:rangemap-remove-improper-range.reason
-reg-rule	kk:t728-float-exponent	open-points.toml:float-exponent-value.reason
-reg-rule	kk:t766-token-sort-only-tokens	open-points.toml:hookless-token-sort-inhabitants.reason
-reg-rule	kk:t770-io-result-error-sorts	open-points.toml:io-result-sort-membership.reason
 reg-rule	kk:t785-replace-overlap	open-points.toml:string-replace-overlapping-occurrences.reason
 reg-rule	kk:t790-hook-constant-recognition	open-points.toml:hook-constant-recognition.reason
-reg-rule	kk:t795-json2string-non-json-term	open-points.toml:json2string-non-json-term.reason
 reg-rule	kk:t796-binder-middle-nonterminals	open-points.toml:binder-middle-capture.reason
-reg-rule	kk:t796-binder-middle-nonterminals	open-points.toml:binder-middle-variable-position.reason
-reg-rule	kk:t797-floatformat-hex-binary	open-points.toml:floatformat-hex-leading-digit.reason
 reg-rule	kk:t90-float-literal-forms	open-points.toml:float-literal-above-range.reason
+reg-rule	kk:t104-kseq-attributes	open-points.toml:k-sequence-freeness.reason
+reg-rule	kk:t140-float-ieee-references	open-points.toml:float-inexact-arithmetic-rounding.reason
+reg-rule	kk:t435-literal-rule-view	open-points.toml:literal-own-prec-in-rule-view.reason
+reg-rule	kk:t443-hookless-token-beyond-regex	open-points.toml:hookless-token-beyond-regex.reason
+reg-rule	kk:t469-rangemap-element-choice-writings	open-points.toml:rangemap-choice-empty.reason
+reg-rule	kk:t469-rangemap-element-choice-writings	open-points.toml:rangemap-element-injective.reason
+reg-rule	kk:t90-float-literal-forms	open-points.toml:float-literal-forms.reason

@@ -89,4 +89,4 @@ value = "some-or-none"
 parameter = "bytes-negative-start"
 reading = "no-value"
 decided_by = "KCore"
-reason = '''Common-value: no-value gives no result and rest allows any Bytes or none, so no value is the one outcome both allow. A nonempty run starting below zero names a byte that does not exist (kk:t447-replaceat-memset-negative-start (1)-(3)); clipping or wrapping would write another run, which no sentence states. The row covers replaceAtBytes and memsetBytes, at every memset value, as the entry does.'''
+reason = '''replaceAtBytes and memsetBytes overwrite a run of dest's bytes starting at index (domains.md:2143-2144, 2158-2160). From a negative start the run's first position is none of dest's, so there is no run of dest to overwrite (kk:t447-replaceat-memset-negative-start (1)-(3)); clipping the run would write fewer bytes than asked and wrapping would write other ones, neither of which the caller asked for. This is how row replaceat-end-bound reads the #False sentence, of the replaced positions: no value where a replaced position lies outside dest. The row covers both operations at every memset value, as the entry does.'''

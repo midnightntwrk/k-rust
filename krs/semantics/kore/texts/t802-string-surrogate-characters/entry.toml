@@ -102,5 +102,11 @@ answer = 'The K literals "\uD800" and "A\uDC00" are what each interpretation giv
 consequence = "A consumer may not take a surrogate escape to denote a String, nor take it to denote none: either is one interpretation's, not the text's."
 value = "not-a-value"
 
+[default]
+parameter = "string-surrogate-code-points"
+reading = "scalar-values-only"
+decided_by = "KCore"
+reason = '''A String is "an implementation of Unicode strings" (domains.md:1681), and the library converts a String to and from Unicode's encoded forms by encodeBytes and decodeBytes at UTF-8, UTF-16 and UTF-32, offered with no restriction on the String (2010-2016). Under scalar-values-only that offer holds at every String, and decodeBytes(E, encodeBytes(E, S)) is S; under surrogates-are-characters some Strings have no encoding at any listed name, and decodeBytes never gives them. That these forms map scalar values only is the catalogue's reading of the Unicode Standard (kk:t539-bytes-encode-decode-wellformed (4), kk:t543-encodebytes-surrogate (3)), whose quotes are unverified by tool, and not a sentence of K's; the escape sentences (1700-1703) say which code point an escape indicates, not that it is a character, as the token production also admits "\U00110000", which indicates none (kk:t802-string-surrogate-characters (3)(a)). Under scalar-values-only every String also has a KORE literal (kore-syntax.md:33), so every String a definition computes can be written in its KORE; the KORE scanner's refusal of "\uD800" and Haskell's U+FFFD at chrChar(55296) (crates/k-rust/tests/fixtures/reference/hooks, evidence-bytes10-cases, PROBE10 cases 60-63) agree, as evidence only.'''
+
 [rules]
 hook = ["STRING.String"]

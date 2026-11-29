@@ -21,7 +21,8 @@ Kinds:
   reg-bare       a reason or note cites an entry by a bare t<digits>/c<digits>, not by kk:<dir>
   reg-rule       a reason decides by citing a rule instead of arguing: a numbered rule ("rule 3"),
                  "a8's rule", the backend's measured sense deciding, "no measured sense", "shared
-                 ground" or "Common-value" (owner, 2026-11-29: correctness from first principles; a
+                 ground", "Common-value" or "the evaluating backend" in any wording, matched without
+                 regard to case (owner, 2026-11-29: correctness from first principles; a
                  backend's behaviour is evidence, never the reason). Rows landed before the rule
                  was withdrawn are listed in the expected file and stand until re-argued.
   reg-kind       kind and columns do not occur together, or kind is unknown
@@ -238,7 +239,7 @@ BARE = re.compile(r"(?<![\w:#/.-])[tc]\d+\b")
 RULE = re.compile(r"\b[Rr]ule \d+\b|a8's (?:departure )?rule|\(a8, 2026-11-28\b|measured sense|backends?'s? sense|"
                   r"sense of the evaluating backend|sense the evaluating backend|the default is the evaluating backend's|"
                   r"by the rule of the evaluating backend|shared ground|[Cc]ommon-value|"
-                  r"where the text (?:itself )?leaves a choice, take")
+                  r"where the text (?:itself )?leaves a choice, take|evaluating backends?\b", re.IGNORECASE)
 for p in reg.get("parameter", []):
     name = p.get("name", "")
     where = f"{os.path.basename(registry)}:{name}"
