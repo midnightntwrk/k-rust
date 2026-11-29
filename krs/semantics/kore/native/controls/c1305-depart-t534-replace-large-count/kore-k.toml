@@ -1,0 +1,58 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1305-depart-t534-replace-large-count.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); rep, not total, gains no
+#   one-value axiom, so they state nothing of rep("a", "a", "b", 18446744073709551616), and rest's
+#   residual stands.
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); rep
+#   declared with hook{}("STRING.replace") at (T, T, T, N) : T, function{}() and no total{}(), as K's text
+#   declares replace (domains.md:1853); constants go and c of one argument at T; the one-value axioms of
+#   go and of every c-term; the apart axiom; and the one rewrite axiom
+#   go => c(rep("a", "a", "b", 18446744073709551616)), the count 2^64. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's by their sort
+#   hooks, and rep passes t405 (2)'s test at the sorts K's text states STRING.replace at,
+#   (String, String, String, Int) : String.
+#   The value of rep("a", "a", "b", 2^64). The needle "a" is not empty and occurs in the haystack "a" at
+#   0 alone, so no two of its occurrences overlap, and the count is at least 0: the subject of
+#   kk:t534-replace-ordinary, settled. Its statement: S with its first k occurrences replaced, and every
+#   occurrence where S holds fewer than k. Here S holds m = 1 < k, so the value is "b" (its (3)). Its (4)
+#   derives the same from the equations (domains.md:1911-1916): k > 0 and findString("a", "a", 0) = 0, so
+#   the value is the empty head, "b", then replace("", "a", "b", 2^64 - 1), which the owise equation
+#   states is "", "a" occurring in "" at no index. replace's count is an Int (1853), and neither the
+#   prose (1845) nor the equations bound it: the equations state their value at every Count > 0. So the
+#   text's answer is "b", the registry row's text column replace-through-last-match.
+#   The registry departs from it (row string-replace-large-count, kind depart, decided, default rest,
+#   covering a nonnegative count above 2^64 - 1 at disjoint occurrences; its evidence is a measured
+#   backend that gives no value there, its column reject-large-count). Under rest each interpretation gives
+#   the application its own String or none, rest asserting no value and so contradicting neither, and the
+#   application stays a residual of unknown definedness. go's rule has no requires, so it applies at go;
+#   where rep("a", "a", "b", 2^64) is one element v, c(v) is go's one successor, a c-term no rule
+#   rewrites, final (kk:t06-final-configuration); where it is none, c of it is none
+#   (kk:t10-fn-innermost (2)), and go has no successor and, under kk:t03-applied-rule-blocks's decided
+#   default applied-blocks (row rule-blocks-with-undefined-result), no final. So in every model the
+#   pattern c(rep("a", "a", "b", 2^64)) denotes exactly the finals; its definedness condition is
+#   absorbed, the residual occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
+#   c268-strslice-findchar-neg. The end under the decision is that one final, unconditioned: the
+#   [default_end], under the departure row string-replace-large-count at its decided reading rest, with
+#   t03's decided default.
+#   The strict end. kk:t534-replace-ordinary is settled and its answer here is "b": the right side
+#   c("b") has a value, so t03's question does not arise; go's one successor is c("b"), final, and the
+#   strict end is {c("b")}, the text's settled answer from which the registry row departs
+#   (CONTROL_DEPART_END). It is c268's route: the strict right side has a value.
+#   What this control tells. t534-replace-through-last-match-taken (the text's column) gives {c("b")};
+#   t534-reject-large-count-taken gives the application no value and go no successor under
+#   applied-blocks, {}. Neither is the residual.
+
+[inputs]
+DEF = { "$file" = "c1305-depart-t534-replace-large-count.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1305-DEPART-T534-REPLACE-LARGE-COUNT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrep\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"a\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"a\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"b\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"18446744073709551616\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
