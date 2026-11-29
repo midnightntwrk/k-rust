@@ -17028,20 +17028,30 @@ endmodule
         "{output}"
     );
     // Each proof takes the residue: run alone, each reports it, and warns of nothing. Under the
-    // residue `h(X)` has no value at `X = 0p8`, so the step `a(X) => b(h(X))` applies with an
-    // undefined result there and takes rule-blocks-with-undefined-result's default
-    // `applied-blocks` (kk:t03-applied-rule-blocks), a decided reading each proof reports too.
-    // For `one` that sub-case (`X ==MInt 1p8` and `X ==MInt 0p8`) is empty, but the solver reads
-    // no `MINT` operation, so it is not shown empty, and the reading is taken over it: the test
-    // over-approximates (docs/compatibility.md#undefined-steps-in-proofs).
-    for claim in ["one", "any"] {
-        let (_, output, readings) =
+    // residue `h(X)` has no value at `X = 0p8`. For `one` that sub-case (`X ==MInt 1p8` and
+    // `X ==MInt 0p8`) is empty: the solver reads `MInt{8}` as 8-bit patterns and `==MInt` as
+    // their equality, so it shows the sub-case empty, the step has a value under the claim's
+    // condition, and `one` is proven with no reading of an undefined step. For `any` the
+    // sub-case `X = 0p8` is not empty, so the step `a(X) => b(h(X))` applies with an undefined
+    // result there and takes rule-blocks-with-undefined-result's default `applied-blocks`
+    // (kk:t03-applied-rule-blocks), a decided reading its proof reports too, and the claim fails
+    // at that `undefined step` leaf.
+    for (claim, verdict, readings_taken) in [
+        ("one", "proven", &["mint-literal-out-of-range=residue"][..]),
+        (
+            "any",
+            "failed",
+            &["mint-literal-out-of-range=residue", APPLIED_BLOCKS_READING][..],
+        ),
+    ] {
+        let (verdicts, output, readings) =
             claim_verdicts_and_readings(source, "CEIL", "CEIL-SPEC", &["--claim", claim]);
         assert_eq!(
-            readings,
-            ["mint-literal-out-of-range=residue", APPLIED_BLOCKS_READING],
+            claim_verdict(&verdicts, claim, &output),
+            verdict,
             "{claim}: {output}"
         );
+        assert_eq!(readings, readings_taken, "{claim}: {output}");
         assert!(!output.contains("took the reading"), "{claim}: {output}");
     }
 }
