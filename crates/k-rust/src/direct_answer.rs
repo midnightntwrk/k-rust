@@ -18,8 +18,11 @@
 //!   (kk:t100-ctor-unit [ruling.kore] (2)) that meets the theory's facts in one of the ways
 //!   `kore::unit_law::unit_law_no_model` reads, each of which leaves the theory no model
 //!   ([`DirectAnswer::NoModel`]). Where the meeting reads a fact of `constructor{}()`, the answer
-//!   rests on kk:t396's `constructors-for-sort` and records it; a strict run, which takes no
-//!   reading, stops there (`unit_law_answer`).
+//!   rests on kk:t396's `constructors-for-sort`, and where it reads `e` one element by kk:t400's
+//!   `one-value` alone, on that reading; each is recorded, and a strict run, which takes no
+//!   reading, stops there (`unit_law_answer`). Where it finds nothing, the theory is run only
+//!   inside a fragment where it has a model and the run meets no application of the law's symbol
+//!   (`unit_law_run`).
 //!
 //! It is never `open(..)`, and no other `nomodel(..)`: krust stops at the first open point a
 //! strict run meets, so it cannot tell whether the readings' ends differ, and a run that meets a
@@ -74,8 +77,12 @@ use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::end_form::{end_shape_violation, normalize_end};
 use k_rust_kore::kore::parser::parse_definition;
-use k_rust_kore::kore::unit_law::{UNIT_LAW_ENTRY, UnitNoModel, unit_law_no_model};
+use k_rust_kore::kore::query::applied_symbols;
+use k_rust_kore::kore::unit_law::{
+    Outside, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, unit_law_fragment, unit_law_no_model,
+};
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
+use k_rust_kore::kore::walk::{clone_node, rebuild};
 
 /// The tickets of krust's `unsupported` answers: whole names, compared by whole-value equality
 /// only, in the spelling of kore.k's tickets (`native/TICKETS.toml`; `native/tools/expect.ts`'s
@@ -1355,17 +1362,29 @@ pub fn direct_record_under<S: AsRef<str>>(
     if let Some(found) = unit_law_no_model(&definition, module_name) {
         return unit_law_answer(&found, mode, &named, ids.clone());
     }
-    // A theory that states a unit law krust does not read has no end krust can give
-    // ([`unread_unit_law`]): refused before the search, whatever the start holds.
+    // A theory that carries `unit{}(..)` unhooked is run only inside a fragment where it has a
+    // model and where the run never meets the law ([`unit_law_run`]); elsewhere it is refused
+    // before the search, whatever the start holds.
+    let mut start = start;
+    let mut laws: Vec<UnitLaw<'_>> = Vec::new();
     if let Some(symbol) = unread_unit_law(&definition) {
-        return before_search(Ok(DirectAnswer::Unsupported {
-            ticket: tickets::DECLARATION,
-            cause: format!(
-                "the symbol {symbol} carries unit{{}}(..), whose unit law krust does not read \
-                 (ticket krust-constructor-attribute-sites; kk:t100-ctor-unit): the run's finals \
-                 need not be the theory's end, and the theory may have no model"
-            ),
-        }));
+        match unit_law_run(&definition, module_name, &loaded, &start) {
+            Ok((fragment_laws, normal_start)) => {
+                laws = fragment_laws;
+                start = normal_start;
+            }
+            Err(why) => {
+                return before_search(Ok(DirectAnswer::Unsupported {
+                    ticket: tickets::DECLARATION,
+                    cause: format!(
+                        "the symbol {symbol} carries unit{{}}(..), whose unit law krust reads only \
+                         in a fragment where the theory has a model and the run meets no \
+                         application of the law's symbol (ticket krust-constructor-attribute-sites; \
+                         kk:t100-ctor-unit): {why}"
+                    ),
+                }));
+            }
+        }
     }
     // Whether the theory states a rewrite axiom, of the axioms as classified, before the load
     // drops any rule it does not take ([`search_answer`]).
@@ -1441,6 +1460,10 @@ pub fn direct_record_under<S: AsRef<str>>(
             let sort = start_sort.ok_or_else(|| {
                 DirectFailure("a start that reads against the module has no sort".to_owned())
             })?;
+            let finals: Vec<Pattern> = finals
+                .iter()
+                .map(|final_| unit_normal(&laws, final_))
+                .collect();
             normal_end(&definition, module_name, &sort, &finals)
         })?,
         readings,
@@ -1460,17 +1483,25 @@ const CONSTRUCTORS_FOR_SORT: ParameterReading = ParameterReading::at(
     "constructors-for-sort",
 );
 
+/// kk:t400-ctor-functional's decided default, `one-value` of `constructor-term-value-count`,
+/// checked against the registry at compile time: the reading under which a symbol its reader's
+/// test selects is one element at every argument, which `at-least-one` does not state.
+const ONE_VALUE: ParameterReading =
+    ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "one-value");
+
 /// The answer of a request whose theory `found` shows to have no model: `nomodel(<entry>)`,
 /// recording `ids`, the request's named readings, and the readings the derivation rests on.
 ///
 /// The derivation reads the written sentences' facts, which rest on no reading; kk:t400's
 /// existence at a symbol its reader's test selects, which both of its readings state, so it
-/// rests on neither and records nothing; and, where no meeting of those alone is found
-/// ([`UnitNoModel::constructor_facts`]), a fact of `constructor{}()`, which rests on kk:t396's
-/// `constructors-for-sort` ([`CONSTRUCTORS_FOR_SORT`]). That reading is then recorded: a default
-/// run takes the decided default, as at every decided point, and a run under named readings
-/// that name it takes it in either mode. A strict run that names it not takes no reading, so it
-/// stops at the point, `unsupported` as at every strict stop ([`tickets::STRICT_STOP`]).
+/// rests on neither and records nothing; where no meeting of those alone is found, `e` one
+/// element by kk:t400's `one-value` alone ([`UnitNoModel::one_value_reading`], [`ONE_VALUE`]),
+/// and a fact of `constructor{}()` ([`UnitNoModel::constructor_facts`]), which rests on kk:t396's
+/// `constructors-for-sort` ([`CONSTRUCTORS_FOR_SORT`]). Each reading it rests on is then
+/// recorded: a default run takes the decided default, as at every decided point, and a run under
+/// named readings that name it takes it in either mode. A strict run that names it not takes no
+/// reading, so it stops at the point, `unsupported` as at every strict stop
+/// ([`tickets::STRICT_STOP`]).
 fn unit_law_answer(
     found: &UnitNoModel<'_>,
     mode: ReadingModeArg,
@@ -1478,19 +1509,26 @@ fn unit_law_answer(
     mut ids: Vec<String>,
 ) -> Result<DirectRecord, DirectFailure> {
     let cause = format!("{found}: the theory has no model");
-    if found.constructor_facts {
-        let parameter = CONSTRUCTORS_FOR_SORT.parameter;
-        let id = reading_id(parameter, CONSTRUCTORS_FOR_SORT.reading)?;
+    let rested_on = [
+        (found.one_value_reading, ONE_VALUE),
+        (found.constructor_facts, CONSTRUCTORS_FOR_SORT),
+    ];
+    for reading in rested_on
+        .into_iter()
+        .filter_map(|(rests, reading)| rests.then_some(reading))
+    {
+        let parameter = reading.parameter;
+        let id = reading_id(parameter, reading.reading)?;
         match named.reading_of(parameter) {
-            Some(reading) if reading == CONSTRUCTORS_FOR_SORT.reading => {}
+            Some(asked) if asked == reading.reading => {}
             // `NamedReadings::from_ids` refuses another reading of the point before the run (no
             // code path takes it); a set that holds one anyway is not taken here either.
-            Some(reading) => {
+            Some(asked) => {
                 return Ok(could_not_apply(
                     parameter,
                     format!(
                         "krust cannot apply the hypothesis {}: {cause} only by {id}",
-                        reading_id(parameter, reading)?
+                        reading_id(parameter, asked)?
                     ),
                 ));
             }
@@ -1523,6 +1561,106 @@ fn unit_law_answer(
     })
 }
 
+/// The unit laws of a theory that carries `unit{}(..)` unhooked, and `start` in their normal
+/// form ([`unit_normal`]), where krust can run it; else why not.
+///
+/// Two conditions, each sufficient for its half, and both conservative:
+///
+/// 1. the theory lies in a fragment where it has a model ([`unit_law_fragment`]): the no-model
+///    check finding nothing ([`unit_law_no_model`], asked before) shows no model is missed only
+///    there, since outside a fragment its silence is no evidence;
+/// 2. no state of the run holds an application of a unit-law symbol: the start in normal form
+///    applies none, and neither does any rewrite axiom's side or premise as the load classifies
+///    it, nor any equation or other classified axiom. A step builds a state of the rule's right
+///    side and the state's subterms, so every reachable state then applies none, and the law,
+///    whose two sides both apply the symbol or are the matched term itself, never bears on a
+///    match: the backend, which reads no unit law, takes exactly the steps the theory takes. The
+///    sides are checked as written, not in normal form, since the backend runs the loaded text.
+///
+/// The law's normal form is krust's own: the end's comparison normaliser (`normalize_end`) is
+/// text-independent and applies no text's laws.
+fn unit_law_run<'a>(
+    definition: &'a Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+    start: &Pattern,
+) -> Result<(Vec<UnitLaw<'a>>, Pattern), String> {
+    let in_fragment = unit_law_fragment(definition, module).map_err(|outside| match &outside {
+        Outside::UndeclaredUnit { .. } => format!(
+            "{outside}, so it names no unit and states no law krust can read (the catalogue's \
+             KK-UNIT-UNDECLARED)"
+        ),
+        Outside::Silence(_) => format!(
+            "{outside}, whose statement no ruling gives (the catalogue's KK-ERRATUM-PARAMETRIC)"
+        ),
+        Outside::Other(_) => format!(
+            "{outside}, so the theory lies in neither fragment where krust knows it has a model"
+        ),
+    })?;
+    let laws = in_fragment.laws;
+    let law_symbol = |pattern: &Pattern| {
+        applied_symbols(pattern)
+            .into_iter()
+            .find(|name| laws.iter().any(|law| law.symbol == *name))
+            .map(str::to_owned)
+    };
+    let normal_start = unit_normal(&laws, start);
+    if let Some(symbol) = law_symbol(&normal_start) {
+        return Err(format!(
+            "the start in the law's normal form still applies {symbol}, so a step may turn on the \
+             law"
+        ));
+    }
+    for axiom in loaded.classified_axioms() {
+        let sides: Vec<&Pattern> = match axiom {
+            ClassifiedAxiom::Rewrite { lhs, rhs, .. } => vec![lhs, rhs],
+            ClassifiedAxiom::Function {
+                requires, lhs, rhs, ..
+            }
+            | ClassifiedAxiom::Simplification {
+                requires, lhs, rhs, ..
+            }
+            | ClassifiedAxiom::Ceil {
+                requires, lhs, rhs, ..
+            } => vec![requires, lhs, rhs],
+        };
+        if let Some(symbol) = sides.into_iter().find_map(|side| law_symbol(side)) {
+            return Err(format!(
+                "an axiom the run reads applies {symbol}, so a step may turn on the law"
+            ));
+        }
+    }
+    Ok((laws, normal_start))
+}
+
+/// `pattern` rewritten bottom-up by the unit laws `laws`: `c(t, e()) → t` and `c(e(), t) → t`.
+/// Each law is an equality of patterns in every model (kk:t100-ctor-unit [ruling.kore] (2), the
+/// law at an element extended pointwise to any pattern), so the result denotes what `pattern`
+/// does, under binders too. Applied to the start and to krust's own finals only.
+fn unit_normal(laws: &[UnitLaw<'_>], pattern: &Pattern) -> Pattern {
+    if laws.is_empty() {
+        return pattern.clone();
+    }
+    rebuild(pattern, |node, children: Vec<Pattern>| {
+        let node = clone_node(node, children);
+        let Pattern::Application { symbol, arguments } = &node else {
+            return node;
+        };
+        let Some(law) = laws.iter().find(|law| law.symbol == symbol.name) else {
+            return node;
+        };
+        let is_unit = |argument: &Pattern| {
+            matches!(argument, Pattern::Application { symbol, arguments }
+                if symbol.name == law.unit && symbol.sort_parameters.is_empty() && arguments.is_empty())
+        };
+        match arguments.as_slice() {
+            [left, right] if symbol.sort_parameters.is_empty() && is_unit(right) => left.clone(),
+            [left, right] if symbol.sort_parameters.is_empty() && is_unit(left) => right.clone(),
+            _ => node,
+        }
+    })
+}
+
 /// The first symbol `definition` declares, with no hook, carrying a `unit{}(..)` attribute: a
 /// unit law the theory states and krust does not read.
 ///
@@ -1535,7 +1673,8 @@ fn unit_law_answer(
 /// (kk:t100-ctor-unit (3)). No model is the theory's, not the start's: where
 /// `kore::unit_law::unit_law_no_model` finds it, the answer is `nomodel` before this refusal;
 /// elsewhere the request is refused wherever such a declaration stands, whatever the start holds,
-/// since that check is a sufficient condition only and krust reads no law in the run. A hooked symbol is no such
+/// unless [`unit_law_run`] finds the theory in a fragment where it has a model and the run never
+/// meets the law, since that check is a sufficient condition only. A hooked symbol is no such
 /// declaration: a collection's concatenation carries `unit{}(..)` as kompile writes it, and its
 /// unit law is the collection's, which the backend reads.
 fn unread_unit_law(definition: &Definition) -> Option<&str> {
