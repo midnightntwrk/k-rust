@@ -816,7 +816,7 @@ fn with_order_readings(
 /// kk:t03-applied-rule-blocks' default, `applied-blocks`, as the reading a step takes of
 /// `rule-blocks-with-undefined-result`.
 fn applied_blocks() -> crate::open_point::ParameterReading {
-    crate::open_point::ParameterReading::of(
+    crate::open_point::parameter_reading!(
         crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
         crate::open_point::APPLIED_BLOCKS,
     )

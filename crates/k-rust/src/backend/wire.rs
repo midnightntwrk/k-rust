@@ -1742,7 +1742,7 @@ fn builtin_search_failure_output<K: WireKore>(
     let error = match error {
         BuiltinError::OpenPoint { point, term } => {
             return Ok(SearchFailureOutput::OpenPoint {
-                parameter: point.parameter.to_owned(),
+                parameter: point.parameter_name().to_owned(),
                 rule: None,
                 term: Some(encode_term(&term)?),
             });
@@ -2252,7 +2252,7 @@ fn simplification_failure_output<K: WireKore>(
             }
         }
         SimplificationError::OpenPoint { point, term } => SearchFailureOutput::OpenPoint {
-            parameter: point.parameter.to_owned(),
+            parameter: point.parameter_name().to_owned(),
             rule: None,
             term: Some(encode_term(&term)?),
         },
@@ -2312,7 +2312,7 @@ fn indeterminate_failure_output<K: WireKore>(
             satisfiability: satisfiability_output(satisfiability, result_sort)?,
         },
         IndeterminateReason::OpenPoint { rule_id, point } => SearchFailureOutput::OpenPoint {
-            parameter: point.parameter.to_owned(),
+            parameter: point.parameter_name().to_owned(),
             rule: Some(rule_id),
             term: None,
         },

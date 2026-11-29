@@ -834,6 +834,14 @@ fn rewrite_coverage_definition() -> BackendDefinition {
 const REWRITE_COVERAGE_HEADS: [&str; 2] = ["box", "overloadedList"];
 const CELL_COVERAGE_HEADS: [&str; 1] = ["heat"];
 
+/// The reading `hook-carries` of hook-at-declared-sort, as a scope records it; a named constant,
+/// so `cargo check --tests` checks the reading against the registry row.
+const HOOK_CARRIES: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading::at(
+        k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+        "hook-carries",
+    );
+
 /// The rigid contrast of a coverage fixture: `source` with each head it declares
 /// `[anywhere{}(), injective{}()]` declared with `functional{}()` beside those attributes, and
 /// nothing else changed.
@@ -2227,10 +2235,12 @@ fn a_trivial_rule_shadows_lower_priority_rules() {
         RewriteResult::Trivial(pattern, _) if pattern == initial
     ));
     drop(scope);
-    let applied_blocks = k_rust_backend::open_point::ParameterReading {
-        parameter: point.parameter,
-        reading: "applied-blocks",
-    };
+    const APPLIED_BLOCKS: k_rust_backend::open_point::ParameterReading =
+        k_rust_backend::open_point::ParameterReading::at(
+            k_rust_backend::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+            "applied-blocks",
+        );
+    let applied_blocks = APPLIED_BLOCKS;
     assert!(matches!(
         execute(&definition, initial.clone(), ExecutionOptions::default())
             .leaves
@@ -14354,10 +14364,7 @@ fn taking_hook_carries<T>(step: impl FnOnce() -> T) -> T {
     let result = step();
     assert_eq!(
         scope.readings(),
-        [k_rust_backend::open_point::ParameterReading {
-            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
-            reading: "hook-carries",
-        }]
+        [HOOK_CARRIES]
     );
     result
 }
@@ -14558,10 +14565,7 @@ fn branches_for_set_elements_while_preserving_an_open_subject_frame() {
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
     assert_eq!(
         scope.readings(),
-        [k_rust_backend::open_point::ParameterReading {
-            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
-            reading: "hook-carries",
-        }]
+        [HOOK_CARRIES]
     );
     drop(scope);
     let RewriteResult::Branch {

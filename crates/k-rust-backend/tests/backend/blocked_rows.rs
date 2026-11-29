@@ -149,7 +149,7 @@ fn names_set_variable_row(reason: &IndeterminateReason) -> bool {
         reason,
         IndeterminateReason::OpenPoint { point, .. }
             if *point == OpenPoint::REWRITE_FREE_SET_VARIABLE
-            && point.parameter == "rewrite-free-set-variable"
+            && point.parameter_name() == "rewrite-free-set-variable"
     )
 }
 
@@ -468,7 +468,7 @@ fn names_overload_row(reason: &IndeterminateReason) -> bool {
         reason,
         IndeterminateReason::OpenPoint { point, .. }
             if *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
-            && point.parameter == "overload-uncovered-arguments"
+            && point.parameter_name() == "overload-uncovered-arguments"
     )
 }
 
@@ -1331,7 +1331,8 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     );
     let pattern = internal_term(&definition, "c{}()");
     let subject = internal_term(&definition, "dblExp{}(c{}())");
-    let point = OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION;
+    const OVERLOAD_EQUAL: ParameterReading =
+        ParameterReading::at(OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION, "overload-equal");
     let attempt = |mode: Option<ReadingMode>| {
         let scope = mode.map(ReadingScope::enter);
         let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
@@ -1341,16 +1342,7 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
     assert_eq!(
         recorded,
-        Some((
-            vec![
-                ParameterReading {
-                    parameter: point.parameter,
-                    reading: "overload-equal"
-                },
-                FUNCTIONAL_AXIOM
-            ],
-            None
-        ))
+        Some((vec![OVERLOAD_EQUAL, FUNCTIONAL_AXIOM], None))
     );
     let (result, recorded) = attempt(Some(ReadingMode::Strict));
     assert!(matches!(result, MatchResult::Indeterminate { .. }), "{result:?}");

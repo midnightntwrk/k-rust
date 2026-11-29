@@ -321,8 +321,8 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 };
                 if may_apply {
                     let point = crate::open_point::OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
-                    let reading = crate::open_point::ParameterReading::of(
-                        point,
+                    let reading = crate::open_point::parameter_reading!(
+                        crate::open_point::OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE,
                         crate::open_point::IN_ORDER,
                     );
                     match crate::open_point::answer(point, &[reading]) {
