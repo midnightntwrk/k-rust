@@ -1229,8 +1229,8 @@ module KORE-NATIVE
   // one way), kk:t396-ctor-attribute-alone's default constructors-for-sort states the fact
   // (ctorApart, ctorOneWay); where kk:t400-ctor-functional's reader's test selects the symbol (one
   // value), t400's default one-value states it (oneValueStated's rule
-  // t400-constructor-term-value-count); where the symbol carries injective{}() and no sentence of
-  // the theory equates a pattern it heads with another (one way), kk:t493-injective-attribute-alone's
+  // t400-constructor-term-value-count); where the symbol carries injective{}() and heads the left
+  // side of no equation of the theory (one way), kk:t493-injective-attribute-alone's
   // default injectivity-unless-equated states it (injectiveOneWay); where
   // the symbol carries functional{}() (one value), kk:t397-functional-attribute-alone's default
   // functional-axiom states it (oneValueWhy's rule t397-functional-attribute-meaning). Before
@@ -1244,7 +1244,7 @@ module KORE-NATIVE
   //     macro-rec{}(), alias{}(), alias-rec{}()) and that carries no functional{}() (injective{}()
   //     states no value count under t493's default); apart where one of the two symbols carries no
   //     constructor{}(); one way where the symbol carries neither, or carries injective{}() and heads
-  //     a pattern a sentence equates with another (t493's default then states nothing beyond them):
+  //     an equation's left side (t493's default then states nothing beyond the equations):
   //     under every reading of t396 and t397 nothing states the fact (kk:t396 reason (6),
   //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and t400
   //     speaks of no symbol its test leaves out ((3)); the answer is
@@ -2146,8 +2146,8 @@ module KORE-NATIVE
   rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool ovlBoth(Di, F, G) andBool notBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
   // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: the symbol carries
-  // injective{}() within kk:t493-injective-attribute-alone's row's scope and no sentence of the
-  // theory equates a pattern it heads with another, under that entry's default
+  // injective{}() within kk:t493-injective-attribute-alone's row's scope and heads the left side of
+  // no no-claim equation of the theory, under that entry's default
   // injectivity-unless-equated; false outside the scope, where kore.k reads no one-way fact from the
   // attribute), or ctorOneWay (below: the symbol carries constructor{}(), under
   // kk:t396-ctor-attribute-alone's default constructors-for-sort).
@@ -2416,8 +2416,10 @@ module KORE-NATIVE
   // no element, except where a sentence of the theory equates the symbol's terms; there it states
   // nothing beyond those sentences"; such a sentence is one "of the theory, written or added by a
   // convention, that is no claim (a simplification equates nothing, kk:t217-simp-ens), and equates a
-  // pattern headed by the symbol with another pattern of its sort"; "the test is per symbol", and
-  // "this reading states no value count". So the attribute gives the one-way fact of this section's
+  // pattern headed by the symbol, the sentence's left side, with another pattern of its sort, its
+  // right side: the sentence gives that symbol's values"; "a symbol that stands only on a right side,
+  // as the more specific overload does in an overload axiom, is not narrowed by that sentence"; "the
+  // test is per symbol", and "this reading states no value count". So the attribute gives the one-way fact of this section's
   // head (injectiveOneWay, rule t493-unless-equated-one-way) exactly at a symbol that no such
   // sentence equates (equatedOf, below), and never the one value (injectiveOneValue false, rule
   // t493-unless-equated-no-value): where the one value is needed and nothing else states it, the
@@ -2457,13 +2459,17 @@ module KORE-NATIVE
   //     "errata") that carries no simplification attribute (a claim, kk:t217-simp-ens), of the form
   //     \equals{S, R}(A, B), or \implies{R}(P, \equals{S, R}(A, B)) (an equation under a premise,
   //     the form kompile writes for an anywhere rule, t491's kore.txt:462-479, and for a function's
-  //     equations, section 6): F heads A or B. Both operands are of S, so the other is a pattern of
-  //     F's sort. An operand that is a conjunction \and{S}(Q1, .., Qn) is read through: its elements
-  //     are elements of every Qi, so the sentence equates each Qi's terms at those elements (the
-  //     kompiled right side \and(Q, Ens), section 6). The overload axiom, \equals(Q(..), P(..)), is
-  //     of the first form and marks Q and P.
+  //     equations, section 6): F heads A, the left side, the term whose value the sentence gives
+  //     (\equals is symmetric, so the side is the text's convention: KORE's equations, overload
+  //     axioms and the conventions' sentences write the defined term on the left, as t493's own
+  //     :15-16 do). Both operands are of S, so B is a pattern of F's sort. A symbol heading only B
+  //     is not marked by the sentence. A left side that is a conjunction \and{S}(Q1, .., Qn) is
+  //     read through: its elements are elements of every Qi, so the sentence gives each Qi's
+  //     terms a value at those elements. The overload axiom, \equals(Q(..), P(..)), is of the
+  //     first form and marks Q, the less specific symbol, not P (kk:t330-ovl-fun-ctor's plusExp
+  //     against plusInt).
   //   - the unit law kk:t100-ctor-unit's convention adds at a symbol c with unit{}() (unitOf, the
-  //     unit law's section): c(K, e()) = K and c(e(), K) = K. At a declaration of another shape
+  //     unit law's section): c(K, e()) = K and c(e(), K) = K, c heading the left side. At a declaration of another shape
   //     (unitOther) the convention's sentence is not read, so it may equate c's terms too, and c is
   //     marked: no answer rests on an injectivity that sentence may deny (its terms then answer the
   //     missing fact's, as at a symbol no attribute speaks of). An undeclared unit (unitUndeclared)
@@ -2487,10 +2493,10 @@ module KORE-NATIVE
   rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set equatedOf(L, Sy, At)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equatedOf(ListItem(_) L, Sy, At) => equatedOf(L, Sy, At) [owise]
-  rule [t493-unless-equated-equation]: equatedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
-    => equatedHead(A) |Set equatedHead(B)
-  rule [t493-unless-equated-premise]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
-    => equatedHead(A) |Set equatedHead(B)
+  rule [t493-unless-equated-equation]: equatedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ))
+    => equatedHead(A)
+  rule [t493-unless-equated-premise]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ) ))
+    => equatedHead(A)
   rule equatedBy(_) => .Set [owise]
   rule equatedHead(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(equatedSym(F))
   rule equatedHead(\and { _:KoreSort } ( Ps:KorePatterns )) => equatedHeads(Ps)
