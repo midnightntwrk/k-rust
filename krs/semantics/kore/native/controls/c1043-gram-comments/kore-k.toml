@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1043-gram-comments.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (n1 CASEPLAN group gram-comments), K-shaped: constructors go, c, d, e of S, each with
+#   kompile's one-value axiom, pairwise apart, and S's no-junk axiom. A line comment holds the text of a
+#   rewrite axiom go => d. A block comment opens with "/*", holds a second "/*" and the text of a rewrite
+#   axiom go => e, and is closed by one "*/"; the rewrite axiom go => c follows that "*/".
+#   KORE has line comments and non-nested block comments, and comments are whitespace, whose only lexical
+#   function is to break the text into tokens (kk:t106-kore-comments, reason (1), quoting
+#   kore-syntax.md:9-15). So the line comment is whitespace and go => d in it is no sentence; the block
+#   comment, not nested, ends at the first "*/", so go => e inside it is no sentence and go => c after it
+#   is one (t106 reason (2): a comment is no sentence and part of none). Read as nested, the block comment would
+#   be unclosed and the text would not parse.
+#   The run. The theory's one rewrite axiom go => c has no condition and applies at go
+#   (kk:t01-rule-applies), giving c, one element (kk:t02-step-successors); no point of
+#   kk:t03-applied-rule-blocks is met. No left side holds c, so c is final
+#   (kk:t06-final-configuration). The end is {c}.
+#   What this control tells. Reading the line comment's text as a sentence adds d to the finals, reading
+#   the block comment's inner text as one adds e, and reading block comments as nested leaves the text
+#   unparsed.
+
+[inputs]
+DEF = { "$file" = "c1043-gram-comments.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1043-GRAM-COMMENTS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

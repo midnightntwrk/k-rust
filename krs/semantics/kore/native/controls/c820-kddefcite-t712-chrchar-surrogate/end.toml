@@ -4,6 +4,11 @@
 # it from this file.
 module = "C820-KDDEFCITE-T712-CHRCHAR-SURROGATE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone; chr is not total and gains nothing, so the text still states neither a value of
+chr(55296) nor that there is none.
 The text: c201-strslice-t174-chr-no-value's, with the rewrite axiom go => c(chr(55296)) in place of
 go => c(chr(-1)). chr passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the sorts K's text
 states STRING.chr at, (Int) : String (domains.md:1742), function{}() and no total{}().

@@ -1,0 +1,23 @@
+[]
+module C1260-KDMUTBSI-T793-CATEGORY-DEFINED
+  sort SortS{} []
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // cat is STRING.category, by its hook: function, not total, as K's text declares categoryChar (domains.md:1882)
+  hooked-symbol Lblcat{}(SortT{}) : SortT{} [function{}(), hook{}("STRING.category")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortT{}), Lbld{}())) []
+  // go steps to c of cat at the string A
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblcat{}(\dv{SortT{}}("A")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortT{}), Lbld{}()) []
+endmodule []

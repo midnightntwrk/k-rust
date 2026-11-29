@@ -3,17 +3,17 @@ module C49-H2-INT-LOG2-ZERO
   sort SortS{} []
   // N is Int's domain by its sort hook; its name says nothing
   hooked-sort SortN{} [hook{}("INT.Int")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortN{}) : SortS{} []
-  symbol Lbld{}(SortN{}, SortN{}, SortN{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}(SortN{}, SortN{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // log2, shl and shr are INT.log2, INT.shl and INT.shr by their hooks
   hooked-symbol Lbllog2{}(SortN{}) : SortN{} [function{}(), hook{}("INT.log2")]
   hooked-symbol Lblshl{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.shl")]
   hooked-symbol Lblshr{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.shr")]
   // go, every c-term and every d-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortN{}, K1:SortN{}, K2:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortN{}, K1:SortN{}, K2:SortN{}))) [functional{}()]
   // no element is both go and a c-term, go and a d-term, or a c-term and a d-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortN{}, X1:SortN{}, X2:SortN{}))) []
@@ -22,4 +22,10 @@ module C49-H2-INT-LOG2-ZERO
   // points of kk:t200-int-shift-log2
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllog2{}(\dv{SortN{}}("0")))) []
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}(Lbllog2{}(\dv{SortN{}}("5")), Lblshl{}(\dv{SortN{}}("-5"), \dv{SortN{}}("1")), Lblshr{}(\dv{SortN{}}("-5"), \dv{SortN{}}("1")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lbld{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbld{}(X0:SortN{}, X1:SortN{}, X2:SortN{}), Lbld{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{})), Lbld{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}), \and{SortN{}}(X2:SortN{}, Y2:SortN{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \exists{SortS{}}(X0:SortN{}, \exists{SortS{}}(X1:SortN{}, \exists{SortS{}}(X2:SortN{}, Lbld{}(X0:SortN{}, X1:SortN{}, X2:SortN{})))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

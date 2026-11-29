@@ -1,0 +1,25 @@
+[]
+module C1281-KDMUTWAD-T788-ADDRESS-DROPPED
+  sort SortS{} []
+  // N is Int's domain, by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // fa is FFI.address, by its hook, declared a function and not total, as K's text declares #functionAddress (ffi.md:129)
+  hooked-symbol Lblfa{}(SortT{}) : SortN{} [function{}(), hook{}("FFI.address")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortN{}), Lbld{}())) []
+  // go steps to c of fa at "f"
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfa{}(\dv{SortT{}}("f")))) []
+  // every c-term steps to d, which does not hold the argument
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortN{}), Lbld{}()) []
+endmodule []

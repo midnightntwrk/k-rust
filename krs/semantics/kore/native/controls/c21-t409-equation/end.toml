@@ -4,6 +4,13 @@
 # file.
 module = "C21-T409-EQUATION"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+An end under a decided default of an open point (KSHAPE2): the shaped text adds no no-confusion,
+injectivity or one-value axiom here (each constructor's facts are written by hand); beside the marks
+only the no-junk axiom of the constructors' sort is new.
+KSHAPE3: that axiom bounds f(a) to a constant's element and picks none; each class still gives b or
+c, each apart from d, so the residual and its finality stand.
 The text: at the one sort SortS{}, f a function symbol; e, f(X0) = b where X0 is a, with
 priority{}("-1"); e', f(X0) = c where X0 is a, with no priority mark; the rewrite axiom
 d => f(a). Each constant denotes one element, and no two share one.

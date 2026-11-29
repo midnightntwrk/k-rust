@@ -4,6 +4,10 @@
 # beside it from this file.
 module = "C344-MINTSLICE-HOST-VALUES-64-256"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+The added one-value axioms are of the total MINT operations at elements; a literal that denotes
+nothing under t427's no-value still gives them none, so the readings part as below (KSHAPE2).
 The text: a sort M{W} declared with hook{}("MINT.MInt"), sorts SixtyFour and TwoFiftySix with no
 attribute, a sort N declared with hook{}("INT.Int") and a sort B with hook{}("BOOL.Bool"); at the
 instance M{TwoFiftySix}, and (MINT.and) at (M{TwoFiftySix}, M{TwoFiftySix}) : M{TwoFiftySix}, bw

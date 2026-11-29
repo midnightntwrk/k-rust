@@ -4,6 +4,11 @@
 # it from this file.
 module = "C770-STRSLICE-T466-BASE2STRING-VALUES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Values read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and
+i2s's one value, which its total{}() already states; b2s is not total and gains nothing, so no added
+fact names or removes a Base2String value.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); b2s
 declared with hook{}("STRING.base2string") at (N, N) : T, function{}() and no total{}(), and i2s
 with hook{}("STRING.int2string") at (N) : T, function{}() and total{}(); constants go and c of six

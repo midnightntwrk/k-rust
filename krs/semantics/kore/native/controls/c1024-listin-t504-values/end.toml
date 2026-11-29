@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c1024-listin-t504-values (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1024-LISTIN-T504-VALUES"
+argument = '''
+Case plan group list-in-values (n1/CASEPLAN.toml): LIST.in at its stated values,
+kk:t504-list-membership-list2set points 1-3.
+The text: sorts S and KItem; N declared with hook{}("INT.Int") and B with hook{}("BOOL.Bool"); L with
+LIST.List's sort hook, its concat cat, element el (at KItem) and unit nil. q and k are constructors,
+K-shaped (one value each, injective, no confusion, no junk). li is hooked LIST.in at (KItem, L) : B,
+function{}() and total{}(), as K's text declares it (domains.md:1026), so it passes
+kk:t405-hook-attribute [ruling.kore] (2)'s test. No name is read (t405 [ruling.kore] (1)).
+Let L12 be cat(el(k(1)), el(k(2))), the sequence k(1), k(2), and L11 cat(el(k(1)), el(k(1))), the
+sequence k(1), k(1) (kk:t34-collection-values).
+The start is q(li(k(2), L12), li(k(1), L11), li(k(3), L12), li(k(0), nil)).
+The items compared. k is a constructor, injective, at the Int values 0, 1, 2 and 3, so k(m) and k(n)
+are one element where m = n and apart where m and n are apart: every comparison an item of the list
+needs is decided by a stated fact.
+The values (t504, settled: E in L is true where E is an item of L, false otherwise, a value at every
+argument):
+- li(k(2), L12): k(2) is L12's second item, true (t504 point 1);
+- li(k(1), L11): k(1) is an item, at two places, true (point 1);
+- li(k(3), L12): k(3) is apart from k(1) and k(2), false (point 2);
+- li(k(0), nil): the empty list holds no item, false (point 3).
+Each hook gives the operation's value, one element (kk:t405-hook-attribute (A)), and q at values is
+one element, a constructor term.
+The end. One final: q(true, true, false, false); no rewrite axiom, so the run ends at the start's
+value (kk:t07-undefined-initial-term gives no empty end, as the start has a value). It kills a mutant
+that answers in by the first item only, that counts a repeated item as absent, or that answers true
+at the empty list.
+'''
+
+[[end]]
+finals = ['Lblq{}(\dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("false"))']

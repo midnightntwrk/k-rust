@@ -4,6 +4,8 @@
 # beside it from this file.
 module = "C321-FLOATSLICE-T143-ABS-ZERO"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort F declared with hook{}("FLOAT.Float") and B with hook{}("BOOL.Bool"); neg, abs and
 sign declared with hook{}("FLOAT.neg"), ("FLOAT.abs") and ("FLOAT.sign"), function{}() and
 total{}(), at the sorts K's text declares them (domains.md:1536, 1562, 1608); constants go and c of

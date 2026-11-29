@@ -4,6 +4,8 @@
 # kore-k.toml beside it from this file.
 module = "C562-STRSLICE-T186-REPLACE-EMPTY-DESCRIPTION"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); rpl
 declared with hook{}("STRING.replace") at (T, T, T, N) : T, function{}() and no total{}(); constants
 go and c of two arguments at T; the one-value axioms of go and of every c-term; the apart axiom

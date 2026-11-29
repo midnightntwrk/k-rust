@@ -1,0 +1,24 @@
+[]
+module C1511-BUFFER-ONE-CONTENT
+  sort SortS{} []
+  // String is String's domain by its sort hook; SB is the StringBuffer sort by its sort hook, as STRING-BUFFER-HOOKED declares it (domains.md:1972)
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  hooked-sort SortSB{} [hook{}("BUFFER.StringBuffer")]
+  // yes and chk are constructors
+  symbol Lblyes{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblchk{}(SortSB{}, SortSB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // empty and concat are BUFFER.empty and BUFFER.concat by their hooks, each function and total as STRING-BUFFER-HOOKED
+  // declares them (domains.md:1973-1974); empty carries impure{}() as .StringBuffer does there
+  hooked-symbol Lblempty{}() : SortSB{} [function{}(), functional{}(), hook{}("BUFFER.empty"), impure{}(), total{}()]
+  hooked-symbol Lblconcat{}(SortSB{}, SortString{}) : SortSB{} [function{}(), functional{}(), hook{}("BUFFER.concat"), total{}()]
+  // the functional axioms kompile writes for the functions declared total
+  axiom{R} \exists{R}(Val:SortSB{}, \equals{SortSB{}, R}(Val:SortSB{}, Lblempty{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortSB{}, \equals{SortSB{}, R}(Val:SortSB{}, Lblconcat{}(K0:SortSB{}, K1:SortString{}))) [functional{}()]
+  // chk(X, X) steps to yes: X met twice
+  axiom{} \rewrites{SortS{}} (Lblchk{}(X:SortSB{}, X:SortSB{}), Lblyes{}()) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblyes{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblyes{}(), Lblchk{}(Y0:SortSB{}, Y1:SortSB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblchk{}(K0:SortSB{}, K1:SortSB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblchk{}(X0:SortSB{}, X1:SortSB{}), Lblchk{}(Y0:SortSB{}, Y1:SortSB{})), Lblchk{}(\and{SortSB{}}(X0:SortSB{}, Y0:SortSB{}), \and{SortSB{}}(X1:SortSB{}, Y1:SortSB{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblyes{}(), \exists{SortS{}}(X0:SortSB{}, \exists{SortS{}}(X1:SortSB{}, Lblchk{}(X0:SortSB{}, X1:SortSB{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

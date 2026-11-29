@@ -4,6 +4,11 @@
 # this file.
 module = "C101-KERR-T35-LEFT-OUT"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are r's injectivity, the one-value axioms of el and nil, which their hooks
+already give, and the no-junk axioms of S and SortKItem{} (a and b only); no idem law is added, so
+the erratum is still the one left out by t35's id.
 The text: a sort C declared with hook{}("SET.Set") whose element{}() attribute names el; cat, el and
 nil declared with hook{}("SET.concat") at (C, C) : C (cat also carrying idem{}(), an attribute kept beside the written laws (kk:t398-hooked-algebraic-attribute [ruling.kore] (1)) that warrants no generated idempotency axiom for SET.concat (kk:t35-set-concat-overlap [ruling.kore] (5))),
 hook{}("SET.element") at (SortKItem{}) : C and hook{}("SET.unit") at () : C; r at (C) : S, a and b at

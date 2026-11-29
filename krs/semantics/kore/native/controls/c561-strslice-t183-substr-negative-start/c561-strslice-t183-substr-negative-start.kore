@@ -4,15 +4,19 @@ module C561-STRSLICE-T183-SUBSTR-NEGATIVE-START
   // T is String's domain and N Int's, by their sort hooks; their names say nothing
   hooked-sort SortT{} [hook{}("STRING.String")]
   hooked-sort SortN{} [hook{}("INT.Int")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortT{}, SortT{}, SortT{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortT{}, SortT{}, SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // sub is STRING.substr, by its hook: function and total, as K's text declares it (domains.md:1758)
-  hooked-symbol Lblsub{}(SortT{}, SortN{}, SortN{}) : SortT{} [function{}(), total{}(), hook{}("STRING.substr")]
+  hooked-symbol Lblsub{}(SortT{}, SortN{}, SortN{}) : SortT{} [function{}(), total{}(), hook{}("STRING.substr"), functional{}()]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}, K2:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}, K2:SortT{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}))) []
   // go steps to c of three substrings at a negative startIndex below endIndex
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsub{}(\dv{SortT{}}("abc"), \dv{SortN{}}("-1"), \dv{SortN{}}("2")), Lblsub{}(\dv{SortT{}}("abc"), \dv{SortN{}}("-3"), \dv{SortN{}}("-1")), Lblsub{}(\dv{SortT{}}("abc"), \dv{SortN{}}("-1"), \dv{SortN{}}("5")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortT{}, Y1:SortT{}, Y2:SortT{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}), Lblc{}(Y0:SortT{}, Y1:SortT{}, Y2:SortT{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}), \and{SortT{}}(X1:SortT{}, Y1:SortT{}), \and{SortT{}}(X2:SortT{}, Y2:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblsub{}(K0:SortT{}, K1:SortN{}, K2:SortN{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortT{}, \exists{SortS{}}(X1:SortT{}, \exists{SortS{}}(X2:SortT{}, Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{})))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

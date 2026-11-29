@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c1510-buffer-hooks-values (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1510-BUFFER-HOOKS-VALUES"
+argument = '''
+The three BUFFER operations on a K-shaped text holding STRING-BUFFER-HOOKED's sentences only (n1
+CASEPLAN group buffer-tostring-built, points 1 and 2 of kk:t474-stringbuffer-modules). The BUFFER
+hooks stand in that module only, so the text is written by hand, not kompiled; it holds no subsort
+String < StringBuffer and no in-K rule (a text holding both modules is t474 (5)'s, not ruled).
+The text: String declared with hook{}("STRING.String"); SB with hook{}("BUFFER.StringBuffer"), the
+sort declaration of domains.md:1972; empty at () : SB with hook{}("BUFFER.empty") and impure{}(),
+concat at (SB, String) : SB with hook{}("BUFFER.concat") and toString at (SB) : String with
+hook{}("BUFFER.toString"), each function and total as domains.md:1973-1975 declares them, with the
+functional axioms kompile writes for them; the constructors go and r(String, String, String, String)
+with the axioms kompile writes for them; and one rewrite axiom go => r(toString(empty()),
+toString(concat(concat(empty(), "a"), "b")), toString(concat(empty(), "ab")), toString(empty())).
+The symbols' names are not read: each is its hook at its declared signature (kk:t405-hook-attribute
+[ruling.kore] (2)).
+The values (t474's statement and (2)). .StringBuffer is the buffer of empty content, +String appends
+its String to the end of the buffer's content, and StringBuffer2String gives the content. So
+toString(empty()) is "", toString(concat(concat(empty(), "a"), "b")) is "ab", "a" and then "b"
+appended, and toString(concat(empty(), "ab")) is "ab". Each production is function and total, so
+empty() is one element at both of its occurrences, and impure on it states nothing (t474 (4)): the
+first and fourth arguments are one string, "".
+The step. go's rule has no condition, so it applies at go; its right side is the one element
+r("", "ab", "ab", "") by r's functional axiom, go's one successor (kk:t02-step-successors). go and the
+r-terms are apart by the no-confusion axiom, and no rule's left side is an r-term, so it is final
+(kk:t06-final-configuration). The end is that one final.
+'''
+
+[[end]]
+finals = ['Lblr{}(\dv{SortString{}}(""), \dv{SortString{}}("ab"), \dv{SortString{}}("ab"), \dv{SortString{}}(""))']
