@@ -1401,9 +1401,6 @@ enum Settled<'a> {
     },
 }
 
-/// The shortest wait between two of [`resolve_live`]'s progress lines but its first and last.
-const RESOLVE_PROGRESS_EVERY: std::time::Duration = std::time::Duration::from_secs(10);
-
 /// The live resolution of each of `mutations` over `loaded`, at its place. With `admission`
 /// (`run --jobs`) each is a job of the command's admission ([`crate::jobs::run_admitted`]),
 /// charged the declared peak of one job as every job of the command is; without it the calling
@@ -1412,14 +1409,15 @@ const RESOLVE_PROGRESS_EVERY: std::time::Duration = std::time::Duration::from_se
 /// A resolution reads only `manifest`, `loaded` and its mutation, so where k-rust promises that
 /// a load is a function of its request (k-rust `docs/compatibility.md`, "Determinism and
 /// concurrency") its answer is the same on any thread. A load stopped for lack of stack is
-/// outside that promise, and kink-flow cannot tell from a failed resolution whether a stack stop
-/// failed it (a load's error has no stack-stop variant; `host-stack-refused` is one); so every
-/// resolution a worker made that failed is made again on the calling thread once the pool has
-/// drained, as the serial run makes it ([`crate::jobs`]). A failed resolution is rare, and a
-/// successful one is a load that completed.
+/// outside that promise, and kink-flow does not tell a stack stop from the other failures of a
+/// resolution (a load may report one among its errors, a refused segment as k-rust's
+/// `TermTooDeep`; `host-stack-refused` is one); so every resolution a worker made that failed is
+/// made again on the calling thread once the pool has drained, as the serial run makes it
+/// ([`crate::jobs`]). A failed resolution is rare, and a successful one is a load that completed.
 ///
-/// `progress` gets `run: resolved n of N` after the first and the last resolution, and after
-/// others at most every [`RESOLVE_PROGRESS_EVERY`]; no output reads it.
+/// `progress` gets `run: resolved n of N` as each resolution is made, n counted under one lock,
+/// so the lines are `1 of N` to `N of N` in order whatever thread made each: they depend on the
+/// list and the cache (which mutations the memo settled), never on time. No output reads them.
 fn resolve_live(
     manifest: &FlowManifest,
     loaded: &kink_corpus::LoadedSource,
@@ -1428,23 +1426,16 @@ fn resolve_live(
     progress: Option<&(dyn Fn(&str) + Sync)>,
 ) -> Vec<Result<ResolvedMutation, InvalidMutation>> {
     let total = mutations.len();
-    // The resolutions made, and when the last line was given.
-    let made = std::sync::Mutex::new((0usize, None::<std::time::Instant>));
+    // The resolutions made.
+    let made = std::sync::Mutex::new(0usize);
     let work = |mutation: &Mutation| {
         let resolved = resolve(manifest, loaded, mutation);
         if let Some(progress) = progress {
             let mut made = made
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            made.0 += 1;
-            if made.0 == total
-                || made
-                    .1
-                    .is_none_or(|at| at.elapsed() >= RESOLVE_PROGRESS_EVERY)
-            {
-                made.1 = Some(std::time::Instant::now());
-                progress(&format!("run: resolved {} of {total}", made.0));
-            }
+            *made += 1;
+            progress(&format!("run: resolved {made} of {total}"));
         }
         resolved
     };

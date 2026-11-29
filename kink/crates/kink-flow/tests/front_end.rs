@@ -376,7 +376,7 @@ fn a_refused_mutation_runs_nothing_and_writes_nothing() {
 /// the others, once, for `untargeted_rules` alone: as in the serial run it gets its refusal's row,
 /// no memo record and no call, every other mutation its memo record, and the rows, the
 /// untargeted rules and the cache's files are the serial run's. The progress says `run: resolved
-/// n of N`, n rising to N, the live resolutions after those the resolution memo settled.
+/// n of N` for each n from 1 to N, the live resolutions after those the memo settled.
 #[test]
 fn a_refused_mutation_resolved_on_the_jobs_writes_nothing() {
     let list = MutationList::read(&flow("calc").join("MUTATIONS.toml")).unwrap();
@@ -439,16 +439,10 @@ fn a_refused_mutation_resolved_on_the_jobs_writes_nothing() {
                 })
                 .collect::<Vec<_>>();
             assert_eq!(
-                resolved.first(),
-                Some(&1),
+                resolved,
+                (1..=live).collect::<Vec<_>>(),
                 "--jobs {jobs} {round}: {lines:?}"
             );
-            assert_eq!(
-                resolved.last(),
-                Some(&live),
-                "--jobs {jobs} {round}: {lines:?}"
-            );
-            assert!(resolved.is_sorted(), "{lines:?}");
             let rows = document["mutations"]
                 .as_array()
                 .unwrap()
