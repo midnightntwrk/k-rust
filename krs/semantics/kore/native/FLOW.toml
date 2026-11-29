@@ -331,6 +331,101 @@ cites = "kk:t143-float-special-operands"
 ticket = "KK-UNNAMED-DATA"
 reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which NaN not said; isNaN, a total function, is true at every NaN and false at 1.0, a number (t90 (2)), so the two are two elements and ==K is false under every choice nan-sign-after-negation's rest leaves: the end is c(false); kore.k answers the unnamed application of ==K (rule t296-keq-unnamed), not reading which data the unnamed NaN can be"
 
+# Batch 1 (e5's n1 case plan, c1000-c1065): 21 controls whose end the entries' rulings state and
+# kore.k does not reach yet; each answers a construct ticket of the gate (TICKETS.toml). A hook no
+# row of kore.k's table reads (FLOAT, STRING's float conversions, LIST.make, updateAll, fill, in,
+# getMInt and updateMInt, BUFFER) answers KK-WAVE0-S2-HOOK; a \dv of KVAR.KVar's sort KK-WAVE0-S2-DV;
+# a left side with a predicate conjunct other than a requires KK-WAVE0-S2-SIDE; assoc sugar
+# KK-WAVE0-S2-ASSOC; a claim sentence KK-WAVE0-S2-CLAIM; a string literal written as a pattern
+# KK-WAVE0-S2-STRING. Each `reaches` is kore.k's answer by krust krun on the control's text and start
+# (READINGS readings{}()), of kore.k at kdbatch1 over main b6d4e10fba (2026-11-29), read with
+# answer.ts. Each waiver goes when the slice that reads its construct lands. FLOATREST (2026-11-29)
+# read FLOAT.exponent, FLOAT.float2int at a NaN and STRING.floatFormat at "%Rb": c1004, c1005 and
+# c1007 equal their ends (krust krun of kore.k at kdfloatrest, answer.ts), and their waivers are gone.
+# FLOATZERO (2026-11-29) read exp, cos, sin, atan, log, tan, asin, acos and atan2 at their ruled
+# points, a zero whose sign is unnamed read back by the comparisons, and Float2String and
+# String2Float: c1000, c1003 and c1006 equal their ends (krust krun of kore.k at kdfloatzero,
+# answer.ts --expect), and their waivers are gone.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1001-float-integral-max-min-root/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t247-float-round-integral"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t247, t523 and t522 (settled) state floor, ceil, trunc, max, min and root at the listed instances, each a datum of the operand's format: the end is c(2.0, -2.0, 5.0, 2.0f, 2.0, -3.0, 1.5f, 1.5, 0.5f); kore.k reads none of these FLOAT hooks and answers the hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t535-float-pow-exact"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k reads none of FLOAT.pow, FLOAT.rem or FLOAT.rat2float and answers the hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1008-kvar-token-sort/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
+cites = "kk:t742-kvar-sort"
+ticket = "KK-WAVE0-S2-DV"
+reason = "t742 (settled): each KVar token is one element given by its text, _5 and _ two, so d(_5) matches no d(_) and the end is {d(_5)}; kore.k does not read a \\dv of a sort hooked KVAR.KVar and answers the \\dv ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1040-gram-iff-forall-floor/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
+cites = "kk:t746-definedness-equality-membership"
+ticket = "KK-WAVE0-S2-SIDE"
+reason = "t745 and t746 (settled): the \\floor of a double-negation \\iff and the \\forall of a \\ceil hold everywhere and \\floor{T,S}(a) nowhere, so by t234 only the first rule applies and the end is {c1}; kore.k does not read a left side's predicate conjunct of these connectives and answers the side ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1041-gram-assoc-chain/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ASSOC\\\"\",\"String\"))" } }] }
+cites = "kk:t691-assoc-chain"
+ticket = "KK-WAVE0-S2-ASSOC"
+reason = "t691 (1)(a)-(b): \\left-assoc and \\right-assoc of p(a, b, c) stand for p(p(a, b), c) and p(a, p(b, c)), two elements of a free constructor, so the end is that r; kore.k does not expand assoc sugar and answers its ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1042-gram-claim-sentence/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CLAIM\\\"\",\"String\"))" } }] }
+cites = "kk:t692-claim-sentence"
+ticket = "KK-WAVE0-S2-CLAIM"
+reason = "t692 (2): a claim is no axiom of the module's theory and adds no step, so go => c alone runs and the end is {c}; kore.k answers the claim ticket at a claim sentence in scope"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1044-gram-string-literal-alone/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STRING\\\"\",\"String\"))" } }] }
+cites = "kk:t751-string-literal-pattern"
+ticket = "KK-WAVE0-S2-STRING"
+reason = "t751 (3) and (7), refuses = true: an axiom whose pattern is a string literal alone leaves the module no theory, so a run asked of it is refused naming t751; kore.k answers the ticket of a string literal written as a pattern"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1061-attr-stringbuffer-impure/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t474-stringbuffer-modules"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t474: StringBuffer2String of .StringBuffer with \"a\" and \"b\" appended is \"ab\", of .StringBuffer \"\", and impure states nothing, so the end is c(\"ab\", \"\"); kore.k reads no BUFFER hook and answers the hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1062-sort-id-kvar-token/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
+cites = "kk:t742-kvar-sort"
+ticket = "KK-WAVE0-S2-DV"
+reason = "t742 (settled): the KVars x, _ and _5 are three elements, and the written apart sentence of t401 (2) parts the injected KVar x from every injected Id, so neither bad rule matches and the end is c(inj(x), _5); kore.k does not read a \\dv of a sort hooked KVAR.KVar and answers the \\dv ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1063-sort-library-constructor-sorts/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
+cites = "kk:t782-unification-world"
+ticket = "KK-WAVE0-S2-SIDE"
+reason = "t772, t778 and t782: Stream's and FFIType's constructors are apart and MetaVariable has an element in every model, so go's conjunct \\exists X:MetaVariable. \\top holds and the end is c(#istream(0), #sint); kore.k does not read a left side's \\exists and answers the side ticket"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

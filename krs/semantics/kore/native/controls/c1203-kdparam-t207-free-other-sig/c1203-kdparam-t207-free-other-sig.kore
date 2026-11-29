@@ -1,0 +1,17 @@
+[]
+module C1203-KDPARAM-T207-FREE-OTHER-SIG
+  sort SortS{} []
+  // N is Int's domain, by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // fr is FFI.free, by its hook, a function, at (N) : N, not K's signature (SortKItem{}) : SortK{}
+  hooked-symbol Lblfr{}(SortN{}) : SortN{} [function{}(), hook{}("FFI.free")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of fr at 5
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfr{}(\dv{SortN{}}("5")))) []
+endmodule []
