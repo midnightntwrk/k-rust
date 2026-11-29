@@ -96,7 +96,7 @@ parameter = "equation-owise-beside-priority"
 policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
 decided_by = "KCore"
-reason = "rule-owise-beside-priority's policy, for equations: an equation's number restricts its premise as a rule's does (kk:t12-eq-priority-owise, re-ruled). priority-attribute holds where N < 200, priority-owise where N > 200, and at N = 200 the two agree. kk:t212-eq-owise-prio40 is its N = 40 instance and folds in here."
+reason = '''An equation's priority restricts when it is used as a rule's restricts when it applies (kk:t12-eq-priority-owise), and the manual introduces owise and priority with a function's rules (user_manual.md:1716-1741), so an equation carrying owise and priority(N) is, as at row rule-owise-beside-priority, one assigned the numbers 200 and N, used at the smaller. That is priority-attribute where N < 200 and priority-owise where N > 200, the two agreeing at N = 200, with owise read as the priority 200 the manual defines it to be and nothing else. kk:t212-eq-owise-prio40 is its N = 40 instance.'''
 
 # The end in default mode (SCHEMA.md 2.3): the policy least-candidate takes priority-attribute here,
 # since e's one stated number, 40, is below owise's 200; e has 40 and restricts e' of 50, whose

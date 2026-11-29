@@ -118,7 +118,7 @@ parameter = "rule-owise-beside-priority"
 policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
 decided_by = "KCore"
-reason = "The same policy as rule-with-two-priorities, over the sources: priority-attribute where N < 200, priority-owise where N > 200, and at N = 200 the two agree (kk:t246-owise-prio200-agree). Each pick is the reading of one K sentence, never a selection no sentence states. Owise beside two or more numbers takes rule-with-two-priorities' default (kk:t424-rewrite-owise-beside-another-priority (6))."
+reason = '''The manual defines owise as a priority: "when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`" (user_manual.md:1739-1741), so a rule carrying owise and priority(N) is a rule assigned two numbers, 200 and N. Row rule-with-two-priorities reads such a rule by what assigning a number means: rules are tried in increasing order of priority (1727-1730), so a rule assigned two numbers is tried at the smaller and acts there. Here that is priority-attribute where N < 200 and priority-owise where N > 200, the two agreeing at N = 200 (kk:t246-owise-prio200-agree), and owise beside two or more numbers is the least of them all (kk:t424-rewrite-owise-beside-another-priority (6)). Reading owise as a mark of another kind, a place after the other rules that a number beside it cannot move, would give the one attribute two meanings: a priority when alone, and something else beside a number.'''
 
 [[note]]
 implementation = "kore.k"
