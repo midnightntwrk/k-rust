@@ -7,7 +7,7 @@ module C1005-FLOAT-FLOAT2INT-NAN
   symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // Float2Int, by its hook attribute, a function and total, as K's text declares it (domains.md:1662)
-  hooked-symbol Lblf2i{}(SortF{}) : SortN{} [function{}(), total{}(), hook{}("FLOAT.float2int")]
+  hooked-symbol Lblf2i{}(SortF{}) : SortN{} [function{}(), total{}(), hook{}("FLOAT.float2int"), functional{}()]
   // the functional axiom kompile writes for a symbol declared total: every f2i-term denotes exactly one element
   axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblf2i{}(K0:SortF{}))) [functional{}()]
   // go steps to c of f2i at the NaN literal

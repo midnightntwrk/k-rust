@@ -8,7 +8,7 @@ module C1006-STRING-FLOAT2STRING-STRING2FLOAT
   symbol Lblc1{}(SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblc2{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // Float2String, by its hook attribute, a function and total, as K's text declares it (domains.md:1813)
-  hooked-symbol Lblf2s{}(SortF{}) : SortT{} [function{}(), total{}(), hook{}("STRING.float2string")]
+  hooked-symbol Lblf2s{}(SortF{}) : SortT{} [function{}(), total{}(), hook{}("STRING.float2string"), functional{}()]
   // String2Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1815)
   hooked-symbol Lbls2f{}(SortT{}) : SortF{} [function{}(), hook{}("STRING.string2float")]
   // the functional axiom kompile writes for a symbol declared total: every f2s-term denotes exactly one element

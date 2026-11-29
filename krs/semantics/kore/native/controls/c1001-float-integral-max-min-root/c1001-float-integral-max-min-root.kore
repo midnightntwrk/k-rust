@@ -7,9 +7,9 @@ module C1001-FLOAT-INTEGRAL-MAX-MIN-ROOT
   symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblc{}(SortF{}, SortF{}, SortF{}, SortF{}, SortF{}, SortF{}, SortF{}, SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // floorFloat, ceilFloat and truncFloat, by their hook attributes, functions and total, as K's text declares them (domains.md:1610-1612)
-  hooked-symbol Lblfloor{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.floor")]
-  hooked-symbol Lblceil{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.ceil")]
-  hooked-symbol Lbltrunc{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.trunc")]
+  hooked-symbol Lblfloor{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.floor"), functional{}()]
+  hooked-symbol Lblceil{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.ceil"), functional{}()]
+  hooked-symbol Lbltrunc{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.trunc"), functional{}()]
   // rootFloat, maxFloat and minFloat, by their hook attributes, functions not total, as K's text declares them (domains.md:1607, 1622, 1623)
   hooked-symbol Lblroot{}(SortF{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.root")]
   hooked-symbol Lblmax{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.max")]

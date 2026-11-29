@@ -7,7 +7,7 @@ module C1004-FLOAT-EXPONENT-VALUE
   symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblc{}(SortN{}, SortN{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // exponentFloat, by its hook attribute, a function and total, as K's text declares it (domains.md:1527)
-  hooked-symbol Lblexp2{}(SortF{}) : SortN{} [function{}(), total{}(), hook{}("FLOAT.exponent")]
+  hooked-symbol Lblexp2{}(SortF{}) : SortN{} [function{}(), total{}(), hook{}("FLOAT.exponent"), functional{}()]
   // the functional axiom kompile writes for a symbol declared total: every exp2-term denotes exactly one element
   axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblexp2{}(K0:SortF{}))) [functional{}()]
   // go steps to c of exp2 at three normal data, none a zero

@@ -7,10 +7,10 @@ module C1000-FLOAT-TRANSCENDENTAL-AT-ZERO
   symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblc{}(SortF{}, SortF{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // expFloat, cosFloat, sinFloat and atanFloat, by their hook attributes, functions and total, as K's text declares them (domains.md:1613, 1615, 1616, 1620)
-  hooked-symbol Lblexp{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.exp")]
-  hooked-symbol Lblcos{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.cos")]
-  hooked-symbol Lblsin{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.sin")]
-  hooked-symbol Lblatan{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.atan")]
+  hooked-symbol Lblexp{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.exp"), functional{}()]
+  hooked-symbol Lblcos{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.cos"), functional{}()]
+  hooked-symbol Lblsin{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.sin"), functional{}()]
+  hooked-symbol Lblatan{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.atan"), functional{}()]
   // logFloat, tanFloat, asinFloat and acosFloat, by their hook attributes, functions not total, as K's text declares them (domains.md:1614, 1617-1619)
   hooked-symbol Lbllog{}(SortF{}) : SortF{} [function{}(), hook{}("FLOAT.log")]
   hooked-symbol Lbltan{}(SortF{}) : SortF{} [function{}(), hook{}("FLOAT.tan")]

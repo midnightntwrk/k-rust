@@ -20,4 +20,7 @@ module C1022-LISTOFF-T356-FILL
   axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
   axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
   axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortL{}, \exists{SortS{}}(X1:SortL{}, \exists{SortS{}}(X2:SortL{}, \exists{SortS{}}(X3:SortKItem{}, \exists{SortS{}}(X4:SortN{}, Lblq{}(X0:SortL{}, X1:SortL{}, X2:SortL{}, X3:SortKItem{}, X4:SortN{})))))), \bottom{SortS{}}()) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblcat{}(K0:SortL{}, K1:SortL{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblnil{}())) [functional{}()]
 endmodule []
