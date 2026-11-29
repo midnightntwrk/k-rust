@@ -218,6 +218,6 @@ text = '''kompile 7.1.337 refuses the text (kompile.txt) with "Inconsistent toke
 
 [default]
 parameter = "literal-two-token-productions"
-reading = "rest"
+reading = "per-production"
 decided_by = "KCore"
-reason = '''No sentence chooses between per-production and one-terminal (kk:t430-literal-two-prec (4)). No evaluating backend lexes a program: LLVM and Haskell read the KORE kompile writes, and kompile 7.1.337 refuses the text [measured: krs/semantics/kore/texts/t430-literal-two-prec/kompile.txt:6], so no implementation behaves at the point. Common-value finds no outcome both readings allow: bar(abc) parses under both, foo(abc) under one-terminal only. So the default is rest. The text is valid, bar(abc) parses with abc a token of sort Bar, and foo(abc) is refused, naming kk:t430-literal-two-prec. kompile's refusal departs from every reading, since each makes the text valid. A default names a hypothesis; it discharges nothing.'''
+reason = '''Two token productions that write one string give the lexer two tokens of two sorts, and the lexer sorts a token without consulting the parse (user_manual.md:673-677). The literals are equally specific, so specificity orders nothing between them, and the prec sentence (683-686) applies as written: the production with higher precedence is tried first, and the user wrote 2 above 1. So abc lexes as Bar: bar(abc) parses and foo(abc) does not (kk:t430-literal-two-prec). one-terminal would leave a literal token production's prec ordering nothing, and kompile 7.1.337's refusal of the text departs from every reading.'''
