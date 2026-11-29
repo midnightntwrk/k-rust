@@ -155,6 +155,9 @@ t733-left-to-right-taken = ["defaults"]
 t785-size-from-overlapping-matches-evidence = ["hooks"]
 t534-reject-large-count-evidence = ["hooks"]
 t713-utf8-bytes-evidence = ["hooks"]
+# The evidence mutant at kk:t796's settled middle-scope (KDSUBSTWALK): it breaks the hooks premise,
+# SUBSTITUTION.substOne and substMany being their described operation at a binder's middle argument.
+t796-rename-inserted-evidence = ["hooks"]
 t186-rest-taken = ["defaults"]
 t186-equation-taken = ["defaults"]
 t186-description-past-length-taken = ["defaults"]
@@ -419,6 +422,7 @@ t476-kvar-position-position-rest-taken = ["defaults"]
 t476-uncovered-argument-uncovered-no-value-taken = ["defaults"]
 t476-capture-not-prevented = ["hooks"]
 t476-bound-replaced = ["hooks"]
+t796-middle-bound = ["hooks"]
 t770-exhaustive-taken = ["defaults"]
 # Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
 # from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at

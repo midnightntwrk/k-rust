@@ -3065,10 +3065,40 @@ id = "t476-bound-replaced"
 misunderstanding = "A misreading, no reading: the substitution replaces the occurrences of a key inside a binder whose bound variable is that key (against kk:t476-substitution-capture-aware (2), under every reading: such an occurrence is bound and stays, substitution.md:13-15 and 65-68; (lambda x . x)[y / x] is lambda x . x). The edit is at the labelled rule t476-bound-stays (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: (lambda x . x)[y / x] is lambda x . x; taken, lambda x . y. So does native/controls/c1493-kdsubst-t476-substmany: (lambda y . app(x, y))[x |-> z y |-> z] is lambda y . app(z, y); taken, lambda y . app(z, z)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
-    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))'''
-  replace = '''rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
-    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, M, Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))'''
+  find = '''rule [t476-bound-stays]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(Bo:KorePattern, .KorePatterns))
+    => sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))'''
+  replace = '''rule [t476-bound-stays]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(Bo:KorePattern, .KorePatterns))
+    => sCons(sw(Fa, M, Bd |Set SetItem(X), Bo), sOks(.KorePatterns))'''
+
+[[mutation]]
+id = "t796-middle-bound"
+misunderstanding = "A misreading, no reading: a binder's arguments between the first and the last are under the binder, as its last is, so there the bound KVar's occurrences stay and a value put in with that KVar free is a capture (against kk:t796-binder-middle-nonterminals (1), (2) and (6), settled: substitution.md:67-68 names the last nonterminal as the one holding the term that is bound, so a middle one is outside it, its occurrences free and replaced, and a value put in there captured by no binding of that KVar; (4) considers a scope reaching the middle nonterminals, as a recursive binding would, and finds no sentence naming it). It is the scope the departure row binder-middle-capture, dropped by KCore's rel51, read at the capture case. The edits are at the labelled rules t796-middle-free (the walk) and t796-middle-free-fv (the free KVars of a value), kore.k section 16, SUBSTSLICE. native/controls/c1309-kdsubst-t796-middle-capture kills it: (let y = x in y)[x |-> y] is let y = y in y, so go => c(..) ends {c(let y = y in y)}; taken, the inserted y in the middle is captured by let's y, the capture is prevented and the value is the unnamed application itself (t476-capture-unnamed), {c((let y = x in y)[x |-> y])} (measured by krust krun of the mutant's definition, KDSUBSTWALK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t796-middle-free]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => sCons(sw(Fa, M, Bd, P), swRest(Fa, M, Bd, X, `kore'Patterns`(Q, Qs)))'''
+  replace = '''rule [t796-middle-free]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), P), swRest(Fa, M, Bd, X, `kore'Patterns`(Q, Qs)))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t796-middle-free-fv]: fvRest(Fa, Kv, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => fvUnion(fvOf(Fa, P), fvRest(Fa, Kv, `kore'Patterns`(Q, Qs)))'''
+  replace = '''rule [t796-middle-free-fv]: fvRest(Fa, Kv, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => fvUnion(fvBind(Kv, fvOf(Fa, P)), fvRest(Fa, Kv, `kore'Patterns`(Q, Qs)))'''
+
+[[mutation]]
+id = "t796-rename-inserted-evidence"
+misunderstanding = "An evidence mutant of kk:t796-binder-middle-nonterminals, no reading of its text: a measured implementation's value at the capture case (LLVM, PROBE19 Part B case 05: (let y = x in y)[y / x] is let y = y0 in y, the inserted y renamed in the middle while the binder and its bound term keep y, as if the middle were under the binder; the registry's former departure row binder-middle-capture, column rename-inserted). The edits state that and no more: in a middle argument of a binder whose bound KVar is X, a value put in that is X itself is put in as the KVar named X's text followed by 0 (the walk's map carries the renamed value under the mark kvIs(X), which no KVar key equals, and the occurrence rule swVar puts the marked value where one is given); elsewhere the walk is unchanged. It is no reading of the text: kk:t796-binder-middle-nonterminals is settled at middle-scope ((2), (6)): the inserted y lands outside the binder's bound term, so no capture arises and no renaming is called for, and (let y = x in y)[y / x] is let y = y in y under the kvar-position default variable-last; let y = y0 in y has another free KVar than that term, so it is no alpha-variant of it. LLVM does not link substMany (case 06), so the T[M] form is this sense carried to substMany, as the walk is one for both. native/controls/c1309-kdsubst-t796-middle-capture kills it: go => c((let y = x in y)[x |-> y]) ends {c(let y = y in y)}; taken, {c(let y = y0 in y)} (measured by krust krun of the mutant's definition, KDSUBSTWALK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t796-middle-free]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => sCons(sw(Fa, M, Bd, P), swRest(Fa, M, Bd, X, `kore'Patterns`(Q, Qs)))'''
+  replace = '''rule [t796-middle-free]: swRest(Fa, M, Bd, \dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => sCons(sw(Fa, M [ kvIs(\dv { K } ( L )) <- `kore'App`(#token("inj", "KoreId"), `kore'Sorts`(K, `kore'Sorts`(kitemSort(), .KoreSorts)), `kore'Patterns`(strDv(K, unquote(kstring(L)) +String "0"), .KorePatterns)) ], Bd, P), swRest(Fa, M, Bd, \dv { K } ( L ), `kore'Patterns`(Q, Qs)))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ X ]}:>KorePattern) requires X in_keys(M)'''
+  replace = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ kvarOf(Fa, {M [ X ]}:>KorePattern) ] orDefault M [ X ]}:>KorePattern) requires X in_keys(M)'''
 
 [[mutation]]
 id = "t469-empty-range-element-empty-range-unit-taken"
