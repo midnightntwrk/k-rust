@@ -249,6 +249,13 @@ pub fn definition_digest(definition: &Definition, spec_module: &str) -> String {
 ///   was `\bottom` where K satisfies it at every `X` but 0, and a claim whose constraints held
 ///   such an operand could be proven vacuously, or a branch pruned; every proof saved under the
 ///   previous reading is set aside.
+/// - `equation-requires-readings-recorded-7`: an equation's `requires` read at its condition slot
+///   records `requires-predicate-at-bool` and `requires-of-several-values-or` where the step rests
+///   on them, so a strict proof that applies such an equation now stops at the row, and a
+///   default-mode proof lists the reading. The previous reading took both silently, so a saved
+///   strict `proven` could stand where a fresh proof stops, and a saved default-mode proof lists
+///   no reading where a fresh one lists it; a cache must give what a fresh run gives in every
+///   mode, so every proof saved under the previous reading is set aside (ruling a8).
 ///
 /// The backend gives a claim its reading when it internalizes it
 /// (`k_rust_backend::claim::internalize_reachability_claim` and
@@ -259,7 +266,7 @@ pub fn definition_digest(definition: &Definition, spec_module: &str) -> String {
 /// solver's reading of a predicate, or to the facts the solver is given. A change that only
 /// proves more (a completeness gain) need not, since every answer the previous reading gave
 /// still holds.
-const CLAIM_READING: &str = "discarded-operand-conjunction-definedness-6";
+const CLAIM_READING: &str = "equation-requires-readings-recorded-7";
 
 /// The provider of a definition's hook table that computes some of its provided hooks
 /// (`k_rust_backend::hook_table`), by its identity: what a proof that evaluated one of its hooks
