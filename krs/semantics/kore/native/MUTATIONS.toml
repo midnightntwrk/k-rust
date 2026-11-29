@@ -2721,11 +2721,11 @@ replace = "=> undecided(noModelAnswer())"
 
 [[mutation]]
 id = "t407-overload-equal-covered-only-taken"
-misunderstanding = "kk:t407-overload-uncovered's reading overload-equal-covered-only is taken at every family: the tutorial's distinctness and the projection do not reach overloaded productions at all, so nothing is stated of a general production's term at arguments its more specific overload does not cover, and kore.k answers the ticket KK-OVL-UNCOVERED there (against the registry's decided policy meet-closed-family, parameter overload-uncovered-arguments, which picks overload-equal for a family closed under meets: the term shares no element with the specific production's terms). The edit is rule [t407-overload-equal-uncovered]'s right side. native/controls/c381-ovl-uncovered-ticket kills it: the start sumEE(a, a), a a constructor of SortE and no injected element of SortV, against r = sumEI(E, I) => c; the family is meet-closed, so under the default the start is apart from every sumEI term and the end is {sumEE(a, a)}; taken, unsupported(\"KK-OVL-UNCOVERED\"), kore.k's answer before OVLSLICE's increment 2"
+misunderstanding = "kk:t407-overload-uncovered's reading overload-equal-covered-only is taken at every family: the tutorial's distinctness and the projection do not reach overloaded productions at all, so nothing is stated of a general production's term at arguments its more specific overload does not cover, and whether the specific production's pattern holds of it is a fact the theory does not state, whose interim kore.k answers as the missing fact's ticket KK-WAVE0-L3-UNSTATED, as rule [t407-overload-equal-covered-only-uncovered] does at a family that is not meet-closed (against the registry's decided policy meet-closed-family, parameter overload-uncovered-arguments, which picks overload-equal for a family closed under meets: the term shares no element with the specific production's terms). The edit is rule [t407-overload-equal-uncovered]'s right side. native/controls/c381-ovl-uncovered-ticket kills it: the start sumEE(a, a), a a constructor of SortE and no injected element of SortV, against r = sumEI(E, I) => c; the family is meet-closed, so under the default the start is apart from every sumEI term and the end is {sumEE(a, a)}; taken, unsupported(\"KK-WAVE0-L3-UNSTATED\") (before OVLCOV the edit answered unsupported(\"KK-OVL-UNCOVERED\"), kore.k's answer before OVLSLICE's increment 2)"
 [[mutation.edit]]
 file = "kore.k"
 find = "rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => apart"
-replace = "rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => undecided(unsupported(ticketOvlUncovered()))"
+replace = "rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => undecided(unsupported(ticketUnstated()))"
 
 [[mutation]]
 id = "t407-as-written-taken"
@@ -2749,11 +2749,19 @@ replace = "ovlArgsOf(Us:KorePatterns)) => apart"
 
 [[mutation]]
 id = "t407-meet-test-dropped"
-misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is read without its test: overload-equal is picked at every family, closed under meets or not, so a general production's term at arguments a more specific overload does not cover is apart from that overload's terms (against the policy's reason: without a member at the meet of two productions whose argument sorts share a lower bound, overload-equal has no model there, and the pick is overload-equal-covered-only, which states nothing of such a term). The edit makes the meet test true. native/controls/c640-ovl-not-meet-closed kills it: Q at (SortE, SortE), L at (SortV, SortE), R at (SortE, SortV), no member at (SortV, SortV), r = L(X, Y) => c, the start Q(a, a); under the default nothing is stated of Q(a, a) against L's terms and kore.k answers unsupported(\"KK-OVL-UNCOVERED\"); taken, the start is apart from every L-term and the end is {Q(a, a)}"
+misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is read without its test: overload-equal is picked at every family, closed under meets or not, so a general production's term at arguments a more specific overload does not cover is apart from that overload's terms (against the policy's reason: without a member at the meet of two productions whose argument sorts share a lower bound, overload-equal has no model there, and the pick is overload-equal-covered-only, which states nothing of such a term). The edit makes the meet test true. native/controls/c640-ovl-not-meet-closed kills it: Q at (SortE, SortE), L at (SortV, SortE), R at (SortE, SortV), no member at (SortV, SortV), r = L(X, Y) => c, the start Q(a, a); under the default nothing is stated of Q(a, a) against L's terms and kore.k answers the missing fact's ticket unsupported(\"KK-WAVE0-L3-UNSTATED\") (rule [t407-overload-equal-covered-only-uncovered]; unsupported(\"KK-OVL-UNCOVERED\") before OVLCOV); taken, the start is apart from every L-term and the end is {Q(a, a)}. The edit is in ovlDownMatch's rule, the meet-closed reading's verdict, which then is apart before the covered-only rule is asked"
 [[mutation.edit]]
 file = "kore.k"
-find = "=> ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool"
-replace = "=> ovlUncoveredMatch(true andBool"
+find = "ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool"
+replace = "ovlUncoveredMatch(true andBool"
+
+[[mutation]]
+id = "t407-overload-equal-taken-unclosed"
+misunderstanding = "kk:t407-overload-uncovered's reading overload-equal is taken at a family that is not meet-closed: a general production's term at arguments a more specific overload does not cover shares no element with that overload's terms, whether or not the family has a member at every meet (against the registry's decided policy meet-closed-family, parameter overload-uncovered-arguments, which there picks overload-equal-covered-only: nothing is stated of such a term, since overload-equal's distinctness of two members whose argument sorts share a lower bound no member stands at contradicts the restriction through the general one, and under it such a theory has no model, which kore.k does not test). The edit is rule [t407-overload-equal-covered-only-uncovered]'s right side, apart. native/controls/c640-ovl-not-meet-closed kills it: Q at (SortE, SortE), L at (SortV, SortE), R at (SortE, SortV), no member at (SortV, SortV), r = L(X, Y) => c, the start Q(a, a); under the default whether Q(a, a) is some L-term is not stated and kore.k answers unsupported(\"KK-WAVE0-L3-UNSTATED\"); taken, the start is apart from every L-term and the end is {Q(a, a)}"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t407-overload-equal-covered-only-uncovered]: ovlCoveredOnly(undecided(_), true) => undecided(unsupported(ticketUnstated()))"
+replace = "rule [t407-overload-equal-covered-only-uncovered]: ovlCoveredOnly(undecided(_), true) => apart"
 
 [[mutation]]
 id = "t330-distinct-taken"
@@ -3434,6 +3442,20 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading injective
     => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
        andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
        andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool (hookOf(At, F) ==String "" andBool notBool equatedSym(F) in Fu))'''
+
+# RMGUARD: the range map's guarded fact (k-rust-a8's ruling of 2026-11-30, A). An element at a
+# proper Int range and a concatenation of range maps whose ranges meet nowhere each have one value
+# (kk:t469-rangemap-element-choice-writings (1), kk:t355-rangemap-off-domain (1), the hook convention
+# kk:t405-hook-attribute [ruling.kore] (2)); kore.k reads it where a step checks its terms' one value.
+[[mutation]]
+id = "rangemap-guarded-fact-unread"
+misunderstanding = "The range map's guarded fact is not read, against k-rust-a8's ruling of 2026-11-30: R r|-> V (RANGEMAP.elementRng) at a proper Int range has one value, the range map binding each key of R to V (kk:t469-rangemap-element-choice-writings (1), the hook giving r|-> that operation, kk:t405-hook-attribute [ruling.kore] (2)), and the concatenation (RANGEMAP.concat) of range maps whose ranges meet nowhere has one value, the range map of their pairs (kk:t355-rangemap-off-domain (1)), so where a step checks that its source and successors denote one element each, such terms pass. The edit is at the labelled rule t469-rangemap-guarded-fact (kore.k section 12, headGuard), which then keeps oneValueWhy's answer, KK-WAVE0-L3-UNSTATED at r|-> and the concatenation, each declared function{}() alone. native/controls/c1787-kdrmguard-t469-rangemap-step tells it apart: go => r(rcat([5, 7) r|-> 2, [0, 2) r|-> 1)) ends {r(rcat([5, 7) r|-> 2, [0, 2) r|-> 1))} under kore.k; unread, the step's successor check answers unsupported(KK-WAVE0-L3-UNSTATED) (measured by krust krun of the mutant's own kcompile and answer.ts, RMGUARD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
+    => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))'''
+  replace = '''rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, _:KorePatterns)
+    => W'''
 
 [[mutation]]
 id = "t469-empty-range-element-empty-range-unit-taken"
