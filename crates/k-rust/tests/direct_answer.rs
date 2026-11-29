@@ -417,6 +417,27 @@ fn a_theory_with_an_unread_unit_law_answers_no_finals() {
     }
 }
 
+/// c706's text writes `a` and `b` apart and `c` one way (form F3), so `c(b)` shares no element
+/// with r1's left side `c(\and(\top, a))`, which denotes what `c(a)` does: the start is final in
+/// either mode, with no remainder of r1 left on it. Before the one-way sentence was read, krust
+/// answered `c(b)` beside `\not(c(a))` and a conditioned step to `r`.
+#[test]
+fn a_rule_whose_left_side_a_one_way_sentence_separates_leaves_no_remainder() {
+    let document = catalogue().join("native/controls/c706-lhs-top-and-apart/kore-k.toml");
+    let (text, start, module) = case_inputs(&document);
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match direct_record(&text, &module, &start, BUDGET, mode)
+            .unwrap()
+            .answer
+        {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), [compact("Lblc{}(Lblb{}())")], "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
 /// A valid text whose `$MODULE` names none of its modules denotes no theory, so the request is
 /// refused naming kk:t462-requested-module-absent. The contrast, the text's own module, answers
 /// finals.
