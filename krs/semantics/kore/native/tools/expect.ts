@@ -717,7 +717,8 @@ function controlKeys(doc: Record<string, unknown>, where: string): void {
 
 // CONTROL_DEFAULT_END (k-rust-a8's ruling (2), 2026-11-29): a control's end.toml may state a
 // top-level [default_end] beside its [[end]] blocks: one end key and `defaults`, the table
-// parameter = reading of the registry's decided readings that end is taken under. The strict block
+// parameter = reading of the registry's decided readings that end is taken under (at a policy, a pick
+// or the policy's own name, END_DEFAULTS below). The strict block
 // then states what the text settles, an open end; the strict document (readings{}()) is written
 // from default_end, since kore.k's no-hypothesis run answers each decided point's default, as an
 // entry's is (DEFAULT_MODE_DOCUMENT). The defaults then stand in default_end only: the strict block
@@ -745,7 +746,8 @@ function controlDefaultEnd(value: unknown, strict: Block, where: string): End {
 // readings as written; the shape is checked here, the readings against the read-table by classify.
 // END_DEFAULTS (k-rust-a8's ruling 2, 2026-11-28): the strict block may state `defaults`, a table
 // parameter = reading of the decided readings its end rests on (each a registry parameter's default
-// reading, or the pick of its policy), and `[[end.spurious]]` markers, each exactly `mutant` and
+// reading, or the pick of its policy, or that policy's own name where the end rests on instances at
+// which it picks differently: k-rust-a8, 2026-11-30), and `[[end.spurious]]` markers, each exactly `mutant` and
 // `reason`, a kill of a decided parameter's alternative mutant that the end does not rest on. Neither
 // is a hypothesis: `readings` stays the list a document is run under, and neither changes which
 // documents are written or what they hold. Their shape is checked here; tools/check.py checks them
