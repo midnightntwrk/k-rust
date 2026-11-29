@@ -2009,7 +2009,14 @@ fn internalizes_a_nested_bottom_rewrite_rhs_as_trivial() {
     };
     let mut fresh = FreshCounter::default();
 
+    // The undefined step depends on `rule-blocks-with-undefined-result`
+    // (kk:t03-applied-rule-blocks): under `undefined-rhs-does-not-block` no rule applies to the
+    // subject, which is final. A default-mode scope takes `applied-blocks`.
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let result = rewrite_step(&definition, &subject, &mut fresh);
+    drop(scope);
 
     assert!(
         matches!(
@@ -2605,6 +2612,12 @@ fn trivial_only_sequence_with_a_satisfiable_remainder_is_not_bottom() {
     let solver = indeterminate_sat_solver();
     let mut fresh = FreshCounter::default();
 
+    // The trivial sub-case depends on `rule-blocks-with-undefined-result`
+    // (kk:t03-applied-rule-blocks): under `undefined-rhs-does-not-block` no rule applies to its
+    // instances, which are final. A default-mode scope takes `applied-blocks`.
+    let _scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let RewriteResult::Branch {
         branches,
         remainder: Some(remainder),
@@ -3681,7 +3694,15 @@ fn assert_solver_verdicts(
             validity: validity.clone(),
         };
         let mut fresh = FreshCounter::default();
+        // An undefined sub-case the verdict leaves depends on `rule-blocks-with-undefined-result`
+        // (kk:t03-applied-rule-blocks: its instances are final under
+        // `undefined-rhs-does-not-block`), which a step takes, as `applied-blocks`, only in a
+        // default-mode scope.
+        let scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Default,
+        );
         let result = rewrite_step_with_solver(definition, subject, &mut fresh, &solver);
+        drop(scope);
         match expected {
             VerdictLeaf::Finished(constraints) => {
                 let (applied, trivial) = match result {
@@ -6380,10 +6401,31 @@ fn predicates_budget_exhausted(limit: usize) -> BackendDiagnostic {
     }
 }
 
+/// What a path through the `lower-grow` candidate's step records: the reading `applied-blocks`
+/// its undefined step takes ([`applied_blocks_reading`]), then the work of the candidate's
+/// construction ([`lower_grow_work`]).
+fn lower_grow_diagnostics(definition: &BackendDefinition) -> Vec<BackendDiagnostic> {
+    let mut diagnostics = vec![applied_blocks_reading()];
+    diagnostics.extend(lower_grow_work(definition));
+    diagnostics
+}
+
+/// The reading `applied-blocks` of `rule-blocks-with-undefined-result`
+/// (kk:t03-applied-rule-blocks), which a default-mode step takes where an undefined step's
+/// right-hand side may have no value: its instances have no successor and are not final under
+/// it, while under `undefined-rhs-does-not-block` the larger numbers are tried there or they are
+/// final.
+fn applied_blocks_reading() -> BackendDiagnostic {
+    BackendDiagnostic::ParameterReading(k_rust_backend::open_point::ParameterReading {
+        parameter: "rule-blocks-with-undefined-result",
+        reading: "applied-blocks",
+    })
+}
+
 /// What constructing the `lower-grow` candidate emits: the definedness obligation of
 /// `grow(tag(50))` exhausts the budget through the `grow` equation's condition, and so does
 /// the right-hand side itself.
-fn lower_grow_diagnostics(definition: &BackendDefinition) -> Vec<BackendDiagnostic> {
+fn lower_grow_work(definition: &BackendDefinition) -> Vec<BackendDiagnostic> {
     vec![
         predicates_budget_exhausted(1),
         BackendDiagnostic::RuleConditionUnsimplified {
@@ -6441,7 +6483,9 @@ fn a_step_attributes_a_candidates_own_work_to_that_candidate_only() {
     assert_eq!(lower.halt_reason, HaltReason::Stuck);
     assert_eq!(lower.diagnostics, lower_grow_diagnostics(&definition));
     assert_eq!(first.halt_reason, HaltReason::Stuck);
-    assert_eq!(first.diagnostics, []);
+    // The step's successor set rests on the reading its undefined step took, so the sibling
+    // records it too; none of the candidate's work.
+    assert_eq!(first.diagnostics, [applied_blocks_reading()]);
     assert_eq!(undefined.diagnostics, lower_grow_diagnostics(&definition));
     // The lower rule was applied to the remainder `not (X < 0)`: the undefined step keeps it,
     // beside the failing obligation.
@@ -6480,7 +6524,7 @@ fn a_breadth_bound_frontier_state_carries_the_diagnostics_of_its_derivation() {
     assert_eq!(lower.halt_reason, HaltReason::BreadthBound);
     assert_eq!(lower.diagnostics, lower_grow_diagnostics(&definition));
     assert_eq!(first.halt_reason, HaltReason::BreadthBound);
-    assert_eq!(first.diagnostics, []);
+    assert_eq!(first.diagnostics, [applied_blocks_reading()]);
 }
 
 /// A branch leaf is the parent state: it carries the parent path's diagnostics, and each
@@ -6507,7 +6551,8 @@ fn a_branch_leaf_reports_each_candidates_diagnostics_on_that_candidate() {
     assert!(
         matches!(&undefined.halt_reason, HaltReason::Trivial { rule_id: Some(rule), .. } if rule == "lower-grow")
     );
-    assert_eq!(leaf.diagnostics, []);
+    // The branch leaf's step took `applied-blocks` at its undefined step.
+    assert_eq!(leaf.diagnostics, [applied_blocks_reading()]);
     let HaltReason::Branch {
         branches,
         remainder: None,
@@ -6519,11 +6564,15 @@ fn a_branch_leaf_reports_each_candidates_diagnostics_on_that_candidate() {
         .iter()
         .map(|branch| (branch.label.as_deref().unwrap(), branch.diagnostics.clone()))
         .collect::<Vec<_>>();
+    // Each candidate records, after its own work, the reading its step took at the undefined
+    // step (`with_blocking_reading`).
+    let mut lower_grow = lower_grow_work(&definition);
+    lower_grow.push(applied_blocks_reading());
     assert_eq!(
         candidates,
         [
-            ("lower-grow", lower_grow_diagnostics(&definition)),
-            ("first", Vec::new())
+            ("lower-grow", lower_grow),
+            ("first", vec![applied_blocks_reading()])
         ]
     );
 }
@@ -6711,9 +6760,10 @@ fn a_right_hand_side_alternatives_own_work_stays_on_its_candidate() {
             &satisfiable_solver(),
         );
         assert_eq!(explored.leaves.len(), 2, "{mode:?}: {:#?}", explored.leaves);
+        // The alternative's step leaves no undefined sub-case, so it takes no reading.
         assert_eq!(
             leaf_ending_in(&explored, "held").diagnostics,
-            lower_grow_diagnostics(&definition),
+            lower_grow_work(&definition),
             "{mode:?}"
         );
         assert_eq!(
@@ -6741,7 +6791,7 @@ fn a_right_hand_side_alternatives_own_work_stays_on_its_candidate() {
         .collect::<Vec<_>>();
     assert_eq!(
         candidates,
-        [lower_grow_diagnostics(&definition), Vec::new()]
+        [lower_grow_work(&definition), Vec::new()]
     );
 }
 
@@ -7057,8 +7107,8 @@ fn a_candidates_diagnostics_keep_emission_order_across_units() {
     );
 
     let grown = leaf_ending_in(&result, "held");
-    let mut expected = vec![missing_hook()];
-    expected.extend(lower_grow_diagnostics(&definition));
+    let mut expected = vec![applied_blocks_reading(), missing_hook()];
+    expected.extend(lower_grow_work(&definition));
     assert_eq!(grown.diagnostics, expected);
 }
 
@@ -7836,6 +7886,10 @@ fn equation_requires_budget_exhaustion_is_diagnosed_and_keeps_the_halt() {
         }
     }
     assert_eq!(path.len(), 3, "{path:?}");
+    // The step that reached it left an undefined sub-case beside it (`leaves[0]`, where
+    // `\ceil(prepare(S))` fails), whose right-hand side may have no value and whose instances no
+    // solver refutes: it took `applied-blocks`, recorded first.
+    path.insert(0, applied_blocks_reading());
     assert_eq!(run.result.leaves[1].diagnostics, path);
 }
 

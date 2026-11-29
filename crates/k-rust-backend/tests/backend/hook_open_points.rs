@@ -761,11 +761,18 @@ enum Pick {
     NoValue,
 }
 
+/// `rule-blocks-with-undefined-result`'s default, which a default-mode step takes where its rule
+/// applies with a right-hand side that has no value (kk:t03-applied-rule-blocks): the rule
+/// applies, so the state has no successor and is not final, while under
+/// `undefined-rhs-does-not-block` no rule applies to it and it is final.
+const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
+
 /// The run of `go() => wrap(application)` from `go()`, `application` at the open point `point`:
 /// a strict run stops before the step at `open(<parameter>)`, taking no reading; a default-mode
 /// run takes the reading `reading` the registry's choice gives there, records it on its leaf,
 /// and gives the successor `wrap(value)`, or none where the reading gives the application no
-/// value (the leaf is then `go()` itself, which no rule rewrites).
+/// value (the leaf is then `go()` itself, to which the rule applies with an undefined result,
+/// so the leaf also records `applied-blocks`, [`APPLIED_BLOCKS`]).
 fn assert_reads(
     wrap: &str,
     application: &str,
@@ -817,9 +824,13 @@ fn assert_reads_with_beside(
         [(start.clone(), vec![], Some(point))],
         "{application}: strict"
     );
+    let mut readings = readings;
     let end = match pick {
         Pick::Value(value) => printed(&format!("{wrap}{{}}({value})")),
-        Pick::NoValue => start,
+        Pick::NoValue => {
+            readings.push(APPLIED_BLOCKS);
+            start
+        }
     };
     assert_eq!(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
