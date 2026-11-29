@@ -28,6 +28,11 @@ x being apart from .E (written) and one element (written): nomodel("kk:t100-ctor
 step. Before NOMODEL it decided no model only at an application the run evaluates and answered c99's
 interim KK-WAVE0-L3-UNSTATED at plus(x, x) against the left side x, under an expectation waiver in
 native/FLOW.toml (ticket KK-NOMODEL-UNIT-FACT), which NOMODEL drops.
+The departing implementation, weighed. The measured llvm-direct leg computes the final plus(x, x)
+(record32, request 3ea7c5550f4203d6; kk:t100-ctor-unit's notes). The exchanged sentence carries
+constructor{}(), under which that backend leaves an axiom out of what it compiles, so its final is
+the answer of a theory without the sentence that leaves this one no model; and a final from a theory
+with no model is supported by nothing (t100 [ruling] (4)). The no model stands.
 '''
 
 [[end]]

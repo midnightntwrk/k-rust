@@ -3,23 +3,27 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: a sort F declared with hook{}("FLOAT.Float"); div declared with hook{}("FLOAT.div"), a
-#   function and not total, at the sorts K's text declares /Float (domains.md:1566); constants go, and c
-#   and e of one argument; the one-value axioms of go, of every c-term and of every e-term; the three
-#   apart axioms; and the two rewrite axioms go => c(div(1.0, 0.0)) and c(X) => e(X), each literal a \dv
-#   of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
-#   The value of div(1.0, 0.0). A zero divisor is kk:t143-float-special-operands's point zero-divisor,
-#   decided rest (parameter float-zero-divisor): the application a residual of unknown definedness
-#   (rule t143-zero-divisor-rest), as in native/controls/c507-floatslice-t143-zero-divisor.
-#   Strict (t03's decided default applied-blocks). Where the quotient denotes nothing, go's rule applies
+#   The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); root declared
+#   with hook{}("FLOAT.root"), a function and not total, at the sorts K's text declares rootFloat
+#   (domains.md:1607); constants go, and c and e of one argument; the one-value axioms of go, of every
+#   c-term and of every e-term; the three apart axioms; and the two rewrite axioms go => c(root(2.0, 2))
+#   and c(X) => e(X), 2.0 a \dv of F and 2 one of N. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The value of root(2.0, 2). The square root of 2 is irrational, the value of no datum of binary64,
+#   and no rounding is stated: kk:t522-float-root (settled) gives rootFloat there the reading's
+#   some-or-none, rootFloat not being total, so the application is a residual of unknown definedness
+#   (rule t522-root-inexact-rest), as in native/controls/c1564-float-root-exact-inexact. (Until
+#   KDFOLLOWB the residual was div(1.0, 0.0), t143's zero divisor under its reading rest; the registry's
+#   per-case decision gives that quotient a value, Infinity.)
+#   Strict (t03's decided default applied-blocks). Where the root denotes nothing, go's rule applies
 #   and gives no successor, and go is no final configuration; where it has a value, go steps to the
 #   c-term holding it, the c-term to the e-term holding it (c(X) holds it at X that value), and the
-#   e-term is final, apart from go and every c-term. The pattern e(div(1.0, 0.0)) denotes nothing exactly
-#   where the quotient does, so it denotes the final states in every model, the definedness condition
-#   carried by the pattern itself (as c507's c-term does): {e(div(1.0p53x11, 0.0p53x11))}, each operand
-#   in its one spelling. The step from the c-term keeps the residual, so it is no conditioned end.
-#   Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: where the quotient has none, go's rule
-#   fails and go is final; elsewhere the run ends in the e-term. The end is conditioned on the quotient's
+#   e-term is final, apart from go and every c-term. The pattern e(root(2.0, 2)) denotes nothing exactly
+#   where the root does, so it denotes the final states in every model, the definedness condition
+#   carried by the pattern itself (as c1564's c-term does): {e(root(2.0p53x11, 2))}, each operand in its
+#   one spelling. The step from the c-term keeps the residual, so it is no conditioned end.
+#   Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: where the root has none, go's rule
+#   fails and go is final; elsewhere the run ends in the e-term. The end is conditioned on the root's
 #   definedness, KK-EQ-SILENT (residStepBy, at go's step).
 #   What this control tells. Read the e-term as a successor that drops the residual (mutation
 #   step-kept-residual-unread), the strict end is KK-EQ-SILENT, though no state is reached where the
