@@ -193,16 +193,16 @@ parameter = "replaceat-end-bound"
 reading = "kk:t178-replaceat-end-bound#description"
 labels = ["KORE-NATIVE.t178-replaceat-end-bound"]
 
-# KDDEFCITE, replAtDom: replaceAtBytes of an empty src at I < 0 or I > L, decided rest, the
-# application staying a residual (the KK-WAVE0-S2-REPLACEAT-EMPTY ticket it answered is retired).
-# Alternatives: letter, t448-letter-taken (no value); description, t448-description-taken (dest).
-# Controls: c821-kddefcite-t448-replaceat-empty-below (dest of two bytes, index -1) and
-# c822-kddefcite-t448-replaceat-empty-past (index 3), each a residual that kills both.
+# KDDEFCITE, replAtDom: replaceAtBytes of an empty src at I < 0 or I > L (the KK-WAVE0-S2-REPLACEAT-EMPTY
+# ticket it answered is retired), decided description since rel44 (KCore, 2026-11-29): dest, no
+# replaced position lying outside it. Alternatives: letter, t448-letter-taken (no value); rest,
+# t448-rest-taken (a residual). Controls: c821-kddefcite-t448-replaceat-empty-below (dest of two
+# bytes, index -1) and c822-kddefcite-t448-replaceat-empty-past (index 3), each {d}, killing both.
 [[default]]
 entry = "kk:t448-replaceat-empty-off-range"
 parameter = "replaceat-empty-off-range"
-reading = "kk:t448-replaceat-empty-off-range#rest"
-labels = ["KORE-NATIVE.t448-replaceat-empty-rest"]
+reading = "kk:t448-replaceat-empty-off-range#description"
+labels = ["KORE-NATIVE.t448-replaceat-empty-description"]
 
 # KD790, constMark: an Endianness or Signedness constant of BYTES.int2bytes or BYTES.bytes2int whose
 # id and symbol'Kywd' name different constants, or one a constant and the other none, decided rest,
@@ -519,14 +519,26 @@ labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-s
 # fillAt). Alternatives: rest, t356-make-rest-taken (c1020-listoff-t356-make),
 # t356-update-all-rest-taken (c1021-listoff-t356-updateall, c1240-kdlist-t356-updateall-from-back),
 # t356-fill-rest-taken (c1022-listoff-t356-fill, c1241-kdlist-t356-fill-from-back); from-back-update,
-# t356-update-all-from-back-taken (c1240) and t356-fill-from-back-taken (c1241).
+# t356-update-all-from-back-taken (c1240) and t356-fill-from-back-taken (c1241). Since lane T799 also
+# fillList at a negative length off the list, index < 0 or index + length > size (rule
+# t356-list-fill-negative-off-range); rest there, t356-rest-taken-fillnegative
+# (c1611-t799-t356-fill-negative-past-end).
 [[default]]
 entry = "kk:t356-list-off-range"
 parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
 labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back", "KORE-NATIVE.t356-list-range-off-range",
           "KORE-NATIVE.t356-list-make-off-range", "KORE-NATIVE.t356-list-update-all-from-back", "KORE-NATIVE.t356-list-update-all-off-range",
-          "KORE-NATIVE.t356-list-fill-from-back", "KORE-NATIVE.t356-list-fill-off-range"]
+          "KORE-NATIVE.t356-list-fill-from-back", "KORE-NATIVE.t356-list-fill-off-range", "KORE-NATIVE.t356-list-fill-negative-off-range"]
+
+# Lane T799: fillList at a negative length at kk:t799-list-fill-negative-length's points, 0 <= index
+# and index + length <= size, has no value (kore.k section 12, fillAt). Alternative: rest,
+# t799-rest-taken (c1610-t799-fill-negative-length).
+[[default]]
+entry = "kk:t799-list-fill-negative-length"
+parameter = "list-fill-negative-length"
+reading = "kk:t799-list-fill-negative-length#no-value"
+labels = ["KORE-NATIVE.t799-list-fill-negative-length"]
 
 # Lane KDLIST: LIST.getMInt and LIST.updateMInt at kk:t456-list-mint-variants-off-range's points
 # (kore.k section 12, mGetAt and mUpdAt). unsigned-index-else-none: one rule per pick and site,
@@ -1081,8 +1093,23 @@ labels = ["KORE-NATIVE.t770-io-result-inclusive"]
 # has no string for (an infinite or NaN Float, alone or as a part, an entry standing alone) is one
 # string no sentence names, the unnamed application. Alternative syntax: t795-syntax-taken
 # (c1531-jsonk-t795-converted, {} taken). Control: native/controls/c1531-jsonk-t795-converted.
+# So is an injected term of kk:t803-json-sort-subsort-only's sort, inj{Foo, JSON}(foo()) (jsonVal, rule
+# t795-t803-json2string-injected-converted): syntax there is t795-syntax-taken-injected
+# (c1880-kdjsoninj-injected-converted, {} taken).
 [[default]]
 entry = "kk:t795-json2string-non-json-term"
 parameter = "json2string-non-json-term"
 reading = "kk:t795-json2string-non-json-term#converted"
-labels = ["KORE-NATIVE.t795-json2string-converted"]
+labels = ["KORE-NATIVE.t795-json2string-converted", "KORE-NATIVE.t795-t803-json2string-injected-converted"]
+
+# JSONK (kore.k section 11, jsonSubRead): a text whose only addition to the JSON sort is a subsort
+# production from a sort with a constructor of its own (syntax JSON ::= Foo, syntax Foo ::= foo()) is
+# unextended, and JSON2String holds there as at every unextended text, an injected foo() being t795's
+# class (row above; c1880-kdjsoninj-injected-converted). Alternative
+# inherited-constructors: t803-inherited-constructors-taken (c1800-kdt803-json-subsort-null,
+# KK-EQ-SILENT taken). Control: native/controls/c1800-kdt803-json-subsort-null.
+[[default]]
+entry = "kk:t803-json-sort-subsort-only"
+parameter = "json-subsort-extension"
+reading = "kk:t803-json-sort-subsort-only#own-sort-productions"
+labels = ["KORE-NATIVE.t803-json-subsort-own-sort-productions"]

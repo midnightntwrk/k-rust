@@ -115,5 +115,11 @@ answer = "sort Sort64{} [nat{}(\"64\")] writes 64; sort Sort64{} [], sort SortW{
 consequence = "A text whose two marks agree at a sort, or that writes an MInt literal at it ((3a)), has the stated values at that width; a text written by hand states them at a sort with no literal only where it writes both marks and they agree."
 value = "some-or-none"
 
+[default]
+parameter = "mint-kore-width"
+reading = "by-name"
+decided_by = "KCore"
+reason = '''A K user writes a width as MInt's parameter, MInt{8}, and K's text names that parameter by the numeral alone (domains.md:2878-2882, 2888): the width is which sort stands at the parameter, and a KORE text's sorts are the names of its signature, K's sort 8 being the sort named Sort8 (kk:t798-hookless-library-sort-recognition (4), (6); kk:t800-mint-kore-width (1), (2)). nat is an attribute no sentence of K's text describes, a hint that cannot make Sort64 another sort (kore-syntax.md:223-228, as kk:t758-update-attribute (3) reads it). rest would give sort Sort64{} [] no width though nothing in it contradicts its name, and kk:t798-hookless-library-sort-recognition reads such a sort by its name. An MInt literal is no mark of the sort: its suffix gives the width only where the sort's own marks write none (its (3a)), so 5p8 at sort Sort64{} [nat{}("8")] is a literal of MInt{8} at MInt{64}, which its (8) leaves unruled.'''
+
 [rules]
 attribute = ["nat"]

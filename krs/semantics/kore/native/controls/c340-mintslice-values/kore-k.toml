@@ -20,14 +20,16 @@
 #   of the hook's domain, so all six pass. Every literal at M{Eight} has width 8 (below), so Eight
 #   writes 8: a literal marks its sort's width (t454 (6), t427 (4)); nothing is read from the name.
 #   The literals (kk:t427-mint-literal-width (2), (3)). Each \dv's string is MInt's token: an Int
-#   literal, then p or P, then the width's digits, so every literal here has width 8. 12p8, 10p8, 0p8,
-#   200p8 and 7p8 have 0 <= v < 2^7: the machine integer of that value under both readings (t427 (2)).
+#   literal, then p or P, then the width's digits, so every literal here has width 8. 12p8, 10p8, 0p8
+#   and 7p8 have 0 <= v < 2^7: the machine integer of that value under both readings (t427 (2)).
 #   007P8 is the literal 7 at width 8 (leading zeros and the suffix's case change nothing, t427 (2)).
-#   -1p8, 255p8 and +300p8 are each out of range under at least one account of "value": that is
+#   -1p8, 200p8, 255p8 and +300p8 are each out of range under at least one account of "value" (200 and
+#   255 are at least 2^7, so no machine integer of 8 bits has them as its signed value): that is
 #   t427's point, decided by the registry (parameter mint-literal-out-of-range, default residue): the
-#   machine integer whose unsigned value is v modulo 2^8: 255, 255 and 44. (Under the account by which
-#   -1p8 and 255p8 are in range, -1p8 the signed value -1 and 255p8 the unsigned 255, each names that
-#   same machine integer, the eight one-bits.)
+#   machine integer whose unsigned value is v modulo 2^8: 255, 200, 255 and 44. (Under the account by
+#   which -1p8, 200p8 and 255p8 are in range, -1p8 the signed value -1, 200p8 the unsigned 200 and 255p8
+#   the unsigned 255, each names the machine integer its residue names: -1p8 and 255p8 the eight
+#   one-bits, 200p8 the bits 11001000.)
 #   The values, each from its operation's sentence (domains.md:2903-2915, 2975-2997, 3024-3041):
 #   - 12p8 &MInt 10p8: the bitwise and of 00001100 and 00001010, 00001000, the machine integer 8 (kk:t497-mint-bitwise);
 #   - MInt2Unsigned(-1p8): the unsigned reading of the eight one-bits, 255 (kk:t521-mint-to-int);
@@ -42,7 +44,7 @@
 #   The step. go is go's left side, and the result c(..) denotes one element by c's one-value axiom, so
 #   go steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
 #   element by the apart axiom, so it is final (kk:t06-final-configuration). The end rests on t427's
-#   decided default; under t427's no-value -1p8, 255p8 and +300p8 would denote nothing.
+#   decided default; under t427's no-value -1p8, 200p8, 255p8 and +300p8 would denote nothing.
 
 [inputs]
 DEF = { "$file" = "c340-mintslice-values.kore" }

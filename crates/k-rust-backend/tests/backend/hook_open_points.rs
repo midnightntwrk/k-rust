@@ -568,7 +568,10 @@ fn range_map_element_at_an_empty_range_has_no_value() {
     for (wrap, application) in [
         ("goR", range_element(3, 3, 1)),
         ("goR", range_element(5, 3, 1)),
-        ("doneI", format!("rangeSize{{}}({})", range_element(3, 3, 1))),
+        (
+            "doneI",
+            format!("rangeSize{{}}({})", range_element(3, 3, 1)),
+        ),
         ("doneK", range_lookup(&range_element(5, 3, 1))),
     ] {
         assert_reads(
@@ -617,8 +620,11 @@ fn range_map_choice_reads_its_rows() {
             [(
                 end,
                 vec![
-                    (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter_name(), "choice-key"),
-                    (point.parameter_name(),"least-first"),
+                    (
+                        OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter_name(),
+                        "choice-key"
+                    ),
+                    (point.parameter_name(), "least-first"),
                 ],
                 None
             )],
@@ -797,11 +803,14 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
             None
         );
         assert!(
-            default.leaves[0].diagnostics.iter().any(|diagnostic| matches!(
-                diagnostic,
-                BackendDiagnostic::ImplementationChosenValue { hook: marked, class }
-                    if &**marked == hook && *class == ChosenClass::RangeMapOrder
-            )),
+            default.leaves[0]
+                .diagnostics
+                .iter()
+                .any(|diagnostic| matches!(
+                    diagnostic,
+                    BackendDiagnostic::ImplementationChosenValue { hook: marked, class }
+                        if &**marked == hook && *class == ChosenClass::RangeMapOrder
+                )),
             "{application}: {:?}",
             default.leaves[0].diagnostics
         );
@@ -969,12 +978,12 @@ fn range_map_builders_compute_the_bindings_they_describe() {
     type Case = (String, Vec<(i64, i64, i64)>);
     let cases: Vec<Case> = vec![
         // domains.md:564-566: the update binds the range to its value over the map.
-        (
-            update(&two, 1, 6, 3),
-            vec![(0, 1, 1), (1, 6, 3), (6, 7, 2)],
-        ),
+        (update(&two, 1, 6, 3), vec![(0, 1, 1), (1, 6, 3), (6, 7, 2)]),
         (update(RANGE_UNIT, 0, 2, 1), vec![(0, 2, 1)]),
-        (update(&five, 1, 2, 2), vec![(0, 1, 1), (1, 2, 2), (2, 5, 1)]),
+        (
+            update(&five, 1, 2, 2),
+            vec![(0, 1, 1), (1, 2, 2), (2, 5, 1)],
+        ),
         // 574-577: the removal unbinds the range's keys, present or not.
         (range_remove(&five, 2, 3), vec![(0, 2, 1), (3, 5, 1)]),
         (range_remove(&five, 3, 9), vec![(0, 3, 1)]),
@@ -1000,10 +1009,7 @@ fn range_map_builders_compute_the_bindings_they_describe() {
         ),
         // 596-602: the second map's bindings over the first's.
         (
-            format!(
-                "rangeUpdateAll{{}}({five}, {})",
-                range_map(&[(3, 8, 2)])
-            ),
+            format!("rangeUpdateAll{{}}({five}, {})", range_map(&[(3, 8, 2)])),
             vec![(0, 3, 1), (3, 8, 2)],
         ),
         (
@@ -1357,7 +1363,7 @@ fn assert_reads_beside(
         wrap,
         application,
         point,
-        vec![(point.parameter_name(),reading)],
+        vec![(point.parameter_name(), reading)],
         pick,
     );
 }
@@ -1803,7 +1809,7 @@ fn assert_reads_total(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
         [(
             format!("{:?}", internal_term(&definition, &end)),
-            vec![(point.parameter_name(),reading)],
+            vec![(point.parameter_name(), reading)],
             None
         )],
         "{application}: default"
@@ -1871,7 +1877,11 @@ fn an_answer_on_code_points_above_255_stops_strict_and_is_krusts_pick_by_default
             format!("ordChar{{}}({})", text("\\u0100")),
             int(256),
         ),
-        ("doneS", format!("chrChar{{}}({})", int(256)), text("\\u0100")),
+        (
+            "doneS",
+            format!("chrChar{{}}({})", int(256)),
+            text("\\u0100"),
+        ),
     ] {
         let definition = definition(&format!(
             "{STRINGS}\n{SCALARS}\n{}",
@@ -1888,7 +1898,11 @@ fn an_answer_on_code_points_above_255_stops_strict_and_is_krusts_pick_by_default
         ] {
             let expected = match mode {
                 ReadingMode::Strict => (start.clone(), vec![], Some(point)),
-                _ => (end.clone(), vec![(point.parameter_name(),"code-points")], None),
+                _ => (
+                    end.clone(),
+                    vec![(point.parameter_name(), "code-points")],
+                    None,
+                ),
             };
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
@@ -1935,7 +1949,11 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
     for start in ["go{}()", "init{}()"] {
         assert_eq!(
             leaves(&execution(&above, start, ReadingMode::Default)),
-            [(end.clone(), vec![(point.parameter_name(),"code-points")], None)],
+            [(
+                end.clone(),
+                vec![(point.parameter_name(), "code-points")],
+                None
+            )],
             "{start}: default"
         );
         // `lengthString` is `total`: the stop comes when the step's result is simplified.
@@ -1967,7 +1985,7 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
   hooked-symbol replaceAll{}(SortString{}, SortString{}, SortString{}) : SortString{}
     [function{}(), total{}(), hook{}("STRING.replaceAll")]
 "#;
-    let code_points = (point.parameter_name(),"code-points");
+    let code_points = (point.parameter_name(), "code-points");
     let picks_at_length = [
         ("replace-empty-needle", "description-past-length"),
         ("count-empty-needle", "description"),
@@ -2094,7 +2112,10 @@ fn a_string_of_code_points_up_to_255_reads_nothing_of_the_row() {
         (find("a\\xc4\\x80b", "b", 0), 3),
         (find("a\\u0100b", "a", 0), 0),
     ] {
-        let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+        let definition = definition(&format!(
+            "{STRINGS}\n{}",
+            go("go{}()", "doneI", &application)
+        ));
         let end = format!(
             "{:?}",
             internal_term(&definition, &format!("doneI{{}}({})", int(value)))
@@ -2120,7 +2141,10 @@ fn a_string_of_code_points_up_to_255_reads_nothing_of_the_row() {
 fn a_search_from_past_the_end_is_minus_one_with_no_reading() {
     for (needle, start) in [("c", 5), ("", 4)] {
         let application = find("abc", needle, start);
-        let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+        let definition = definition(&format!(
+            "{STRINGS}\n{}",
+            go("go{}()", "doneI", &application)
+        ));
         let end = format!(
             "{:?}",
             internal_term(&definition, &format!("doneI{{}}({})", int(-1)))
@@ -2387,8 +2411,18 @@ fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
 "#;
     let point = OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES;
     for (haystack, needle, value, readings) in [
-        ("aaa", "aa", 1, vec![(point.parameter_name(),"left-to-right")]),
-        ("aaaa", "aa", 2, vec![(point.parameter_name(),"left-to-right")]),
+        (
+            "aaa",
+            "aa",
+            1,
+            vec![(point.parameter_name(), "left-to-right")],
+        ),
+        (
+            "aaaa",
+            "aa",
+            2,
+            vec![(point.parameter_name(), "left-to-right")],
+        ),
         ("abab", "ab", 2, vec![]),
     ] {
         let application = format!(
@@ -3522,11 +3556,7 @@ fn float_bounds_off_the_point_name_no_row() {
             go(
                 "go{}()",
                 "doneF",
-                &format!(
-                    "{symbol}{{}}({}, {})",
-                    int(precision),
-                    int(exponent_bits)
-                )
+                &format!("{symbol}{{}}({}, {})", int(precision), int(exponent_bits))
             )
         ));
         MODES.map(|mode| {
@@ -3551,11 +3581,7 @@ fn float_bounds_off_the_point_name_no_row() {
     for symbol in ["minValueFloat", "maxValueFloat"] {
         for [precision, exponent_bits] in [[24, 8], [53, 11], [11, 5]] {
             for outcome in refusal(symbol, precision, exponent_bits) {
-                assert_eq!(
-                    outcome,
-                    (1, None),
-                    "{symbol}({precision}, {exponent_bits})"
-                );
+                assert_eq!(outcome, (1, None), "{symbol}({precision}, {exponent_bits})");
             }
         }
     }
@@ -3606,13 +3632,13 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
   hooked-symbol totalFloat2Int{}(SortFloat{}) : SortInt{}
     [function{}(), total{}(), hook{}("FLOAT.float2int")]
 "#;
-    const ROWS: [&str; 8] = [
+    // replaceat-empty-off-range left these rows when KCore decided it `description` (rel44a).
+    const ROWS: [&str; 7] = [
         "find-negative-index",
         "rfind-below-zero",
         "search-at-length",
         "count-empty-needle",
         "replace-empty-needle",
-        "replaceat-empty-off-range",
         "chrchar-surrogate-number",
         "float-to-int-non-finite",
     ];
@@ -3624,12 +3650,6 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
             int(start)
         )
     };
-    let total_replace_at = format!(
-        "totalReplaceAtBytes{{}}({}, {}, {})",
-        bytes("abcde"),
-        int(6),
-        bytes("")
-    );
     let sites = [
         ("doneI", "findString", find("abc", "c", -1), STRINGS),
         ("doneI", "findString", find("", "", -1), STRINGS),
@@ -3653,13 +3673,6 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
             ),
             LOCAL,
         ),
-        (
-            "doneB",
-            "replaceAtBytes",
-            replace_at_of("abcd", 5, ""),
-            REPLACE_AT,
-        ),
-        ("doneB", "totalReplaceAtBytes", total_replace_at, TOTALS),
         (
             "doneS",
             "chrChar",
@@ -3691,10 +3704,15 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
                 let rest = leaf
                     .readings()
                     .iter()
-                    .filter(|reading| ROWS.contains(&reading.parameter) && reading.reading == "rest")
+                    .filter(|reading| {
+                        ROWS.contains(&reading.parameter) && reading.reading == "rest"
+                    })
                     .count();
                 if mode == ReadingMode::Default {
-                    assert_eq!(rest, 0, "{application}: a default-mode pick recorded as rest");
+                    assert_eq!(
+                        rest, 0,
+                        "{application}: a default-mode pick recorded as rest"
+                    );
                 }
                 if rest == 0 {
                     continue;
@@ -3861,7 +3879,7 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
             leaf.halt_reason
         );
         assert!(leaf.readings().is_empty(), "{application}: strict");
-        let mut readings = vec![(point.parameter_name(),reading)];
+        let mut readings = vec![(point.parameter_name(), reading)];
         if reading == "neg-flip-zero" {
             readings.push(("float-zero-literal-sign", "written-sign"));
         }
@@ -4027,7 +4045,7 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
         assert!(leaf.readings().is_empty(), "{application}: strict");
         // `--Float` of a NaN also reads which NaN it gives, the rest row
         // float-nan-sign-after-negation: krust's pick sign-kept, recorded by name.
-        let mut readings = vec![(point.parameter_name(),reading)];
+        let mut readings = vec![(point.parameter_name(), reading)];
         if point == OpenPoint::FLOAT_NEG_NAN {
             readings.insert(0, ("float-nan-sign-after-negation", "sign-kept"));
         }
@@ -4190,7 +4208,7 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             float_binary("addFloat", "-0.0", "-0.0"),
         ]
         .contains(&application);
-        let mut readings = vec![(point.parameter_name(),reading)];
+        let mut readings = vec![(point.parameter_name(), reading)];
         if reads_the_sign {
             readings.push(("float-zero-literal-sign", "written-sign"));
         }
@@ -4282,7 +4300,7 @@ fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
                     "{:?}",
                     internal_term(&definition, &format!("doneI{{}}({})", int(0)))
                 ),
-                vec![(point.parameter_name(),"zero")],
+                vec![(point.parameter_name(), "zero")],
                 None
             )],
             "{application}: default"
@@ -4613,7 +4631,7 @@ fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
                     "{:?}",
                     internal_term(&definition, &format!("{wrap}{{}}({value})"))
                 ),
-                vec![(point.parameter_name(),reading)],
+                vec![(point.parameter_name(), reading)],
                 None
             )],
             "{application}: default"
@@ -4641,62 +4659,72 @@ const LENGTH_BYTES: &str = r#"
 /// point: a nonempty `src` at a negative index whose end is an index
 /// (kk:t447-replaceat-memset-negative-start, default `no-value`, `replaceAtBytes(abcde, -1,
 /// XY)`), and an empty `src` past the length or below 0 (kk:t448-replaceat-empty-off-range,
-/// default `rest`, `replaceAtBytes(abcd, 5, "")`, `replaceAtBytes(abcd, -1, "")`).
-fn open_replacements() -> [(String, OpenPoint); 3] {
+/// default `description`, `replaceAtBytes(abcd, 5, "")`, `replaceAtBytes(abcd, -1, "")`). Each
+/// comes with its value under the point's default ([`default_reading`]): none at
+/// bytes-negative-start, `dest` (`abcd`) at replaceat-empty-off-range.
+fn open_replacements() -> [(String, OpenPoint, Option<String>); 3] {
     [
         (
             replace_at_of("abcde", -1, "XY"),
             OpenPoint::BYTES_NEGATIVE_START,
+            None,
         ),
         (
             replace_at_of("abcd", 5, ""),
             OpenPoint::REPLACEAT_EMPTY_OFF_RANGE,
+            Some(bytes("abcd")),
         ),
         (
             replace_at_of("abcd", -1, ""),
             OpenPoint::REPLACEAT_EMPTY_OFF_RANGE,
+            Some(bytes("abcd")),
         ),
     ]
+}
+
+/// The default of the point of an [`open_replacements`] application, which a default-mode run
+/// takes and records: `no-value` at bytes-negative-start, `description` at
+/// replaceat-empty-off-range.
+fn default_reading(point: OpenPoint) -> &'static str {
+    if point == OpenPoint::BYTES_NEGATIVE_START {
+        "no-value"
+    } else {
+        "description"
+    }
 }
 
 /// A step whose result holds the application depends on the point's parameter, so a strict run
 /// stops before it at `open(<parameter>)`. At bytes-negative-start a default-mode run takes
 /// `no-value` (`kk:t447-replaceat-memset-negative-start#no-value`), records it, and the step has
-/// no successor. At replaceat-empty-off-range, decided `rest`, a default-mode run takes krust's
-/// own pick `letter` (`kk:t448-replaceat-empty-off-range#letter`), no value, which the row's
-/// choice does not admit, records it by name, and the step has no successor too. (These regions
-/// were refused as unsupported, `ArgumentOutOfRange`, while their entries had no registry row,
-/// and stopped in both modes while their parameters were undecided; moved again:
-/// replaceat-empty-off-range's default-mode run stopped, recording nothing, when DECIDE4 first
-/// landed, then took and recorded `rest`, splitting on the unknown definedness.) Moved: the
-/// default-mode run took `rest` and split; it takes the pick `letter` and has no successor
-/// (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a
-/// `rest` row in default mode). The contrast, the regions beside them, is
-/// [`the_regions_beside_the_open_replacements_keep_their_answers`].
+/// no successor. At replaceat-empty-off-range, decided `description`, a default-mode run takes
+/// it (`kk:t448-replaceat-empty-off-range#description`), records it, and steps to `dest`: an
+/// empty `src` replaces no position, so none lies outside `dest`. (These regions were refused
+/// as unsupported, `ArgumentOutOfRange`, while their entries had no registry row, and stopped in
+/// both modes while their parameters were undecided; moved again: replaceat-empty-off-range's
+/// default-mode run stopped, recording nothing, when DECIDE4 first landed, then took and
+/// recorded `rest`, splitting on the unknown definedness, then took krust's pick `letter` and
+/// had no successor while the row was decided `rest`.) Moved: the default-mode run took the
+/// pick `letter` and had no successor; it takes `description` and steps to `dest` (cause:
+/// KCore's rel44a, a8's value change of 2026-11-29, rest → description). The contrast, the
+/// regions beside them, is [`the_regions_beside_the_open_replacements_keep_their_answers`].
 #[test]
-fn a_replacement_at_a_negative_start_or_an_empty_one_off_range_reads_no_value() {
-    for (application, point) in open_replacements() {
-        let reading = if point == OpenPoint::BYTES_NEGATIVE_START {
-            assert_eq!(
-                point.parameter().reading_id("no-value"),
-                "kk:t447-replaceat-memset-negative-start#no-value"
-            );
-            "no-value"
+fn a_replacement_at_a_negative_start_reads_no_value_and_an_empty_one_off_range_dest() {
+    for (application, point, value) in open_replacements() {
+        let reading = default_reading(point);
+        let id = if point == OpenPoint::BYTES_NEGATIVE_START {
+            "kk:t447-replaceat-memset-negative-start#no-value"
         } else {
-            assert_eq!(
-                point.parameter().reading_id("letter"),
-                "kk:t448-replaceat-empty-off-range#letter"
-            );
-            assert!(point.parameter().krust_pick("letter"));
-            "letter"
+            "kk:t448-replaceat-empty-off-range#description"
         };
+        assert_eq!(point.parameter().reading_id(reading), id);
+        assert!(!point.parameter().krust_pick(reading), "{application}");
         assert_reads_beside(
             &format!("{SCALARS}\n{REPLACE_AT}"),
             "doneB",
             &application,
             point,
             reading,
-            Pick::NoValue,
+            value.map_or(Pick::NoValue, Pick::Value),
         );
     }
 }
@@ -4707,7 +4735,7 @@ fn a_replacement_at_a_negative_start_or_an_empty_one_off_range_reads_no_value() 
 #[test]
 fn a_replacement_at_an_open_point_is_unevaluated_outside_a_run() {
     let definition = definition(&format!("{SCALARS}\n{REPLACE_AT}"));
-    for (application, _) in open_replacements() {
+    for (application, _, _) in open_replacements() {
         let term = internal_term(&definition, &application);
         for evaluation in [EvaluationMode::Proof, EvaluationMode::Execution] {
             let simplified = k_rust_backend::evaluation::with_evaluation(evaluation, || {
@@ -4736,7 +4764,7 @@ fn a_replacement_at_an_open_point_is_not_folded() {
     use k_rust_backend::builtin::{BuiltinResult, evaluate_declared};
     use k_rust_backend::term::TermKind;
     let definition = definition(&format!("{SCALARS}\n{REPLACE_AT}"));
-    for (application, _) in open_replacements() {
+    for (application, _, _) in open_replacements() {
         let term = internal_term(&definition, &application);
         let TermKind::Application { arguments, .. } = term.kind() else {
             panic!("{application} is no application");
@@ -4769,48 +4797,44 @@ fn a_replacement_at_an_open_point_is_not_folded() {
 /// operand's definedness, on which the parameter's readings differ: bytes-negative-start's
 /// `no-value` and replaceat-empty-off-range's `letter` give the application no value, `rest`
 /// leaves it to the interpretation, and replaceat-empty-off-range's `description` gives `dest`.
-/// A run reads that definedness, as at a dependent step: a strict run stops there; a
-/// default-mode run takes `no-value` at bytes-negative-start and krust's own pick `letter` at
-/// replaceat-empty-off-range (decided `rest`), records it, and the conditional, strict in the
-/// operand, has no value, so the step has no successor. Moved: at replaceat-empty-off-range the
-/// default-mode run took `rest` and split on the operand's unknown definedness, the successor
-/// the taken branch (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its
-/// own value at a `rest` row in default mode). Outside a run the definedness is read without a
-/// stop and stays unknown ([`a_replacement_at_an_open_point_is_unevaluated_outside_a_run`]).
+/// A run reads that definedness, as at a dependent step: a strict run stops there. A
+/// default-mode run takes `no-value` at bytes-negative-start, records it, and the conditional,
+/// strict in the operand, has no value, so the step has no successor; at
+/// replaceat-empty-off-range it takes the default `description`, records it, and the operand,
+/// `dest`, has a value, so the conditional is the taken branch, 7. Moved: at
+/// replaceat-empty-off-range the default-mode run took `rest` and split on the operand's unknown
+/// definedness, the successor the taken branch, then took krust's pick `letter` while the row
+/// was decided `rest`, and had no successor; it takes `description` and steps to `doneI(7)`
+/// (cause: KCore's rel44a, a8's value change of 2026-11-29). Outside a run the definedness is
+/// read without a stop and stays unknown
+/// ([`a_replacement_at_an_open_point_is_unevaluated_outside_a_run`]).
 #[test]
 fn a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step() {
-    for (application, point) in open_replacements() {
+    for (application, point, value) in open_replacements() {
         let conditional = format!(
             r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, lengthBytes{{}}({application}))"#,
             int(7)
         );
-        let reading = if point == OpenPoint::BYTES_NEGATIVE_START {
-            "no-value"
-        } else {
-            "letter"
-        };
         assert_reads_beside(
             &format!("{SCALARS}\n{REPLACE_AT}\n{LENGTH_BYTES}"),
             "doneI",
             &conditional,
             point,
-            reading,
-            Pick::NoValue,
+            default_reading(point),
+            value.map_or(Pick::NoValue, |_| Pick::Value(int(7))),
         );
     }
 }
 
-/// At a symbol declared `total`, at replaceat-empty-off-range, decided `rest`: the step applies,
-/// the declaration giving its definedness, and when the run simplifies the step's result, which
-/// keeps the application as written, a strict run takes `rest` and stops at the point, while a
-/// default-mode run takes krust's pick `letter`, no value, which the declaration excludes (the
-/// `total` rule): the application is a defined value left unevaluated, naming the point, krust's
-/// answer there, recorded as the pick `unspecified` (moved: nothing was recorded; cause: the row
-/// is named where krust gives its own answer, a8 2026-11-28). Moved: the default-mode run recorded `rest` there
-/// (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a
-/// `rest` row in default mode; at a `total` symbol that value is the one the declaration gives,
-/// left unevaluated, and `rest` is not what krust did; before, the default-mode run stopped too,
-/// recording nothing, when DECIDE4 first landed). At bytes-negative-start the declaration
+/// At a symbol declared `total`, at replaceat-empty-off-range, decided `description`: the step
+/// applies, the declaration giving its definedness, and when the run simplifies the step's
+/// result, a strict run stops at the point, the application kept as written, while a
+/// default-mode run takes `description`, records it, and gives `dest`, `abcde`, a value the
+/// declaration agrees with. Moved: while the row was decided `rest` the default-mode run took
+/// krust's pick `letter`, which the declaration excluded (the `total` rule), and left the
+/// application unevaluated, recording the pick `unspecified`; before that it recorded `rest`
+/// there, and stopped too, recording nothing, when DECIDE4 first landed (cause of the last move:
+/// KCore's rel44a, a8's value change of 2026-11-29). At bytes-negative-start the declaration
 /// excludes the default `no-value`: the application is a defined value left unevaluated, and no
 /// run stops or records a reading. Discarded by a decided `#if`, only the operand's definedness is read, and
 /// a discarded operand records a reading exactly where some reading the instance admits gives it
@@ -4830,19 +4854,22 @@ fn a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read() {
         6,
         "",
         Some(point),
-        &[("replaceat-empty-off-range", "unspecified")],
+        &[("replaceat-empty-off-range", "description")],
+        Some(bytes("abcde")),
     );
-    total_replacement_at(-1, "XY", None, &[]);
+    total_replacement_at(-1, "XY", None, &[], None);
 }
 
 /// [`a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read`] at
 /// `totalReplaceAtBytes(abcde, index, source)`, where a strict run that reads the value stops at
-/// `stop` and a default-mode one records `readings`; discarded, no run stops or records.
+/// `stop` and a default-mode one records `readings` and gives `value` (the application left as
+/// written where `None`); discarded, no run stops or records.
 fn total_replacement_at(
     index: i64,
     source: &str,
     stop: Option<OpenPoint>,
     readings: &[(&'static str, &'static str)],
+    value: Option<String>,
 ) {
     let application = format!(
         "totalReplaceAtBytes{{}}({}, {}, {})",
@@ -4863,17 +4890,21 @@ fn total_replacement_at(
         go("go{}()", "doneI", &conditional)
     ));
     for mode in MODES {
-        let (readings, stop) = if mode == ReadingMode::Strict {
-            (vec![], stop)
+        let (readings, stop, result) = if mode == ReadingMode::Strict {
+            (vec![], stop, &application)
         } else {
-            (readings.to_vec(), None)
+            (
+                readings.to_vec(),
+                None,
+                value.as_ref().unwrap_or(&application),
+            )
         };
         assert_eq!(
             strict_leaves(&run(&read, "go{}()", mode)),
             [(
                 format!(
                     "{:?}",
-                    internal_term(&read, &format!("doneB{{}}({application})"))
+                    internal_term(&read, &format!("doneB{{}}({result})"))
                 ),
                 readings.clone(),
                 stop
@@ -4913,12 +4944,13 @@ const PARTIAL_ABS: &str = r#"
 /// as at a step that reads the value), while the same application read for its value is read
 /// (strict stops, default records `abs-positive-zero`). The contrast, where some reading gives
 /// none, is the discarded `replaceAtBytes` at replaceat-empty-off-range (`letter`: none, `rest`:
-/// a value or none) and at bytes-negative-start (`no-value`), which a default-mode run reads,
-/// recording krust's pick `letter` (the row is decided `rest`) or `no-value`, beside
-/// `applied-blocks` for the rule that applies with no value, and a strict run stops at. Moved:
-/// the default-mode run recorded `rest` at replaceat-empty-off-range (cause:
-/// the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a `rest` row
-/// in default mode).
+/// a value or none) and at bytes-negative-start (`no-value`), which a default-mode run reads and
+/// a strict run stops at. The default-mode run records the default: `no-value`, beside
+/// `applied-blocks` for the rule that applies with no value; or `description`, under which the
+/// operand is `dest` and the conditional the taken branch. Moved: the default-mode run recorded
+/// `rest` at replaceat-empty-off-range, then krust's pick `letter` (beside `applied-blocks`)
+/// while the row was decided `rest`; it records `description` and steps to the taken branch
+/// (cause: KCore's rel44a, a8's value change of 2026-11-29).
 #[test]
 fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_value() {
     let point = OpenPoint::FLOAT_ABS_ZERO;
@@ -4960,17 +4992,13 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
                 "{:?}",
                 internal_term(&read, &format!("doneF{{}}({})", float("0.0")))
             ),
-            vec![(point.parameter_name(),"abs-positive-zero")],
+            vec![(point.parameter_name(), "abs-positive-zero")],
             None
         )],
         "{application} default"
     );
-    for (application, point) in open_replacements() {
-        let reading = if point == OpenPoint::BYTES_NEGATIVE_START {
-            "no-value"
-        } else {
-            "letter"
-        };
+    for (application, point, value) in open_replacements() {
+        let reading = default_reading(point);
         let conditional = format!(
             r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, lengthBytes{{}}({application}))"#,
             int(7)
@@ -4985,9 +5013,22 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
             [(start, vec![], Some(point))],
             "{conditional} strict"
         );
+        let default = leaves(&run(&definition, "go{}()", ReadingMode::Default));
+        if value.is_some() {
+            // The reading gives the operand a value, so the conditional is the taken branch.
+            let taken = format!(
+                "{:?}",
+                internal_term(&definition, &format!("doneI{{}}({})", int(7)))
+            );
+            assert_eq!(
+                default,
+                [(taken, vec![(point.parameter_name(), reading)], None)],
+                "{conditional} default"
+            );
+            continue;
+        }
         // The reading gives the operand, and so the conditional, no value: the rule applies at
         // `go()` with a right-hand side that has none, so the step also records `applied-blocks`.
-        let default = leaves(&run(&definition, "go{}()", ReadingMode::Default));
         assert!(
             !default.is_empty()
                 && default.iter().all(|leaf| leaf.1
@@ -5001,18 +5042,18 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
 /// A default-mode run reads each decided default and records it, wherever the default is a
 /// reading the run computes: at bytes-negative-start, where `no-value` gives the application
 /// none, an answer, `\bottom`; and at replaceat-end-bound, an ordinary default that names a value
-/// (`description`). At replaceat-empty-off-range, a row decided `rest`, a default-mode run
-/// takes krust's own pick `letter`, records it and gives no value (where a reading gives no
-/// value the rule applies at `go()` with a right-hand side that has none, so the step also
-/// records `applied-blocks`, [`APPLIED_BLOCKS`]) (moved: the default-mode run
-/// took `rest` and split on the unknown definedness, cause: the owner's ruling, relayed by a8
-/// 2026-11-28, that krust picks its own value at a `rest` row in default mode). At symbols
+/// (`description`); and at replaceat-empty-off-range, whose default `description` gives `dest`.
+/// Moved: while replaceat-empty-off-range was decided `rest` the default-mode run took krust's
+/// own pick `letter` there, recorded it beside `applied-blocks` and gave no value, and before
+/// that took `rest` and split on the unknown definedness; it takes `description` (cause: KCore's
+/// rel44a, a8's value change of 2026-11-29; the test was
+/// `default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row`). At symbols
 /// declared `total`: list-off-range's `no-value` at `totalGet(L, 2)`, which the declaration
 /// excludes, leaves a defined application unevaluated and records nothing, and
 /// replaceat-end-bound's `description` at `totalReplaceAtBytes`, which gives a value, records
 /// it.
 #[test]
-fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
+fn default_mode_reads_each_decided_default() {
     let declarations = format!("{SCALARS}\n{REPLACE_AT}");
     // Where the reading gives the application no value the rule applies at `go()` with a
     // right-hand side that has no value, so the step also records `applied-blocks`.
@@ -5026,7 +5067,10 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
         ),
         (
             replace_at(1, "xy"),
-            vec![(OpenPoint::REPLACEAT_END_BOUND.parameter_name(), "description")],
+            vec![(
+                OpenPoint::REPLACEAT_END_BOUND.parameter_name(),
+                "description",
+            )],
         ),
     ];
     for (application, readings) in cases {
@@ -5050,11 +5094,14 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
             "{declarations}\n{}",
             go("go{}()", "doneB", &application)
         ));
-        let start = format!("{:?}", internal_term(&definition, "go{}()"));
+        let dest = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneB{{}}({})", bytes("abcd")))
+        );
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
-            vec![(start, vec![(point.parameter_name(), "letter"), APPLIED_BLOCKS], None)],
-            "{application} default: krust's pick"
+            vec![(dest, vec![(point.parameter_name(), "description")], None)],
+            "{application} default"
         );
     }
     let pair = list(&[1, 2]);
@@ -5070,7 +5117,10 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
                 int(1),
                 bytes("xy")
             ),
-            vec![(OpenPoint::REPLACEAT_END_BOUND.parameter_name(), "description")],
+            vec![(
+                OpenPoint::REPLACEAT_END_BOUND.parameter_name(),
+                "description",
+            )],
         ),
     ];
     for (wrap, application, recorded) in totals {
@@ -5295,11 +5345,7 @@ fn a_symbolic_power_domain_is_read_only_in_default_mode() {
     );
     assert_eq!(
         leaves(&run(&definition, start, ReadingMode::Default)),
-        [(
-            successor,
-            vec![("int-pow-negative", "integer-power")],
-            None
-        )]
+        [(successor, vec![("int-pow-negative", "integer-power")], None)]
     );
     assert_stops_at_blocking(&definition, start);
 }

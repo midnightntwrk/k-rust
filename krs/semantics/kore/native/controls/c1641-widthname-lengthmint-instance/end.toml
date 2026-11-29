@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c1641-widthname-lengthmint-instance (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file, from [default_end]. The mutant t800-result-width-unread's control
+# (MUTATIONS.toml), with c1640: lengthMInt at an instance of a {W} declaration.
+module = "C1641-WIDTHNAME-LENGTHMINT-INSTANCE"
+argument = '''
+The text: c1640-widthname-lengthmint-name's, with len declared as the library declares it, at one
+sort parameter W, (B) : M{W}, function and total, with hook{}("BYTES.lengthMInt") (domains.md:2206),
+and applied at the instance {Sort64}: the rewrite axiom go => c(len{Sort64}(i2b(3, 6382179, BE))).
+The instance's sorts, W replaced by Sort64, are (B) : M{Sort64}, an instance of K's {Width}
+declaration (kk:t454-sort-parametric-hook-signature [ruling.kore] (2), per instance), at which K's
+text states lengthBytes as at a declaration without sort parameters (t454 (1)).
+The Bytes. i2b(3, 6382179, BE) is the three bytes 97, 98, 99 (kk:t180-int2bytes-length (2)), so its
+length n is 3 (domains.md:2201-2202).
+The width. No MInt literal is written at M{Sort64}, so kk:t800-mint-kore-width (3a) does not bear;
+Sort64 carries its name only, Sort followed by 64, and no nat. The ends per reading of t800:
+- by-name: Sort64 writes 64; n = 3 < 2^63, one machine integer of 64 bits whose unsigned and signed
+  values are 3, under every reading of kk:t538-bytes-mint-signedness ((9)): 3p64. go steps to the
+  one element of c(3p64) and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)), final by
+  the apart axiom (kk:t06-final-configuration): {c(3p64)}.
+- by-nat: no nat, no width written: no entry states len's value at M{Sort64} (t800 (8), with
+  kk:t207-hook-result-sort (7)): no stated end.
+- rest: one mark only: as by-nat.
+They differ, so the strict end is open("kk:t800-mint-kore-width") (../SCHEMA.md 2.3, `open`).
+The default-mode end. KCore decides mint-kore-width at by-name (rel33b, accepted by k-rust-a8
+2026-11-29; its registry row lands with e1 on the kcore/ side), the one decided reading the end rests
+on: {c(3p64)}, the [default_end] below. It kills t800-result-width-unread (taken,
+KK-WAVE0-S2-MINT-WIDTH).
+'''
+
+[[end]]
+open = "kk:t800-mint-kore-width"
+
+[default_end]
+finals = ['''Lblc{}(\dv{SortM{Sort64{}}}("3p64"))''']
+defaults = { mint-kore-width = "by-name" }

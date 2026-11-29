@@ -1,0 +1,21 @@
+[]
+module C1580-MINTWIDTH-INSTANCE-VALUES
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; Eight has no attribute; N is Int's domain by its sort hook; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{SortEight{}}, SortN{}, SortM{SortEight{}}) : SortS{} []
+  // each MINT hook by its attribute, declared at one sort parameter as the library declares it
+  hooked-symbol Lbland{W}(SortM{W}, SortM{W}) : SortM{W} [function{}(), total{}(), hook{}("MINT.and")]
+  hooked-symbol Lbluv{W}(SortM{W}) : SortN{} [function{}(), total{}(), hook{}("MINT.uvalue")]
+  hooked-symbol Lbludiv{W}(SortM{W}, SortM{W}) : SortM{W} [function{}(), hook{}("MINT.udiv")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K1:SortM{SortEight{}}, K2:SortN{}, K3:SortM{SortEight{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X1:SortM{SortEight{}}, X2:SortN{}, X3:SortM{SortEight{}}))) []
+  // go steps to c(12p8 &MInt 10p8, MInt2Unsigned(100p8), 100p8 /uMInt 7p8), each hook at its instance {Eight}
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbland{SortEight{}}(\dv{SortM{SortEight{}}}("12p8"), \dv{SortM{SortEight{}}}("10p8")), Lbluv{SortEight{}}(\dv{SortM{SortEight{}}}("100p8")), Lbludiv{SortEight{}}(\dv{SortM{SortEight{}}}("100p8"), \dv{SortM{SortEight{}}}("7p8")))) []
+endmodule []
