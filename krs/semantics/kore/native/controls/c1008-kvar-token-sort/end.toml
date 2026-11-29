@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c1008-kvar-token-sort (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C1008-KVAR-TOKEN-SORT"
+argument = '''
+The text: a sort V declared with hook{}("KVAR.KVar"), as K's text declares KVar
+(substitution.md:44); constructors go and e of no argument, c and d of one V, K-shaped (constructor
+marks, the functional, injectivity, no-confusion and no-junk axioms); and three rewrite axioms,
+go => c(x), c(x) => d(_5) and d(_) => e, each token a \dv of V. No name is read.
+The tokens. By the sort hook, V is KVar's domain: each string of KVar's syntax is one element of
+KVar, given by its text, two KVars of different texts are different elements, and a token of KVar's
+syntax denotes the KVar of its text (kk:t742-kvar-sort, settled, its statement; in a written KORE
+text the sort hook carries this domain, its (7)). x, _5 and _ are texts of KVar's syntax, so each \dv
+denotes one element, and _5 and _ are different elements (t742's own instance: x, _ and _5 are three
+different KVars).
+The steps. go is no c-term and no d-term (no-confusion), so at go only the first axiom's left side
+holds; its right side c(x) is one element (c a constructor, x one element), go's one successor. At
+c(x) the second axiom's left side is c(x) itself, so it applies, and d(_5) is c(x)'s one successor.
+At d(_5): it is no c-term (no-confusion), and against the third axiom's left side d(_), d is
+injective and _5 is not _, so d(_5) and d(_) share no element; no axiom applies and d(_5) is final
+(kk:t06-final-configuration). The end is {d(_5)}, settled.
+What this control tells. A reading under which tokens of different texts may be one KVar (_5
+matching _) makes e a final, {e} or {d(_5), e}; one under which the token x denotes no element gives
+go no successor.
+'''
+
+[[end]]
+finals = ['Lbld{}(\dv{SortV{}}("_5"))']

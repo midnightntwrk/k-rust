@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c1002-float-pow-rem-rat2float (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1002-FLOAT-POW-REM-RAT2FLOAT"
+argument = '''
+The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); pow and rem at
+(F, F) : F declared with hook{}("FLOAT.pow") and ("FLOAT.rem"), function and not total, as K's text
+declares ^Float and %Float (domains.md:1563, 1567); r2f at (N, N, N, N) : F declared with
+hook{}("FLOAT.rat2float"), function and not total, as K's text declares #Rat2Float (rat.md:226);
+constructors go and c of six arguments, K-shaped; and the one rewrite axiom
+go => c(pow(2.0, 3.0), pow(3.0, 2.0), rem(5.0, 3.0), rem(-5.0, 3.0), r2f(1, 3, 24, 8),
+r2f(1, 2, 53, 11)), each literal a \dv of its sort. No name is read (kk:t405-hook-attribute
+[ruling.kore] (1) to (3)).
+The literals are data of binary64 (kk:t90-float-literal-forms (2)), none a zero.
+pow. For floats of one format of positive values f and g, F ^Float G is the power with the left
+operand as the base, and where f^g is the value of a datum that datum is the value: 2.0 ^Float 3.0 is
+8.0 and 3.0 ^Float 2.0 is 9.0 (kk:t535-float-pow-exact, settled, point 3). The pair tells the base
+from the exponent.
+rem. For finite floats of one format, the divisor nonzero and the quotient no tie, F %Float G is
+f - n*g, n the integer nearest f/g, where that is a datum: 5.0 %Float 3.0 is -1.0 (n = 2) and
+-5.0 %Float 3.0 is 1.0 (n = -2) (kk:t536-float-rem-non-tie, settled, points 1 and 3). The tie of
+kk:t146-float-rem-tie is not reached.
+r2f. Rat2Float's two equations give the hook its value at (numerator, denominator, precision,
+exponent bits) of the rational in RAT's canonical form (rat.md:227-228), and the hook gives that
+application what K's text states of Rat2Float (kk:t537-rat2float-nearest, settled, (1)); 1/3 and 1/2
+are in that form. Rat2Float(1 /Rat 3, 24, 8) is the binary32 float nearest 1/3, 11184811 * 2^-25,
+the literal 0.33333334f's datum, and Rat2Float(1 /Rat 2, 53, 11) is 0.5 (t537 points 3 and 1).
+11184811 * 2^-25 is exactly 0.3333333432674407958984375, written with binary32's suffix.
+c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
+final (kk:t06-final-configuration). The end is {c(8.0p53x11, 9.0p53x11, -1.0p53x11, 1.0p53x11,
+0.3333333432674407958984375p24x8, 0.5p53x11)}, settled.
+What this control tells. The base against the exponent of pow, the nearest integer (not truncation:
+5.0 %Float 3.0 is 2.0 under fmod's truncated quotient) in rem, and r2f's argument order and its
+rounding to nearest at binary32 (1/3 rounded towards zero is 11184810 * 2^-25).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("8.0p53x11"), \dv{SortF{}}("9.0p53x11"), \dv{SortF{}}("-1.0p53x11"), \dv{SortF{}}("1.0p53x11"), \dv{SortF{}}("0.3333333432674407958984375p24x8"), \dv{SortF{}}("0.5p53x11"))']

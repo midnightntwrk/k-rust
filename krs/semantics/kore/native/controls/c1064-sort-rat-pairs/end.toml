@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c1064-sort-rat-pairs (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C1064-SORT-RAT-PAIRS"
+argument = '''
+The sort Rat, its injected integers and its pairs, on a K-shaped text (n1/CASEPLAN.toml group
+sort-rat-pairs). Rat has no sort hook, so its row takes this control by citation.
+The text: Int declared with hook{}("INT.Int"); Rat with inj{Int,Rat} and its subsort axiom, and the
+constructor pair at (Int, Int) : Rat, the written form of < I , J >Rat (rat.md:19-21, 100); the
+constructors go, c(Rat, Rat), bad1 and bad2; the axioms kompile writes for every constructor
+(functional, injectivity, no-confusion, and the no-junk axioms of S and of Rat, Rat's over the pairs
+and the injected Ints); and three rewrite axioms: go => c(<2, 4>Rat, <4, 2>Rat); c(<1, 2>Rat, Y) =>
+bad1; c(X, inj{Int,Rat}(2)) => bad2. The text holds none of RAT's equations, so the no-model points of
+kk:t239-rat-makerat-overlap and kk:t242-rat-minmax-overlap do not arise.
+Rat. Every integer is, injected, an element of Rat, and the pair < I , J >Rat is an element at every
+two integers; the pair is a constructor, so two pairs are one element only where their integers are
+the same, and no pair is the injection of an Int: <1, 2>Rat and <2, 4>Rat are two elements, and
+<4, 2>Rat is not the integer 2 (kk:t763-rat-sort). In the written text the pair's injectivity axiom
+states the first; the second, a constructor apart from an injection at a subsort pair the text states,
+is the convention of kk:t401-inj-ctor-distinct (its [ruling.kore] (1)), held here at Int < Rat. The
+comment of rat.md:99, that a pair is canonical (I =/= 0, J >= 2, coprime), restricts no sentence: the
+pairs outside that form are further elements (kk:t297-prose-against-sentence, RAT). So <2, 4>Rat and
+<4, 2>Rat, neither canonical, are elements, each one by the pair's functional axiom.
+The run. go's rule applies at go; its right side is the one element c(<2, 4>Rat, <4, 2>Rat), go's
+one successor (kk:t02-step-successors). bad1's rule does not match it, since <2, 4>Rat is not
+<1, 2>Rat (2 is not 1); bad2's rule does not match it, since <4, 2>Rat is no injected Int; go's rule
+does not match a c-term (no-confusion). So the successor is final (kk:t06-final-configuration), and
+the end is that one final, in every model of the text.
+What this control tells. A reading that took <2, 4>Rat as the rational 1/2, or the comment as
+excluding non-canonical pairs, would equate <2, 4>Rat with <1, 2>Rat and end at bad1, or leave go's
+right side without a value; a reading that took <4, 2>Rat as the integer 2 would end at bad2.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblpair{}(\dv{SortInt{}}("2"), \dv{SortInt{}}("4")), Lblpair{}(\dv{SortInt{}}("4"), \dv{SortInt{}}("2")))']

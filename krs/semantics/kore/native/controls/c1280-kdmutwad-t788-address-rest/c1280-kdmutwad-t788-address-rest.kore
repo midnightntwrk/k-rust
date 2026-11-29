@@ -1,0 +1,19 @@
+[]
+module C1280-KDMUTWAD-T788-ADDRESS-REST
+  sort SortS{} []
+  // N is Int's domain, by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // fa is FFI.address, by its hook, declared a function and not total, as K's text declares #functionAddress (ffi.md:129)
+  hooked-symbol Lblfa{}(SortT{}) : SortN{} [function{}(), hook{}("FFI.address")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of fa at "f"
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfa{}(\dv{SortT{}}("f")))) []
+endmodule []
