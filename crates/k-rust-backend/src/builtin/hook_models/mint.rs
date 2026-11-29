@@ -1144,6 +1144,48 @@ fn extremum_and_power_give_their_entries_points() {
     );
 }
 
+/// `base ^MInt exponent` at `MInt{width}`, declared `total`.
+fn pow_mint(width: u32, base: Term, exponent: Term) -> Term {
+    let sort = Sort::application(MINT_SORT, vec![Sort::variable("W")]);
+    Term::application(
+        Arc::new(Symbol {
+            name: "Lbl'Hat'MInt".into(),
+            sort_variables: vec!["W".into()],
+            argument_sorts: vec![sort, sort],
+            result_sort: sort,
+            attributes: hooked_function("MINT.pow", FunctionType::Total),
+        }),
+        vec![Sort::simple(format!("Sort{width}"))],
+        vec![base, exponent],
+    )
+}
+
+/// `^MInt` at width 0 is refused under the ticket MINTLIST-WIDTH-ZERO: no entry rules the width
+/// (kk:t800-mint-kore-width (8)), so `0p0`, which every power would be if `Sort0` wrote 0, is not
+/// computed. Declared `total`, the application is left unevaluated, defined.
+#[test]
+fn power_refuses_width_zero() {
+    let zero = || mint_term(0, "0p0");
+    let result = evaluated(&pow_mint(0, zero(), zero()));
+    assert!(
+        matches!(
+            &result,
+            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                defined: true,
+                detail,
+                point: None,
+                ..
+            }) if detail.contains("MINTLIST-WIDTH-ZERO")
+        ),
+        "{result:?}"
+    );
+    // The same application at width 8 computes: the refusal is the width's.
+    assert_eq!(
+        evaluated(&pow_mint(8, mint_term(8, "0p8"), mint_term(8, "0p8"))),
+        BuiltinResult::Value(mint_term(8, "1p8"))
+    );
+}
+
 /// `roundMInt{N1, N2}(argument)`, the application's sort `MInt{N1}`, declared `total`.
 fn round_mint(target: u32, source: u32, argument: Term) -> Term {
     let (to, from) = (Sort::variable("W1"), Sort::variable("W2"));
@@ -1167,7 +1209,7 @@ fn round_mint(target: u32, source: u32, argument: Term) -> Term {
 /// (`as` truncates), to a wider one the zero extension (`as` from an unsigned type extends with
 /// zeros), over every pair of native widths and edge patterns. At one width the text names no
 /// value, so the application is left unevaluated, defined; so is a width of 0 (ticket
-/// MINTLIST-ROUND-WIDTH-ZERO).
+/// MINTLIST-WIDTH-ZERO).
 #[test]
 fn round_agrees_with_native_casts_and_names_no_value_at_one_width() {
     let widths = [8_u32, 16, 32, 64, 128];
@@ -1222,7 +1264,7 @@ fn round_agrees_with_native_casts_and_names_no_value_at_one_width() {
                     detail,
                     point: None,
                     ..
-                }) if detail.contains("MINTLIST-ROUND-WIDTH-ZERO")
+                }) if detail.contains("MINTLIST-WIDTH-ZERO")
             ),
             "{source} to {target}: {result:?}"
         );

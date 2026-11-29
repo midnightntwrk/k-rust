@@ -82,7 +82,7 @@ pub(super) fn evaluate(
         "MINT.smin" => extremum(hook, arguments, Reading::Signed, Ordering::is_lt),
         "MINT.umax" => extremum(hook, arguments, Reading::Unsigned, Ordering::is_gt),
         "MINT.umin" => extremum(hook, arguments, Reading::Unsigned, Ordering::is_lt),
-        "MINT.pow" => power(arguments),
+        "MINT.pow" => power(arguments, total),
         "MINT.round" => round(arguments, result_sort, total),
         "MINT.MInt2bytes" => to_bytes(arguments, total),
         _ => Ok(BuiltinResult::Unsupported(
@@ -563,11 +563,11 @@ const POWER_WORK_BITS: u64 = MAX_INT_RESULT_BITS;
 /// `^MInt` (kk:t561-mint-pow): both operands read unsigned, so the exponent is never negative,
 /// and the result is the machine integer congruent modulo `2^W` to the integer power `u(m)^u(n)`,
 /// its residue, also where the power is `2^W` or more. At exponent 0 the power is the empty
-/// product 1, at base 0 too (0 at `W = 0`, the one element of `MInt{0}`). A base whose factor
-/// `2^k` reaches `2^W` within the exponent gives 0 without computing. Elsewhere the residue is
-/// computed by square-and-multiply modulo `2^W`, refused where the width times the exponent's
-/// bit length exceeds [`POWER_WORK_BITS`], and at a width beyond `u64`.
-fn power(arguments: &[Term]) -> HookResult<BuiltinResult> {
+/// product 1, at base 0 too. A base whose factor `2^k` reaches `2^W` within the exponent gives 0
+/// without computing. Elsewhere the residue is computed by square-and-multiply modulo `2^W`,
+/// refused where the width times the exponent's bit length exceeds [`POWER_WORK_BITS`], and at a
+/// width beyond `u64`. A width of 0 is refused ([`width_zero`]).
+fn power(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
     let Some((base, exponent)) = read_pair("MINT.pow", arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -575,7 +575,7 @@ fn power(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let value = |residue: BigUint| Ok(BuiltinResult::Value(word_term(&sort, &residue)));
     let width = base.width;
     if width == Some(0) {
-        return value(BigUint::zero());
+        return Ok(width_zero("^MInt at width 0", total));
     }
     if exponent.residue.is_zero() || base.residue.is_one() {
         return value(BigUint::one());
@@ -621,13 +621,30 @@ fn unnamed(detail: String, total: bool) -> BuiltinResult {
     })
 }
 
+/// The ticket under which a `MINT` or `LIST` MInt hook refuses a width of 0.
+pub(super) const WIDTH_ZERO_TICKET: &str = "MINTLIST-WIDTH-ZERO";
+
+/// The refusal of `application` at a machine-integer sort of width 0, left unevaluated as
+/// [`unnamed`] leaves it. No entry rules that width: kk:t800-mint-kore-width (8) leaves the width
+/// sort `Sort0{}` unruled, and kk:t562-mint-round (6) the width 0 of `roundMInt`, so a value
+/// computed there, `0p0` among them, would rest on a width the text does not give the sort.
+pub(super) fn width_zero(application: &str, total: bool) -> BuiltinResult {
+    unnamed(
+        format!(
+            "{application}: a width of 0 is not ruled (kk:t800-mint-kore-width (8)); ticket \
+             {WIDTH_ZERO_TICKET}"
+        ),
+        total,
+    )
+}
+
 /// `roundMInt` (kk:t562-mint-round) from `MInt{N2}`, its operand's sort, to `MInt{N1}`, the
 /// application's sort (kk:t454-sort-parametric-hook-signature (3)). At `N1 < N2` the result keeps
 /// the low `N1` bits, unsigned value `u(m) mod 2^N1`; at `N1 > N2` it is zero-extended, unsigned
 /// value `u(m)`, whatever the operand's top bit. At `N1 = N2` neither sentence speaks: the text
 /// states exactly one value and names none (t562 (4)), so the application is left unevaluated,
-/// not read as the identity. A width of 0 at either side is not ruled (t562 (6)): refused under
-/// the ticket MINTLIST-ROUND-WIDTH-ZERO, left unevaluated likewise.
+/// not read as the identity. A width of 0 at either side is not ruled (t562 (6)): refused
+/// ([`width_zero`]), left unevaluated likewise.
 fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookResult<BuiltinResult> {
     expect_arity("MINT.round", arguments, 1)?;
     let Some(sort) = result_sort else {
@@ -643,11 +660,8 @@ fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookRes
     };
     let source = word.width_value();
     if target.is_zero() || source.is_zero() {
-        return Ok(unnamed(
-            format!(
-                "roundMInt from width {source} to width {target}: a width of 0 is not ruled \
-                 (kk:t562-mint-round (6); ticket MINTLIST-ROUND-WIDTH-ZERO)"
-            ),
+        return Ok(width_zero(
+            &format!("roundMInt from width {source} to width {target} (kk:t562-mint-round (6))"),
             total,
         ));
     }
