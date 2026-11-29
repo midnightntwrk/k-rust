@@ -81,8 +81,6 @@ pub const CASES: &[(&str, &str)] = &[
     ("UNIFICATION.rename", "#renameMetaKVariables(1, .Set)"),
     ("UNIFICATION.freezeVariables", "#freezeKVariables(1, .K)"),
     ("UNIFICATION.unifiable", "#unifiable(.K, .K)"),
-    ("JSON.json2string", "JSON2String(null)"),
-    ("JSON.string2json", r#"String2JSON("1")"#),
     ("TIMER.timerStart", "timerStart()"),
     ("TIMER.timerStop", "timerStop()"),
     ("FFI.call", "#ffiCall(0, .List, .List, #void)"),
@@ -311,8 +309,10 @@ struct UnsupportedGroup {
 
 /// The cases hold every console operation, and each prelude hook among them is one the
 /// inventory classes `execution_only` or `unsupported`; the others come from builtin files the
-/// prelude does not require (`substitution.md`, `unification.k`, `json.md`, `timer.md`,
-/// `ffi.md`), and their right-hand-side test shows them unevaluated.
+/// prelude does not require (`substitution.md`, `unification.k`, `timer.md`, `ffi.md`), and
+/// their right-hand-side test shows them unevaluated. (Moved: `json.md`'s `String2JSON` and
+/// `JSON2String` were cases until `builtin::json` evaluated them; `implementation_chosen.rs`
+/// runs them.)
 #[test]
 fn the_cases_are_hooks_without_an_evaluator_and_hold_every_console_operation() {
     let inventory: Inventory = toml::from_str(include_str!("fixtures/hook-capabilities.toml"))
@@ -332,7 +332,7 @@ fn the_cases_are_hooks_without_an_evaluator_and_hold_every_console_operation() {
         .into_iter()
         .flat_map(|group| group.hooks)
         .collect::<BTreeSet<_>>();
-    let outside_prelude = ["SUBSTITUTION.", "UNIFICATION.", "JSON.", "TIMER.", "FFI."];
+    let outside_prelude = ["SUBSTITUTION.", "UNIFICATION.", "TIMER.", "FFI."];
     for hook in &hooks {
         assert!(
             execution_only.contains(hook)

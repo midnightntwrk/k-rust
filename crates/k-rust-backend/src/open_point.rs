@@ -309,8 +309,19 @@ open_points! {
     /// of kk:t396-ctor-attribute-alone wherever no sentence equates their terms, and no attribute
     /// carries (c) ([ruling.kore]). A step that refutes `X = t` by a rigid cycle through a `kseq`
     /// application (`term::head::RigidCycle::through_k_sequence`) rests on (c), and reads it
-    /// ([`K_SEQUENCE_FREE_SEQUENCES`]).
+    /// ([`K_SEQUENCE_FREE_SEQUENCES`]): alone where the path passes `kseq` only, and beside
+    /// [`Self::CONSTRUCTOR_TERMS_FINITE`]'s `generated` where it also passes another free
+    /// constructor. A cycle through no `kseq` reads that one alone; no rigid cycle refutes
+    /// without a reading (`term::head::RigidCycle::refutes`).
     pub const K_SEQUENCE_FREENESS: Self = Self::at("k-sequence-freeness");
+
+    /// kk:t710-ctor-terms-finite: whether being constructors for a sort states that every
+    /// element of the family is a finite term of its constructors (`generated`, the decided
+    /// default) or only the one-step no junk its patterns state (`one-step`), under which an
+    /// element `e = s(e)` may exist. A step that refutes `X = c(..., X, ...)` by a rigid cycle
+    /// through a free constructor other than `kseq` (`term::head::RigidCycle::refutes`) rests on
+    /// `generated`, and reads it ([`CONSTRUCTOR_TERMS_GENERATED`]).
+    pub const CONSTRUCTOR_TERMS_FINITE: Self = Self::at("constructor-terms-finite");
 
     /// kk:t464-total-attribute-alone: what `total{}()` on a symbol without `function{}()`,
     /// `functional{}()` or `constructor{}()` states of its applications. krust takes the weakest
@@ -528,20 +539,43 @@ open_points! {
     /// kk:t332-ovl-fun-lhs-int, a departure whose default is `terms-only` (rel51): whether a
     /// left side's application of a constructor production that overloads a function production
     /// matches a term of another root, which turns on whether some element of an argument sort
-    /// the text leaves unconfined is taken by the constructor to it. krust computes no value
-    /// there under any reading yet: the matcher neither refutes nor matches such a pair and
-    /// names the point, a stop in every mode ([`separates_overloading_constructor_pattern`];
-    /// ticket krust-rel51-pending-overloading-constructor-in-left-side).
+    /// the text leaves unconfined is taken by the constructor to it. Under `terms-only` every
+    /// element there is built by the sort's terms, so the pair is the function's own question,
+    /// whether it takes some covered argument to the subject's: `run(dblExp(V))` matches
+    /// `run(inj(4))` and not `run(inj(3))`. krust computes that nowhere, since no step inverts
+    /// the function (a left side written already lowered, `run(inj(dblInt(I)))`, halts
+    /// `Instantiation` at both), and refuting the pair by its roots would give `done(1)` at
+    /// `run(4)` too, the backends' departing answer. So the matcher neither refutes nor matches
+    /// such a pair and names the point, a stop in every mode
+    /// ([`separates_overloading_constructor_pattern`]; ticket
+    /// krust-rel51-pending-overloading-constructor-in-left-side).
     pub const OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE: Self =
         Self::at("overloading-constructor-in-left-side");
 
     /// kk:t790-hook-constant-recognition, whose default is `by-id` (rel51): which mark of a
     /// symbol declaration, its name or its `symbol'Kywd'` attribute, makes it one of `BYTES`'
     /// constants `LE`, `BE`, `Signed` and `Unsigned` at `BYTES.bytes2int` and `BYTES.int2bytes`.
-    /// The marks part only in a written text. No site records the point yet: `builtin::bytes`
-    /// recognises the constants by name alone, the default `by-id`, silently (ticket
-    /// krust-hook-constant-recognition).
+    /// The marks part only in a written text (the load keeps a parting symbol's keywords,
+    /// `SymbolAttributes::parted_constant_keywords`). `builtin::bytes` recognises the constants
+    /// by id, the default `by-id`; where an argument's marks part it reads the point there
+    /// (`by_id_where_marks_part`): a default-mode run takes `by-id` and records it, a strict run
+    /// stops, and work in no scope leaves the application unevaluated. Where the marks agree
+    /// nothing rests on the row and nothing is recorded.
     pub const HOOK_CONSTANT_RECOGNITION: Self = Self::at("hook-constant-recognition");
+
+    /// kk:t795-json2string-non-json-term, decided `converted`: `JSON2String` at a term JSON's
+    /// syntax has no string for, an infinite or NaN Float or an entry standing alone. Under
+    /// `converted` the application has one string no sentence names, which krust writes and
+    /// marks as its implementation-chosen value `json-text` (`builtin::json`).
+    pub const JSON2STRING_NON_JSON_TERM: Self = Self::at("json2string-non-json-term");
+
+    /// kk:t803-json-sort-subsort-only, decided `own-sort-productions`: whether a text whose JSON
+    /// sort a subsort production of its own extends (`syntax JSON ::= Foo`) has extended the
+    /// sort "with their own constructors" (json.md:35-36). Under `own-sort-productions` it has
+    /// not, so `JSON2String` has a value at every term of the sort there, an injected `foo()` at
+    /// kk:t795-json2string-non-json-term's point; `JSON2String` in such a text reads it
+    /// (`builtin::json`).
+    pub const JSON_SUBSORT_EXTENSION: Self = Self::at("json-subsort-extension");
 }
 
 impl OpenPoint {
@@ -1072,6 +1106,12 @@ pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start and
 /// kk:t525-float-bounds-no-positive-datum: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
+/// kk:t795-json2string-non-json-term's reading `converted`: `JSON2String` has one string, no
+/// sentence naming it, at every term of the unextended JSON sort.
+pub(crate) const CONVERTED: &str = "converted";
+/// kk:t803-json-sort-subsort-only's reading `own-sort-productions`: a subsort production of the
+/// text's own adds no constructor production of the JSON sort, so the text is unextended.
+pub(crate) const OWN_SORT_PRODUCTIONS: &str = "own-sort-productions";
 /// kk:t214-eq-nonexec-owise's reading `in-order`: a non-executable equation counts among the
 /// equations an `owise` one waits on, so where it may apply the `owise` equation states nothing.
 pub(crate) const IN_ORDER: &str = "in-order";
@@ -1173,6 +1213,9 @@ pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
 pub(crate) const VALUE_ORDER: &str = "value-order";
 /// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
 pub(crate) const ZERO: &str = "zero";
+/// kk:t790-hook-constant-recognition's reading `by-id`: a symbol is `LE`, `BE`, `Signed` or
+/// `Unsigned` by its KORE id, whatever its `symbol'Kywd'` writes.
+pub(crate) const BY_ID: &str = "by-id";
 /// kk:t466-string-int-conversions-off-syntax's reading `lowercase` (point
 /// base2string-letter-case): every letter `Base2String` writes is lower case.
 pub(crate) const LOWERCASE: &str = "lowercase";
@@ -1226,6 +1269,11 @@ pub(crate) const OVERLOAD_COVERED_EQUAL: ParameterReading =
 /// sequence holds itself below a `kseq` (its sentence (c)).
 pub(crate) const K_SEQUENCE_FREE_SEQUENCES: ParameterReading =
     ParameterReading::at(OpenPoint::K_SEQUENCE_FREENESS, "free-sequences");
+/// kk:t710-ctor-terms-finite's reading `generated`, the registry's default of
+/// `constructor-terms-finite`: every element of a constructor family is the value of a finite
+/// term of its constructors, so with no confusion no element is a proper subterm of itself.
+pub(crate) const CONSTRUCTOR_TERMS_GENERATED: ParameterReading =
+    ParameterReading::at(OpenPoint::CONSTRUCTOR_TERMS_FINITE, "generated");
 /// kk:t464-total-attribute-alone's reading `states-nothing`: `total{}()` without `function{}()`
 /// states nothing of a symbol's applications. It is not the registry's default (`at-least-one`);
 /// krust takes it because it is the weakest reading, common to every other.
@@ -1628,13 +1676,6 @@ impl std::error::Error for NamedReadingError {}
 ///   points in their own right.
 const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness"];
 
-/// The parameters whose default krust's code does not take, reading the point silently by
-/// another reading: a run under named readings refuses even the default there.
-///
-/// - hook-constant-recognition (kk:t790-hook-constant-recognition), decided `rest`: `builtin::bytes`
-///   recognises `BYTES`' constants by name alone (`by-id`), recording nothing.
-const SILENT_OTHER_READING: &[&str] = &["hook-constant-recognition"];
-
 /// The decided readings, picks of a policy rather than a default, that every site meeting their
 /// parameter takes where it computes at all: a run under named readings takes each.
 ///
@@ -1651,17 +1692,15 @@ const POLICY_PICKS_TAKEN: &[ParameterReading] = &[PRIORITY_AS_INTEGER];
 
 /// Whether krust's code takes `reading` of `parameter` wherever a run meets the parameter, so
 /// that a run under named readings naming it computes by it: a reading of a parameter of
-/// [`ALTERNATIVE_READINGS`]; the default of a parameter whose sites take it (not one of
-/// [`SILENT_OTHER_READING`]); a policy pick of [`POLICY_PICKS_TAKEN`]; or a reading a
-/// definition's load records that only withholds ([`load_reading_withholds_only`]), which a run
-/// takes where the load records it and the load's verdicts rest on (a load that records another
-/// reading of the parameter is refused at the run, [`NamedReadings::load_conflict`]).
+/// [`ALTERNATIVE_READINGS`]; the default of a parameter (hook-constant-recognition's `by-id`
+/// among them, which `builtin::bytes` computes by at every site, recording it where a constant's
+/// two marks part); a policy pick of [`POLICY_PICKS_TAKEN`]; or a reading a definition's load
+/// records that only withholds ([`load_reading_withholds_only`]), which a run takes where the
+/// load records it and the load's verdicts rest on (a load that records another reading of the
+/// parameter is refused at the run, [`NamedReadings::load_conflict`]).
 fn code_takes(parameter: &Parameter, reading: &'static str) -> bool {
     if ALTERNATIVE_READINGS.contains(&parameter.name) {
         return true;
-    }
-    if SILENT_OTHER_READING.contains(&parameter.name) {
-        return false;
     }
     let taken = ParameterReading {
         parameter: parameter.name,
@@ -3510,9 +3549,11 @@ fn answers_by_load_reading_apart(reading: ParameterReading) -> Option<bool> {
 
 /// Whether a matcher may refute a left side's application of a constructor production that
 /// overloads a function production against a term of another root
-/// ([`OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE`]): never. The row's default is `rest`,
-/// no value, so the pair is left undecided and the point named: a run stops there in every mode
-/// and work that takes no reading withholds.
+/// ([`OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE`]): never. The row's default
+/// `terms-only` refutes the pair exactly where the function takes no covered argument to the
+/// subject, which krust does not compute, and matches it elsewhere; a root refutation would
+/// refute both. So the pair is left undecided and the point named, with no reading taken: a
+/// run stops there in every mode and work that takes no reading withholds.
 pub(crate) fn separates_overloading_constructor_pattern() -> bool {
     let _ = answer_readings(OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE, &[None]);
     false
@@ -4315,13 +4356,11 @@ mod tests {
     /// rangemap-choice-which-key's `least-first`.
     #[test]
     fn krust_picks_at_rest_rows_are_recorded_and_not_admitted() {
-        for (parameter, pick) in [("rangemap-choice-which-key", "least-first")] {
-            let row = Parameter::named(parameter).expect("a registry row");
-            assert!(row.krust_pick(pick), "{parameter} {pick}");
-            assert!(row.records(pick), "{parameter} {pick}");
-            assert!(!row.choice.admits(pick), "{parameter} {pick}");
-            assert!(!row.krust_pick(REST), "{parameter}");
-        }
+        let row = Parameter::named("rangemap-choice-which-key").expect("a registry row");
+        assert!(row.krust_pick("least-first"));
+        assert!(row.records("least-first"));
+        assert!(!row.choice.admits("least-first"));
+        assert!(!row.krust_pick(REST));
         for (parameter, default) in [
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),
@@ -4488,8 +4527,7 @@ mod tests {
             NamedReadingError::UnknownPoint { .. }
         ));
         // A reading krust's code has no path for: t03's other reading (the step takes
-        // `applied-blocks` only), and hook-constant-recognition's default, which the code
-        // does not take.
+        // `applied-blocks` only).
         let pathless = refused(&["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]);
         assert_eq!(
             pathless,
@@ -4499,11 +4537,15 @@ mod tests {
             }
         );
         assert!(pathless.could_not_apply());
-        let silent = Parameter::named(OpenPoint::HOOK_CONSTANT_RECOGNITION.parameter).unwrap();
-        let Choice::Default(default) = silent.choice else {
+        // hook-constant-recognition's default `by-id` (rel51) is the reading `builtin::bytes`
+        // computes by, recognising `BYTES`' constants by id (and recording it where a constant's
+        // marks part): a run naming it is accepted.
+        let by_id = Parameter::named(OpenPoint::HOOK_CONSTANT_RECOGNITION.parameter).unwrap();
+        let Choice::Default(default) = by_id.choice else {
             panic!("hook-constant-recognition is decided by a default");
         };
-        assert!(refused(&[silent.reading_id(default).as_str()]).could_not_apply());
+        assert_eq!(default, "by-id");
+        assert!(NamedReadings::from_ids(&[by_id.reading_id(default).as_str()]).is_ok());
         // priority-not-a-numeral's other pick, unstated, which krust does not compute.
         assert_eq!(
             refused(&["kk:t409-priority-not-numeral#unstated"]),

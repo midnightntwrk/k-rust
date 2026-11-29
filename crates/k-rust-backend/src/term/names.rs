@@ -450,6 +450,7 @@ impl<'a> HookName<'a> {
             "STRING" => HookNamespace::String,
             "SUBSTITUTION" => HookNamespace::Substitution,
             "RANGEMAP" => HookNamespace::RangeMap,
+            "JSON" => HookNamespace::Json,
             namespace
                 if crate::hook_table::default_table_namespaces()
                     .any(|served| served == namespace) =>
@@ -478,6 +479,8 @@ pub enum HookNamespace {
     String,
     Substitution,
     RangeMap,
+    /// `JSON.json2string` and `JSON.string2json` (`json.md`), `builtin::json`.
+    Json,
     /// A namespace a provider of the default hook table serves
     /// ([`crate::hook_table::default_table_namespaces`]): `KRYPTO`, `HASH` and `SECP256K1` under
     /// the feature `krypto`, none without it. The classification is context-free: a namespace
@@ -506,6 +509,7 @@ impl HookNamespace {
             Self::String => Some("STRING"),
             Self::Substitution => Some("SUBSTITUTION"),
             Self::RangeMap => Some("RANGEMAP"),
+            Self::Json => Some("JSON"),
             Self::Plugin | Self::Other => None,
         }
     }

@@ -447,6 +447,13 @@ pub struct SymbolAttributes {
     /// The facts the written sentences state of this symbol, read through
     /// [`Self::stated_facts`].
     stated: StatedSymbolFacts,
+    /// The `symbol'Kywd'` strings of a symbol whose two marks, its name and its keyword, make it
+    /// different `BYTES` constants (`LE`, `BE`, `Signed`, `Unsigned`), or one by one mark and
+    /// none by the other (`builtin::bytes::constant_marks_part`); `None` where they agree, as
+    /// on every kompiled text, and on a symbol no load built. Read through
+    /// [`Self::parted_constant_keywords`], where `BYTES.int2bytes` and `BYTES.bytes2int` take
+    /// the registry row hook-constant-recognition's `by-id` and record it.
+    parted_constant_keywords: Option<Arc<[Name]>>,
     /// The symbol's result sort is the instance sort `C` of a cell collection `Y` (the registry
     /// row `cell-below-its-collection`, `definition::attach_cell_collections`). Under that row
     /// `inj{C, T}(c)` for `T` at or above `Y` is `inj{Y, T}` of the one-instance collection of
@@ -539,6 +546,7 @@ pub(crate) struct SymbolDeclaration {
     pub(crate) collection: Option<CollectionMetadata>,
     pub(crate) result_collection: Option<CollectionMetadata>,
     pub(crate) stated: StatedSymbolFacts,
+    pub(crate) parted_constant_keywords: Option<Arc<[Name]>>,
 }
 
 impl From<SymbolDeclaration> for SymbolAttributes {
@@ -558,6 +566,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             collection,
             result_collection,
             stated,
+            parted_constant_keywords,
         } = declaration;
         Self {
             symbol_type,
@@ -574,6 +583,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             collection,
             result_collection,
             stated,
+            parted_constant_keywords,
             cell_collection_instance: false,
             overload_family: None,
             apart_from_injections: Arc::default(),
@@ -608,6 +618,7 @@ impl SymbolAttributes {
             collection: None,
             result_collection: None,
             stated: StatedSymbolFacts::default(),
+            parted_constant_keywords: None,
             cell_collection_instance: false,
             overload_family: None,
             apart_from_injections: Arc::default(),
@@ -622,6 +633,13 @@ impl SymbolAttributes {
     #[must_use]
     pub fn stated_facts(&self) -> &StatedSymbolFacts {
         &self.stated
+    }
+
+    /// The `symbol'Kywd'` strings of a symbol whose name and keyword make it different `BYTES`
+    /// constants (the field `parted_constant_keywords`), `None` where the two marks agree.
+    #[must_use]
+    pub(crate) fn parted_constant_keywords(&self) -> Option<&[Name]> {
+        self.parted_constant_keywords.as_deref()
     }
 
     /// kk:t401-inj-ctor-distinct's convention holds of this symbol at the source sort `source`
@@ -1125,6 +1143,7 @@ impl SymbolAttributes {
             collection,
             result_collection,
             stated,
+            parted_constant_keywords,
             // Read from another sort's cell collection, not declared by this symbol.
             cell_collection_instance: _,
             // Read from the definition's overload axioms, not declared by this symbol.
@@ -1156,6 +1175,7 @@ impl SymbolAttributes {
             collection,
             result_collection,
             stated,
+            parted_constant_keywords,
         }
     }
 }
@@ -2882,9 +2902,21 @@ impl Term {
     #[must_use]
     pub(crate) fn at_most_one_element_read(&self) -> bool {
         (!self.holds_hookless_literal() || crate::hookless::decides().is_some())
-            && self
-                .constructor_resting_on_one_value()
-                .is_none_or(|symbol| symbol.attributes.constructor_one_value_read())
+            && self.constructor_one_value_read()
+    }
+
+    /// Whether work that reads two occurrences of this term as one element takes
+    /// kk:t400-ctor-functional's `one-value` where the term holds a constructor no written
+    /// sentence states one value of ([`Self::constructor_resting_on_one_value`],
+    /// [`SymbolAttributes::constructor_one_value_read`]), asking it there; true, asking nothing,
+    /// where it holds none. The collection hooks that decide by term identity ask it where their
+    /// answer rests on the identity (`SET.in`'s `true`, a shared element kept once, ...): under
+    /// `at-least-one` the two occurrences may denote different elements. False where it is not
+    /// taken, and the caller leaves its decision undecided, which holds in every reading.
+    #[must_use]
+    pub(crate) fn constructor_one_value_read(&self) -> bool {
+        self.constructor_resting_on_one_value()
+            .is_none_or(|symbol| symbol.attributes.constructor_one_value_read())
     }
 
     /// [`TermAttributes::ceil_free`] under kk:t397's reading `functional-axiom`, asking nothing:

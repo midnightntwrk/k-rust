@@ -1639,7 +1639,23 @@ fn value_production_ceil_equations(
                 return None;
             };
             let requires = simplified_ceil_condition(definition, requires);
-            match predicates_truth(&requires) {
+            let truth = predicates_truth(&requires);
+            // The `requires` is decided as its condition slot reads it, "`P` holds"; where the
+            // decision rests on the rows that reading takes (`rule::RequiresReads::answer`), a
+            // default-mode run takes them and records them, a strict run stops here (the stop
+            // reaches the attempt that asked, `open_point::stopped_since`), and work no run
+            // answers with withholds: each leaves the existence opaque, which is no conclusion
+            // from the equation's instance, whichever way it was decided.
+            if let Truth::True | Truth::False = truth
+                && rule
+                    .computed_attributes
+                    .requires_reads
+                    .answer(truth == Truth::True)
+                    .is_some_and(|(_, answer)| answer != crate::open_point::Answer::Read)
+            {
+                return None;
+            }
+            match truth {
                 Truth::False => {}
                 Truth::True => {
                     #[expect(
@@ -1906,7 +1922,9 @@ fn ceil_equations_stating_defined_as_written(
 /// ([`equation_instances`]), matched only; an equation whose matching is undecided, whose result
 /// has a variable its left-hand side does not bind, whose right-hand side is no predicate, or
 /// that holds an open literal gives none, and neither does an instance that binds an impure
-/// application (as in [`ceil_theory_condition`]).
+/// application (as in [`ceil_theory_condition`]), nor one whose `requires` reads
+/// `requires-predicate-at-bool` or `requires-of-several-values-or` outside a default-mode scope
+/// (`rule::RequiresReads::stated_symbolically`; in one, the readings are recorded).
 #[cfg(any(feature = "z3", test))]
 pub(crate) fn conditional_ceil_lemmas(
     definition: &BackendDefinition,
@@ -1949,6 +1967,17 @@ pub(crate) fn conditional_ceil_lemmas(
                 if !value.attributes().ceil_free() && stated.insert(value.clone()) {
                     requires.push(Predicate::Ceil(value.clone()));
                 }
+            }
+            // The antecedent states the `requires` as its condition slot reads it, "`P` holds":
+            // where that reading takes registry rows, the fact is stated only where they are
+            // taken, in a default-mode scope, which records them, and is left out elsewhere
+            // (`rule::RequiresReads::stated_symbolically`).
+            if !rule
+                .computed_attributes
+                .requires_reads
+                .stated_symbolically()
+            {
+                continue;
             }
             requires.extend(
                 rule.requires
@@ -3010,6 +3039,147 @@ mod tests {
             .replace("$EXTRA", extra_axioms);
         let syntax = parse_definition(&source).expect("definition should parse");
         BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+    }
+
+    /// The fold over the ceil equations of an irreducible `value-production` application
+    /// (`value_production_ceil_equations`) decides a conditional one's `requires` as its
+    /// condition slot reads it, "`P` holds". `\ceil(vp(X)) = \bottom requires #Top`, whose
+    /// `requires` is a predicate at Bool, holds there only by `can-evaluate-to-true` of
+    /// `requires-predicate-at-bool`: the written equality, `#Top` denoting `true` alone, holds
+    /// nowhere. A default-mode scope takes the reading and records it, and the equation's
+    /// condition is the application's definedness; a strict scope stops there, taking none, and
+    /// the existence stays opaque, as with no scope, which withholds. The contrast `vq`, whose
+    /// `requires` is the term `true`, reads nothing and gives the condition in every scope.
+    #[test]
+    fn the_fold_records_a_ceil_equation_requires_read_by_its_slot() {
+        let definition = slot_read_ceil_text();
+        let subject = |head: &str| slot_read_ceil_subject(&definition, head);
+        let read = ParameterReading::of(
+            OpenPoint::REQUIRES_PREDICATE_AT_BOOL,
+            crate::open_point::CAN_EVALUATE_TO_TRUE,
+        );
+        let undefined = Some(vec![Predicate::False]);
+        // `vp` and `vq` owe their definedness, so the fold is reached only where
+        // kk:t491-anywhere-production-value's `is-value` is taken: a default-mode run takes it
+        // before its first step, and the strict scope here is granted it by name, so that what
+        // it stops at is the `requires`.
+        let strict = || {
+            ReadingScope::enter_named(
+                ReadingMode::Strict,
+                crate::open_point::NamedReadings::from_ids(&[
+                    "kk:t491-anywhere-production-value#is-value",
+                ])
+                .expect("the reading id resolves"),
+            )
+        };
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(apply_ceil_equation(&definition, &subject("vp")), undefined);
+        assert_eq!(default.readings(), [read]);
+        assert_eq!(default.opened(), None);
+        drop(default);
+
+        let stopping = strict();
+        assert_eq!(apply_ceil_equation(&definition, &subject("vp")), None);
+        assert!(!stopping.readings().contains(&read));
+        assert_eq!(
+            stopping.opened(),
+            Some(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
+        );
+        drop(stopping);
+
+        assert_eq!(apply_ceil_equation(&definition, &subject("vp")), None);
+
+        for opened in 0..3 {
+            let scope = match opened {
+                0 => Some(ReadingScope::enter(ReadingMode::Default)),
+                1 => Some(strict()),
+                _ => None,
+            };
+            assert_eq!(
+                apply_ceil_equation(&definition, &subject("vq")),
+                undefined,
+                "{opened}"
+            );
+            if let Some(scope) = scope {
+                assert!(!scope.readings().contains(&read), "{opened}");
+                assert_eq!(scope.opened(), None, "{opened}");
+            }
+        }
+    }
+
+    /// The conditional ceil lemmas the solver is given beside an application's domain
+    /// (`conditional_ceil_lemmas`) state `\ceil(vp(z)) <=> \bottom` under the `requires` as its
+    /// condition slot reads it, `#Top` holding: a fact only under `can-evaluate-to-true` of
+    /// `requires-predicate-at-bool`. A default-mode scope states it and records the reading; a
+    /// strict scope and no scope leave it out, which only weakens what a query knows, so neither
+    /// stops. The contrast `vq`'s lemma, under the term `true`, is stated in every scope and
+    /// reads nothing.
+    #[test]
+    fn a_conditional_ceil_lemma_whose_requires_reads_a_row_is_stated_only_where_it_is_read() {
+        let definition = slot_read_ceil_text();
+        let read = ParameterReading::of(
+            OpenPoint::REQUIRES_PREDICATE_AT_BOOL,
+            crate::open_point::CAN_EVALUATE_TO_TRUE,
+        );
+        for (head, opened, stated, recorded) in [
+            ("vp", Some(ReadingMode::Default), 1, true),
+            ("vp", Some(ReadingMode::Strict), 0, false),
+            ("vp", None, 0, false),
+            ("vq", Some(ReadingMode::Default), 1, false),
+            ("vq", Some(ReadingMode::Strict), 1, false),
+            ("vq", None, 1, false),
+        ] {
+            let subject = slot_read_ceil_subject(&definition, head);
+            let scope = opened.map(ReadingScope::enter);
+            let lemmas = conditional_ceil_lemmas(&definition, &subject);
+            assert_eq!(lemmas.len(), stated, "{head} {opened:?}: {lemmas:?}");
+            if let Some(scope) = scope {
+                assert_eq!(
+                    scope.readings().contains(&read),
+                    recorded,
+                    "{head} {opened:?}"
+                );
+                assert_eq!(scope.opened(), None, "{head} {opened:?}");
+            }
+        }
+    }
+
+    /// `vp(z())` or `vq(z())` of [`slot_read_ceil_text`].
+    fn slot_read_ceil_subject(definition: &BackendDefinition, head: &str) -> Term {
+        definition
+            .internalize_term(
+                &parse_pattern(&format!("{head}{{}}(z{{}}())")).unwrap(),
+                &[],
+            )
+            .unwrap()
+    }
+
+    /// Two plain `value-production` heads, each with one conditional ceil equation stating its
+    /// application undefined: `vp`'s under `#Top`, a predicate at Bool, `vq`'s under the term
+    /// `true`.
+    fn slot_read_ceil_text() -> BackendDefinition {
+        let source = r#"[]
+            module MAIN
+                sort SortNat{} []
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
+                symbol vp{}(SortNat{}) : SortNat{} [anywhere{}(), value-production{}()]
+                symbol vq{}(SortNat{}) : SortNat{} [anywhere{}(), value-production{}()]
+                axiom{R} \implies{R}(
+                    \equals{SortBool{}, R}(\top{SortBool{}}(), \dv{SortBool{}}("true")),
+                    \equals{R, R}(\ceil{SortNat{}, R}(vp{}(X:SortNat{})), \bottom{R}())
+                ) [simplification{}(), label{}("ceil-vp")]
+                axiom{R} \implies{R}(
+                    \equals{SortBool{}, R}(\dv{SortBool{}}("true"), \dv{SortBool{}}("true")),
+                    \equals{R, R}(\ceil{SortNat{}, R}(vq{}(X:SortNat{})), \bottom{R}())
+                ) [simplification{}(), label{}("ceil-vq")]
+            endmodule []"#;
+        BackendDefinition::internalize(
+            &parse_definition(source).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize")
     }
 
     /// An unconditional ceil equation whose result has a variable its left-hand side does not

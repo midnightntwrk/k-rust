@@ -8328,8 +8328,24 @@ fn if_then_else_keeps_the_definedness_of_the_branch_it_discards() {
 #[test]
 fn reflexive_map_inclusion_keeps_the_map_definedness() {
     let map = r#"mapItem{}(\dv{SortKey{}}("a"), $D)"#;
-    assert_hook_keeps_argument_definedness(&format!("inclusion{{}}({map}, {map})"), TRUE);
+    // The empty map is included in every map, whatever its keys denote: no reading.
     assert_hook_keeps_argument_definedness(&format!("inclusion{{}}(mapUnit{{}}(), {map})"), TRUE);
+    // `M` in `M` rests on the key `"a"`, a hookless literal, being at most one element
+    // (`hookless-token-literal`'s sentence (b)): were it two, the two occurrences could denote
+    // different keys. A default-mode run takes that reading and records it; the obligation on the
+    // value's definedness is kept either way, which is what this test is for.
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
+    assert_hook_keeps_argument_definedness(&format!("inclusion{{}}({map}, {map})"), TRUE);
+    assert!(
+        scope
+            .readings()
+            .iter()
+            .any(|reading| reading.parameter == "hookless-token-literal"),
+        "{:?}",
+        scope.readings()
+    );
 }
 
 #[test]

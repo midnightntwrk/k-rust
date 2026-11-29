@@ -2093,6 +2093,21 @@ pub(crate) fn spells_a_float(arguments: &[Term]) -> bool {
     }
 }
 
+/// The number `JSON2String` writes for `term`, a finite Float of any format the backend reads
+/// (`super::json`): the body of the string [`float_to_string`] writes for it, the canonical text
+/// that reads back as `term`'s value in its format, without its `pNxM` format suffix, which
+/// JSON's numbers have no syntax for. The body is a decimal with an exponent, a number of JSON's
+/// syntax. `None` at an infinite or NaN Float, a literal above range, a format the backend does
+/// not read, and every other term.
+pub(super) fn json_number_of(term: &Term) -> Option<String> {
+    let text = match read_float("JSON.json2string", term).ok()?? {
+        Operand::Computed(value) if !value.infinite() && !value.not_a_number() => value.token(),
+        Operand::Generic { value, .. } if !value.is_infinite() && !value.is_nan() => value.text(),
+        _ => return None,
+    };
+    Some(split_token(&text).0.to_owned())
+}
+
 /// The Float operand `term` is, `None` where it is no Float domain value or a literal above
 /// range, which names no value ([`KFloat::parse`]).
 fn read_float<'a>(hook: &str, term: &'a Term) -> HookResult<Option<Operand<'a>>> {
@@ -2160,6 +2175,42 @@ fn overflowed_arguments(arguments: &[Term]) -> Option<Vec<Term>> {
 /// not run again.
 fn float_term(value: KFloat) -> Term {
     canonical_float_term(value.token())
+}
+
+/// The binary64 `Float` value `value`, at `SortFloat`, as [`float_term`] builds it.
+pub(super) fn binary64_term(value: f64) -> Term {
+    float_term(KFloat::Binary64(value))
+}
+
+/// What `term` is as a Float literal: `None` where it is no Float domain value, `Some(None)`
+/// where it is one of a format other than binary64 (or a literal above range), and
+/// `Some(Some(value))` at a binary64 value.
+pub(super) fn binary64_of(term: &Term) -> Option<Option<f64>> {
+    let text = float_text(term)?;
+    Some(match KFloat::parse("", text) {
+        Ok(Some(Operand::Computed(KFloat::Binary64(value)))) => Some(value),
+        _ => None,
+    })
+}
+
+/// The value `term` names where it is a Float literal of an infinite or NaN value, of any format
+/// (FLOAT-SYNTAX's `[+-]?Infinity` and `NaN` tokens, whatever their precision suffix):
+/// `"Infinity"`, `"-Infinity"` or `"NaN"`. `None` at every other term, a finite literal above its
+/// format's range included: that one names a finite literal's rounding, not an infinite token.
+pub(super) fn non_finite_of(term: &Term) -> Option<&'static str> {
+    let text = float_text(term)?;
+    if !is_float_syntax(text) {
+        return None;
+    }
+    let (body, Some(_)) = split_token(text) else {
+        return None;
+    };
+    match body {
+        "Infinity" | "+Infinity" => Some("Infinity"),
+        "-Infinity" => Some("-Infinity"),
+        "NaN" => Some("NaN"),
+        _ => None,
+    }
 }
 
 /// The `Float` value of the hooks whose text `canonical` is canonical already (a `KFloat`'s
