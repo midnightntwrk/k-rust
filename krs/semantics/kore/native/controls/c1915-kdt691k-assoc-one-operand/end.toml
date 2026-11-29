@@ -22,8 +22,8 @@ are apart from done), so done is final (kk:t06-final-configuration). The end is 
 What this control tells. Reading a one-operand chain as an application of p with one argument, whose
 number fails condition 1b, or as a pattern of one of p's sorts, refuses the text
 (kk:t412-ill-sorted-application), since b is of T; leaving the chain unread answers its ticket; and a
-theory that kept the chain in the second rule's left side, not reading it as b, would match no term
-there, so the end would be {r(b)}.
+theory that kept the chain in the second rule's left side, not reading it as b, would not read that
+left side as r(b), and so would not give r(b) the successor done.
 '''
 
 [[end]]

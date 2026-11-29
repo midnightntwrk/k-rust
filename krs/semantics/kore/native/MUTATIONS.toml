@@ -307,6 +307,14 @@ misunderstanding = "kk:t691-assoc-chain (1)(e) is taken only in part: a one-oper
   find = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => sortOf(Ns, P)'''
   replace = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, R:KoreSort), P:KorePattern) => sorted(R, checkAt(Ns, P, R))'''
 
+[[mutation]]
+id = "t691-one-operand-kept-as-written-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken for validity only: a one-operand chain at a symbol declared binary has its operand's sort, but the theory and the start keep \\left-assoc{}(foo(P1)) as written instead of P1, so the step meets a construct it does not read (against t691 (1)(e) and (1)(a)-(b): the construct is a notation, and the pattern it stands for is P1 itself). The edit is rule [t691-one-operand-read], which returns the chain unchanged. c1915-kdt691k-assoc-one-operand kills it (the rule r(\\right-assoc{}(p(b))) => done kept as written: the mutant answers KK-WAVE0-S2-SIDE against {done})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-read]: oneHead(Ns, binHead(_, _, _), _, P:KorePattern) => oneReadAt(Ns, P)'''
+  replace = '''rule [t691-one-operand-read]: oneHead(_, binHead(_, _, _), Q:KorePattern, _) => Q'''
+
 # --- the theory of a valid text (t413)-------------------------------------------------------
 
 [[mutation]]
