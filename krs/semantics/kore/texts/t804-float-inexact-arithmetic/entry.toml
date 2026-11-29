@@ -2,7 +2,7 @@ id = "t804-float-inexact-arithmetic"
 kind = "text"
 family = "float"
 subject = "+Float, -Float, *Float and /Float at two operands of one format whose exact sum, difference, product or quotient is no datum of that format: 0.1 +Float 0.2, whose exact sum lies midway between two binary64 data; M *Float 2.0 with M binary64's largest finite value; u /Float 2.0 with u its smallest positive subnormal."
-rests_on = ["kk:t140-float-ieee-references"]
+rests_on = ["kk:t140-float-ieee-references", "kk:t90-float-literal-forms"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1569 (K 7.1.337)", quote = 'Float "+Float" Float [function, left, smt-hook((fp.add roundNearestTiesToEven #1 #2)), hook(FLOAT.add)]' }
