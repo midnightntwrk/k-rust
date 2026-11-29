@@ -421,21 +421,37 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # answer.ts --expect), and their waivers are gone.
 # BUFFER (2026-11-29) read the three BUFFER hooks over the text's own buffer terms (kore.k section
 # 12 (e)): c1061 equals its end (krust krun of kore.k at kdbuffer, answer.ts), and its waiver is gone.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1001-float-integral-max-min-root/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t247-float-round-integral"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t247, t523 and t522 (settled) state floor, ceil, trunc, max, min and root at the listed instances, each a datum of the operand's format: the end is c(2.0, -2.0, 5.0, 2.0f, 2.0, -3.0, 1.5f, 1.5, 0.5f); kore.k reads none of these FLOAT hooks and answers the hook ticket"
-
+# FLOATHOST (2026-11-29) read floor, ceil, trunc, max, min and root inside their ruled domains, the
+# host called past kore.k's guards: c1001 equals its end (krust krun of kore.k at kdfloathost,
+# answer.ts --expect), and its waiver is gone. pow, rem and rat2float, which krust does not evaluate,
+# answer their host tickets: c1002's waiver now names the first one its run reaches.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW\\\"\",\"String\"))" } }] }
 cites = "kk:t535-float-pow-exact"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k reads none of FLOAT.pow, FLOAT.rem or FLOAT.rat2float and answers the hook ticket"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW"
+reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); krust, kore.k's host, evaluates none of FLOAT.pow, FLOAT.rem and FLOAT.rat2float, so each application inside its ruled domain answers its host ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW, -REM, -RAT2FLOAT), and the run answers the first, pow's. The waiver goes when krust evaluates all three"
+
+# FLOATHOST2 (2026-11-29): %Float and #Rat2Float each in a control of its own, on the MINT host-gap
+# shape (c1101-c1104), so that each host ticket is reached and named by a run: `reaches` is kore.k's
+# answer by krust krun on the control's text and start (READINGS readings{}()), of kore.k at
+# kdfloathost 8175e42ca5, read with answer.ts. Each waiver goes when krust evaluates its hook.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1568-float-rem-host-unevaluated/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM\\\"\",\"String\"))" } }] }
+cites = "kk:t536-float-rem-non-tie"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM"
+reason = "t536 (settled) makes F %Float G f - n*g with n the integer nearest f/g, at quotients no tie: the end is c(-1.0, 1.0); kore.k answers the host ticket of FLOAT.rem, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1569-float-rat2float-host-unevaluated/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
+cites = "kk:t537-rat2float-nearest"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t537 (settled) makes Rat2Float the one float of the format nearest the rational: the end is c(0.33333334f's datum, 0.5); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
 
 [[waiver]]
 check = "expectation"

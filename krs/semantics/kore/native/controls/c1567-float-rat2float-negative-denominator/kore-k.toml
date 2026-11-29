@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1567-float-rat2float-negative-denominator.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); r2f at
+#   (N, N, N, N) : F declared with hook{}("FLOAT.rat2float"), function and not total, as K's text
+#   declares #Rat2Float (rat.md:226); constructors go and c of one argument, K-shaped; and the one
+#   rewrite axiom go => c(r2f(1, -2, 53, 11)), each literal a \dv of N. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The arguments are (numerator, denominator, precision, exponent bits): 53 and 11 are binary64's
+#   fields, and the denominator is -2. Rat2Float's two equations apply the hook at the numerator and
+#   denominator of a rational in RAT's canonical form (rat.md:227-228), whose denominator is positive;
+#   kk:t537-rat2float-nearest (settled, (1)) gives the hook what K's text states of Rat2Float at such a
+#   pair. A pair with a denominator not positive is no such form, and no entry rules the hook there. So
+#   the catalogue gives no value of r2f(1, -2, 53, 11) to compute, and kore.k would not ask its host for
+#   one even where the host evaluated FLOAT.rat2float: the application answers ticketFloatPointUnread
+#   (fR2f), open work of kore.k's, never coverage; it moves when an entry rules the point. It is decided
+#   before the host gap (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT), met only at a positive
+#   denominator.
+#   What this control tells. A reader that admits any nonzero denominator (mutation
+#   t537-denominator-sign-unchecked: 1 / -2 is the rational -1/2) takes the application for one inside
+#   the ruled domain and answers the host ticket in place of this one.
+
+[inputs]
+DEF = { "$file" = "c1567-float-rat2float-negative-denominator.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1567-FLOAT-RAT2FLOAT-NEGATIVE-DENOMINATOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }]

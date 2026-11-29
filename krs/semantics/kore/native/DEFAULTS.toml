@@ -627,6 +627,18 @@ point = "abs-infinity"
 reading = "kk:t143-float-special-operands/abs-infinity#abs-infinity"
 labels = ["KORE-NATIVE.t143-abs-infinity-named"]
 
+# FLOATHOST (kore.k, fRnd; q-hookprobe's measured row): floorFloat at a token Infinity is the operand
+# itself, the token of its sign and format as written (hInf). Alternatives: nan-and-negative-zero,
+# t143-floor-infinity-nan-and-negative-zero-taken (a NaN, which the writer answers with its ticket),
+# and rest, t143-floor-infinity-rest-taken (the unnamed application), both killed by
+# native/controls/c1560-float-floor-infinity.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-floor-infinity"
+point = "floor-infinity"
+reading = "kk:t143-float-special-operands/floor-infinity#signed-limits"
+labels = ["KORE-NATIVE.t143-floor-infinity-signed-limits"]
+
 # FLOAT5 (kore.k, FLOATSLICE, fZeroLit): a Float literal of value 0 names the zero of its written
 # sign, -0.0 the negative zero, which the writer spells -0.0pNxM. Alternative: rest, t290-rest-taken,
 # killed by native/controls/c511-floatslice-t290-written-sign.

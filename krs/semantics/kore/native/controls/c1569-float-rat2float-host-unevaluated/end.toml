@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c1569-float-rat2float-host-unevaluated (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1569-FLOAT-RAT2FLOAT-HOST-UNEVALUATED"
+argument = '''
+#Rat2Float alone, split off c1002-float-pow-rem-rat2float (whose run answers pow's host ticket
+first), on the shape of c1101-minthost-t561-pow: one program per host ticket.
+The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); r2f at
+(N, N, N, N) : F declared with hook{}("FLOAT.rat2float"), function and not total, as K's text
+declares #Rat2Float (rat.md:226); constructors go and c of two arguments, K-shaped; and the one
+rewrite axiom go => c(r2f(1, 3, 24, 8), r2f(1, 2, 53, 11)), each literal a \dv of N. No name is
+read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. Rat2Float's two equations give the hook its value at (numerator, denominator,
+precision, exponent bits) of the rational in RAT's canonical form (rat.md:227-228), and the hook
+gives that application what K's text states of Rat2Float (kk:t537-rat2float-nearest, settled, (1));
+1/3 and 1/2 are in that form, and 24, 8 and 53, 11 are binary32's and binary64's fields.
+Rat2Float(1 /Rat 3, 24, 8) is the binary32 float nearest 1/3, 11184811 * 2^-25, the literal
+0.33333334f's datum, and Rat2Float(1 /Rat 2, 53, 11) is 0.5 (t537 points 3 and 1). 1/3 lies strictly
+between 11184810 * 2^-25 and 11184811 * 2^-25, nearer the second (its distance 2^-25 / 3 against
+2 * 2^-25 / 3), so no tie is met; 11184811 * 2^-25 is exactly 0.3333333432674407958984375, written
+with binary32's suffix.
+c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
+final (kk:t06-final-configuration). The end is {c(0.3333333432674407958984375p24x8, 0.5p53x11)},
+settled.
+What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float
+(crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), and such a gap is a kore.k ticket
+at that hook, never a reason to compute the hook in K: at a positive denominator and a format the
+host computes kore.k answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT (fR2f), the waiver of this
+control in native/FLOW.toml. That is open work; this end is the text's, which kore.k reaches when
+krust evaluates FLOAT.rat2float and the rule applying it tests t537 (4)'s tie and range first. Once
+reached it tells the argument order and the rounding to nearest at binary32 (1/3 rounded towards
+zero is 11184810 * 2^-25).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("0.3333333432674407958984375p24x8"), \dv{SortF{}}("0.5p53x11"))']
