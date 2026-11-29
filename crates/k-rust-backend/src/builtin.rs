@@ -3283,6 +3283,53 @@ fn answer_reading_hookless(answer: Option<Term>, holds_hookless: bool) -> Option
     answer.filter(|_| !holds_hookless || crate::hookless::decides().is_some())
 }
 
+/// What `compute` gives, asking the readings it rests on only where it answers (`answers`).
+/// It is computed first tentatively, apart from the enclosing scope, in default mode
+/// (`open_point::read_apart`), which takes every reading it meets: where that gives no answer
+/// (a later pair of a decider's loop undecided, a result refused), no reading is taken in any
+/// reading mode, so nothing a default-mode run records rests on it and a strict run does not
+/// stop where the hook would answer nothing; that tentative result is given, asking nothing.
+/// Where it answers and took a reading, `compute` runs again in the enclosing scope, which asks
+/// each reading as it meets it, as `compute` always did: a default-mode run records the same
+/// readings, a strict run stops at the first, and work that holds in every reading withholds.
+pub(crate) fn asked_once_settled<T>(
+    answers: impl FnOnce(&T) -> bool,
+    mut compute: impl FnMut() -> T,
+) -> T {
+    let (tentative, readings) = tentatively(&mut compute);
+    if readings.is_empty() || !answers(&tentative) {
+        return tentative;
+    }
+    compute()
+}
+
+/// What `compute` gives in default mode, apart from the enclosing scope
+/// (`open_point::read_apart`) and isolated from the run (`coverage::isolated_on_the_clock`: no
+/// path fact, such as the readings it takes, reaches the run's path, and no memo is filled),
+/// with the readings it took.
+pub(crate) fn tentatively<T>(
+    compute: impl FnOnce() -> T,
+) -> (T, Vec<crate::open_point::ParameterReading>) {
+    crate::coverage::isolated_on_the_clock(|| {
+        crate::open_point::read_apart(crate::open_point::ReadingMode::Default, compute)
+    })
+    .0
+}
+
+/// Whether a hook's evaluation gives an answer: a value, `\bottom`, an effect, a failure, or the
+/// application left unevaluated as a reading's answer ([`UnsupportedHookReason::Unspecified`]).
+/// An application not evaluated (`NotApplicable`) or refused for another cause (a result above
+/// the cap, an argument out of krust's range) gives none.
+pub(crate) fn gives_an_answer(result: &HookResult<BuiltinResult>) -> bool {
+    match result {
+        Ok(BuiltinResult::NotApplicable) => false,
+        Ok(BuiltinResult::Unsupported(reason)) => {
+            matches!(reason, UnsupportedHookReason::Unspecified { .. })
+        }
+        _ => true,
+    }
+}
+
 /// What krust's evaluator gives of `SET.choice`, `MAP.choice`, `SET.set2list`, `MAP.keys_list`
 /// or `MAP.values` of a collection that stores two or more items, as the reading `value-order`
 /// of collection-member-order (kk:t451-collection-member-order) reads it ([`member_order`]).
