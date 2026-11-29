@@ -1,0 +1,170 @@
+// The K-shape conversion of the hand-written controls (KK-KSHAPE, TICKETS.toml; DECISIONS.md "Hand-written
+// controls become K-shaped"), its mechanical part.
+//
+//   bun native/tools/kshape.ts plan    --binding BINDING --out DIR [ID...]
+//   bun native/tools/kshape.ts compare --binding BINDING --definition DEF --orig DIR1 --shaped DIR2 [ID...]
+//   bun native/tools/kshape.ts apply   --binding BINDING ID...
+//
+// Run from native/. BINDING is the napi binding's entry (dist/index.js) of a build that has
+// `kompileShape`; DEF is `krust kcompile native/kore.k ...` as for native/tools/expect.ts.
+//
+// A control's text is controls/<id>/<id>.kore (README.md, "Controls"). `kompileShape` writes the control
+// kompile writes for the same declarations: each constructor's marks (constructor, functional, injective)
+// and kompile's functional, injectivity, no-confusion and no-junk axioms, every input byte kept. This tool
+// never reads or writes KORE itself: it passes a text's bytes to the binding and writes the bytes the
+// binding returns.
+//
+// plan: classifies every control (or the IDs named) and writes DIR/<id>.kore, the shaped text, for each
+// candidate, and DIR/plan.json, one row per control. A control is NOT a candidate (left unconverted, and
+// listed with the reason) where:
+//   - `starting-list`: it is on KK-KSHAPE's starting list of 33 (c113, which markFreeConstructors refuses,
+//     and the 32 controls whose symbols it keeps from the hypothesis): converted by hand;
+//   - `cites-t396-t397`: its end.toml argument cites kk:t396-ctor-attribute-alone or
+//     kk:t397-functional-attribute-alone, entries about unmarked symbols: converted by hand or kept
+//     unmarked on purpose;
+//   - `refused`: kompileShape throws (the message is kept);
+//   - `contradictions`: kompileShape reports contradicting axiom pairs, which must be ruled on first;
+//   - `shaped`: kompileShape adds nothing; the text is already K-shaped;
+//   - `invalid`, `not-fixed-point`, `hypothesis-left`: the shaped text breaks validity(), gains more
+//     from a second kompileShape, or still takes a mark or leaves a symbol at the reference legs' step 0;
+//   - `multi-block`: end.toml has several [[end]] blocks (documents under other READINGS), which
+//     compare does not run.
+// compare: DIR1/<id>.out and DIR2/<id>.out are krust krun outputs (`--sort KorePattern`) of the control's
+// original and shaped texts under DEF. For each it reads the answer cell's items through the binding and
+// says whether the shaped answer equals the original one and the control's kore-k.toml end
+// (kastFirstDifference), printing both answers where they differ. A control is converted only where its
+// answer is unchanged.
+// apply: writes kompileShape's text over controls/<id>/<id>.kore for each ID, refusing any ID plan would
+// not make a candidate.
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from "fs";
+
+// KK-KSHAPE's starting list (TICKETS.toml, measured 2026-11-29 at main b4d808381d).
+const STARTING_LIST = new Set([
+  "c113-t407-not-meet-closed",
+  "c97-kerr-t100-unit", "c98-kerr-t100-unit-step", "c99-kerr-t100-unit-unruled", "c103-kerr-t100-parametric",
+  "c104-kerr-unit-undeclared", "c106-kerr-t100-b-swapped", "c107-kerr-t100-a-parametric",
+  "c108-kerr-unit-undeclared-step", "c112-judge-t100-a-alias",
+  "c131-kd400-t397-functional-unselected", "c132-kd400-t493-injective-unselected",
+  "c134-kd400-t464-total-unselected", "c135-kd400-one-value-unselected", "c173-nomodel-unit-c-unvalued",
+  "c380-ovl-covered-lower", "c381-ovl-uncovered-ticket", "c640-ovl-not-meet-closed", "c641-ovl-covered-down",
+  "c440-param-inj-step", "c442-param-inj-unwritten-pair", "c443-param-inj-triangle", "c444-inj-ctor-apart",
+  "c445-inj-ctor-cycle", "c446-inj-ctor-overload", "c448-inj-ctor-chain", "c470-inj-same-sort-not-identity",
+  "c700-inj-closure-pair", "c701-inj-inj-apart", "c702-inj-inj-common-lower",
+  "c780-nd-t451-choice-int-injections", "c781-nd-choice-inj-source-below", "c447-inj-ctor-idem",
+]);
+if (STARTING_LIST.size !== 33) throw new Error(`starting list holds ${STARTING_LIST.size}, not 33`);
+
+const args = process.argv.slice(2);
+const mode = args.shift();
+const opt = (name: string): string | undefined => {
+  const i = args.indexOf(name);
+  if (i < 0) return undefined;
+  const v = args[i + 1];
+  args.splice(i, 2);
+  return v;
+};
+const bindingPath = opt("--binding");
+if (!bindingPath || !mode) { console.error("usage: see the header of native/tools/kshape.ts"); process.exit(2); }
+const b = require(bindingPath);
+const CONTROLS = "controls";
+const textOf = (id: string) => `${CONTROLS}/${id}/${id}.kore`;
+const allIds = () => readdirSync(CONTROLS).filter((d) => existsSync(textOf(d))).sort();
+
+type Row = { id: string; status: string; reason?: string; added?: Record<string, number>; skipped?: unknown[] };
+
+function classify(id: string): { row: Row; text?: string } {
+  if (STARTING_LIST.has(id)) return { row: { id, status: "starting-list" } };
+  const end = Bun.TOML.parse(readFileSync(`${CONTROLS}/${id}/end.toml`, "utf8")) as any;
+  const arg: string = end.argument ?? "";
+  if (arg.includes("t396") || arg.includes("t397")) return { row: { id, status: "cites-t396-t397" } };
+  let conv: any;
+  try {
+    conv = b.kompileShape(readFileSync(textOf(id), "utf8"));
+  } catch (e) {
+    return { row: { id, status: "refused", reason: (e as Error).message } };
+  }
+  if (conv.contradictions.length > 0) {
+    return { row: { id, status: "contradictions", reason: JSON.stringify(conv.contradictions) } };
+  }
+  if (conv.applied.length === 0) return { row: { id, status: "shaped" } };
+  // The shaped text must be valid, a fixed point of kompileShape, and need no hypothesis at the
+  // reference legs' step 0 (adapters/reference-k-direct.mts: addHasDomainValues, wrapRewriteSides,
+  // then markFreeConstructors marks nothing and leaves nothing).
+  const violation = b.KoreDefinition.parse(conv.text).validity();
+  if (violation) return { row: { id, status: "invalid", reason: JSON.stringify(violation) } };
+  if (b.kompileShape(conv.text).applied.length !== 0) return { row: { id, status: "not-fixed-point" } };
+  const marked = b.markFreeConstructors(b.wrapRewriteSides(b.addHasDomainValues(conv.text).text).text);
+  if (marked.applied.length || marked.left.length) {
+    return { row: { id, status: "hypothesis-left", reason: JSON.stringify({ applied: marked.applied, left: marked.left }) } };
+  }
+  // A control with several [[end]] blocks is several documents, some under READINGS other than
+  // readings{}(); compare only checks the strict one, so it is left for a later pass.
+  if ((end.end ?? []).length !== 1) return { row: { id, status: "multi-block" } };
+  const added: Record<string, number> = {};
+  for (const a of conv.applied) added[a.added] = (added[a.added] ?? 0) + 1;
+  return { row: { id, status: "candidate", added, skipped: conv.skipped }, text: conv.text };
+}
+
+function answerItems(rd: any, file: string): any[] {
+  const kast = rd.koreToKast(b.parseKore(readFileSync(file, "utf8")).kore).kast;
+  const cell = rd.cells(kast, "answer")[0].term;
+  return b.kastSequenceItems({ ...cell, term: cell.term.args[0] }).map((i: any) => i.term);
+}
+
+const sameItems = (x: any[], y: any[]) =>
+  x.length === y.length && x.every((t, i) => b.kastFirstDifference(t, y[i]) === null);
+
+if (mode === "plan") {
+  const out = opt("--out");
+  if (!out) { console.error("plan needs --out DIR"); process.exit(2); }
+  mkdirSync(out, { recursive: true });
+  const ids = args.length ? args : allIds();
+  const rows: Row[] = [];
+  for (const id of ids) {
+    const { row, text } = classify(id);
+    if (text !== undefined) writeFileSync(`${out}/${id}.kore`, text);
+    rows.push(row);
+  }
+  writeFileSync(`${out}/plan.json`, JSON.stringify(rows, null, 1) + "\n");
+  const count: Record<string, number> = {};
+  for (const r of rows) count[r.status] = (count[r.status] ?? 0) + 1;
+  console.log(JSON.stringify(count));
+} else if (mode === "compare") {
+  const def = opt("--definition"), orig = opt("--orig"), shaped = opt("--shaped");
+  if (!def || !orig || !shaped) { console.error("compare needs --definition, --orig, --shaped"); process.exit(2); }
+  const rd = b.RunnableDefinition.open(def);
+  const ids = args.length ? args : readdirSync(shaped).filter((f) => f.endsWith(".out")).map((f) => f.slice(0, -4)).sort();
+  let changed = 0;
+  for (const id of ids) {
+    const toml = Bun.TOML.parse(readFileSync(`${CONTROLS}/${id}/kore-k.toml`, "utf8")) as any;
+    const want = toml.expect.ends.map((e: any) => b.parseKast(e.cells.answer).kast);
+    let o: any[], s: any[];
+    try {
+      o = answerItems(rd, `${orig}/${id}.out`);
+      s = answerItems(rd, `${shaped}/${id}.out`);
+    } catch (e) {
+      console.log(`${id}: unreadable (${(e as Error).message})`);
+      changed++;
+      continue;
+    }
+    const meets = s.length === 1 && want.some((w: any) => b.kastFirstDifference(s[0], w) === null);
+    const same = sameItems(o, s);
+    const print = (xs: any[]) => xs.map((t) => b.printKast(t)).join(" | ");
+    if (same) console.log(`${id}: unchanged ${meets ? "meets-end" : "misses-end"}`);
+    else {
+      changed++;
+      console.log(`${id}: changed ${meets ? "meets-end" : "misses-end"}\n  orig:   ${print(o)}\n  shaped: ${print(s)}`);
+    }
+  }
+  process.exit(changed ? 1 : 0);
+} else if (mode === "apply") {
+  if (!args.length) { console.error("apply needs IDs"); process.exit(2); }
+  for (const id of args) {
+    const { row, text } = classify(id);
+    if (text === undefined) { console.error(`${id}: not a candidate (${row.status})`); process.exit(1); }
+    writeFileSync(textOf(id), text);
+  }
+} else {
+  console.error(`unknown mode ${mode}`);
+  process.exit(2);
+}
