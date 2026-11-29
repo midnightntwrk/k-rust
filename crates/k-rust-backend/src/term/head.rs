@@ -643,16 +643,7 @@ pub(crate) enum RootComparison<'t> {
     /// Two injections: compared by their sorts and operands.
     Injections,
     /// Two collections of one kind: compared as collection values.
-    Collections(
-        #[cfg_attr(
-            not(test),
-            expect(
-                dead_code,
-                reason = "the matcher and the unifier decide two collections in arms of their own"
-            )
-        )]
-        CollectionKind,
-    ),
+    Collections(CollectionKind),
 }
 
 /// Compare two fixed roots. Each side is matched on its own, so every pair of root kinds is
@@ -875,6 +866,75 @@ impl<'t> SameApplication<'t> {
             left: left_arguments,
             right: right_arguments,
         })
+    }
+}
+
+/// The items of two ground lists, each written in full (no middle: `.List`, or `ListItem`s
+/// joined by `_List_`), of one sort that passes kk:t405-hook-attribute [ruling.kore] (2)'s test
+/// of a library List sort: hooked `LIST.List`, its element symbol declared at `SortKItem{}`.
+///
+/// At such a sort kk:t34-collection-values [ruling.kore] (2) holds its sentences (c): two
+/// written lists of `n` and `m` items, `Tn(E1, ..., En)` and `Tm(F1, ..., Fm)`, have no element
+/// in common where `n` and `m` differ, and where they are equal only where `E1 = F1`, ...,
+/// `En = Fn` all hold: the same items in the same order. That is K's text: the List sort is an
+/// ordered collection that may contain duplicate elements (domains.md:919), `.List` the list
+/// with zero elements (935), `ListItem` the list of one element (943-946), and `_List_` their
+/// concatenation, total and associative with unit `.List` (930), so a list is the finite
+/// sequence of its items (kk:t34-collection-values [ruling] reason (3)). The items are compared
+/// as the values they denote, by the caller's own comparison, never by their spelling.
+///
+/// Scope, not evidence: a list with a middle (a variable or an application of the concat symbol
+/// whose length is not written) has no written length, and a list that is not ground
+/// (`Term::concrete_after_normalization`: a variable, or a function application whose value is
+/// not computed, below it) is left to the comparisons that read it through its parts. A List
+/// sort whose element symbol takes another sort than `SortKItem{}` does not pass the test, and
+/// whether the sentences hold there is kk:t207-hook-result-sort's point, which nothing here
+/// reads.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct WrittenLists<'t> {
+    left: &'t super::Items<Term>,
+    right: &'t super::Items<Term>,
+}
+
+impl<'t> WrittenLists<'t> {
+    /// The items of `left` and `right` where both are such lists of one sort.
+    #[must_use]
+    pub(crate) fn of(left: &'t Term, right: &'t Term) -> Option<Self> {
+        let written = |term: &'t Term| match term.kind() {
+            TermKind::List {
+                definition,
+                heads,
+                rest: None,
+            } if definition
+                .element_sort
+                .is_builtin(k_rust_kore::names::BuiltinSort::KItem)
+                && term.concrete_after_normalization() =>
+            {
+                Some((definition, heads))
+            }
+            _ => None,
+        };
+        let ((left_definition, left), (right_definition, right)) =
+            (written(left)?, written(right)?);
+        (left_definition == right_definition).then_some(Self { left, right })
+    }
+
+    /// Whether the two lists have one length.
+    #[must_use]
+    pub(crate) fn same_length(self) -> bool {
+        self.left.len() == self.right.len()
+    }
+
+    /// The item pairs at one position, left item first, in order; for two lists of one length,
+    /// every position of both.
+    pub(crate) fn pairs(self) -> impl Iterator<Item = (&'t Term, &'t Term)> {
+        self.left.iter().zip(self.right.iter())
+    }
+
+    /// The item pair at `index`, if both lists have one there.
+    #[must_use]
+    pub(crate) fn get(self, index: usize) -> Option<(&'t Term, &'t Term)> {
+        self.left.get(index).zip(self.right.get(index))
     }
 }
 
@@ -1228,6 +1288,22 @@ impl Apart {
     /// ([`SameApplication::of_stated_one_way`]), are apart when a pair of their arguments is.
     pub(crate) fn through_argument(_same: SameApplication<'_>, _argument: Apart) -> Self {
         Self(())
+    }
+
+    /// Two written lists of different lengths ([`WrittenLists`]): by kk:t34-collection-values
+    /// [ruling.kore] (2)(c), `P` is `\bottom` where `n` and `m` differ, so the two share no
+    /// element.
+    #[must_use]
+    pub(crate) fn of_list_lengths(lists: WrittenLists<'_>) -> Option<Self> {
+        (!lists.same_length()).then_some(Self(()))
+    }
+
+    /// Two written lists of one length ([`WrittenLists`]) whose items at one position are apart:
+    /// by kk:t34-collection-values [ruling.kore] (2)(c), an element of both is one only where
+    /// every pair of items at one position is equal, and an apart pair has no element in common.
+    #[must_use]
+    pub(crate) fn through_list_item(lists: WrittenLists<'_>, _item: Apart) -> Option<Self> {
+        lists.same_length().then_some(Self(()))
     }
 
     /// Two applications of different symbols that a written sentence of the definition states

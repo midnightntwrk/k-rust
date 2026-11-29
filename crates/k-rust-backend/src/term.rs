@@ -2965,7 +2965,10 @@ impl Term {
     /// Only fixed roots classified with [`head::CertifiedOnly`] decide: different application roots accepted by `distinct_roots_decide`, different domain values, separated injection sorts, or an apart argument pair of one free symbol.
     /// Besides them, two applications whose symbols a written sentence states apart decide where a root is not fixed and one side is defined by construction (`stated_apart_step`).
     /// Variables, functions, conjunctions, residual macros and uncertified equation heads decide nothing at their position; another argument pair may still decide.
-    /// Collections are not separated by this comparison table.
+    /// Maps and sets are not separated by this comparison table; two written ground lists of a
+    /// library List sort ([`head::WrittenLists`]) are apart where their lengths differ, or where
+    /// they have one length and the items at some position are apart, those found by this same
+    /// search (kk:t34-collection-values [ruling.kore] (2)(c)).
     /// Symbolic equation heads have no certificate, because [`Self::with_evaluated_cache`] requires groundness.
     /// The injection callback receives two injections and may separate their denotations or supply operands whose equality is equivalent to theirs.
     ///
@@ -3899,7 +3902,14 @@ fn apart_by_recursion(
         ApartStep::ComparedOperands(left, right) if levels > 0 => {
             apart_by_recursion(&left, &right, injections, levels - 1)
         }
-        ApartStep::Arguments(_) | ApartStep::Operands(..) | ApartStep::ComparedOperands(..) => {
+        ApartStep::Items(lists) if levels > 0 => lists
+            .pairs()
+            .find_map(|(left, right)| apart_by_recursion(left, right, injections, levels - 1))
+            .and_then(|item| head::Apart::through_list_item(lists, item)),
+        ApartStep::Arguments(_)
+        | ApartStep::Items(_)
+        | ApartStep::Operands(..)
+        | ApartStep::ComparedOperands(..) => {
             apart_on_work_list(left.clone(), right.clone(), injections)
         }
     }
@@ -3928,17 +3938,14 @@ fn apart_on_work_list(
                 // (`lifts_apart_argument`): where the reading does not separate, that pair and
                 // every pair inside it is undecided, and its parent tries its next argument pair.
                 ApartStep::Apart(witness) => {
-                    match frames
-                        .iter()
-                        .position(|frame| !lifts_apart_argument(&frame.left, &frame.right))
-                    {
+                    match frames.iter().position(|frame| !frame.lifts_apart_item()) {
                         None => return Some(lift_apart(&frames, witness)),
                         Some(refused) => frames.truncate(refused),
                     }
                     None
                 }
                 ApartStep::Undecided => None,
-                ApartStep::Arguments(_) => {
+                ApartStep::Arguments(_) | ApartStep::Items(_) => {
                     frames.push(ApartFrame {
                         left,
                         right,
@@ -3969,8 +3976,9 @@ fn apart_on_work_list(
     }
 }
 
-/// An application pair of one free symbol above the pair [`apart_on_work_list`] is trying,
-/// apart when a pair of its arguments is; `tried` argument pairs were undecided.
+/// An application pair of one free symbol, or a pair of written lists of one length
+/// ([`head::WrittenLists`]), above the pair [`apart_on_work_list`] is trying, apart when a pair
+/// of its arguments (items) is; `tried` argument (item) pairs were undecided.
 struct ApartFrame {
     left: Term,
     right: Term,
@@ -3981,32 +3989,48 @@ impl ApartFrame {
     /// The argument pairs of the frame's applications, read from their kinds: the pairs of the
     /// [`head::SameApplication`] that [`apart_step`] found for them, without classifying both
     /// roots again for every argument. The witness is still lifted through that
-    /// `SameApplication` ([`lift_apart`]).
+    /// `SameApplication` ([`lift_apart`]). For two lists, their item pairs.
     fn arguments(&self) -> ArgumentPairs<'_> {
-        let (
-            TermKind::Application {
-                arguments: left, ..
-            },
-            TermKind::Application {
-                arguments: right, ..
-            },
-        ) = (self.left.kind(), self.right.kind())
-        else {
-            unreachable!("an application pair is a pair of applications");
-        };
-        ArgumentPairs { left, right }
+        match (self.left.kind(), self.right.kind()) {
+            (
+                TermKind::Application {
+                    arguments: left, ..
+                },
+                TermKind::Application {
+                    arguments: right, ..
+                },
+            ) => ArgumentPairs::Arguments { left, right },
+            _ => ArgumentPairs::Items(
+                self.lists()
+                    .expect("a frame is a pair of applications or of written lists of one length"),
+            ),
+        }
+    }
+
+    /// The frame's two lists, where it is a pair of written lists.
+    fn lists(&self) -> Option<head::WrittenLists<'_>> {
+        head::WrittenLists::of(&self.left, &self.right)
+    }
+
+    /// Whether an argument (item) pair found apart makes the frame's pair apart: for two
+    /// applications, [`lifts_apart_argument`]; two written lists of one length need no reading.
+    fn lifts_apart_item(&self) -> bool {
+        self.lists().is_some() || lifts_apart_argument(&self.left, &self.right)
     }
 }
 
-/// The argument lists of an [`ApartFrame`]'s applications, of one length.
-struct ArgumentPairs<'t> {
-    left: &'t [Term],
-    right: &'t [Term],
+/// The argument lists of an [`ApartFrame`]'s applications, of one length, or its two lists.
+enum ArgumentPairs<'t> {
+    Arguments { left: &'t [Term], right: &'t [Term] },
+    Items(head::WrittenLists<'t>),
 }
 
 impl<'t> ArgumentPairs<'t> {
     fn get(&self, index: usize) -> Option<(&'t Term, &'t Term)> {
-        self.left.get(index).zip(self.right.get(index))
+        match self {
+            Self::Arguments { left, right } => left.get(index).zip(right.get(index)),
+            Self::Items(lists) => lists.get(index),
+        }
     }
 }
 
@@ -4026,6 +4050,9 @@ enum ApartStep<'t> {
     /// `injective{}()` states one way: their argument pairs decide, through the reading the pair
     /// asks once one of them is found apart ([`lifts_apart_argument`]).
     Arguments(head::SameApplication<'t>),
+    /// Two written lists of one length ([`head::WrittenLists`]): their item pairs decide, each
+    /// in order, by this same search.
+    Items(head::WrittenLists<'t>),
     /// Two injections with one source and one target sort: their operands decide.
     Operands(&'t Term, &'t Term),
     /// Two other injections, equal exactly when these terms are, which decide them.
@@ -4242,7 +4269,26 @@ fn apart_step<'t>(
                 InjectionComparison::Undecided => ApartStep::Undecided,
             }
         }
-        head::RootComparison::Collections(_) => ApartStep::Undecided,
+        head::RootComparison::Collections(head::CollectionKind::List) => {
+            list_apart_step(left, right)
+        }
+        head::RootComparison::Collections(
+            head::CollectionKind::Map | head::CollectionKind::Set,
+        ) => ApartStep::Undecided,
+    }
+}
+
+/// Two lists' pair of [`Term::apart_with`]'s search, out of line from the inlined [`apart_step`]:
+/// two written lists ([`head::WrittenLists`]) of different lengths are apart, and two of one
+/// length are decided by their item pairs; any other two lists stay undecided.
+#[inline(never)]
+fn list_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
+    let Some(lists) = head::WrittenLists::of(left, right) else {
+        return ApartStep::Undecided;
+    };
+    match head::Apart::of_list_lengths(lists) {
+        Some(witness) => ApartStep::Apart(witness),
+        None => ApartStep::Items(lists),
     }
 }
 
@@ -4251,9 +4297,16 @@ fn apart_step<'t>(
 /// makes the applications apart); an injection pair passes a witness for its operands through
 /// unchanged, so it needs no frame.
 fn lift_apart(frames: &[ApartFrame], witness: head::Apart) -> head::Apart {
-    frames.iter().rev().fold(witness, |witness, frame| {
-        head::Apart::through_argument(same_application(&frame.left, &frame.right), witness)
-    })
+    frames
+        .iter()
+        .rev()
+        .fold(witness, |witness, frame| match frame.lists() {
+            Some(lists) => head::Apart::through_list_item(lists, witness)
+                .expect("a list frame holds two written lists of one length"),
+            None => {
+                head::Apart::through_argument(same_application(&frame.left, &frame.right), witness)
+            }
+        })
 }
 
 /// How two injections with different source sorts into one position compare; see
@@ -5802,6 +5855,9 @@ mod tests {
                 ApartStep::Apart(_) => true,
                 ApartStep::Undecided => false,
                 ApartStep::Arguments(same) => same
+                    .pairs()
+                    .any(|(left, right)| recursive(left, right, injections)),
+                ApartStep::Items(lists) => lists
                     .pairs()
                     .any(|(left, right)| recursive(left, right, injections)),
                 ApartStep::Operands(left, right) => recursive(left, right, injections),
