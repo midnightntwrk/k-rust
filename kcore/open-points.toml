@@ -789,10 +789,10 @@ lean = "KCore names no SUBSTITUTION hook (no match for substOne under kcore/kcor
 name = "substitution-uncovered-argument"
 entry = "kk:t476-substitution-capture-aware"
 point = "uncovered-argument"
-default = "uncovered-rest"
-reason = '''Where the KVar's position (variable-last's B) holds a KItem that is no KVar, or a key of T[M]'s map is no KVar, the description (substitution.md:76-78) names no value and writes no absence (kk:t476-substitution-capture-aware (7)), so no domain sentence places the input outside the domain. LLVM [source] gives a value there: it replaces every subterm equal to B by A (runtime/meta/substitution.cpp:181-196, hook_KEQUAL_eq against to_replace), a value no sentence names. Haskell has no SUBSTITUTION hook [source]. uncovered-no-value is read by no sentence ("No sentence states it", the reading's own statement) and contradicted by LLVM's behaviour, so it is a mutant; uncovered-rest admits LLVM's value as one interpretation's. A default names a hypothesis; it discharges nothing.'''
+default = "uncovered-no-value"
+reason = '''T[A / B] and T[M] substitute a KItem for a KVar (substitution.md:76-78) and are declared function and not total (95-96). Where the KVar's position (variable-last's B) holds a KItem that is no KVar, or a key of T[M]'s map is no KVar, there is no variable to substitute for, so the description names no term and the operation, being partial, has no value there (kk:t476-substitution-capture-aware (7)). That is how row list-off-range, row memset-negative-count and row decodebytes-ill-formed-input read operations that are not total off their description, and a value there would hide the caller's mistake of substituting for something that is no variable. uncovered-rest would leave open a value the operation's meaning rules out; LLVM's replacement of every subterm equal to B is an operation the text does not describe, recorded and not followed.'''
 status = "decided"
-lean = "KCore names no SUBSTITUTION hook; as a parameter (Hooks.lean:1-24) it has no value at HookParams.none, uncovered-no-value's answer at the default interpretation, and agrees with uncovered-rest under a lawful one."
+lean = '''KCore names no SUBSTITUTION hook; as a parameter (Hooks.lean:1-24) it has no value at HookParams.none, which is uncovered-no-value's answer, so KCore follows the default at the default interpretation and is weaker under another.'''
 
 [[parameter]]
 name = "claim-without-path-attribute"
