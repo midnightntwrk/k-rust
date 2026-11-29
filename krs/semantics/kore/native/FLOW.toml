@@ -384,14 +384,6 @@ reason = "t471 (settled) makes String2Float of Float2String(F) F itself, format 
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1008-kvar-token-sort/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
-cites = "kk:t742-kvar-sort"
-ticket = "KK-WAVE0-S2-DV"
-reason = "t742 (settled): each KVar token is one element given by its text, _5 and _ two, so d(_5) matches no d(_) and the end is {d(_5)}; kore.k does not read a \\dv of a sort hooked KVAR.KVar and answers the \\dv ticket"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c1020-listoff-t356-make/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
 cites = "kk:t356-list-off-range"
@@ -470,13 +462,6 @@ cites = "kk:t474-stringbuffer-modules"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t474: StringBuffer2String of .StringBuffer with \"a\" and \"b\" appended is \"ab\", of .StringBuffer \"\", and impure states nothing, so the end is c(\"ab\", \"\"); kore.k reads no BUFFER hook and answers the hook ticket"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1062-sort-id-kvar-token/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
-cites = "kk:t742-kvar-sort"
-ticket = "KK-WAVE0-S2-DV"
-reason = "t742 (settled): the KVars x, _ and _5 are three elements, and the written apart sentence of t401 (2) parts the injected KVar x from every injected Id, so neither bad rule matches and the end is c(inj(x), _5); kore.k does not read a \\dv of a sort hooked KVAR.KVar and answers the \\dv ticket"
 
 [[waiver]]
 check = "expectation"
