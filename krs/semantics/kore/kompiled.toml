@@ -3081,3 +3081,14 @@ exit = 0
 definition_kore_sha256 = "8b07192931b157c6039570c15b8c1705baf779d7dd59b891ee4fa863f889eefc"
 wall_s = 12.4
 excerpt = "tools/excerpt.ts"
+
+[[entry]]
+id = "c1342-macro-kinds"
+dir = "cases/c1342-macro-kinds"
+key = "2da9896bff59a2ecb1f71afb6d33240c253a233b8d03c4e05cbf598f812c55be"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+backend = "haskell"
+files = ["def.k", "pgm"]
+file_sha256 = ["e1426382fe63389faf0e80815733d6b25a17c60c8ade354b6f6998ccf3f5cd29", "2a55dd8ee5fa133ae3c67bcc414bc5705778925d7d745cd9bcfdc692c09c2701"]
+exit = 0
+definition_kore_sha256 = "7bab65ea8ec9fa5bcff758de7a4bc2c979e40f41cb47fd9082eb7ef330e78517"
