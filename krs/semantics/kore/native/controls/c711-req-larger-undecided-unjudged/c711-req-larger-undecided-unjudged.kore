@@ -4,23 +4,23 @@ module C711-REQ-LARGER-UNDECIDED-UNJUDGED
   // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
   hooked-sort SortN{} [hook{}("INT.Int")]
   hooked-sort SortB{} [hook{}("BOOL.Bool")]
-  symbol Lblgo{}(SortN{}) : SortS{} []
-  symbol Lblb{}() : SortS{} []
-  symbol Lblc{}() : SortS{} []
+  symbol Lblgo{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   // plus is INT.add by its hook, at (N, N) : N
-  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add")]
+  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add"), functional{}()]
   // loop is a function symbol of no hook; its one equation below
   symbol Lblloop{}(SortN{}) : SortB{} [function{}()]
   // f is a function symbol of no hook and no equation
   symbol Lblf{}(SortN{}) : SortB{} [function{}()]
   // every go-term, b and c denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortN{}))) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
   // no element is two of a go-term, b and c
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblb{}())) []
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblc{}())) []
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) [constructor{}()]
   // e: loop(X) = loop(X +Int 1), as kompile writes it
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortN{}, R} (X0:SortN{}, X:SortN{}), \top{R} ())), \equals{SortB{}, R} (Lblloop{}(X0:SortN{}), \and{SortB{}} (Lblloop{}(Lblplus{}(X:SortN{}, \dv{SortN{}}("1"))), \top{SortB{}} ()))) []
   // r1: go(X) => b (no priority attribute: 50)
@@ -29,4 +29,7 @@ module C711-REQ-LARGER-UNDECIDED-UNJUDGED
   axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(X:SortN{}), \equals{SortB{}, SortS{}} (Lblloop{}(X:SortN{}), \dv{SortB{}}("true"))), Lblc{}()) [priority{}("60")]
   // r3: go(X) => c requires f(X), of priority 60, as kompile writes it
   axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(X:SortN{}), \equals{SortB{}, SortS{}} (Lblf{}(X:SortN{}), \dv{SortB{}}("true"))), Lblc{}()) [priority{}("60")]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblgo{}(X0:SortN{}), Lblgo{}(Y0:SortN{})), Lblgo{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblplus{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortN{}, Lblgo{}(X0:SortN{})), Lblb{}(), Lblc{}(), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

@@ -19,7 +19,7 @@ use k_rust_domain::{KoreKFloatRefusal, canonical_float_text, kore_k_float_text};
 use crate::kompile::standard_kore_prelude;
 use crate::kore::ast::{Definition, Pattern, Sentence, Sort};
 use crate::kore::form_rewrites::{FormRewriteError, Rewritten, SentenceAdded, prepend_sentences};
-use crate::kore::parser::{parse_definition, parse_pattern};
+use crate::kore::parser::{NULL_SORT, parse_definition, parse_pattern_with_null_sorts};
 use crate::kore::query::{applied_symbols, attribute_string};
 use crate::kore::walk::{clone_node, rebuild};
 
@@ -230,13 +230,14 @@ impl std::error::Error for LlvmEndRefusal {}
 /// # Errors
 ///
 /// A definition or an end that does not parse; a `\dv` at a sort the definition does not declare
-/// (it is not known whether it is a Float), or at a sort variable; and a Float `\dv` whose text is
-/// not UTF-8 or that `canonical_float_text` refuses, naming the value and the refusal.
+/// (it is not known whether it is a Float), or at a sort variable; a Float `\dv` whose text is
+/// not UTF-8 or that `canonical_float_text` refuses, naming the value and the refusal; and a sort
+/// written `(null)`, which only [`normalize_llvm_end_spelled`], given the end's sort, reads.
 pub fn normalize_llvm_end(
     definition_text: &str,
     end_text: &str,
 ) -> Result<LlvmEnd, LlvmEndRefusal> {
-    normalize_llvm_end_spelled(definition_text, end_text, FloatSpelling::Canonical)
+    normalize_llvm_end_spelled(definition_text, end_text, None, FloatSpelling::Canonical)
 }
 
 /// The text a Float `\dv` of an end is written in by [`normalize_llvm_end_spelled`].
@@ -252,25 +253,43 @@ pub enum FloatSpelling {
     KoreK,
 }
 
-/// [`normalize_llvm_end`], each Float `\dv` written in `spelling`; a respelled value's
-/// [`FloatRespelled::canonical`] holds the text it is written in.
+/// [`normalize_llvm_end`] of an end at the sort `end_sort` (the start's sort, when known), each
+/// Float `\dv` written in `spelling`; a respelled value's [`FloatRespelled::canonical`] holds the
+/// text it is written in.
+///
+/// A final whose own sort the end writes as `(null)` (LLVM's search interpreter prints a term's
+/// sort from the place the term fills, and a final fills none, so it writes `(null)` for the sort
+/// of a final that is a `\dv` and for the target sort of a final that is an injection) is read at
+/// `end_sort`: every final of a search from a start at sort S is at S, since each step
+/// `\rewrites{S}(φ, ψ)` relates two patterns of the one sort S. The final's own sort is the sort
+/// of a `\dv`, and, for an application of a symbol declared with a sort variable as its result
+/// sort (`inj{From, To}(From) : To`), the sort parameter in that variable's place. `(null)`
+/// anywhere else, or with no `end_sort`, is refused: nothing else in the end determines it. The
+/// filled final is not checked against the definition's signature here; the caller reads each
+/// final at `end_sort`.
 ///
 /// # Errors
 ///
-/// As [`normalize_llvm_end`]; with [`FloatSpelling::KoreK`], a Float `\dv` that
-/// `kore_k_float_text` refuses other than at a NaN or an infinity.
+/// As [`normalize_llvm_end`]; a `(null)` this reads no sort for, naming the final; with
+/// [`FloatSpelling::KoreK`], a Float `\dv` that `kore_k_float_text` refuses other than at a NaN or
+/// an infinity.
 pub fn normalize_llvm_end_spelled(
     definition_text: &str,
     end_text: &str,
+    end_sort: Option<&Sort>,
     spelling: FloatSpelling,
 ) -> Result<LlvmEnd, LlvmEndRefusal> {
     let definition = parse_definition(definition_text)
         .map_err(|error| LlvmEndRefusal(format!("the definition is not KORE: {error}")))?;
-    let end = parse_pattern(end_text)
+    let end = parse_pattern_with_null_sorts(end_text)
         .map_err(|error| LlvmEndRefusal(format!("the end is not a KORE pattern: {error}")))?;
     let mut written = Vec::new();
     disjuncts(&end, &mut written);
-    let (mut finals, floats) = respell_float_dvs(&definition, written, spelling)?;
+    let sorted = written
+        .into_iter()
+        .map(|final_| with_own_sort(final_, end_sort, &definition))
+        .collect::<Result<Vec<_>, _>>()?;
+    let (mut finals, floats) = respell_float_dvs(&definition, &sorted, spelling)?;
     finals.sort();
     finals.dedup();
     Ok(LlvmEnd { finals, floats })
@@ -342,6 +361,76 @@ fn disjuncts<'p>(pattern: &'p Pattern, finals: &mut Vec<&'p Pattern>) {
         }
         other => finals.push(other),
     }
+}
+
+/// `final_` with its own sort, where the end writes it as `(null)`, read as `end_sort`
+/// ([`normalize_llvm_end_spelled`]); refused where a `(null)` is left.
+fn with_own_sort(
+    final_: &Pattern,
+    end_sort: Option<&Sort>,
+    definition: &Definition,
+) -> Result<Pattern, LlvmEndRefusal> {
+    let mut filled = final_.clone();
+    if let Some(end_sort) = end_sort {
+        match &mut filled {
+            Pattern::DomainValue { sort, .. } if is_null_sort(sort) => *sort = end_sort.clone(),
+            Pattern::Application { symbol, .. } => {
+                if let Some(place) = result_sort_parameter(definition, &symbol.name)
+                    && let Some(parameter) = symbol.sort_parameters.get_mut(place)
+                    && is_null_sort(parameter)
+                {
+                    *parameter = end_sort.clone();
+                }
+            }
+            _ => {}
+        }
+    }
+    if !filled.sort_variables().contains(NULL_SORT) {
+        return Ok(filled);
+    }
+    let own = |pattern: &Pattern| match pattern {
+        Pattern::DomainValue { sort, .. } => is_null_sort(sort),
+        Pattern::Application { symbol, .. } => result_sort_parameter(definition, &symbol.name)
+            .and_then(|place| symbol.sort_parameters.get(place))
+            .is_some_and(is_null_sort),
+        _ => false,
+    };
+    Err(LlvmEndRefusal(if end_sort.is_none() && own(final_) {
+        format!(
+            "the final {final_} writes `(null)` for its own sort, which the backend did not print, \
+             and no end sort was given to read it as"
+        )
+    } else {
+        format!(
+            "the final {final_} writes `(null)` in place of a sort other than its own (a `\\dv`'s \
+             sort, or the result-sort parameter of its root symbol), a sort the backend did not \
+             print and the end's sort does not give"
+        )
+    }))
+}
+
+fn is_null_sort(sort: &Sort) -> bool {
+    matches!(sort, Sort::Variable(name) if name == NULL_SORT)
+}
+
+/// The place, among the sort parameters of the symbol `name` as `definition` declares it, of the
+/// sort variable its result sort is, if it is one.
+fn result_sort_parameter(definition: &Definition, name: &str) -> Option<usize> {
+    definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .find_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol,
+                result_sort: result @ Sort::Variable(_),
+                ..
+            } if symbol.name == name => symbol
+                .sort_parameters
+                .iter()
+                .position(|parameter| parameter == result),
+            _ => None,
+        })
 }
 
 /// `pattern` with each Float `\dv` in `spelling`, each one respelled recorded in `floats` once.
@@ -770,6 +859,7 @@ mod tests {
             normalize_llvm_end_spelled(
                 CASE,
                 &format!("c{{}}(\\dv{{F{{}}}}(\"{written}\"), \\dv{{N{{}}}}(\"1\"))"),
+                None,
                 FloatSpelling::KoreK,
             )
         };

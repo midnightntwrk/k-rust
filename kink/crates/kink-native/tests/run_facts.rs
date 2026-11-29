@@ -561,6 +561,13 @@ fn the_passages_the_short_circuit_judgement_rests_on_are_pinned() {
 /// (`rests_on_load_reading`), so load-time work that rests on the default reading now marks the
 /// rules a run's steps read; default mode still records a decided reading in `used`, and only
 /// there, so a run records at least what it recorded before, and kink's leaf check is unchanged.
+/// The re-pin for named readings (k-rust branch `krust-named-readings`): `answer_decided` passes
+/// the scope's named readings to `answer_in`, whose first step, `named_stand`, takes a named
+/// decided reading in either mode, adding it to `used` as the default arm does. A reading the run
+/// names against stops the scope or withholds, and with no named readings, or none at the point,
+/// the mode match runs as before. Every `Read` still extends `used` first, so a reading taken is a
+/// reading recorded. kink's requests name no readings, so its runs take the unnamed path; the
+/// passages grow to cover the whole of both functions (17 and 34 lines).
 const RECORDING_PATH_PASSAGES: [passage::Passage; 4] = [
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
@@ -573,15 +580,15 @@ const RECORDING_PATH_PASSAGES: [passage::Passage; 4] = [
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "fn answer_decided(",
         opening: "fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]) -> Answer {",
-        lines: 16,
-        digest: "53b1ec2c2ceb731858423313e5f8f299a3204049b02b176e648f7e34878ae9cd",
+        lines: 17,
+        digest: "483cee5bcdb8440c7d5ddec2ea1e6ee98738c97b9ea6e621cb1089290e8c7bd9",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "fn answer_in(",
         opening: "/// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point",
-        lines: 21,
-        digest: "1f1fd029f3d0c58d4c14b8ff969ac8a15c118480f9d54413e37696bac8be6dfd",
+        lines: 34,
+        digest: "811d837b0f2c29551213e06b160c89e086f6b4bbc0e0e54a8090ad82502d2791",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/path_facts.rs",

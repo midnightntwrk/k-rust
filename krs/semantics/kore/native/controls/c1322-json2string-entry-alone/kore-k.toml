@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1322-json2string-entry-alone.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1320-sort-json-conversions's declarations of String, Int, Float and Bool, of SortJSON{},
+#   SortJSONs{} and SortJSONKey{}, of every production of JSON-SYNTAX (json.md:21-27) with its KORE name
+#   and its symbol'Kywd' naming one production, and of the subsort axioms; j2s with
+#   hook{}("JSON.json2string") at (JSON) : String, function and not total, as K's text declares
+#   JSON2String (json.md:43); constructors go and d; K-shaped. One rewrite axiom: go guarded by \ceil of
+#   j2s("k" : true) => d, the entry standing alone, its key "k" injected into JSONKey and its value true
+#   injected into JSON.
+#   The sorts and symbols read, as at c1320: SortJSON{} meets kk:t405-hook-attribute [ruling.kore] (2)'s
+#   test by its whole name at j2s's argument (kk:t798-hookless-library-sort-recognition [ruling.kore]
+#   (2)), and K's sentences of the JSON sort reach it ((5)); LblJSONEntry is JSON-SYNTAX's entry under
+#   every reading of kk:t790-hook-constant-recognition, both its marks naming it; the text's JSON is the
+#   unextended sort (t798 reason (3)). So "k" : true is a term of the unextended JSON sort, an entry alone,
+#   no kind of JSON value, a term kk:t795-json2string-non-json-term names in its subject: its point, not
+#   kk:t475-json-string-conversions's (t475's statement, and t795 (6)).
+#   Whether j2s("k" : true) has a value is t795's open point:
+#   - converted: json.md:35-37 holds there, and JSON2String("k" : true) is one string, which no sentence
+#     names. So \ceil of it is the whole sort, the left side is go, go steps to d, a constructor no rule
+#     rewrites, final (kk:t06-final-configuration): {d}.
+#   - syntax: json.md:8-12 holds there, and JSON2String("k" : true) denotes nothing. So \ceil of it is
+#     empty, the left side denotes nothing, and no rule applies at go: go is final, {go}. The rule does not
+#     apply, so it is not kk:t03-applied-rule-blocks's question, which is of a rule that applies with a
+#     right side that has no value; the guard is what keeps t03 from bearing.
+#   - rest: each interpretation gives a string or none, so the end is {d} in some models and {go} in
+#     others, one set in none of them common to all.
+#   The readings give different ends, so the strict end is t795's open point,
+#   open("kk:t795-json2string-non-json-term") (../SCHEMA.md 2.3, `open`). No other entry bears: t798 and
+#   t475 are settled, and t790's readings agree at a symbol whose two marks name one production.
+#   In default mode the registry's json2string-non-json-term is decided converted, and the end is {d}, the
+#   [default_end] below.
+#   What this control tells. The text-reading mutant syntax (JSON2String with no value at a term JSON's
+#   syntax has no string for) leaves go final, {go}; so does a reader that does not recognise SortJSON{}
+#   by its name.
+
+[inputs]
+DEF = { "$file" = "c1322-json2string-entry-alone.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1322-JSON2STRING-ENTRY-ALONE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c1406-rangebuf-t565-update (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1406-RANGEBUF-T565-UPDATE"
+argument = '''
+Lane RANGE3: the single update at a proper range, kk:t565-rangemap-lookup-update (4), settled.
+The text: R is RangeMap's sort, its element elem at (Range, KItem); upd at (R, Range, KItem) : R
+(RANGEMAP.updateRng), lod at (R, KItem, KItem) : KItem (RANGEMAP.lookupOrDefault, total) and fr at
+(R, KItem) : Range (RANGEMAP.find_range). Write n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and
+[a, b) for LblRangeMap'Coln'Range{}(a, b).
+The start is r(A [ 0 ] orDefault 9, A [ 1 ] orDefault 9, A [ 2 ] orDefault 9, B [ 6 ] orDefault 9,
+B [ 1 ] orDefault 9, find_range(A, 1)), with A = ([0, 3) r|-> 1) [ [1, 2) <- 2 ] and
+B = ([0, 2) r|-> 1) [ [5, 7) <- 2 ].
+The value. By t565 (4) the keys of the inserted range take its value and every other key keeps the
+map's: A binds 0 and 2 to 1 and 1 to 2; B binds 0 and 1 to 1 and 5 and 6 to 2. find_range(A, 1) is the
+inserted range [1, 2): its neighbours [0, 1) and [2, 3) hold 1, apart from 2, so under every reading of
+kk:t469's contiguous-split-writing it is its own range.
+The end: the one final r(1, 2, 1, 2, 1, [1, 2)).
+'''
+
+[[end]]
+finals = ['''Lblr{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))''']

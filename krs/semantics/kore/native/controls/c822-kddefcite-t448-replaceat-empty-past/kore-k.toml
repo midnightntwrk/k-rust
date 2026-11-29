@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: c821-kddefcite-t448-replaceat-empty-below's, with the index 3 in place of -1:
 #   go => c(rat(i2b(2, 0, BE), 3, i2b(0, 0, BE))) and c(X) => d.
 #   The value of rat(..). dest is two zero bytes and src no bytes (kk:t180-int2bytes-length (2)). replaceAt

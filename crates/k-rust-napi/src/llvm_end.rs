@@ -20,12 +20,25 @@ use serde_json::{Value, json};
 /// value LLVM wrote in another text than its canonical one, `{sort, written, canonical}`, once per
 /// sort and text.
 ///
+/// `sort_json`, a KORE JSON v1 sort, is the end's sort (the start's): a final whose own sort LLVM
+/// wrote as `(null)` is read at it (`k_rust::llvm_wrap::normalize_llvm_end_spelled`).
+///
 /// # Errors
 ///
-/// A definition or an end that does not parse; a `\dv` at a sort the definition does not declare;
-/// and a Float `\dv` with no canonical text, each naming the value and why.
-pub fn normalize_llvm_end(definition_text: &str, end_text: &str) -> Result<String, String> {
-    normalize_llvm_end_spelled(definition_text, end_text, FloatSpelling::Canonical)
+/// A definition or an end that does not parse, or `sort_json` no sort; a `\dv` at a sort the
+/// definition does not declare; a Float `\dv` with no canonical text; and a sort written `(null)`
+/// that is no final's own or with no `sort_json`, each naming the value and why.
+pub fn normalize_llvm_end(
+    definition_text: &str,
+    end_text: &str,
+    sort_json: Option<&str>,
+) -> Result<String, String> {
+    normalize_llvm_end_spelled(
+        definition_text,
+        end_text,
+        sort_json,
+        FloatSpelling::Canonical,
+    )
 }
 
 /// [`normalize_llvm_end`] with each Float domain value in kore.k's spelling
@@ -38,16 +51,22 @@ pub fn normalize_llvm_end(definition_text: &str, end_text: &str) -> Result<Strin
 pub fn normalize_llvm_end_kore_spelling(
     definition_text: &str,
     end_text: &str,
+    sort_json: Option<&str>,
 ) -> Result<String, String> {
-    normalize_llvm_end_spelled(definition_text, end_text, FloatSpelling::KoreK)
+    normalize_llvm_end_spelled(definition_text, end_text, sort_json, FloatSpelling::KoreK)
 }
 
 fn normalize_llvm_end_spelled(
     definition_text: &str,
     end_text: &str,
+    sort_json: Option<&str>,
     spelling: FloatSpelling,
 ) -> Result<String, String> {
-    let end = normalize_spelled(definition_text, end_text, spelling)
+    let sort = sort_json
+        .map(validity::read_sort_json)
+        .transpose()
+        .map_err(|error| error.to_string())?;
+    let end = normalize_spelled(definition_text, end_text, sort.as_ref(), spelling)
         .map_err(|error| error.to_string())?;
     let finals = documents(&end.finals)?;
     Ok(json!({ "finals": finals, "floats": floats_json(&end.floats) }).to_string())

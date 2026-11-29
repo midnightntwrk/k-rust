@@ -3,6 +3,10 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); they state nothing of the
+#   literal's value.
 #   The text: a sort N declared with hook{}("INT.Int"), constants go and c of one argument at N, the
 #   one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0))), and the rewrite
 #   axiom go => c(\dv{N}("+007")), whose \dv stands bare, as no hook's argument. No name is read

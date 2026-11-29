@@ -5,9 +5,9 @@ module C250-COLLSLICE-LIST-STEP-BUILD
   // N is Int's domain by its sort hook; L is List's domain by its sort hook, its element el at KItem
   hooked-sort SortN{} [hook{}("INT.Int")]
   hooked-sort SortL{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblnil{}())]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lbla{}(SortL{}) : SortS{} []
-  symbol Lblc{}(SortL{}, SortL{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}(SortL{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortL{}, SortL{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // k is a constructor; each k-term is one element, k(m) and k(n) apart at apart m and n
   symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
   // cat, el, nil and upd are LIST.concat, LIST.element, LIST.unit and LIST.update by their hooks;
@@ -17,7 +17,7 @@ module C250-COLLSLICE-LIST-STEP-BUILD
   hooked-symbol Lblnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
   hooked-symbol Lblupd{}(SortL{}, SortN{}, SortKItem{}) : SortL{} [function{}(), hook{}("LIST.update")]
   // go, every a-term and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(X0:SortL{}))) []
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(Y0:SortL{}, Z0:SortL{}))) []
   // no element is two of go, an a-term and a c-term
@@ -28,4 +28,18 @@ module C250-COLLSLICE-LIST-STEP-BUILD
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbla{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("2"))), Lblnil{}())))) []
   // a(X) steps to c of X with its first item replaced by k(9), and of X then k(3)
   axiom{} \rewrites{SortS{}} (Lbla{}(X:SortL{}), Lblc{}(Lblupd{}(X:SortL{}, \dv{SortN{}}("0"), Lblk{}(\dv{SortN{}}("9"))), Lblcat{}(X:SortL{}, Lblel{}(Lblk{}(\dv{SortN{}}("3")))))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbla{}(Y0:SortL{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortL{}, Y1:SortL{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}(K0:SortL{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbla{}(X0:SortL{}), Lbla{}(Y0:SortL{})), Lbla{}(\and{SortL{}}(X0:SortL{}, Y0:SortL{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(X0:SortL{}), Lblc{}(Y0:SortL{}, Y1:SortL{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortL{}, K1:SortL{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortL{}, X1:SortL{}), Lblc{}(Y0:SortL{}, Y1:SortL{})), Lblc{}(\and{SortL{}}(X0:SortL{}, Y0:SortL{}), \and{SortL{}}(X1:SortL{}, Y1:SortL{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblcat{}(K0:SortL{}, K1:SortL{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblnil{}())) [functional{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortL{}, Lbla{}(X0:SortL{})), \exists{SortS{}}(X0:SortL{}, \exists{SortS{}}(X1:SortL{}, Lblc{}(X0:SortL{}, X1:SortL{}))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

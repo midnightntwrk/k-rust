@@ -4,6 +4,9 @@
 # beside it from this file.
 module = "C39-H1-INT-ADD-02"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: plus's added one-value axiom states one value at each argument, the one the argument derives.
 HOOK-PLAN.md section 4 (e)'s smallest control of slice H1. The text: c29-h0-int-add's, with the
 rewrite axiom go => c(plus(\dv{N}("1"), \dv{N}("02"))). N is declared with hook{}("INT.Int") and plus
 with hook{}("INT.add") at (N, N) : N; no name is read (kk:t405-hook-attribute [ruling.kore] (1) to

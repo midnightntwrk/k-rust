@@ -210,6 +210,10 @@ pub struct SearchOptions {
     /// [`crate::rewrite::ExecutionOptions::reading_mode`] says: in default mode each state,
     /// witness and match records the readings its path took (`crate::diagnostic::parameter_readings`).
     pub reading_mode: crate::open_point::ReadingMode,
+    /// The named readings the search runs under (`crate::open_point::NamedReadings`): at a
+    /// point they name it takes their reading, in either mode, and every path records them
+    /// whole. Empty by default.
+    pub named_readings: crate::open_point::NamedReadings,
 }
 
 impl Default for SearchOptions {
@@ -225,6 +229,7 @@ impl Default for SearchOptions {
             request_literals: Vec::new(),
             retain_trace: true,
             reading_mode: crate::open_point::ReadingMode::Default,
+            named_readings: crate::open_point::NamedReadings::default(),
         }
     }
 }
@@ -1045,7 +1050,10 @@ fn search_graph_collecting(
     mut pattern_bound_reached: impl FnMut(&SearchState) -> bool,
 ) -> SearchResult {
     let _evaluation = EvaluationScope::enter(options.evaluation);
-    let _readings = crate::open_point::ReadingScope::enter(options.reading_mode);
+    let _readings = crate::open_point::ReadingScope::enter_named(
+        options.reading_mode,
+        options.named_readings.clone(),
+    );
     let _span = measure::algorithm_span(Algorithm::BackendSearchConfigurations);
     let mut observation_log = ObservationLog::default();
     let request_diagnostics = PathDiagnostics::new_request();
@@ -2386,7 +2394,10 @@ fn search_paths_using(
     observation: Option<&ObservationOptions>,
 ) -> PathSearchResult {
     let _evaluation = EvaluationScope::enter(options.evaluation);
-    let _readings = crate::open_point::ReadingScope::enter(options.reading_mode);
+    let _readings = crate::open_point::ReadingScope::enter_named(
+        options.reading_mode,
+        options.named_readings.clone(),
+    );
     let (mut result, facts) = crate::path_facts::run(|| {
         search_paths_collecting(
             definition,
@@ -3141,7 +3152,10 @@ fn search_pattern_using(
     observation: Option<&ObservationOptions>,
 ) -> PatternSearchResult {
     let _evaluation = EvaluationScope::enter(options.evaluation);
-    let _readings = crate::open_point::ReadingScope::enter(options.reading_mode);
+    let _readings = crate::open_point::ReadingScope::enter_named(
+        options.reading_mode,
+        options.named_readings.clone(),
+    );
     let _span = measure::algorithm_span(Algorithm::BackendSearchPatterns);
     let requested_bound = options.max_results;
     // A zero result bound stops before the first initial state, leaving every one unexplored.
@@ -3345,7 +3359,10 @@ fn search_pattern_paths_using(
     observation: Option<&ObservationOptions>,
 ) -> PatternPathSearchResult {
     let _evaluation = EvaluationScope::enter(options.evaluation);
-    let _readings = crate::open_point::ReadingScope::enter(options.reading_mode);
+    let _readings = crate::open_point::ReadingScope::enter_named(
+        options.reading_mode,
+        options.named_readings.clone(),
+    );
     let _span = measure::algorithm_span(Algorithm::BackendSearchPatterns);
     let requested_bound = options.max_results;
     // A zero result bound stops before the initial state, leaving it unexplored: the frontier

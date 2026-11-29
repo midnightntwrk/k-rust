@@ -17,8 +17,10 @@
   "call": "run",
   "reply": {
    "exit": 0,
-   "output": "\\or{SortGeneratedTopCell{}}(Lblc{}(\\dv{SortF{}}(\"0.15000000000000000e4\"),\\dv{SortF{}}(\"0.500000000e0f\"),\\dv{SortF{}}(\"0.12500000000000000e0\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortN{}}(\"24\"),\\dv{SortN{}}(\"11\")))",
-   "log": ""
+   "output": "\\or{SortGeneratedTopCell{}}(Lblc{}(\\dv{SortF{}}(\"0.15000000000000000e4\"),\\dv{SortF{}}(\"0.500000000e0f\"),\\dv{SortF{}}(\"0.12500000000000000e0\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortN{}}(\"24\"),\\dv{SortN{}}(\"11\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\")))",
+   "log": "",
+   "guard": "systemd-scope",
+   "stack": "1048576"
   }
  }
 ]

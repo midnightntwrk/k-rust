@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text is c707-req-true-applies's: r1 = go(X) => b requires gt(X, 0) (50) and r2 = go(X) => c
 #   [priority(60)], as kompile writes them. The start is go(-1).
 #   r1's requires under the match X = -1 is -1 >Int 0, false (domains.md:1324-1325). A rule whose

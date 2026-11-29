@@ -3,15 +3,18 @@ module C505-FLOATSLICE-T140-INEXACT-SUM
   sort SortS{} []
   // F is Float's domain, by its sort hook; its name says nothing
   hooked-sort SortF{} [hook{}("FLOAT.Float")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortF{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // +Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1569)
   hooked-symbol Lbladd{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.add")]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
   // go steps to c of 0.1 +Float 0.2 in binary64, whose exact sum is no datum of the format
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbladd{}(\dv{SortF{}}("0.1"), \dv{SortF{}}("0.2")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

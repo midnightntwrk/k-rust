@@ -1,0 +1,72 @@
+id = "c1342-macro-kinds"
+kind = "case"
+family = "attributes"
+subject = "t166-macro's text as a case: one production of each of macro, macro-rec, alias and alias-rec, each with its macro rule, and the function f whose rule applies all four, run at the program f(5) in the default configuration, with no rewrite rule."
+rests_on = ["kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t166-macro", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+finals = ["30"]
+reason = """
+(1) m1, m2, a1 and a2 are macro productions, tagged macro, macro-rec, alias and alias-rec, and their four rules are macro rules, applied statically during compilation on all terms they match and statically before execution on the initial configuration (user_manual.md:1265-1269). Applied on f's rule they make it f(X) => (X +Int 1) +Int (X +Int 2) +Int (X +Int 3) +Int (X +Int 4) (kk:t166-macro [ruling] (1), (2)). The program f(5) applies none of the four, so they leave the initial configuration as it is.
+(2) f is a function, and its one rule is its equation. At f(5) its left side matches with X = 5 and it has no requires, so f(5) is (5 +Int 1) +Int (5 +Int 2) +Int (5 +Int 3) +Int (5 +Int 4), the sums of integers (domains.md:1238): 6 + 7 + 8 + 9 = 30. Each argument there has one value, so the application denotes that value (kk:t10-fn-innermost).
+(3) The text has no rule but the four macro rules, applied during compilation by (1), and f's equation. So no rule can be applied to the initial configuration, whose k cell holds f(5), that is 30: it is final (kk:t06-final-configuration), and the only final configuration."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1265-1269 (K 7.1.337)"
+quote = "A production can be tagged with the `macro`, `alias`, `macro-rec`, or `alias-rec` attributes. In all cases, what this signifies is that this is a macro production. Macro rules are rules where the top symbol of the left-hand-side are macro labels. Macro rules are applied statically during compilation on all terms that they match, and statically before program execution on the initial configuration."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "* Compute the sum `+Int` or difference `-Int` of two integers."
+
+[ruling.kore]
+statement = '''The written sentences (kk:t166-macro [ruling.kore] (1)-(3), whose text this is). The four macro symbols are declared with macro{}() and their kind's attribute, alias'Kywd'{}() on a1, alias-rec{}() on a2, macro-rec{}() on m2 and none beside macro{}() on m1, each with functional{}() and injective{}() and no hook (kore.txt:2, 4, 8, 10); each has one other sentence, its functional axiom (kore.txt:56, 58, 66, 68), and no axiom the run reads applies them. The macro rules are not written. f is declared with function{}() (kore.txt:6), and its one equation states f(X0) equal to ((X + 1) + (X + 2) + (X + 3)) + (X + 4) at X0 = X, with \top beside it (kore.txt:79-94): kompile has expanded the four macros, so the equation applies none of them (kore.txt:92).
+The theory under the conventions of kk:t02-step-successors [ruling.kore]. The kompiled definition holds no rewrite axiom: kore.txt holds none, and neither does the text of an empty module. So by (2) no state has a successor, and every state is final (kk:t06-final-configuration).
+- The start's item is inj{SortInt{}, SortKItem{}}(f(5)) (pgm.kore). f's equation holds at X = 5, and the INT hooks' values there are the sums (kk:t405-hook-attribute (A); domains.md:1238): f(5) is 30, one element, by the bound of function{}() and the equation. So the start's pattern and the one with \dv{SortInt{}}("30") in f(5)'s place denote one set of states in every model.
+- The ruled errata are out of the theory by their form, wherever the text holds one (kk:t35-set-concat-overlap's idem axiom of the library Set, which every kompiled text holds; kk:t100-ctor-unit).
+The start (kk:t439-kompiled-start). t439 states the start as the constructor pattern <generatedTop>(<k>(kseq(inj{SortInt{}, SortKItem{}}(f(5)), dotk)), C), under each of its readings and of kk:t440-hookless-token-dv's, with its counter C its one open point (t439 [ruling.kore] (4), (5)): <generatedCounter>(0) under initializer-value, the second argument of initGeneratedTopCell's equation, initGeneratedCounterCell(), whose one equation states it (both equations in every kompiled text, so kore.txt leaves them out); every counter, C quantified, under counter-unstated. initGeneratedTopCell's application at the map from $PGM to the program is a second name for the start only where the key at which initKCell looks $PGM up denotes an element (t439 [ruling.kore] (3), (4)); the start does not rest on it, so t440 does not bear.
+What the end turns on. The run reaches no state but the start's, so the end is the start's pattern, with 30 for f(5) by the first bullet, under every assignment of readings whose start is that pattern.
+- kk:t397-functional-attribute-alone does not bear. Its point is the sequence a run reaches that its start does not hold (SCHEMA.md 2.3, "Which end"); this run reaches none. Under stated-laws-only, where dotk denotes two elements, the start's pattern denotes two states, each final with no successor, and the end is that one pattern in every model, as under functional-axiom.
+- kk:t03-applied-rule-blocks does not bear. Its readings part only at a state that a rule's left side holds where that rule's right side has no value (SCHEMA.md 2.3, "Where a point bears"), and no rewrite axiom is written.
+- kk:t396-ctor-attribute-alone and kk:t104-kseq-attributes do not bear: no apartness of states is used, the end being the start's pattern alone, and no reading of t104 adds a sentence to the written theory (t104 [ruling.kore]).
+- kk:t166-macro is settled, and its symbols enter no state of the run: what their functional axioms state (t166 [ruling.kore] (2)) changes no end.
+- kk:t439-kompiled-start's readings give the final different counters, <generatedCounter>(0) under initializer-value and every counter under counter-unstated (t439 [ruling.kore] (6)), so t439 bears.
+So [ruling.kore].end is open on kk:t439-kompiled-start, and the case rests on it at the KORE level only. [ruling] holds under each of its readings, and K's text gives the final configuration 30. The default-mode end ([ruling.kore.default_end]) is the end under initializer-value: the start's pattern with \dv{SortInt{}}("30") for f(5) and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:2"
+quote = '''symbol Lbla1{}(SortInt{}) : SortInt{} [alias'Kywd'{}(), functional{}(), injective{}(), macro{}(), symbol'Kywd'{}("a1")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:4"
+quote = '''symbol Lbla2{}(SortInt{}) : SortInt{} [alias-rec{}(), functional{}(), injective{}(), macro{}(), symbol'Kywd'{}("a2")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:10"
+quote = '''symbol Lblm2{}(SortInt{}) : SortInt{} [functional{}(), injective{}(), macro{}(), macro-rec{}(), symbol'Kywd'{}("m2")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:92"
+quote = '''Lbl'UndsPlus'Int'Unds'{}(Lbl'UndsPlus'Int'Unds'{}(Lbl'UndsPlus'Int'Unds'{}(Lbl'UndsPlus'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("1")),Lbl'UndsPlus'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("2"))),Lbl'UndsPlus'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("3"))),Lbl'UndsPlus'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("4"))),'''
+
+[ruling.kore.end]
+open = ["kk:t439-kompiled-start"]
+
+[ruling.kore.default_end]
+finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("30")),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
+readings = { start-counter = "initializer-value" }
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k's program holds no trace of the four macro symbols: kompile has expanded every use, so no axiom the run reads and not the start applies them. Their attributes, alias'Kywd', alias-rec and macro-rec on a1, a2 and m2 (kore.txt:2, 4, 10), reach only an implementation that reads the declarations of the kompiled text."

@@ -1359,6 +1359,26 @@ misunderstanding = "kk:t176-count-empty-needle's reading 1898-holds is taken: th
   find = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""'''
   replace = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2None requires T ==String ""'''
 
+# --- overlapping occurrences (KDGAPS): kk:t733-string-count-overlap's row
+# string-count-overlapping-occurrences (decided rest, kind depart). Each reading is a -taken mutant of
+# the labelled rule; rest, the default, is no mutant.
+
+[[mutation]]
+id = "t733-every-index-taken"
+misunderstanding = "kk:t733-string-count-overlap's reading every-index is taken: the prose with the total declaration holds where two occurrences of a non-empty needle overlap, and countAllOccurrences(S, T) is the number of indices at which T occurs in S (domains.md:1848-1849, kk:t185-find-empty-needle (2)), the equations 1896-1899 yielding there (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: go => c(cnt(\"aaa\", \"aa\"), cnt(\"aabaa\", \"aa\")) ends at {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(2, 2)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countEach(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+
+[[mutation]]
+id = "t733-left-to-right-taken"
+misunderstanding = "kk:t733-string-count-overlap's reading left-to-right is taken: the equations 1896-1899 hold where two occurrences of a non-empty needle overlap, countAllOccurrences(S, T) counting the occurrences a search from index 0 finds, each next search resuming past the whole of the last, none overlapping one counted before it, and the prose 1848-1849 read in its second sense (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: the end is {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(1, 2)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+
 [[mutation]]
 id = "t186-rest-taken"
 misunderstanding = "kk:t186-replace-empty-needle's pick rest is taken at the whole point: replace(S, \"\", R, k) stays a residual at 1 <= k <= n too (against the registry's policy description-within-length-else-rest, row replace-empty-needle, which picks description there). native/controls/c562-strslice-t186-replace-empty-description kills it: go => c(rpl(\"ab\", \"\", \"x\", 1), rpl(\"ab\", \"\", \"x\", 2)) ends {c(\"xab\", \"xaxb\")}; taken, the two residuals"
@@ -2128,6 +2148,16 @@ misunderstanding = "A probe, no reading: the token's written sign is not read at
   replace = '''rule [t144-infinity-sign-ends]: fSign(fInf(_, _, _)) => hBool(false)'''
 
 [[mutation]]
+id = "t144-floatformat-rest-taken"
+misunderstanding = "kk:t144-float-comparisons's reading rest is taken at floatFormat: the token Infinity, or -Infinity, names some value of its suffix's format per interpretation, finite ones among them, so Float2String of it under a conversion of one letter is stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity the infinite value above every other, -Infinity the one below, which kk:t472-floatformat-mpfr-precision (4)(d) writes inf or INF with the value's sign). The edit is at the rule t144-floatformat-infinity-ends (kore.k, FLOATREST, fFmtStr). native/controls/c1323-string-floatformat-infinity kills it: c(\"inf\", \"-INF\") under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY (krust krun of the mutant's own kcompile, REVIEW3)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-floatformat-infinity-ends]: fFmtStr(fInf(Neg, _, _), S)
+    => hStr(#if Neg #then "-" #else "" #fi +String #if fFmtInfUp(S) #then "INF" #else "inf" #fi)'''
+  replace = '''rule [t144-floatformat-infinity-ends]: fFmtStr(fInf(_, _, _), S)
+    => hTicket(ticketFloatInfinity())'''
+
+[[mutation]]
 id = "t90-out-of-range-one-value-unread"
 misunderstanding = "A probe, no reading: a Float literal at or above its format's overflow threshold is not read as one element, so a term that holds it has no one-value fact (the literal's ticket, as before KDFLOAT8), against kk:t90-float-literal-forms's point out-of-range-literal, decided rest (parameter float-literal-above-range), whose value is some: the literal sentence rounds the literal to a value of its format (domains.md:1481-1483), one datum in each interpretation. The edit is at the rule t90-out-of-range-one-value (kore.k, FLOATSLICE, litWhy). native/controls/c831-kdfloat8-range-one-value kills it: c(1.0e39f, -1.0e309) under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
   [[mutation.edit]]
@@ -2239,11 +2269,19 @@ misunderstanding = "kk:t440-hookless-token-dv's reading every-string-one-element
 
 [[mutation]]
 id = "t206-rest-taken"
-misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (4): K's text states neither a value of choice at an empty Set or Map nor that it has none, each interpretation giving its own KItem or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceOf's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
+misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (4): K's text states neither a value of choice at an empty Set or Map nor that it has none, each interpretation giving its own KItem or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceIn's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)'''
-  replace = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => evStop(unsupported(ticketHook()))'''
+  find = '''rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => vals(.List)'''
+  replace = '''rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t206-empty-some-value-taken"
+misunderstanding = "kk:t206-collection-order-choice's reading empty-some-value is taken at (4): choice of an empty Set or Map has a value, an element of KItem the text does not name, so the application is its own value, the unnamed value (kk:t14-total-no-equation's shape, as unnamedValue writes it) (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceIn's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b), whose second argument is the application F(C) choiceAt builds, C the collection's argument as written (not its value: at an argument that is no unit term the value written is that application as written). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, {r(ch(nil))}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => vals(.List)'''
+  replace = '''rule [t206-choice-empty-no-value]: choiceIn(_, A, .List) => vals(ListItem(A))'''
 
 [[mutation]]
 id = "t451-rest-taken"
@@ -2861,20 +2899,28 @@ misunderstanding = "kk:t793-string-category-results's reading any-member is take
   replace = '''rule hookUnnamedBy(H, A) => A ==K hargsUndRest andBool undRest(undClass(H)) ==K hUnnamed [owise]'''
 
 [[mutation]]
-id = "t468-undescribed-closure-none-taken"
-misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at a hook K's text describes nowhere declared a function and not total in an object text (kk:t405-hook-attribute reason (14): MINT.sext or MINT.bytes2MInt so declared): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-undescribed-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c993-kdundesc-t468-sext-rest kills it: under rest go's one final is c(sx(5)), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+id = "t468-closure-none-taken-undescribed"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at a hook K's text describes nowhere declared a function and not total in an object text (kk:t405-hook-attribute reason (14): MINT.sext or MINT.bytes2MInt so declared): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-undescribed-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest); the id is t468's reading's mutant name with the site word undescribed (it was t468-undescribed-closure-none-taken, a name off check.py's name rule). native/controls/c993-kdundesc-t468-sext-rest kills it: under rest go's one final is c(sx(5)), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-undescribed-rest]: undRest(undMInt) => hRest'''
   replace = '''rule [t468-undescribed-rest]: undRest(undMInt) => hNoValue'''
 
 [[mutation]]
-id = "t468-world-closure-none-taken"
-misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at the world-dependent hooks that are not total and have no stated value (INT.rand, INT.srand, STRING.uuid; and the IO, KREFLECTION, FFI and TIMER hooks of kk:t787-io-world-results, kk:t775-kreflection-world, kk:t788-ffi-world-results and kk:t781-timer-world, which take t468's point with its readings; UNIFICATION's, kk:t789-unification-world-results's, have their own rule since KDPARAM, t789-unification-rest): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c995-kdworld-t468-time-rest kills it: under rest go's one final is c(tm()), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+id = "t468-closure-none-taken-world"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at the world-dependent hooks that are not total and have no stated value (INT.rand, INT.srand, STRING.uuid; and the IO, KREFLECTION, FFI and TIMER hooks of kk:t787-io-world-results, kk:t775-kreflection-world, kk:t788-ffi-world-results and kk:t781-timer-world, which take t468's point with its readings; UNIFICATION's, kk:t789-unification-world-results's, have their own rule since KDPARAM, t789-unification-rest): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest); the id is t468's reading's mutant name with the site word world (it was t468-world-closure-none-taken, a name off the rule). native/controls/c995-kdworld-t468-time-rest kills it: under rest go's one final is c(tm()), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}. So do the world controls c1120, c1122, c1124, c1125 and c1126, each {} in place of its residual final; at c1430, whose expectation is waived (KK-WAVE0-S2-BYTES-END), it moves the waived answer to {}, no kill claimed (krust krun of the mutant, kdbatch2, 2026-11-29). c1123, UNIFICATION's world control, is at t789-unification-rest, t789-closure-none-taken's rule, not this one"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-world-rest]: worldRest(W) => hRest'''
   replace = '''rule [t468-world-rest]: worldRest(W) => hNoValue'''
+
+[[mutation]]
+id = "t468-any-member-taken-world"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at the world-dependent hooks that are not total and have no stated value (those of t468-closure-none-taken-world): each application is one element of its sort, the same at every occurrence, which no sentence names, written as the unnamed application, as where a one-value fact is written (rule t296-world-unnamed); the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results: per interpretation none or one element). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest). By meaning the two readings give one end at each world control: under any-member c of the applications is one element in every model and go's one final; under rest it denotes exactly the finals, its definedness absorbed (../SCHEMA.md 2.3, CONDNF), the same pattern, as kk:t13-fn-no-equation's any-member and rest at c136. So no world control tells them apart by its end. kore.k does tell them apart: the unnamed value rests on a one-value fact of the symbol, which no sentence of these texts writes, and the run stops at KK-WAVE0-L3-UNSTATED, as t13-any-member-taken does at c182. native/controls/c1120, c1122, c1124, c1125, c1126 and c995 each answer KK-WAVE0-L3-UNSTATED under it in place of the residual final (krust krun of the mutant, kdbatch2, 2026-11-29; at the waived c1430 it moves the waived answer, no kill claimed; c1123, UNIFICATION's, is at t789-unification-rest, t789-any-member-taken's rule): a kill by kore.k's own stop, not by a different end of the text. A control whose end the two readings part (a later rule that consumes the application's value, where rest's end is conditioned on its definedness and any-member's is not) is not written yet"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => hUnnamed'''
 
 [[mutation]]
 id = "t789-closure-none-taken"
@@ -2915,6 +2961,156 @@ misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #f
   file = "kore.k"
   find = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK'''
   replace = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hRest'''
+
+# --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
+# decided defaults (variable-last, uncovered-rest), and two misreadings of the operation every reading
+# states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
+# Each kill measured by krust krun of the mutant's own kcompile (KDSUBST).
+[[mutation]]
+id = "t476-variable-first-taken"
+misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is taken at its reading variable-first: in T[A / B] the argument before the slash, A, is the KVar replaced, and B the KItem put in its place (against the registry's decided default, parameter substitution-variable-position, default variable-last). The edit is at the labelled rule t476-variable-last (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x. So does native/controls/c1491-kdsubst-t476-capture: (lambda y . x)[y / x] is the unnamed application under variable-last; taken, lambda y . x (y bound there)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
+  replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, A), B)'''
+
+[[mutation]]
+id = "t476-position-rest-taken"
+misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is taken at its reading position-rest: each interpretation takes one of the two arguments of T[A / B] as the KVar, and the text holds only what holds under both; the value is some, so where the two choices give different values it is one term no sentence names, the unnamed application, and where they agree that value (against the registry's decided default, parameter substitution-variable-position, default variable-last). The edit is at the labelled rule t476-variable-last (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y; taken, the choices give y and x, and the value is the unnamed application subst(x, y, x)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
+  replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => #if substKV(Fa, T, kvarOf(Fa, B), A) ==K substKV(Fa, T, kvarOf(Fa, A), B) #then substKV(Fa, T, kvarOf(Fa, B), A) #else sCapture #fi'''
+
+[[mutation]]
+id = "t476-uncovered-no-value-taken"
+misunderstanding = "kk:t476-substitution-capture-aware's point uncovered-argument is taken at its reading uncovered-no-value: T[A / B] has no value where the KVar's place holds no KVar, nor T[M] at a key that is no KVar, nor either at an ill-sorted replacement (against the registry's decided default, parameter substitution-uncovered-argument, default uncovered-rest: none or one element, the application a residual). The edit is at the labelled rule t476-uncovered-rest (kore.k section 16, SUBSTSLICE). native/controls/c1492-kdsubst-t476-uncovered kills it: x[y / zero], zero an injected Nat apart from every KVar, ends {c(subst(x, y, zero))} under uncovered-rest; taken, the application denotes nothing and go has no successor, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-uncovered-rest]: substBy(P:KorePattern, true, _, sUncov) => evNeeds(pResid(P), ListItem(resUnknown))'''
+  replace = '''rule [t476-uncovered-rest]: substBy(_, true, _, sUncov) => vals(.List)'''
+
+[[mutation]]
+id = "t476-capture-not-prevented"
+misunderstanding = "A misreading, no reading: the substitution replaces a free occurrence even where a binder of T would bind a free KVar of the value put in (against kk:t476-substitution-capture-aware (2), under every reading: the operation prevents variable capture, substitution.md:13-15, and (3): the value there is one term no sentence names). The edit is at the labelled rule t476-capture-prevented (kore.k section 16, SUBSTSLICE). native/controls/c1491-kdsubst-t476-capture kills it: (lambda y . x)[y / x] ends {c(subst(lambda y . x, y, x))}, the unnamed application; taken, {c(lambda y . y)}, the capture"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-capture-prevented]: swCap(fvs(Fs), Bd, R) => sWorse(sCapture, R) requires intersectSet(Fs, Bd) =/=K .Set'''
+  replace = '''rule [t476-capture-prevented]: swCap(fvs(Fs), Bd, R) => R requires intersectSet(Fs, Bd) =/=K .Set'''
+
+[[mutation]]
+id = "t476-bound-replaced"
+misunderstanding = "A misreading, no reading: the substitution replaces the occurrences of a key inside a binder whose bound variable is that key (against kk:t476-substitution-capture-aware (2), under every reading: such an occurrence is bound and stays, substitution.md:13-15 and 65-68; (lambda x . x)[y / x] is lambda x . x). The edit is at the labelled rule t476-bound-stays (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: (lambda x . x)[y / x] is lambda x . x; taken, lambda x . y. So does native/controls/c1493-kdsubst-t476-substmany: (lambda y . app(x, y))[x |-> z y |-> z] is lambda y . app(z, y); taken, lambda y . app(z, z)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
+    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))'''
+  replace = '''rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
+    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, M, Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))'''
+
+[[mutation]]
+id = "t469-empty-range-element-empty-range-unit-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-range-unit is taken at empty-range-element: [a, b) r|-> v at b <= a is .RangeMap, the map binding no key (against the registry's decided default empty-range-no-value, parameter rangemap-empty-range-element: no value). The edit is at rmBounds's rule for an empty or reversed range (rule t469-empty-range-no-value, kore.k section 12 (d)). native/controls/c1403-rangebuf-t469-empty-range-element kills it: under the default r(lod([3, 3) r|-> 1, 0, 9)) has no value, done of the empty set; taken, lod gives the default 9 and the run ends r(9)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I'''
+  replace = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decItems(.List) requires J <=Int I'''
+
+[[mutation]]
+id = "t469-empty-range-element-rest-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is taken at empty-range-element: K's text states no value of r|-> at an empty or reversed range, each interpretation giving a range map or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-range-no-value). The edit is at rule t469-empty-range-no-value (kore.k section 12 (d)). native/controls/c1403-rangebuf-t469-empty-range-element kills it: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I'''
+  replace = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decStop(evStop(unsupported(ticketHook()))) requires J <=Int I'''
+
+[[mutation]]
+id = "t355-rest-taken"
+misunderstanding = "kk:t355-rangemap-off-domain's reading rest is taken: the exceptions describe runs only, so the concatenation of range maps whose ranges overlap, and the lookup and find_range at a key no range holds, take each interpretation's value or none, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter rangemap-off-domain). The edits are at the point's three labelled rules (t355-concat-overlap-no-value, t355-lookup-off-domain, t355-find-range-off-domain; kore.k section 12 (d)). native/controls/c1404-rangebuf-t355-lookup-off-domain kills it (M2 [ 3 ]: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c1405-rangebuf-t355-concat-overlap and c1410-rangebuf-t355-find-range-off-domain (find_range at a key off the map, the third edit's)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decNone'''
+  replace = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decStop(evStop(unsupported(ticketHook())))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t355-lookup-off-domain]: rmLookup(rMiss) => vals(.List)'''
+  replace = '''rule [t355-lookup-off-domain]: rmLookup(rMiss) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t355-find-range-off-domain]: rmFindRange(rMiss) => vals(.List)'''
+  replace = '''rule [t355-find-range-off-domain]: rmFindRange(rMiss) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t469-contiguous-split-writing-as-written-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading as-written is taken at contiguous-split-writing: the merging sentence speaks of how one map stores its keys, so a concatenation keeps its operands' written ranges, and find_range at a key gives the written range holding it (against the registry's decided default merged, parameter rangemap-contiguous-split-writing). The edits are at the two labelled rules that join a neighbour of one value (t469-contiguous-split-merged-right and -left, kore.k section 12 (d)): the neighbour is left apart. native/controls/c1402-rangebuf-t469-merged-find-range kills it: under the default r([0, 2), [1, 2), [0, 3)); taken, r([0, 1), [1, 2), [2, 3))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-contiguous-split-merged-right]: rmJoinR(Fa, ri(A, AP:KorePattern, _, _, V:KorePattern, G:KoreSymbolId), ri(_, _, B, BP:KorePattern, _, _), kSame, Is)
+    => rmGrow(Fa, rHit(ri(A, AP, B, BP, V, G)), Is)'''
+  replace = '''rule [t469-contiguous-split-merged-right]: rmJoinR(Fa, ri(A, AP:KorePattern, B0, BP0:KorePattern, V:KorePattern, G:KoreSymbolId), ri(_, _, _, _, _, _), kSame, Is)
+    => rmGrowL(Fa, ri(A, AP, B0, BP0, V, G), rmBefore(ri(A, AP, B0, BP0, V, G), Is), Is)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-contiguous-split-merged-left]: rmJoinL(Fa, ri(_, _, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ri(A, AP:KorePattern, _, _, _, _), kSame, Is)
+    => rmGrowL(Fa, ri(A, AP, B, BP, V, G), rmBefore(ri(A, AP, B, BP, V, G), Is), Is)'''
+  replace = '''rule [t469-contiguous-split-merged-left]: rmJoinL(_, X:RItem, ri(_, _, _, _, _, _), kSame, _)
+    => rHit(X)'''
+
+[[mutation]]
+id = "t469-contiguous-split-writing-rest-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is taken at contiguous-split-writing: whether merged and split writings are one range map is one interpretation's, so find_range where a neighbour of one value stands beside the range holding the key has no stated value, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default merged). The edits are at rules t469-contiguous-split-merged-right and -left (kore.k section 12 (d)). native/controls/c1402-rangebuf-t469-merged-find-range kills it: under the default r([0, 2), [1, 2), [0, 3)); taken, unsupported(KK-WAVE0-S2-HOOK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-contiguous-split-merged-right]: rmJoinR(Fa, ri(A, AP:KorePattern, _, _, V:KorePattern, G:KoreSymbolId), ri(_, _, B, BP:KorePattern, _, _), kSame, Is)
+    => rmGrow(Fa, rHit(ri(A, AP, B, BP, V, G)), Is)'''
+  replace = '''rule [t469-contiguous-split-merged-right]: rmJoinR(_, ri(_, _, _, _, _, _), ri(_, _, _, _, _, _), kSame, _)
+    => rStop(evStop(unsupported(ticketHook())))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-contiguous-split-merged-left]: rmJoinL(Fa, ri(_, _, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ri(A, AP:KorePattern, _, _, _, _), kSame, Is)
+    => rmGrowL(Fa, ri(A, AP, B, BP, V, G), rmBefore(ri(A, AP, B, BP, V, G), Is), Is)'''
+  replace = '''rule [t469-contiguous-split-merged-left]: rmJoinL(_, ri(_, _, _, _, _, _), ri(_, _, _, _, _, _), kSame, _)
+    => rStop(evStop(unsupported(ticketHook())))'''
+
+[[mutation]]
+id = "t717-update-improper-range-update-unchanged-taken"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading update-unchanged is taken at update-improper-range: read as at a proper range, the update at a range that holds no key binds no key to V and leaves every key as M binds it, so M [ R <- V ] is M (against the registry's decided default update-no-value, parameter rangemap-update-improper-range). The edit is at rule t717-update-improper-no-value (kore.k section 12 (d)). native/controls/c1408-rangebuf-t717-update-improper kills it: under the default done of the empty set; taken, the one final r([0, 5) r|-> 1)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I'''
+  replace = '''rule [t717-update-improper-no-value]: rmUpd(Cx, R:KoreSort, rr(I, _, J, _, _), Is, _) => rmOut(Cx, R, Is) requires J <=Int I'''
+
+[[mutation]]
+id = "t717-update-improper-range-rest-taken"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is taken at update-improper-range: the update at a range that holds no key is M or has no value, as each interpretation gives, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default update-no-value). The edit is at rule t717-update-improper-no-value (kore.k section 12 (d)). native/controls/c1408-rangebuf-t717-update-improper kills it: under the default done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I'''
+  replace = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => evStop(unsupported(ticketHook())) requires J <=Int I'''
+
+[[mutation]]
+id = "t717-remove-improper-range-remove-unchanged-taken"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unchanged is taken at remove-improper-range: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default unsupported(KK-WAVE0-S2-RANGE-REST); taken, the one final r([0, 5) r|-> 1)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evStop(unsupported(ticketRangeRest())) requires J <=Int I'''
+  replace = '''rule [t717-remove-improper-rest]: rmRem(Cx, R:KoreSort, rr(I, _, J, _, _), Is) => rmOut(Cx, R, Is) requires J <=Int I'''
+
+[[mutation]]
+id = "t717-remove-improper-range-remove-no-value-taken"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-no-value is taken at remove-improper-range: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default unsupported(KK-WAVE0-S2-RANGE-REST); taken, done of the empty set"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evStop(unsupported(ticketRangeRest())) requires J <=Int I'''
+  replace = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => vals(.List) requires J <=Int I'''
+
+[[mutation]]
+id = "t770-exhaustive-taken"
+misunderstanding = "kk:t770-io-result-error-sorts's reading exhaustive is taken: the either-or sentence of domains.md:2505-2506 states the whole carriers of IOInt and IOString, so every element of a sort declared SortIOInt{} or SortIOString{} with no hook attribute (which the sentence reaches by that name, kk:t798-hookless-library-sort-recognition [ruling.kore] (5)) is an injected Int, String or IOError (against the registry's decided default inclusive, parameter io-result-sort-membership: the sentence names what the sorts contain and says nothing of other elements). The edit is at the labelled rule t770-io-result-inclusive (kore.k section 18, the either-or sentence of IOInt and IOString), whose right side becomes the meeting t770Point computes: a symbol of the sort that kk:t401-inj-ctor-distinct's scope test selects, with a sort below the sort in the closed subsort relation and a value; its element is apart from every injection into the sort (t401 (1)), so under the reading the theory has no model and the run answers nomodel(kk:t401-inj-ctor-distinct), the apart fact the reading meets, before any step. Not modelled: which of the text's sorts below the sort are K's Int, String and IOError (the edit reads only that some sort lies below it, every injection into it being apart from the symbol), and a text where the added symbol has no value or is outside t401's scope, where the reading adds a fact no answer here reads. native/controls/c1065-sort-io-result-sorts kills it: IOInt with the injections of Int and IOError and the added constructor extra(); under inclusive go steps to c(extra(), inj(#EOF)), which neither c rule matches (extra apart from both injections), the end {c(extra(), inj{IOError,IOFile}(#EOF))}; taken, nomodel(kk:t401-inj-ctor-distinct) (krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t770-io-result-inclusive]: t770Excludes(_:Bool) => false'''
+  replace = '''rule [t770-io-result-inclusive]: t770Excludes(B:Bool) => B'''
 
 [[mutation]]
 id = "t356-make-rest-taken"
@@ -3089,3 +3285,29 @@ misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading any-member is t
   file = "kore.k"
   find = '''rule hookUnnamedBy(_, _) => false [owise]'''
   replace = '''rule hookUnnamedBy(H, A) => A ==K hargsUndRest andBool undRest(undClass(H)) ==K hUnnamed [owise]'''
+
+# --- BUFFER: the text's own buffer terms, read through their content (lane BUFFER; kore.k section 12 (e))
+
+[[mutation]]
+id = "buffer-concat-prepends"
+misunderstanding = "B +String S puts S's text before B's content, against domains.md:1947-1948 (+String \"appends the String to the end of the StringBuffer\") and kk:t474-stringbuffer-modules (2): StringBuffer2String((.StringBuffer +String \"a\") +String \"b\") is \"ab\". The edit is at rule t474-concat-appends (kore.k section 12 (e)): the content read is S's text followed by B's. native/controls/c1510-buffer-hooks-values kills it: r(\"\", \"ab\", \"ab\", \"\"); taken, its second argument is \"ba\". c1061 (c(\"ab\", \"\"); taken, c(\"ba\", \"\")), c1511 ({yes}; taken, the contents \"ab\" and \"ba\" apart, {chk(..)}) and c1513 (out(\"ab\"); taken, out(\"ba\")) kill it too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t474-concat-appends]: bufApp(bufC(C), dvLitStr(T)) => bufC(C +String T)'''
+  replace = '''rule [t474-concat-appends]: bufApp(bufC(C), dvLitStr(T)) => bufC(T +String C)'''
+
+[[mutation]]
+id = "buffer-to-string-empty-none"
+misunderstanding = "StringBuffer2String at a buffer of empty content has no value, as though the empty buffer held no string, against domains.md:1945-1946 (.StringBuffer \"creates a new StringBuffer with current content equal to the empty string\") and kk:t474-stringbuffer-modules's statement (StringBuffer2String(.StringBuffer) = \"\"; the production is total). The edit is at rule t474-to-string-content (kore.k section 12 (e)): no value where the content is empty. native/controls/c1510-buffer-hooks-values kills it: r(\"\", \"ab\", \"ab\", \"\"); taken, r has no value at its first argument and the run has no final, done of the empty set. c1061 kills it too (c(\"ab\", \"\"); taken, done of the empty set)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t474-to-string-content]: bufStr(bufC(C), R:KoreSort) => vals(ListItem(strDv(R, C)))'''
+  replace = '''rule [t474-to-string-content]: bufStr(bufC(C), R:KoreSort) => #if C ==String "" #then vals(.List) #else vals(ListItem(strDv(R, C))) #fi'''
+
+[[mutation]]
+id = "buffer-equal-as-written"
+misunderstanding = "Two buffer terms are one element only where they are spelled alike, and two where their spellings differ, against kk:t474-stringbuffer-modules (3): a buffer is determined by its content, so .StringBuffer +String \"ab\" and (.StringBuffer +String \"a\") +String \"b\" are one element. The edit is at rule t474-buffer-match (kore.k section 4): the verdict is the spelling's (the same term matched, another apart), not the contents'. native/controls/c1511-buffer-one-content kills it: chk(X, X) => yes holds chk(concat(empty(), \"ab\"), concat(concat(empty(), \"a\"), \"b\")), {yes}; taken, the two spellings apart and the start final, {chk(..)}. c1512 (two contents) is unchanged by it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''
+  replace = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => #if P ==K T #then matched(.Map) #else apart #fi requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''

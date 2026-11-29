@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1493-kdsubst-t476-substmany.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1490's sorts, injections, binder lambda and app, a Map sort M whose unit, element and
+#   concatenation are empty, bind and merge by their hooks, substs{Sort} hooked SUBSTITUTION.substMany at
+#   the library's signature (substitution.md:96), go and c(Exp, Exp) constructors, and the one rewrite
+#   axiom go => c(app(x, y)[x |-> y y |-> z], (lambda y . app(x, y))[x |-> z y |-> z]).
+#   The values. Each map has two keys, the KVars x and y (kk:t742-kvar-sort: two texts, two KVars), so
+#   its value is the map of its two pairs (kk:t36-map-concat). T[M] substitutes each pair at once
+#   (substitution.md:76-78, "atomically", kk:t476-substitution-capture-aware (2), every reading): in
+#   app(x, y) x becomes y and y becomes z, the y x brings in not replaced again, so the value is
+#   app(y, z) (t476's own instance x[x |-> y y |-> z] is y). In lambda y . app(x, y) the y is bound and
+#   stays and the free x becomes z; z is not y, so no capture threatens, and the value is
+#   lambda y . app(z, y). Each value is one element, and nothing applies to c-terms.
+#   What this control tells. Under the misreading that substitutes under a binder of the key's own name
+#   (probe t476-bound-replaced) the second value is lambda y . app(z, z).
+
+[inputs]
+DEF = { "$file" = "c1493-kdsubst-t476-substmany.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1493-KDSUBST-T476-SUBSTMANY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblapp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"y\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"z\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortVal\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbllambda\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"y\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblapp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"z\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"y\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -1,0 +1,31 @@
+[]
+module C1120-WORLD-T787-IO-REST
+  sort SortS{} []
+  // K and KItem by those names, the sorts at which K's text states the hooks below
+  sort SortK{} []
+  sort SortKItem{} []
+  // Int and String are Int's and String's domains by their sort hooks
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortK{}, SortK{}, SortK{}, SortK{}, SortK{}, SortK{}, SortK{}, SortK{}, SortInt{}, SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // the ten IO hooks at K's signatures (domains.md, K-IO), each declared a function and not total, as K's text declares them
+  hooked-symbol Lblsk{}(SortInt{}, SortInt{}) : SortK{} [function{}(), hook{}("IO.seek")]
+  hooked-symbol Lblse{}(SortInt{}, SortInt{}) : SortK{} [function{}(), hook{}("IO.seekEnd")]
+  hooked-symbol Lblpc{}(SortInt{}, SortInt{}) : SortK{} [function{}(), hook{}("IO.putc")]
+  hooked-symbol Lblwr{}(SortInt{}, SortString{}) : SortK{} [function{}(), hook{}("IO.write")]
+  hooked-symbol Lblcl{}(SortInt{}) : SortK{} [function{}(), hook{}("IO.close")]
+  hooked-symbol Lbllk{}(SortInt{}, SortInt{}) : SortK{} [function{}(), hook{}("IO.lock")]
+  hooked-symbol Lblul{}(SortInt{}, SortInt{}) : SortK{} [function{}(), hook{}("IO.unlock")]
+  hooked-symbol Lblsw{}(SortInt{}) : SortK{} [function{}(), hook{}("IO.shutdownWrite")]
+  hooked-symbol Lbltm{}() : SortInt{} [function{}(), hook{}("IO.time")]
+  hooked-symbol Lblsy{}(SortString{}) : SortKItem{} [function{}(), hook{}("IO.system")]
+  // go steps to c of the ten applications
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsk{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("0")), Lblse{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("0")), Lblpc{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("97")), Lblwr{}(\dv{SortInt{}}("3"), \dv{SortString{}}("a")), Lblcl{}(\dv{SortInt{}}("3")), Lbllk{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("10")), Lblul{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("10")), Lblsw{}(\dv{SortInt{}}("3")), Lbltm{}(), Lblsy{}(\dv{SortString{}}("true")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortK{}, Y1:SortK{}, Y2:SortK{}, Y3:SortK{}, Y4:SortK{}, Y5:SortK{}, Y6:SortK{}, Y7:SortK{}, Y8:SortInt{}, Y9:SortKItem{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortK{}, K1:SortK{}, K2:SortK{}, K3:SortK{}, K4:SortK{}, K5:SortK{}, K6:SortK{}, K7:SortK{}, K8:SortInt{}, K9:SortKItem{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortK{}, X1:SortK{}, X2:SortK{}, X3:SortK{}, X4:SortK{}, X5:SortK{}, X6:SortK{}, X7:SortK{}, X8:SortInt{}, X9:SortKItem{}), Lblc{}(Y0:SortK{}, Y1:SortK{}, Y2:SortK{}, Y3:SortK{}, Y4:SortK{}, Y5:SortK{}, Y6:SortK{}, Y7:SortK{}, Y8:SortInt{}, Y9:SortKItem{})), Lblc{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}), \and{SortK{}}(X1:SortK{}, Y1:SortK{}), \and{SortK{}}(X2:SortK{}, Y2:SortK{}), \and{SortK{}}(X3:SortK{}, Y3:SortK{}), \and{SortK{}}(X4:SortK{}, Y4:SortK{}), \and{SortK{}}(X5:SortK{}, Y5:SortK{}), \and{SortK{}}(X6:SortK{}, Y6:SortK{}), \and{SortK{}}(X7:SortK{}, Y7:SortK{}), \and{SortInt{}}(X8:SortInt{}, Y8:SortInt{}), \and{SortKItem{}}(X9:SortKItem{}, Y9:SortKItem{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortK{}, \exists{SortS{}}(X1:SortK{}, \exists{SortS{}}(X2:SortK{}, \exists{SortS{}}(X3:SortK{}, \exists{SortS{}}(X4:SortK{}, \exists{SortS{}}(X5:SortK{}, \exists{SortS{}}(X6:SortK{}, \exists{SortS{}}(X7:SortK{}, \exists{SortS{}}(X8:SortInt{}, \exists{SortS{}}(X9:SortKItem{}, Lblc{}(X0:SortK{}, X1:SortK{}, X2:SortK{}, X3:SortK{}, X4:SortK{}, X5:SortK{}, X6:SortK{}, X7:SortK{}, X8:SortInt{}, X9:SortKItem{}))))))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

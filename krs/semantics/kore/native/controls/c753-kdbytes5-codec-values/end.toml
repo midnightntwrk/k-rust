@@ -4,6 +4,8 @@
 # this file.
 module = "C753-KDBYTES5-CODEC-VALUES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: as c751-kdbytes5-t541-decode-ill-formed's, with len and enc declared with the hooks
 BYTES.length and encodeBytes, c of three N arguments, and the one rewrite axiom
 go => c(slen(dec("UTF-32BE", i2b(4, 65, BE))), len(enc("UTF-16LE", "AB")),

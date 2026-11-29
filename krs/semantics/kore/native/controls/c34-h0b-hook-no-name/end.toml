@@ -4,6 +4,10 @@
 # file.
 module = "C34-H0B-HOOK-NO-NAME"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+The one fact the shaped text adds of plus is the one value its own total{}() states (kompile's
+functional axiom); the point of the hook string stands as below (KSHAPE2).
 The text: c29-h0-int-add's, with plus declared as a hooked symbol at (N, N) : N whose one hook
 attribute is hook{}(), holding no string, and the rewrite axiom
 go => c(plus(\dv{N}("1"), \dv{N}("35"))).

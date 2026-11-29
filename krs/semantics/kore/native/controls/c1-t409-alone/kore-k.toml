@@ -3,6 +3,9 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND):
+#   adapters/reference-k-direct.test.mts runs its unmarked text as the free-constructors fixture (step
+#   0c, 'marked').
 #   The text: at the one sort SortS{}, one rewrite axiom r = a => b whose priority attribute is
 #   priority{}("-1"), a string that is not digits only: the form of kk:t409-priority-not-numeral's
 #   point, its number open among the readings unread-is-50, unstated and as-integer

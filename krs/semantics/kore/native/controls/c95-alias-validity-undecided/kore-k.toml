@@ -3,6 +3,10 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): the one added axiom is SortS{}'s no-junk (a and b), which applies no alias,
+#   so fix is still applied by no pattern and its validity is still undecided.
 #   The text: at the one sort SortS{}, constants a and b, the one-value axiom of each, the apart axiom
 #   \not(\and(a, b)), the rewrite axiom a => b, and the alias fix{}(X:SortS{}) := \mu{}(@Z:SortS{},
 #   X:SortS{}), which no pattern of the text applies. The start is a.
