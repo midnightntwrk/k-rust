@@ -70,6 +70,8 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c62-c1-map-concat-shared": "the argument says the text has no axiom",
   "c932-kdnank-nan-spelling-map": "the argument says the text has no axiom",
   "c421-nd-t206-choice-empty": "the argument says the text has no axiom",
+  "c1-t409-alone": "adapters/reference-k-direct.test.mts runs its unmarked text as the free-constructors fixture (step 0c, 'marked')",
+  "c703-rhs-bottom-blocks": "adapters/reference-k-direct.test.mts runs its unmarked text as a free-constructors fixture ('marked')",
   "c900-cases3-t34-list-order": "kore.k's answer changes: a finals set to unsupported(\"KK-WAVE0-S2-HOOK-EQ\")",
 };
 
