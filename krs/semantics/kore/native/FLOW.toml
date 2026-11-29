@@ -142,13 +142,11 @@ cases = "native/controls/*/kore-k.toml"
 [[program]]
 cases = "native/controls/*/kore-k.*.toml"
 
-# The legacy cases (RETIRE-CASES.toml; tools/expect.ts, CASE_TEXTS): DEF a case's kompiled haskell
-# text as krs-gate kore-canonicalize writes it (../SCHEMA.md 1), PGM its start.kore, kk:t439's ground
-# start of that text built by k-rust's start builder through the binding (tools/start.ts, a8's Q1),
-# MODULE its ../kompiled.toml row's --main-module, READINGS readings{}(). A case's llvm document,
-# kore-k-llvm.toml, gets its own [[program]] once a case has an llvm text.
-[[program]]
-cases = "cases/*/kore-k.toml"
+# The legacy cases (cases/*/kore-k.toml; RETIRE-CASES.toml) are no program of this flow: they run in
+# a flow of their own, LEGACY-FLOW.toml beside this file, with its own [budget] and its own corpus
+# record kink-legacy.lock (a8's ruling, on kink's advice, 2026-11-29). A legacy case's baseline run
+# takes up to 6.3M polls and 27 minutes, past this flow's bounds, which stay those of the programs
+# above.
 
 # Waived expectations (kink-flow's README, "Waived expectations"): a program whose expectation
 # states the ruled end, which kore.k does not reach yet. `reaches` is what it reaches today, written
@@ -178,7 +176,7 @@ reason = "the ruling refuses a start that is no valid pattern in the module's sc
 # (2026-11-28; kink's own run, the record step, confirms it). c13 and c24: the residual f(c), f(a)
 # meets d's left side, an unnamed value inspected (KK-EQ-SILENT). t423: whether the start b is
 # a's element, the apart fact the text leaves unstated (KK-WAVE0-L3-UNSTATED).
-# cases/c42-total-no-equation is written too and has no waiver: its DEF, a kompiled text, exceeds
+# cases/c42-total-no-equation (LEGACY-FLOW.toml) is written too and has no waiver: its DEF, a kompiled text, exceeds
 # the argument limit of krust krun's -c, so kore.k's answer there was not run when written.
 [[waiver]]
 check = "expectation"
