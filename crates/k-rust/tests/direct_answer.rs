@@ -499,7 +499,10 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
             let named = direct_record_under(&text, &module, &start, BUDGET, mode, &[T396]).unwrap();
             match &named.answer {
                 DirectAnswer::CouldNotApply { parameter, .. } => {
-                    assert_eq!(*parameter, "constructor-attribute-meaning", "{control} {mode:?}");
+                    assert_eq!(
+                        *parameter, "constructor-attribute-meaning",
+                        "{control} {mode:?}"
+                    );
                 }
                 other => panic!("{control} {mode:?}: {other:?}"),
             }

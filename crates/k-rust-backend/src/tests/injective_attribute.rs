@@ -50,7 +50,12 @@ const BINDS_X0: &str =
 /// The equation `head(X0) = right`, an axiom that is no simplification (an anywhere equation,
 /// or a function's where `attributes` is empty): it counts as an equation headed by `head`.
 fn equation(head: &str, right: &str, attributes: &str) -> String {
-    axiom(BINDS_X0, &format!("{head}{{}}(X0:SortNat{{}})"), right, attributes)
+    axiom(
+        BINDS_X0,
+        &format!("{head}{{}}(X0:SortNat{{}})"),
+        right,
+        attributes,
+    )
 }
 
 /// The simplification `left = right`, a lemma outside the main semantics, which heads nothing.
@@ -116,10 +121,7 @@ fn an_equation_headed_by_the_symbol_narrows_it_and_a_right_side_does_not() {
     let non_collapsing = definition(ANYWHERE_INJECTIVE, &equation("k", r"c{}()", "anywhere{}()"));
     assert!(!one_way(&non_collapsing, "k"));
     assert!(one_way(&non_collapsing, "p"));
-    let right_side = definition(
-        ANYWHERE_INJECTIVE,
-        &equation("g", r"k{}(X0:SortNat{})", ""),
-    );
+    let right_side = definition(ANYWHERE_INJECTIVE, &equation("g", r"k{}(X0:SortNat{})", ""));
     assert!(one_way(&right_side, "k"));
 }
 
