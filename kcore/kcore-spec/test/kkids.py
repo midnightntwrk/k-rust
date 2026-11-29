@@ -19,6 +19,11 @@ Kinds:
   reg-name       a parameter name repeats, or contains "kk:" or a t<digits> id
   reg-unlisted   a reading id KCore's Lean emits whose entry has no parameter
   reg-bare       a reason or note cites an entry by a bare t<digits>/c<digits>, not by kk:<dir>
+  reg-rule       a reason decides by citing a rule instead of arguing: a numbered rule ("rule 3"),
+                 "a8's rule", the backend's measured sense deciding, "no measured sense", "shared
+                 ground" or "Common-value" (owner, 2026-11-29: correctness from first principles; a
+                 backend's behaviour is evidence, never the reason). Rows landed before the rule
+                 was withdrawn are listed in the expected file and stand until re-argued.
   reg-kind       kind and columns do not occur together, or kind is unknown
   reg-depart-status    a departure lacks a decided default or policy with picks
   reg-columns    columns is not an array of tables, or a column has an unknown field
@@ -227,6 +232,13 @@ names = set()
 param_entries = set()
 TID = re.compile(r"\bt\d+")
 BARE = re.compile(r"(?<![\w:#/.-])[tc]\d+\b")
+# A reason that decides by citing a rule (reg-rule). The phrases are those the withdrawn rules were
+# written in (kcore/designs, DECISIONS "Repairing the withdrawn rule", 2026-11-29); a reason that
+# only reports a backend's behaviour as evidence does not match.
+RULE = re.compile(r"\b[Rr]ule \d+\b|a8's (?:departure )?rule|\(a8, 2026-11-28\b|measured sense|backends?'s? sense|"
+                  r"sense of the evaluating backend|sense the evaluating backend|the default is the evaluating backend's|"
+                  r"by the rule of the evaluating backend|shared ground|[Cc]ommon-value|"
+                  r"where the text (?:itself )?leaves a choice, take")
 for p in reg.get("parameter", []):
     name = p.get("name", "")
     where = f"{os.path.basename(registry)}:{name}"
@@ -271,6 +283,8 @@ for p in reg.get("parameter", []):
             rest = ID.sub("", p[field])
             for m in BARE.finditer(rest):
                 findings.add(("reg-bare", m.group(0), f"{where}.{field}"))
+    if isinstance(p.get("reason"), str) and RULE.search(p["reason"]):
+        findings.add(("reg-rule", entry, f"{where}.reason"))
 by_entry = {}
 for p in reg.get("parameter", []):
     e = p.get("entry", "")
