@@ -1,0 +1,55 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1307-strslice-t713-ord-above-255.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); ord, not total, gains no
+#   one-value axiom, so they state nothing of ord at U+0100's string, and rest's residual stands.
+#   The text: c202-strslice-t174-ord-no-value's sorts and symbols, a sort T declared with
+#   hook{}("STRING.String"), N with hook{}("INT.Int"), ord declared with hook{}("STRING.ord"), a function
+#   and not total, at the sorts K's text declares ordChar (domains.md:1743); constants go and c of one
+#   argument; the one-value axioms of go and of every c-term; the apart axiom; and the one rewrite axiom
+#   go => c(ord(s)), s the \dv of T whose string literal is the eight-digit escape of U+0100. No name is
+#   read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The string. A \dv of a String sort holds its string literal decoded by KORE's escapes
+#   (kk:t405-hook-attribute (12)), and the eight-digit escape of 00000100 holds the one code point U+0100,
+#   the string the K literal of U+0100 denotes (kk:t713-string-code-point-above-255 [ruling.kore] (1),
+#   which names this spelling beside the four-digit one). s is one code point, so kk:t174-chr-off-range's
+#   point, ordChar at a string that is not one code point, is not met; U+0100 is no surrogate, so
+#   kk:t405-hook-attribute (12)'s open point is not met either (kk:t713-string-code-point-above-255 (7)).
+#   The value of ord(s). kk:t713-string-code-point-above-255 is settled: a code point above U+00FF is one
+#   character of a String, as one below it is, and ordChar of a one-code-point string is that code
+#   point's number (its (1), (4); [ruling.kore] (2)), so the text's answer is code-points, 256. The
+#   registry row departs from it to rest (KCore's registry row string-code-point-above-255, kind depart,
+#   default rest; the row's evidence is a measured column, llvm, that answers on UTF-8 bytes): at an
+#   operation whose answer turns on a character above U+00FF, ordChar among them, each interpretation
+#   gives the application its own value or none, rest asserting no value and so contradicting no reading.
+#   The end under the decision. go's rule has no requires, so it applies at go under t03's decided
+#   default applied-blocks (registry row rule-blocks-with-undefined-result, kk:t03-applied-rule-blocks);
+#   where ord(s) is one element v, c(v) is go's one successor, a c-term no rule rewrites, final
+#   (kk:t06-final-configuration); where it is none, c of it is none (kk:t10-fn-innermost (2)) and go has
+#   no successor and no final. So in every model the pattern c(ord(s)) denotes exactly the finals; its
+#   definedness condition is absorbed, the residual occurring under an application only (../SCHEMA.md
+#   2.3, CONDNF), as at c268-strslice-findchar-neg and c182-t13-residual-in-successor. The end under the
+#   decision is that one final, unconditioned: the [default_end], under the departure row
+#   string-code-point-above-255 at its decided reading rest and t03's row at applied-blocks.
+#   The strict end. kk:t713-string-code-point-above-255 is settled: ord(s) is 256, one element, so go's
+#   rule applies and its right side has a value, t03's point (a right side with no value) is not met,
+#   go's one successor is c(256), final, and the strict end is {c(256)}, the text's settled answer from
+#   which the registry row departs (CONTROL_DEPART_END).
+#   What this control tells. t713-code-points-taken (the text's answer) gives {c(256)};
+#   t713-utf8-bytes-taken reads s as its two UTF-8 bytes, a string of length 2, at which ordChar has no
+#   value (kk:t174-chr-off-range, decided no-value), and gives go no successor, {}. Neither is the
+#   residual.
+
+[inputs]
+DEF = { "$file" = "c1307-strslice-t713-ord-above-255.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1307-STRSLICE-T713-ORD-ABOVE-255"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblord\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\u0100\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

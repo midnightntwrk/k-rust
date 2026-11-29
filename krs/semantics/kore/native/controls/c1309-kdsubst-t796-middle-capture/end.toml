@@ -1,0 +1,63 @@
+# The end the native kore.k must give the control c1309-kdsubst-t796-middle-capture (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1309-KDSUBST-T796-MIDDLE-CAPTURE"
+argument = '''
+Text K-shaped as the binding's kompileShape writes it (the call native/tools/kshape.ts makes; its plan
+classes the text hypothesis-left, the inj symbol's sortInjection mark staying, as at every control
+with injections); the derivation below uses only the hand-written sentences, which the shaped text
+keeps.
+KSHAPE3: the added axioms are let's and c's one-to-one, go apart from c, the no-junk axioms of S, Exp
+and KItem, bind's and empty's one-value axioms (MAP.element and MAP.unit, total) and the composition
+of injections. substs, not total, gains no one-value axiom, and none names a value of the
+substitution: Exp's no-junk says every Exp is a let-term or an injected KVar, which each
+interpretation's value is, so they state nothing of which one, or whether one, and rest's residual
+stands.
+The text: c1493-kdsubst-t476-substmany's KVar and Map sorts, injections KVar < Exp and KVar, Exp below
+KItem, and merge, bind and empty hooked MAP.concat, MAP.element and MAP.unit; let(KVar, Exp, Exp) : Exp,
+kk:t796-binder-middle-nonterminals' binder production of three nonterminals, syntax Exp ::= "let" KVar
+"=" Exp "in" Exp [binder]; substs{Sort} hooked SUBSTITUTION.substMany at the library's signature
+(substitution.md:96); go and c(Exp) constructors with their one-value axioms and the apart axiom; and
+the one rewrite axiom go => c((let y = x in y)[x |-> y]).
+The map. bind(x, y) is the map of the one pair x |-> y (kk:t34-collection-values), its key the KVar x;
+x and y are two KVars (kk:t742-kvar-sort: two texts, two KVars).
+The value. At T[M] the keys are its KVars, so no question of which argument is the KVar arises
+(kk:t796-binder-middle-nonterminals (3); substitution.md:76-78), and what follows holds under every
+reading of its kvar-position. In let y = x in y the first nonterminal holds the bound variable y, the
+middle one holds x, and the last holds the bound term y (t796 (1)). The middle nonterminal is outside
+the bound term, so its x is free and replaced by y; the last nonterminal holds no x; the bound y stays
+(t796 (2); kk:t476-substitution-capture-aware (2)). The inserted y is the binder's own bound variable,
+but it lands in the middle, outside the binder's scope, so it is not captured and no renaming arises
+(t796 (6), middle-scope's value at the capture case). So the text's answer is let y = y in y, one
+element by let's one-value axiom.
+The decision. middle-scope is a point of an entry of several with no [[reading]] naming it, settled by
+t796 (1), (2) and (6). The registry row binder-middle-capture (KCore, kind depart, default rest; the
+row's evidence is a measured column, llvm, that renames the inserted variable) departs from it to rest:
+a consumer computes no value for a middle-nonterminal substitution whose inserted term holds the
+binder's bound variable free, as y is here; each interpretation gives the application its own value or
+none, rest asserting no value and so contradicting no reading.
+The end under the decision. go's rule has no requires, so it applies at go under t03's decided default
+applied-blocks (registry row rule-blocks-with-undefined-result, kk:t03-applied-rule-blocks); where the
+substitution is one element v, c(v) is go's one successor, a c-term no rule rewrites, final
+(kk:t06-final-configuration); where it is none, c of it is none (kk:t10-fn-innermost (2)) and go has no
+successor and no final. So in every model c((let y = x in y)[x |-> y]) denotes exactly the finals; its
+definedness condition is absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
+CONDNF), as at c268-strslice-findchar-neg. The end under the decision is that one final,
+unconditioned: the [default_end], under the departure row binder-middle-capture at its decided reading
+rest and t03's row at applied-blocks.
+The strict end. The text's value let y = y in y is one element, so go's rule applies and its right
+side has a value, t03's point (a right side with no value) is not met, go's one successor is
+c(let y = y in y), final, and the strict end is {c(let y = y in y)}, the text's settled answer from
+which the registry row departs (CONTROL_DEPART_END).
+What this control tells. t796-middle-scope-middle-free-taken (the text's answer) gives
+{c(let y = y in y)}; t796-middle-scope-rename-inserted-taken renames the inserted y, giving
+c(let y = y0 in y) with y0 a KVar other than y. Neither is the residual.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lbllet{}(\dv{SortKVar{}}("y"), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("y")), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("y"))))']
+
+[default_end]
+finals = ['Lblc{}(Lblsubsts{SortExp{}}(Lbllet{}(\dv{SortKVar{}}("y"), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("y"))), Lblbind{}(inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("y")))))']
+defaults = { binder-middle-capture = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
