@@ -82,7 +82,7 @@ parameter = "binder-middle-variable-position"
 point = "kvar-position"
 reading = "variable-last"
 decided_by = "KCore"
-reason = '''The same point as substitution-variable-position (kk:t476-substitution-capture-aware's kvar-position), at a binder of more than two nonterminals (kk:t796-binder-middle-nonterminals (5), (6)), so it follows that row's measured sense. The text leaves the choice. LLVM measures variable-last, x[y / x] being y, and at this entry's own case gives (let x = x in x)[y / x] = let x = y in x, variable-last's answer [measured: PROBE19, crates/k-rust/tests/fixtures/reference/hooks/README.md, section PROBE19, Part B, cases 01 and 04]. Haskell has no SUBSTITUTION hook, which is no evidence. krust gives the same answers as its own pick, also no evidence. variable-first is the mutant, killed by case 01. The capture case is the middle-scope row's. A default names a hypothesis; it discharges nothing.'''
+reason = '''This is kk:t476-substitution-capture-aware's kvar-position at a binder of three nonterminals (kk:t796-binder-middle-nonterminals (5), (6)). Which argument T[A / B] replaces is a fact of the operation and cannot turn on the shape of the binder it meets, so the point reads as row substitution-variable-position reads it: B, after the slash, is the KVar replaced, as in the beta rule E[V / X] of K's lambda tutorial. So (let x = x in x)[y / x] is let x = y in x, the middle x free and replaced. LLVM gives that term at PROBE19 Part B, case 04 (crates/k-rust/tests/fixtures/reference/hooks); it agrees and is not the reason, and the capture case is row binder-middle-capture's.'''
 
 [[default]]
 parameter = "binder-middle-capture"

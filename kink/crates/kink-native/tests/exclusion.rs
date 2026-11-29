@@ -455,6 +455,15 @@ fn k_rust_backend() -> PathBuf {
 /// `STRING.base2string` stays on `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`: no census hook, no
 /// definition-level status moves, and a run that writes a letter digit, which carried its mark
 /// and was excluded by its list, now goes on under the recorded reading.
+///
+/// Re-pin for k-rust's RANGEMAP remainder (2026-11-29; krust-rangemap-remainder 6917770fdd):
+/// `chosen_value` gains exactly one arm, `RANGEMAP.keys_list` and `RANGEMAP.values`, class
+/// `rangemap-order`. The classifier's hook set gains those two hooks, which move from
+/// `DOMAINS_OPEN_HOOKS` and `RUN_LIST_HOOKS` to `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`. The census
+/// set is unchanged, since neither hook was a census hook (each was a run-list hook). A run
+/// that needed one was excluded as `unsupported-hook`. It is now excluded as
+/// `implementation-chosen-value` where the order is open, and goes on where the value is
+/// determined.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -489,7 +498,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // rows, the `special_operand_outside_domain` arm and the `zero_difference` disjunct gone;
     // -> 1fa91a73 at rel22, the `nan_sign` arm gone, K_RUST_NAN_LITERAL_HOOKS; -> 4fa3611a at rel25,
     // the `RANGEMAP.choice` arm (class `item`) added; -> 1bb0c8ce at the decided hook readings, the
-    // `letter-case` arm gone; as the doc above says), and
+    // `letter-case` arm gone; -> 7921469a at the RANGEMAP remainder, the `rangemap-order` arm
+    // added; as the doc above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
@@ -508,7 +518,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "1bb0c8cefabf54375c30770d5fdc5c9bbc55bdea073769e620c6cc7e66b75bf9".to_owned()
+                "7921469a1deabf113391521bc6e75b0e651643af4dfc9a4b442bc48f0b1326fa".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -552,8 +562,9 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let served = served_open_hooks();
     assert_eq!(
         hooks.len() + served.len(),
-        // 9 since rel25: `RANGEMAP.choice`'s arm (class `item`) beside the eight.
-        9 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
+        // 9 since rel25: `RANGEMAP.choice`'s arm (class `item`) beside the eight; 11 since the
+        // RANGEMAP remainder: `RANGEMAP.keys_list` and `RANGEMAP.values` (class `rangemap-order`).
+        11 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
@@ -762,6 +773,37 @@ fn rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class() {
     assert!(!RUN_LIST_HOOKS.contains(&hook));
     assert!(!census_hook(hook));
     assert!(K_RUST_EVALUATED_HOOKS.contains(&hook));
+}
+
+/// `RangeMap`'s `keys_list` and `values` since k-rust's RANGEMAP remainder (6917770fdd).
+/// - At two or more entries that are not all one term, domains.md states no order (628-631,
+///   646-649), and kk:t566-rangemap-keys-list-values rules that each order is a value, with no
+///   registry point.
+/// - k-rust classes that value `rangemap-order`, which names no row and cites t566.
+/// - A default-mode execution takes krust's ascending order and marks it on the run's list; a
+///   strict one, and every evaluation outside an execution, leaves the application unevaluated
+///   as a defined value.
+/// So the hooks are k-rust's own, judged by the run's list. They are no census hooks, no
+/// run-list hooks (no longer unevaluated), and no kink-side domains.md hooks.
+#[test]
+fn rangemap_keys_list_and_values_are_a_k_rust_class() {
+    use k_rust_backend::builtin::ChosenClass;
+    assert_eq!(ChosenClass::RangeMapOrder.name(), "rangemap-order");
+    assert_eq!(
+        ChosenClass::RangeMapOrder.ruling(),
+        Some("kk:t566-rangemap-keys-list-values")
+    );
+    for hook in ["RANGEMAP.keys_list", "RANGEMAP.values"] {
+        assert!(K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook), "{hook}");
+        assert!(IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook), "{hook}");
+        assert!(!RUN_LIST_HOOKS.contains(&hook), "{hook}");
+        assert!(
+            !DOMAINS_OPEN_HOOKS.iter().any(|(open, _, _)| *open == hook),
+            "{hook}"
+        );
+        assert!(!census_hook(hook), "{hook}");
+        assert!(K_RUST_EVALUATED_HOOKS.contains(&hook), "{hook}");
+    }
 }
 
 /// definition-exclusion v11's premise: KCore's registry decides the map between a byte and a
@@ -1255,7 +1297,25 @@ fn builtin_files_leave_these_hook_values_open() {
 /// k-rust 91dfa947e3 added nine `RANGEMAP` observers (`choice`, `concat`, `elementRng`,
 /// `find_range`, `in_keys`, `inclusion`, `lookup`, `lookupOrDefault`, `size`), whose open points
 /// are KCore's `rangemap-*` rows, every one decided and recorded on the run; `keys_list` and
-/// `values` stay unevaluated, on the run list (`choice`: `rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class`).
+/// `values` stayed unevaluated, on the run list (`choice`: `rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class`).
+/// k-rust's RANGEMAP remainder (krust-rangemap-remainder d079a27f4f, 6917770fdd) added eight more,
+/// leaving `.RangeMap` the only `RANGEMAP` hook without an evaluator. Their points, all recorded on
+/// the run:
+/// - `updateRng`, `removeRng`, `difference`, `updateAll` and `removeAll` compute the bindings
+///   their sentences state.
+///   - At an improper range, `updateRng` is the decided `rangemap-update-improper-range`
+///     (`update-no-value`).
+///   - `removeRng` and `removeAll` meet `rangemap-remove-improper-range`, decided `rest`. There
+///     a default-mode run takes krust's pick `remove-unchanged` and records it as krust's, so a
+///     leaf that rests on it is an open-point leaf.
+///   - An update contiguous to a range of one value is the decided
+///     `rangemap-adjacent-keys-and-size` (`merged`).
+/// - `keys` is determined at every map (a `Set`).
+/// - `keys_list` and `values` are k-rust's class `rangemap-order` at two or more entries that are
+///   not all one term (kk:t566-rangemap-keys-list-values), judged by the run's list
+///   (`rangemap_keys_list_and_values_are_a_k_rust_class`).
+/// All eight are documented by domains.md's `RangeMap` section, so none joins
+/// `UNDOCUMENTED_EVALUATED_HOOKS`.
 /// k-rust b96573e3ad added `FFI.free`, evaluated only where its declaration's result sort
 /// cannot hold `.K`, the value `ffi.md` states (178): there it answers kk:t207's
 /// hook-at-declared-sort at (7) through the open point, recorded on the run (no value under the
@@ -1263,7 +1323,7 @@ fn builtin_files_leave_these_hook_values_open() {
 /// declared by `hook(FFI.free)` (ffi.md:181) and its file fixes its value (the `fixed` list of
 /// `builtin_files_leave_these_hook_values_open`), so it joins neither
 /// `UNDOCUMENTED_EVALUATED_HOOKS` nor the census.
-const K_RUST_EVALUATED_HOOKS: [&str; 214] = [
+const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1435,13 +1495,21 @@ const K_RUST_EVALUATED_HOOKS: [&str; 214] = [
     "MINT.xor",
     "RANGEMAP.choice",
     "RANGEMAP.concat",
+    "RANGEMAP.difference",
     "RANGEMAP.elementRng",
     "RANGEMAP.find_range",
     "RANGEMAP.in_keys",
     "RANGEMAP.inclusion",
+    "RANGEMAP.keys",
+    "RANGEMAP.keys_list",
     "RANGEMAP.lookup",
     "RANGEMAP.lookupOrDefault",
+    "RANGEMAP.removeAll",
+    "RANGEMAP.removeRng",
     "RANGEMAP.size",
+    "RANGEMAP.updateAll",
+    "RANGEMAP.updateRng",
+    "RANGEMAP.values",
     "SECP256K1.ecdsaRecover",
     "SET.choice",
     "SET.concat",
@@ -2163,8 +2231,12 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
     );
     // 51 since k-rust b654198851: `RANGEMAP.choice` has an evaluator, so it is no case there, and
     // no run-list hook here (`rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class`).
-    assert_eq!(cases.len(), 51, "{cases:?}");
-    assert!(!cases.iter().any(|case| case == "RANGEMAP.choice"));
+    // 49 since the RANGEMAP remainder: `keys_list` and `values` have evaluators too, so they are no
+    // case and no run-list hook (`rangemap_keys_list_and_values_are_a_k_rust_class`).
+    assert_eq!(cases.len(), 49, "{cases:?}");
+    for hook in ["RANGEMAP.choice", "RANGEMAP.keys_list", "RANGEMAP.values"] {
+        assert!(!cases.iter().any(|case| case == hook), "{hook}");
+    }
     for hook in RUN_LIST_HOOKS {
         assert!(cases.iter().any(|case| case == hook), "{hook} has no case");
     }

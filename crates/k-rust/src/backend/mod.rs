@@ -1709,12 +1709,13 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 /// definition leaves open about it (`class`, docs/compatibility.md, "Implementation-chosen hook
 /// values": `order`, `item`, `float-destination`, `signed-zero`,
 /// `fresh-name`, `effect-order`, `fresh-association`, `float-rounding`, `outside-domain`,
-/// `literal`). For `fresh-association`, the
+/// `rangemap-order`, `literal`). For `fresh-association`, the
 /// compiler's association of a rule's two or more `!` names with counter offsets, `hook` is that
 /// rule's `UNIQUE_ID`; for `literal`, the element of a literal the literal rules leave open, the
 /// `UNIQUE_ID` of the rule or equation holding it, or a request's own literal as written.
 /// `row` is the registry row the value names (`registry_rows::chosen_row`), omitted for an
-/// `outside-domain` value of a hook the shared row set has no row for.
+/// `outside-domain` value of a hook the shared row set has no row for and for `rangemap-order`,
+/// which no row reads (kk:t566-rangemap-keys-list-values).
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ChosenValueOutput {
@@ -6035,6 +6036,7 @@ mod tests {
             ChosenClass::FreshAssociation,
             ChosenClass::FloatRounding,
             ChosenClass::OutsideDomain,
+            ChosenClass::RangeMapOrder,
         ]
         .map(|class| class.name().to_owned())
         .into_iter()
