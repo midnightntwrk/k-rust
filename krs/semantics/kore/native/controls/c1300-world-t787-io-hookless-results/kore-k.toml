@@ -15,8 +15,9 @@
 #   | #tempFile(String, Int) (domains.md:2647-2648): Int and IOError into IOInt, String and IOError into
 #   IOString, IOError into IOFile, and the constructor tempFile(String, Int) of IOFile; IOError with none of
 #   its constructors; constructors go and c(IOInt, IOInt, IOInt, IOString, IOInt, IOFile); the text
-#   K-shaped (each constructor one value, injective, no confusion, and the no-junk axioms of S, IOInt,
-#   IOString and IOFile, each listing that sort's constructors and incoming injections); six symbols
+#   K-shaped (each constructor one value, injective, no confusion, and the no-junk axioms of S and IOFile,
+#   each listing that sort's constructors and incoming injections) but for IOInt and IOString, which are
+#   left unclosed: no no-junk axiom over their two injections; six symbols
 #   declared with the hooks IO.open, IO.tell, IO.getc, IO.read, IO.accept and IO.mkstemp at K's signatures
 #   (domains.md:2524, 2538, 2553, 2554, 2598, 2646): op at (String, String) : IOInt, tl, gc and ac at (Int)
 #   : IOInt, rd at (Int, Int) : IOString, mk at (String) : IOFile, each function{}() and no total{}(), no
@@ -35,9 +36,21 @@
 #   The result sorts. By t798 [ruling.kore] (5) the text's SortIOInt{}, SortIOString{} and SortIOFile{} are
 #   K's sorts of those names, so kk:t770-io-result-error-sorts's sentences reach them: every Int and every
 #   IOError is an IOInt, every String and every IOError an IOString, every IOError an IOFile. Whether
-#   IOInt and IOString have other elements is t770's open point (io-result-sort-membership); the text adds
-#   no constructor at either, so no element of the text tells its readings apart, and the end below reads
-#   no element of these sorts: under either reading an application at IOInt is, where it has a value, an
+#   IOInt and IOString have other elements is t770's open point (io-result-sort-membership, its readings
+#   inclusive and exhaustive, t770 (4)). A no-junk axiom closing the text's IOInt to its injected Ints and
+#   IOErrors, or its IOString to its injected Strings and IOErrors, would state the reading exhaustive in
+#   the text: under inclusive no sentence says that an application of IO.open, IO.tell, IO.getc,
+#   IO.accept or IO.read, where it has a value, is one of them. Such a closure would rest on t770's open
+#   point, so the text writes none, and its IOInt and IOString are unclosed, as K's text leaves them.
+#   IOFile's no-junk axiom stays: it lists the text's own constructor tempFile and the one injection into
+#   IOFile, and t770 has no either-or sentence of IOFile's carrier for it to choose between (t770 (4)
+#   reads no sentence of IOFile's elements two ways), so it rests on no open point of t770. What it adds
+#   is the text's own: an application of mk, where it has a value, is a tempFile or an injected IOError,
+#   which K's text does not state (t770 (4); kk:t771-io-world-hooks (10), settled, states no element of
+#   IOFile as #mkstemp's value), and the end reads no element of IOFile, so it turns on nothing. The text adds
+#   no constructor at IOInt or IOString, which is what makes a text open on t770 (t770 (4); t798
+#   [ruling.kore] (5)), so no element of the text tells t770's readings apart, and the end below reads no
+#   element of these sorts: under either reading an application at IOInt is, where it has a value, an
 #   IOInt the text does not name.
 #   The values. Each of the six is world-dependent: its sentence says what a run does to or reads from a
 #   file, a socket or the file system and names no element of the theory (kk:t787-io-world-results (2);
