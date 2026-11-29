@@ -38,7 +38,8 @@
 //   exhausted            {"end": "exhausted", "reason": ..}, krust's depth or breadth budget spent.
 // A request the adapter does not accept (below, "Hypotheses") is answered by the adapter, not by krust:
 //   could-not-apply      {"end": "could-not-apply", "reason": "adapter-refused: ..",
-//                        "class": "adapter-refused", "readings": []}.
+//                        "class": "adapter-refused", "readings": [..]}, `readings` (and
+//                        `picks`) the default run's where one ran, else [].
 // A refused or unsupported answer carries krust's diagnostic as `message`, which kink never
 // compares. Each reason is the K String token the binding builds, as K text.
 //
@@ -64,8 +65,10 @@
 //     so where the run took every reading H names its end is an end under H. Where it took some
 //     reading of H's point other than H's, or never met the point, its end is not shown to be one
 //     under H, and the request is answered could-not-apply, `class` adapter-refused, its reason
-//     naming the ids of H the record does not list, with `readings: []` (the answer gives no end).
-//     The binding's `readings` argument (named readings) is not passed: its record lists the named
+//     naming the ids of H the record does not list. The answer gives no end, yet it states the
+//     record's `readings` (and `picks` where the run picked any), as every answer of the run does
+//     (k-rust-a8's ruling, 2026-11-29): they are facts of the run, and refusing H does not unmake
+//     what the run took. The binding's `readings` argument (named readings) is not passed: its record lists the named
 //     readings whole whether or not a step took them, so it would not show that the run met H's
 //     points, and the run it makes is not the default run the ruling names.
 //   - In `strict` mode the run takes no reading, so no end of it is under H: the request is answered
@@ -232,7 +235,9 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
     throw e;
   }
   const requested = hypotheses(s.binding, inputs.get("READINGS")!);
-  const refuse = (why: string) => ({ end: "could-not-apply", reason: `${ADAPTER_REFUSED} ${why}`, class: ADAPTER_REFUSED_CLASS, readings: [] });
+  // `facts`: what a run took (header, "Hypotheses"); before any run, none.
+  const refuse = (why: string, facts: { readings: string[]; picks?: Pick[] } = { readings: [] }) =>
+    ({ end: "could-not-apply", reason: `${ADAPTER_REFUSED} ${why}`, class: ADAPTER_REFUSED_CLASS, ...facts });
   if (requested.length > 0 && mode === "strict") {
     return refuse(`the request asks the end under the hypotheses ${requested.join(", ")}, and krust's strict run takes no reading`);
   }
@@ -259,14 +264,14 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
     seen.add(key);
     return { row, pick };
   });
+  // The members every answer of the run ends with: `readings`, and `picks` where the run picked any.
+  const rests = picks.length > 0 ? { readings, picks } : { readings };
   // Header, "Hypotheses": the default run's answer is the request's only where it took every
-  // reading the request names.
+  // reading the request names; where it is not, the refusal still states what the run took.
   const untaken = requested.filter((id) => !readings.includes(id));
   if (untaken.length > 0) {
-    return refuse(`the request asks the end under the hypotheses ${requested.join(", ")}, and krust's default run does not take ${untaken.join(", ")} (it takes [${readings.join(", ")}])`);
+    return refuse(`the request asks the end under the hypotheses ${requested.join(", ")}, and krust's default run does not take ${untaken.join(", ")} (it takes [${readings.join(", ")}])`, rests);
   }
-  // The members every answer ends with: `readings`, and `picks` where the run picked any.
-  const rests = picks.length > 0 ? { readings, picks } : { readings };
   if ((answer.answer === "refused" || answer.answer === "unsupported") && typeof answer.reason?.text !== "string") {
     fail(1, `krust's ${answer.answer} record names no reason`);
   }
