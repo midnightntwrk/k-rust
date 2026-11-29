@@ -81,7 +81,7 @@ mod tests {
             user_script: false,
             dropped_lemmas: Vec::new(),
             congruence: None,
-            unhooked_builtin_sorts: Vec::new(),
+            unhooked_builtin_sorts: super::super::UnhookedSorts::default(),
             source: None,
         }
     }
