@@ -1151,7 +1151,7 @@ id = "t493-attribute-only-taken"
 misunderstanding = "kk:t493-injective-attribute-alone's reading attribute-only is taken: injective{}() states no sentence, so a symbol carrying it alone has no one-value fact (against the registry's decided default unique-output, parameter injective-attribute-meaning: the attribute states the functional pattern for the symbol, introduction-to-matching-logic.tex:960-964, and no injectivity). native/controls/c132-kd400-t493-injective-unselected kills it: c114's text with k also carrying anywhere{}(), so that kk:t400-ctor-functional's reader's test does not select k (at c114's k, which the test selects, t400's default one-value gives k(b) its one value under every reading of t493, and c114 no longer tells them apart); under the default a steps to k(b), the end {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
   replace = '''rule [t493-one-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
 
 [[mutation]]
@@ -1159,7 +1159,7 @@ id = "t493-injectivity-axiom-taken"
 misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axiom is taken: injective{}() states the no confusion of the symbol with itself (introduction-to-matching-logic.tex:1017-1027), a one-way fact, and no one value (against the registry's decided default unique-output, parameter injective-attribute-meaning: the functional pattern and no injectivity). native/controls/c132-kd400-t493-injective-unselected (c114's text with k also carrying anywhere{}(), which kk:t400-ctor-functional's reader's test does not select) kills it by its one-value half: k(b)'s one value is unstated under it and kore.k answers KK-WAVE0-L3-UNSTATED where {k(b)} is due. native/controls/c116-kdefaults-t493-one-way-unstated kills it by its one-way half: c86's text with k carrying injective{}() and k's one value written, so the step at k(b) against k(a) => a reads k's one-way fact alone; under the default it is unstated and the end is c86's, KK-WAVE0-L3-UNSTATED; taken, k(a) and k(b) are apart and the end is {k(b)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
   replace = '''rule [t493-one-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
   [[mutation.edit]]
   file = "kore.k"
@@ -1432,6 +1432,14 @@ misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at it
   replace = '''rule [t245-direction-at-or-before]: rfindDir(L, B, I) => #if L ==K h2Val(B) #then h2Val(#if B ==Int I #then B #else -1 #fi) #else L #fi'''
 
 [[mutation]]
+id = "t245-length-direction-at-or-after-taken"
+misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction, at the one input rule t245-direction-at-or-before does not take: rfindString(S, \"\", I) at I >= n, n the length. The last occurrence, starting at I, is the last index at least I where the empty string occurs (against the decided default at-or-before, KCore's row rfind-direction: the last at most I, which is the last overall, the length point's answer). No index past n is one where \"\" occurs under any reading of the length point (kk:t185-find-empty-needle (2)), so at I > n the answer is -1, and at I = n it is n where \"\" occurs at n, else -1: findString(S, \"\", n), the length point's (F, findAtLength at n), a residual under its decided rest. native/controls/c279-strslice-search-at-length kills it: go => c(fnd(\"ab\", \"\", 2), rfnd(\"ab\", \"\", 5)) ends at the two residuals; taken, rfnd(\"ab\", \"\", 5) is -1 at 5 > 2, {c(fnd(\"ab\", \"\", 2), -1)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t245-length-direction-at-or-before]: rfindEmptyPast(L, _, _, _) => L'''
+  replace = '''rule [t245-length-direction-at-or-before]: rfindEmptyPast(_, F, I, N) => #if I >Int N #then h2Val(-1) #else F #fi'''
+
+[[mutation]]
 id = "t184-from-start-taken"
 misunderstanding = "kk:t184-find-negative-index's reading from-start is taken: read as a bound, the first occurrence at or after a negative index is the first from 0, so findString and findChar at I < 0 give their answer at 0 (against the decided default rest, KCore's staged row find-negative-index: the application stays a residual). The edit answers findDom's answer at 0, read at the index 0 (h2From), so that each hook's own value at 0 is taken: findChar's equation at 0, not findString of the whole search string. native/controls/c268-strslice-findchar-neg kills it: go => c(fch(\"ab\", \"b\", -1)) ends {c(fch(\"ab\", \"b\", -1))}, the residual; taken, {c(1)}"
   [[mutation.edit]]
@@ -1514,6 +1522,14 @@ misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (5): K's
   file = "kore.k"
   find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
   replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decStop(evStop(unsupported(ticketHook())))'''
+
+[[mutation]]
+id = "t207-free-off-sort-rest-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (7), FFI.free at one argument and a declared result sort other than SortK{}: K's text states no value of the hooked symbol at sorts where it does not state the hook, each interpretation giving its own element of the declared sort or none, so the application is a residual of unknown definedness (against the registry's decided default hook-carries, parameter hook-at-declared-sort, its scope at (7) by KCore rel35: the library operation's graph at the declared sorts, which holds no pair where the library's value .K is no element of the declared result sort, so no value). The edit is at the labelled rule t207-free-off-sort-no-value (kore.k section 11, KKWORLD, encodeH at hDotK). dedup is hook-carries' at (7) and has no mutant here. native/controls/c1203-kdparam-t207-free-other-sig kills it: go => c(fr(5)) at fr : (N) : N, N hooked INT.Int; under the default fr(5) has no value and go has no final (t03's decided default applied-blocks), {}; taken, {c(fr(5))}, the residual"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-free-off-sort-no-value]: encodeH(R:KoreSort, hDotK) => vals(.List)'''
+  replace = '''rule [t207-free-off-sort-no-value]: encodeH(R:KoreSort, hDotK) => evHookRest'''
 
 [[mutation]]
 id = "t356-from-back-update-taken"
