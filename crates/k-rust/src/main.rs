@@ -1443,6 +1443,18 @@ struct KproveArgs {
     #[command(flatten)]
     readings: ReadingArgs,
 
+    /// Grant the proofs a named reading of a parameter of KCore's registry, a reading id
+    /// `kk:<entry>#<reading>` (`kk:<entry>/<point>#<reading>` at an entry of several points), as
+    /// krun's `--reading` takes: e.g. `--reading
+    /// kk:t230-claim-reading/claim-modality#claim-all-path`, the modality of a claim with no
+    /// path attribute. Repeatable, one reading per parameter. At a point it names, a proof takes
+    /// that reading in either mode, so a `--strict-readings` proof takes it there and goes on,
+    /// stopping only at a point no grant names; every proof lists the granted readings
+    /// (`--report-readings`), and `--save-proofs` reuses only proofs made under the same
+    /// grants. An id krun's `--reading` refuses is refused before any proof, naming the problem.
+    #[arg(long = "reading", value_name = "READING_ID")]
+    granted_readings: Vec<String>,
+
     #[command(flatten)]
     report: ReportReadingsArgs,
 
@@ -1836,6 +1848,8 @@ struct KproveOptions {
     step_timeout: Option<Duration>,
     moving_average_timeout: bool,
     reading_mode: k_rust_backend::open_point::ReadingMode,
+    /// `--reading`: the reading ids the proofs are granted, read before any work.
+    granted_readings: Vec<String>,
     smt: BackendOptions,
     hook_modules: Vec<PathBuf>,
     /// `--require-implementation-independent`.
@@ -2348,6 +2362,7 @@ impl From<KproveArgs> for KproveOptions {
                 .map(|seconds| Duration::from_secs(seconds.get() as u64)),
             moving_average_timeout: arguments.moving_average,
             reading_mode: arguments.readings.mode(),
+            granted_readings: arguments.granted_readings,
             smt: arguments.smt.options(),
             hook_modules: arguments.hook_modules,
             require_implementation_independent: arguments.require_implementation_independent,
@@ -4319,6 +4334,10 @@ fn kprove_stop_message(cause: StopCause) -> String {
 #[deny(clippy::wildcard_enum_match_arm)]
 fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     let _trace = start_trace(options.trace.as_deref(), options.trace_aggregate.as_deref())?;
+    // The granted readings are read before any work, as krun's are: an id that is no reading of
+    // a registry row, or one krust cannot take, refuses the run, naming it.
+    let granted_readings = k_rust::backend::named_readings(&options.granted_readings)
+        .map_err(|error| format!("--reading: {error}"))?;
     let started = Instant::now();
     // The modules are loaded before the definition, so a refused one ends the run first; their
     // load is part of the input phase.
@@ -4358,6 +4377,10 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     for warning in k_rust::backend::execution::value_claim_warnings(&definition) {
         eprintln!("{warning}");
     }
+    // A granted reading the definition's load contradicts is refused before any proof: the
+    // load's verdicts rest on its own reading.
+    k_rust::backend::named_readings_apply(&granted_readings, definition.load_readings())
+        .map_err(|error| format!("--reading: {error}"))?;
     if options.load_only {
         return timings.write(options.timings.as_deref());
     }
@@ -4421,6 +4444,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
                     allow_vacuous: options.allow_vacuous,
                     providers: &providers,
                     reading_mode: options.reading_mode,
+                    named_readings: granted_readings.readings(),
                 },
             )
         })
@@ -4591,6 +4615,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
                 claim,
                 &circularities,
                 proof_options,
+                &granted_readings,
                 solver,
             )
             .map_err(|error| {

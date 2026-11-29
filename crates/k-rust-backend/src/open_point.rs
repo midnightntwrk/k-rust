@@ -1844,6 +1844,16 @@ fn named_reading(point: OpenPoint) -> Option<&'static str> {
     })
 }
 
+/// Whether the innermost scope's named readings ([`NamedReadings`]) name each of `readings`,
+/// taking and recording nothing: `true` for none. A strict proof asks it of a circularity that
+/// rests on readings ([`crate::claim::ReachabilityClaim::frontend_readings`]) to decide whether
+/// the claim is an assumption there.
+pub(crate) fn names_readings(readings: &[ParameterReading]) -> bool {
+    readings
+        .iter()
+        .all(|reading| named_reading(OpenPoint::at(reading.parameter)) == Some(reading.reading))
+}
+
 /// An open reading mode: steps on this thread read their parameters in its mode until it is
 /// dropped, or until a scope opened inside it is open. Each reading a step takes inside it is
 /// recorded in it, and, once an inner scope is dropped, in the scope it was opened in.

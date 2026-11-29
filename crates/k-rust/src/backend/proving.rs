@@ -13,7 +13,7 @@ use k_rust_backend::{
     claim::{ReachabilityClaim, ReachabilityMode},
     definition::BackendDefinition,
     open_point::{Choice, Parameter, ParameterReading},
-    proof::{ProofError, ProofOptions, ProofResult, prove_claim},
+    proof::{ProofError, ProofOptions, ProofResult, prove_claim_under},
     smt::SmtSolver,
 };
 use k_rust_hooks::{HookTable, Manifest};
@@ -393,6 +393,11 @@ pub struct ProofAssumptions<'a> {
     /// (`k_rust_backend::open_point`): a saved proof is served only to a run of the same mode
     /// and the same registry choices (`open_point::registry_text`), which the digest names.
     pub reading_mode: k_rust_backend::open_point::ReadingMode,
+    /// The named readings the run's proofs run under (`kprove --reading`,
+    /// `k_rust_backend::open_point::NamedReadings::readings`): a proof made under them certifies
+    /// its claim under them, so a saved one is served only to a run that grants the same ones.
+    /// None adds nothing to the digest, so a run without grants keeps its digest.
+    pub named_readings: &'a [k_rust_backend::open_point::ParameterReading],
 }
 
 /// The digest a run's saved proofs are bound to: the `CLAIM_READING`, the
@@ -501,6 +506,14 @@ pub fn saved_proofs_digest_under_reading(
             None => part(b"built-in"),
         }
         part(provider.provider.as_bytes());
+    }
+    if !assumptions.named_readings.is_empty() {
+        part(b"named-readings");
+        part(&(assumptions.named_readings.len() as u64).to_le_bytes());
+        for named in assumptions.named_readings {
+            part(named.parameter.as_bytes());
+            part(named.reading.as_bytes());
+        }
     }
     hasher
         .finalize()
@@ -1211,18 +1224,21 @@ pub(super) fn select_claims<'a>(
         .collect())
 }
 
-/// Run the backend proof algorithm; selection and presentation remain caller contracts.
+/// Run the backend proof algorithm under the named readings `named` (`kprove --reading`,
+/// `k_rust_backend::proof::prove_claim_under`); selection and presentation remain caller
+/// contracts.
 pub fn run_claim(
     definition: &BackendDefinition,
     claim: &ReachabilityClaim,
     circularities: &[&ReachabilityClaim],
     options: ProofOptions,
+    named: &k_rust_backend::open_point::NamedReadings,
     solver: &dyn SmtSolver,
 ) -> Result<ProofResult, ProofError> {
     // A proof route: it evaluates only consequences of the definition, whatever scope the
     // caller runs it in (`k_rust_backend::evaluation`).
     with_evaluation(EvaluationMode::Proof, || {
-        prove_claim(definition, claim, circularities, options, solver)
+        prove_claim_under(definition, claim, circularities, options, named, solver)
     })
 }
 
@@ -1276,6 +1292,7 @@ mod tests {
                 allow_vacuous: false,
                 providers,
                 reading_mode: k_rust_backend::open_point::ReadingMode::Default,
+                named_readings: &[],
             },
         )
     }
