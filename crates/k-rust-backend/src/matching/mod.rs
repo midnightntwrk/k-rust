@@ -709,9 +709,11 @@ impl SortGraph {
         self
     }
 
-    /// `BackendDefinition::reads_as` of the graph's definition: whether the builtin readers may
-    /// read the domain values of `sort` as values of `kind`, which holds only of the sort named
-    /// for that builtin declared with its hook (kk:t405-hook-attribute D).
+    /// `BackendDefinition::reads_as` of the graph's definition: whether `sort` is the builtin
+    /// domain `kind` under the builtin's own name, declared with its hook
+    /// (kk:t405-hook-attribute D). A sort hooked with the domain under another name is declined
+    /// here, though the hook evaluators read it (`BackendDefinition::has_domain`): the callers
+    /// compare with values built at the builtin's name.
     pub(crate) fn reads_as(&self, sort: &Sort, kind: crate::term::DomainKind) -> bool {
         self.builtin_readings
             .iter()

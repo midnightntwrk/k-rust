@@ -1554,6 +1554,83 @@ fn control_finals(control: &str) -> Vec<String> {
         .collect()
 }
 
+/// The finals `end.toml` of the native control `control` states under the registry's decided
+/// defaults (`[default_end]`), where its end is open.
+fn control_default_finals(control: &str) -> Vec<String> {
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    end["default_end"]["finals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|final_| compact(final_.as_str().unwrap()))
+        .collect()
+}
+
+/// The native RANGEMAP controls whose ends are open on a reading of the RANGEMAP hooks main
+/// evaluates. Each declares `N` with `INT.Int`'s sort hook and `B` with `BOOL.Bool`'s, and no
+/// `SortInt` or `SortBool`: a key or a bound `\dv{SortN{}}("3")` is the integer 3
+/// (kk:t405-hook-attribute D), which the hooks now read. Before, the readers read an Int only at
+/// `SortInt`, so no hook read a range or a key, and no run reached the point its end is open on.
+///
+/// A strict run of each now stops at that point, its end's open reading. c1403's default run
+/// answers end.toml's `[default_end]`: `[3, 3) r|-> 1` holds no key, so under the decided
+/// default `empty-range-no-value` it has no value, and the start has no final. The default runs
+/// of the others, and both runs of the settled c1400 and c1401, are refused where a range map
+/// built by `elementRng`, `concat` or `.RangeMap` is left as the application that denotes it
+/// (the backend has no term of its own for a range map), and are not pinned here.
+#[test]
+fn rangemap_controls_at_an_int_sort_of_another_name_stop_at_their_open_points() {
+    for (control, point) in [
+        (
+            "c1402-rangebuf-t469-merged-find-range",
+            "rangemap-contiguous-split-writing",
+        ),
+        (
+            "c1403-rangebuf-t469-empty-range-element",
+            "rangemap-empty-range-element",
+        ),
+        (
+            "c1404-rangebuf-t355-lookup-off-domain",
+            "rangemap-off-domain",
+        ),
+        ("c1405-rangebuf-t355-concat-overlap", "rangemap-off-domain"),
+        (
+            "c1410-rangebuf-t355-find-range-off-domain",
+            "rangemap-off-domain",
+        ),
+        ("c1414-range5-t469-choice-empty", "rangemap-choice-empty"),
+        ("c1415-range5-t716-choice-rest", "rangemap-choice-which-key"),
+    ] {
+        match control_record(control, ReadingModeArg::Strict).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(cause.contains(point), "{control}: {cause}");
+            }
+            other => panic!("{control} strict: {other:?}"),
+        }
+    }
+    let control = "c1403-rangebuf-t469-empty-range-element";
+    let record = control_record(control, ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), control_default_finals(control));
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    assert!(
+        record
+            .readings
+            .iter()
+            .any(|taken| taken.ends_with("#empty-range-no-value")),
+        "{:?}",
+        record.readings
+    );
+}
+
 /// c56-h3-keq-true: `KEQUAL.eq` at `(K, K) : B`, `B` hooked `BOOL.Bool` under another name than
 /// `SortBool`. The library's value `true` is a Boolean, an element of `B` (kk:t405-hook-attribute
 /// D), so it stands at the declared sort as `\dv{SortB{}}("true")` (kk:t207-hook-result-sort

@@ -319,7 +319,7 @@ parameter = "floatformat-input-precision"
 point = "input-precision"
 reading = "own-precision"
 decided_by = "KCore"
-reason = "No backend computes Float2String at a format: LLVM's STRING.floatFormat throws 'not implemented' at every argument (llvm-backend runtime/strings/strings.cpp:395-396), which is no behaviour of the operation, and the Haskell backend has no FLOAT or floatFormat evaluator (kore/src/Kore/Builtin/String.hs) [source]. From the text alone (rule 1): own-precision is read in a K sentence, a format pNxM 'specifies exactly `N` bits of precision' (domains.md:1486-1487), the one candidate a sentence names for p in MPFR's missing-precision rule; rest is the text's silence. So Float2String(1.5, \"%Re\") has 16 digits after the point and Float2String(1.0f, \"%Re\") 8. A default names a hypothesis; it discharges nothing."
+reason = '''A conversion with no precision writes as many digits as the precision p of the mpfr_t carrying F calls for (kk:t472-floatformat-mpfr-precision (6)), so p decides how much of F is printed. A Float of format pNxM has exactly N bits of precision (domains.md:1486-1487), so the mpfr_t carrying it should have N: a smaller p would round F before printing it, and a larger one would print digits F does not have. So Float2String(1.5, "%Re") has 16 digits after the point and Float2String(1.0f, "%Re") 8. No backend computes floatFormat (LLVM's is not implemented), so there is no evidence either way.'''
 
 [[default]]
 parameter = "floatformat-exponent-digits"

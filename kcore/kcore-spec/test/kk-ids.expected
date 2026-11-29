@@ -40,7 +40,6 @@ reg-rule	kk:t534-replace-ordinary	open-points.toml:string-replace-large-count.re
 reg-rule	kk:t543-encodebytes-surrogate	open-points.toml:encodebytes-surrogate.reason
 reg-rule	kk:t712-chrchar-surrogate	open-points.toml:chrchar-surrogate-number.reason
 reg-rule	kk:t713-string-code-point-above-255	open-points.toml:string-code-point-above-255.reason
-reg-rule	kk:t716-rangemap-choice-which-key	open-points.toml:rangemap-choice-which-key.reason
 reg-rule	kk:t717-rangemap-update-improper-range	open-points.toml:rangemap-remove-improper-range.reason
 reg-rule	kk:t785-replace-overlap	open-points.toml:string-replace-overlapping-occurrences.reason
 reg-rule	kk:t790-hook-constant-recognition	open-points.toml:hook-constant-recognition.reason

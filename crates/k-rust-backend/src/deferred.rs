@@ -100,14 +100,22 @@ impl ShortCircuit {
 }
 
 /// The literal value of a Boolean domain value: `true` or `false` of a sort the definition gives
-/// the Booleans' kind by its hook ([`BackendDefinition::reads_as`]). The same text at a sort
-/// without the hook `BOOL.Bool`, whatever its name, is no Boolean (kk:t405-hook-attribute D),
-/// so it decides no short circuit: every other operand stays deferred.
+/// the Booleans' kind by its hook ([`BackendDefinition::has_domain`]), `SortBool` or a sort
+/// hooked `BOOL.Bool` under another name. The same text at a sort without the hook `BOOL.Bool`,
+/// whatever its name, is no Boolean (kk:t405-hook-attribute D), so it decides no short circuit:
+/// every other operand stays deferred.
+///
+/// The hooks of the short circuits and connectives read their deciding operand at every such
+/// sort (`builtin::reads_as_builtin`), so this reads it there too: the operand a literal
+/// condition discards, and the effects and definedness of the operand a deciding literal skips,
+/// which `simplify` marks, are those of the evaluation this describes. A reader that declined
+/// `\dv{SortB{}}("false")` while the hook decides `false andBool B` by it would leave unmarked
+/// a path that rests on `B`'s console effects not happening.
 pub(crate) fn bool_literal(definition: &BackendDefinition, term: &Term) -> Option<bool> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    if !definition.reads_as(sort, DomainKind::Bool) {
+    if !definition.has_domain(sort, DomainKind::Bool) {
         return None;
     }
     match value.as_utf8().ok()? {
@@ -457,8 +465,11 @@ fn console_domain(definition: &BackendDefinition, application: &Term) -> Option<
         return None;
     };
     let hook = symbol.attributes.hook.as_deref()?;
+    // The console hooks read a descriptor, a length and a code point at every sort the
+    // definition gives the integers (`builtin::reads_as_builtin`), and the text `#write` writes
+    // only at `SortString`: the domain stated here is the one they compute on.
     let int = |term: &Term| match term.kind() {
-        TermKind::DomainValue { sort, value } if definition.reads_as(sort, DomainKind::Int) => {
+        TermKind::DomainValue { sort, value } if definition.has_domain(sort, DomainKind::Int) => {
             value.as_utf8().ok()?.parse::<i128>().ok()
         }
         _ => None,
@@ -1180,9 +1191,12 @@ pub(crate) fn hooks_establish(
 }
 
 /// The truth of `predicate`, an instantiated condition, when [`fold_hooks`] of its terms decides
-/// it; `None` otherwise. Only Boolean literals, and domain values of the Bool, Int and String
-/// sorts the definition hooks (which have one text per value; [`BackendDefinition::reads_as`]),
-/// are compared. The `\ceil` of a `ceil_free`
+/// it; `None` otherwise. Only Boolean literals, and domain values of the sorts the definition
+/// gives the Bool, Int and String domains by their hooks, under the builtin's name or another
+/// (which have one text per value, the canonical text the load and the hooks write;
+/// [`BackendDefinition::has_domain`]), are compared, two of one sort. A term as a predicate is
+/// its equality with the Boolean `true` of the builtin's name
+/// ([`BackendDefinition::reads_as`]), and is decided only there. The `\ceil` of a `ceil_free`
 /// term holds, and so does that of one of `siblings`, the arguments of the atom's subject, whose
 /// definedness the atom's sibling atoms state ([`deferred_obligations`] states every argument's).
 fn fold_predicate(
@@ -1198,9 +1212,9 @@ fn fold_predicate(
     };
     let comparable = |term: &Term| match term.kind() {
         TermKind::DomainValue { sort, .. } => {
-            definition.reads_as(sort, DomainKind::Bool)
-                || definition.reads_as(sort, DomainKind::Int)
-                || definition.reads_as(sort, DomainKind::String)
+            definition.has_domain(sort, DomainKind::Bool)
+                || definition.has_domain(sort, DomainKind::Int)
+                || definition.has_domain(sort, DomainKind::String)
         }
         _ => false,
     };
@@ -1209,6 +1223,7 @@ fn fold_predicate(
         Predicate::False => Some(false),
         Predicate::Term(term) => fold(term)?
             .as_ref()
+            .filter(|term| definition.reads_as(&term.sort(), DomainKind::Bool))
             .and_then(|term| bool_literal(definition, term)),
         Predicate::Equals(left, right) => match (fold(left)?, fold(right)?) {
             (Some(left), Some(right)) if comparable(&left) && comparable(&right) => {

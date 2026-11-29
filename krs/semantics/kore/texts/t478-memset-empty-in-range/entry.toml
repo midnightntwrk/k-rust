@@ -66,7 +66,7 @@ value = "some-or-none"
 parameter = "memset-empty-value-range"
 reading = "letter"
 decided_by = "KCore"
-reason = "Three grounds agree. Composition: the readings are kk:t450-memset-value-range's at count = 0, and row memset-value-range decides that entry on letter, a named value. Domain-sentence rule: 'The acceptable range of values for `v` is -128 to 127' (domains.md:2162-2163) places a v outside it outside the domain, so the default is no-value, letter's answer. Rule 2: LLVM's memsetBytes tests v after the index bounds pass and throws, a no-value, at v outside -128 to 127 at count = 0 too (llvm-backend runtime/strings/bytes.cpp:304-308) [source]. The Haskell backend has no memset evaluator [source]. memsetBytes(b\"abcd\", 2, 0, 200) and memsetBytes(b\"abcd\", 2, 0, -129) have no value. A default names a hypothesis; it discharges nothing."
+reason = '''The range sentence "The acceptable range of values for v is -128 to 127" (domains.md:2162-2163) is about the argument v, not about the bytes written, and row memset-value-range reads it by its letter: a v outside the range is no input memsetBytes accepts (kk:t450-memset-value-range). Whether v is acceptable cannot depend on count, so at count = 0 the same v is refused, and memsetBytes(b"abcd", 2, 0, 200) has no value (kk:t478-memset-empty-in-range). A caller who passes 200 has made the same mistake whether or not a byte is written, and a check that fired only sometimes would hide it.'''
 
 [rules]
 hook = ["BYTES.memset"]
