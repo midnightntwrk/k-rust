@@ -39,6 +39,10 @@
 //! these itself, so answers on it rest on no hypothesis; they are answers about the new control,
 //! and its report lists every mark and axiom added, so the change from the input is visible.
 //!
+//! [`name_left_side_tops`], [`terminate_equation_arguments`], [`bind_membership_variables`] and
+//! [`drop_unapplied_aliases`] keep the text's meaning by named matching-logic identities
+//! ([`Identity`]), each argued at its variant and named in each report entry.
+//!
 //! Each edits the text by inserting bytes at offsets the crate's parser and lexer give, and never
 //! reprint a sentence. The text written is checked rather than assumed: it is parsed again and
 //! must be the definition read from the input with exactly the reported changes made.
@@ -2709,6 +2713,886 @@ fn write_checked(
     Ok(output)
 }
 
+// ---------------------------------------------------------------------------------------------
+// Named identities.
+//
+// Each rewrite below changes a text's form by one or two named matching-logic identities, and
+// only there: [`name_left_side_tops`], [`terminate_equation_arguments`],
+// [`bind_membership_variables`] and [`drop_unapplied_aliases`]. Each identity is an equality of
+// denotations under every valuation in every model (or, for the fresh variable and the dropped
+// alias, an equality of the models an axiom or a text has), argued at its [`Identity`] variant.
+// Replacing a subpattern by one of the same denotation under every valuation leaves every
+// pattern around it denoting what it denoted (each connective's denotation is a function of its
+// operands'), so the text states what it stated. Each reports every place it applied an identity,
+// naming the identity, and, as the rewrites above, writes only the bytes of the change and checks
+// that the text written reads back as the input with exactly those changes.
+
+/// A matching-logic identity a rewrite of this section applies, by name.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Identity {
+    /// `c(…, \top{S}(), …)` ≡ `∃V:S. c(…, V, …)`, `V` a fresh element variable, written on a
+    /// rule's left side as the free variable `V`.
+    ///
+    /// The identity: an application denotes the union of its symbol's values over the elements its
+    /// arguments denote, so `c(…, \top{S}(), …)`, whose argument denotes every element of `S`
+    /// (kk:t124-rule-lhs-top, settled), denotes the union over every element `v` of `S` of
+    /// `c(…, v, …)`, which is what `∃V:S. c(…, V, …)` denotes when `V` is free nowhere else.
+    /// An enclosing application and an enclosing `\and` with an operand in which `V` is not free
+    /// each distribute over that union, so a left side `L[\top{S}()]` denotes what `∃V. L[V]`
+    /// denotes.
+    ///
+    /// The step to the free variable, which takes care: `\rewrites{S}(φ, ψ)` reads `φ → \next ψ`,
+    /// and `(∃V. φ) → χ` denotes what `∀V. (φ → χ)` denotes where `V` is not free in `χ` (an
+    /// implication's complement of a union is the intersection of the complements). `V` occurs
+    /// nowhere else in the axiom, so the `∀V` moves out through the spine's `\and` operands and the
+    /// right operand of its `\implies`, to the axiom's whole pattern. An axiom holds in a model
+    /// where its pattern denotes the whole carrier under every valuation, and `∀V. α` does so
+    /// exactly where `α` does under every value of `V`. So the axiom with `\rewrites{S}(L[V], ψ)`,
+    /// `V` free and occurring once, holds in exactly the models where the axiom with
+    /// `\rewrites{S}(L[\top{S}()], ψ)` holds, with no explicit `∃` written. This holds on a left
+    /// side only: on a right side `V` would stand free beside `\next`, and the ∃ would not move.
+    TopArgumentFreshVariable,
+    /// `\and{S}(\top{S}(), φ)` ≡ `φ`: `\top{S}()` denotes the whole carrier of `S`, `\and{S}`
+    /// intersection, and the carrier intersected with what `φ` denotes is what `φ` denotes.
+    AndTopLeftUnit,
+    /// `\and{S}(φ, \top{S}())` ≡ `φ`, by the same argument with the operands exchanged.
+    AndTopRightUnit,
+    /// `\in{S, R}(X, P)` ≡ `\in{S, R}(X, \and{S}(P, X))`, `X` an element variable. Under a
+    /// valuation `X` denotes one element `x`; `\in{S, R}(X, Q)` denotes the whole carrier of `R`
+    /// where `x` is in what `Q` denotes and nothing otherwise; and `x` is in what `\and{S}(P, X)`
+    /// denotes (what `P` denotes, intersected with `{x}`) exactly where it is in what `P` denotes.
+    MembershipAsPattern,
+    /// An alias declaration that no pattern applies, dropped. An alias declares a name whose
+    /// every use is an application, which abbreviates the alias's right side at the arguments
+    /// given; it states nothing of the theory's symbols. Where no pattern of the text applies it
+    /// (every sentence's patterns and attributes, other aliases' sides, the modules' and the
+    /// definition's attributes, and the patterns the caller names, such as a start), every
+    /// pattern reads as it read, and the text without the declaration has the models it had.
+    UnappliedAliasDropped,
+}
+
+impl Identity {
+    /// The identity's name in reports.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::TopArgumentFreshVariable => "top-argument-fresh-variable",
+            Self::AndTopLeftUnit => "and-top-left-unit",
+            Self::AndTopRightUnit => "and-top-right-unit",
+            Self::MembershipAsPattern => "membership-as-pattern",
+            Self::UnappliedAliasDropped => "unapplied-alias-dropped",
+        }
+    }
+
+    /// The identity as an equation, for reports.
+    #[must_use]
+    pub fn statement(self) -> &'static str {
+        match self {
+            Self::TopArgumentFreshVariable => {
+                "c(..., \\top{S}(), ...) = \\exists V:S. c(..., V, ...), V fresh; on a rule's left side V is written free"
+            }
+            Self::AndTopLeftUnit => "\\and{S}(\\top{S}(), P) = P",
+            Self::AndTopRightUnit => "\\and{S}(P, \\top{S}()) = P",
+            Self::MembershipAsPattern => {
+                "\\in{S, R}(X, P) = \\in{S, R}(X, \\and{S}(P, X)), X an element variable"
+            }
+            Self::UnappliedAliasDropped => "an alias that no pattern applies is dropped",
+        }
+    }
+}
+
+/// One place a rewrite of this section applied an [`Identity`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct IdentityApplied {
+    /// The module holding the sentence.
+    pub module: String,
+    /// The sentence's position among the module's sentences in the input, from 0, every kind
+    /// counted.
+    pub sentence: usize,
+    pub identity: Identity,
+    /// The sort at which it applied, as KORE writes it: the `\top`'s, the `\and`'s, the `\in`'s
+    /// operand sort, or the alias's result sort.
+    pub sort: String,
+    /// The variable it wrote (`V:S`, `X:S`, as KORE writes it) or the alias it dropped; `None`
+    /// for a unit law.
+    pub name: Option<String>,
+}
+
+/// `text`, a KORE definition, with each `\top{S}()` that is an argument of an application on the
+/// left side of a rewrite written as a fresh element variable `V:S`
+/// ([`Identity::TopArgumentFreshVariable`]), and each two-operand `\and{S}` with a `\top{S}()`
+/// operand that is such an argument written as its other operand ([`Identity::AndTopLeftUnit`],
+/// [`Identity::AndTopRightUnit`]), every other byte unchanged.
+///
+/// The rewrites are those [`wrap_rewrite_sides`] reaches (the spine of each axiom). From a left
+/// side, the walk goes through the operands of an `\and` and the arguments of an application, and
+/// nowhere else: a union distributes over those two and over no `\not`, binder or predicate. An
+/// `\and` that is a side or an operand of a side's `\and` (a requires clause, the wrap's own
+/// `\and{S}(\top{S}(), φ)`) is not an argument and is never touched. Each `\top` gets its own
+/// variable, named `VarTop` and a number, absent from the axiom, bound or free: `c(\top, \top)` is
+/// `∃V. ∃W. c(V, W)`, never `c(V, V)`. Right sides, equations and claims are not touched, and an
+/// axiom with a `\rewrites` off its spine is left as it is (the wrap refuses it).
+///
+/// # Errors
+///
+/// A text that does not parse, and [`FormRewriteError::Unfaithful`].
+pub fn name_left_side_tops(text: &str) -> Result<Rewritten<IdentityApplied>, FormRewriteError> {
+    let (definition, spans) = parse_definition_with_spans(text).map_err(FormRewriteError::Parse)?;
+    let tokens = lex_parsed(text)?;
+    let mut expected = definition.clone();
+    let mut edits = Vec::new();
+    let mut applied = Vec::new();
+    for (module_position, module) in definition.modules.iter().enumerate() {
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let Sentence::Axiom { pattern, .. } = sentence else {
+                continue;
+            };
+            let Ok(rewrites) = spine_rewrites(pattern) else {
+                continue;
+            };
+            if rewrites.is_empty() {
+                continue;
+            }
+            let start = pattern_start_token(&spans, &tokens, module_position, index)?;
+            let mut tops = LeftSideTops {
+                text,
+                tokens: &tokens,
+                used: pattern
+                    .variables()
+                    .into_iter()
+                    .map(|variable| variable.name)
+                    .collect(),
+                next: 0,
+                edits: &mut edits,
+                applied: &mut applied,
+                module: &module.name,
+                sentence: index,
+            };
+            let Sentence::Axiom {
+                pattern: expected_pattern,
+                ..
+            } = &mut expected.modules[module_position].sentences[index]
+            else {
+                return Err(unfaithful("the copied definition has another sentence"));
+            };
+            for path in &rewrites {
+                let (_, [left_range, _]) = rewrite_sides(pattern, path, &tokens, start)?;
+                let left_head = tokens.partition_point(|token| token.offset < left_range.start);
+                let Pattern::Rewrites { left, .. } = node_mut(expected_pattern, path)? else {
+                    return Err(unfaithful("the path does not end at a rewrite"));
+                };
+                let written = tops.side(left, left_head)?;
+                **left = written;
+            }
+        }
+    }
+    let text = write_edited_checked(text, edits, &expected)?;
+    Ok(Rewritten { text, applied })
+}
+
+/// The walk of one axiom's left sides for [`name_left_side_tops`].
+struct LeftSideTops<'a, 't> {
+    text: &'a str,
+    tokens: &'a [Token<'t>],
+    /// Every variable name of the axiom, and each one this walk wrote.
+    used: std::collections::BTreeSet<String>,
+    next: usize,
+    edits: &'a mut Vec<(Range<usize>, String)>,
+    applied: &'a mut Vec<IdentityApplied>,
+    module: &'a str,
+    sentence: usize,
+}
+
+impl LeftSideTops<'_, '_> {
+    /// `node`, a side or an operand of a side's `\and`, whose first token is `head`, as written.
+    fn side(&mut self, node: &Pattern, head: usize) -> Result<Pattern, FormRewriteError> {
+        match node {
+            Pattern::And { sort, arguments } => {
+                let heads = child_heads(node, self.tokens, head)?;
+                let mut written = Vec::with_capacity(arguments.len());
+                for (argument, head) in arguments.iter().zip(heads) {
+                    written.push(self.side(argument, head)?);
+                }
+                Ok(Pattern::And {
+                    sort: sort.clone(),
+                    arguments: written,
+                })
+            }
+            Pattern::Application { .. } => self.application(node, head),
+            _ => Ok(node.clone()),
+        }
+    }
+
+    fn application(&mut self, node: &Pattern, head: usize) -> Result<Pattern, FormRewriteError> {
+        let Pattern::Application { symbol, arguments } = node else {
+            return Err(unfaithful("not an application"));
+        };
+        let heads = child_heads(node, self.tokens, head)?;
+        let mut written = Vec::with_capacity(arguments.len());
+        for (argument, head) in arguments.iter().zip(heads) {
+            written.push(self.argument(argument, head)?);
+        }
+        Ok(Pattern::Application {
+            symbol: symbol.clone(),
+            arguments: written,
+        })
+    }
+
+    /// `node`, an argument of an application, whose first token is `head`, as written.
+    fn argument(&mut self, node: &Pattern, head: usize) -> Result<Pattern, FormRewriteError> {
+        match node {
+            Pattern::And { sort, arguments }
+                if arguments.len() == 2
+                    && (is_top_at(&arguments[0], sort) || is_top_at(&arguments[1], sort)) =>
+            {
+                let (keep, identity) = if is_top_at(&arguments[0], sort) {
+                    (1, Identity::AndTopLeftUnit)
+                } else {
+                    (0, Identity::AndTopRightUnit)
+                };
+                let operands = operand_tokens(self.tokens, head, TokenKind::MlAnd, 2)?;
+                let last = pattern_last_token(self.tokens, head)?;
+                let (kept_first, kept_last) = operands[keep];
+                self.edits.push((
+                    byte_start(self.tokens, head)..byte_start(self.tokens, kept_first),
+                    String::new(),
+                ));
+                self.edits.push((
+                    byte_end(self.tokens, kept_last)..byte_end(self.tokens, last),
+                    String::new(),
+                ));
+                self.applied.push(IdentityApplied {
+                    module: self.module.to_owned(),
+                    sentence: self.sentence,
+                    identity,
+                    sort: sort.to_string(),
+                    name: None,
+                });
+                self.argument(&arguments[keep], kept_first)
+            }
+            Pattern::Top { sort } => {
+                let name = self.fresh();
+                let last = pattern_last_token(self.tokens, head)?;
+                // The sort's own bytes, as the `\top` wrote them between its braces.
+                let sort_bytes =
+                    &self.text[byte_end(self.tokens, head + 1)..byte_start(self.tokens, last - 2)];
+                let written = format!("{name}:{sort_bytes}");
+                self.edits.push((
+                    byte_start(self.tokens, head)..byte_end(self.tokens, last),
+                    written.clone(),
+                ));
+                self.applied.push(IdentityApplied {
+                    module: self.module.to_owned(),
+                    sentence: self.sentence,
+                    identity: Identity::TopArgumentFreshVariable,
+                    sort: sort.to_string(),
+                    name: Some(written),
+                });
+                Ok(Pattern::Variable(Variable {
+                    kind: VariableKind::Element,
+                    name,
+                    sort: sort.clone(),
+                }))
+            }
+            Pattern::Application { .. } => self.application(node, head),
+            _ => Ok(node.clone()),
+        }
+    }
+
+    fn fresh(&mut self) -> String {
+        loop {
+            let name = format!("VarTop{}", self.next);
+            self.next += 1;
+            if self.used.insert(name.clone()) {
+                return name;
+            }
+        }
+    }
+}
+
+/// `text`, a KORE definition, with the argument conjunction of each function equation ended by
+/// `\top`: where the conjunction's last conjunct is a bare `\in{S, R}(…)`, it is written
+/// `\and{R}(\in{S, R}(…), \top{R}())` ([`Identity::AndTopRightUnit`], read right to left), every
+/// other byte unchanged.
+///
+/// A function equation here is an axiom whose pattern is `\implies{R}(premise, \equals{S, R}(c(…),
+/// ψ))`, and its argument conjunction is the second operand of `premise` where `premise` is a
+/// two-operand `\and`, or of that operand's second operand where `premise`'s first operand is a
+/// `\not` and its second a two-operand `\and` (the premise of an `owise` equation). The
+/// conjunction's conjuncts are found along the right operands of two-operand `\and`s whose left
+/// operand is an `\in`.
+///
+/// # Errors
+///
+/// A text that does not parse, and [`FormRewriteError::Unfaithful`].
+pub fn terminate_equation_arguments(
+    text: &str,
+) -> Result<Rewritten<IdentityApplied>, FormRewriteError> {
+    let (definition, spans) = parse_definition_with_spans(text).map_err(FormRewriteError::Parse)?;
+    let tokens = lex_parsed(text)?;
+    let mut expected = definition.clone();
+    let mut edits = Vec::new();
+    let mut applied = Vec::new();
+    for (module_position, module) in definition.modules.iter().enumerate() {
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let Sentence::Axiom { pattern, .. } = sentence else {
+                continue;
+            };
+            let Some(equation) = equation_parts(pattern) else {
+                continue;
+            };
+            let Some(tail) = equation.tail else {
+                continue;
+            };
+            let Pattern::In { result_sort, .. } = node_at(pattern, &tail)? else {
+                return Err(unfaithful("the chain's tail is no \\in"));
+            };
+            let start = pattern_start_token(&spans, &tokens, module_position, index)?;
+            let head = head_at(pattern, &tail, &tokens, start)?;
+            let last = pattern_last_token(&tokens, head)?;
+            edits.push((
+                byte_start(&tokens, head)..byte_start(&tokens, head),
+                format!("\\and{{{result_sort}}}("),
+            ));
+            edits.push((
+                byte_end(&tokens, last)..byte_end(&tokens, last),
+                format!(", \\top{{{result_sort}}}())"),
+            ));
+            let Sentence::Axiom {
+                pattern: expected_pattern,
+                ..
+            } = &mut expected.modules[module_position].sentences[index]
+            else {
+                return Err(unfaithful("the copied definition has another sentence"));
+            };
+            let target = node_at_mut(expected_pattern, &tail)?;
+            let inner = std::mem::replace(
+                target,
+                Pattern::Top {
+                    sort: result_sort.clone(),
+                },
+            );
+            *target = Pattern::And {
+                sort: result_sort.clone(),
+                arguments: vec![
+                    inner,
+                    Pattern::Top {
+                        sort: result_sort.clone(),
+                    },
+                ],
+            };
+            applied.push(IdentityApplied {
+                module: module.name.clone(),
+                sentence: index,
+                identity: Identity::AndTopRightUnit,
+                sort: result_sort.to_string(),
+                name: None,
+            });
+        }
+    }
+    let text = write_edited_checked(text, edits, &expected)?;
+    Ok(Rewritten { text, applied })
+}
+
+/// `text`, a KORE definition, with each conjunct `\in{S, R}(X, P)` of a function equation's
+/// argument conjunction (as [`terminate_equation_arguments`] finds them, the tail included),
+/// `X` an element variable that is free in the equation's right operand (`ψ` of
+/// `\equals{S, R}(c(…), ψ)`) or in the premise's requires operand, written
+/// `\in{S, R}(X, \and{S}(P, X))` ([`Identity::MembershipAsPattern`]), every other byte unchanged.
+/// A `P` in which `X` is free (among them `P` that is `X`, and `\and{S}(P′, X)` written already)
+/// is left as is. A use of `X` in the equation's left operand `c(…)` alone, or in the premise's
+/// `\not` (an `owise` equation's), does not count.
+///
+/// # Errors
+///
+/// A text that does not parse, and [`FormRewriteError::Unfaithful`].
+pub fn bind_membership_variables(
+    text: &str,
+) -> Result<Rewritten<IdentityApplied>, FormRewriteError> {
+    let (definition, spans) = parse_definition_with_spans(text).map_err(FormRewriteError::Parse)?;
+    let tokens = lex_parsed(text)?;
+    let mut expected = definition.clone();
+    let mut edits = Vec::new();
+    let mut applied = Vec::new();
+    for (module_position, module) in definition.modules.iter().enumerate() {
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let Sentence::Axiom { pattern, .. } = sentence else {
+                continue;
+            };
+            let Some(equation) = equation_parts(pattern) else {
+                continue;
+            };
+            let mut needed = node_at(pattern, &equation.right)?.free_variables();
+            needed.extend(node_at(pattern, &equation.requires)?.free_variables());
+            let mut start = None;
+            for path in equation.members.iter().chain(&equation.tail) {
+                let Pattern::In {
+                    operand_sort,
+                    left,
+                    right,
+                    ..
+                } = node_at(pattern, path)?
+                else {
+                    return Err(unfaithful("a chain's conjunct is no \\in"));
+                };
+                let Pattern::Variable(variable) = &**left else {
+                    continue;
+                };
+                if variable.kind != VariableKind::Element
+                    || !needed.contains(variable)
+                    || right.free_variables().contains(variable)
+                {
+                    continue;
+                }
+                let start = match start {
+                    Some(start) => start,
+                    None => *start.insert(pattern_start_token(
+                        &spans,
+                        &tokens,
+                        module_position,
+                        index,
+                    )?),
+                };
+                let head = head_at(pattern, path, &tokens, start)?;
+                let operands = operand_tokens(&tokens, head, TokenKind::MlIn, 2)?;
+                let (variable_first, variable_last) = operands[0];
+                let (set_first, set_last) = operands[1];
+                let variable_bytes =
+                    &text[byte_start(&tokens, variable_first)..byte_end(&tokens, variable_last)];
+                edits.push((
+                    byte_start(&tokens, set_first)..byte_start(&tokens, set_first),
+                    format!("\\and{{{operand_sort}}}("),
+                ));
+                edits.push((
+                    byte_end(&tokens, set_last)..byte_end(&tokens, set_last),
+                    format!(", {variable_bytes})"),
+                ));
+                let Sentence::Axiom {
+                    pattern: expected_pattern,
+                    ..
+                } = &mut expected.modules[module_position].sentences[index]
+                else {
+                    return Err(unfaithful("the copied definition has another sentence"));
+                };
+                let Pattern::In {
+                    right: expected_right,
+                    ..
+                } = node_at_mut(expected_pattern, path)?
+                else {
+                    return Err(unfaithful("a chain's conjunct is no \\in"));
+                };
+                let inner = std::mem::replace(
+                    &mut **expected_right,
+                    Pattern::Top {
+                        sort: (**operand_sort).clone(),
+                    },
+                );
+                **expected_right = Pattern::And {
+                    sort: (**operand_sort).clone(),
+                    arguments: vec![inner, Pattern::Variable(variable.clone())],
+                };
+                applied.push(IdentityApplied {
+                    module: module.name.clone(),
+                    sentence: index,
+                    identity: Identity::MembershipAsPattern,
+                    sort: operand_sort.to_string(),
+                    name: Some(variable_bytes.to_owned()),
+                });
+            }
+        }
+    }
+    let text = write_edited_checked(text, edits, &expected)?;
+    Ok(Rewritten { text, applied })
+}
+
+/// `text`, a KORE definition, with each alias declaration dropped whose right side holds a
+/// `\mu`, `\nu` or `\next` and which no pattern applies ([`Identity::UnappliedAliasDropped`]),
+/// every other byte unchanged. `also` are pattern texts read with the definition, such as a
+/// start: an alias one of them applies is kept.
+///
+/// Applied means: an application (plain or `\left-assoc`/`\right-assoc`) of the alias's name in
+/// any pattern of the definition (every sentence's patterns and attributes, every other alias's
+/// sides, its own right side, the modules' and the definition's attributes) or of `also`; only the
+/// alias's own left side, which declares it, does not count. The sentence is removed with its
+/// line where nothing else is written on that line, else its bytes alone; positions of the
+/// module's later sentences are to be taken from the text written.
+///
+/// # Errors
+///
+/// A text that does not parse, a pattern of `also` that does not parse (named by its position),
+/// and [`FormRewriteError::Unfaithful`].
+pub fn drop_unapplied_aliases(
+    text: &str,
+    also: &[&str],
+) -> Result<Rewritten<IdentityApplied>, FormRewriteError> {
+    let (definition, spans) = parse_definition_with_spans(text).map_err(FormRewriteError::Parse)?;
+    let mut extra = Vec::with_capacity(also.len());
+    for (position, pattern) in also.iter().enumerate() {
+        extra.push(super::parser::parse_pattern(pattern).map_err(|error| {
+            FormRewriteError::RefusedText {
+                reason: format!("pattern {position} given beside the definition: {error}"),
+            }
+        })?);
+    }
+    let mut applied_names = std::collections::BTreeSet::new();
+    let mut note = |pattern: &Pattern| {
+        super::walk::for_each_post_order(pattern, |node| match node {
+            Pattern::Application { symbol, .. }
+            | Pattern::AssociativeApplication { symbol, .. } => {
+                applied_names.insert(symbol.name.clone());
+            }
+            _ => {}
+        });
+    };
+    definition.attributes.0.iter().for_each(&mut note);
+    for module in &definition.modules {
+        module.attributes.0.iter().for_each(&mut note);
+        for sentence in &module.sentences {
+            let patterns = sentence_patterns(sentence);
+            let own_left = matches!(sentence, Sentence::AliasDeclaration { .. });
+            // An alias's left side is its first pattern: the declaration, not a use.
+            for pattern in patterns.into_iter().skip(usize::from(own_left)) {
+                note(pattern);
+            }
+        }
+    }
+    extra.iter().for_each(&mut note);
+    let mut expected = definition.clone();
+    let mut edits = Vec::new();
+    let mut applied = Vec::new();
+    for (module_position, module) in definition.modules.iter().enumerate() {
+        let mut dropped = Vec::new();
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let Sentence::AliasDeclaration {
+                alias,
+                result_sort,
+                right,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if applied_names.contains(&alias.name) || !holds_fixpoint_or_next(right) {
+                continue;
+            }
+            let span = spans
+                .get(module_position, index)
+                .ok_or_else(|| unfaithful("no span for a parsed sentence"))?;
+            edits.push((sentence_line(text, span), String::new()));
+            dropped.push(index);
+            applied.push(IdentityApplied {
+                module: module.name.clone(),
+                sentence: index,
+                identity: Identity::UnappliedAliasDropped,
+                sort: result_sort.to_string(),
+                name: Some(alias.name.clone()),
+            });
+        }
+        for index in dropped.into_iter().rev() {
+            expected.modules[module_position].sentences.remove(index);
+        }
+    }
+    let text = write_edited_checked(text, edits, &expected)?;
+    Ok(Rewritten { text, applied })
+}
+
+/// Whether `pattern` holds a `\mu`, `\nu` or `\next`.
+fn holds_fixpoint_or_next(pattern: &Pattern) -> bool {
+    let mut found = false;
+    super::walk::for_each_post_order(pattern, |node| {
+        found |= matches!(
+            node,
+            Pattern::Mu { .. } | Pattern::Nu { .. } | Pattern::Next { .. }
+        );
+    });
+    found
+}
+
+/// `span`, a sentence's bytes, widened to its whole line (indentation and line end included)
+/// where only whitespace stands beside it on that line.
+fn sentence_line(text: &str, span: Range<usize>) -> Range<usize> {
+    let before = &text[..span.start];
+    let line_start = before.rfind('\n').map_or(0, |at| at + 1);
+    let after = &text[span.end..];
+    let line_end = after.find('\n').map_or(text.len(), |at| span.end + at + 1);
+    let blank = |bytes: &str| {
+        bytes
+            .chars()
+            .all(|c| c == ' ' || c == '\t' || c == '\r' || c == '\n')
+    };
+    if blank(&text[line_start..span.start]) && blank(&text[span.end..line_end]) {
+        line_start..line_end
+    } else {
+        span
+    }
+}
+
+/// Whether `pattern` is `\top{sort}()`.
+fn is_top_at(pattern: &Pattern, sort: &Sort) -> bool {
+    matches!(pattern, Pattern::Top { sort: top_sort } if top_sort == sort)
+}
+
+/// The paths, from an axiom's pattern, of a function equation's parts (see
+/// [`terminate_equation_arguments`]): its requires operand, the right operand of its `\equals`,
+/// each `\in` conjunct of its argument conjunction that is a left operand of an `\and`, and the
+/// conjunction's tail where that is a bare `\in`.
+struct EquationParts {
+    requires: Vec<usize>,
+    right: Vec<usize>,
+    members: Vec<Vec<usize>>,
+    tail: Option<Vec<usize>>,
+}
+
+fn equation_parts(pattern: &Pattern) -> Option<EquationParts> {
+    let Pattern::Implies { left, right, .. } = pattern else {
+        return None;
+    };
+    let Pattern::Equals { left: called, .. } = &**right else {
+        return None;
+    };
+    if !matches!(&**called, Pattern::Application { .. }) {
+        return None;
+    }
+    let Pattern::And { arguments, .. } = &**left else {
+        return None;
+    };
+    if arguments.len() != 2 {
+        return None;
+    }
+    let (requires, mut chain, mut node) = match (&arguments[0], &arguments[1]) {
+        (
+            Pattern::Not { .. },
+            Pattern::And {
+                arguments: inner, ..
+            },
+        ) if inner.len() == 2 => (vec![0, 1, 0], vec![0, 1, 1], &inner[1]),
+        (_, second) => (vec![0, 0], vec![0, 1], second),
+    };
+    let mut members = Vec::new();
+    loop {
+        match node {
+            Pattern::And { arguments, .. }
+                if arguments.len() == 2 && matches!(arguments[0], Pattern::In { .. }) =>
+            {
+                let mut member = chain.clone();
+                member.push(0);
+                members.push(member);
+                chain.push(1);
+                node = &arguments[1];
+            }
+            Pattern::In { .. } => {
+                return Some(EquationParts {
+                    requires,
+                    right: vec![1, 1],
+                    members,
+                    tail: Some(chain),
+                });
+            }
+            _ => {
+                return Some(EquationParts {
+                    requires,
+                    right: vec![1, 1],
+                    members,
+                    tail: None,
+                });
+            }
+        }
+    }
+}
+
+/// The child of `node` at `position`, in [`children`]'s order, over the nodes this section walks.
+fn child_at(node: &Pattern, position: usize) -> Option<&Pattern> {
+    match node {
+        Pattern::And { arguments, .. } | Pattern::Application { arguments, .. } => {
+            arguments.get(position)
+        }
+        Pattern::Not { argument, .. } if position == 0 => Some(argument),
+        Pattern::Implies { left, right, .. }
+        | Pattern::Equals { left, right, .. }
+        | Pattern::In { left, right, .. }
+        | Pattern::Rewrites { left, right, .. } => match position {
+            0 => Some(left),
+            1 => Some(right),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn child_at_mut(node: &mut Pattern, position: usize) -> Option<&mut Pattern> {
+    match node {
+        Pattern::And { arguments, .. } | Pattern::Application { arguments, .. } => {
+            arguments.get_mut(position)
+        }
+        Pattern::Not { argument, .. } if position == 0 => Some(argument),
+        Pattern::Implies { left, right, .. }
+        | Pattern::Equals { left, right, .. }
+        | Pattern::In { left, right, .. }
+        | Pattern::Rewrites { left, right, .. } => match position {
+            0 => Some(left),
+            1 => Some(right),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn node_at<'a>(pattern: &'a Pattern, path: &[usize]) -> Result<&'a Pattern, FormRewriteError> {
+    let mut node = pattern;
+    for &position in path {
+        node = child_at(node, position).ok_or_else(|| unfaithful("a path leaves the walk"))?;
+    }
+    Ok(node)
+}
+
+fn node_at_mut<'a>(
+    pattern: &'a mut Pattern,
+    path: &[usize],
+) -> Result<&'a mut Pattern, FormRewriteError> {
+    let mut node = pattern;
+    for &position in path {
+        node = child_at_mut(node, position).ok_or_else(|| unfaithful("a path leaves the walk"))?;
+    }
+    Ok(node)
+}
+
+/// The first token of each child of `node`, whose first token is `head`, in [`children`]'s
+/// order, over the nodes this section walks.
+fn child_heads(
+    node: &Pattern,
+    tokens: &[Token<'_>],
+    head: usize,
+) -> Result<Vec<usize>, FormRewriteError> {
+    let (kind, arity) = match node {
+        Pattern::Application { arguments, .. } => (TokenKind::Id, arguments.len()),
+        Pattern::And { arguments, .. } => (TokenKind::MlAnd, arguments.len()),
+        Pattern::Not { .. } => (TokenKind::MlNot, 1),
+        Pattern::Implies { .. } => (TokenKind::MlImplies, 2),
+        Pattern::Equals { .. } => (TokenKind::MlEquals, 2),
+        Pattern::In { .. } => (TokenKind::MlIn, 2),
+        Pattern::Rewrites { .. } => (TokenKind::MlRewrites, 2),
+        _ => return Err(unfaithful("a node this walk does not enter")),
+    };
+    Ok(operand_tokens(tokens, head, kind, arity)?
+        .into_iter()
+        .map(|(first, _)| first)
+        .collect())
+}
+
+/// The first token of the node at `path` in `pattern`, whose first token is `start`.
+fn head_at(
+    pattern: &Pattern,
+    path: &[usize],
+    tokens: &[Token<'_>],
+    start: usize,
+) -> Result<usize, FormRewriteError> {
+    let mut node = pattern;
+    let mut head = start;
+    for &position in path {
+        head = *child_heads(node, tokens, head)?
+            .get(position)
+            .ok_or_else(|| unfaithful("a path leaves the walk"))?;
+        node = child_at(node, position).ok_or_else(|| unfaithful("a path leaves the walk"))?;
+    }
+    Ok(head)
+}
+
+/// The last token of the pattern whose first token is `head`: a string literal; a variable
+/// `name:sort`; or a head, its `{…}` and its `(…)`.
+fn pattern_last_token(tokens: &[Token<'_>], head: usize) -> Result<usize, FormRewriteError> {
+    let kind_at = |index: usize| tokens.get(index).map(|token| token.kind);
+    match kind_at(head) {
+        Some(TokenKind::String) => Ok(head),
+        Some(TokenKind::Id | TokenKind::SetVarId)
+            if kind_at(head + 1) == Some(TokenKind::Colon) =>
+        {
+            let sort = head + 2;
+            if kind_at(sort) != Some(TokenKind::Id) {
+                return Err(unfaithful("a variable's sort is not where it is expected"));
+            }
+            if kind_at(sort + 1) == Some(TokenKind::LBrace) {
+                Ok(after_group(tokens, sort + 1)? - 1)
+            } else {
+                Ok(sort)
+            }
+        }
+        Some(_) => {
+            if kind_at(head + 1) != Some(TokenKind::LBrace) {
+                return Err(unfaithful("a pattern's head is not followed by its sorts"));
+            }
+            let open = after_group(tokens, head + 1)?;
+            if kind_at(open) != Some(TokenKind::LParen) {
+                return Err(unfaithful(
+                    "a pattern's sorts are not followed by its operands",
+                ));
+            }
+            Ok(after_group(tokens, open)? - 1)
+        }
+        None => Err(unfaithful("a pattern starts past the text's end")),
+    }
+}
+
+fn byte_start(tokens: &[Token<'_>], index: usize) -> usize {
+    tokens[index].offset
+}
+
+fn byte_end(tokens: &[Token<'_>], index: usize) -> usize {
+    tokens[index].offset + tokens[index].text.len()
+}
+
+fn lex_parsed<'t>(text: &'t str) -> Result<Vec<Token<'t>>, FormRewriteError> {
+    lex(text).map_err(|error| FormRewriteError::Unfaithful {
+        message: format!("the text parses but does not lex: {error}"),
+    })
+}
+
+/// The first token of the pattern of the axiom at `index` of module `module_position`.
+fn pattern_start_token(
+    spans: &super::parser::SentenceSpans,
+    tokens: &[Token<'_>],
+    module_position: usize,
+    index: usize,
+) -> Result<usize, FormRewriteError> {
+    let span = spans
+        .get(module_position, index)
+        .ok_or_else(|| unfaithful("no span for a parsed sentence"))?;
+    let first = tokens.partition_point(|token| token.offset < span.start);
+    axiom_pattern_start(tokens, first)
+}
+
+/// `text` with each edit's byte range replaced by its string (an empty range is an insertion;
+/// edits at one offset in the order given), the ranges disjoint, checked to parse as `expected`.
+fn write_edited_checked(
+    text: &str,
+    mut edits: Vec<(Range<usize>, String)>,
+    expected: &Definition,
+) -> Result<String, FormRewriteError> {
+    if edits.is_empty() {
+        return Ok(text.to_owned());
+    }
+    edits.sort_by_key(|(range, _)| (range.start, range.end));
+    let mut output = String::with_capacity(text.len());
+    let mut cursor = 0;
+    for (range, replacement) in &edits {
+        if range.start < cursor {
+            return Err(unfaithful("two edits overlap"));
+        }
+        output.push_str(&text[cursor..range.start]);
+        output.push_str(replacement);
+        cursor = range.end;
+    }
+    output.push_str(&text[cursor..]);
+    let reread = parse_definition(&output).map_err(|error| FormRewriteError::Unfaithful {
+        message: format!("the text written does not parse: {error}"),
+    })?;
+    if &reread != expected {
+        return Err(unfaithful(
+            "the text written reads back as another definition",
+        ));
+    }
+    Ok(output)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3995,5 +4879,265 @@ endmodule []
                 other => panic!("{declaration}: expected a refusal, got {other:?}"),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::*;
+
+    fn module(body: &str) -> String {
+        format!("[]\nmodule M\n{body}endmodule []\n")
+    }
+
+    const DECLARATIONS: &str = "  sort E{} []\n  sort S{} []\n  symbol a{}() : E{} []\n  symbol c{}(E{}) : S{} []\n  symbol d{}(E{}, E{}) : S{} []\n  symbol r{}() : S{} []\n";
+
+    fn named(
+        result: &Rewritten<IdentityApplied>,
+    ) -> Vec<(usize, &'static str, String, Option<String>)> {
+        result
+            .applied
+            .iter()
+            .map(|entry| {
+                (
+                    entry.sentence,
+                    entry.identity.as_str(),
+                    entry.sort.clone(),
+                    entry.name.clone(),
+                )
+            })
+            .collect()
+    }
+
+    fn tops(text: &str) -> Rewritten<IdentityApplied> {
+        name_left_side_tops(text).unwrap_or_else(|error| panic!("{error}"))
+    }
+
+    #[test]
+    fn a_top_argument_on_a_left_side_becomes_a_fresh_variable_and_nothing_else_changes() {
+        let text = module(&format!(
+            "{DECLARATIONS}  // r1\n  axiom{{}} \\rewrites{{S{{}}}} (c{{}}(\\top{{E{{}}}}()), r{{}}()) []\n"
+        ));
+        let result = tops(&text);
+        assert_eq!(
+            result.text,
+            module(&format!(
+                "{DECLARATIONS}  // r1\n  axiom{{}} \\rewrites{{S{{}}}} (c{{}}(VarTop0:E{{}}), r{{}}()) []\n"
+            ))
+        );
+        assert_eq!(
+            named(&result),
+            [(
+                6,
+                "top-argument-fresh-variable",
+                "E{}".to_owned(),
+                Some("VarTop0:E{}".to_owned())
+            )]
+        );
+        let again = tops(&result.text);
+        assert_eq!(again.text, result.text);
+        assert!(again.applied.is_empty());
+        // The wrap then takes the text as any other.
+        let wrapped = wrap_rewrite_sides(&result.text).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(wrapped.applied.len(), 1);
+    }
+
+    #[test]
+    fn each_top_gets_its_own_variable_absent_from_the_axiom() {
+        let text = module(&format!(
+            "{DECLARATIONS}  axiom{{}} \\rewrites{{S{{}}}} (\\and{{S{{}}}}(d{{}}(\\top{{E{{}}}}(), \\top{{E{{}}}}()), \\exists{{S{{}}}}(VarTop0:E{{}}, c{{}}(VarTop0:E{{}}))), \\and{{S{{}}}}(\\top{{S{{}}}}(), c{{}}(VarTop2:E{{}}))) []\n"
+        ));
+        let result = tops(&text);
+        assert_eq!(
+            result.text,
+            module(&format!(
+                "{DECLARATIONS}  axiom{{}} \\rewrites{{S{{}}}} (\\and{{S{{}}}}(d{{}}(VarTop1:E{{}}, VarTop3:E{{}}), \\exists{{S{{}}}}(VarTop0:E{{}}, c{{}}(VarTop0:E{{}}))), \\and{{S{{}}}}(\\top{{S{{}}}}(), c{{}}(VarTop2:E{{}}))) []\n"
+            ))
+        );
+        assert_eq!(result.applied.len(), 2);
+    }
+
+    #[test]
+    fn a_top_unit_at_an_argument_is_dropped_and_a_side_or_right_side_is_not_touched() {
+        let text = module(&format!(
+            "{DECLARATIONS}  axiom{{}} \\rewrites{{S{{}}}} (c{{}}(\\and{{E{{}}}} (\\top{{E{{}}}}(), a{{}}())), r{{}}()) []\n  axiom{{}} \\rewrites{{S{{}}}} (d{{}}(\\and{{E{{}}}}(a{{}}(), \\top{{E{{}}}}()), \\and{{E{{}}}}(\\top{{E{{}}}}(), \\top{{E{{}}}}())), c{{}}(\\top{{E{{}}}}())) []\n  axiom{{}} \\rewrites{{S{{}}}} (\\and{{S{{}}}}(\\top{{S{{}}}}(), r{{}}()), \\and{{S{{}}}}(\\top{{S{{}}}}(), r{{}}())) []\n"
+        ));
+        let result = tops(&text);
+        assert_eq!(
+            result.text,
+            module(&format!(
+                "{DECLARATIONS}  axiom{{}} \\rewrites{{S{{}}}} (c{{}}(a{{}}()), r{{}}()) []\n  axiom{{}} \\rewrites{{S{{}}}} (d{{}}(a{{}}(), VarTop0:E{{}}), c{{}}(\\top{{E{{}}}}())) []\n  axiom{{}} \\rewrites{{S{{}}}} (\\and{{S{{}}}}(\\top{{S{{}}}}(), r{{}}()), \\and{{S{{}}}}(\\top{{S{{}}}}(), r{{}}())) []\n"
+            ))
+        );
+        assert_eq!(
+            named(&result),
+            [
+                (6, "and-top-left-unit", "E{}".to_owned(), None),
+                (7, "and-top-right-unit", "E{}".to_owned(), None),
+                (7, "and-top-left-unit", "E{}".to_owned(), None),
+                (
+                    7,
+                    "top-argument-fresh-variable",
+                    "E{}".to_owned(),
+                    Some("VarTop0:E{}".to_owned())
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_top_under_a_predicate_or_in_an_equation_is_not_touched() {
+        let text = module(&format!(
+            "{DECLARATIONS}  axiom{{}} \\rewrites{{S{{}}}} (\\and{{S{{}}}}(r{{}}(), \\equals{{S{{}}, S{{}}}}(c{{}}(\\top{{E{{}}}}()), r{{}}())), r{{}}()) []\n  axiom{{R}} \\equals{{S{{}}, R}} (c{{}}(\\top{{E{{}}}}()), r{{}}()) []\n  claim{{}} \\rewrites{{S{{}}}} (c{{}}(\\top{{E{{}}}}()), r{{}}()) []\n"
+        ));
+        let result = tops(&text);
+        assert_eq!(result.text, text);
+        assert!(result.applied.is_empty());
+    }
+
+    const FUNCTION: &str = "  sort S{} []\n  symbol a{}() : S{} []\n  symbol b{}() : S{} []\n  symbol f{}(S{}) : S{} [function{}()]\n";
+
+    #[test]
+    fn a_bare_membership_ending_an_equation_argument_conjunction_gets_its_top() {
+        let owise = "  axiom{R} \\implies{R} (\\and{R} (\\not{R} (\\exists{R} (Y:S{}, \\and{R} (\\in{S{}, R} (X0:S{}, Y:S{}), \\in{S{}, R} (Y:S{}, a{}())))), \\and{R} (\\top{R} (), \\in{S{}, R} (X0:S{}, Z:S{}))), \\equals{S{}, R} (f{}(X0:S{}), \\and{S{}} (b{}(), \\top{S{}} ()))) [owise{}()]\n";
+        let kompiled = "  axiom{R} \\implies{R} (\\and{R} (\\top{R} (), \\and{R} (\\in{S{}, R} (X0:S{}, a{}()), \\top{R} ())), \\equals{S{}, R} (f{}(X0:S{}), \\and{S{}} (b{}(), \\top{S{}} ()))) []\n";
+        let text = module(&format!("{FUNCTION}{kompiled}{owise}"));
+        let result = terminate_equation_arguments(&text).unwrap_or_else(|error| panic!("{error}"));
+        let terminated = "  axiom{R} \\implies{R} (\\and{R} (\\not{R} (\\exists{R} (Y:S{}, \\and{R} (\\in{S{}, R} (X0:S{}, Y:S{}), \\in{S{}, R} (Y:S{}, a{}())))), \\and{R} (\\top{R} (), \\and{R}(\\in{S{}, R} (X0:S{}, Z:S{}), \\top{R}()))), \\equals{S{}, R} (f{}(X0:S{}), \\and{S{}} (b{}(), \\top{S{}} ()))) [owise{}()]\n";
+        assert_eq!(
+            result.text,
+            module(&format!("{FUNCTION}{kompiled}{terminated}"))
+        );
+        assert_eq!(
+            named(&result),
+            [(5, "and-top-right-unit", "R".to_owned(), None)]
+        );
+        let again =
+            terminate_equation_arguments(&result.text).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(again.text, result.text);
+        assert!(again.applied.is_empty());
+        // A kompiled equation alone is not touched.
+        let kompiled_only = module(&format!("{FUNCTION}{kompiled}"));
+        let untouched =
+            terminate_equation_arguments(&kompiled_only).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(untouched.text, kompiled_only);
+    }
+
+    #[test]
+    fn a_membership_variable_named_on_the_right_becomes_an_as_pattern() {
+        let named_right = "  axiom{R} \\implies{R} (\\and{R} (\\top{R} (), \\and{R} (\\in{S{}, R} (X0:S{}, a{}()), \\top{R} ())), \\equals{S{}, R} (f{}(X0:S{}), \\and{S{}} (f{}(X0:S{}), \\top{S{}} ()))) []\n";
+        let unnamed = "  axiom{R} \\implies{R} (\\and{R} (\\top{R} (), \\and{R} (\\in{S{}, R} (X0:S{}, Y:S{}), \\top{R} ())), \\equals{S{}, R} (f{}(X0:S{}), \\and{S{}} (b{}(), \\top{S{}} ()))) [owise{}()]\n";
+        let in_requires = "  axiom{R} \\implies{R} (\\and{R} (\\equals{S{}, R} (X1:S{}, a{}()), \\and{R} (\\in{S{}, R} (X1:S{}, b{}()), \\top{R} ())), \\equals{S{}, R} (f{}(X1:S{}), \\and{S{}} (b{}(), \\top{S{}} ()))) []\n";
+        let text = module(&format!("{FUNCTION}{named_right}{unnamed}{in_requires}"));
+        let result = bind_membership_variables(&text).unwrap_or_else(|error| panic!("{error}"));
+        let bound_right = "  axiom{R} \\implies{R} (\\and{R} (\\top{R} (), \\and{R} (\\in{S{}, R} (X0:S{}, \\and{S{}}(a{}(), X0:S{})), \\top{R} ())), \\equals{S{}, R} (f{}(X0:S{}), \\and{S{}} (f{}(X0:S{}), \\top{S{}} ()))) []\n";
+        let bound_requires = "  axiom{R} \\implies{R} (\\and{R} (\\equals{S{}, R} (X1:S{}, a{}()), \\and{R} (\\in{S{}, R} (X1:S{}, \\and{S{}}(b{}(), X1:S{})), \\top{R} ())), \\equals{S{}, R} (f{}(X1:S{}), \\and{S{}} (b{}(), \\top{S{}} ()))) []\n";
+        assert_eq!(
+            result.text,
+            module(&format!("{FUNCTION}{bound_right}{unnamed}{bound_requires}"))
+        );
+        assert_eq!(
+            named(&result),
+            [
+                (
+                    4,
+                    "membership-as-pattern",
+                    "S{}".to_owned(),
+                    Some("X0:S{}".to_owned())
+                ),
+                (
+                    6,
+                    "membership-as-pattern",
+                    "S{}".to_owned(),
+                    Some("X1:S{}".to_owned())
+                ),
+            ]
+        );
+        let again =
+            bind_membership_variables(&result.text).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(again.text, result.text);
+        assert!(again.applied.is_empty());
+    }
+
+    #[test]
+    fn a_membership_variable_used_only_in_an_owise_negation_or_the_left_is_not_touched() {
+        let owise = "  axiom{R} \\implies{R} (\\and{R} (\\not{R} (\\exists{R} (Y:S{}, \\and{R} (\\in{S{}, R} (X0:S{}, Y:S{}), \\in{S{}, R} (Y:S{}, a{}())))), \\and{R} (\\top{R} (), \\in{S{}, R} (X0:S{}, Z:S{}))), \\equals{S{}, R} (f{}(X0:S{}), \\and{S{}} (b{}(), \\top{S{}} ()))) [owise{}()]\n";
+        let text = module(&format!("{FUNCTION}{owise}"));
+        let result = bind_membership_variables(&text).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(result.text, text);
+        assert!(result.applied.is_empty());
+    }
+
+    const ALIAS: &str =
+        "  alias fix{}(S{}) : S{} where fix{}(X:S{}) := \\mu{} (@Z:S{}, X:S{}) []\n";
+
+    #[test]
+    fn an_alias_nothing_applies_is_dropped_with_its_line() {
+        let text = module(&format!(
+            "{FUNCTION}  // fix\n{ALIAS}  axiom{{}} \\rewrites{{S{{}}}} (a{{}}(), b{{}}()) []\n"
+        ));
+        let result =
+            drop_unapplied_aliases(&text, &["a{}()"]).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(
+            result.text,
+            module(&format!(
+                "{FUNCTION}  // fix\n  axiom{{}} \\rewrites{{S{{}}}} (a{{}}(), b{{}}()) []\n"
+            ))
+        );
+        assert_eq!(
+            named(&result),
+            [(
+                4,
+                "unapplied-alias-dropped",
+                "S{}".to_owned(),
+                Some("fix".to_owned())
+            )]
+        );
+    }
+
+    #[test]
+    fn an_alias_any_pattern_applies_is_kept() {
+        let uses = [
+            "  axiom{} \\rewrites{S{}} (fix{}(a{}()), b{}()) []\n".to_owned(),
+            "  axiom{} \\rewrites{S{}} (a{}(), b{}()) [label{}(fix{}(a{}()))]\n".to_owned(),
+            "  alias g{}() : S{} where g{}() := fix{}(a{}()) []\n".to_owned(),
+        ];
+        for using in &uses {
+            let text = module(&format!("{FUNCTION}{ALIAS}{using}"));
+            let result =
+                drop_unapplied_aliases(&text, &[]).unwrap_or_else(|error| panic!("{error}"));
+            assert_eq!(result.text, text, "{using}");
+            assert!(result.applied.is_empty(), "{using}");
+        }
+        let in_module_attributes =
+            format!("[]\nmodule M\n{FUNCTION}{ALIAS}endmodule [fix{{}}(a{{}}())]\n");
+        let result = drop_unapplied_aliases(&in_module_attributes, &[])
+            .unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(result.text, in_module_attributes);
+        let text = module(&format!("{FUNCTION}{ALIAS}"));
+        let in_start = drop_unapplied_aliases(&text, &["fix{}(a{}())"])
+            .unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(in_start.text, text);
+        let recursive =
+            "  alias rec{}(S{}) : S{} where rec{}(X:S{}) := \\mu{} (@Z:S{}, rec{}(X:S{})) []\n";
+        let text = module(&format!("{FUNCTION}{recursive}"));
+        let kept = drop_unapplied_aliases(&text, &[]).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(kept.text, text);
+        // An unapplied alias with no fixpoint or \next is not this rewrite's to drop.
+        let plain = "  alias p{}() : S{} where p{}() := a{}() []\n";
+        let text = module(&format!("{FUNCTION}{plain}"));
+        let plain_kept =
+            drop_unapplied_aliases(&text, &[]).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(plain_kept.text, text);
+    }
+
+    #[test]
+    fn a_start_that_does_not_parse_is_refused() {
+        let text = module(&format!("{FUNCTION}{ALIAS}"));
+        let error = drop_unapplied_aliases(&text, &["a{}("]).expect_err("refused");
+        assert!(
+            matches!(error, FormRewriteError::RefusedText { .. }),
+            "{error}"
+        );
     }
 }
