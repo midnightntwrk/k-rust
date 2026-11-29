@@ -4,6 +4,11 @@
 # from this file.
 module = "C981-KDWEAKER-SIGN-ABS-RANGE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone, so none names the literal's datum or sign(abs(..))'s value (sign's and abs's one
+values are written by hand).
 The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); sign and abs
 declared with hook{}("FLOAT.sign") and hook{}("FLOAT.abs"), each a function and total, at the sorts
 K's text declares signFloat and absFloat (domains.md:1536, 1608), with the functional axioms kompile

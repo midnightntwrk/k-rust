@@ -634,7 +634,10 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # backend-internal-error; an end the binding cannot write in kore.k's spelling (a Float with no
 # canonical text, c460, c464) and an unread final on a DEF the binding finds invalid (t412) are
 # could-not-apply adapter-refused (ADAPT4, adapters/llvm-direct.mts's header). A matching step that
-# exits 1 still gives no answer. Its identity is the two adapter files,
+# exits 1 is could-not-apply backend-refused only by a signature (a8, 2026-11-29: the abort's site
+# in the matching log, and the arm's shape in DEF as written, read through the binding;
+# MATCHING_REFUSALS: t421, c651, c450-c452, c652, c27, c28, c18, c403, c93, c94, c36, c680); any
+# other matching abort still gives no answer. Its identity is the two adapter files,
 # the pin, kore-syntax.k (as L2's), and `env` LLVM_DIRECT_BINDING, this leg's own variable naming
 # the binding's .node file (a pinned copy of the build at main 26bfc65106), apart from KORE_K_BINDING
 # and KRUST_DIRECT_BINDING so that the L2 and L3 identities

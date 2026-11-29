@@ -2,19 +2,22 @@
 module C94-ALIAS-CAPTURE-READ
   sort SortS{} []
   sort SortT{} []
-  symbol Lbla{}() : SortS{} []
-  symbol Lblb{}() : SortS{} []
-  symbol Lblc{}() : SortT{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
   // cap{}(X) stands for \exists Y. X; applied to the variable Y, a replacement of X under the
   // binder would capture Y
   alias cap{}(SortT{}) : SortT{} where cap{}(X:SortT{}) := \exists{SortT{}} (Y:SortT{}, X:SortT{}) []
   // each constant of SortS{} denotes exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
   // no two constants of SortS{} denote one element
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
   // a => b at SortS{}
   axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
   // c => cap(Y) at SortT{}: the start's sort here
   axiom{} \rewrites{SortT{}} (Lblc{}(), cap{}(Y:SortT{})) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblc{}())) [functional{}()]
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), \bottom{SortS{}}()) [constructor{}()]
+  axiom{} \or{SortT{}}(Lblc{}(), \bottom{SortT{}}()) [constructor{}()]
 endmodule []

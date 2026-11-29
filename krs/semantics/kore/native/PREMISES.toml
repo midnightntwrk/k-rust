@@ -375,6 +375,7 @@ t789-any-member-taken = ["defaults"]
 t771-remove-none-unread = ["hooks"]
 t296-world-none-unread = ["hooks"]
 t778-free-rest-unread = ["hooks"]
+t770-exhaustive-taken = ["defaults"]
 # Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
 # from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at
 # kk:t456-list-mint-variants-off-range's (rest; a probe of the policy's other pick at a top-bit-1

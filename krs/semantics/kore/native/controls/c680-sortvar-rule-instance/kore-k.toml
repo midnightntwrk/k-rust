@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: one sort SortS{}, a constant a of SortS{} stated to denote one element, and one rewrite
 #   axiom with the sort variable X, axiom{X} \rewrites{X}(V:X, V:X). The start is a.
 #   The end. A rewrite axiom with sort parameters stands for its instances, and enters the closure

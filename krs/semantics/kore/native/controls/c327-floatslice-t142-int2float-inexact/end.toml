@@ -4,6 +4,10 @@
 # beside it from this file.
 module = "C327-FLOATSLICE-T142-INT2FLOAT-INEXACT"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); i2f, not total, gains no
+one-value axiom, so they state no rounding of the tie, and the decided default stands.
 The text: a sort F declared with hook{}("FLOAT.Float"), N with hook{}("INT.Int"); i2f declared with
 hook{}("FLOAT.int2float"), a function and not total, at the sorts K's text declares Int2Float
 (domains.md:1661); constants go and c of one argument; the one-value axioms of go and of every

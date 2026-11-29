@@ -4,6 +4,10 @@
 # it from this file.
 module = "C279-STRSLICE-SEARCH-AT-LENGTH"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); fnd and rfnd, not total,
+gain no one-value axiom, so they state nothing of the length point, and both residuals stand.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); fnd and
 rfnd declared with hook{}("STRING.find") and hook{}("STRING.rfind") at (T, T, N) : N, each
 function{}() and no total{}(); constants go and c of two arguments at N; the one-value axioms of go

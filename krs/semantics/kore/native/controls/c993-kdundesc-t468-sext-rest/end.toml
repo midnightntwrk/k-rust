@@ -4,6 +4,11 @@
 # it from this file.
 module = "C993-KDUNDESC-T468-SEXT-REST"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone; sx is not total and gains no one-value axiom, so "no one-value fact is written"
+stands of sx.
 The text: c820-kddefcite-t712-chrchar-surrogate's shape, with sx declared with hook{}("MINT.sext") at
 (N) : N, N a sort hooked INT.Int, function{}() and no total{}(), and the rewrite axiom go => c(sx(5)).
 The text's own declaration is no total one, where K's text declares signExtendMInt total

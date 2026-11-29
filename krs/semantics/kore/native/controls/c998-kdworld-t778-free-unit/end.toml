@@ -4,6 +4,8 @@
 # it from this file.
 module = "C998-KDWORLD-T778-FREE-UNIT"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: sorts K and KItem, the empty sequence dotk{}() : SortK{} as every text declares it
 (kk:t104-kseq-attributes; prelude.kore:9), a constant a of KItem, fr declared with hook{}("FFI.free")
 at (SortKItem{}) : SortK{}, function{}() and no total{}(), as K's text declares #free (ffi.md:181), and

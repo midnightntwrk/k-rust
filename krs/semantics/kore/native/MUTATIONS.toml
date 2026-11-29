@@ -2925,6 +2925,14 @@ misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #f
   replace = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hRest'''
 
 [[mutation]]
+id = "t770-exhaustive-taken"
+misunderstanding = "kk:t770-io-result-error-sorts's reading exhaustive is taken: the either-or sentence of domains.md:2505-2506 states the whole carriers of IOInt and IOString, so every element of a sort declared SortIOInt{} or SortIOString{} with no hook attribute (which the sentence reaches by that name, kk:t798-hookless-library-sort-recognition [ruling.kore] (5)) is an injected Int, String or IOError (against the registry's decided default inclusive, parameter io-result-sort-membership: the sentence names what the sorts contain and says nothing of other elements). The edit is at the labelled rule t770-io-result-inclusive (kore.k section 18, the either-or sentence of IOInt and IOString), whose right side becomes the meeting t770Point computes: a symbol of the sort that kk:t401-inj-ctor-distinct's scope test selects, with a sort below the sort in the closed subsort relation and a value; its element is apart from every injection into the sort (t401 (1)), so under the reading the theory has no model and the run answers nomodel(kk:t401-inj-ctor-distinct), the apart fact the reading meets, before any step. Not modelled: which of the text's sorts below the sort are K's Int, String and IOError (the edit reads only that some sort lies below it, every injection into it being apart from the symbol), and a text where the added symbol has no value or is outside t401's scope, where the reading adds a fact no answer here reads. native/controls/c1065-sort-io-result-sorts kills it: IOInt with the injections of Int and IOError and the added constructor extra(); under inclusive go steps to c(extra(), inj(#EOF)), which neither c rule matches (extra apart from both injections), the end {c(extra(), inj{IOError,IOFile}(#EOF))}; taken, nomodel(kk:t401-inj-ctor-distinct) (krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t770-io-result-inclusive]: t770Excludes(_:Bool) => false'''
+  replace = '''rule [t770-io-result-inclusive]: t770Excludes(B:Bool) => B'''
+
+[[mutation]]
 id = "t356-make-rest-taken"
 misunderstanding = "kk:t356-list-off-range's reading rest is taken at makeList's point: K's text states no value of LIST.make at a negative length, each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-make-off-range (kore.k section 12, makeOut). native/controls/c1020-listoff-t356-make kills it (makeList(-1, k(0)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK))"
   [[mutation.edit]]

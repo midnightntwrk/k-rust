@@ -1,20 +1,20 @@
 []
 module C653-SETVAR-LHS-SYMBOL-GUARD
   sort SortS{} []
-  symbol Lbla{}() : SortS{} []
-  symbol Lblb{}() : SortS{} []
-  symbol Lble{}() : SortS{} []
-  symbol Lblc{}(SortS{}, SortS{}) : SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // each constant denotes exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
   // each application of c to elements denotes exactly one element
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(X:SortS{}, Y:SortS{}))) []
   // no two constants denote one element
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lble{}())) []
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lble{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lble{}())) [constructor{}()]
   // no application of c denotes b's or e's element
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X:SortS{}, Y:SortS{}), Lblb{}())) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X:SortS{}, Y:SortS{}), Lble{}())) []
@@ -22,4 +22,10 @@ module C653-SETVAR-LHS-SYMBOL-GUARD
   axiom{} \rewrites{SortS{}} (Lblc{}(@X:SortS{}, @X:SortS{}), Lblb{}()) []
   // q: c(X, Y) => e at 60
   axiom{} \rewrites{SortS{}} (Lblc{}(X:SortS{}, Y:SortS{}), Lble{}()) [priority{}("60")]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblc{}(Y0:SortS{}, Y1:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblb{}(), Lblc{}(Y0:SortS{}, Y1:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lble{}(), Lblc{}(Y0:SortS{}, Y1:SortS{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}), \and{SortS{}}(X1:SortS{}, Y1:SortS{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), Lble{}(), \exists{SortS{}}(X0:SortS{}, \exists{SortS{}}(X1:SortS{}, Lblc{}(X0:SortS{}, X1:SortS{}))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

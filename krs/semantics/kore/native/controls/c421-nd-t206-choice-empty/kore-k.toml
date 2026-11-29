@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the argument derives its end
+#   from the text holding no axiom, which the shaped text's added axioms make false.
 #   Node NDHOOKS, increment 1: SET.choice at the empty set, kk:t206-collection-order-choice (4), at the
 #   registry's decided default empty-no-value (parameter collection-order-and-choice; native/DEFAULTS.toml).
 #   The text: c420's, read as there (ch is SET.choice at (T) : SortKItem{}). No axiom. The start is
