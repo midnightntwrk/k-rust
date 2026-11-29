@@ -438,6 +438,32 @@ fn a_rule_whose_left_side_a_one_way_sentence_separates_leaves_no_remainder() {
     }
 }
 
+/// kk:t401-inj-ctor-distinct's convention (settled, so no reading is recorded and the strict
+/// run answers as the default one): c444's constants `c` and `d` of `T` are plain, with no
+/// attribute, and its text writes `S < T`, so each is apart from every `inj{S, T}(y)`. At the
+/// start `inj{S, T}(a)` r1 applies and r2's left side `d` does not meet it; at `c` neither left
+/// side meets it, so `{c}` is the end (its end.toml). c448 writes `A < B` and `B < M` only, and
+/// the closure's `A < M` puts `c` apart from r's left side `inj{A, M}(a)`, so the start `c` is
+/// final (its end.toml).
+#[test]
+fn a_symbol_in_the_injection_convention_is_apart_from_an_injection_into_its_sort() {
+    for case in ["c444-inj-ctor-apart", "c448-inj-ctor-chain"] {
+        let document = catalogue().join(format!("native/controls/{case}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            match direct_record(&text, &module, &start, BUDGET, mode)
+                .unwrap()
+                .answer
+            {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(&finals), [compact("Lblc{}()")], "{case} {mode:?}");
+                }
+                other => panic!("{case} {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
 /// A valid text whose `$MODULE` names none of its modules denotes no theory, so the request is
 /// refused naming kk:t462-requested-module-absent. The contrast, the text's own module, answers
 /// finals.

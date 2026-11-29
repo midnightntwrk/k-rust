@@ -37,6 +37,17 @@
 //! covered, nor is any equation other than the finding's own and those stated facts: every new
 //! sort sits under `KItem`, so covering the relations would change every digest at an unrelated
 //! edit.
+//!
+//! The apartness of a symbol from the injections into its sort that kk:t401-inj-ctor-distinct's
+//! convention adds (`SymbolAttributes::apart_from_injections`) is not hashed either, by the same
+//! rule: it is no written sentence about the symbol but the subsort relation read through the
+//! convention's scope test. Most of the test's keys are attributes hashed here (`function`,
+//! `anywhere`, `sortInjection` by the symbol's type, `macro` or `alias`, `idem` among the
+//! algebraic axioms); one is the overload relation (a `symbol-overload{}()` attribute naming the
+//! symbol), which is left out; `macro-rec`, `alias-rec`, `unit` and the hooked-symbol sentence
+//! kind are read by the test from the written declaration and kept by no field hashed here.
+//! Hashing the source sorts would rename every finding about a constructor of `KItem` at each
+//! new sort.
 
 use std::collections::{BTreeMap, BTreeSet};
 

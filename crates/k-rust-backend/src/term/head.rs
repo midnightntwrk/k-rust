@@ -1217,6 +1217,38 @@ impl Apart {
         }
     }
 
+    /// An application of a symbol `c : S1 ... Sn -> S` and an injection `inj{S', S}(t)`, in
+    /// either order, where kk:t401-inj-ctor-distinct's convention holds of `c` at `S'`
+    /// ([`super::SymbolAttributes::apart_from_injection`]): the theory holds
+    /// `\not(\and(c(X̄), inj{S', S}(Y)))` ([ruling.kore] (6)), whose element variables range
+    /// over every element, so by the meaning of negation and conjunction
+    /// (introduction-to-matching-logic.tex:732-736) no element is in both images at any
+    /// elements of the arguments, and an application at argument patterns denotes the union of
+    /// its values at their elements (tex:704-715): `c(s̄)` and `inj{S', S}(t)` share no element
+    /// whatever `s̄` and `t` are. The injection's target must be `c`'s result sort, which the
+    /// convention fixes; a symbol with sort variables is in no scope.
+    #[must_use]
+    pub(crate) fn of_convention_injection(left: &Term, right: &Term) -> Option<Self> {
+        let selected =
+            |application: &Term, injection: &Term| match (application.kind(), injection.kind()) {
+                (
+                    TermKind::Application {
+                        symbol,
+                        sort_arguments,
+                        ..
+                    },
+                    TermKind::Injection { source, target, .. },
+                ) => {
+                    sort_arguments.is_empty()
+                        && symbol.sort_variables.is_empty()
+                        && *target == symbol.result_sort
+                        && symbol.attributes.apart_from_injection(source)
+                }
+                _ => false,
+            };
+        (selected(left, right) || selected(right, left)).then_some(Self(()))
+    }
+
     /// R-eq: disjoint denotations are equal exactly when both are empty.
     /// A provably defined side rules out equality; otherwise both sides must be undefined.
     pub(crate) fn equality(
