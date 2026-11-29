@@ -244,6 +244,7 @@ impl Builder<'_, '_> {
             }],
             overload: None,
             numbers: crate::rule::RuleNumbers::default(),
+            frontend_readings: Vec::new(),
         };
         self.rules.push(make_rule(
             lhs,

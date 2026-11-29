@@ -2183,6 +2183,7 @@ mod tests {
                     origins: Vec::new(),
                     overload: None,
                     numbers,
+                    frontend_readings: Vec::new(),
                 },
                 BTreeSet::new(),
                 None,

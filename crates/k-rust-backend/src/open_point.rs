@@ -303,6 +303,14 @@ open_points! {
     /// whose outcome rests on either reads it (`crate::hookless`).
     pub const HOOKLESS_TOKEN_LITERAL: Self = Self::at("hookless-token-literal");
 
+    /// kk:t443-hookless-token-beyond-regex: whether `#token(t, S)`, at a hookless token sort `S`
+    /// whose token productions match no text `t` at its full length, still names an element of
+    /// `S`. The KORE writes the token as a domain value and no longer shows the point, so the
+    /// frontend lists the reading it took on the axiom that holds the token
+    /// (`k_rust_kore::names::KoreAttribute::AxiomReadings`), and each step or equation
+    /// application by that axiom answers it (`crate::rule::RuleAttributes::frontend_readings`).
+    pub const HOOKLESS_TOKEN_BEYOND_REGEX: Self = Self::at("hookless-token-beyond-regex");
+
     /// kk:t104-kseq-attributes: whether K's sequences are free, and in particular (c), whether
     /// every element of `SortK{}` is a finite sequence. The written KORE carries (b), kseq's
     /// injectivity and its distinctness from dotk, through `constructor{}()` under every reading
@@ -1081,6 +1089,12 @@ pub(crate) const RESIDUE: &str = "residue";
 /// kk:t440-hookless-token-dv's reading `distinct-elements`: each domain value of a hookless sort
 /// is one element, and two of different decoded strings are different elements.
 pub const DISTINCT_ELEMENTS: &str = "distinct-elements";
+/// kk:t443-hookless-token-beyond-regex's reading `element`: `#token(t, S)` at a hookless sort
+/// names the token of `S` whose text is `t` whatever the sort's token productions match, the
+/// reading the frontend takes in writing it as a domain value and lists on the axiom
+/// ([`crate::rule::RuleAttributes::frontend_readings`]).
+pub const HOOKLESS_TOKEN_ELEMENT: ParameterReading =
+    ParameterReading::at(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX, "element");
 /// kk:t439-kompiled-start's reading `initializer-value`: the start's `<generatedCounter>` holds
 /// what the equation of the counter cell's initializer states, reached through the equation of
 /// the symbol `topCellInitializer` names. A start that writes that content itself (the

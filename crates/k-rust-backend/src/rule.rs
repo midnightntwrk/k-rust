@@ -1231,6 +1231,17 @@ pub struct RuleAttributes {
     /// The numbers the axiom's marks state, read as K's text reads them; [`Self::priority`] is
     /// the backend's rank, the least of them.
     pub numbers: RuleNumbers,
+    /// The readings of KCore's open parameters the axiom rests on, as its
+    /// [`KoreAttribute::AxiomReadings`] lists them, in its order: points of the K text its KORE
+    /// no longer shows, which the frontend met in writing it (a `#token` of a hookless sort
+    /// beyond its token productions, `hookless-token-beyond-regex`). The axiom states what the
+    /// K text states under them only, so every step or equation application by it rests on
+    /// them, and on nothing else of the axiom's: where the reading gives the axiom no
+    /// instance, it applies nowhere, which a refuted match or `requires` already holds. A
+    /// default-mode run takes each where the axiom applies and records it, a strict run stops
+    /// there naming the first, and work no run answers with withholds the application
+    /// ([`Self::readings_answer`]). Empty for an axiom without the attribute.
+    pub frontend_readings: Vec<crate::open_point::ParameterReading>,
 }
 
 /// The number `owise{}()` states (kk:t02-step-successors [ruling.kore] (1); user_manual.md
@@ -2364,9 +2375,13 @@ impl<'a> VariableRenaming<'a> {
             origins: _,
             overload,
             numbers,
+            frontend_readings,
         } = left;
         *priority == right.priority
             && *numbers == right.numbers
+            // What the axiom rests on: two axioms of one pattern that rest on different
+            // readings state different things of the K text.
+            && *frontend_readings == right.frontend_readings
             && *label == right.label
             && *unique_id == right.unique_id
             && *simplification == right.simplification
@@ -6217,7 +6232,22 @@ impl RuleAttributes {
             }],
             overload: overload_pair(attributes)
                 .map_err(|_| AxiomError::MalformedAttribute(MALFORMED_OVERLOAD.into()))?,
+            frontend_readings: axiom_readings(attributes)?,
         })
+    }
+
+    /// How a step or an equation application by the axiom answers the readings it rests on
+    /// ([`Self::frontend_readings`]), with the point of the first; `None` where it rests on
+    /// none. Asked only where the axiom applies.
+    pub(crate) fn readings_answer(
+        &self,
+    ) -> Option<(crate::open_point::OpenPoint, crate::open_point::Answer)> {
+        let first = self.frontend_readings.first()?;
+        let point = crate::open_point::OpenPoint::at(first.parameter);
+        Some((
+            point,
+            crate::open_point::answer(point, &self.frontend_readings),
+        ))
     }
 
     /// The axiom's unique id when it picks out this axiom alone: `None` when the axiom carries
@@ -6298,6 +6328,68 @@ const UNKNOWN_UNIQUE_ID: &str = "UNKNOWN";
 
 /// Why a `symbol-overload` attribute is malformed.
 pub(crate) const MALFORMED_OVERLOAD: &str = "symbol-overload must contain two nullary symbols";
+
+/// The readings an axiom's [`KoreAttribute::AxiomReadings`] lists
+/// ([`RuleAttributes::frontend_readings`]): string arguments in pairs, a registry parameter's
+/// name ([`crate::open_point::Parameter::named`]) and one of its entry's readings at its point.
+/// Empty without the attribute; an error where it is written twice or a pair names no such
+/// reading, since what the axiom rests on is then unknown.
+fn axiom_readings(
+    attributes: &kore::Attributes,
+) -> Result<Vec<crate::open_point::ParameterReading>, AxiomError> {
+    fn text(argument: &kore::Pattern) -> Result<&str, &'static str> {
+        match argument {
+            kore::Pattern::String(text) => text
+                .as_utf8()
+                .map_err(|_| "has an argument that is not UTF-8"),
+            _ => Err("has an argument that is not a string"),
+        }
+    }
+    let malformed = |problem: &str| {
+        AxiomError::MalformedAttribute(format!(
+            "{} {problem}",
+            KoreAttribute::AxiomReadings.as_str()
+        ))
+    };
+    let mut lists = attributes.0.iter().filter_map(|attribute| match attribute {
+        kore::Pattern::Application { symbol, arguments }
+            if symbol.name == KoreAttribute::AxiomReadings.as_str() =>
+        {
+            Some(arguments)
+        }
+        _ => None,
+    });
+    let Some(arguments) = lists.next() else {
+        return Ok(Vec::new());
+    };
+    if lists.next().is_some() {
+        return Err(malformed("is written twice"));
+    }
+    let (pairs, remainder) = arguments.as_chunks::<2>();
+    if !remainder.is_empty() {
+        return Err(malformed("has arguments that are not in pairs"));
+    }
+    pairs
+        .iter()
+        .map(|[parameter, reading]| {
+            let (name, reading) = (
+                text(parameter).map_err(malformed)?,
+                text(reading).map_err(malformed)?,
+            );
+            let parameter = crate::open_point::Parameter::named(name)
+                .ok_or_else(|| malformed(&format!("names {name}, no registry parameter")))?;
+            let reading = parameter
+                .readings
+                .iter()
+                .find(|known| **known == reading)
+                .ok_or_else(|| malformed(&format!("names {reading}, no reading of {name}")))?;
+            Ok(crate::open_point::ParameterReading {
+                parameter: parameter.name,
+                reading,
+            })
+        })
+        .collect()
+}
 
 /// The `(greater, lesser)` symbols of a `symbol-overload` (or `overload`) attribute, `None`
 /// without one; `Err` when its arguments are not two nullary symbol applications.
@@ -8079,6 +8171,7 @@ mod tests {
                 origins: vec![],
                 overload: None,
                 numbers: RuleNumbers::default(),
+                frontend_readings: Vec::new(),
             },
         );
         assert_eq!(

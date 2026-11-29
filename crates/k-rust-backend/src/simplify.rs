@@ -12447,13 +12447,33 @@ fn hookless_equation_attempt(
 /// Asked of the verdict as the caller receives it, served by the condition memo or decided, so
 /// that each attempt answers in its own scope. Out of line, as the rest of the attempt is
 /// (`tests::recursion_stack`).
+///
+/// A verdict that the `requires` holds uses the instance, which is what the axiom states only
+/// under the readings it rests on (`RuleAttributes::frontend_readings`), so it answers them too,
+/// as the rows above: recorded in a default-mode run, a strict run stops naming `term`, and work
+/// no run answers with leaves the attempt undecided. A refutation uses no instance and holds
+/// in every reading, since a reading that gives the axiom no instance refutes it too.
 #[inline(never)]
 fn requires_reading_verdict(
     rule: &RewriteRule,
     term: &Term,
     verdict: EquationCondition,
 ) -> SimplifyResult<EquationCondition> {
-    reads_verdict(rule.computed_attributes.requires_reads, Some(term), verdict)
+    let verdict = reads_verdict(rule.computed_attributes.requires_reads, Some(term), verdict)?;
+    if !matches!(verdict, EquationCondition::Satisfied(_)) {
+        return Ok(verdict);
+    }
+    match rule.attributes.readings_answer() {
+        None | Some((_, crate::open_point::Answer::Read)) => Ok(verdict),
+        Some((point, crate::open_point::Answer::Open)) => Err(SimplificationError::OpenPoint {
+            point,
+            term: term.clone(),
+        }
+        .into()),
+        Some((_, crate::open_point::Answer::Withhold)) => Ok(EquationCondition::Indeterminate(
+            ConditionIndeterminacy::ImplicationIndeterminate,
+        )),
+    }
 }
 
 /// [`requires_reading_verdict`] of an attempt of an equation whose `requires` reads the rows of

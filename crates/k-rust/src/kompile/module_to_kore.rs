@@ -33,6 +33,7 @@ mod binders;
 mod equations;
 mod roles;
 pub(super) mod selectors;
+mod token_readings;
 
 #[cfg(any(debug_assertions, feature = "kompile-invariant-checks"))]
 use super::invariants::emitted::{EmittedTheory, emitted_from};
@@ -983,9 +984,19 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
         condition_form: ConditionForm::for_backend(options.backend),
     };
     let mut emitted_sources = Vec::new();
+    // The readings an axiom rests on at points of its K text the KORE no longer shows, listed on
+    // it (`token_readings`). A claim lists none yet: its proof has no channel for them on this
+    // branch (ticket krust-hookless-dv-reading-claims).
+    let token_texts = token_readings::TokenTexts::new(&visible, &subsorts, &sorts);
     // Invariant: `modules.macros` and `modules.semantics.sentences` hold the emitted sentences of the rules of `module_rules` before `rule`, and `owise_competitors` holds the module's owise competitors once an owise equation has scanned for them; each rule is emitted once.
     for rule in &module_rules {
-        let emitted = emit_rule_or_claim(rule, false, &emission_context, &mut owise_competitors)?;
+        let mut emitted =
+            emit_rule_or_claim(rule, false, &emission_context, &mut owise_competitors)?;
+        if let Some(readings) = token_texts.attribute(rule)
+            && let KoreSentence::Axiom { attributes, .. } = &mut emitted
+        {
+            attributes.0.push(readings);
+        }
         check_variable_sorts(&emitted, &|| describe_source_sentence(rule))?;
         #[cfg(any(debug_assertions, feature = "kompile-invariant-checks"))]
         check_emitted_rule(&semantics_theory, &emitted, rule);
