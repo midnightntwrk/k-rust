@@ -32,20 +32,29 @@ simplification attribute (no claim, kk:t217-simp-ens), its body through the prem
 and k(b) is unstated: in the model above k(b) is final; in the model k(0) = k(1) = k(2) = {0}, which
 satisfies every written sentence, k(b) is k(a)'s element and steps to a. Under unique-output and
 attribute-only the attribute states no injectivity, and the ends differ by the same two models.
-The ends differ by models under the default, and no reading of another entry the text reaches
-decides between them: that is the unstated fact's case, kk:t423-unstated-fact-conditional-end's
-conditioned finals list, which no executor emits before its normal form is ruled (../SCHEMA.md
-2.3), and the interim answer is unsupported("KK-WAVE0-L3-UNSTATED").
-So t493's point bears, and the strict end is open on it. In default mode the end is the interim
-ticket, the [default_end] below. What this control kills: t493-criterion-premise-unread
+The default end. The text has c1660's models, so its default end is c1660's, by c1660's argument:
+whether k(b) is k(a)'s element is a fact the fixed theory does not state
+(kk:t423-unstated-fact-conditional-end (6)(ii); k-rust-a8's ruling of 2026-11-30, CONDEND2), the
+facts beside it written (k(b), k(a) and a one element each, a apart from b; t423 (7)), so the end is
+one conditioned list (../SCHEMA.md 2.3, CONDNF): k(b) cut by k(a), W1; and, under W2's predicate
+\ceil(\and(k(a), k(b))), a cut by k(a), whether a is k(a)'s element being again not stated (k(0) =
+k(1) = k(2) = {0}: it is, and a loops with no final; k(0) = k(1) = {2}, k(2) = {0}: it is not, and a
+is final). kore.k computes it by rules [t423-condnf-split], [t13-condnf-cut-apart],
+[t14-condnf-decided], [t423-condnf-final]. Until CTL9 this control expected the interim
+unsupported("KK-WAVE0-L3-UNSTATED").
+So t493's point bears, and the strict end is open on it. In default mode the end is the conditioned
+list, the [default_end] below. What this control kills: t493-criterion-premise-unread
 (MUTATIONS.toml) reads no equation under a premise, so k heads none, k is one way and the end is
-the finals k(b), not the ticket; native/controls/c1660-kdt493new-injective-equated, whose equation
-is bare, does not tell the two apart.
+the finals k(b), not that list (by argument); native/controls/c1660-kdt493new-injective-equated,
+whose equation is bare, does not tell the two apart.
 '''
 
 [[end]]
 open = "kk:t493-injective-attribute-alone"
 
 [default_end]
-unsupported = "KK-WAVE0-L3-UNSTATED"
+finals = [
+  '''\and{SortS{}}(Lblk{}(Lblb{}()), \not{SortS{}}(Lblk{}(Lbla{}())))''',
+  '''\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblk{}(Lbla{}())), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblk{}(Lbla{}()), Lblk{}(Lblb{}()))))''',
+]
 defaults = { injective-attribute-meaning = "injectivity-unless-equated" }

@@ -34,8 +34,9 @@
 #   k(b), the [default_end] below; under the hypothesis
 #   kk:t493-injective-attribute-alone#injectivity-unless-equated, which assumes the default, the same.
 #   The mutations t493-attribute-only-taken and t493-unique-output-taken (injectiveOneWay false) leave
-#   k's one-way fact unstated, and kore.k answers the missing fact's ticket,
-#   unsupported("KK-WAVE0-L3-UNSTATED"), which is not the finals.
+#   k's one-way fact unstated, and the end is then c86's conditioned list (k(b) cut by k(a); a cut by
+#   k(a) under \ceil(\and(k(a), k(b)))), which is not the finals k(b) (by argument; the kills were
+#   measured when kore.k answered the missing fact's ticket, unsupported("KK-WAVE0-L3-UNSTATED"), there).
 
 [inputs]
 DEF = { "$file" = "c116-kdefaults-t493-one-way-unstated.kore" }
