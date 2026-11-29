@@ -10,7 +10,8 @@
 // reading of kk:t03-applied-rule-blocks each (the adapter's header, "Hypotheses"): applied-blocks,
 // which the default run's record lists, is answered by the default run, the strict document's
 // answer, and its end is its own document's; undefined-rhs-does-not-block, which the record does not
-// list, is could-not-apply, adapter-refused; and `strict` mode refuses either before krust runs.
+// list, is could-not-apply, adapter-refused, stating the default run's readings; and `strict` mode
+// refuses either before krust runs, with `readings: []`.
 // No KORE or K is read, composed or compared here as text.
 import { describe, expect, test } from "bun:test";
 import { createRequire } from "node:module";
@@ -73,14 +74,16 @@ describe("c75: the strict document is run by krust", () => {
   });
 });
 
-function expectRefused(answer: any, id: string) {
+// `ran`: the default run's answer where the adapter ran krust, whose `readings` and `picks` the
+// refusal states (the adapter's header, "Hypotheses"); absent where nothing ran.
+function expectRefused(answer: any, id: string, ran?: any) {
   expect(answer.end).toBe("could-not-apply");
   expect(answer.class).toBe("adapter-refused");
   expect(answer.reason.startsWith("adapter-refused:")).toBe(true);
   expect(answer.reason).toContain(id);
-  expect(answer.readings).toEqual([]);
+  expect(answer.readings).toEqual(ran ? ran.readings : []);
   expect(answer.cells).toBeUndefined();
-  expect(answer.picks).toBeUndefined();
+  expect(answer.picks).toEqual(ran ? ran.picks : undefined);
 }
 
 describe("c75: a hypothesis the default run's record lists is accepted", () => {
@@ -104,7 +107,12 @@ describe("c75: a hypothesis the default run's record does not list is refused", 
     const { status, answer, stderr } = run(inputsOf(readDocument(NOT_BLOCK[0])));
     expect(stderr).toBe("");
     expect(status).toBe(0);
-    expectRefused(answer, NOT_BLOCK[1]);
+    // The refusal states the readings the default run took, the strict document's run's, which
+    // lists applied-blocks: refusing the hypothesis does not unmake them.
+    const plain = run(inputsOf(readDocument(STRICT)));
+    expect(plain.status).toBe(0);
+    expect(plain.answer.readings).toContain(APPLIED[1]);
+    expectRefused(answer, NOT_BLOCK[1], plain.answer);
   });
 });
 
