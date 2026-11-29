@@ -178,8 +178,10 @@ reason = "the ruling refuses a start that is no valid pattern in the module's sc
 # so the waivers of c13 and c24 (KK-EQ-SILENT) and of t423 (KK-WAVE0-L3-UNSTATED) are gone, each
 # measured by krust krun of the branch's kore.k and answer.ts --expect. The waivers below are of
 # conditions 5b does not write: a residual's definedness where a step drops it.
-# cases/c42-total-no-equation is written too and has no waiver: its DEF, a kompiled text, exceeds
-# the argument limit of krust krun's -c, so kore.k's answer there was not run when written.
+# cases/c42-total-no-equation is written too and has no waiver: since KDCONDEND2 (W3, kore.k section
+# 5b) kore.k reaches its two conditioned finals, yes(3) under even(3) = true and no(3) under its \not,
+# measured through the binding from krust krun's depth-0 state (--config-file DEF=; 2.0M polls, 42
+# steps); kore.k's Set holds the two finals in the other order than the expectation writes them.
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
