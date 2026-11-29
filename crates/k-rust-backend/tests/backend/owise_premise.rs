@@ -181,7 +181,7 @@ fn assert_reads_in_order(definition: &BackendDefinition, source: &str) {
         );
         for reading in leaf.readings() {
             ids.insert(point.parameter().reading_id(reading.reading));
-            assert_eq!(reading.parameter, point.parameter, "{source}");
+            assert_eq!(reading.parameter, point.parameter_name(),"{source}");
         }
     }
     assert_eq!(

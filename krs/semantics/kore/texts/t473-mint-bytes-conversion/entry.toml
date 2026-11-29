@@ -93,3 +93,6 @@ source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:2890-2891 (K 7.1.337)"
 quote = '''  /*@ Machine integer of bit width and value. */
   syntax {Width} MInt{Width} ::= r"[\\+\\-]?[0-9]+[pP][0-9]+" [token, prec(2), hook(MINT.literal)]'''
+
+[rules]
+undescribed = ["MINT.bytes2MInt"]

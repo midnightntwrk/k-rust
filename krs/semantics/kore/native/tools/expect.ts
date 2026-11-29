@@ -704,14 +704,36 @@ function classify(tableOf: Map<string, Hypothesis>, value: unknown, where: strin
   return { readings: sorted, document };
 }
 
-// A control's end.toml keys: module, argument, end, and optionally module_absent = true. `readings`
-// outside a block is refused here (END_BLOCKS).
+// A control's end.toml keys: module, argument, end, and optionally module_absent = true and
+// default_end (CONTROL_DEFAULT_END). `readings` outside a block is refused here (END_BLOCKS).
 function controlKeys(doc: Record<string, unknown>, where: string): void {
-  const keys = Object.keys(doc).filter((k) => k !== "module_absent").sort();
+  const keys = Object.keys(doc).filter((k) => k !== "module_absent" && k !== "default_end").sort();
   if (JSON.stringify(keys) !== JSON.stringify(["argument", "end", "module"])) {
-    throw new Refusal(`${where}: keys must be module, argument (${CONTROLS_ARGUE_THEIR_END}) and [[end]] blocks (${END_BLOCKS}), and optionally module_absent, found ${JSON.stringify(Object.keys(doc))}`);
+    throw new Refusal(`${where}: keys must be module, argument (${CONTROLS_ARGUE_THEIR_END}) and [[end]] blocks (${END_BLOCKS}), and optionally module_absent and default_end (${CONTROL_DEFAULT_END}), found ${JSON.stringify(Object.keys(doc))}`);
   }
   if (doc.module_absent !== undefined && doc.module_absent !== true) throw new Refusal(`${where}: module_absent is written only as true (${MODULE_ABSENT})`);
+  if (doc.module_absent !== undefined && doc.default_end !== undefined) throw new Refusal(`${where}: default_end beside module_absent, whose every end is refused (${MODULE_ABSENT})`);
+}
+
+// CONTROL_DEFAULT_END (k-rust-a8's ruling (2), 2026-11-29): a control's end.toml may state a
+// top-level [default_end] beside its [[end]] blocks: one end key and `defaults`, the table
+// parameter = reading of the registry's decided readings that end is taken under. The strict block
+// then states what the text settles, an open end; the strict document (readings{}()) is written
+// from default_end, since kore.k's no-hypothesis run answers each decided point's default, as an
+// entry's is (DEFAULT_MODE_DOCUMENT). The defaults then stand in default_end only: the strict block
+// stating its own `defaults` beside it is refused, and so is a default_end beside a strict end that
+// is not open. The shape is checked here; tools/check.py checks `defaults` against the registry.
+const CONTROL_DEFAULT_END =
+  "a control's [default_end] (one end key and defaults) is its strict document's end, beside an open strict block that states no defaults";
+
+function controlDefaultEnd(value: unknown, strict: Block, where: string): End {
+  const t = { ...table(value, where) };
+  if (t.defaults === undefined) throw new Refusal(`${where}: no defaults (${CONTROL_DEFAULT_END})`);
+  defaultsOfBlock(t.defaults, `${where}.defaults`);
+  delete t.defaults;
+  if (strict.end.open === undefined) throw new Refusal(`${where}: beside a strict end that is not open (${CONTROL_DEFAULT_END})`);
+  if (strict.defaults !== undefined) throw new Refusal(`${where}: beside defaults on the strict block; they stand in default_end only (${CONTROL_DEFAULT_END})`);
+  return endOf(t, where);
 }
 
 // A control's blocks (END_BLOCKS), read from its end.toml's `end` value: each block's end and its
@@ -918,6 +940,9 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     if (!absent && !modules.includes(doc.module)) throw new Refusal(`${id}/${text}: no module ${doc.module}`);
     if (absent && modules.includes(doc.module)) throw new Refusal(`${id}/${text}: a module ${doc.module}, against ${MODULE_ABSENT}`);
     const blocks = blocksOf(doc.end, `${id}/end.toml end`);
+    const defaultEnd = doc.default_end === undefined
+      ? undefined
+      : controlDefaultEnd(doc.default_end, blocks.find((b) => b.readings.length === 0)!, `${id}/end.toml default_end`);
     blocks.forEach((block, i) => {
       const where = `${id}/end.toml end[${i}]`;
       if (absent && block.end.refused !== MODULE_ABSENT_ENTRY) throw new Refusal(`${where}: not refused = "${MODULE_ABSENT_ENTRY}" (${MODULE_ABSENT})`);
@@ -929,8 +954,12 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
         return;
       }
       if (statesInadmissible) throw new Refusal(`${where}: its end is ${TICKET_INADMISSIBLE}, but its readings are admissible`);
-      const finals = finalsOf(binding, def, module, id, block.end, where);
-      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end: block.end, finals, readings: hyps.readings, argument });
+      // CONTROL_DEFAULT_END: the strict document takes default_end where the control states one.
+      const defaultMode = defaultEnd !== undefined && block.readings.length === 0;
+      const end = defaultMode ? defaultEnd : block.end;
+      const endWhere = defaultMode ? `${id}/end.toml default_end` : where;
+      const finals = finalsOf(binding, def, module, id, end, endWhere);
+      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end, finals, readings: hyps.readings, argument, ...(defaultMode ? { defaultMode } : {}) });
     });
   }
   return out;
@@ -997,7 +1026,8 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     `# A kink case of the native kore.k (native/FLOW.toml): ${p.id}.`,
     `# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.`,
     `# Written by native/tools/expect.ts from ${path.basename(p.source)}; do not edit it by hand.`,
-    ...(p.defaultMode && p.backend === undefined ? [`# Its end is [ruling.kore.default_end]: the entry has a [default] (expect.ts's rule DEFAULT_MODE_DOCUMENT).`] : []),
+    ...(p.defaultMode && p.backend === undefined && p.argument === undefined ? [`# Its end is [ruling.kore.default_end]: the entry has a [default] (expect.ts's rule DEFAULT_MODE_DOCUMENT).`] : []),
+    ...(p.defaultMode && p.argument !== undefined ? [`# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).`] : []),
     ...(p.defaultMode && p.backend !== undefined ? [`# Its end is [ruling.kore.default_end]: the case states one (expect.ts's rule CASE_DEFAULT_END).`] : []),
     ...(p.backend !== undefined ? [`# Its text is the case's ${p.backend} kompiled text (expect.ts's rule CASE_TEXTS).`] : []),
     ...argument,
@@ -1204,6 +1234,43 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     }
     report(got === want, `case document: ${name}`, got, want);
   }
+  // CONTROL_DEFAULT_END: a control's [default_end] beside its strict block.
+  const strictBlock = (end: End, defaults?: Record<string, string>): Block => ({ end, readings: [], ...(defaults ? { defaults } : {}) });
+  const fixtureDefaults = { "fixture-point": "first" };
+  const controlModes: [string, unknown, Block, string][] = [
+    ["a default_end beside an open strict block: its end", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ open: [own] }), JSON.stringify(nomodelEnd)],
+    ["a finals default_end: its end", { finals: [], defaults: fixtureDefaults }, strictBlock({ open: [own, other] }), JSON.stringify({ finals: [] })],
+    ["a default_end with no defaults", { ...nomodelEnd }, strictBlock({ open: [own] }), "refused"],
+    ["a default_end with empty defaults", { ...nomodelEnd, defaults: {} }, strictBlock({ open: [own] }), "refused"],
+    ["a default_end with `readings` for defaults", { ...nomodelEnd, readings: fixtureDefaults }, strictBlock({ open: [own] }), "refused"],
+    ["a default_end with two end keys", { ...nomodelEnd, finals: [], defaults: fixtureDefaults }, strictBlock({ open: [own] }), "refused"],
+    ["a default_end beside a strict end that is not open", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ finals: [] }), "refused"],
+    ["a default_end beside a strict block's own defaults", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ open: [own] }, fixtureDefaults), "refused"],
+  ];
+  for (const [name, value, strict, want] of controlModes) {
+    let got: string;
+    try {
+      got = JSON.stringify(controlDefaultEnd(value, strict, name));
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      got = "refused";
+    }
+    report(got === want, `control document: ${name}`, got, want);
+  }
+  // controlKeys: default_end is admitted, and refused beside module_absent.
+  const keysOf = (doc: Record<string, unknown>): string => {
+    try {
+      controlKeys(doc, "fixture");
+      return "admitted";
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      return "refused";
+    }
+  };
+  const base = { module: "M", argument: "a", end: [] };
+  report(keysOf({ ...base, default_end: {} }) === "admitted", "control keys: default_end admitted", keysOf({ ...base, default_end: {} }), "admitted");
+  report(keysOf({ ...base, module_absent: true, default_end: {} }) === "refused", "control keys: default_end beside module_absent", keysOf({ ...base, module_absent: true, default_end: {} }), "refused");
+  report(keysOf({ ...base, defaults: {} }) === "refused", "control keys: a top-level defaults", keysOf({ ...base, defaults: {} }), "refused");
   // DEFAULT_END_RESTATES without the binding: ends of keys other than finals, and the outcome's kind.
   const noFinals = (a: End, b: End, w: string): boolean => endsAgree(a, b, () => { throw new Refusal(`${w}: finals read without the binding`); }, () => null, w);
   const kindOf = (r: Restatement): string => r.kind === "agrees" ? `agrees:${r.reading}` : r.kind === "mismatch" ? `mismatch:${r.reading}` : r.kind;

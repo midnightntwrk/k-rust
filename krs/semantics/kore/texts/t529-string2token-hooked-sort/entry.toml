@@ -87,3 +87,6 @@ text = "kink-flow refuses a definition that declares a token-creating hook into 
 [[note]]
 implementation = "kore.k"
 text = "kore.k at b5121336b4 (krust krun of its kcompile, a hand-written module declaring a hooked-symbol of (SortString{}) : SortInt{} with hook{}(\"STRING.string2token\"), SortInt{} hooked INT.Int, and the rewrite d{}() => s2i{}(\\dv{SortString{}}(\"07\")) from d{}()) answers unsupported(\"KK-WAVE0-S2-HOOK\"): its token hooks' signature names a token sort with no hook (TOKENSLICE, sigSort at tokenDomain), so the application fails the signature test at Int and the gate answers its hook ticket, at a literal string as at any other."
+
+[rules]
+hook = ["STRING.string2token"]

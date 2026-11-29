@@ -20,7 +20,7 @@ regenerate = [
   "From the package: with mpfr 4.2.2-1 installed, gzip -dc its share/info/mpfr.info.gz into specs/local/mpfr-4.2.2/mpfr.info, then check sha256 against this row.",
   "From the upstream release: take mpfr-4.2.2.tar.xz from the MPFR project's release page, check its signature, extract doc/mpfr.info into specs/local/mpfr-4.2.2/mpfr.info, and compare its sha256 with this row; a different hash means the line numbers the entries quote must be read again.",
 ]
-quoted_by = ["kk:t472-floatformat-mpfr-precision"]
+quoted_by = ["kk:t472-floatformat-mpfr-precision", "kk:t797-floatformat-hex-binary"]
 
 [[spec]]
 name = "n1570"
@@ -33,7 +33,7 @@ regenerate = [
   "curl -L -o specs/local/n1570/n1570.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
 ]
 cited_as = "page:paragraph, the printed page number (the PDF page is 18 more), section 7.21.6.1"
-quoted_by = ["kk:t472-floatformat-mpfr-precision"]
+quoted_by = ["kk:t472-floatformat-mpfr-precision", "kk:t797-floatformat-hex-binary"]
 
 [[spec]]
 name = "n2176"
@@ -59,7 +59,7 @@ regenerate = [
   "curl -L -o specs/local/n3220/n3220.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
 ]
 cited_as = "page:paragraph, the printed page number (the PDF page is 13 more), section 7.23.6.1"
-quoted_by = ["kk:t472-floatformat-mpfr-precision"]
+quoted_by = ["kk:t472-floatformat-mpfr-precision", "kk:t797-floatformat-hex-binary"]
 
 [[spec]]
 name = "rfc8259"

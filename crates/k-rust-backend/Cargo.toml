@@ -38,6 +38,11 @@ k-rust-hook-wasmtime = { path = "../k-rust-hook-wasmtime", optional = true }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# The build script writes `open_point::PARAMETERS` from `kcore/open-points.toml` and the
+# catalogue's `entry.toml` files (build.rs).
+[build-dependencies]
+toml.workspace = true
+
 [dev-dependencies]
 indoc.workspace = true
 insta.workspace = true

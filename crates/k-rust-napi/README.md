@@ -377,7 +377,7 @@ value and refuses nothing.
 
 `kompileShape(definitionText)` is a conversion, not a rewrite: it writes a new control, the one
 kompile writes for the same declarations as far as their constructors go, and returns
-`{ text, applied, skipped }`. Each constructor (a symbol marked `constructor`, or one
+`{ text, applied, skipped, contradictions }`. Each constructor (a symbol marked `constructor`, or one
 `markFreeConstructors` would mark) gets the marks it lacks of `constructor{}()`, `functional{}()`
 and `injective{}()`, and after the module's last sentence come kompile's axioms in its order:
 per constructor its functional axiom, for arity above 0 its injectivity axiom, and a no-confusion
@@ -386,9 +386,32 @@ states these itself, so it takes no hypothesis; `applied` lists every mark and a
 (`module`, `sentence`, `symbol`, `other`, `sort`, `added`). An axiom the text already states is
 given kompile's attribute (`functional-attribute`, `constructor-attribute`) instead of being
 written twice, so a second run adds nothing. A sort that may hold other elements (domain values,
-a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. It throws, naming the
-sentence, for a text of other than one module, a symbol of another class (hooked, injection,
-collection laws, `anywhere`, macros), and an axiom equating a constructor's applications.
+a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. Kompile's sort
+injection `inj{From, To}(From) : To [sortInjection{}()]` is shaped too: the subsort relation is
+the one the text's subsort axioms (`[subsort{A, B}()]`) state, the injection composition axiom is
+written (`injection-composition-axiom`), and a sort's no-junk axiom takes a disjunct
+`\exists{S}(Val:A, inj{A, S}(Val:A))` per sort below it in the transitive closure. An anywhere
+symbol declared as kompile declares an overloading symbol (`anywhere{}()`, `functional{}()`,
+`injective{}()`, no `constructor` or `total`) gets every axiom a constructor gets and no mark, and
+an axiom whose `symbol-overload` attribute names it must be kompile's overload equation
+`f(K0, inj(K1), …) = g(K0, K1, …)`. Where `g` is a constructor of `f`'s sort, the control then
+holds both that equation and the no-confusion axiom between `f` and `g`, which deny each other
+wherever `g`'s argument sorts are inhabited (kompile writes both). Each such pair is listed in
+`contradictions` (`module`, `sentence`: the equation's, `symbol`: `f`, `other`: `g`, `sort`:
+`f`'s, `kind`: `overload-vs-no-confusion`), inhabitation untested, on every run including a run
+on the function's own output (unlike `applied`, which that run leaves empty), so a consumer does
+not take such a control as consistent unruled. A function marked `idem{}()` or `unit{}(u())` gets the law
+axioms those marks state (`idem-axiom`, `unit-axiom`, before its functional axiom), and one marked
+`assoc{}()` the associativity axiom (`assoc-axiom`); kompile writes no `assoc` mark, so that axiom
+is never inferred. It throws,
+naming the sentence, for a text of other than one module, a symbol of another class (hooked,
+collection laws, macros, an injection or anywhere symbol declared otherwise; `unit` or `idem` on
+a symbol not marked function, whose law kompile writes only for functions; a law on a function
+not of one sort `S × S → S`, or with a unit not a constant of `S`), an axiom equating a
+constructor's applications, another axiom carrying an anywhere symbol's overload attribute, and a
+subsort relation kompile would not state (a `subsort` attribute
+off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named as an
+overloading symbol).
 
 Three exports serve running a native case on the LLVM backend (`k_rust::llvm_wrap`).
 `addKPrelude(definitionText)` returns `{ text, applied }` with the declarations of `SortK`,

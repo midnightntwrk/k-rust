@@ -1,0 +1,22 @@
+[]
+module C998-KDWORLD-T778-FREE-UNIT
+  sort SortS{} []
+  sort SortK{} []
+  sort SortKItem{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortK{}) : SortS{} []
+  // the empty sequence, as every text declares it (prelude.kore:9)
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortKItem{} []
+  // fr is FFI.free, by its hook, at K's signature, declared a function and not total, as K's text declares #free (ffi.md:181)
+  hooked-symbol Lblfr{}(SortKItem{}) : SortK{} [function{}(), hook{}("FFI.free")]
+  // dotk, a, go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortK{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortK{}))) []
+  // go steps to c of fr at a
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfr{}(Lbla{}()))) []
+endmodule []

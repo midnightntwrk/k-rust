@@ -826,10 +826,9 @@ pub const READING_MODE: ReadingModeArg = ReadingModeArg::Default;
 /// Whether `reading` is decided: the registry row of its parameter has a choice that takes it,
 /// its `default`, or one of its policy's `picks` (k-rust-backend `Choice::admits`). This is the
 /// one test k-rust's default mode applies before it takes and records a reading
-/// (`open_point::answer`), so a default-mode run records no other; k-rust's own test
-/// `the_parameters_mirror_kcores_registry` holds `PARAMETERS` to `kcore/open-points.toml` row by
-/// row, so the answer is the registry's. A parameter this build's registry does not hold is not
-/// decided.
+/// (`open_point::answer`), so a default-mode run records no other; k-rust's build generates
+/// `PARAMETERS` from `kcore/open-points.toml` row by row, so the answer is the registry's. A
+/// parameter this build's registry does not hold is not decided.
 #[must_use]
 pub fn reading_decided(reading: &ReadingOutput) -> bool {
     k_rust_backend::open_point::Parameter::named(&reading.parameter)

@@ -1,0 +1,2024 @@
+# The case plan (n1/README.md, "The case plan"): for each ruled row with no case (COLUMNS.json's
+# `case` column empty, 200 rows at main 04aef38d3d), the one program that would give it a case.
+# Analysis, not programs: writing them is KRS's, or whoever takes a group. COLUMNS.json joins this
+# file to the rows (counts.casePlan; uncovered.casePlanUnplanned, casePlanWithCase); a structural
+# error stops n1.ts. A group whose program lands moves its rows to casePlanWithCase and is dropped.
+# Written by e5's lanes, one per family group (2026-11-29).
+
+# ---- lane L1 ----
+
+[[group]]
+id = "float-transcendental-at-zero"
+action = "new"
+source = "hand-written"
+rows = ["h:FLOAT.exp", "h:FLOAT.cos", "h:FLOAT.sin", "h:FLOAT.atan", "h:FLOAT.log", "h:FLOAT.tan", "h:FLOAT.asin", "h:FLOAT.acos"]
+what = '''
+Sorts F (hook FLOAT.Float) and B (hook BOOL.Bool). exp, sin, cos, atan declared function and total
+(domains.md:1613, 1615, 1616, 1620) with kompile's functional axioms; log, tan, asin, acos function,
+not total (1614, 1617-1619); eq with hook FLOAT.eq at (F, F) : B. One rule:
+go => c(exp(0.0), cos(-0.0), eq(sin(0.0), 0.0), eq(atan(-0.0), 0.0), eq(log(1.0), 0.0),
+eq(tan(0.0), 0.0), eq(asin(0.0), 0.0), eq(acos(1.0), 0.0)), each literal a \dv of F.
+Cites kk:t725-float-exp-sin-cos-atan, kk:t531-float-log-tan-asin-acos, kk:t144-float-comparisons (2)
+(0.0 ==Float -0.0 is true, so eq against 0.0 observes "a zero" whichever zero it is).
+Why eq: t725 and t531 state a zero with the sign unstated and no reading, so a bare sin(0.0) has no
+datum to write; eq(_, 0.0) is true at either zero, the observation t532's [default] reason also uses.
+kore.k's fate: these eight hooks are one ticket each today (HOOK-PLAN line 419), kept together and
+apart from the hooks it reads.
+'''
+[[group.test]]
+row = "h:FLOAT.exp"
+entry = "kk:t725-float-exp-sin-cos-atan"
+point = "expFloat(0.0) is 1.0 (t725 point 1)"
+expected = "1.0p53x11 in c's 1st argument; whole end {c(1.0p53x11, 1.0p53x11, true, true, true, true, true, true)} (settled)"
+[[group.test]]
+row = "h:FLOAT.cos"
+entry = "kk:t725-float-exp-sin-cos-atan"
+point = "cosFloat(-0.0) is 1.0 (t725 point 1; -0.0 the negative zero by t290's written-sign, either zero gives 1.0)"
+expected = "1.0p53x11 in c's 2nd argument (settled)"
+[[group.test]]
+row = "h:FLOAT.sin"
+entry = "kk:t725-float-exp-sin-cos-atan"
+point = "sinFloat(0.0) is a zero of binary64, sign unstated (t725 point 2); ==Float 0.0 true by t144 (2)"
+expected = "true in c's 3rd argument (settled)"
+[[group.test]]
+row = "h:FLOAT.atan"
+entry = "kk:t725-float-exp-sin-cos-atan"
+point = "atanFloat(-0.0) is a zero of binary64, sign unstated (t725 point 2); ==Float 0.0 true"
+expected = "true in c's 4th argument (settled)"
+[[group.test]]
+row = "h:FLOAT.log"
+entry = "kk:t531-float-log-tan-asin-acos"
+point = "logFloat(1.0) has the value 0, a zero of binary64, sign unstated (t531 point 1)"
+expected = "true in c's 5th argument (settled)"
+[[group.test]]
+row = "h:FLOAT.tan"
+entry = "kk:t531-float-log-tan-asin-acos"
+point = "tanFloat(0.0) has the value 0, sign unstated (t531 point 1)"
+expected = "true in c's 6th argument (settled)"
+[[group.test]]
+row = "h:FLOAT.asin"
+entry = "kk:t531-float-log-tan-asin-acos"
+point = "asinFloat(0.0) has the value 0, sign unstated (t531 point 1)"
+expected = "true in c's 7th argument (settled)"
+[[group.test]]
+row = "h:FLOAT.acos"
+entry = "kk:t531-float-log-tan-asin-acos"
+point = "acosFloat(1.0) has the value 0, sign unstated (t531 point 1)"
+expected = "true in c's 8th argument (settled)"
+
+[[group]]
+id = "float-integral-max-min-root"
+action = "new"
+source = "hand-written"
+rows = ["h:FLOAT.floor", "h:FLOAT.ceil", "h:FLOAT.trunc", "h:FLOAT.max", "h:FLOAT.min", "h:FLOAT.root"]
+what = '''
+Sorts F (FLOAT.Float), N (INT.Int). floor, ceil, trunc function and total (1610-1612) with
+functional axioms; max, min at (F, F) : F and root at (F, N) : F, function, not total (1607, 1622,
+1623). One rule: go => c(floor(2.5), ceil(-2.5), trunc(5.0), floor(2.0f), max(1.0, 2.0),
+min(-3.0, 2.5), max(1.5f, 0.5f), root(2.25, 2), root(0.125f, 3)).
+Cites kk:t247-float-round-integral, kk:t523-float-max-min, kk:t522-float-root. Only the entries'
+own listed instances, none with a zero result. kore.k's fate: the "finite operands" class of
+HOOK-PLAN line 419, kept apart from the transcendental tickets.
+'''
+[[group.test]]
+row = "h:FLOAT.floor"
+entry = "kk:t247-float-round-integral"
+point = "floorFloat(2.5) is 2.0 and floorFloat(2.0f) is 2.0f (t247 points 4, 1)"
+expected = "finals {c(2.0p53x11, -2.0p53x11, 5.0p53x11, 2.0p24x8, 2.0p53x11, -3.0p53x11, 1.5p24x8, 1.5p53x11, 0.5p24x8)}: 1st and 4th arguments (settled)"
+[[group.test]]
+row = "h:FLOAT.ceil"
+entry = "kk:t247-float-round-integral"
+point = "ceilFloat(-2.5) is -2.0 (t247 point 5)"
+expected = "-2.0p53x11, 2nd argument (settled)"
+[[group.test]]
+row = "h:FLOAT.trunc"
+entry = "kk:t247-float-round-integral"
+point = "truncFloat(5.0) is 5.0 (t247 point 3)"
+expected = "5.0p53x11, 3rd argument (settled)"
+[[group.test]]
+row = "h:FLOAT.max"
+entry = "kk:t523-float-max-min"
+point = "maxFloat(1.0, 2.0) is 2.0, maxFloat(1.5f, 0.5f) is 1.5f (t523 points 1, 3)"
+expected = "2.0p53x11 and 1.5p24x8, 5th and 7th arguments (settled)"
+[[group.test]]
+row = "h:FLOAT.min"
+entry = "kk:t523-float-max-min"
+point = "minFloat(-3.0, 2.5) is -3.0 (t523 point 2)"
+expected = "-3.0p53x11, 6th argument (settled)"
+[[group.test]]
+row = "h:FLOAT.root"
+entry = "kk:t522-float-root"
+point = "rootFloat(2.25, 2) is 1.5, rootFloat(0.125f, 3) is 0.5f (t522 points 1, 2)"
+expected = "1.5p53x11 and 0.5p24x8, 8th and 9th arguments (settled)"
+
+[[group]]
+id = "float-pow-rem-rat2float"
+action = "new"
+source = "hand-written"
+rows = ["h:FLOAT.pow", "h:FLOAT.rem", "h:FLOAT.rat2float"]
+what = '''
+Sorts F (FLOAT.Float), N (INT.Int). pow, rem at (F, F) : F, function, not total (1563, 1567);
+r2f with hook FLOAT.rat2float at (N, N, N, N) : F, function, not total (rat.md:226). One rule:
+go => c(pow(2.0, 3.0), pow(3.0, 2.0), rem(5.0, 3.0), rem(-5.0, 3.0), r2f(1, 3, 24, 8),
+r2f(1, 2, 53, 11)).
+Cites kk:t535-float-pow-exact, kk:t536-float-rem-non-tie, kk:t537-rat2float-nearest. r2f is applied
+directly at (numerator, denominator, precision, exponent bits), the arguments the two Rat2Float
+equations give it (rat.md:227-228), the pair in RAT's canonical form; t537 (1) states the hook's value
+there. FLOAT.rem's other entry, kk:t146-float-rem-tie (unsettled), is left out: its tie 5.0 %Float 2.0
+would make the end open. The pow pair 2^3 / 3^2 tells the base from the exponent.
+'''
+[[group.test]]
+row = "h:FLOAT.pow"
+entry = "kk:t535-float-pow-exact"
+point = "2.0 ^Float 3.0 is 8.0 and 3.0 ^Float 2.0 is 9.0, the left operand the base (t535 point 3)"
+expected = "finals {c(8.0p53x11, 9.0p53x11, -1.0p53x11, 1.0p53x11, 0.3333333432674407958984375p24x8, 0.5p53x11)}: 1st and 2nd arguments (settled)"
+[[group.test]]
+row = "h:FLOAT.rem"
+entry = "kk:t536-float-rem-non-tie"
+point = "5.0 %Float 3.0 is -1.0 (n = 2) and -5.0 %Float 3.0 is 1.0 (n = -2) (t536 points 1, 3)"
+expected = "-1.0p53x11 and 1.0p53x11, 3rd and 4th arguments (settled)"
+[[group.test]]
+row = "h:FLOAT.rat2float"
+entry = "kk:t537-rat2float-nearest"
+point = "Rat2Float(1 /Rat 3, 24, 8) is 0.33333334f, the binary32 float nearest 1/3 (11184811 * 2^-25), and Rat2Float(1 /Rat 2, 53, 11) is 0.5 (t537 points 3, 1)"
+expected = "0.3333333432674407958984375p24x8 and 0.5p53x11, 5th and 6th arguments (settled)"
+
+[[group]]
+id = "float-atan2-order"
+action = "new"
+source = "hand-written"
+rows = ["h:FLOAT.atan2"]
+what = '''
+Sorts F, B. atan2 with hook FLOAT.atan2 at (F, F) : F, function, not total (1621); eq with hook
+FLOAT.eq. One rule: go => c(eq(atan2(0.0, 1.0), 0.0)). Cites kk:t532-float-atan2 and
+kk:t144-float-comparisons (2). Kept alone: the end is open in strict mode, and the abscissa-first
+mutant is killed exactly by this term (t532's [default] reason).
+'''
+[[group.test]]
+row = "h:FLOAT.atan2"
+entry = "kk:t532-float-atan2"
+point = "argument order (parameter atan2-argument-order): ordinate-first gives atan2Float(0.0, 1.0) a zero of binary64, sign unstated; abscissa-first gives pi/2, no stated value, atan2 not total"
+expected = "strict: open on kk:t532-float-atan2; default ordinate-first: {c(true)}. Under abscissa-first the application has no stated value (some-or-none), so not {c(true)}"
+
+[[group]]
+id = "float-exponent-value"
+action = "new"
+source = "hand-written"
+rows = ["h:FLOAT.exponent"]
+what = '''
+Sorts F, N. exp2 with hook FLOAT.exponent at (F) : N, function and total (1527), with its functional
+axiom. One rule: go => c(exp2(1.0), exp2(0.5), exp2(1.0f)). Cites kk:t728-float-exponent. No zero
+operand (under the exponent reading its value there is unnamed).
+'''
+[[group.test]]
+row = "h:FLOAT.exponent"
+entry = "kk:t728-float-exponent"
+point = "field (biased exponent field) or exponent (the exponent the bits encode); parameter float-exponent-value"
+expected = "strict: open on kk:t728-float-exponent; default exponent: {c(0, -1, 0)}. The field reading gives c(1023, 1022, 127)"
+
+[[group]]
+id = "float-float2int-nan"
+action = "new"
+source = "hand-written"
+rows = ["h:FLOAT.float2int"]
+what = '''
+c992's shape at FLOAT: sorts F, N; f2i with hook FLOAT.float2int at (F) : N, function and total
+(1662), with kompile's functional axiom (\exists Val. Val = f2i(K0)); one rule go => c(f2i(NaN)).
+Cites kk:t296-total-silent-hook (its own instance, Float2Int(NaN)). HOOK-PLAN line 457 names Float2Int(NaN)
+t296's unnamed value; line 419 still lists float2int at NaN among kore.k's tickets.
+'''
+[[group.test]]
+row = "h:FLOAT.float2int"
+entry = "kk:t296-total-silent-hook"
+point = "Float2Int(NaN) is exactly one integer, none named (t296 statement and [ruling.kore])"
+expected = "finals {c(f2i(NaN))}: the application itself, one element (settled). The rejected no-value reading gives go no successor, {}"
+
+[[group]]
+id = "float-c320-isnan-ge-le"
+action = "extend"
+program = "native/controls/c320-floatslice-values/kore-k.toml"
+source = "hand-written"
+rows = ["h:FLOAT.isNaN", "h:FLOAT.ge", "h:FLOAT.le"]
+what = '''
+c320 already applies isNaN at NaNd (c's 6th argument, true) and cites kk:t144-float-comparisons for lt
+and eq. Add: (1) the citation kk:t141-float-thin-formats (4) to end.toml's argument for isNaN(NaNd) =
+true (isNaN checks whether a Float value is Not-a-Number, at any format); (2) hooked symbols ge
+(FLOAT.ge) and le (FLOAT.le) at (F, F) : B, function, not total (1641, 1643), and two more arguments of
+c: ge(1.5, 1.0f) and le(-0.0, 0.0). Re-record c320's end and kore-k.toml (expect.ts). These are
+stated under both of t144's readings (its readings part only at the Infinity tokens), so c320's end
+stays decided; kore.k reads le and ge already (HOOK-PLAN 6.2 "Host calls").
+'''
+[[group.test]]
+row = "h:FLOAT.isNaN"
+entry = "kk:t141-float-thin-formats"
+point = "isNaN of a NaN value is true (t141 (4))"
+expected = "true, c's 6th argument, as c320 has it now (settled)"
+[[group.test]]
+row = "h:FLOAT.ge"
+entry = "kk:t144-float-comparisons"
+point = "ge across two formats compares the values, 3/2 >= 1 (t144 (1)); the same under readings ends and rest"
+expected = "true, new 9th argument; c320's finals become c(..., 24, 11, true, true) (decided under every reading)"
+[[group.test]]
+row = "h:FLOAT.le"
+entry = "kk:t144-float-comparisons"
+point = "-0.0 <=Float 0.0 holds (t144 (2), its own words)"
+expected = "true, new 10th argument (decided under every reading)"
+
+[[group]]
+id = "float-c325-nonpositive-min-round"
+action = "extend"
+program = "native/controls/c325-floatslice-t442-nonpositive-field/kore-k.toml"
+source = "hand-written"
+rows = ["h:FLOAT.minValue", "h:FLOAT.round"]
+what = '''
+c325 is t442's control (go => c(maxv(-1, 11)), end {} by the default no-value). Add hooked symbols minv
+(FLOAT.minValue, (N, N) : F) and rnd (FLOAT.round, (F, N, N) : F), function, not total (1609, 1626),
+constructors c2 and c3 of one F argument with their one-value and no-confusion axioms, and two more
+rewrite axioms from go, each its own rule so each no-value point kills on its own:
+go => c2(minv(53, -1)) and go => c3(rnd(1.0, 0, 11)). t442's own instances. The other entries of the
+rows (kk:t525-float-bounds-no-positive-datum at minValueFloat(1, 1); kk:t142-float-inexact-rounding at
+roundFloat inexact) are not needed for a case and are left out.
+'''
+[[group.test]]
+row = "h:FLOAT.minValue"
+entry = "kk:t442-float-nonpositive-format-field"
+point = "minValueFloat(53, -1), a negative exponent field (parameter float-format-nonpositive-field)"
+expected = "strict: open on kk:t442-float-nonpositive-format-field; default no-value, with kk:t03-applied-rule-blocks's default applied-blocks (parameter rule-blocks-with-undefined-result, as c201 phrases it): the rule's right side has no value, go no successor by it; the whole end stays {} as c325's"
+[[group.test]]
+row = "h:FLOAT.round"
+entry = "kk:t442-float-nonpositive-format-field"
+point = "roundFloat(1.0, 0, 11), a zero precision field (parameter float-format-nonpositive-field)"
+expected = "strict: open on kk:t442-float-nonpositive-format-field; default no-value with t03-applied-rule-blocks's default applied-blocks: no successor by this rule; end {}"
+
+[[group]]
+id = "string-float2string-string2float"
+action = "new"
+source = "hand-written"
+rows = ["h:STRING.float2string", "h:STRING.string2float"]
+what = '''
+Sorts F (FLOAT.Float), T (STRING.String). f2s with hook STRING.float2string at (F) : T, function and
+total (1813), functional axiom; s2f with hook STRING.string2float at (T) : F, function, not total
+(1815). Constructors c1 of two F arguments and c2 of one. Two rules from go:
+go => c1(s2f(f2s(1.5)), s2f(f2s(1.0f))) and go => c2(s2f("abc")).
+Cites kk:t471-float2string-spelling and kk:t470-string2float-off-syntax, and
+kk:t03-applied-rule-blocks for the second rule. The round trip is t471's stated law (String2Float of
+Float2String(F) is F itself, format kept), so no unnamed spelling reaches the end.
+'''
+[[group.test]]
+row = "h:STRING.float2string"
+entry = "kk:t471-float2string-spelling"
+point = "String2Float(Float2String(F)) is F itself, the same element, its format kept (t471 statement), at 1.5 and 1.0f"
+expected = "finals {c1(1.5p53x11, 1.0p24x8)} (settled)"
+[[group.test]]
+row = "h:STRING.string2float"
+entry = "kk:t470-string2float-off-syntax"
+point = "String2Float(\"abc\") has no value (t470 point 1)"
+expected = "the rule go => c2(s2f(\"abc\")) gives no successor (same priority as the first rule, so under both of kk:t03-applied-rule-blocks's readings go's one successor is the first rule's); the end stays {c1(1.5p53x11, 1.0p24x8)} (settled)"
+
+[[group]]
+id = "string-floatformat-nonreal"
+action = "new"
+source = "hand-written"
+rows = ["h:STRING.floatFormat"]
+what = '''
+Sorts F, T. ff with hook STRING.floatFormat at (F, T) : T, function, not total (1814). One rule:
+go => c(ff(Infinity, "%Re"), ff(-Infinity, "%RE")). Cites kk:t472-floatformat-mpfr-precision (4)(d)
+and (5)(a) (non-real values written inf / INF with the value's sign, no padding where no width is
+written; settled for mpfr 4.2.2, N1570, N3220) and kk:t144-float-comparisons (which value the tokens
+name). These are t472's own instances, the same under each of t472's three open points; no listed
+instance of a real value is free of an open point (e and E: exponent digits; zero: sign). The other
+entry, kk:t797-floatformat-hex-binary, is left out (its point is the leading hex digit).
+Alternative with no open point: ff(1.0, "%Rb"), which t797 states is one string no sentence names
+(end: the application itself).
+'''
+[[group.test]]
+row = "h:STRING.floatFormat"
+entry = "kk:t472-floatformat-mpfr-precision"
+point = "Float2String(Infinity, \"%Re\") is \"inf\", Float2String(-Infinity, \"%RE\") is \"-INF\" (t472 (4)(d), (5)(a)); needs the tokens to name the infinities"
+expected = "strict: open on kk:t144-float-comparisons (the value a token Infinity names); default ends (float-infinity-token-order): {c(\"inf\", \"-INF\")}"
+
+[[group]]
+id = "world-rand-srand-uuid"
+action = "new"
+source = "hand-written"
+rows = ["h:INT.rand", "h:INT.srand", "h:STRING.uuid"]
+what = '''
+Sorts N (INT.Int), T (STRING.String), K (hookless, srandInt's result sort). rand with hook INT.rand
+at (N) : N, srand with INT.srand at (N) : K, uuid with STRING.uuid at () : T, each function and impure,
+not total (domains.md:1352-1353, 1885). One rule: go => c(rand(5), srand(1), uuid()). Cites
+kk:t468-rand-uuid-results. HOOK-PLAN section 7: an unsettled entry rules these, so they are met as its
+open point, not KK-HOOK-WORLD.
+'''
+[[group.test]]
+row = "h:INT.rand"
+entry = "kk:t468-rand-uuid-results"
+point = "whether randInt(5) has a value (closure-none, any-member, rest); parameter random-and-uuid-results"
+expected = "strict: open on kk:t468-rand-uuid-results; default rest: {c(rand(5), srand(1), uuid())}, the residual of unknown definedness, one final unconditioned (c991's shape). closure-none gives {}"
+[[group.test]]
+row = "h:INT.srand"
+entry = "kk:t468-rand-uuid-results"
+point = "srandInt(1): nothing or one K (rest)"
+expected = "as h:INT.rand: strict open on kk:t468-rand-uuid-results; default rest: the same one residual final"
+[[group.test]]
+row = "h:STRING.uuid"
+entry = "kk:t468-rand-uuid-results"
+point = "newUUID: nothing or one string (rest)"
+expected = "as h:INT.rand: strict open on kk:t468-rand-uuid-results; default rest: the same one residual final"
+
+[[group]]
+id = "json-string-conversions"
+action = "new"
+source = "reference-k"
+rows = ["h:JSON.json2string", "h:JSON.string2json"]
+what = '''
+A K text importing JSON with the rules go => c(JSON2String(null), String2JSON("null")) and
+go => d(String2JSON("")), kompiled by reference K. reference-k because the JSON sort has no sort hook:
+its terms (null, arrays, objects) are JSON-SYNTAX's productions, which exist only in kompile's output
+(t475 also rules the sorts SortJSON, SortJSONs by those names). Cites
+kk:t475-json-string-conversions and kk:t03-applied-rule-blocks. JSON2String's other entry,
+kk:t795-json2string-non-json-term (unsettled, Infinity / NaN / an entry alone), is left out.
+'''
+[[group.test]]
+row = "h:JSON.json2string"
+entry = "kk:t475-json-string-conversions"
+point = "JSON2String(null) is one string, unnamed (t475 point 1)"
+expected = "finals {c(JSON2String(null), String2JSON(\"null\"))}, both applications themselves, each one element (settled)"
+[[group.test]]
+row = "h:JSON.string2json"
+entry = "kk:t475-json-string-conversions"
+point = "String2JSON(\"null\") is one term, unnamed (point 2); String2JSON(\"\") has no value (point 3)"
+expected = "c's 2nd argument the application itself; the rule go => d(String2JSON(\"\")) gives no successor (same priority as the first rule, so the end is the same under both of kk:t03-applied-rule-blocks's readings); end as above (settled)"
+
+[[group]]
+id = "subst-capture-aware"
+action = "new"
+source = "reference-k"
+rows = ["h:SUBSTITUTION.substOne", "h:SUBSTITUTION.substMany"]
+what = '''
+t476's own declarations (syntax Val ::= "lambda" KVar "." Exp [binder], KVar and Val subsorts of Exp)
+with the applications moved from the start into a rule: go => c((lambda x . x)[y / x],
+x[x |-> y y |-> z]), kompiled by reference K. reference-k because the binder production, the
+injections and the sort-parametric hooked symbols #substOne / #substMany are what kompile writes (t476
+is a declaration entry with kompile not-run, so no kompiled text of it applies the hooks). Cites
+kk:t476-substitution-capture-aware. Both instances are the same under every reading of t476's two
+points (kvar-position, uncovered-argument). The other entry, kk:t796-binder-middle-nonterminals (the let
+binder), is left out.
+'''
+[[group.test]]
+row = "h:SUBSTITUTION.substOne"
+entry = "kk:t476-substitution-capture-aware"
+point = "(lambda x . x)[y / x] is lambda x . x under every reading (variable-last, variable-first, position-rest)"
+expected = "finals {c(lambda x . x, y)} (decided under every reading of kvar-position and uncovered-argument)"
+[[group.test]]
+row = "h:SUBSTITUTION.substMany"
+entry = "kk:t476-substitution-capture-aware"
+point = "x[x |-> y y |-> z] is y, all at once, under every reading"
+expected = "y, c's 2nd argument (decided under every reading)"
+
+[[group]]
+id = "kvar-token-sort"
+action = "new"
+source = "hand-written"
+rows = ["h:KVAR.KVar"]
+what = '''
+A sort V declared with hook{}("KVAR.KVar") (substitution.md:44), constructors go and e of no argument, c and d of one V;
+no-confusion axioms. Rules: go => c(\dv{V}("x")); c(\dv{V}("x")) => d(\dv{V}("_5"));
+d(\dv{V}("_")) => e. Cites kk:t742-kvar-sort. The second rule applies (a token denotes the KVar of
+its text), the third does not (_5 and _ are different KVars). Could instead ride on
+subst-capture-aware's kompiled text with a t742 citation, but that program's fate is the
+SUBSTITUTION hooks'.
+'''
+[[group.test]]
+row = "h:KVAR.KVar"
+entry = "kk:t742-kvar-sort"
+point = "each KVar text one element, different texts different elements: x matches x, _5 is not _ (t742 statement)"
+expected = "finals {d(\\dv{V}(\"_5\"))} (settled)"
+
+# ---- lane L2 ----
+
+[[group]]
+id = "list-push-cite-c580"
+action = "cite"
+program = "native/controls/c580-collslice-list-range-push/kore-k.toml"
+source = "hand-written"
+rows = ["h:LIST.push"]
+what = "c580's start already applies push three times (push(k(7), k(1), k(2)), and inside get and size) and its argument already argues pushList's value from domains.md:951-955. Add kk:t564-list-push where that value is argued (at 'pushList(K, L) adds K to the front of L (951), total (954)'), then regenerate kore-k.toml with native/tools/expect.ts. Finals unchanged; kore.k already reads LIST.push (pushAt), so the end stays decided."
+
+[[group.test]]
+row = "h:LIST.push"
+entry = "kk:t564-list-push"
+point = "pushList(K, L) = ListItem(K) L (t564 statement; points 1-2 shape: push(k(7), k(1), k(2)) and push(k(7), k(1)))"
+expected = "finals unchanged: q(el(k(2)), nil, cat(el(k(7)), cat(el(k(1)), el(k(2)))), k(7), 2)"
+
+[[group]]
+id = "list-off-range-make"
+action = "new"
+source = "hand-written"
+rows = ["h:LIST.make"]
+what = "c581's shape (c580's sorts and List symbols) plus mk hooked LIST.make at (N, KItem) : L, function, not total. Start q(mk(-1, k(0)), nil, nil, k(0), 0): the off-range application sits in the start, so the end follows t10 (2) and t07 and leans on no t03 default. Kept apart from updateAll and fill: under the default each ends {}, so one program could not tell which of the three a mutant gave a value. kore.k today: LIST.make has no cSigOf row, the gate's KK-WAVE0-S2-HOOK (HOOK-PLAN.md:310, read from the docs, not run)."
+
+[[group.test]]
+row = "h:LIST.make"
+entry = "kk:t356-list-off-range"
+point = "makeList(-1, 0): no list has -1 elements; K's text says nothing there (t356 (1), (3))"
+expected = "open on kk:t356-list-off-range (strict); default no-value (registry list-off-range, KCore decided): finals [] (the start denotes nothing, t10 (2), t07). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group]]
+id = "list-off-range-updateall"
+action = "new"
+source = "hand-written"
+rows = ["h:LIST.updateAll"]
+what = "c581's shape plus ua hooked LIST.updateAll at (L, N, L) : L, function, not total. Start q(ua(L12, 1, cat(el(k(8)), el(k(9)))), nil, nil, k(0), 0): index + N = 3 > 2, the 'exception' point. kore.k today: the gate's KK-WAVE0-S2-HOOK (no cSigOf row; read from the docs)."
+
+[[group.test]]
+row = "h:LIST.updateAll"
+entry = "kk:t356-list-off-range"
+point = "updateList(L, 1, ListItem(8) ListItem(9)) at L of two items: index + N > K yields 'an exception', which states neither a value nor its absence (t356 (2))"
+expected = "open on kk:t356-list-off-range (strict); default no-value: finals []. kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group]]
+id = "list-off-range-fill"
+action = "new"
+source = "hand-written"
+rows = ["h:LIST.fill"]
+what = "c581's shape plus fl hooked LIST.fill at (L, N, N, KItem) : L, function, not total. Start q(fl(L12, 1, 2, k(0)), nil, nil, k(0), 0): from index 1 the list has one item, not two. A non-negative index, so from-back-update (t356 (4)) is not met. kore.k today: the gate's KK-WAVE0-S2-HOOK (read from the docs)."
+
+[[group.test]]
+row = "h:LIST.fill"
+entry = "kk:t356-list-off-range"
+point = "fillList(L, 1, 2, 0) at L of two items: index + length > size (t356 (1), (3))"
+expected = "open on kk:t356-list-off-range (strict); default no-value: finals []. kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group]]
+id = "list-mint-variants-in-range"
+action = "new"
+source = "hand-written"
+rows = ["h:LIST.getMInt", "h:LIST.updateMInt"]
+what = "c580's List sorts plus M{W} hooked MINT.MInt and a plain sort Sixtyfour, and at the instance M{Sixtyfour}: gm hooked LIST.getMInt at (L, M{Sixtyfour}) : KItem and um hooked LIST.updateMInt at (L, M{Sixtyfour}, KItem) : L. Each is an instance of the {Width} declaration (kk:t454, per instance), function, not total. Start q(gm(L12, 1p64), um(L12, 0p64, k(9))). The index literal's suffix carries the width, so a hand text states these points. Every point is in range, so all three readings (no-value, unsigned-index, rest) agree and the end needs no default. sizeMInt, whose width only its result carries, is in mint-result-width-reference. The off-range points (L[2p64], L[m8(150) <- 9]) belong to a separate later program: they are open, with default unsigned-index-else-none. kore.k today: the MInt variants have no cSigOf row, so they get the gate's KK-WAVE0-S2-HOOK (HOOK-PLAN.md:310; read from the docs, not run)."
+
+[[group.test]]
+row = "h:LIST.getMInt"
+entry = "kk:t456-list-mint-variants-off-range"
+point = "L[m] is the item at offset u(m) where u < size(L): L[1p64] at L = k(1), k(2) is k(2) (t456 (2), stated under every reading)"
+expected = "finals: q(k(2), cat(el(k(9)), el(k(2)))). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group.test]]
+row = "h:LIST.updateMInt"
+entry = "kk:t456-list-mint-variants-off-range"
+point = "L[m <- v] at an index whose top bit is 0 with u < size(L): L[0p64 <- 9] = ListItem(9) ListItem(2) (t456 (3), stated under every reading)"
+expected = "finals: q(k(2), cat(el(k(9)), el(k(2)))). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group]]
+id = "list-in-values"
+action = "new"
+source = "hand-written"
+rows = ["h:LIST.in"]
+what = "c580's List sorts, B hooked BOOL.Bool, and li hooked LIST.in at (KItem, L) : B, function, total, with its functional axiom. Start q(li(k(2), L12), li(k(1), cat(el(k(1)), el(k(1)))), li(k(3), L12), li(k(0), nil)). k is a constructor, so every pair of items compared is apart or equal by a stated fact (HOOK-PLAN.md:224). Not folded into list-mint-variants-in-range: LIST.in is a separate piece of kore.k work, and each program closes when its own hooks are read. kore.k today: LIST.in has no cSigOf row, the gate's KK-WAVE0-S2-HOOK (read from the docs)."
+
+[[group.test]]
+row = "h:LIST.in"
+entry = "kk:t504-list-membership-list2set"
+point = "E in L is true exactly where E is an item of L: 2 in ListItem(1) ListItem(2), 1 in ListItem(1) ListItem(1), 3 in ListItem(1) ListItem(2), E in .List (t504 points 1-3)"
+expected = "finals: q(true, true, false, false). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group]]
+id = "mint-host-read-compare-bitwise"
+action = "new"
+source = "hand-written"
+rows = ["h:MINT.eq", "h:MINT.ne", "h:MINT.ult", "h:MINT.ule", "h:MINT.ugt", "h:MINT.uge", "h:MINT.sle", "h:MINT.sgt", "h:MINT.sge", "h:MINT.or", "h:MINT.xor"]
+what = "c340's sorts (M{W} hooked MINT.MInt, plain Eight, B hooked BOOL.Bool), one symbol per hook at the instance M{Eight} ((M{Eight}, M{Eight}) : B for the nine comparisons, : M{Eight} for or and xor), go and a constructor c of 13 arguments, one-value and apart axioms, one rewrite axiom go => c(ult(3p8, 5p8), ule(5p8, 3p8), ugt(5p8, 3p8), uge(3p8, 5p8), sle(5p8, 5p8), sgt(3p8, 5p8), sge(5p8, 5p8), eq(5p8, 5p8), eq(5p8, 3p8), ne(5p8, 5p8), ne(5p8, 3p8), or(5p8, 3p8), xor(5p8, 3p8)). Every literal is below 2^7, so t427 is not met and the end is settled with no default. With top-bit-0 operands only, the signed and unsigned comparisons agree. t498's signedness points (2, 3, 5) need a top-bit-1 operand, which they are not given here. ~MInt is unread and would turn this end into the gate ticket. 255p8 would rest the end on kk:t427's default, which this split avoids. A follow-up program can state them once MINT.not is read, with M = ~MInt 0p8 as in mint-gate-wrap-shift-not, or at t427's default. c340 already holds 255p8 <sMInt 0p8 that way. kore.k today: all eleven are host-read (hookSig rows, mintBin), so the end is decided."
+
+[[group.test]]
+row = "h:MINT.ult"
+entry = "kk:t498-mint-comparisons"
+point = "3p8 <uMInt 5p8 is true (t498 point 1)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group.test]]
+row = "h:MINT.ule"
+entry = "kk:t498-mint-comparisons"
+point = "5p8 <=uMInt 3p8 is false: u(5) <= u(3) fails (t498 statement)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group.test]]
+row = "h:MINT.ugt"
+entry = "kk:t498-mint-comparisons"
+point = "5p8 >uMInt 3p8 is true (t498 point 1)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group.test]]
+row = "h:MINT.uge"
+entry = "kk:t498-mint-comparisons"
+point = "3p8 >=uMInt 5p8 is false (t498 statement)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group.test]]
+row = "h:MINT.sle"
+entry = "kk:t498-mint-comparisons"
+point = "5p8 <=sMInt 5p8 is true (t498 point 1)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group.test]]
+row = "h:MINT.sgt"
+entry = "kk:t498-mint-comparisons"
+point = "3p8 >sMInt 5p8 is false (t498 statement)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group.test]]
+row = "h:MINT.sge"
+entry = "kk:t498-mint-comparisons"
+point = "5p8 >=sMInt 5p8 is true (t498 statement; point 1 states 3p8 >=sMInt 5p8 false)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group.test]]
+row = "h:MINT.eq"
+entry = "kk:t498-mint-comparisons"
+point = "5p8 ==MInt 5p8 true, 5p8 ==MInt 3p8 false (t498 point 4)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group.test]]
+row = "h:MINT.ne"
+entry = "kk:t498-mint-comparisons"
+point = "5p8 =/=MInt 5p8 false, 5p8 =/=MInt 3p8 true (t498 point 4)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group.test]]
+row = "h:MINT.or"
+entry = "kk:t497-mint-bitwise"
+point = "5p8 |MInt 3p8 = 7p8 (t497 point 4)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group.test]]
+row = "h:MINT.xor"
+entry = "kk:t497-mint-bitwise"
+point = "5p8 xorMInt 3p8 = 6p8 (t497 point 4)"
+expected = "finals: c(true, false, true, false, true, false, true, true, false, false, true, 7p8, 6p8)"
+
+[[group]]
+id = "mint-gate-wrap-shift-not"
+action = "new"
+source = "hand-written"
+rows = ["h:MINT.not", "h:MINT.add", "h:MINT.sub", "h:MINT.mul", "h:MINT.neg", "h:MINT.shl", "h:MINT.ashr", "h:MINT.lshr"]
+what = "c340's sorts. At M{Eight}: nt (MINT.not), ad (add), sb (sub), ml (mul), ng (neg), sl (shl), ar (ashr), lr (lshr), each at its library signature (shl, ashr and lshr function and not total, the others total). One rewrite axiom go => c(nt(5p8), ad(64p8, 64p8), ad(nt(0p8), 1p8), sb(2p8, 7p8), ml(nt(0p8), nt(0p8)), ng(1p8), sl(nt(0p8), 1p8), ar(nt(5p8), 1p8), lr(nt(5p8), 1p8)). Top-bit-1 operands come from ~MInt, never from an out-of-range literal, so t427's open point is not met and the end is settled with no default. All eight hooks share one ticket today, so the end is determinate. MINT.integer, whose width only its sort context carries, is in mint-result-width-reference. kore.k today: none of the eight has a hookSig row, so they get the gate's KK-WAVE0-S2-HOOK (TICKETS.toml:118; read from the docs, not run). krust evaluates all eight, since they are not among e1's E4 gaps, so adding hookSig rows is the whole closing step."
+
+[[group.test]]
+row = "h:MINT.not"
+entry = "kk:t497-mint-bitwise"
+point = "~MInt 5p8 is 11111010, unsigned 250 (t497 point 2)"
+expected = "finals: c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group.test]]
+row = "h:MINT.add"
+entry = "kk:t499-mint-result-outside-width"
+point = "64p8 +MInt 64p8 = 10000000 (unsigned 128) and (~MInt 0p8) +MInt 1p8 = 0p8: the residue modulo 2^8 (t499 points 2, 3)"
+expected = "finals: c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group.test]]
+row = "h:MINT.sub"
+entry = "kk:t499-mint-result-outside-width"
+point = "2p8 -MInt 7p8 = 11111011 (unsigned 251) (t499 point 4)"
+expected = "finals: c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group.test]]
+row = "h:MINT.mul"
+entry = "kk:t499-mint-result-outside-width"
+point = "M *MInt M = 1p8 with M = ~MInt 0p8 (t499 point 5)"
+expected = "finals: c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group.test]]
+row = "h:MINT.neg"
+entry = "kk:t499-mint-result-outside-width"
+point = "--MInt 1p8 = eight 1 bits, unsigned 255 (t499 point 6)"
+expected = "finals: c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group.test]]
+row = "h:MINT.shl"
+entry = "kk:t499-mint-result-outside-width"
+point = "M <<MInt 1p8 = 11111110 (unsigned 254) with M = ~MInt 0p8 (t499 point 7)"
+expected = "finals: c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group.test]]
+row = "h:MINT.ashr"
+entry = "kk:t500-mint-right-shifts"
+point = "(~MInt 5p8) >>aMInt 1p8 = 11111101 (signed -3, unsigned 253): the top bit copied in (t500 point 3)"
+expected = "finals: c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group.test]]
+row = "h:MINT.lshr"
+entry = "kk:t500-mint-right-shifts"
+point = "(~MInt 5p8) >>lMInt 1p8 = 125p8: 0 bits enter (t500 point 3)"
+expected = "finals: c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8). kore.k today: unsupported(KK-WAVE0-S2-HOOK)"
+
+[[group]]
+id = "mint-host-unevaluated-pow"
+action = "new"
+source = "hand-written"
+rows = ["h:MINT.pow"]
+what = "c346's shape: M{W} hooked MINT.MInt, plain Eight, pw hooked MINT.pow at (M{Eight}, M{Eight}) : M{Eight}, total; go => c(pw(2p8, 3p8), pw(2p8, 8p8)). Literals in range, one width at the one sort. One program per host ticket, as c346 does for smax: an unsupported end names one ticket, and which of several would be met first is not derivable."
+
+[[group.test]]
+row = "h:MINT.pow"
+entry = "kk:t561-mint-pow"
+point = "m ^MInt n is u(m)^u(n) modulo 2^N: 2p8 ^MInt 3p8 = 8p8, 2p8 ^MInt 8p8 = 0p8 (t561 points 1, 3)"
+expected = "K's text: finals c(8p8, 0p8). kore.k today: unsupported(KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW) (mintGap; open work, moving to c(8p8, 0p8) when krust evaluates MINT.pow)"
+
+[[group]]
+id = "mint-host-unevaluated-smin"
+action = "new"
+source = "hand-written"
+rows = ["h:MINT.smin"]
+what = "c346's shape with sn hooked MINT.smin at (M{Eight}, M{Eight}) : M{Eight}, total; go => c(sn(3p8, 5p8), sn(5p8, 5p8)). Top-bit-0 operands, so the signed reading is not told apart from the unsigned one here. Telling them apart needs ~MInt (unread, the gate ticket first) or 255p8 (t427's default)."
+
+[[group.test]]
+row = "h:MINT.smin"
+entry = "kk:t560-mint-min-max"
+point = "sMinMInt(3p8, 5p8) = 3p8; sMinMInt(5p8, 5p8) = 5p8 (t560 points 1, 4)"
+expected = "K's text: finals c(3p8, 5p8). kore.k today: unsupported(KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN) (mintGap)"
+
+[[group]]
+id = "mint-host-unevaluated-umax"
+action = "new"
+source = "hand-written"
+rows = ["h:MINT.umax"]
+what = "c346's shape with ux hooked MINT.umax at (M{Eight}, M{Eight}) : M{Eight}, total; go => c(ux(3p8, 5p8), ux(5p8, 3p8)). Top-bit-0 operands, as in mint-host-unevaluated-smin."
+
+[[group.test]]
+row = "h:MINT.umax"
+entry = "kk:t560-mint-min-max"
+point = "uMaxMInt(3p8, 5p8) = uMaxMInt(5p8, 3p8) = 5p8 (t560 point 1)"
+expected = "K's text: finals c(5p8, 5p8). kore.k today: unsupported(KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX) (mintGap)"
+
+[[group]]
+id = "mint-host-unevaluated-umin"
+action = "new"
+source = "hand-written"
+rows = ["h:MINT.umin"]
+what = "c346's shape with un hooked MINT.umin at (M{Eight}, M{Eight}) : M{Eight}, total; go => c(un(3p8, 5p8), un(5p8, 3p8)). Top-bit-0 operands, as in mint-host-unevaluated-smin."
+
+[[group.test]]
+row = "h:MINT.umin"
+entry = "kk:t560-mint-min-max"
+point = "uMinMInt(3p8, 5p8) = uMinMInt(5p8, 3p8) = 3p8 (t560 point 1)"
+expected = "K's text: finals c(3p8, 3p8). kore.k today: unsupported(KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN) (mintGap)"
+
+[[group]]
+id = "mint-bytes2mint-unnamed"
+action = "new"
+source = "hand-written"
+rows = ["h:MINT.bytes2MInt"]
+what = "c992's shape, with c993's sorts: b2m hooked MINT.bytes2MInt at (N) : N, N hooked INT.Int, function{}() and total{}() with the functional axiom kompile writes for a total symbol; go => c(b2m(1)). No sentence describes Bytes2MInt (t473 (3)), so at an undescribed hook the symbol convention adds nothing at any sort (kk:t405-hook-attribute reason (14)), and N in place of Bytes and MInt changes nothing, as c993 argues for MINT.sext. This also keeps a Bytes value and a result width out of the end (G10, t454 (6)). The alternative (B) : M{Sort256{}} with argument i2b(1, 1, BE) is more literal, but would write a Bytes value in the final. kore.k today: undClass(MINT.bytes2MInt) = undMInt, rule t296-undescribed-unnamed, so the end is decided."
+
+[[group.test]]
+row = "h:MINT.bytes2MInt"
+entry = "kk:t473-mint-bytes-conversion"
+point = "Bytes2MInt is total and has at every width exactly one value that no sentence names (t473 statement and (3), with kk:t296-total-silent-hook)"
+expected = "finals: c(b2m(1)), the unnamed application written as itself (as c992's c(dir(\"A\")))"
+
+[[group]]
+id = "mint-result-width-reference"
+action = "new"
+source = "reference-k"
+rows = ["h:MINT.integer", "h:BYTES.lengthMInt", "h:LIST.sizeMInt"]
+what = "Why reference-k: each of these three hooks yields an MInt whose width no argument carries, only the sort context MInt{W}. Which width a hand-written KORE sort writes is not ruled (kk:t454 (6), t526 (9), HOOK-PLAN.md:431), so a hand text can state none of the entries' points. A K text states the width as MInt{64}, the width kompile writes as Sort64 (HOOK-PLAN.md:398 survey; t427's kompiled text). So the plan is a case directory (cases/<id>/) whose rests_on cites kk:t526-int-to-mint, kk:t538-bytes-mint-signedness and kk:t456-list-mint-variants-off-range, over a K module importing INT, MINT, BYTES and LIST. Its rule: go => c(Int2MInt(5), Int2MInt(-1), Int2MInt(18446744073709551616), lengthBytes(Int2Bytes(3, 6382179, BE)), size(ListItem(1) ListItem(2))). Every place of c is declared MInt{64}, which picks the MInt overloads of lengthBytes and size. The t538 and t456 points are in range, stated under every reading, so the end needs no default. kore.k today: these are the library's own {Width} declarations, so the gate's KK-WAVE0-S2-PARAM (TICKETS.toml:631; read, not run). Once sort parameters are read, the result width is still the obstacle roundMInt and lengthMInt meet (HOOK-PLAN.md:400, :431)."
+
+[[group.test]]
+row = "h:MINT.integer"
+entry = "kk:t526-int-to-mint"
+point = "Int2MInt(I) at MInt{64} is the machine integer congruent to I modulo 2^64: Int2MInt(5) = 5p64, Int2MInt(-1) = sixty-four 1 bits (unsigned 2^64 - 1), Int2MInt(2^64) = 0p64 (t526 statement, its points 1, 2, 4 at N = 64)"
+expected = "finals: c(5p64, 18446744073709551615p64, 0p64, 3p64, 2p64). kore.k today: unsupported(KK-WAVE0-S2-PARAM)"
+
+[[group.test]]
+row = "h:BYTES.lengthMInt"
+entry = "kk:t538-bytes-mint-signedness"
+point = "lengthBytes(B) at MInt{W} where n < 2^(W-1) is the machine integer whose unsigned and signed value is n, under every reading: lengthBytes of three bytes at MInt{64} = 3p64 (t538 (9))"
+expected = "finals: c(5p64, 18446744073709551615p64, 0p64, 3p64, 2p64) (stated under both readings; no default). kore.k today: unsupported(KK-WAVE0-S2-PARAM)"
+
+[[group.test]]
+row = "h:LIST.sizeMInt"
+entry = "kk:t456-list-mint-variants-off-range"
+point = "size(L) at MInt{W}, where size(L) <= 2^W - 1, is the machine integer whose unsigned value is the number of items: size(ListItem(1) ListItem(2)) at MInt{64} = 2p64 (t456 (4), stated under every reading)"
+expected = "finals: c(5p64, 18446744073709551615p64, 0p64, 3p64, 2p64). kore.k today: unsupported(KK-WAVE0-S2-PARAM)"
+
+# ---- lane L3 ----
+
+
+[[group]]
+id = "map-difference-removeall-keys"
+action = "new"
+source = "hand-written"
+rows = ["h:MAP.difference", "h:MAP.removeAll", "h:MAP.keys"]
+what = '''Text: N hooked INT.Int (hasDomainValues); k(N) : SortKItem{} constructor (c424's pattern);
+M hooked MAP.Map (concat/element/unit attrs), merge/bind/empty = MAP.concat/MAP.element/MAP.unit;
+T hooked SET.Set, cat/el/nil = SET.concat/SET.element/SET.unit; diff = MAP.difference (M, M) : M,
+rmAll = MAP.removeAll (M, T) : M, keys = MAP.keys (M) : T, all function; r constructor (M, M, M, M, T, T) : S.
+Write a|->b for bind(k(a), k(b)). Start, no axiom:
+r( diff((1|->2)(3|->4), (1|->2)(3|->5)(6|->7)),
+   rmAll((1|->2)(3|->4), el(k(1)) el(k(6))),
+   rmAll(1|->2, el(k(6))),
+   rmAll((1|->2)(3|->4), keys((3|->5)(6|->7))),
+   keys((1|->2)(3|->4)),
+   keys(empty) ).
+Cites kk:t501-map-difference-removeall (points 1, 3, 4, 5, 6), resting on kk:t34 (map values, SCHEMA 2.3
+normal form of the finals) and kk:t405. All maps written have disjoint keys (t36 not reached).'''
+
+[[group.test]]
+row = "h:MAP.difference"
+entry = "kk:t501-map-difference-removeall"
+point = "(1 |-> 2) (3 |-> 4) -Map (1 |-> 2) (3 |-> 5) (6 |-> 7) is 3 |-> 4: a key bound to another value keeps M1's pair (t501 point 1, reason (4))"
+expected = "settled: first argument of the one final r(...) is the map {k(3) |-> k(4)}, written bind(k(3), k(4))"
+
+[[group.test]]
+row = "h:MAP.removeAll"
+entry = "kk:t501-map-difference-removeall"
+point = "removeAll at a set holding a key the map does not bind removes only bound keys (points 3, 4, 6)"
+expected = "settled: arguments 2-4 are {3 |-> 4}, {1 |-> 2}, {1 |-> 2}"
+
+[[group.test]]
+row = "h:MAP.keys"
+entry = "kk:t501-map-difference-removeall"
+point = "keys((1 |-> 2) (3 |-> 4)) = SetItem(1) SetItem(3), keys(.Map) = .Set (point 5)"
+expected = "settled: arguments 5-6 are cat(el(k(1)), el(k(3))) and nil. Whole end: one final r({3|->4}, {3|->4}, {1|->2}, {1|->2}, {1, 3}, .Set), collections in SCHEMA 2.3's normal form"
+
+[[group]]
+id = "map-inclusion-updateall"
+action = "new"
+source = "hand-written"
+rows = ["h:MAP.inclusion", "h:MAP.updateAll"]
+what = '''Text: as map-difference-removeall-keys without SET; B hooked BOOL.Bool (hasDomainValues);
+incl = MAP.inclusion (M, M) : B (function), upd = MAP.updateAll (M, M) : M (function);
+r constructor (B, B, B, B, B, M, M, M) : S. Start, no axiom:
+r( incl(1|->2, (1|->2)(3|->4)), incl((1|->2)(3|->4), 1|->2), incl(1|->2, (1|->5)(3|->4)),
+   incl(1|->2, 1|->2), incl(empty, 3|->4),
+   upd((1|->2)(3|->4), (3|->5)(6|->7)), upd(1|->2, 1|->2), upd(1|->2, 3|->4) ).
+Cites kk:t455-map-inclusion (points 1-5) and kk:t502-map-update-all (points 1-3); both rest on kk:t34
+and kk:t405. Only disjoint-key concatenations are written.'''
+
+[[group.test]]
+row = "h:MAP.inclusion"
+entry = "kk:t455-map-inclusion"
+point = "inclusion of pairs, a key bound to another value counting absent, true at equal maps and at .Map (points 1-5)"
+expected = 'settled: B arguments \dv{SortBool{}}("true"), "false", "false", "true", "true"'
+
+[[group.test]]
+row = "h:MAP.updateAll"
+entry = "kk:t502-map-update-all"
+point = "updateMap: M2's value at a shared key; union at disjoint keys (points 1-3)"
+expected = "settled: M arguments {1|->2, 3|->5, 6|->7}, {1|->2}, {1|->2, 3|->4}. Whole end: one final r(true, false, false, true, true, those three maps) in SCHEMA 2.3 normal form"
+
+[[group]]
+id = "map-set-lists-one-entry-per-key"
+action = "new"
+source = "hand-written"
+rows = ["h:MAP.keys_list", "h:MAP.values", "h:SET.set2list"]
+what = '''The points of kk:t451 and kk:t206 that hold under every reading, so the end is one final in every
+model and no order point is reached. Text: N, k, M (MAP.Map/concat/element/unit), T (SET.Set/...),
+L hooked LIST.List with lcat/li/lnil = LIST.concat/LIST.element/LIST.unit; kl = MAP.keys_list (M) : L,
+vals = MAP.values (M) : L, s2l = SET.set2list (T) : L, all function; r constructor (L x 6) : S.
+Start, no axiom:
+r( kl(1|->5), kl(empty), vals((1|->5)(2|->5)), vals(empty), s2l(el(k(1))), s2l(nil) ).
+Cites kk:t451-collection-member-order ((1), (3): one entry per key, a shared value once per key) and
+kk:t206-collection-order-choice ((2): keys_list holds all keys, values all values, Set2List a list
+whose set is S, total). Follow-up, not this program (it would make the end open): s2l / kl at two
+members, open on kk:t451 in strict; default value-order: ascending by kore.k's named order (SCHEMA 2.3,
+as c424/c780 argue it), not numeric order by assumption. Also a possible extra test: LIST.in from t504
+is not added here (not this lane's row).'''
+
+[[group.test]]
+row = "h:MAP.keys_list"
+entry = "kk:t451-collection-member-order"
+point = "keys_list lists each key once (t451 (3), every reading); at one key and at .Map no order is reached (t206 (2))"
+expected = "settled under every reading of t451 and t206: arguments 1-2 are li(k(1)) and lnil"
+
+[[group.test]]
+row = "h:MAP.values"
+entry = "kk:t451-collection-member-order"
+point = "values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5): a shared value once per key (t451 (3), struck values-once; every reading)"
+expected = "settled under every reading: arguments 3-4 are lcat(li(k(5)), li(k(5))) and lnil"
+
+[[group.test]]
+row = "h:SET.set2list"
+entry = "kk:t206-collection-order-choice"
+point = "Set2List(S) is a list whose set is S, total (t206 (2)); at one member and at .Set no order is reached"
+expected = "settled under every reading: arguments 5-6 are li(k(1)) and lnil. Whole end: one final r(ListItem(1), .List, ListItem(5) ListItem(5), .List, ListItem(1), .List)"
+
+
+[[group]]
+id = "set-difference-intersection-inclusion-list2set"
+action = "new"
+source = "hand-written"
+rows = ["h:SET.difference", "h:SET.intersection", "h:SET.inclusion", "h:SET.list2set"]
+what = '''Text: N, k, B (BOOL.Bool), T hooked SET.Set (cat/el/nil), L hooked LIST.List (lcat/li/lnil);
+sdiff = SET.difference (T, T) : T, inter = SET.intersection (T, T) : T, sincl = SET.inclusion (T, T) : B,
+l2s = SET.list2set (L) : T, all function; r constructor (T, T, T, T, T, B, B, B, T, T, T) : S.
+Write {a, b} for cat(el(k(a)), el(k(b))). Start, no axiom:
+r( sdiff({1, 2}, {2, 3}), sdiff({1, 2}, nil), sdiff({1, 2}, {1, 2}), inter({1, 2}, {2, 3}),
+   inter(el(k(1)), el(k(2))),
+   sincl(el(k(1)), {1, 2}), sincl({1, 2}, el(k(1))), sincl({1, 2}, {1, 2}),
+   l2s(li(k(1)) li(k(2)) li(k(1))), l2s(li(k(2)) li(k(1))), l2s(lnil) ).
+Cites kk:t503-set-difference-intersection (points 1, 2, 3, 4), kk:t205-set-inclusion-equal (points 1-3),
+kk:t504-list-membership-list2set (points 4, 5); rest on kk:t34, kk:t405. Only sets of distinct items
+are concatenated (SET.concat at a shared item not reached).'''
+
+[[group.test]]
+row = "h:SET.difference"
+entry = "kk:t503-set-difference-intersection"
+point = "S1 -Set S2: items of S1 not in S2; S -Set .Set = S, S -Set S = .Set (points 1, 2)"
+expected = "settled: arguments 1-3 are {1}, {1, 2}, nil"
+
+[[group.test]]
+row = "h:SET.intersection"
+entry = "kk:t503-set-difference-intersection"
+point = "intersectSet: items of both; .Set at disjoint sets (points 3, 4)"
+expected = "settled: arguments 4-5 are {2} and nil"
+
+[[group.test]]
+row = "h:SET.inclusion"
+entry = "kk:t205-set-inclusion-equal"
+point = "S <=Set T true iff every item of S is in T; true at equal sets (points 1-3)"
+expected = 'settled: arguments 6-8 are \dv{SortBool{}}("true"), "false", "true"'
+
+[[group.test]]
+row = "h:SET.list2set"
+entry = "kk:t504-list-membership-list2set"
+point = "List2Set: each item once, any order or repetition; List2Set(.List) = .Set (points 4, 5)"
+expected = "settled: arguments 9-11 are {1, 2}, {1, 2}, nil. Whole end: one final r({1}, {1,2}, .Set, {2}, .Set, true, false, true, {1,2}, {1,2}, .Set) in SCHEMA 2.3 normal form"
+
+
+[[group]]
+id = "rangemap-unit-in-keys-or-default"
+action = "new"
+source = "hand-written"
+rows = ["h:RANGEMAP.unit", "h:RANGEMAP.in_keys", "h:RANGEMAP.lookupOrDefault", "h:RANGEMAP.elementRng", "h:RANGEMAP.concat"]
+what = '''The base RANGEMAP text, reused by every rangemap- group: SortInt hooked INT.Int (hasDomainValues),
+B hooked BOOL.Bool, inj{SortInt{}, SortKItem{}} and inj{SortRange{}, SortKItem{}}, rng constructor
+(KItem, KItem) : Range, R hooked RANGEMAP.RangeMap with concat{}(rcat), element{}(elem), unit{}(runit);
+rcat = RANGEMAP.concat (R, R) : R (function, assoc/comm/unit as domains.md:508), elem = RANGEMAP.elementRng
+(Range, KItem) : R (function; WITHOUT the injective attribute domains.md:525 carries: on a
+function symbol it is kk:t469's open point injective-attribute, and with empty-range-unit it leaves no
+model, which would put every RANGEMAP end under t469), runit = RANGEMAP.unit () : R (function, total). Here also
+ink = RANGEMAP.in_keys (KItem, R) : B, lod = RANGEMAP.lookupOrDefault (R, KItem, KItem) : KItem.
+M2 = rcat([0, 2) r|-> 1, [5, 7) r|-> 2): two pairs whose ranges are apart, with different values.
+Start, no axiom: r( ink(0, runit), lod(runit, 3, 9),
+   ink(4, M2), ink(5, M2), ink(6, M2), ink(7, M2),
+   lod(M2, 0, 9), lod(M2, 1, 9), lod(M2, 5, 9), lod(M2, 6, 9), lod(M2, -1, 9), lod(M2, 2, 9), lod(M2, 7, 9) ).
+Cites kk:t735-rangemap-unit-in-keys-or-default (points 2, 4, 5, 6), kk:t469-rangemap-element-choice-writings
+((1), under every reading: at a < b, [a, b) r|-> v binds each key of [a, b) to v; no empty/reversed range,
+no contiguous split writing) and kk:t355-rangemap-off-domain ((1): the concatenation of maps whose
+ranges do not overlap has the pairs of both; overlap, its open point, not reached). Follow-ups, not
+this program: elem at [3, 3) (open on kk:t469 empty-range-element; default empty-range-no-value: finals
+= [] as c421) and rcat at overlapping ranges (open on kk:t355; default no-value: finals = []).'''
+
+[[group.test]]
+row = "h:RANGEMAP.unit"
+entry = "kk:t735-rangemap-unit-in-keys-or-default"
+point = ".RangeMap binds no key: K in_keys(.RangeMap) false, .RangeMap [ K ] orDefault D is D (point 2)"
+expected = 'settled: arguments 1-2 are \dv{SortBool{}}("false") and inj(9)'
+
+[[group.test]]
+row = "h:RANGEMAP.in_keys"
+entry = "kk:t735-rangemap-unit-in-keys-or-default"
+point = "in_keys at M2 at 4, 5, 6, 7: lower bound inside, upper bound outside (point 4)"
+expected = "settled: arguments 3-6 are false, true, true, false"
+
+[[group.test]]
+row = "h:RANGEMAP.lookupOrDefault"
+entry = "kk:t735-rangemap-unit-in-keys-or-default"
+point = "M2 [ K ] orDefault 9 at 0, 1, 5, 6 and at -1, 2, 7 (points 5, 6)"
+expected = "settled: arguments 7-13 are inj(1), inj(1), inj(2), inj(2), inj(9), inj(9), inj(9)"
+
+[[group.test]]
+row = "h:RANGEMAP.elementRng"
+entry = "kk:t469-rangemap-element-choice-writings"
+point = "at a proper range [a, b) r|-> v binds each key of [a, b) to v (t469 (1), stated under every reading; empty-range-element not reached)"
+expected = "settled (no open point of t469 reached): the in_keys and orDefault values above, which hold only if [0, 2) r|-> 1 and [5, 7) r|-> 2 bind 0, 1 to 1 and 5, 6 to 2"
+
+[[group.test]]
+row = "h:RANGEMAP.concat"
+entry = "kk:t355-rangemap-off-domain"
+point = "concatenation of non-overlapping range maps has the range/value pairs of both (t355 (1), domains.md:502-503); the overlap point is not reached"
+expected = "settled: M2 binds 0, 1 to 1 and 5, 6 to 2, giving the values above. Whole end: one final r(false, 9, false, true, true, false, 1, 1, 2, 2, 9, 9, 9), Int answers as inj(\\dv{SortInt{}}(n))"
+
+[[group]]
+id = "rangemap-inclusion"
+action = "new"
+source = "hand-written"
+rows = ["h:RANGEMAP.RangeMap", "h:RANGEMAP.inclusion"]
+what = '''Base RANGEMAP text (sort R declared with hook{}("RANGEMAP.RangeMap"), which holds the sort row's
+construct); rincl = RANGEMAP.inclusion (R, R) : B (function). Start, no axiom:
+r( rincl([0, 2) r|-> 1, [0, 5) r|-> 1), rincl([0, 5) r|-> 1, [0, 2) r|-> 1), rincl([0, 2) r|-> 1, [1, 3) r|-> 1),
+   rincl([0, 2) r|-> 1, [0, 2) r|-> 2), rincl([0, 2) r|-> 1, rcat([0, 1) r|-> 1, [1, 2) r|-> 1)),
+   rincl([0, 2) r|-> 1, [0, 2) r|-> 1), rincl(runit, [0, 2) r|-> 1) ).
+Cites kk:t467-rangemap-inclusion (points 1-6). The fifth query holds a contiguous split writing of one
+value: t467 rules inclusion by keys and values, the written ranges not counting, so kk:t469 (5) does not
+bear on its value (t467 point 5). If a reviewer prefers no split writing anywhere, drop that one query.'''
+
+[[group.test]]
+row = "h:RANGEMAP.RangeMap"
+entry = "kk:t467-rangemap-inclusion"
+point = "the sort hooked RANGEMAP.RangeMap is the domain of range maps over Int keys, whose values are bindings of keys (t467 (2)); the text declares it"
+expected = "settled: the whole end below (the sort row is held by the declaration; its value is what the inclusion answers rely on)"
+
+[[group.test]]
+row = "h:RANGEMAP.inclusion"
+entry = "kk:t467-rangemap-inclusion"
+point = "inclusion of keys with their values, the written ranges not counting; true at equal maps and at .RangeMap (points 1-6)"
+expected = "settled: one final r(true, false, false, false, true, true, true)"
+
+[[group]]
+id = "rangemap-lookup-find-update"
+action = "new"
+source = "hand-written"
+rows = ["h:RANGEMAP.lookup", "h:RANGEMAP.find_range", "h:RANGEMAP.updateRng"]
+what = '''Base RANGEMAP text; look = RANGEMAP.lookup (R, KItem) : KItem, fr = RANGEMAP.find_range (R, KItem) : Range,
+upd = RANGEMAP.updateRng (R, Range, KItem) : R, all function, none total. M2 as in rangemap-unit-in-keys-or-default;
+M3 = [0, 3) r|-> 1; U = upd(M3, rng(1, 2), 2). Start, no axiom:
+r( look(M2, 0), look(M2, 1), look(M2, 5), look(M2, 6),
+   fr(M3, 0), fr(M3, 2),
+   look(U, 0), look(U, 1), look(U, 2), fr(U, 1),
+   look(upd([0, 2) r|-> 1, rng(5, 7), 2), 5), look(upd([0, 2) r|-> 1, rng(0, 2), 3), 1) ).
+Cites kk:t565-rangemap-lookup-update (points 1-6). Every key looked up is bound (t355's off-domain
+point not reached); every update range is proper (t717's improper-range point not reached); U stores
+[0,1) r|->1, [1,2) r|->2, [2,3) r|->1, different values on either side of 1, so no contiguous same-value
+pair arises (t469 (5) not reached). The t717 point of updateRng is not planned (see handback).'''
+
+[[group.test]]
+row = "h:RANGEMAP.lookup"
+entry = "kk:t565-rangemap-lookup-update"
+point = "M [ k ] at a bound key is that pair's value (point 1), and after an update (points 3, 5, 6)"
+expected = "settled: arguments 1-4 inj(1), inj(1), inj(2), inj(2); 7-9 inj(1), inj(2), inj(1); 11-12 inj(2), inj(3)"
+
+[[group.test]]
+row = "h:RANGEMAP.find_range"
+entry = "kk:t565-rangemap-lookup-update"
+point = "find_range(M, k) is the range of the pair holding k (points 2, 4)"
+expected = "settled: arguments 5-6 rng(inj(0), inj(3)) twice; argument 10 rng(inj(1), inj(2))"
+
+[[group.test]]
+row = "h:RANGEMAP.updateRng"
+entry = "kk:t565-rangemap-lookup-update"
+point = "M [ R <- V ] at a proper R binds every key of R to V and keeps every other binding (points 3-6)"
+expected = "settled: one final r(1, 1, 2, 2, [0, 3), [0, 3), 1, 2, 1, [1, 2), 2, 3), Ints as inj(\\dv{SortInt{}}(n)), ranges as rng(inj(a), inj(b))"
+
+[[group]]
+id = "rangemap-keys-list-values"
+action = "new"
+source = "hand-written"
+rows = ["h:RANGEMAP.keys_list", "h:RANGEMAP.values"]
+what = '''Base RANGEMAP text plus L hooked LIST.List (lcat/li/lnil); rkl = RANGEMAP.keys_list (R) : L,
+rvals = RANGEMAP.values (R) : L, function, not total. Start, no axiom:
+r( rkl(runit), rvals(runit), rkl([0, 2) r|-> 1), rvals([0, 2) r|-> 1), rvals(rcat([0, 1) r|-> 5, [3, 4) r|-> 5)) ).
+Cites kk:t566-rangemap-keys-list-values (points 1, 2, 5). Not at two pairs of different values
+(points 3, 4): there t566 states a list of the two entries in an unstated order, which no single final
+writes. The two pairs of value 5 are apart (not contiguous), so t469 (5) is not reached.'''
+
+[[group.test]]
+row = "h:RANGEMAP.keys_list"
+entry = "kk:t566-rangemap-keys-list-values"
+point = "keys_list(.RangeMap) = .List, keys_list([0, 2) r|-> 1) = ListItem([0, 2)) (points 1, 2)"
+expected = "settled: arguments 1 and 3 are lnil and li(inj{SortRange{}, SortKItem{}}(rng(inj(0), inj(2))))"
+
+[[group.test]]
+row = "h:RANGEMAP.values"
+entry = "kk:t566-rangemap-keys-list-values"
+point = "values(.RangeMap) = .List, values([0, 2) r|-> 1) = ListItem(1), values(([0,1) r|-> 5) ([3,4) r|-> 5)) = ListItem(5) ListItem(5) (points 1, 2, 5)"
+expected = "settled: arguments 2, 4, 5 are lnil, li(inj(1)), lcat(li(inj(5)), li(inj(5))). Whole end: one final r(.List, .List, ListItem([0,2)), ListItem(1), ListItem(5) ListItem(5))"
+
+[[group]]
+id = "rangemap-keys-size"
+action = "new"
+source = "hand-written"
+rows = ["h:RANGEMAP.keys", "h:RANGEMAP.size"]
+what = '''Base RANGEMAP text plus T hooked SET.Set (cat/el/nil); rkeys = RANGEMAP.keys (R) : T, rsize =
+RANGEMAP.size (R) : SortInt, function, total. Start, no axiom:
+r( rkeys(runit), rsize(runit), rkeys([0, 2) r|-> 1), rsize([0, 2) r|-> 1),
+   rkeys(M2), rsize(M2), rkeys(rcat([0, 1) r|-> 1, [1, 2) r|-> 2)), rsize(rcat([0, 1) r|-> 1, [1, 2) r|-> 2)) ).
+Cites kk:t736-rangemap-keys-size at the points of its (3), stated under every reading (t736 is
+unsettled only at (4)); the contiguous pairs here have different values, so (4) is not reached and the
+end is one final in every model. Follow-up, not this program (it would make the end open): at
+rcat([0, 1) r|-> 1, [1, 2) r|-> 1), open on kk:t736 (and kk:t469 contiguous-split-writing) in strict;
+default merged: rkeys = SetItem([0, 2)), rsize = 1.'''
+
+[[group.test]]
+row = "h:RANGEMAP.keys"
+entry = "kk:t736-rangemap-keys-size"
+point = "keys at .RangeMap, one pair, two apart pairs, two contiguous pairs of different values (t736 (3), every reading)"
+expected = "settled under every reading: arguments 1, 3, 5, 7 are nil, {[0,2)}, {[0,2), [5,7)}, {[0,1), [1,2)} (set items inj{SortRange{}, SortKItem{}}(rng(...)), SCHEMA 2.3 order)"
+
+[[group.test]]
+row = "h:RANGEMAP.size"
+entry = "kk:t736-rangemap-keys-size"
+point = "size counts range/value pairs at the same maps (t736 (3), every reading)"
+expected = 'settled under every reading: arguments 2, 4, 6, 8 are \dv{SortInt{}}("0"), "1", "2", "2"'
+
+[[group]]
+id = "rangemap-difference-update-all"
+action = "new"
+source = "hand-written"
+rows = ["h:RANGEMAP.difference", "h:RANGEMAP.updateAll"]
+what = '''Base RANGEMAP text plus ink and lod (as rangemap-unit-in-keys-or-default); rdiff = RANGEMAP.difference
+(R, R) : R, rupd = RANGEMAP.updateAll (R, R) : R, function, total. The results are observed only by
+in_keys and lookupOrDefault, as t737's points are (the ranges a result stores are not ruled).
+D1 = rdiff([0, 5) r|-> 1, [1, 3) r|-> 1); D2 = rdiff([0, 5) r|-> 1, [1, 3) r|-> 2);
+U1 = rupd([0, 3) r|-> 1, [1, 2) r|-> 2); U2 = rupd([1, 2) r|-> 2, [0, 3) r|-> 1). Start, no axiom:
+r( ink(0, D1), ink(1, D1), ink(2, D1), ink(3, D1), ink(4, D1),
+   lod(D2, 0, 9), lod(D2, 2, 9), lod(D2, 4, 9),
+   lod(U1, 0, 9), lod(U1, 1, 9), lod(U1, 2, 9), lod(U1, 3, 9),
+   lod(U2, 0, 9), lod(U2, 1, 9), lod(U2, 2, 9) ).
+Cites kk:t737-rangemap-difference-update-all (points 1, 3, 8, 10) and kk:t735 (in_keys, orDefault).'''
+
+[[group.test]]
+row = "h:RANGEMAP.difference"
+entry = "kk:t737-rangemap-difference-update-all"
+point = "-RangeMap removes a key only where M2 binds it to the same value (points 1, 3)"
+expected = "settled: arguments 1-5 true, false, false, true, true; 6-8 inj(1), inj(1), inj(1)"
+
+[[group.test]]
+row = "h:RANGEMAP.updateAll"
+entry = "kk:t737-rangemap-difference-update-all"
+point = "updateRangeMap: M2's value where M2 binds the key, else M1's (points 8, 10)"
+expected = "settled: arguments 9-12 inj(1), inj(2), inj(1), inj(9); 13-15 inj(1), inj(1), inj(1). Whole end: one final r(true, false, false, true, true, 1, 1, 1, 1, 2, 1, 9, 1, 1, 1)"
+
+[[group]]
+id = "rangemap-remove-absent"
+action = "new"
+source = "hand-written"
+rows = ["h:RANGEMAP.removeRng", "h:RANGEMAP.removeAll"]
+what = '''Base RANGEMAP text plus T hooked SET.Set (cat/el/nil), ink and lod; rrm = RANGEMAP.removeRng
+(R, Range) : R, rrmAll = RANGEMAP.removeAll (R, T) : R, function, not total.
+A1 = rrm([0, 2) r|-> 1, rng(5, 7)); A2 = rrmAll([0, 2) r|-> 1, el(inj{SortRange{}, SortKItem{}}(rng(5, 7)))).
+Start, no axiom: r( lod(A1, 0, 9), lod(A1, 1, 9), ink(5, A1), lod(A2, 0, 9), lod(A2, 1, 9), ink(5, A2) ).
+Cites kk:t359-rangemap-remove-absent (points 1, 2): at a proper range no key of which M binds, both are
+M. The results are observed through lookupOrDefault and in_keys (t735) rather than written, so the
+end needs no RangeMap normal form. Only proper ranges are removed: t717's remove-improper-range (open;
+default rest) is not reached.'''
+
+[[group.test]]
+row = "h:RANGEMAP.removeRng"
+entry = "kk:t359-rangemap-remove-absent"
+point = "([0, 2) r|-> 1) [ [5, 7) <- undef ] = [0, 2) r|-> 1 (point 1)"
+expected = "settled: arguments 1-3 inj(1), inj(1), false"
+
+[[group.test]]
+row = "h:RANGEMAP.removeAll"
+entry = "kk:t359-rangemap-remove-absent"
+point = "removeAll([0, 2) r|-> 1, SetItem([5, 7))) = [0, 2) r|-> 1 (point 2)"
+expected = "settled: arguments 4-6 inj(1), inj(1), false. Whole end: one final r(1, 1, false, 1, 1, false)"
+
+[[group]]
+id = "rangemap-choice-one-key"
+action = "new"
+source = "hand-written"
+rows = ["h:RANGEMAP.choice"]
+what = '''Base RANGEMAP text; rch = RANGEMAP.choice (R) : KItem, function, not total. Start, no axiom:
+r( rch([0, 1) r|-> 7) ): a range map binding one key, 0, in one range, [0, 1). Cites
+kk:t469-rangemap-element-choice-writings at choice-key-or-range (4): whether choice gives a key or a
+range is open. One key and one range, so t716's which-key point (default rest, no decided end) and
+choice-empty are not reached; under either reading of (4) the answer is one value.'''
+
+[[group.test]]
+row = "h:RANGEMAP.choice"
+entry = "kk:t469-rangemap-element-choice-writings"
+point = "choice-key-or-range (t469 (4)) at a map of one key in one range"
+expected = "open on kk:t469-rangemap-element-choice-writings in strict mode; default choice-key (parameter rangemap-choice-key-or-range): one final r(inj{SortInt{}, SortKItem{}}(\\dv{SortInt{}}(\"0\"))); (choice-range would give r(inj{SortRange{}, SortKItem{}}(rng(inj(0), inj(1)))))"
+
+
+[[group]]
+id = "buffer-tostring-built"
+action = "new"
+source = "hand-written"
+rows = ["h:BUFFER.StringBuffer", "h:BUFFER.empty", "h:BUFFER.concat", "h:BUFFER.toString"]
+what = '''Concrete-only: STRING-BUFFER-HOOKED is [concrete], so kompile puts the four hooks only in a
+concrete (llvm) compile; the haskell compile holds STRING-BUFFER-IN-K, whose StringBuffer is hookless
+with in-K rules, and never the hooks (n1/README.md "The universe texts"). A reference-k source would
+therefore have to be an llvm-backend compile. Hand-written KORE holds the hooked sentences directly,
+and "a KORE text means the sentences it holds" (t474 (1)), so source is hand-written. The text must
+hold the hooked module's sentences only: no subsort String < StringBuffer and no in-K rules (a text
+holding both modules is not ruled, t474 (5)). t474 has no [ruling.kore]; that the KORE hook attribute
+gives each symbol the operation rests on kk:t405-hook-attribute A.
+Text: Str hooked STRING.String (hasDomainValues); Buf hooked BUFFER.StringBuffer; bempty =
+BUFFER.empty () : Buf, bcat = BUFFER.concat (Buf, Str) : Buf, b2s = BUFFER.toString (Buf) : Str, each
+function and total (the impure attribute may be carried as K writes it; it states nothing, t474 (4));
+r constructor (Str, Str, Str, Str) : S. Start, no axiom:
+r( b2s(bempty), b2s(bcat(bcat(bempty, "a"), "b")), b2s(bcat(bempty, "ab")), b2s(bempty) ).
+Cites kk:t474-stringbuffer-modules (points 1, 2). Point 3 (two buffers of one content are one
+element) is not observable through b2s and a Buf value has no written form for a final, so it is not
+tested. Reference columns: no source file of haskell-backend's Kore/Builtin or Booster/Builtin names
+BUFFER (grep), so its leg is expected to record an error; the llvm leg evaluates the hooks.'''
+
+[[group.test]]
+row = "h:BUFFER.StringBuffer"
+entry = "kk:t474-stringbuffer-modules"
+point = "the sort hooked BUFFER.StringBuffer, whose buffers are given by their content (t474 (2), (3)); the text declares it"
+expected = "settled: the whole end below"
+
+[[group.test]]
+row = "h:BUFFER.empty"
+entry = "kk:t474-stringbuffer-modules"
+point = "StringBuffer2String(.StringBuffer) = \"\"; .StringBuffer one element at two occurrences (points 1, 2)"
+expected = 'settled: arguments 1 and 4 are both \dv{SortString{}}("")'
+
+[[group.test]]
+row = "h:BUFFER.concat"
+entry = "kk:t474-stringbuffer-modules"
+point = "+String appends: (.StringBuffer +String \"a\") +String \"b\" has content \"ab\" (point 1)"
+expected = 'settled: arguments 2 and 3 are \dv{SortString{}}("ab")'
+
+[[group.test]]
+row = "h:BUFFER.toString"
+entry = "kk:t474-stringbuffer-modules"
+point = "StringBuffer2String gives the buffer's content (point 1)"
+expected = 'settled: one final r(\dv{SortString{}}(""), \dv{SortString{}}("ab"), \dv{SortString{}}("ab"), \dv{SortString{}}(""))'
+
+# ---- lane L4 ----
+
+
+[[group]]
+id = "io-world-rest"
+action = "new"
+source = "hand-written"
+rows = ["h:IO.open", "h:IO.tell", "h:IO.seek", "h:IO.seekEnd", "h:IO.getc", "h:IO.read", "h:IO.putc", "h:IO.write", "h:IO.close", "h:IO.lock", "h:IO.unlock", "h:IO.accept", "h:IO.shutdownWrite", "h:IO.time", "h:IO.system", "h:IO.mkstemp"]
+what = '''
+One control, start go(), one rewrite axiom go => c(op("f","r"), tl(3), sk(3,0), se(3,0), gc(3), rd(3,4), pc(3,97),
+wr(3,"a"), cl(3), lk(3,10), ul(3,10), ac(3), sw(3), tm(), sy("true"), mk("kXXXXXX")), c a 16-ary constructor at the
+result sorts. The 16 symbols are hooked IO.open, IO.tell, IO.seek, IO.seekEnd, IO.getc, IO.read, IO.putc, IO.write,
+IO.close, IO.lock, IO.unlock, IO.accept, IO.shutdownWrite, IO.time, IO.system, IO.mkstemp at K-IO's signatures
+(domains.md:2524-2646: IOInt for open/tell/getc/accept, IOString for read, IOFile for mkstemp, Int for time, KItem
+for system, K for the rest), each function{}() only (no total, no functional axiom; impure carries nothing). The
+arguments are kk:t771-io-world-hooks's and kk:t787-io-world-results's points. The argument names
+kk:t787-io-world-results whole (and kk:t771-io-world-hooks for the sorts and the cases, which state no value at
+these arguments). Left out on purpose: IO.remove (total, kk:t771's own row, group io-total-unnamed); the hookless
+'''
+
+[[group.test]]
+row = "h:IO.open"
+entry = "kk:t787-io-world-results"
+point = '''#open("f", "r"): whether it has a value (t787 (4), t468's point at IO.open)'''
+expected = '''strict: open on kk:t787-io-world-results; default random-and-uuid-results = rest: finals {c(op("f","r"), ..., mk("kXXXXXX"))}, every application a residual, unconditioned; closure-none mutant: {}; kore.k now: unsupported("KK-WAVE0-S2-HOOK")'''
+
+[[group.test]]
+row = "h:IO.tell"
+entry = "kk:t787-io-world-results"
+point = "#tell(3): whether it has a value (t787 (4))"
+expected = "as h:IO.open (one end for the whole program): strict open on kk:t787-io-world-results; default rest: the residual c-term; kore.k now: unsupported(\"KK-WAVE0-S2-HOOK\")"
+
+[[group.test]]
+row = "h:IO.seek"
+entry = "kk:t787-io-world-results"
+point = "#seek(3, 0): whether it has a value (t787 (4))"
+expected = "as h:IO.open"
+
+[[group.test]]
+row = "h:IO.seekEnd"
+entry = "kk:t787-io-world-results"
+point = "#seekEnd(3, 0): whether it has a value (t787 (4))"
+expected = "as h:IO.open"
+
+[[group.test]]
+row = "h:IO.getc"
+entry = "kk:t787-io-world-results"
+point = "#getc(3): whether it has a value (t787's own example; t771 point '#getc(3) elsewhere')"
+expected = "as h:IO.open (krust's dispatch evaluates IO.getc, detail.dispatched = true: a reference or krust leg that reads a character departs from every reading)"
+
+[[group.test]]
+row = "h:IO.read"
+entry = "kk:t787-io-world-results"
+point = "#read(3, 4): whether it has a value (t787's own example)"
+expected = "as h:IO.open (IO.read dispatched by krust, as IO.getc)"
+
+[[group.test]]
+row = "h:IO.putc"
+entry = "kk:t787-io-world-results"
+point = "#putc(3, 97): whether it has a value; .K only 'on success', a case the world decides (t771 (7), HOOK-PLAN 7: no value stated at the argument)"
+expected = "as h:IO.open (IO.putc dispatched by krust)"
+
+[[group.test]]
+row = "h:IO.write"
+entry = "kk:t787-io-world-results"
+point = '#write(3, "a"): whether it has a value; .K only on success (t771 (7))'
+expected = "as h:IO.open (IO.write dispatched by krust)"
+
+[[group.test]]
+row = "h:IO.close"
+entry = "kk:t787-io-world-results"
+point = "#close(3): whether it has a value; .K only on success (t771 (7))"
+expected = "as h:IO.open"
+
+[[group.test]]
+row = "h:IO.lock"
+entry = "kk:t787-io-world-results"
+point = "#lock(3, 10): whether it has a value (t787 (4); t771 (8) no value stated)"
+expected = "as h:IO.open"
+
+[[group.test]]
+row = "h:IO.unlock"
+entry = "kk:t787-io-world-results"
+point = "#unlock(3, 10): whether it has a value (t787 (4))"
+expected = "as h:IO.open"
+
+[[group.test]]
+row = "h:IO.accept"
+entry = "kk:t787-io-world-results"
+point = "#accept(3): whether it has a value (t787 (4))"
+expected = "as h:IO.open"
+
+[[group.test]]
+row = "h:IO.shutdownWrite"
+entry = "kk:t787-io-world-results"
+point = "#shutdownWrite(3): whether it has a value (t787 (4))"
+expected = "as h:IO.open"
+
+[[group.test]]
+row = "h:IO.time"
+entry = "kk:t787-io-world-results"
+point = "#time(): whether it has a value (t787's own example; t771 (9))"
+expected = "as h:IO.open"
+
+[[group.test]]
+row = "h:IO.system"
+entry = "kk:t787-io-world-results"
+point = '#system("true"): whether it has a value; not stated to be a #systemResult (t771 (10))'
+expected = "as h:IO.open"
+
+[[group.test]]
+row = "h:IO.mkstemp"
+entry = "kk:t787-io-world-results"
+point = '#mkstemp("kXXXXXX"): whether it has a value; not stated to be a #tempFile (t771 (10))'
+expected = "as h:IO.open"
+
+[[group]]
+id = "io-total-unnamed"
+action = "new"
+source = "hand-written"
+rows = ["h:IO.logString", "h:IO.remove"]
+what = '''
+One control, start go(), go => c(lg("hello"), rm("f"), rm("")). lg hooked IO.logString at (SortString{}) : SortK{},
+rm hooked IO.remove at (SortString{}) : SortK{}, each function{}() and total{}() with the functional axiom kompile
+writes for a total symbol (as c992). The argument names kk:t524-io-log-string and kk:t771-io-world-hooks whole
+(t771 (11) is #remove's ruling) and kk:t296-total-silent-hook. HOOK-PLAN 7's second case: total, no stated value,
+so each application is the unnamed value, written as itself; nothing matches on it, so KK-EQ-SILENT is not met.
+Kept apart from io-log-trace-unit so the stated-value branch and the unnamed branch land and are recorded apart
+(HOOK-PLAN 7 "Slices"). What it tells: t524 (5)'s reversal (returnsUnit read as stating .K) gives c(dotk(), ...);
+the "no value where none is stated" reading t296 rejects gives {}.
+'''
+
+[[group.test]]
+row = "h:IO.logString"
+entry = "kk:t524-io-log-string"
+point = '#log("hello") is one K no sentence names (t524 statement, point #log("hello") = unstated)'
+expected = '''settled: finals {c(lg("hello"), rm("f"), rm(""))}, each application the unnamed value, unconditioned; kore.k now: unsupported("KK-WAVE0-S2-HOOK") (no row reads IO.logString; krust dispatches it, detail.dispatched = true)'''
+
+[[group.test]]
+row = "h:IO.remove"
+entry = "kk:t771-io-world-hooks"
+point = '#remove("f"), #remove(""): exactly one value each, .K or an IOError, not named (t771 (11), its points)'
+expected = '''settled: finals {c(lg("hello"), rm("f"), rm(""))} (rm("f") and rm("") two unnamed applications, not stated equal or apart); kore.k now: unsupported("KK-WAVE0-S2-HOOK")'''
+
+[[group]]
+id = "io-log-trace-unit"
+action = "new"
+source = "hand-written"
+rows = ["h:IO.log", "h:IO.traceTerm"]
+what = '''
+One control, start go(), go => c(lf("out","hello"), lf("",""), tr(a), tk(dotk()), tk(kseq(a, kseq(b, dotk())))).
+lf hooked IO.log at (SortString{}, SortString{}) : SortK{}; tr and tk both hooked IO.traceTerm, tr at
+(SortKItem{}) : SortK{} (#trace) and tk at (SortK{}) : SortK{} (#traceK); each function{}() and total{}() with
+kompile's functional axiom. a and b are distinct KItem constructor constants standing for 5, 1 and 2 (or
+inj{SortInt{}, SortKItem{}} of \dv literals, if the program carries inj). kseq and dotk declared as kompile declares
+them. The argument names kk:t740-io-logtofile-trace-unit whole. HOOK-PLAN 7's first case, a stated value: .K at every
+argument. #traceK is tested at .K and at a two-item sequence because t740 (4), the step most open to reversal, is
+themselves.
+'''
+
+[[group.test]]
+row = "h:IO.log"
+entry = "kk:t740-io-logtofile-trace-unit"
+point = '#logToFile("out", "hello") and #logToFile("", "") are .K (t740 (1), points 1-2)'
+expected = "settled: finals {c(dotk(), dotk(), dotk(), dotk(), dotk())}; kore.k now: unsupported(\"KK-WAVE0-S2-HOOK\") (no row reads IO.log; HOOK-PLAN 7 Gap)"
+
+[[group.test]]
+row = "h:IO.traceTerm"
+entry = "kk:t740-io-logtofile-trace-unit"
+point = "#trace(5) is .K; #traceK(.K) and #traceK(1 ~> 2) are .K (t740 (3), (4), points 3-4)"
+expected = "settled: finals {c(dotk(), dotk(), dotk(), dotk(), dotk())}; kore.k now: unsupported(\"KK-WAVE0-S2-HOOK\")"
+
+
+[[group]]
+id = "ffi-free-unit"
+action = "new"
+source = "hand-written"
+rows = ["h:FFI.free"]
+what = '''
+One control, start go(), go => c(fr(a), fr(b)). fr hooked FFI.free at (SortKItem{}) : SortK{}, function{}() and NOT
+total (ffi.md:181), so no functional axiom. a and b distinct KItem constructor constants standing for the points'
+1 and "never-allocated" (no #alloc in the text: "previous #alloc" is a fact of a run, not of the argument, t778 (3)).
+The argument names kk:t778-ffi-hooks-ffitype whole. HOOK-PLAN 7's first case: a stated value at every argument
+although not total. This is the ROUND1-HANDOFF proposal "#free(1) is .K". What it tells: a reading of "not total, no
+total" as "no value" (or the world branch, KK-HOOK-WORLD) loses the stated .K; t778 (4)'s reversal (undefined
+behavior withdraws the value) does not reach a text with no configuration referencing a buffer.
+'''
+
+[[group.test]]
+row = "h:FFI.free"
+entry = "kk:t778-ffi-hooks-ffitype"
+point = '#free(1), #free("never-allocated") are .K, .K (t778 statement (2), point 1)'
+expected = "settled: finals {c(dotk(), dotk())}; kore.k now: unsupported(\"KK-WAVE0-S2-HOOK\") (HOOK-PLAN 7, \"Gap: #free in kore.k now\")"
+
+[[group]]
+id = "ffi-world-rest"
+action = "new"
+source = "hand-written"
+rows = ["h:FFI.address", "h:FFI.alloc", "h:FFI.bytes_address", "h:FFI.call", "h:FFI.call_variadic", "h:FFI.read", "h:FFI.write"]
+what = '''
+One control, start go(), go => c(fa("abs"), al(a, 8, 8), ad(b"abc"), fc(fa("abs"), .List, .List, void),
+fv(fa("printf"), .List, .List, .List, sint), nr(0, b"\x00"), nw(0, b"\x00")). Hooked, each function{}() only:
+fa FFI.address (String) : Int; al FFI.alloc (KItem, Int, Int) : Bytes; ad FFI.bytes_address (Bytes) : Int;
+fc FFI.call (Int, List, List, FFIType) : Bytes; fv FFI.call_variadic (Int, List, List, List, FFIType) : Bytes;
+nr FFI.read and nw FFI.write (Int, Bytes) : K. .List is a symbol hooked LIST.unit at SortList{}; void and sint two
+FFIType constructor constants, apart (t778 (1)); a a KItem constructor constant (the point's key 1); Bytes literals
+as \dv of SortBytes{}. Arguments are kk:t778-ffi-hooks-ffitype's and kk:t788-ffi-world-results's points. The argument
+names kk:t788-ffi-world-results whole (and kk:t778 for FFIType). fa("abs") occurs nested in fc: one application,
+one set (t788 (1)), a residual inside a residual. Not here: #address(b"abc") ==Int #address(b"abc") (never false,
+t788's example) and #uint8 ==K #sint8 (t778 (1), the sort row d:SortFFIType, not in this list).
+'''
+
+[[group.test]]
+row = "h:FFI.address"
+entry = "kk:t788-ffi-world-results"
+point = '''#functionAddress("abs"): whether it has a value (t788, t468's point at FFI.address)'''
+expected = '''strict: open on kk:t788-ffi-world-results; default random-and-uuid-results = rest: finals {c(fa("abs"), al(a,8,8), ad(b"abc"), fc(fa("abs"), .List, .List, void), fv(fa("printf"), .List, .List, .List, sint), nr(0,b"\x00"), nw(0,b"\x00"))}, every application a residual, unconditioned; closure-none mutant: {}; kore.k now: unsupported("KK-WAVE0-S2-HOOK")'''
+
+[[group.test]]
+row = "h:FFI.alloc"
+entry = "kk:t788-ffi-world-results"
+point = "#alloc(1, 8, 8): whether it has a value (t788's example)"
+expected = "as h:FFI.address"
+
+[[group.test]]
+row = "h:FFI.bytes_address"
+entry = "kk:t788-ffi-world-results"
+point = '''#address(b"abc"): whether it has a value (t788's example)'''
+expected = "as h:FFI.address"
+
+[[group.test]]
+row = "h:FFI.call"
+entry = "kk:t788-ffi-world-results"
+point = '#ffiCall(#functionAddress("abs"), .List, .List, #void): whether it has a value (t778 point 2)'
+expected = "as h:FFI.address"
+
+[[group.test]]
+row = "h:FFI.call_variadic"
+entry = "kk:t788-ffi-world-results"
+point = '#ffiCall(#functionAddress("printf"), .List, .List, .List, #sint): whether it has a value (t778 point 2)'
+expected = "as h:FFI.address"
+
+[[group.test]]
+row = "h:FFI.read"
+entry = "kk:t788-ffi-world-results"
+point = '#nativeRead(0, b"\x00"): whether it has a value (t778 point 6)'
+expected = "as h:FFI.address"
+
+[[group.test]]
+row = "h:FFI.write"
+entry = "kk:t788-ffi-world-results"
+point = '''#nativeWrite(0, b"\x00"): whether it has a value; .K is #free's, not this (t778 (9))'''
+expected = "as h:FFI.address"
+
+
+[[group]]
+id = "unification-world-rest"
+action = "new"
+source = "hand-written"
+rows = ["h:UNIFICATION.renameVariables", "h:UNIFICATION.variables", "h:UNIFICATION.metaVariables", "h:UNIFICATION.variablesMap", "h:UNIFICATION.rename", "h:UNIFICATION.freezeVariables", "h:UNIFICATION.unifiable"]
+what = '''
+One control, start go(), go => c(rv(k5), vs(dotk()), mv(dotk()), vm(k5), rn(5, .Set), fz(5, dotk()), un(k5, k5)).
+Hooked, each function{}() only (unification.k:6-18): rv UNIFICATION.renameVariables (K) : K; vs .variables and
+mv .metaVariables (K) : Set; vm .variablesMap (K) : KItem; un .unifiable (K, K) : Bool; rn .rename and fz
+.freezeVariables are sort-parametric in the library ({Sort} Sort, unification.k:14,16) and are declared here at the
+instance Sort = Int, as t789's answers take them ("at Int"): rn (Int, Set) : Int, fz (Int, K) : Int
+(kk:t454-sort-parametric-hook-signature, per instance). k5 is 5 at K as kompile writes it,
+kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("5")), dotk{}()); if inj and kseq are kept out, a K constructor
+constant in its place. .Set a symbol hooked SET.unit. The argument names kk:t789-unification-world-results whole.
+'''
+
+[[group.test]]
+row = "h:UNIFICATION.renameVariables"
+entry = "kk:t789-unification-world-results"
+point = "#renameVariables(5): whether it has a value (t789's closure-none answer list)"
+expected = '''strict: open on kk:t789-unification-world-results; default random-and-uuid-results = rest: finals {c(rv(k5), vs(dotk()), mv(dotk()), vm(k5), rn(5,.Set), fz(5,dotk()), un(k5,k5))}, every application a residual, unconditioned; closure-none mutant: {}; kore.k now: unsupported("KK-WAVE0-S2-HOOK")'''
+
+[[group.test]]
+row = "h:UNIFICATION.variables"
+entry = "kk:t789-unification-world-results"
+point = "#variables(.K): whether it has a value; not stated to be .Set (t789's any-member answer)"
+expected = "as h:UNIFICATION.renameVariables"
+
+[[group.test]]
+row = "h:UNIFICATION.metaVariables"
+entry = "kk:t789-unification-world-results"
+point = "#metaKVariables(.K): whether it has a value"
+expected = "as h:UNIFICATION.renameVariables"
+
+[[group.test]]
+row = "h:UNIFICATION.variablesMap"
+entry = "kk:t789-unification-world-results"
+point = "#variablesMap(5): whether it has a value"
+expected = "as h:UNIFICATION.renameVariables"
+
+[[group.test]]
+row = "h:UNIFICATION.rename"
+entry = "kk:t789-unification-world-results"
+point = "#renameMetaKVariables(5, .Set) at Int: whether it has a value"
+expected = "as h:UNIFICATION.renameVariables"
+
+[[group.test]]
+row = "h:UNIFICATION.freezeVariables"
+entry = "kk:t789-unification-world-results"
+point = "#freezeKVariables(5, .K) at Int: whether it has a value"
+expected = "as h:UNIFICATION.renameVariables"
+
+[[group.test]]
+row = "h:UNIFICATION.unifiable"
+entry = "kk:t789-unification-world-results"
+point = "#unifiable(5, 5): whether it has a value; not named true (t789's any-member answer)"
+expected = "as h:UNIFICATION.renameVariables"
+
+
+[[group]]
+id = "kreflection-world-rest"
+action = "new"
+source = "hand-written"
+rows = ["h:KREFLECTION.configuration", "h:KREFLECTION.fresh", "h:KREFLECTION.getenv", "h:KREFLECTION.kompiledDir", "h:KREFLECTION.argv"]
+what = '''
+One control, start go(), go => c(cf, fs("Int"), ge("HOME"), kd(), av()). Hooked, each function{}() only
+(domains.md:2380-2391): cf KREFLECTION.configuration, a nullary symbol at SortK{}; fs .fresh (String) : KItem;
+ge .getenv (String) : K; kd .kompiledDir () : String; av .argv () : List. The arguments are
+kk:t775-kreflection-world's answers. The argument names kk:t775-kreflection-world whole. Kept apart from the
+getKLabel group: kore.k reads getKLabel today (undClass) and not these, so one program would answer the gate's
+ticket for both. #argv's "otherwise undefined" (domains.md:2389-2390) is read by t775 as a condition on how the
+text is run, no fact of the theory (ROUND1-HANDOFF [[kcore]] t775 lists the other reading).
+'''
+
+[[group.test]]
+row = "h:KREFLECTION.configuration"
+entry = "kk:t775-kreflection-world"
+point = "#configuration: whether it has a value (t775, t468's point at KREFLECTION.configuration)"
+expected = '''strict: open on kk:t775-kreflection-world; default random-and-uuid-results = rest: finals {c(cf, fs("Int"), ge("HOME"), kd(), av())}, every application a residual, unconditioned; closure-none mutant: {}; kore.k now: unsupported("KK-WAVE0-S2-HOOK")'''
+
+[[group.test]]
+row = "h:KREFLECTION.fresh"
+entry = "kk:t775-kreflection-world"
+point = '#fresh("Int"): whether it has a value; two occurrences one set (t775 (2))'
+expected = "as h:KREFLECTION.configuration"
+
+[[group.test]]
+row = "h:KREFLECTION.getenv"
+entry = "kk:t775-kreflection-world"
+point = '#getenv("HOME"): whether it has a value'
+expected = "as h:KREFLECTION.configuration"
+
+[[group.test]]
+row = "h:KREFLECTION.kompiledDir"
+entry = "kk:t775-kreflection-world"
+point = "#kompiledDirectory(): whether it has a value"
+expected = "as h:KREFLECTION.configuration"
+
+[[group.test]]
+row = "h:KREFLECTION.argv"
+entry = "kk:t775-kreflection-world"
+point = "#argv(): whether it has a value ('otherwise undefined' a condition on the run, per t775)"
+expected = "as h:KREFLECTION.configuration"
+
+[[group]]
+id = "kreflection-getklabel-rest"
+action = "extend"
+program = "native/controls/c990-kdundesc-t792-sort-rest/kore-k.toml"
+source = "hand-written"
+rows = ["h:KREFLECTION.getKLabel"]
+what = '''
+Extend c990 (which already cites kk:t792-kreflection-sort-getsymbol and holds KREFLECTION.sort): add gk declared with
+hook{}("KREFLECTION.getKLabel") at (SortK{}) : a KItem sort, function{}() and no total{}() (domains.md:2383,
+getsymbol), make c binary and the rewrite go => c(srt(a), gk(a)); the argument adds getsymbol's paragraph (t792:
+no sentence describes it, decided rest via random-and-uuid-results, kore.k section 11 rule t792-kreflection-rest
+via undClass("KREFLECTION.getKLabel") => undKrefl, native/kore.k:6067). Re-record c990's kore-k.toml with
+native/tools/expect.ts. Alternative if c990 must stay as pinned: a sibling new control with gk alone, c990's shape.
+If it is touched for KK-KSHAPE at the same time, mark go, c, a constructor with the distinctness axiom.
+'''
+
+[[group.test]]
+row = "h:KREFLECTION.getKLabel"
+entry = "kk:t792-kreflection-sort-getsymbol"
+point = "getsymbol(5) (here getsymbol(a)): whether it has a value; no sentence describes the hook (t792 (2))"
+expected = '''strict: open on kk:t792-kreflection-sort-getsymbol (c990 records the rest end as its strict [[end]]); default random-and-uuid-results = rest: finals {c(srt(a), gk(a))}, each application a residual, unconditioned; closure-none mutant (t792-closure-none-taken): {}; kore.k now: already the rest end (undClass reads getKLabel since KKUNDESC), not the gate ticket'''
+
+
+[[group]]
+id = "timer-world-rest"
+action = "new"
+source = "hand-written"
+rows = ["h:TIMER.timerStart", "h:TIMER.timerStop"]
+what = '''
+One control, start go(), go => c(ts(), tp()). ts hooked TIMER.timerStart and tp hooked TIMER.timerStop, each
+() : SortK{}, function{}() only (timer.md:7,9; not impure there). The argument names kk:t781-timer-world whole.
+The ROUND1-HANDOFF proposal (timerStart(): unsupported KK-HOOK-WORLD) is superseded: t781 is an unsettled entry
+ruling the results, so its open point answers.
+'''
+
+[[group.test]]
+row = "h:TIMER.timerStart"
+entry = "kk:t781-timer-world"
+point = "timerStart(): whether it has a value (t781, t468's point at TIMER.timerStart)"
+expected = '''strict: open on kk:t781-timer-world; default random-and-uuid-results = rest: finals {c(ts(), tp())}, both residuals, unconditioned; closure-none mutant: {}; kore.k now: unsupported("KK-WAVE0-S2-HOOK")'''
+
+[[group.test]]
+row = "h:TIMER.timerStop"
+entry = "kk:t781-timer-world"
+point = "timerStop(): whether it has a value"
+expected = "as h:TIMER.timerStart"
+
+# ---- lane L5 ----
+
+
+[[group]]
+id = "gram-iff-forall-floor"
+action = "new"
+source = "hand-written"
+rows = ["g-pattern-iff", "g-pattern-forall", "g-pattern-floor"]
+what = '''A new control native/controls/<c>-gram-iff-forall-floor, K-shaped. Sorts S and T. Constructors go, c1, c2 : S and a, b : T, each with its one-value axiom, plus the pairwise distinctness axioms (go, c1, c2 apart; a and b apart). Two rewrite axioms from go:
+(1) \and{S}(go, \and{S}(\floor{T,S}(\iff{T}(\not{T}(\not{T}(a)), a)), \forall{S}(X:T, \ceil{T,S}(X:T)))) => c1. The \iff's two operands both denote [a], so it denotes M_T and the \floor is M_S. Every element variable is defined, so the \forall is M_S, and the rewrite applies.
+(2) \and{S}(go, \floor{T,S}(a)) => c2. [a] is one element and M_T holds a and b apart, so [a] is not the whole of M_T: the \floor is empty and the rewrite never applies.
+Start go. The argument cites kk:t745-propositional-connectives-quantifiers (2) and kk:t746-definedness-equality-membership (1). The end depends on all three constructs: reading \iff, \forall or \floor wrongly loses c1 or adds c2.'''
+
+[[group.test]]
+row = "g-pattern-iff"
+entry = "kk:t745-propositional-connectives-quantifiers"
+point = '''\iff{S}(P, Q) denotes the elements in both [P] and [Q] or in neither. At operands that denote one set it is M_S (t745 (2); (1) at the text's :15).'''
+expected = "finals: {c1}"
+
+[[group.test]]
+row = "g-pattern-forall"
+entry = "kk:t745-propositional-connectives-quantifiers"
+point = '''\forall{S}(x:T, P) binds x and denotes the intersection over every element of M_T (t745 (2)). Here every element is defined, so it is M_S.'''
+expected = "finals: {c1}"
+
+[[group.test]]
+row = "g-pattern-floor"
+entry = "kk:t746-definedness-equality-membership"
+point = '''\floor{S1,S2}(P) is M_S2 where [P] is the whole of M_S1 and empty otherwise (t746 (1)). It is M_S at the iff, which is M_T, and empty at a, since b is apart from a.'''
+expected = "finals: {c1}"
+
+[[group]]
+id = "gram-assoc-chain"
+action = "new"
+source = "hand-written"
+rows = ["g-pattern-left-assoc", "g-pattern-right-assoc"]
+what = '''A new control native/controls/<c>-gram-assoc-chain, K-shaped. Sorts S and R. Constructors p(S, S) : S, a, b, c : S, go : R and r(S, S) : R, with one-value, injectivity and distinctness axioms. One rewrite axiom: go => r(\left-assoc{}(p(a, b, c)), \right-assoc{}(p(a, b, c))). Start go. The text is valid only if validity condition 1b is read of the chain (t691 (2)). The end tells the two groupings apart, because p is a free constructor. Unverified: the row's exercisedBy is empty, so no corpus text has yet shown that the binding keeps the LeftAssoc and RightAssoc tags rather than expanding the sugar at parse time. Check the facts of the new text before relying on the census.'''
+
+[[group.test]]
+row = "g-pattern-left-assoc"
+entry = "kk:t691-assoc-chain"
+point = '''\left-assoc{}(p(a, b, c)) stands for the chain nested on the left, p(p(a, b), c) (t691 (1)(a)). The application condition is read of each binary application of the chain (2).'''
+expected = "finals: {r(p(p(a, b), c), p(a, p(b, c)))}"
+
+[[group.test]]
+row = "g-pattern-right-assoc"
+entry = "kk:t691-assoc-chain"
+point = '''\right-assoc{}(p(a, b, c)) stands for the chain nested on the right, p(a, p(b, c)) (t691 (1)(b)).'''
+expected = "finals: {r(p(p(a, b), c), p(a, p(b, c)))}"
+
+[[group]]
+id = "gram-claim-sentence"
+action = "new"
+source = "hand-written"
+rows = ["g-sentence-claim"]
+what = '''A new control native/controls/<c>-gram-claim-sentence, K-shaped. Constructors go, c, d : S, each with its one-value axiom, pairwise apart. One rewrite axiom go => c. Two claims:
+- claim{} \rewrites{S}(go, d) [];
+- claim{R} \equals{S,R}(c, d) [], which is false.
+Start go. If the first claim were read as an axiom, d would join the finals. If the second were read as an axiom, it would contradict the distinctness of c and d, and the text would have no model. Unverified: the row's exercisedBy is empty, so no corpus text has yet shown that the census's Claim kind fires. Check the new text's facts.'''
+
+[[group.test]]
+row = "g-sentence-claim"
+entry = "kk:t692-claim-sentence"
+point = "A claim is no axiom of its module's theory. It adds no condition on the models and no rewrite step, and a run by the theory's axioms does not use it (t692 (2)). A false claim leaves the theory with its models."
+expected = "finals: {c}"
+
+[[group]]
+id = "gram-comments"
+action = "new"
+source = "hand-written"
+rows = ["g-comment-line", "g-comment-block"]
+what = '''By citation only: no computed fact can see a comment, since the binding drops comments. A new control native/controls/<c>-gram-comments, K-shaped. Constructors go, c, d, e : S, pairwise apart, each with its one-value axiom. One real rewrite axiom go => c. A line comment holds the text of a rewrite axiom go => d. A block comment opens twice, "/* ... /* axiom go => e ... */", and closes once; the real axiom go => c comes after the first "*/". Read as non-nested, that "*/" closes the comment. Read as nested, the text would be unclosed and fail to parse. Start go. The argument cites kk:t106-kore-comments.'''
+
+[[group.test]]
+row = "g-comment-line"
+entry = "kk:t106-kore-comments"
+point = "A // line comment is whitespace. The text with it removed holds the same sentences, so the go => d commented out is no axiom (t106)."
+expected = "finals: {c}"
+
+[[group.test]]
+row = "g-comment-block"
+entry = "kk:t106-kore-comments"
+point = "A /* */ block comment is whitespace and does not nest: the first */ closes it. So go => e inside it is no axiom, and go => c after it is one (t106, kore-syntax.md:9-15)."
+expected = "finals: {c}"
+
+[[group]]
+id = "gram-string-literal-alone"
+action = "new"
+source = "hand-written"
+rows = ["g-pattern-string-literal"]
+what = '''A new control native/controls/<c>-gram-string-literal-alone. It goes under controls/, not malformed/, because the text is valid: one sort, and axiom{} "abc" [] whose pattern is the bare literal. Plus a K-shaped constant go with its one-value axiom, as the start. The [[end]] is refused = "kk:t751-string-literal-pattern", the answer that the module has no theory, naming the entry; controls already carry refused ends (c82 and others). The literal is the "String" tag, which only t751's own text holds today.
+Dependency: t751 is a settled means entry with no [ruling].refuses. Under SCHEMA.md section 5, a refused end names a means entry by its own id only with refuses = true. So this end presumes a KRS change setting refuses = true on t751. With that change made, the alternative of giving texts/t751 its own end ([ruling.kore.end] refused) also opens; t412's precedent is form invalid, not means.'''
+
+[[group.test]]
+row = "g-pattern-string-literal"
+entry = "kk:t751-string-literal-pattern"
+point = "A string literal standing alone as an axiom's pattern is a <pattern> of the grammar, and the text is valid (t751 (1)-(2)). The literal is no matching logic pattern at any sort, so the module has no theory. The answer names the entry. It does not call the text invalid KORE, and it does not read the theory without the axiom (t751 (3)-(4))."
+expected = 'refused("kk:t751-string-literal-pattern")'
+
+[[group]]
+id = "gram-raw-non-ascii"
+action = "new"
+source = "hand-written"
+rows = ["g-string-literal-raw-character"]
+what = '''A new malformed program malformed/<n>-raw-non-ascii-literal, K-shaped. A String sort hooked STRING.String, a constant go with its one-value axiom, and an axiom whose \dv{String}("...") writes U+00E9 as itself inside the literal. The text differs from t492's own. end.toml [end] refused = "kk:t492-raw-non-ascii-literal". The row is computed, not by citation only: the binding parses such a text and validity() names RawCharacterInLiteral, which is how t492's own text exercises the row today. A smaller alternative is to add [ruling.kore.end] refused = "kk:t492-raw-non-ascii-literal" to texts/t492, whose form is invalid; that is allowed with no start, but it is a change to an existing entry, routed through KRS.'''
+
+[[group.test]]
+row = "g-string-literal-raw-character"
+entry = "kk:t492-raw-non-ascii-literal"
+point = "A string literal holding a character at or above U+0080 written as itself is no <string-literal>, so the text is invalid KORE. The answer refuses it, naming the entry; it does not read the character as its escape (t492 (1), (3), (5))."
+expected = 'refused("kk:t492-raw-non-ascii-literal")'
+
+
+[[group]]
+id = "attr-kompiled-generated-names-and-cells"
+action = "cite"
+program = "cases/c34-cells-several/kore-k.toml"
+source = "reference-k"
+rows = ["a:UNIQUE'Unds'ID", "a:org'Stop'kframework'Stop'attributes'Stop'Source", "a:org'Stop'kframework'Stop'attributes'Stop'Location", "d:SortKCell", "d:SortKCellOpt", "d:SortGeneratedTopCell", "d:SortGeneratedTopCellFragment", "d:SortGeneratedCounterCell", "d:SortGeneratedCounterCellOpt"]
+what = '''Add "kk:t107-generated-names" and "kk:t760-configuration-cell-sorts" to cases/c34-cells-several/entry.toml rests_on. Both are settled, as c34 is. This edits an existing case entry, so it goes through KRS. c34's kompiled text holds UNIQUE_ID, Source and Location on its own sentences: it is in heldByUncited for all three rows. Its ruling reads that text's theory with those attributes stating nothing, which is t107's ruling. Its text, start and end are <generatedTop>(<k>, its other cells, <generatedCounter>) terms over the generated cell sorts, which is t760's (1)-(3). The six cell sorts are hookless: they become cases by citation only. Their declarations are in c34's text, though the census's residue does not count them. No new program, no kompile.'''
+
+[[group.test]]
+row = "a:UNIQUE'Unds'ID"
+entry = "kk:t107-generated-names"
+point = "UNIQUE_ID on the case's axioms is no part of what a sentence states: the text means the same with it removed (t107)."
+expected = "c34's recorded end, unchanged: [ruling.kore.default_end], the done-set of its final <generatedTop> configuration as cases/c34-cells-several/kore-k.toml states it"
+
+[[group.test]]
+row = "a:org'Stop'kframework'Stop'attributes'Stop'Source"
+entry = "kk:t107-generated-names"
+point = "Source is no part of what a sentence states (t107)."
+expected = "c34's recorded end, unchanged"
+
+[[group.test]]
+row = "a:org'Stop'kframework'Stop'attributes'Stop'Location"
+entry = "kk:t107-generated-names"
+point = "Location is no part of what a sentence states (t107)."
+expected = "c34's recorded end, unchanged"
+
+[[group.test]]
+row = "d:SortKCell"
+entry = "kk:t760-configuration-cell-sorts"
+point = "KCell is the sort of <k>, and <k> is its one constructor (t760 (1)). The end's <k> cell is an element of it. By citation only."
+expected = "c34's recorded end, unchanged"
+
+[[group.test]]
+row = "d:SortKCellOpt"
+entry = "kk:t760-configuration-cell-sorts"
+point = "KCellOpt is a sort K's text never names. It is what the text's own sentences state of it, no more (t760 (5)). By citation only."
+expected = "c34's recorded end, unchanged"
+
+[[group.test]]
+row = "d:SortGeneratedTopCell"
+entry = "kk:t760-configuration-cell-sorts"
+point = "GeneratedTopCell is the sort of <generatedTop>, which holds the declared cells (t760 (2)). The run's states are its elements. By citation only."
+expected = "c34's recorded end, unchanged"
+
+[[group.test]]
+row = "d:SortGeneratedTopCellFragment"
+entry = "kk:t760-configuration-cell-sorts"
+point = "GeneratedTopCellFragment is a sort K's text never names (t760 (5)). By citation only."
+expected = "c34's recorded end, unchanged"
+
+[[group.test]]
+row = "d:SortGeneratedCounterCell"
+entry = "kk:t760-configuration-cell-sorts"
+point = "<generatedCounter> holds an Int and is GeneratedCounterCell's constructor (t760 (3)). The end holds it. By citation only."
+expected = "c34's recorded end, unchanged"
+
+[[group.test]]
+row = "d:SortGeneratedCounterCellOpt"
+entry = "kk:t760-configuration-cell-sorts"
+point = "GeneratedCounterCellOpt is a sort K's text never names (t760 (5)). By citation only."
+expected = "c34's recorded end, unchanged"
+
+[[group]]
+id = "attr-cell-mark"
+action = "cite"
+program = "native/controls/c230-collslice-t207-cell-set-shared/kore-k.toml"
+source = "hand-written"
+rows = ["a:cell"]
+what = '''Add kk:t759-cell-attribute to the argument in c230's end.toml, at the step where XS passes kk:t405-hook-attribute (5)'s reader's test because xs and x are declared with cell{}(). That step uses cell{}() exactly as t759 says: as the mark by which a written text carries the cell-collection convention. The text, start and end are unchanged. c230 is in heldByUncited for a:cell. Note that c35-cell-map, a kompiled case, could carry the same citation through rests_on, but that would be a KRS entry edit.'''
+
+[[group.test]]
+row = "a:cell"
+entry = "kk:t759-cell-attribute"
+point = "cell{}() states no sentence of its own. It is the mark by which XS passes the cell-collection reader's test. Without the mark, XS would fail the test and the convention would not apply (t759)."
+expected = "c230's strict end, unchanged (its [[end]] block, at the registry default hook-carries of kk:t207-hook-result-sort)"
+
+[[group]]
+id = "attr-simplification-equality"
+action = "cite"
+program = "native/controls/c15-simplification-claim/kore-k.toml"
+source = "hand-written"
+rows = ["a:simplification"]
+what = '''Add to c15's end.toml argument one sentence: s, marked simplification{}(), states f(a) = c as an equality, holding in both directions (kk:t295-simplification-one-direction). Given e (f(a) = b) and b apart from c, it is a false claim, and not a sentence of the theory (kk:t217-simp-ens). The text and end are unchanged. c15 is in heldByUncited for a:simplification.'''
+
+[[group.test]]
+row = "a:simplification"
+entry = "kk:t295-simplification-one-direction"
+point = "The => of a simplification states its two sides equal, not one direction (t295). s claims f(a) = c, which is false where e gives b. A false claim adds no sentence, so f(a) = b alone."
+expected = "finals: {b} (c15's end, unchanged)"
+
+[[group]]
+id = "attr-no-sentence-keys"
+action = "new"
+source = "hand-written"
+rows = ["a:cool", "a:cool-like", "a:label", "a:preserves-definedness", "a:smt-hook", "a:smtlib", "a:update", "a:freshGenerator"]
+what = '''A new control native/controls/<c>-attr-no-sentence-keys, K-shaped. Each of these keys is written by hand where K writes it; the rulings are about what the key states on the written sentence, so no kompile is needed.
+The text:
+- Int hooked INT.Int, List hooked LIST.List, KItem with inj{Int,KItem}.
+- plus at (Int, Int) : Int with hook INT.add and smt-hook{}("+").
+- freshInt at (Int) : Int, function and total, with freshGenerator{}() and smtlib{}("freshInt"), and INT's one equation freshInt(I) = I.
+- lconcat, lelem, lunit hooked LIST.concat, LIST.element, LIST.unit. lconcat carries update naming the element-update symbol, as on _List_.
+- Constructors go, mid(Int, Int, List), done(Int, Int, List) : S, with one-value and distinctness axioms.
+- Rewrite (1): go => mid(plus(1, 2), freshInt(5), lconcat(lelem(inj(7)), lunit())), carrying label{}("step") and preserves-definedness{}().
+- Rewrite (2), in the cooling axiom's shape (its side condition a conjunct of the left side): mid(X, Y, L) => done(X, Y, L), carrying cool{}(), cool-like{}() and label{}("cool").
+Start go. The argument: each key states nothing beyond the sentence it stands on (t757, t756, t226, t755, t758), and freshInt's value is its one equation (t204). So the end is the end of the same text with every key removed.'''
+
+[[group.test]]
+row = "a:cool"
+entry = "kk:t757-cool-attribute"
+point = "cool{}() on a cooling axiom states nothing beyond the axiom: the axiom means what it means with the key removed (t757)."
+expected = "finals: {done(3, 5, lelem(inj{Int,KItem}(7)))} (the list in its canonical one-element spelling)"
+
+[[group.test]]
+row = "a:cool-like"
+entry = "kk:t757-cool-attribute"
+point = "cool-like{}() states nothing; K's text gives it no sentence (t757)."
+expected = "finals: {done(3, 5, lelem(inj{Int,KItem}(7)))}"
+
+[[group.test]]
+row = "a:label"
+entry = "kk:t756-symbol-label-names"
+point = "label{}(\"L\") on an axiom holds a name and is no part of what the sentence states (t756)."
+expected = "finals: {done(3, 5, lelem(inj{Int,KItem}(7)))}"
+
+[[group.test]]
+row = "a:preserves-definedness"
+entry = "kk:t226-preserves-definedness"
+point = "preserves-definedness gives no sentence of its own. The rule states its successor without it, and no obligation or refusal follows (t226)."
+expected = "finals: {done(3, 5, lelem(inj{Int,KItem}(7)))}"
+
+[[group.test]]
+row = "a:smt-hook"
+entry = "kk:t755-smt-hook-smtlib"
+point = "smt-hook on INT.add's declaration states no sentence and gives no value. plus(1, 2) is 3 by its hook (t755)."
+expected = "finals: {done(3, 5, lelem(inj{Int,KItem}(7)))}"
+
+[[group.test]]
+row = "a:smtlib"
+entry = "kk:t755-smt-hook-smtlib"
+point = "smtlib names a solver symbol and states no sentence. freshInt's value is its own equation's (t755)."
+expected = "finals: {done(3, 5, lelem(inj{Int,KItem}(7)))}"
+
+[[group.test]]
+row = "a:update"
+entry = "kk:t758-update-attribute"
+point = "update on LIST.concat's declaration states no sentence. The concatenation is LIST.concat's value (t758)."
+expected = "finals: {done(3, 5, lelem(inj{Int,KItem}(7)))}"
+
+[[group.test]]
+row = "a:freshGenerator"
+entry = "kk:t204-fresh-int"
+point = "freshInt is no hooked symbol: it is total, with the one equation freshInt(I) = I, so freshInt(5) = 5 (t204). freshGenerator adds nothing at the KORE level."
+expected = "finals: {done(3, 5, lelem(inj{Int,KItem}(7)))}"
+
+[[group]]
+id = "attr-macro-kinds"
+action = "new"
+source = "reference-k"
+rows = ["a:alias'Kywd'", "a:alias-rec", "a:macro-rec"]
+what = '''A new kompiled case cases/<c>-macro-kinds, routed to KRS as a new entry: t166-macro's K text with a program, f(5), at the default <k> $PGM </k> configuration, and rests_on kk:t166-macro. texts/t166 cannot be a program itself, because expect.ts makes a texts/ program only from a .kore text. Reference K is needed because t166's [ruling] is about compilation: macro rules are applied during compilation, and the end depends on that expansion. The kompiled text holds alias'Kywd', alias-rec and macro-rec on m2, a1 and a2, on the user's own sentences; t166 is in exercisedBy for all three, so the census sees them. c100-macro-registry-name already cites t166 but holds only macro. Extending it would change its text and its point.'''
+
+[[group.test]]
+row = "a:alias'Kywd'"
+entry = "kk:t166-macro"
+point = "A production tagged alias is a macro: its rule is applied during compilation, so a1(X) in f's rule becomes X + 3 (t166 [ruling]). In the written text the attribute adds no sentence ([ruling.kore] (3))."
+expected = "open on kk:t439-kompiled-start (every kompiled case's start rests on it); default initializer-value: finals {<generatedTop>(<k>(30), <generatedCounter>(0))}, f(5) being 6 + 7 + 8 + 9"
+
+[[group.test]]
+row = "a:alias-rec"
+entry = "kk:t166-macro"
+point = "alias-rec is a macro production: a2(X) becomes X + 4 (t166 [ruling])."
+expected = "open on kk:t439-kompiled-start; default initializer-value: finals {<generatedTop>(<k>(30), <generatedCounter>(0))}"
+
+[[group.test]]
+row = "a:macro-rec"
+entry = "kk:t166-macro"
+point = "macro-rec is a macro production: m2(X) becomes X + 2 (t166 [ruling])."
+expected = "open on kk:t439-kompiled-start; default initializer-value: finals {<generatedTop>(<k>(30), <generatedCounter>(0))}"
+
+[[group]]
+id = "attr-stringbuffer-impure"
+action = "new"
+source = "hand-written"
+rows = ["a:impure", "d:SortStringBuffer"]
+what = '''A new control native/controls/<c>-attr-stringbuffer-impure, K-shaped. String hooked STRING.String. SB hooked BUFFER.StringBuffer. empty() : SB with hook BUFFER.empty, function, total and impure{}(). concat(SB, String) : SB with BUFFER.concat. toString(SB) : String with BUFFER.toString. A constructor c(String, String) : S and go, with one-value and distinctness axioms. One rewrite: go => c(toString(concat(concat(empty(), "a"), "b")), toString(empty())). Start go. d:SortStringBuffer is computed: SB declares the sort hook BUFFER.StringBuffer. The control also applies the three BUFFER hooks, which may give cases to those hook rows in another lane.'''
+
+[[group.test]]
+row = "a:impure"
+entry = "kk:t474-stringbuffer-modules"
+point = "impure on .StringBuffer is described by no sentence and states nothing. .StringBuffer is one element at every occurrence (t474 points 1-2)."
+expected = '''finals: {c(\dv{String}("ab"), \dv{String}(""))}'''
+
+[[group.test]]
+row = "d:SortStringBuffer"
+entry = "kk:t474-stringbuffer-modules"
+point = "StringBuffer2String of a buffer built from .StringBuffer by appending strings is their concatenation. StringBuffer2String(.StringBuffer) = \"\" (t474 point 1)."
+expected = '''finals: {c(\dv{String}("ab"), \dv{String}(""))}'''
+
+[[group]]
+id = "sort-id-kvar-token"
+action = "new"
+source = "hand-written"
+rows = ["d:SortId", "d:SortKVar", "a:token"]
+what = '''A new control native/controls/<c>-sort-id-kvar-token, K-shaped. SortId declared [hasDomainValues{}(), token{}()] with no hook, as K writes syntax Id [token]. SortKVar declared [hook{}("KVAR.KVar"), hasDomainValues{}(), token{}()]. KItem, with inj{SortId,KItem} and inj{SortKVar,KItem}. The text states the apartness of the two injections as a sentence: \not{KItem}(\and{KItem}(inj{SortId,KItem}(I:SortId), inj{SortKVar,KItem}(V:SortKVar))), the form of kk:t401-inj-ctor-distinct (2) for two sorts with no common lower sort. Constructors go, c(KItem, SortKVar), bad1, bad2 : S, with one-value and distinctness axioms. Rewrites:
+- go => c(inj{KVar,KItem}(\dv{KVar}("x")), \dv{KVar}("_5"));
+- c(inj{Id,KItem}(\dv{Id}("x")), Y) => bad1;
+- c(X, \dv{KVar}("_")) => bad2.
+Start go. d:SortKVar is computed (the sort hook KVAR.KVar is declared). d:SortId is by citation only. a:token is computed through token{}() on the two sort declarations. The end does not depend on kk:t440-hookless-token-dv, the open point of t765's [ruling.kore]: whatever \dv{Id}("x") denotes lies in Id's image, which is apart from KVar's. Nor does it depend on kk:t766's open point.'''
+
+[[group.test]]
+row = "d:SortKVar"
+entry = "kk:t742-kvar-sort"
+point = "Each KVar is given by its text, so x, _ and _5 are different KVars. The KVar x and the Id x are different elements of KItem, the sort above both. The sort hook states that KVar is this domain (t742)."
+expected = '''finals: {c(inj{SortKVar{},SortKItem{}}(\dv{SortKVar{}}("x")), \dv{SortKVar{}}("_5"))}'''
+
+[[group.test]]
+row = "d:SortId"
+entry = "kk:t765-identifier-sorts"
+point = "Id is a hookless token sort, and a KVar is no Id (t765 (1)-(2), with t742). By citation only. The meaning of Id's \\dv is open at kk:t440 ([ruling.kore]); this end does not reach that point."
+expected = '''finals: {c(inj{SortKVar{},SortKItem{}}(\dv{SortKVar{}}("x")), \dv{SortKVar{}}("_5"))}'''
+
+[[group.test]]
+row = "a:token"
+entry = "kk:t766-token-sort-only-tokens"
+point = "token{}() on a token sort. Under both readings (inhabited-includes-dvs, the default, and only-dvs), the sort's tokens are among its elements. The end reads only tokens, so it is the same under both. The open point, whether there are elements that are no token, cannot be told apart by the end of a finite text's run: no single KORE sentence writes only-dvs (t766 reading only-dvs)."
+expected = '''finals: {c(inj{SortKVar{},SortKItem{}}(\dv{SortKVar{}}("x")), \dv{SortKVar{}}("_5"))}, under both readings of kk:t766-token-sort-only-tokens (default inhabited-includes-dvs gives the same)'''
+
+[[group]]
+id = "sort-library-constructor-sorts"
+action = "new"
+source = "hand-written"
+rows = ["d:SortStream", "d:SortFFIType", "d:SortMetaVariable"]
+what = '''A new control native/controls/<c>-sort-library-constructor-sorts, K-shaped. All three rows are by citation only. Int hooked INT.Int. SortStream with constructors #istream(Int), #ostream(Int), #buffer(K) (its argument at K, as t772 (1) has it) and #parseInput(String, String). SortFFIType with the constant constructors #sint and #void (and #struct(List) if the List hook is wanted). SortMetaVariable with no symbol at all. Constructors go, c(Stream, FFIType), bad1, bad2 : S. One-value, injectivity and distinctness axioms throughout. Rewrites:
+- \and{S}(go, \exists{S}(X:SortMetaVariable{}, \top{S}())) => c(#istream(0), #sint);
+- c(#ostream(0), T) => bad1;
+- c(St, #void) => bad2.
+Start go.'''
+
+[[group.test]]
+row = "d:SortStream"
+entry = "kk:t772-stream-sort"
+point = "#istream(0) and #ostream(0) are two elements: different constructors build no common element (t772 (1))."
+expected = "finals: {c(#istream(0), #sint)}"
+
+[[group.test]]
+row = "d:SortFFIType"
+entry = "kk:t778-ffi-hooks-ffitype"
+point = "FFIType's constant constructors are pairwise different elements, so #sint is not #void (t778 (1))."
+expected = "finals: {c(#istream(0), #sint)}"
+
+[[group.test]]
+row = "d:SortMetaVariable"
+entry = "kk:t782-unification-world"
+point = "MetaVariable has no production, yet it has an element in every model, so the \\exists over it is the whole carrier and go steps. No closed term denotes its element (t782)."
+expected = "finals: {c(#istream(0), #sint)}"
+
+[[group]]
+id = "sort-rat-pairs"
+action = "new"
+source = "hand-written"
+rows = ["d:SortRat"]
+what = '''A new control native/controls/<c>-sort-rat-pairs, K-shaped. By citation only. Int hooked INT.Int. SortRat with inj{Int,Rat} and the constructor <_,_>Rat at (Int, Int). Constructors go, c(Rat, Rat), bad1, bad2 : S, with one-value, injectivity and distinctness axioms. Rewrites:
+- go => c(<2, 4>Rat, <4, 2>Rat);
+- c(<1, 2>Rat, Y) => bad1;
+- c(X, inj{Int,Rat}(2)) => bad2.
+Start go. The argument cites kk:t763-rat-sort and kk:t297-prose-against-sentence: the canonical-form comment restricts no sentence. The single test names t763; t297 also rules the row and is cited in the argument.'''
+
+[[group.test]]
+row = "d:SortRat"
+entry = "kk:t763-rat-sort"
+point = "Two pairs are one element only where their integers are the same, so <2, 4>Rat is not <1, 2>Rat. No pair is the injection of an Int, so <4, 2>Rat is not 2. Pairs outside the canonical form are further elements; the comment restricts nothing (t763; kk:t297-prose-against-sentence, RAT)."
+expected = "finals: {c(<2, 4>Rat, <4, 2>Rat)}"
+
+[[group]]
+id = "sort-io-result-sorts"
+action = "new"
+source = "hand-written"
+rows = ["d:SortIOInt", "d:SortIOString", "d:SortIOError", "d:SortIOFile"]
+what = '''A new control native/controls/<c>-sort-io-result-sorts, K-shaped. All four rows are by citation only. Int and String hooked. IOError with the constructors #EOF and #unknownIOError(Int). IOInt with inj{Int,IOInt}, inj{IOError,IOInt} and one added constructor extra() : IOInt. IOString with inj{String,IOString} and inj{IOError,IOString}. IOFile with inj{IOError,IOFile} and #tempFile(String, Int). Constructors go, c(IOInt, IOFile), isInt, isErr : S. Rewrites:
+- go => c(extra(), inj{IOError,IOFile}(#EOF));
+- c(inj{Int,IOInt}(I), F) => isInt;
+- c(inj{IOError,IOInt}(E), F) => isErr.
+Start go. The argument cites kk:t770-io-result-error-sorts and kk:t401-inj-ctor-distinct: extra is a constructor of IOInt, so it is apart from both injections. The end turns on t770's open point, whether IOInt's carrier is exhausted by the injected Ints and IOErrors.'''
+
+[[group.test]]
+row = "d:SortIOInt"
+entry = "kk:t770-io-result-error-sorts"
+point = "Whether a constructor added at IOInt builds an element that is neither an Int nor an IOError (reading inclusive, the default) or not (reading exhaustive)."
+expected = "open on kk:t770-io-result-error-sorts; default inclusive: finals {c(extra(), inj{IOError,IOFile}(#EOF))}. Reading exhaustive: extra must be an injected Int or IOError, which kk:t401 excludes, so the text has no model."
+
+[[group.test]]
+row = "d:SortIOString"
+entry = "kk:t770-io-result-error-sorts"
+point = "IOString ::= String | IOError: declared beside IOInt under the same either-or sentence. The end does not apply it. By citation only."
+expected = "open on kk:t770-io-result-error-sorts; default inclusive: finals {c(extra(), inj{IOError,IOFile}(#EOF))}"
+
+[[group.test]]
+row = "d:SortIOError"
+entry = "kk:t770-io-result-error-sorts"
+point = "#EOF is an IOError, and every IOError is an IOInt and an IOFile, under both readings. By citation only."
+expected = "open on kk:t770-io-result-error-sorts; default inclusive: finals {c(extra(), inj{IOError,IOFile}(#EOF))}"
+
+[[group.test]]
+row = "d:SortIOFile"
+entry = "kk:t770-io-result-error-sorts"
+point = "IOFile ::= IOError | #tempFile(String, Int). The injected #EOF is an IOFile, under both readings. By citation only."
+expected = "open on kk:t770-io-result-error-sorts; default inclusive: finals {c(extra(), inj{IOError,IOFile}(#EOF))}"
+
+[[group]]
+id = "sort-json-conversions"
+action = "new"
+source = "hand-written"
+rows = ["d:SortJSON", "d:SortJSONs", "d:SortJSONKey"]
+what = '''A new control native/controls/<c>-sort-json-conversions, K-shaped. All three rows are by citation only.
+The text:
+- String hooked STRING.String, Bool hooked BOOL.Bool.
+- JSON, JSONs and JSONKey as JSON-SYNTAX declares them: null, {_}, [_], _:_ at (JSONKey, JSON), inj{String,JSONKey}, inj{Bool,JSON}, and JSONs' list cons and nil.
+- j2s(JSON) : String with hook JSON.json2string, and s2j(String) : JSON with JSON.string2json; both function, neither total.
+- Constructors go, d, e : S.
+- Rewrite (1): \and{S}(go, \ceil{String,S}(j2s({ "k" : true }))) => d, the object spelled through JSONs' cons and nil.
+- Rewrite (2): \and{S}(go, \ceil{JSON,S}(s2j("NaN"))) => e.
+Start go. The \ceil guards give an end at points where the value is stated as existing but unnamed (point 1) or stated as absent (point 3). A right side that has no value would raise kk:t03-applied-rule-blocks' question, which the guards avoid.'''
+
+[[group.test]]
+row = "d:SortJSON"
+entry = "kk:t475-json-string-conversions"
+point = "JSON2String has one value at each term of the JSON sort, and String2JSON(\"NaN\") has no value (t475 points 1 and 3). So guard (1) holds and guard (2) is empty."
+expected = "finals: {d}"
+
+[[group.test]]
+row = "d:SortJSONs"
+entry = "kk:t475-json-string-conversions"
+point = "The object { \"k\" : true } is built through JSONs, and JSON2String has a value there (t475 point 1). By citation only."
+expected = "finals: {d}"
+
+[[group.test]]
+row = "d:SortJSONKey"
+entry = "kk:t761-library-constructor-sorts"
+point = "Every String is a JSONKey through JSONKey ::= String, its one production (t761 (3)). \"k\" stands as a key. By citation only."
+expected = "finals: {d}"
+
+[[group]]
+id = "sort-rangemap-inclusion"
+action = "new"
+source = "hand-written"
+rows = ["d:SortRangeMap", "d:SortRange"]
+what = '''A new control native/controls/<c>-sort-rangemap-inclusion, K-shaped. Int hooked INT.Int, Bool hooked BOOL.Bool, KItem with inj{Int,KItem}. SortRange with its one constructor [_,_) at (KItem, KItem). SortRangeMap with the sort hook RANGEMAP.RangeMap. elem(Range, KItem) : RangeMap with RANGEMAP.elementRng. incl with RANGEMAP.inclusion, total. Constructors go and c(Bool, Bool, Bool) : S. One rewrite:
+go => c(incl(elem([0,2), 1), elem([0,5), 1)), incl(elem([0,5), 1), elem([0,2), 1)), incl(elem([0,2), 1), elem([0,2), 2))).
+Start go. d:SortRangeMap is computed (the sort hook is declared); d:SortRange is by citation only. The argument cites kk:t467-rangemap-inclusion and kk:t761-library-constructor-sorts. The control also applies RANGEMAP.elementRng and RANGEMAP.inclusion, which may give cases to those hook rows in another lane.'''
+
+[[group.test]]
+row = "d:SortRangeMap"
+entry = "kk:t467-rangemap-inclusion"
+point = "M1 <=RangeMap M2 compares keys, not the ranges as written. ([0,2) r|-> 1) <= ([0,5) r|-> 1) is true. ([0,5) r|-> 1) <= ([0,2) r|-> 1) is false, since key 2 is absent. ([0,2) r|-> 1) <= ([0,2) r|-> 2) is false, since a key bound to another value counts as absent (t467 points 1, 2, 4)."
+expected = '''finals: {c(\dv{Bool}("true"), \dv{Bool}("false"), \dv{Bool}("false"))}'''
+
+[[group.test]]
+row = "d:SortRange"
+entry = "kk:t761-library-constructor-sorts"
+point = "Range has the one constructor [a, b) at every two KItems, and ranges with different bounds are different elements, so [0,2) is not [0,5) (t761 (2)). By citation only."
+expected = '''finals: {c(\dv{Bool}("true"), \dv{Bool}("false"), \dv{Bool}("false"))}'''
+
+[[group]]
+id = "sort-array-value-identity"
+action = "new"
+source = "reference-k"
+rows = ["d:SortArray"]
+what = '''A new kompiled case cases/<c>-array-value-identity, routed to KRS as a new entry. A K text importing ARRAY and K-EQUAL, with the program makeArray(2, 0) ==K makeArray(2, 0) [ 0 <- 0 ], rests_on kk:t764-array-sort. By citation only. Reference K is needed because t764's point sets ARRAY's own sentences against its prose: makeArray and update's equations and the arr constructor of ARRAY-IN-K (domains.md:65-71, 166-177), as kompile writes them. A hand-written mirror that states arr's injectivity would settle the pair by its own axioms and would not carry the prose. The pair is the one that kcore/open-points.toml's departure row array-value-identity records.'''
+
+[[group.test]]
+row = "d:SortArray"
+entry = "kk:t764-array-sort"
+point = "Whether two arr terms of one length with the same value at every index are one element. The entry's statement (prose: fixed-size maps) says yes. Reading representations (constructor injectivity) says no."
+expected = "open on kk:t764-array-sort, and on kk:t439-kompiled-start as every kompiled case. Defaults: rest at array-value-identity, a departure (the decision's reserved outcome, no reading's end taken), and initializer-value at t439. Under t439's default, the statement (maps) gives <k> true </k> and reading representations gives <k> false </k>."

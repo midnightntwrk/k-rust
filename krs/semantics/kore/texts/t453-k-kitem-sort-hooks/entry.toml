@@ -125,3 +125,6 @@ quote = '''A matching logic \emph{theory} is a triple $(S, \Sigma, A)$ where $(S
 [[note]]
 implementation = "kompile"
 text = "K 7.1.337's kompiled texts hold the prelude's two declarations and no other declaration of SortK or SortKItem, and no sentence with hook K.K or K.KItem: read through the napi binding (KoreDefinition.sentences, 2026-11-27) in c01-fn-prio's cached definition.kore (its definition_kore_sha256 in kompiled.toml) and in N1's universe definition.kore (n1/kompiled.toml, every builtin module imported), each with SortK and SortKItem as sentences 0 and 1 of module BASIC-K, unhooked and with no attribute. kompile drops the two sort hooks K's text writes on K and KItem; by this entry they add no sentence, so nothing of K's text is lost there. The symbols hooked KEQUAL.eq and KEQUAL.ne are written at (SortK{}, SortK{}) : SortBool{}, LIST.get and MAP.lookup with result SortKItem{}. Evidence only."
+
+[rules]
+sort = ["SortK", "SortKItem"]

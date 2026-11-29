@@ -49,6 +49,12 @@ toml = { workspace = true, optional = true }
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 serde_stacker = "=0.1.14"
 
+# The build script includes k-rust's `build/source_digest.rs`, which includes the registry
+# generator of k-rust-backend (`build/registry.rs`), a reader of TOML; this script's digest
+# (`source_digest_of`) does not read the registry.
+[build-dependencies]
+toml.workspace = true
+
 [dev-dependencies]
 indoc.workspace = true
 # The native KRYPTO provider, which `hook_totality`'s tests fuzz.

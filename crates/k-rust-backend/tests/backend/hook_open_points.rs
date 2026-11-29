@@ -533,8 +533,8 @@ fn range_map_choice_reads_its_rows() {
             [(
                 end,
                 vec![
-                    (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter, "choice-key"),
-                    (point.parameter, "least-first"),
+                    (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter_name(), "choice-key"),
+                    (point.parameter_name(),"least-first"),
                 ],
                 None
             )],
@@ -790,7 +790,7 @@ fn assert_reads_beside(
         wrap,
         application,
         point,
-        vec![(point.parameter, reading)],
+        vec![(point.parameter_name(),reading)],
         pick,
     );
 }
@@ -1229,7 +1229,7 @@ fn assert_reads_total(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
         [(
             format!("{:?}", internal_term(&definition, &end)),
-            vec![(point.parameter, reading)],
+            vec![(point.parameter_name(),reading)],
             None
         )],
         "{application}: default"
@@ -1314,7 +1314,7 @@ fn an_answer_on_code_points_above_255_stops_strict_and_is_krusts_pick_by_default
         ] {
             let expected = match mode {
                 ReadingMode::Strict => (start.clone(), vec![], Some(point)),
-                _ => (end.clone(), vec![(point.parameter, "code-points")], None),
+                _ => (end.clone(), vec![(point.parameter_name(),"code-points")], None),
             };
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
@@ -1361,7 +1361,7 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
     for start in ["go{}()", "init{}()"] {
         assert_eq!(
             leaves(&execution(&above, start, ReadingMode::Default)),
-            [(end.clone(), vec![(point.parameter, "code-points")], None)],
+            [(end.clone(), vec![(point.parameter_name(),"code-points")], None)],
             "{start}: default"
         );
         // `lengthString` is `total`: the stop comes when the step's result is simplified.
@@ -1393,7 +1393,7 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
   hooked-symbol replaceAll{}(SortString{}, SortString{}, SortString{}) : SortString{}
     [function{}(), total{}(), hook{}("STRING.replaceAll")]
 "#;
-    let code_points = (point.parameter, "code-points");
+    let code_points = (point.parameter_name(),"code-points");
     let picks_at_length = [
         ("replace-empty-needle", "description-past-length"),
         ("count-empty-needle", "description"),
@@ -1813,8 +1813,8 @@ fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
 "#;
     let point = OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES;
     for (haystack, needle, value, readings) in [
-        ("aaa", "aa", 1, vec![(point.parameter, "left-to-right")]),
-        ("aaaa", "aa", 2, vec![(point.parameter, "left-to-right")]),
+        ("aaa", "aa", 1, vec![(point.parameter_name(),"left-to-right")]),
+        ("aaaa", "aa", 2, vec![(point.parameter_name(),"left-to-right")]),
         ("abab", "ab", 2, vec![]),
     ] {
         let application = format!(
@@ -3227,7 +3227,7 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
             leaf.halt_reason
         );
         assert!(leaf.readings().is_empty(), "{application}: strict");
-        let mut readings = vec![(point.parameter, reading)];
+        let mut readings = vec![(point.parameter_name(),reading)];
         if reading == "neg-flip-zero" {
             readings.push(("float-zero-literal-sign", "written-sign"));
         }
@@ -3393,7 +3393,7 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
         assert!(leaf.readings().is_empty(), "{application}: strict");
         // `--Float` of a NaN also reads which NaN it gives, the rest row
         // float-nan-sign-after-negation: krust's pick sign-kept, recorded by name.
-        let mut readings = vec![(point.parameter, reading)];
+        let mut readings = vec![(point.parameter_name(),reading)];
         if point == OpenPoint::FLOAT_NEG_NAN {
             readings.insert(0, ("float-nan-sign-after-negation", "sign-kept"));
         }
@@ -3556,7 +3556,7 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             float_binary("addFloat", "-0.0", "-0.0"),
         ]
         .contains(&application);
-        let mut readings = vec![(point.parameter, reading)];
+        let mut readings = vec![(point.parameter_name(),reading)];
         if reads_the_sign {
             readings.push(("float-zero-literal-sign", "written-sign"));
         }
@@ -3648,7 +3648,7 @@ fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
                     "{:?}",
                     internal_term(&definition, &format!("doneI{{}}({})", int(0)))
                 ),
-                vec![(point.parameter, "zero")],
+                vec![(point.parameter_name(),"zero")],
                 None
             )],
             "{application}: default"
@@ -3979,7 +3979,7 @@ fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
                     "{:?}",
                     internal_term(&definition, &format!("{wrap}{{}}({value})"))
                 ),
-                vec![(point.parameter, reading)],
+                vec![(point.parameter_name(),reading)],
                 None
             )],
             "{application}: default"
@@ -4325,7 +4325,7 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
                 "{:?}",
                 internal_term(&read, &format!("doneF{{}}({})", float("0.0")))
             ),
-            vec![(point.parameter, "abs-positive-zero")],
+            vec![(point.parameter_name(),"abs-positive-zero")],
             None
         )],
         "{application} default"
@@ -4355,7 +4355,7 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
             !default.is_empty()
                 && default
                     .iter()
-                    .all(|leaf| leaf.1 == [(point.parameter, reading)] && leaf.2.is_none()),
+                    .all(|leaf| leaf.1 == [(point.parameter_name(),reading)] && leaf.2.is_none()),
             "{conditional} default: {default:?}"
         );
     }
@@ -4397,7 +4397,7 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
             !default_leaves.is_empty()
                 && default_leaves
                     .iter()
-                    .all(|leaf| leaf.1 == [(point.parameter, reading)] && leaf.2.is_none()),
+                    .all(|leaf| leaf.1 == [(point.parameter_name(),reading)] && leaf.2.is_none()),
             "{application} default: {default_leaves:?}"
         );
     }
@@ -4411,7 +4411,7 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
         let start = format!("{:?}", internal_term(&definition, "go{}()"));
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
-            vec![(start, vec![(point.parameter, "letter")], None)],
+            vec![(start, vec![(point.parameter_name(),"letter")], None)],
             "{application} default: krust's pick"
         );
     }
@@ -4428,7 +4428,7 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
                 int(1),
                 bytes("xy")
             ),
-            vec![(OpenPoint::REPLACEAT_END_BOUND.parameter, "description")],
+            vec![(OpenPoint::REPLACEAT_END_BOUND.parameter_name(), "description")],
         ),
     ];
     for (wrap, application, recorded) in totals {

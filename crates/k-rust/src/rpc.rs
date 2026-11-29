@@ -1010,7 +1010,7 @@ impl RpcService {
                     )
                     | HaltReason::Simplification(SimplificationError::OpenPoint {
                         point, ..
-                    }) => Some(point.parameter),
+                    }) => Some(point.parameter_name()),
                     _ => None,
                 };
                 if let Some(parameter) = open_point {
@@ -1135,7 +1135,7 @@ fn read_request_answer(
     match k_rust_backend::open_point::read_request(mode, definition, literals, work) {
         k_rust_backend::open_point::RequestAnswer::Open(point) => Ok(RpcValue::object([(
             "open-point",
-            RpcValue::from(Value::String(point.parameter.to_owned())),
+            RpcValue::from(Value::String(point.parameter_name().to_owned())),
         )])),
         k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
             let mut value = value?;
@@ -2567,10 +2567,10 @@ fn with_undecided_answer(
     let (point, rule) = match undecided {
         UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
         | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint { rule_id, point }) => {
-            (Some(point.parameter), Some(rule_id))
+            (Some(point.parameter_name()), Some(rule_id))
         }
         UndecidedStep::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-            (Some(point.parameter), None)
+            (Some(point.parameter_name()), None)
         }
         // A fact of a symbol no sentence states (the injectivity of a non-free head a rule
         // matched by one instance, kk:t493): no parameter, but the rule whose match needs it.

@@ -85,3 +85,6 @@ parameter = "count-empty-needle"
 reading = "rest"
 decided_by = "KCore"
 reason = "Two written sentences of K's text conflict at the empty needle (NORTH-STAR, \"Two sentences of K's text in conflict\"): the prose (1848-1849) with the total declaration (1855) counts the occurrences of the empty string, n + 1 at a string of length n by kk:t185-find-empty-needle (5) (description), and the second equation of countAllOccurrences (domains.md:1898-1899), c = 1 + c, holds only where the application has no value (1898-holds). LLVM's hook counts the empty string at each index below n, giving n: 3, 0 and 1 at (\"abc\", \"\"), (\"\", \"\") and (\"a\", \"\") [measured]. Haskell has no evaluator and runs the equations, looping at depth 0 on all three [measured]: 1898-holds executed. Where the empty string occurs is search-at-length's point, decided rest (the text's occurrence at n against LLVM's none). So the text's value and LLVM's part at every S, and countAllOccurrences(S, \"\") is rest at every S, coupled to that one choice, not a wildcard: its live values are n + 1 and n. Each column's alternative is a mutant: description (n + 1), below-length (n) and 1898-holds (no value). replaceAll at the empty needle is replace at that count (1917), so rest too. A default names a hypothesis; it discharges nothing."
+
+[rules]
+hook = ["STRING.countAllOccurrences"]

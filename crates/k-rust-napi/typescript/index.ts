@@ -4045,12 +4045,27 @@ export interface KoreShapeAdded {
    * module's last sentence).
    */
   sentence: number
-  /** The constructor it is about; `null` for a no-junk axiom, which is about a sort. */
+  /**
+   * The constructor or total function it is about, `inj` for the injection composition axiom;
+   * `null` for a no-junk axiom, which is about a sort.
+   */
   symbol: string | null
   /** The other constructor of a no-confusion axiom; otherwise `null`. */
   other: string | null
-  /** The constructor's sort, or the no-junk axiom's, as KORE writes it. */
+  /**
+   * The constructor's sort, or the no-junk axiom's, as KORE writes it; `S3`, its result sort, for
+   * the injection composition axiom.
+   */
   sort: string
+  /**
+   * `injection-composition-axiom`: kompile's `inj{S2, S3}(inj{S1, S2}(T)) = inj{S1, S3}(T)`
+   * `[simplification{}()]`, written where the text declares the sort injection;
+   * `simplification-attribute`: that attribute added to the text's own composition axiom.
+   * `assoc-axiom`, `idem-axiom`, `unit-axiom`: the law a function's `assoc{}()`, `idem{}()` or
+   * `unit{}(u())` mark states (`f(f(K1, K2), K3) = f(K1, f(K2, K3))`, `f(K, K) = K`,
+   * `f(K, u()) = K` and `f(u(), K) = K`); `assoc-attribute`, `idem-attribute`, `unit-attribute`:
+   * that attribute added to the text's own law axiom.
+   */
   added:
     | 'constructor-mark'
     | 'functional-mark'
@@ -4061,9 +4076,17 @@ export interface KoreShapeAdded {
     | 'no-junk-axiom'
     | 'functional-attribute'
     | 'constructor-attribute'
+    | 'injection-composition-axiom'
+    | 'simplification-attribute'
+    | 'assoc-axiom'
+    | 'idem-axiom'
+    | 'unit-axiom'
+    | 'assoc-attribute'
+    | 'idem-attribute'
+    | 'unit-attribute'
 }
 
-/** A sort with constructors that `kompileShape` gave no no-junk axiom, and why. */
+/** A sort with constructors or subsorts that `kompileShape` gave no no-junk axiom, and why. */
 export interface KoreNoJunkSkipped {
   module: string
   sort: string
@@ -4075,30 +4098,68 @@ export interface KoreNoJunkSkipped {
   reason: 'domain-values' | 'dv-in-text' | 'not-declared'
 }
 
+/**
+ * Two axioms of the control `kompileShape` wrote that deny each other wherever the sorts they
+ * quantify over are inhabited. `overload-vs-no-confusion`: the text's overload equation
+ * `f(K0, inj(K1), …) = g(K0, K1, …)` of an anywhere symbol `f`, where its overload `g` is a
+ * constructor of `f`'s sort, so the control also holds their no-confusion axiom, which denies the
+ * equation as soon as each of `g`'s argument sorts has an element. Inhabitation is not tested, so
+ * the report over-approximates.
+ */
+export interface KoreShapeContradiction {
+  module: string
+  /** The overload equation's index among the module's sentences, the same in input and output. */
+  sentence: number
+  /** `f`, the anywhere symbol. */
+  symbol: string
+  /** `g`, its overload, a constructor of `f`'s sort. */
+  other: string
+  /** `f`'s sort as KORE writes it. */
+  sort: string
+  kind: 'overload-vs-no-confusion'
+}
+
 /** What `kompileShape` wrote: a new control, and every mark and axiom it states beyond the input. */
 export interface KoreShapeConversion {
   text: string
   applied: KoreShapeAdded[]
   skipped: KoreNoJunkSkipped[]
+  /**
+   * The control's contradicting axiom pairs, reported on every run, a run on `kompileShape`'s own
+   * output included (where `applied` is empty): a consumer must not take the control as consistent
+   * before they are ruled on.
+   */
+  contradictions: KoreShapeContradiction[]
 }
 
 /**
  * The one-module KORE definition `definitionText` converted into the control kompile writes for
- * the same declarations, as far as their constructors go. This is a conversion, not a rewrite
- * keeping the input's meaning: the text written is a new control that itself states each
- * constructor's marks (`constructor{}()`, `functional{}()`, `injective{}()`) and kompile's
- * functional, injectivity, no-confusion and no-junk axioms for it, so no hypothesis is taken;
+ * the same declarations, as far as their constructors and total functions go. This is a
+ * conversion, not a rewrite keeping the input's meaning: the text written is a new control that
+ * itself states each constructor's marks (`constructor{}()`, `functional{}()`, `injective{}()`)
+ * and kompile's functional, injectivity, no-confusion and no-junk axioms for it, and for each
+ * function marked `total{}()` (hooked or not) the `functional{}()` mark and kompile's functional
+ * axiom, in declaration order with the constructors' (a function not marked total is left as it
+ * is), so no hypothesis is taken;
  * `applied` lists every mark and axiom added. A constructor is a symbol marked `constructor`, or
  * marked neither function nor constructor and carrying only attributes a free constructor is
  * consistent with. Every input byte is kept; new axioms follow the module's last sentence, and an
  * axiom the text already states (same parameters and pattern) is given kompile's attribute rather
  * than written again, so a second run adds nothing. A sort that may hold other elements gets no
- * no-junk axiom and is listed in `skipped`. Throws, naming the sentence, where the text has other
- * than one module, declares a symbol of another class (`hooked-symbol`, `hook`, `sortInjection`,
- * `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `alias` ...), an attribute the
- * classification does not know or a constructor with sort parameters, or equates a constructor's
- * applications in an axiom's `\equals` (which the added axioms would contradict). Run it before
- * `addKPrelude`, whose `inj` is a `sortInjection`.
+ * no-junk axiom and is listed in `skipped`. The sort injection `symbol inj{From, To}(From) : To
+ * [sortInjection{}()]` is shaped as kompile shapes it: the subsort relation is the one the text's
+ * subsort axioms (`[subsort{A, B}()]`, kompile's form) state, the injection composition axiom is
+ * written, and a sort's no-junk axiom also takes `\exists{S}(Val:A, inj{A, S}(Val:A))` for each
+ * sort `A` below it in the relation's transitive closure (a sort with subsorts and no constructor
+ * gets one too). Throws, naming the sentence, where the text has other than one module, declares
+ * a symbol of another class (`hooked-symbol`, `hook`, `anywhere`, `assoc`, `comm`, `idem`,
+ * `unit`, `macro`, `alias` ...), a `sortInjection` symbol declared otherwise, an attribute the
+ * classification does not know or a constructor with sort parameters, equates a constructor's
+ * applications in an axiom's `\equals` (which the added axioms would contradict), writes a
+ * `subsort` attribute on another axiom than kompile's subsort axiom, states a subsort cycle,
+ * applies `inj` at a pair outside the closure, or names a constructor as the overloading symbol of
+ * a `symbol-overload`. Each kept overload equation whose overload is a constructor of the anywhere
+ * symbol's sort is listed in `contradictions`. Run it before `addKPrelude`.
  */
 export function kompileShape(definitionText: string): KoreShapeConversion {
   return JSON.parse(kompileShapeNative(definitionText)) as KoreShapeConversion

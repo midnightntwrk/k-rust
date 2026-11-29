@@ -1566,10 +1566,13 @@ pub fn mark_free_constructors_native(definition_text: String) -> Result<String> 
 }
 
 /// The one-module KORE definition `definition_text` converted into the control kompile writes
-/// for the same declarations as far as their constructors go: each constructor's missing marks,
-/// and its functional, injectivity, no-confusion and no-junk axioms, every input byte kept; as
-/// JSON `{ text, applied, skipped }` (`form_rewrites::kompile_shape`). The text written states
-/// what was added, so no hypothesis is taken; `applied` lists every mark and axiom added. A text
+/// for the same declarations as far as their constructors and total functions go: each
+/// constructor's missing marks, and its functional, injectivity, no-confusion and no-junk axioms,
+/// each total function's `functional{}()` mark and functional axiom, every input byte kept; as
+/// JSON `{ text, applied, skipped, contradictions }` (`form_rewrites::kompile_shape`). The text
+/// written states what was added, so no hypothesis is taken; `applied` lists every mark and axiom
+/// added, `contradictions` each pair of the control's axioms that deny each other where their
+/// sorts are inhabited (an overload equation and a no-confusion axiom), on every run. A text
 /// of other than one module, a symbol of another class than function or constructor, and an
 /// axiom equating a constructor's applications, are errors.
 #[napi]

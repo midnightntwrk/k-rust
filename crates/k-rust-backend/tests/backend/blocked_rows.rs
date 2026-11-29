@@ -20,6 +20,11 @@
 //!   krust-bytes-pad-fewest.
 //! - `substitution-variable-position`: variable-last in `substOne`; ticket
 //!   krust-substitution-variable-position.
+//! - `binder-middle-variable-position` and `binder-middle-capture` (kk:t796, KCore rel30): the
+//!   same substitution reads a binder's middle nonterminals as variable-last, and at the capture
+//!   case gives the text's own value (`let y = y in y` for `(let y = x in y)[y / x]`) where
+//!   binder-middle-capture's default `rest` names none, so no pick is recorded and a strict run
+//!   does not stop; ticket krust-binder-middle-substitution.
 //! - `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
 //!   krust-claim-without-path-attribute.
 //! - `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
@@ -144,7 +149,7 @@ fn names_set_variable_row(reason: &IndeterminateReason) -> bool {
         reason,
         IndeterminateReason::OpenPoint { point, .. }
             if *point == OpenPoint::REWRITE_FREE_SET_VARIABLE
-            && point.parameter == "rewrite-free-set-variable"
+            && point.parameter_name() == "rewrite-free-set-variable"
     )
 }
 
@@ -463,7 +468,7 @@ fn names_overload_row(reason: &IndeterminateReason) -> bool {
         reason,
         IndeterminateReason::OpenPoint { point, .. }
             if *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
-            && point.parameter == "overload-uncovered-arguments"
+            && point.parameter_name() == "overload-uncovered-arguments"
     )
 }
 
@@ -1326,7 +1331,8 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     );
     let pattern = internal_term(&definition, "c{}()");
     let subject = internal_term(&definition, "dblExp{}(c{}())");
-    let point = OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION;
+    const OVERLOAD_EQUAL: ParameterReading =
+        ParameterReading::at(OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION, "overload-equal");
     let attempt = |mode: Option<ReadingMode>| {
         let scope = mode.map(ReadingScope::enter);
         let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
@@ -1336,16 +1342,7 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
     assert_eq!(
         recorded,
-        Some((
-            vec![
-                ParameterReading {
-                    parameter: point.parameter,
-                    reading: "overload-equal"
-                },
-                FUNCTIONAL_AXIOM
-            ],
-            None
-        ))
+        Some((vec![OVERLOAD_EQUAL, FUNCTIONAL_AXIOM], None))
     );
     let (result, recorded) = attempt(Some(ReadingMode::Strict));
     assert!(matches!(result, MatchResult::Indeterminate { .. }), "{result:?}");

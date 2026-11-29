@@ -16,7 +16,7 @@
 //! - `kompileShape`: a conversion, not a rewrite: it writes the control kompile writes for the
 //!   same declarations as far as their constructors go (marks, functional, injectivity,
 //!   no-confusion and no-junk axioms), which states them itself and takes no hypothesis
-//!   (`{ text, applied, skipped }`).
+//!   (`{ text, applied, skipped, contradictions }`).
 //!
 //! Every byte outside the change is kept, and the text written is parsed again and checked.
 //!
@@ -25,7 +25,7 @@
 
 use k_rust::kore::form_rewrites::{
     self, ConstructorMarked, DomainValuesAdded, NoJunkSkipped, RewriteWrap, SentenceAdded,
-    ShapeAdded, SymbolLeft,
+    ShapeAdded, ShapeContradiction, SymbolLeft,
 };
 use serde_json::{Value, json};
 
@@ -113,32 +113,71 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 
 /// [`form_rewrites::kompile_shape`] as JSON. A conversion, not a rewrite of the input: the text
 /// written is a new control, the one kompile writes for the same declarations as far as their
-/// constructors go, and it states the marks and axioms added itself, so no hypothesis is taken.
+/// constructors and total functions go, and it states the marks and axioms added itself, so no
+/// hypothesis is taken.
 /// The object holds:
 ///
 /// - `text`;
 /// - `applied`: one object per mark or axiom added, marks and attributes in sentence order, then
 ///   the new axioms in the order written: `module`, `sentence` (its index among the module's
-///   sentences in the text written), `symbol` (the constructor, `null` for a no-junk axiom),
-///   `other` (the other constructor of a no-confusion axiom, else `null`), `sort`, and `added`:
-///   `constructor-mark`, `functional-mark`, `injective-mark`, `functional-axiom`,
-///   `injectivity-axiom`, `no-confusion-axiom`, `no-junk-axiom`, or `functional-attribute` /
-///   `constructor-attribute` for an axiom the text already stated, given kompile's attribute;
-/// - `skipped`: one object per sort with constructors given no no-junk axiom: `module`, `sort`,
-///   and `reason` (`domain-values`, `dv-in-text` or `not-declared`).
+///   sentences in the text written), `symbol` (the constructor, `inj` for the injection
+///   composition axiom, `null` for a no-junk axiom), `other` (the other constructor of a
+///   no-confusion axiom, else `null`), `sort`, and `added`: `constructor-mark`,
+///   `functional-mark`, `injective-mark`, `functional-axiom`, `injectivity-axiom`,
+///   `no-confusion-axiom`, `no-junk-axiom`, `injection-composition-axiom`, `assoc-axiom`,
+///   `idem-axiom`, `unit-axiom` (a function's law its mark states), or `functional-attribute` /
+///   `constructor-attribute` / `simplification-attribute` / `assoc-attribute` /
+///   `idem-attribute` / `unit-attribute` for an axiom the text already stated, given kompile's
+///   attribute;
+/// - `skipped`: one object per sort with constructors or subsorts given no no-junk axiom:
+///   `module`, `sort`, and `reason` (`domain-values`, `dv-in-text` or `not-declared`);
+/// - `contradictions`: one object per pair of axioms of the control written that deny each other
+///   where the sorts they quantify over are inhabited, in sentence order: `module`, `sentence`
+///   (the overload equation's index, the same in input and output), `symbol` (`f`, the anywhere
+///   symbol), `other` (`g`, its overload), `sort` (`f`'s, as KORE writes it), and `kind`
+///   (`overload-vs-no-confusion`: `g` is a constructor of `f`'s sort, so the control holds both
+///   their overload equation and their no-confusion axiom). Inhabitation is not tested. Reported
+///   on every run, a run on the function's own output included, where `applied` is empty.
 ///
 /// # Errors
 ///
 /// A text that does not parse; one with other than one module; a symbol of another class than
-/// function or constructor, one with an attribute the classification does not know, a
-/// constructor with sort parameters, or an axiom equating a constructor's applications, refused
-/// with a reason naming the module and sentence; and a text written that does not read back as
-/// asked.
+/// function, constructor, kompile's sort injection or an anywhere symbol as kompile declares one
+/// (it gets a constructor's axioms and no mark), an axiom whose `symbol-overload` attribute names
+/// an anywhere symbol and is not kompile's overload equation, a symbol with an attribute the
+/// classification does not know, a constructor with sort parameters, an axiom equating a
+/// constructor's
+/// applications, or a subsort relation kompile's axioms would not state (a `subsort` attribute
+/// off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named
+/// as an overloading symbol), refused with a reason naming the module and sentence; and a text
+/// written that does not read back as asked.
 pub fn kompile_shape(text: &str) -> Result<String, String> {
     let shaped = form_rewrites::kompile_shape(text).map_err(|error| error.to_string())?;
     let applied: Vec<Value> = shaped.applied.iter().map(shape_json).collect();
     let skipped: Vec<Value> = shaped.skipped.iter().map(skipped_json).collect();
-    Ok(json!({ "text": shaped.text, "applied": applied, "skipped": skipped }).to_string())
+    let contradictions: Vec<Value> = shaped
+        .contradictions
+        .iter()
+        .map(contradiction_json)
+        .collect();
+    Ok(json!({
+        "text": shaped.text,
+        "applied": applied,
+        "skipped": skipped,
+        "contradictions": contradictions,
+    })
+    .to_string())
+}
+
+fn contradiction_json(contradiction: &ShapeContradiction) -> Value {
+    json!({
+        "module": contradiction.module,
+        "sentence": contradiction.sentence,
+        "symbol": contradiction.symbol,
+        "other": contradiction.other,
+        "sort": contradiction.sort,
+        "kind": contradiction.kind,
+    })
 }
 
 fn shape_json(added: &ShapeAdded) -> Value {

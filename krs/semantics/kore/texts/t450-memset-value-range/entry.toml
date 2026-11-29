@@ -74,3 +74,6 @@ parameter = "memset-value-range"
 reading = "letter"
 decided_by = "KCore"
 reason = "At a run the description names (0 <= index, count >= 1, index + count at most the length of dest) with v outside -128 to 127, the description (domains.md:2158-2160) names count bytes of Int2Bytes(1, v, E), v's low byte, and the range sentence (2162-2163), read by its letter, says such a v is not an input the operation accepts (kk:t450-memset-value-range). letter takes at its word the one sentence of the paragraph that bounds v, whose range is exactly the v that one byte gives back as a signed byte (the entry's reason (3)); description reads v modulo 256, a truncation no sentence of this paragraph asks for. The #False of the byte update (2103-2104) weighs against letter and does not decide the point (the entry's reason (5)). Under letter a consumer computes no value there, as rest's consequence permits; under description it computes dest with the run set to v's low byte, a value that under rest is one interpretation's and not the text's. The default is the reading under which a consumer computes nothing rest withholds. Both readings have models, and every model of letter is one of rest. A default names a hypothesis; it discharges nothing."
+
+[rules]
+hook = ["BYTES.memset"]

@@ -57,6 +57,7 @@ use k_rust_kore::kore::ast as kore;
 use crate::definition::{SortInfo, internalize_sort};
 use crate::open_point::{
     OpenPoint, PRIORITY_ATTRIBUTE, PRIORITY_OWISE, ParameterReading, SMALLER_PRIORITY,
+    parameter_reading,
 };
 use crate::rule::{ClassifiedAxiom, OWISE_NUMBER, RewriteRule, RuleNumbers, SeveralNumbers};
 use crate::term::{Name, Sort};
@@ -120,14 +121,11 @@ pub(crate) fn equation_pair_readings(
             .stated
             .first()
             .expect("owise beside a number states one");
-        readings.push(ParameterReading::of(
-            OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY,
-            if stated < OWISE_NUMBER {
-                PRIORITY_ATTRIBUTE
-            } else {
-                PRIORITY_OWISE
-            },
-        ));
+        readings.push(if stated < OWISE_NUMBER {
+            parameter_reading!(OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY, PRIORITY_ATTRIBUTE)
+        } else {
+            parameter_reading!(OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY, PRIORITY_OWISE)
+        });
     }
     readings.sort();
     readings.dedup();
@@ -208,18 +206,15 @@ fn axiom_readings(numbers: &RuleNumbers, form: SeveralNumbers) -> Vec<ParameterR
         .first()
         .expect("an axiom of a form states a number");
     let owise_pick = || {
-        ParameterReading::of(
-            OpenPoint::RULE_OWISE_BESIDE_PRIORITY,
-            if least <= OWISE_NUMBER {
-                PRIORITY_ATTRIBUTE
-            } else {
-                PRIORITY_OWISE
-            },
-        )
+        if least <= OWISE_NUMBER {
+            parameter_reading!(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, PRIORITY_ATTRIBUTE)
+        } else {
+            parameter_reading!(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, PRIORITY_OWISE)
+        }
     };
     match form {
         SeveralNumbers::TwoNumbers => {
-            let mut readings = vec![ParameterReading::of(
+            let mut readings = vec![parameter_reading!(
                 OpenPoint::RULE_WITH_TWO_PRIORITIES,
                 SMALLER_PRIORITY,
             )];

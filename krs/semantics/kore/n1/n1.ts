@@ -246,12 +246,27 @@ function claimsOf(dir: string): Claims {
   if (t.rules !== undefined) {
     if (!isObj(t.rules)) throw new Error(`${dir}: [rules] is not a table`)
     for (const k of Object.keys(t.rules)) {
+      if (k === UNDESCRIBED) continue
       if (!(CLAIM_FIELDS as readonly string[]).includes(k)) throw new Error(`${dir} [rules]: unknown key ${k}`)
       if (!Array.isArray(t.rules[k])) throw new Error(`${dir} [rules].${k}: not a list`)
       for (const n of stringList(t.rules[k], `${dir} [rules].${k}`)) claims[k as ClaimField].add(n)
     }
   }
   return claims
+}
+
+/**
+ * [rules].undescribed: the hooks the entry rules to be described by no sentence of K's text (SCHEMA
+ * 2.5). Not a construct kind: each name must also be one of the entry's hook claims.
+ */
+const UNDESCRIBED = 'undescribed'
+function undescribedOf(dir: string): string[] {
+  const path = join(PACKAGE, dir, 'entry.toml')
+  if (!existsSync(path)) return []
+  const t = readToml<Obj>(path)
+  if (t.rules === undefined || !isObj(t.rules) || t.rules[UNDESCRIBED] === undefined) return []
+  if (!Array.isArray(t.rules[UNDESCRIBED])) throw new Error(`${dir} [rules].${UNDESCRIBED}: not a list`)
+  return stringList(t.rules[UNDESCRIBED], `${dir} [rules].${UNDESCRIBED}`)
 }
 
 type HookParts = { family: string; dispatched: boolean | 'unknown' }
@@ -270,7 +285,7 @@ function hookParts(b: Native, hooks: string[]): Map<string, HookParts> {
   }))
 }
 
-type Entry = { id: string; kind: 'case' | 'text'; dir: string; cls: string; facts: Facts | null; claims: Claims; residueSources?: number; note?: string }
+type Entry = { id: string; kind: 'case' | 'text'; dir: string; cls: string; facts: Facts | null; claims: Claims; undescribed: string[]; residueSources?: number; note?: string }
 
 const sorted = (s: Iterable<string>) => [...s].sort()
 
@@ -353,7 +368,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       if (row) rowByDir.delete(dir)
       const kText = [...files].some(f => f.endsWith('.k'))
       const koreText = kind === 'text' && files.has(`${id}.kore`)
-      const e: Entry = { id, kind, dir, cls: '', facts: null, claims: claimsOf(dir) }
+      const e: Entry = { id, kind, dir, cls: '', facts: null, claims: claimsOf(dir), undescribed: undescribedOf(dir) }
       entries.push(e)
       if (!row && koreText) {
         let p: Parsed
@@ -404,7 +419,17 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
           return true
         })
         e.residueSources = ownSources.size
-        e.facts = factsOf(residue, hookTable(p.located))
+        // A hook is applied by the entry's text only where a sentence the text wrote applies it (one
+        // with a source). kompile writes sentences with none in the main module: the functional axiom
+        // of every total hooked symbol the text imports, and the configuration's initialisation, whose
+        // map lookup and its simplification apply MAP hooks. Those apply what the text imports, not
+        // what it writes. They still count for every other fact (their attributes and patterns).
+        const hookOf = hookTable(p.located)
+        e.facts = factsOf(residue, hookOf)
+        e.facts.hooksApplied = factsOf(residue.filter(s => source(s.sentence) !== null), hookOf).hooksApplied
+        // The definition's own attributes (topCellInitializer and the like), which kompile writes for the
+        // text, are keys of its text, as a kore-text entry's outer keys are.
+        for (const k of outerKeys(p.json)) e.facts.attributeKeys.add(k)
       }
     }
   }
@@ -582,6 +607,15 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     return rec
   })
 
+  // The undescribed hooks: each marked by an entry that claims it, at a hook row.
+  const undescribedBy = new Map<string, string[]>()
+  for (const e of entries) for (const h of e.undescribed) {
+    if (!e.claims.hook.has(h)) throw new Error(`${e.dir} [rules].${UNDESCRIBED}: ${h} is none of the entry's hook claims`)
+    if (!ledger.some(r => r.id === `h:${h}`)) throw new Error(`${e.dir} [rules].${UNDESCRIBED}: ${h} is no hook row`)
+    undescribedBy.set(h, [...(undescribedBy.get(h) ?? []), e.id])
+  }
+  const hooksUndescribed = sorted(new Set(undescribedBy.keys())).map(h => ({ hook: h, entries: undescribedBy.get(h)! }))
+
   // The claims: each claimed name's row, or none (listed), and whether the entry exercises it.
   const rowOfClaim = (f: ClaimField, n: string): string | null => {
     if (f === 'hook') return declarationsOf.has(n) ? `h:${n}` : null
@@ -697,10 +731,12 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     for (const c of readdirSync(join(PACKAGE, 'native', 'controls')).sort()) {
       const dir = join(PACKAGE, 'native', 'controls', c)
       if (!existsSync(join(dir, 'kore-k.toml'))) continue
-      const t = readToml<{ argument?: string; end: Json }>(join(dir, 'end.toml'))
+      const t = readToml<{ argument?: string; end: Json; default_end?: Json }>(join(dir, 'end.toml'))
       const blocks = (Array.isArray(t.end) ? t.end : [t.end]).filter(isObj)
       const strict = blocks.find(x => x.readings === undefined) ?? blocks[0]
-      const end = endForm(strict, strict?.defaults !== undefined, `native/controls/${c}/end.toml`)
+      // A control is decided where the registry answers its open end: a top-level [default_end] (the
+      // entries' shape, a8 2026-11-29), or `defaults` in its strict block (the earlier shape).
+      const end = endForm(strict, (isObj(t.default_end) && t.default_end.defaults !== undefined) || strict?.defaults !== undefined, `native/controls/${c}/end.toml`)
       programs.push({ path: `native/controls/${c}/kore-k.toml`, cites: new Set([...citedIn(t.argument ?? ''), ...end.ids]), facts: handFacts(join(dir, `${c}.kore`), join(dir, 'start.kore')), end })
     }
     for (const p of programs) for (const id of p.cites) if (!entryById.has(id)) p.cites.delete(id)
@@ -814,6 +850,54 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       complete: col(d => listed(d, 'koreK', 'decided') && ['none owed', 'covered'].includes(String((d.mutants as Obj).state))
         && (listed(d, 'reference', 'haskell') || listed(d, 'reference', 'haskellError')) && (listed(d, 'reference', 'llvm') || listed(d, 'reference', 'llvmError'))),
     }
+    // A claim N1 lists as not exercised by its entry's own text is held elsewhere where a program
+    // citing that entry holds the construct (the same test as a row's cases). Those held by no such
+    // program are the claims no text of the corpus exercises.
+    // The case plan (n1/CASEPLAN.toml, README "The case plan"): for each row with no case, the one
+    // program that would give it one. Joined to the rows by whole id; a structural error stops the run.
+    type PlanTest = { row: string; entry: string; point: string; expected: string }
+    type PlanGroup = { id: string; action: string; program?: string; source: string; rows: string[]; what: string; test?: PlanTest[] }
+    const planPath = join(HERE, 'CASEPLAN.toml')
+    const casePlan = ((): Obj | null => {
+      if (!existsSync(planPath)) return null
+      const groups = readToml<{ group?: PlanGroup[] }>(planPath).group ?? []
+      const programPaths = new Set(programs.map(p => p.path))
+      const groupOf = new Map<string, string>()
+      const ids = new Set<string>()
+      for (const g of groups) {
+        const where = `n1/CASEPLAN.toml group ${g.id}`
+        if (ids.has(g.id)) throw new Error(`${where}: two groups of this id`)
+        ids.add(g.id)
+        if (!['cite', 'extend', 'new'].includes(g.action)) throw new Error(`${where}: action ${g.action}`)
+        if (!['hand-written', 'reference-k'].includes(g.source)) throw new Error(`${where}: source ${g.source}`)
+        if ((g.action === 'new') !== (g.program === undefined)) throw new Error(`${where}: a program exactly where the action is cite or extend`)
+        if (g.program !== undefined && !programPaths.has(g.program)) throw new Error(`${where}: ${g.program} is no corpus program`)
+        for (const r of g.rows) {
+          if (!ledgerRow.has(r)) throw new Error(`${where}: ${r} is no row`)
+          if (groupOf.has(r)) throw new Error(`${where}: ${r} is planned in ${groupOf.get(r)} too`)
+          groupOf.set(r, g.id)
+        }
+        for (const t of g.test ?? []) {
+          if (!g.rows.includes(t.row)) throw new Error(`${where}: a test of ${t.row}, which is none of its rows`)
+          if (!ledgerRow.get(t.row)!.entries.map(e => `kk:${e}`).includes(t.entry)) throw new Error(`${where}: ${t.entry} rules no ${t.row}`)
+        }
+      }
+      const caseless = ledger.filter(r => r.entries.length > 0 && ((doneOf.get(r.id)!.case as Obj).programs as string[]).length === 0).map(r => r.id)
+      const count = (k: 'action' | 'source') => {
+        const m: Record<string, { groups: number; rows: number }> = {}
+        for (const g of groups) { const e = (m[g[k]] ??= { groups: 0, rows: 0 }); e.groups++; e.rows += g.rows.length }
+        return m
+      }
+      return {
+        counts: { groups: groups.length, rowsPlanned: groupOf.size, byAction: count('action'), bySource: count('source'), caselessUnplanned: caseless.filter(r => !groupOf.has(r)).length, plannedWithCase: [...groupOf.keys()].filter(r => !caseless.includes(r)).length },
+        caselessUnplanned: caseless.filter(r => !groupOf.has(r)),
+        plannedWithCase: [...groupOf.keys()].filter(r => !caseless.includes(r)).sort(),
+      }
+    })()
+    const claimsHeldNowhere = claimsNotExercised.filter(c => {
+      const ex = holds(ledgerRow.get(c.row as string)!)!
+      return !programs.some(p => p.cites.has(c.entry as string) && p.facts !== null && ex(p.facts))
+    })
     const programCounts = {
       programs: programs.length,
       citing: programs.filter(p => p.cites.size > 0).length,
@@ -823,8 +907,8 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     }
     return {
       columns: 'the corpus columns per ruled row (n1/README.md, "The corpus columns"); a report, regenerated by `bun n1/n1.ts`, checked by no gate',
-      counts: { columns, programs: { programs: programCounts.programs, citing: programCounts.citing, citingNothing: programCounts.citingNothing.length, unparsed: programCounts.unparsed.length, answers: programCounts.answers } },
-      uncovered: { programsCitingNothing: programCounts.citingNothing, programsUnparsed: programCounts.unparsed, rowsHeldUncited: heldUncited.filter(id => ledgerRow.get(id)!.entries.length > 0).map(id => ({ row: id, entries: ledgerRow.get(id)!.entries, heldBy: heldBy.get(id)! })) as unknown as Json },
+      counts: { columns, programs: { programs: programCounts.programs, citing: programCounts.citing, citingNothing: programCounts.citingNothing.length, unparsed: programCounts.unparsed.length, answers: programCounts.answers }, claimsHeldNowhere: claimsHeldNowhere.length, casePlan: casePlan === null ? null : casePlan.counts as Json },
+      uncovered: { casePlanUnplanned: casePlan === null ? [] : casePlan.caselessUnplanned as Json, casePlanWithCase: casePlan === null ? [] : casePlan.plannedWithCase as Json, claimsHeldNowhere: claimsHeldNowhere as unknown as Json, programsCitingNothing: programCounts.citingNothing, programsUnparsed: programCounts.unparsed, rowsHeldUncited: heldUncited.filter(id => ledgerRow.get(id)!.entries.length > 0).map(id => ({ row: id, entries: ledgerRow.get(id)!.entries, heldBy: heldBy.get(id)! })) as unknown as Json },
       rows: ledger.filter(r => r.entries.length > 0).map(r => ({ id: r.id, ...doneOf.get(r.id)! })) as unknown as Json,
     }
   }
@@ -897,7 +981,9 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       },
       sortDeclarations: { sorts: sortDeclarations.length, hooked: sortDeclarations.filter(s => s.hook !== undefined).length },
       censusHooksWithNoRow: censusHooksWithNoRow.length,
+      hooksUndescribed: hooksUndescribed.length,
     },
+    hooksUndescribed: hooksUndescribed as unknown as Json,
     uncovered: {
       rowsNotRuled: rowsNotRuled.map(r => r.id),
       rowsWithNoTie: rowsWithNoTie.map(r => r.id),

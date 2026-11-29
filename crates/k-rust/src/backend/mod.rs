@@ -717,11 +717,10 @@ pub struct BackendCapabilities {
     /// The identity of the open-parameter registry this build reads
     /// (`k_rust_backend::open_point::registry_sha256`): the SHA-256, in 64 lowercase
     /// hexadecimal digits, of the UTF-8 bytes of krust's canonical registry text
-    /// (`open_point::registry_text`), compiled into the build from its `PARAMETERS` mirror, one
-    /// `name=...` line per parameter each ending in `\n`; not the bytes of KCore's
-    /// `kcore/open-points.toml`, which the registry's equality test keeps the mirror equal in
-    /// content to. With the request's reading mode it is the identity a stored result that rests
-    /// on readings is keyed on.
+    /// (`open_point::registry_text`), compiled into the build from its `PARAMETERS`, which the
+    /// build generates from KCore's `kcore/open-points.toml`, one `name=...` line per parameter
+    /// each ending in `\n`; not the bytes of that file. With the request's reading mode it is
+    /// the identity a stored result that rests on readings is keyed on.
     pub registry_sha256: &'static str,
 }
 
@@ -3029,7 +3028,7 @@ fn proof_leaf_open_point(outcome: &k_rust_backend::proof::ProofLeafOutcome) -> O
         } => point,
         _ => return None,
     };
-    Some(point.parameter.to_owned())
+    Some(point.parameter_name().to_owned())
 }
 
 /// Where the proof left one state of the claim's search.

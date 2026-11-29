@@ -202,6 +202,18 @@ parameter = "replaceat-empty-off-range"
 reading = "kk:t448-replaceat-empty-off-range#rest"
 labels = ["KORE-NATIVE.t448-replaceat-empty-rest"]
 
+# KD790, constMark: an Endianness or Signedness constant of BYTES.int2bytes or BYTES.bytes2int whose
+# id and symbol'Kywd' name different constants, or one a constant and the other none, decided rest,
+# the application staying a residual; where both marks name one constant, that constant.
+# Alternatives: by-kywd, t790-by-kywd-taken; by-id, t790-by-id-taken. Controls:
+# c796-kd790-t790-endian-swapped, c797-kd790-t790-sign-swapped, c798-kd790-t790-id-renamed and
+# c799-kd790-t790-kywd-renamed, each killing both.
+[[default]]
+entry = "kk:t790-hook-constant-recognition"
+parameter = "hook-constant-recognition"
+reading = "kk:t790-hook-constant-recognition#rest"
+labels = ["KORE-NATIVE.t790-marks-part-rest"]
+
 # t179: alternative rest, t179-rest-taken (c304).
 [[default]]
 entry = "kk:t179-memset-bounds"
@@ -363,6 +375,26 @@ entry = "kk:t712-chrchar-surrogate"
 parameter = "chrchar-surrogate-number"
 reading = "kk:t712-chrchar-surrogate#rest"
 labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
+
+# KKUNDESC, section 11 HOOK-UNDESCRIBED, undRest: a hook K's text describes nowhere, declared a
+# function with no one-value fact (kk:t405-hook-attribute reason (14)), takes t468's point, decided
+# rest by t468's registry row, which kk:t792-kreflection-sort-getsymbol and
+# kk:t793-string-category-results take over and add no row of their own; the application stays a
+# residual (the gate's KK-WAVE0-S2-HOOK it answered before). Alternatives: closure-none,
+# t792-closure-none-taken (c990), t793-closure-none-taken (c991) and
+# t468-undescribed-closure-none-taken (c993), each {} in place of the residual final.
+# KKWORLD, section 11, worldRest: the world-dependent hooks not total and with no stated value
+# (INT.rand, INT.srand, STRING.uuid, and the hooks kk:t787-io-world-results, kk:t775-kreflection-world,
+# kk:t788-ffi-world-results, kk:t781-timer-world and kk:t789-unification-world-results take t468's
+# point at, with t468's readings and this row) and IO.remove declared without its one-value fact
+# (kk:t771-io-world-hooks (13)); the application stays a residual (the gate's KK-WAVE0-S2-HOOK it
+# answered before). Alternative: closure-none, t468-world-closure-none-taken (c995), {} in place of the
+# residual final.
+[[default]]
+entry = "kk:t468-rand-uuid-results"
+parameter = "random-and-uuid-results"
+reading = "kk:t468-rand-uuid-results#rest"
+labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest"]
 
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").

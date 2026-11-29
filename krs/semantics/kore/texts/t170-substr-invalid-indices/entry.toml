@@ -109,3 +109,6 @@ parameter = "substr-start-after-end"
 reading = "empty-string"
 decided_by = "KCore"
 reason = "Common-value: empty-string gives \"\" at every pair with startIndex > endIndex, and rest gives each interpretation's string, \"\" among them; \"\" is the one value both allow. A value exists, since substrString is total (domains.md:1758), and the range sentence (1751-1752) names the interval [startIndex..endIndex), which holds no index there. No reading gives no value (kk:t170-substr-invalid-indices (4))."
+
+[rules]
+hook = ["STRING.substr"]

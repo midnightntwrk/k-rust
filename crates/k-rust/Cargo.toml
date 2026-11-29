@@ -62,9 +62,11 @@ stacker.workspace = true
 # runtime, which never reaches a wasm32 build of k-rust (k-rust-wasm), whatever its features.
 k-rust-hook-wasmtime = { path = "../k-rust-hook-wasmtime", optional = true }
 
-# The build script hashes the Z3 archive a static link takes (`build/z3_archive.rs`).
+# The build script hashes the Z3 archive a static link takes (`build/z3_archive.rs`), and reads
+# KCore's registry to hash the table k-rust-backend generates from it (`build/source_digest.rs`).
 [build-dependencies]
 sha2.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
 indoc.workspace = true

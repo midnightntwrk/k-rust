@@ -117,4 +117,3 @@ quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$,
 
 [rules]
 hook = ["LIST.List", "LIST.unit", "LIST.element", "LIST.concat", "MAP.Map", "MAP.unit", "MAP.element", "SET.Set", "SET.unit", "SET.element"]
-attribute = ["element", "concat", "unit"]

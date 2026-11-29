@@ -418,7 +418,7 @@ pub(super) struct MapNotInKeysSplit {
 /// `model-condition`, under which a step is an instance of the rule at some valuation, set
 /// variables included.
 pub(super) fn model_condition() -> crate::open_point::ParameterReading {
-    crate::open_point::ParameterReading::of(
+    crate::open_point::parameter_reading!(
         crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
         crate::open_point::MODEL_CONDITION,
     )
@@ -520,23 +520,28 @@ fn set_variable_answer(
 /// The readings a step through a rule whose `requires` reads the rows of `reads` takes
 /// ([`crate::rule::RequiresReads`]): each row's default, `can-evaluate-to-true` (a `requires`
 /// holds where `true` is among the values it denotes), which is what the condition slot's
-/// reading of `\equals{Bool, S}(P, true)` as "`P` holds" gives.
+/// reading of `\equals{Bool, S}(P, true)` as "`P` holds" gives, each with its point.
 fn requires_readings(
     reads: crate::rule::RequiresReads,
-) -> Vec<crate::open_point::ParameterReading> {
+) -> Vec<(
+    crate::open_point::OpenPoint,
+    crate::open_point::ParameterReading,
+)> {
     use crate::open_point::{CAN_EVALUATE_TO_TRUE, OpenPoint, ParameterReading};
     let mut readings = Vec::new();
-    if reads.several_values {
-        readings.push(ParameterReading::of(
+    for (read, point) in [
+        (
+            reads.several_values,
             OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR,
-            CAN_EVALUATE_TO_TRUE,
-        ));
-    }
-    if reads.predicate_at_bool {
-        readings.push(ParameterReading::of(
+        ),
+        (
+            reads.predicate_at_bool,
             OpenPoint::REQUIRES_PREDICATE_AT_BOOL,
-            CAN_EVALUATE_TO_TRUE,
-        ));
+        ),
+    ] {
+        if read {
+            readings.push((point, ParameterReading::of(point, CAN_EVALUATE_TO_TRUE)));
+        }
     }
     readings
 }
@@ -551,11 +556,9 @@ fn requires_readings(
 /// point otherwise, at which the attempt stops taking no reading (strict mode, a withholding
 /// scope, or no scope).
 fn requires_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
-    let readings = requires_readings(rule.computed_attributes.requires_reads);
-    let first = readings.first()?;
-    let point = crate::open_point::OpenPoint {
-        parameter: first.parameter,
-    };
+    let points = requires_readings(rule.computed_attributes.requires_reads);
+    let &(point, _) = points.first()?;
+    let readings: Vec<_> = points.iter().map(|&(_, reading)| reading).collect();
     if crate::open_point::takes_readings(point, &readings) {
         return None;
     }

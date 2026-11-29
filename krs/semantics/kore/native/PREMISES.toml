@@ -177,6 +177,17 @@ t791-back-from-front-taken = ["collections"]
 t356-range-rest-taken = ["defaults"]
 c1-list-push-at-back = ["collections"]
 c1-list-range-sum-only = ["collections"]
+# KKCOLLQ: the total MAP and SET operations (kore.k section 12 (c)), each a settled entry's value.
+c1-map-inclusion-keys-only = ["collections"]
+c1-map-update-all-first-wins = ["collections"]
+c1-map-difference-keys-only = ["collections"]
+c1-map-difference-operands-swapped = ["collections"]
+c1-map-remove-all-unbound-no-value = ["collections"]
+c1-map-keys-empty-no-value = ["collections"]
+c1-set-difference-operands-swapped = ["collections"]
+c1-set-intersection-as-difference = ["collections"]
+c1-set-inclusion-strict-at-equal = ["collections"]
+c1-list2set-keeps-repeats = ["collections"]
 # MINTSLICE: the decided MINT points (registry rows mint-literal-out-of-range and
 # mint-division-by-zero), each -taken mutant against its default.
 t427-no-value-taken = ["defaults"]
@@ -194,6 +205,8 @@ t179-rest-taken = ["defaults"]
 t447-rest-taken = ["defaults"]
 t448-letter-taken = ["defaults"]
 t448-description-taken = ["defaults"]
+t790-by-kywd-taken = ["defaults"]
+t790-by-id-taken = ["defaults"]
 t712-no-value-taken = ["defaults"]
 t712-fffd-substitution = ["defaults"]
 t450-description-taken = ["defaults"]
@@ -331,3 +344,20 @@ t143-nan-sign-after-negation-sign-flips-taken = ["defaults"]
 # settled kk:t296-total-silent-hook. Both are probes (the tickets kept), no reading claimed.
 t296-hook-arg-unnamed-unread = ["hooks"]
 t296-keq-unnamed-unread = ["hooks"]
+# KKUNDESC: hooks K's text describes nowhere (kk:t405-hook-attribute reason (14)). A total one is the
+# unnamed application by the settled kk:t296-total-silent-hook (t296-undescribed-none-unread, a probe
+# of the reading t296 rejects, no reading claimed); a function not total takes t468's point, decided
+# rest (the three closure-none mutants are the entries' readings).
+t296-undescribed-none-unread = ["hooks"]
+t792-closure-none-taken = ["defaults"]
+t793-closure-none-taken = ["defaults"]
+t468-undescribed-closure-none-taken = ["defaults"]
+# KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
+# decided rest (t468-world-closure-none-taken is t468's reading). A written one-value fact: the unnamed
+# application by the settled kk:t771-io-world-hooks (11) at IO.remove and kk:t296-total-silent-hook
+# elsewhere (probes of the reading t296 rejects, no reading claimed). FFI.free's stated .K by the
+# settled kk:t778-ffi-hooks-ffitype (2) (t778-free-rest-unread, a departure, no reading claimed).
+t468-world-closure-none-taken = ["defaults"]
+t771-remove-none-unread = ["hooks"]
+t296-world-none-unread = ["hooks"]
+t778-free-rest-unread = ["hooks"]
