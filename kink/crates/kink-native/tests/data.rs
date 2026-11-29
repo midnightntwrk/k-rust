@@ -622,7 +622,8 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// scope kink's walks run in, each answer is still a function of the term and the definition,
 /// and `ground_defined` stays one-sided. The four are re-pinned, and the helpers whose condition
 /// a wrong `\top` could come from are pinned: `power_region`, whose `stated` is the owed
-/// condition, `power_domain_in_every_reading`, and `length_bound`. The rest is byte-identical.
+/// condition (that entry is dropped, probed instead, see the last paragraph),
+/// `power_domain_in_every_reading`, and `length_bound`. The rest is byte-identical.
 ///
 /// Set definedness at hook-at-declared-sort (k-rust `7108c2a01e`, ticket
 /// `krust-set-nilpotence-silent-strict`; re-pinned on its land head, which the lane's own checks
@@ -747,6 +748,31 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// a scope the passage withholds. So what kink's data judgement concludes is concluded under the
 /// decided readings its verdicts hold under, and is no stronger outside a scope; the declaration
 /// classes are re-probed in `the_symbol_classes_kink_reads_are_decided_by_the_declaration`.
+///
+/// Converted (pins are no evidence, the standing decision above): the `power_region` entry
+/// (086689d7) moved at kk:t405-hook-attribute D (branch `krust-int-at-hooked-sort`): the
+/// region's literals are built at the operand's own sort (`domain_value(sort, "0")`, `"1"`,
+/// `"-1"`) in place of `Term::int`, and where the comparison's result sort is the Booleans under
+/// another name than `SortBool`, `E >= 0` is stated as the equation with that sort's `true` in
+/// place of `Predicate::Term`. Re-derived: what kink relies on of `power_region` is its `stated`,
+/// the condition `power_domain_in_every_reading` owes beside the deferred atom (`stated OR
+/// Defined(term)`) where the walk meets a power at a negative exponent whose ceil equations are
+/// k-rust's own: that it is what every reading gives, `E >= 0` (and `C` not 0 for `^%Int`) at the
+/// integers of the operands' sort, so that it holds nowhere the power has no value, and that the
+/// walk's answer there is not `\top`. At `SortInt` the literals are the `Term::int` ones and the
+/// comparison's sort is `SortBool`, so the region is the one it was; at a sort hooked `INT.Int`
+/// under another name the literals now stand at that sort (before, `\dv{SortInt{}}("0")` beside
+/// a `SortN` exponent was a term of another sort). The new `None`s are reached at no sort
+/// `power_point` admits: it requires every operand's sort to be the integers by its hook
+/// (`has_domain`), and such a sort takes `0`, `1` and `-1` whether or not it carries
+/// `hasDomainValues` (`validate_domain_value` keys on the hook), while `true` is asked only at a
+/// sort `has_domain` gives the Booleans. Only `stated` is probed here: `open`, `picked` and the
+/// unit-base literals are read on the symbolic routes (the predicate simplifier's `\ceil` and
+/// `open_region`), which this judgement does not take. Both cases are probed by
+/// [`a_power_off_its_domain_is_never_shown_to_exist`] through `ceil_term`, `ground_defined` and
+/// `ground_defined_in_scope` under the decided readings, and the entry is dropped.
+/// `power_domain_in_every_reading` and `length_bound` stay pinned; every other entry is
+/// unchanged.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -929,10 +955,6 @@ fn the_data_judgement_kink_reads_is_pinned() {
         (
             method(OBSERVATION, "pub(crate) ", "project"),
             "selector_project",
-        ),
-        (
-            between(DEFINEDNESS, "\nfn power_region(", "\n}\n"),
-            "power_region",
         ),
         (
             between(
@@ -1134,10 +1156,6 @@ fn the_data_judgement_kink_reads_is_pinned() {
             (
                 "selector_project",
                 "ad07776891cb165c9efae9b7db8225efe1ddf806812487d367010a39b5cca88a"
-            ),
-            (
-                "power_region",
-                "086689d7af89a15ad9f6420ff27b0cc37b4db3cf09d6dfa5f3ade1db0e7c0e63"
             ),
             (
                 "power_domain_in_every_reading",
@@ -1454,6 +1472,177 @@ endmodule{tail}"#
             !attributes.has_rigid_normal_forms(),
             "{name}: rigid normal forms"
         );
+    }
+}
+
+/// What kink reads of `power_region` (k-rust-backend `definedness`) through k-rust's definedness
+/// walk (`step_events`' `configuration_exists`, `ground_defined_in_scope` under the decided
+/// readings, and the one-sided `ground_defined`): a ground `^Int` or `^%Int` at a negative
+/// literal exponent reaches it from `ground_defined`'s walk (`ceil_term`, `apply_ceil_equation`, `power_domain_in_every_reading`),
+/// where the head's ceil equations are k-rust's own AM-12 ones, and owes `stated OR
+/// Defined(term)`, `stated` being what every reading of int-pow-negative (int-powmod-negative)
+/// gives: `E >= 0`, and `C` not 0 for `^%Int`. The walk never simplifies an obligation, so that
+/// disjunction is not `\top`, and the power is not shown to exist, in no scope and in the decided
+/// readings' (`execution::under_decided_readings`, the scope of kink's runs). `stated` is asserted
+/// as the condition itself, at the integers of the operands' sort: the comparison `E >= 0` of the
+/// definition's `INT.ge`, a Boolean term, and `C = 0` negated; a wrong `stated` (one holding where
+/// the power has no value) is the route by which a symbolic `\ceil` of a power could simplify to
+/// a wrong `\top`.
+///
+/// On `guardeddiv.k` (kink-compiled, `imports INT`, so the ceil equations are the embedded
+/// `domains.md` ones): `2 ^Int -1`, `2 ^%Int -1 5` and `2 ^%Int -1 0` are on that route. The
+/// controls are off it, since a nonnegative literal exponent is at no open point
+/// (`builtin::power_point`): `2 ^%Int 3 0` is not shown to exist, and `2 ^Int 3` and
+/// `2 ^%Int 3 5` are, so the definition does give the walk a `\top` at these heads and the
+/// negative answers are not vacuous. A negative answer is compared as kink reads it, a scope
+/// that answers nothing being `false` (`configuration_exists`'s `unwrap_or(false)`).
+///
+/// The same probe at `SortN`, a sort hooked `INT.Int` under another name (kk:t405-hook-attribute
+/// D), beside a Boolean sort under its own name (`SortBool`) and under another (`SortB`): the
+/// literals of `stated` are at `SortN`, and with `SortB` truth is the equation with
+/// `\dv{SortB{}}("true")`, as `Predicate::Term` states it only at `SortBool`.
+#[test]
+fn a_power_off_its_domain_is_never_shown_to_exist() {
+    use std::sync::Arc;
+
+    use k_rust_backend::definedness::ceil_term;
+    use k_rust_backend::evaluation::{EvaluationMode, with_evaluation};
+    use k_rust_backend::rule::Predicate;
+    use k_rust_backend::term::{Symbol, Term};
+    use kink_native::execution::under_decided_readings;
+
+    fn hooked(definition: &BackendDefinition, hook: &str) -> Arc<Symbol> {
+        definition
+            .symbols()
+            .values()
+            .find(|symbol| {
+                symbol.sort_variables.is_empty() && symbol.attributes.hook.as_deref() == Some(hook)
+            })
+            .unwrap_or_else(|| panic!("{hook} is declared"))
+            .clone()
+    }
+    // The walk's obligations, as `ground_defined` takes them (proof mode, no scope open), and
+    // the two answers kink reads (a scope that answers nothing is `false`, as kink reads it).
+    let obligations = |definition: &BackendDefinition, term: &Term| {
+        with_evaluation(EvaluationMode::Proof, || ceil_term(definition, term))
+            .unwrap_or_else(|_| panic!("{term:?}: no deferred outcome"))
+    };
+    let answers = |definition: &BackendDefinition, term: &Term| {
+        (
+            definition.ground_defined(term),
+            under_decided_readings(definition, || definition.ground_defined_in_scope(term))
+                .unwrap_or(false),
+        )
+    };
+
+    let compiled = NativeValidator::bind(support::load("guardeddiv.k"), CompileOptions::default())
+        .compile_baseline()
+        .unwrap();
+    let definition = loaded_definition(&compiled).unwrap();
+    let (pow, powmod, ge) = (
+        hooked(&definition, "INT.pow"),
+        hooked(&definition, "INT.powmod"),
+        hooked(&definition, "INT.ge"),
+    );
+    let int = Term::int;
+    let power = |base: i64, exponent: i64| {
+        Term::application(pow.clone(), Vec::new(), vec![int(base), int(exponent)])
+    };
+    let power_mod = |base: i64, exponent: i64, modulus: i64| {
+        Term::application(
+            powmod.clone(),
+            Vec::new(),
+            vec![int(base), int(exponent), int(modulus)],
+        )
+    };
+    let natural = |exponent: i64| {
+        Predicate::Term(Term::application(
+            ge.clone(),
+            Vec::new(),
+            vec![int(exponent), int(0)],
+        ))
+    };
+    let nonzero = |modulus: i64| Predicate::Not(Arc::new(Predicate::Equals(int(modulus), int(0))));
+    for (term, stated) in [
+        (power(2, -1), natural(-1)),
+        (
+            power_mod(2, -1, 5),
+            Predicate::And(vec![natural(-1), nonzero(5)].into()),
+        ),
+        (
+            power_mod(2, -1, 0),
+            Predicate::And(vec![natural(-1), nonzero(0)].into()),
+        ),
+    ] {
+        assert_eq!(
+            obligations(&definition, &term),
+            [Predicate::Or(
+                vec![stated, Predicate::Defined(term.clone())].into()
+            )],
+            "{term:?}: power_region's stated, or the deferred atom"
+        );
+        assert_eq!(answers(&definition, &term), (false, false), "{term:?}");
+    }
+    assert_eq!(answers(&definition, &power_mod(2, 3, 0)), (false, false));
+    for term in [power(2, 3), power_mod(2, 3, 5)] {
+        assert_eq!(answers(&definition, &term), (true, true), "{term:?}");
+    }
+
+    for boolean in ["SortBool", "SortB"] {
+        let source = format!(
+            r#"[]
+module MAIN
+  hooked-sort SortN{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort {boolean}{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  hooked-symbol powN{{}}(SortN{{}}, SortN{{}}) : SortN{{}} [function{{}}(), hook{{}}("INT.pow")]
+  hooked-symbol geN{{}}(SortN{{}}, SortN{{}}) : {boolean}{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.ge"), smt-hook{{}}(">=")]
+  hooked-symbol eqN{{}}(SortN{{}}, SortN{{}}) : {boolean}{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.eq")]
+  hooked-symbol orB{{}}({boolean}{{}}, {boolean}{{}}) : {boolean}{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.or")]
+  axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{R, R}}(
+      \ceil{{SortN{{}}, R}}(powN{{}}(I1:SortN{{}}, I2:SortN{{}})),
+      \equals{{{boolean}{{}}, R}}(
+        orB{{}}(geN{{}}(I2:SortN{{}}, \dv{{SortN{{}}}}("0")),
+          orB{{}}(eqN{{}}(I1:SortN{{}}, \dv{{SortN{{}}}}("1")),
+            eqN{{}}(I1:SortN{{}}, \dv{{SortN{{}}}}("-1")))),
+        \dv{{{boolean}{{}}}}("true"))
+  )) [simplification{{}}(), org'Stop'kframework'Stop'attributes'Stop'Source{{}}("Source(krust-builtin://domains.md)"), org'Stop'kframework'Stop'attributes'Stop'Location{{}}("Location(3082,3,3082,155)")]
+endmodule []
+"#
+        );
+        let definition =
+            BackendDefinition::internalize(&parse_definition(&source).unwrap(), "MAIN").unwrap();
+        let (pow, ge) = (
+            hooked(&definition, "INT.pow"),
+            hooked(&definition, "INT.ge"),
+        );
+        let n = |value: &str| {
+            definition
+                .domain_value(pow.result_sort, value)
+                .expect("an integer at SortN")
+        };
+        let term = Term::application(pow.clone(), Vec::new(), vec![n("2"), n("-1")]);
+        let comparison = Term::application(ge.clone(), Vec::new(), vec![n("-1"), n("0")]);
+        let stated = if boolean == "SortBool" {
+            Predicate::Term(comparison)
+        } else {
+            Predicate::Equals(
+                comparison,
+                definition
+                    .domain_value(ge.result_sort, "true")
+                    .expect("true at SortB"),
+            )
+        };
+        assert_eq!(
+            obligations(&definition, &term),
+            [Predicate::Or(
+                vec![stated, Predicate::Defined(term.clone())].into()
+            )],
+            "{boolean}: power_region's stated at SortN, or the deferred atom"
+        );
+        assert_eq!(answers(&definition, &term), (false, false), "{boolean}");
     }
 }
 

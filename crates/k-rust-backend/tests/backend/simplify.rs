@@ -9491,14 +9491,14 @@ fn one_hooked_sort_definition(sort: &str, hook: &str, operation_hook: &str) -> B
 }
 
 /// A sort hooked `INT.Int` under another name than `SortInt` is the integers by its hook: its
-/// literal `07` is `7`. The backend's readers, its SMT translation and the values its hooks build
-/// stand at the builtin's name, so none reads it (`BackendDefinition::reads_as` declines it),
-/// and `INT.add` over it is left as it is rather than computed at a sort it does not build. The
-/// contrast is the same text at `SortInt`, where `7 +Int 7` is `14`. (The application is left
-/// unevaluated because the integer reader finds no `SortInt` value among its arguments; how that
-/// refusal is reported may move with the reading of an unhooked sort's hook application.)
+/// literal `07` is `7`, and `INT.add` over it reads the integers its arguments denote and writes
+/// their sum at its declared result sort, so `7 + 7` at `SortNumber` is `\dv{SortNumber{}}("14")`
+/// as it is `\dv{SortInt{}}("14")` at `SortInt` (kk:t405-hook-attribute D). The definition gives
+/// both sorts the integers (`BackendDefinition::has_domain`); only `SortInt` is the integers
+/// under the builtin's own name (`BackendDefinition::reads_as`), the test of the readers that
+/// build or encode values by that name, such as the SMT translation.
 #[test]
-fn a_sort_hooked_int_under_another_name_is_the_integers_and_is_read_by_no_hook() {
+fn a_sort_hooked_int_under_another_name_is_the_integers_and_its_hooks_compute_there() {
     use k_rust_backend::term::DomainKind;
     for name in ["SortInt", "SortNumber"] {
         let at_builtin_name = name == "SortInt";
@@ -9509,6 +9509,7 @@ fn a_sort_hooked_int_under_another_name_is_the_integers_and_is_read_by_no_hook()
             Some(DomainKind::Int),
             "{name}"
         );
+        assert!(definition.has_domain(&sort, DomainKind::Int), "{name}");
         assert_eq!(
             definition.reads_as(&sort, DomainKind::Int),
             at_builtin_name,
@@ -9524,11 +9525,11 @@ fn a_sort_hooked_int_under_another_name_is_the_integers_and_is_read_by_no_hook()
             &format!(r#"operation{{}}(\dv{{{name}{{}}}}("7"), \dv{{{name}{{}}}}("7"))"#),
         );
         let result = simplify(&definition, &sum, SimplificationOptions::default()).unwrap();
-        if at_builtin_name {
-            assert_eq!(result.term, term(&definition, r#"\dv{SortInt{}}("14")"#));
-        } else {
-            assert_eq!(result.term, sum, "{name}: no INT hook reads it");
-        }
+        assert_eq!(
+            result.term,
+            term(&definition, &format!(r#"\dv{{{name}{{}}}}("14")"#)),
+            "{name}"
+        );
     }
 }
 
