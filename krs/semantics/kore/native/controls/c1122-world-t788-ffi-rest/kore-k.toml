@@ -4,32 +4,28 @@
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Case plan group ffi-world-rest (n1/CASEPLAN.toml), in part: the five FFI hooks of
-#   kk:t788-ffi-world-results whose sorts K's text gives as Int, String, Bytes, K or KItem (FFI.address,
-#   FFI.alloc, FFI.bytes_address, FFI.read, FFI.write). FFI.call and FFI.call_variadic are left out: their
-#   return-type argument is of sort FFIType, which carries no sort hook, and how a written text
-#   recognises it for kk:t405-hook-attribute [ruling.kore] (2)'s test is not ruled yet.
-#   The text: K and KItem declared by those names; Int, String and Bytes declared with hook{}("INT.Int"),
-#   hook{}("STRING.String") and hook{}("BYTES.Bytes"); constructors go, c(Int, Bytes, Int, K, K) and a of
-#   KItem, K-shaped (one value each, injective, no confusion, no junk); emp declared with
-#   hook{}("BYTES.empty") at () : Bytes, total, with the functional axiom kompile writes for it; five
-#   symbols declared with the hooks FFI.address, FFI.alloc, FFI.bytes_address, FFI.read and FFI.write at
-#   K's signatures (ffi.md:129, 156, 168, 192, 206): fa at (String) : Int, al at (KItem, Int, Int) :
-#   Bytes, ad at (Bytes) : Int, nr and nw at (Int, Bytes) : K, each function{}() and no total{}(), no
-#   axiom stating a value of any; and the one rewrite axiom go => c(fa("abs"), al(a, 8, 8), ad(emp()),
-#   nr(0, emp()), nw(0, emp())), each literal a \dv of Int or String. No name is read but SortK{} and
-#   SortKItem{} (kk:t453-k-kitem-sort-hooks).
-#   The signatures. Every sort of each hooked symbol is one at which K's text states its hook: SortK{}
-#   and SortKItem{} by name, the others by their sort hooks (kk:t405-hook-attribute [ruling.kore] (2)).
-#   K's text states no value of the five hooks at any argument, so the symbol convention adds no
-#   sentence at them.
+#   Case plan group ffi-world-rest (n1/CASEPLAN.toml), in part: the two FFI hooks of
+#   kk:t788-ffi-world-results whose arguments are no Bytes value and whose sorts K's text gives as Int,
+#   String, Bytes or KItem (FFI.address, FFI.alloc). FFI.bytes_address, FFI.read and FFI.write take a
+#   Bytes argument, which is a Bytes value in the end; they are c1430-world-t788-ffi-bytes-rest, split off
+#   so that this part holds while no written form of a Bytes value in an end is given
+#   (KK-WAVE0-S2-BYTES-END). FFI.call and FFI.call_variadic are left out of both: their return-type
+#   argument is of sort FFIType, which carries no sort hook, and kk:t405-hook-attribute [ruling.kore]
+#   (2)'s test reads it by its KORE name SortFFIType{} (kk:t798-hookless-library-sort-recognition,
+#   settled), a reading this case was not written to test.
+#   The text: KItem declared by that name; Int, String and Bytes declared with hook{}("INT.Int"),
+#   hook{}("STRING.String") and hook{}("BYTES.Bytes"); constructors go, c(Int, Bytes) and a of KItem,
+#   K-shaped (one value each, injective, no confusion, no junk); two symbols declared with the hooks
+#   FFI.address and FFI.alloc at K's signatures (ffi.md:129, 156): fa at (String) : Int and al at (KItem,
+#   Int, Int) : Bytes, each function{}() and no total{}(), no axiom stating a value of either; and the
+#   one rewrite axiom go => c(fa("abs"), al(a, 8, 8)), each literal a \dv of Int or String. No name is
+#   read but SortKItem{} (kk:t453-k-kitem-sort-hooks).
+#   The signatures. Every sort of each hooked symbol is one at which K's text states its hook: SortKItem{}
+#   by name, the others by their sort hooks (kk:t405-hook-attribute [ruling.kore] (2)). K's text states
+#   no value of the two hooks at any argument, so the symbol convention adds no sentence at them.
 #   The arguments. Each literal is one element of its sort (t405 [ruling.kore] (3)); a is one element,
-#   the key. The Bytes argument is emp(), .Bytes, the sequence of no byte, one element
-#   (kk:t720-bytes-empty-length-concat-reverse; its functional axiom), and not a \dv of Bytes, of which
-#   K's text states no value (t405 [ruling.kore] (3)). The case plan's b"abc" and b"\x00" are replaced by
-#   it: the point below is at every argument (kk:t788-ffi-world-results (4)), so which Bytes is passed
-#   changes nothing.
-#   The values. Each of the five is world-dependent: its sentence says what a run does with native code
+#   the key.
+#   The values. Each of the two is world-dependent: its sentence says what a run does with native code
 #   or native memory and names no element of the theory (kk:t788-ffi-world-results (2);
 #   kk:t778-ffi-hooks-ffitype (5) to (9)). Each is declared a function and not total, so each
 #   application is one element or nothing, the same at every occurrence in a model
@@ -45,15 +41,19 @@
 #   interpretation's own value or none; nothing computes it, and it stays a residual of unknown
 #   definedness. go's one rewrite axiom has no requires and no competitor, so it applies at go (under
 #   kk:t03-applied-rule-blocks's decided default applied-blocks where its right side has no value).
-#   Where every application is one element, c of the five is go's one successor, which no axiom
+#   Where both applications are one element, c of the two is go's one successor, which no axiom
 #   rewrites: final (kk:t06-final-configuration). Where one has none, c of it has none
-#   (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term of the five
-#   applications denotes exactly the finals, its definedness condition absorbed, each residual under an
-#   application only (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned; emp() stands
-#   in it as written, no written form of a Bytes value being given.
-#   What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
-#   successor, {}; that is not the residual. A reading that gives #nativeWrite #free's .K departs from
-#   this end too (t778 (9)).
+#   (kk:t10-fn-innermost (2)) and go has no final. So in every model c(fa("abs"), al(a, 8, 8)) denotes
+#   exactly the finals, its definedness condition absorbed, each residual under an application only
+#   (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned. al's residual is of sort Bytes
+#   but is no Bytes value: it is the application, written as itself.
+#   What this control tells. t468-closure-none-taken-world (no value at any argument) gives go no
+#   successor, {}; that is not the residual. t468-any-member-taken-world (one unnamed value at every
+#   argument) has this end's pattern by meaning, rest's definedness condition being absorbed, and is told
+#   apart only by kore.k's stop, KK-WAVE0-L3-UNSTATED (no one-value fact is written). Under t03's
+#   undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) go is final where an
+#   application has none, an end conditioned on the applications' definedness, which kore.k answers
+#   KK-EQ-SILENT; so the end rests on t03's default as well as t468's.
 
 [inputs]
 DEF = { "$file" = "c1122-world-t788-ffi-rest.kore" }
@@ -62,4 +62,4 @@ MODULE = "C1122-WORLD-T788-FFI-REST"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfa\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"abs\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblal\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`kore'Patterns`(`kore'App`(#token(\"Lblad\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblemp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblnr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblemp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblnw\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblemp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfa\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"abs\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblal\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

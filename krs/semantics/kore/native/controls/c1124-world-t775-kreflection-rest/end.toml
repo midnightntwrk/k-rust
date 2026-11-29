@@ -42,8 +42,13 @@ rewrites: final (kk:t06-final-configuration). Where one has none, c of it has no
 (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term of the five
 applications denotes exactly the finals, its definedness condition absorbed, each residual under an
 application only (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned.
-What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
-successor, {}; that is not the residual. Kept apart from getsymbol (KREFLECTION.getKLabel, c990's
+What this control tells. t468-closure-none-taken-world (no value at any argument) gives go no
+successor, {}; that is not the residual. t468-any-member-taken-world (one unnamed value at every
+argument) has this end's pattern by meaning, rest's definedness condition being absorbed, and is told
+apart only by kore.k's stop, KK-WAVE0-L3-UNSTATED (no one-value fact is written). Under t03's
+undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) go is final where an
+application has none, an end conditioned on the applications' definedness, which kore.k answers
+KK-EQ-SILENT; so the end rests on t03's default as well as t468's. Kept apart from getsymbol (KREFLECTION.getKLabel, c990's
 entry kk:t792-kreflection-sort-getsymbol). c997 holds kompiledDir declared total, the unnamed value;
 here it is declared as K's text declares it, not total.
 '''
@@ -53,4 +58,4 @@ open = "kk:t775-kreflection-world"
 
 [default_end]
 finals = ['''Lblc{}(Lblcf{}(), Lblfs{}(\dv{SortString{}}("Int")), Lblge{}(\dv{SortString{}}("HOME")), Lblkd{}(), Lblav{}())''']
-defaults = { random-and-uuid-results = "rest" }
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

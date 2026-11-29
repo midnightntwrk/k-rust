@@ -20,7 +20,7 @@ c(v) is go's one successor, final (kk:t06-final-configuration); where it is none
 (kk:t10-fn-innermost (2)) and go has no final. So in every model c(tm()) denotes exactly the finals, its
 definedness condition absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
 CONDNF), as at c993. The end is that one final, unconditioned.
-What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
+What this control tells. t468-closure-none-taken-world (no value at any argument) gives go no
 successor under applied-blocks, {}; that is not the residual. Before KKWORLD kore.k answered
 KK-WAVE0-S2-HOOK here.
 '''

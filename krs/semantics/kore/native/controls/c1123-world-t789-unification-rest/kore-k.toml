@@ -49,9 +49,15 @@
 #   (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term of the seven
 #   applications denotes exactly the finals, its definedness condition absorbed, each residual under an
 #   application only (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned.
-#   What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
-#   successor, {}; that is not the residual. So does a reading that names #variables(.K) the empty set
-#   or #unifiable(5, 5) true, which no sentence states.
+#   What this control tells. t468-closure-none-taken-world (no value at any argument) gives go no
+#   successor, {}; that is not the residual. t468-any-member-taken-world (one unnamed value at every
+#   argument) has this end's pattern by meaning, rest's definedness condition being absorbed, and is told
+#   apart only by kore.k's stop, KK-WAVE0-L3-UNSTATED (no one-value fact is written). Under t03's
+#   undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) go is final where an
+#   application has none, an end conditioned on the applications' definedness, which kore.k answers
+#   KK-EQ-SILENT; so the end rests on t03's default as well as t468's. A reading that names
+#   #variables(.K) the empty set or #unifiable(k5, k5) true, which no sentence states, departs from this
+#   end too: its final holds that value in place of the residual.
 
 [inputs]
 DEF = { "$file" = "c1123-world-t789-unification-rest.kore" }

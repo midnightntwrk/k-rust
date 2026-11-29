@@ -7,9 +7,10 @@
 #   Case plan group io-world-rest (n1/CASEPLAN.toml), in part: the ten IO hooks of
 #   kk:t787-io-world-results whose sorts K's text gives as Int, String, K or KItem (IO.seek, IO.seekEnd,
 #   IO.putc, IO.write, IO.close, IO.lock, IO.unlock, IO.shutdownWrite, IO.time, IO.system). IO.open,
-#   IO.tell, IO.getc, IO.accept (of sort IOInt), IO.read (IOString) and IO.mkstemp (IOFile) are left out:
-#   those sorts carry no sort hook, and how a written text recognises them for kk:t405-hook-attribute
-#   [ruling.kore] (2)'s test is not ruled yet.
+#   IO.tell, IO.getc, IO.accept (of sort IOInt), IO.read (IOString) and IO.mkstemp (IOFile) are left out
+#   of this control: those sorts carry no sort hook, and kk:t405-hook-attribute [ruling.kore] (2)'s test
+#   reads them by their KORE names SortIOInt{}, SortIOString{} and SortIOFile{}
+#   (kk:t798-hookless-library-sort-recognition, settled), a reading this case was not written to test.
 #   The text: K and KItem declared by those names; Int and String declared with hook{}("INT.Int") and
 #   hook{}("STRING.String"); constructors go and c(K, K, K, K, K, K, K, K, Int, KItem), K-shaped (one
 #   value each, injective, no confusion, no junk); ten symbols declared with the hooks IO.seek,
@@ -46,8 +47,13 @@
 #   (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term of the ten applications
 #   denotes exactly the finals, its definedness condition absorbed, each residual under an application
 #   only (../SCHEMA.md 2.3, CONDNF), as at c995. The end is that one final, unconditioned.
-#   What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
-#   successor, {}; that is not the residual. A reading that takes .K "on success" for a stated value of
+#   What this control tells. t468-closure-none-taken-world (no value at any argument) gives go no
+#   successor, {}; that is not the residual. t468-any-member-taken-world (one unnamed value at every
+#   argument) has this end's pattern by meaning, rest's definedness condition being absorbed, and is told
+#   apart only by kore.k's stop, KK-WAVE0-L3-UNSTATED (no one-value fact is written). Under t03's
+#   undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) go is final where an
+#   application has none, an end conditioned on the applications' definedness, which kore.k answers
+#   KK-EQ-SILENT; so the end rests on t03's default as well as t468's. A reading that takes .K "on success" for a stated value of
 #   #putc, #write or #close departs from this end too. c995 holds IO.time alone; this control adds the
 #   other nine.
 
