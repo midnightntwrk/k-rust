@@ -10,50 +10,52 @@
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
-//! - `constructor-term-value-count`: read where a step uses a constructor's at most one value
+//! 1. `constructor-term-value-count`: read where a step uses a constructor's at most one value
 //!   (`SymbolAttributes::constructor_one_value_read`), not yet at the collection hooks that
 //!   decide by term identity (`SET.in`, `SET.union`, `MAP.inclusion`, ...; no count rests on it,
 //!   ruling a8); ticket krust-ctor-value-count-load-reading.
-//! - `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
+//! 2. `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
 //!   the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
-//! - `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
+//! 3. `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
 //!   krust-hookless-dv-reading.
-//! - `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
+//! 4. `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
 //!   krust-claim-without-path-attribute.
-//! - `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
+//! 5. `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
 //!   krust-claim-unmentioned-counter.
-//! - `requires-of-several-values-or` and `requires-predicate-at-bool`: can-evaluate-to-true at an
+//! 6. `requires-of-several-values-or` and `requires-predicate-at-bool`: can-evaluate-to-true at an
 //!   equation's and a claim's `requires` (a rewrite rule's records both); ticket
 //!   krust-equation-requires-readings.
-//! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
+//! 7. `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
-//! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
+//! 8. `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
 //!   krust-string-code-point-term-layer:
-//!   - `rfindString` where its directions differ (`builtin::string`'s `directed`), which records
-//!     only rfind-direction's `at-or-before` (there a strict run stops, at rfind-direction);
-//!   - the term layer (`==K`, matching, unification, apartness), which separates two `String`
-//!     values whose byte spellings agree (`"Ā"`, `"\xc4\x80"`);
-//!   - `String2Token` at a `Bytes`-kind sort of a `String` holding a code point above U+00FF,
-//!     which names no element, where the byte sense names the token of its UTF-8 bytes.
-//! - `string-replace-large-count` and `string-replace-overlapping-occurrences`: at
+//!    - `rfindString` where its directions differ (`builtin::string`'s `directed`), which records
+//!      only rfind-direction's `at-or-before` (there a strict run stops, at rfind-direction);
+//!    - the term layer (`==K`, matching, unification, apartness), which separates two `String`
+//!      values whose byte spellings agree (`"Ā"`, `"\xc4\x80"`);
+//!    - `String2Token` at a `Bytes`-kind sort of a `String` holding a code point above U+00FF,
+//!      which names no element, where the byte sense names the token of its UTF-8 bytes.
+//! 9. `string-replace-large-count` and `string-replace-overlapping-occurrences`: at
 //!   `replace(S, N, R, K)`, which has no evaluator, the definition's `domains.md` equations give
 //!   the value, replacing through the last match at a count of 2^64 or more
 //!   (`replace-through-last-match`) and consuming each match where two occurrences share a code
 //!   point (`consume-disjoint-matches`); no step records either and a strict run does not stop.
 //!   `replaceAll` records the latter (`builtin::string`'s `replace_all`); ticket
 //!   krust-replace-equation-rows.
-//! - `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
+//! 10. `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
 //!   apartness), which separates two `Array` values written by the library's private `arr`
 //!   constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
 //!   map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
 //!   ticket krust-array-value-identity.
-//! - `hook-constant-recognition`: by-id, in `Bytes2Int` and `Int2Bytes` with a length
+//! 11. `hook-constant-recognition`: by-id, in `Bytes2Int` and `Int2Bytes` with a length
 //!   (`builtin::bytes`, `read_endianness` and `read_signedness`), which take a nullary symbol for
 //!   `LE`, `BE`, `Signed` or `Unsigned` by its name alone (`LbllittleEndianBytes`, ...) and never
 //!   read its `symbol'Kywd'`. Where a written text's two marks part (the name one constant, the
 //!   keyword another or none), krust gives the by-id value with no record and a strict run does
 //!   not stop; where they agree, as on every kompiled text, every reading gives that value;
 //!   ticket krust-hook-constant-recognition.
+//! 12. `start-counter` at the start routes that pass no start readings (above: kink, krs-exec,
+//!   `krust fuzz`, the napi binding); ticket krust-start-counter-reading.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
