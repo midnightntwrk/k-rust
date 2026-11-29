@@ -3137,6 +3137,59 @@ pub enum BackendErrorKind {
     /// ([`Backend::execute_kore_with_condition`]): the stop criterion is undefined on this run,
     /// so the request has no result. The message names the rule, the depth and the reason.
     StopConditionRefused,
+    /// The request's named readings (`readings`) are no set of readings: an id that names no
+    /// open point or no reading of it, an entry of several points named without its point, or
+    /// two readings of one point (`k_rust_backend::open_point::NamedReadingError`).
+    InvalidReadings,
+    /// krust cannot apply one of the request's named readings: its code has no path that takes
+    /// that reading of the parameter, or the definition's load read the parameter by another
+    /// reading. The message names the parameter. A could-not-apply, not a malformed request.
+    ReadingNotApplied,
+}
+
+/// The named readings of a request's reading ids `ids` (`k_rust_backend::open_point::NamedReadings`),
+/// an error of kind [`BackendErrorKind::InvalidReadings`] or
+/// [`BackendErrorKind::ReadingNotApplied`] where they are none krust can run under.
+///
+/// # Errors
+/// As above, the message naming the id and, for a could-not-apply, the parameter.
+pub fn named_readings(
+    ids: &[String],
+) -> Result<k_rust_backend::open_point::NamedReadings, BackendError> {
+    k_rust_backend::open_point::NamedReadings::from_ids(ids).map_err(|error| {
+        let kind = if error.could_not_apply() {
+            BackendErrorKind::ReadingNotApplied
+        } else {
+            BackendErrorKind::InvalidReadings
+        };
+        BackendError::of_kind(kind, error.to_string())
+    })
+}
+
+/// The error of a run under `named` over a definition whose load recorded `load_readings`,
+/// where the load contradicts one of them (`NamedReadings::load_conflict`): a
+/// [`BackendErrorKind::ReadingNotApplied`] naming the parameter and both readings.
+///
+/// # Errors
+/// As above.
+pub fn named_readings_apply(
+    named: &k_rust_backend::open_point::NamedReadings,
+    load_readings: &[k_rust_backend::open_point::ParameterReading],
+) -> Result<(), BackendError> {
+    match named.load_conflict(load_readings) {
+        None => Ok(()),
+        Some((asked, load)) => Err(BackendError::of_kind(
+            BackendErrorKind::ReadingNotApplied,
+            format!(
+                "krust cannot apply the hypothesis {}: the definition's load read {} by {}, \
+                 and its verdicts rest on that reading",
+                k_rust_backend::open_point::Parameter::named(asked.parameter)
+                    .map_or_else(|| asked.parameter.to_owned(), |row| row.reading_id(asked.reading)),
+                asked.parameter,
+                load.reading,
+            ),
+        )),
+    }
 }
 
 impl BackendError {
@@ -3922,11 +3975,14 @@ impl Backend {
         request.validate_schema()?;
         let schema_version = request.schema_version;
         let mut options = search_options(&request);
+        // The named readings are refused before anything runs, as is a load that contradicts one.
+        options.named_readings = named_readings(&request.readings)?;
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
         // The search reads the state only as associated: it validates and internalizes it.
         let definition = self.associate_request(module, [&mut syntax])?;
+        named_readings_apply(&options.named_readings, definition.load_readings())?;
         self.with_solver_on(definition, &[&syntax], |definition, solver| {
             definition
                 .validate_executable_pattern(&syntax)
@@ -4003,11 +4059,14 @@ impl Backend {
         request.validate_schema()?;
         let schema_version = request.schema_version;
         let mut options = search_options(&request);
+        // The named readings are refused before anything runs, as is a load that contradicts one.
+        options.named_readings = named_readings(&request.readings)?;
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
         // The search reads the state only as associated: it validates and internalizes it.
         let definition = self.associate_request(module, [&mut syntax])?;
+        named_readings_apply(&options.named_readings, definition.load_readings())?;
         self.with_solver_on(definition, &[&syntax], |definition, solver| {
             definition
                 .validate_executable_pattern(&syntax)
@@ -4892,6 +4951,9 @@ fn bounded_search_options(
         // The responses carry each reported state's trace.
         retain_trace: true,
         reading_mode: reading_mode.into(),
+        // A search request's named readings are read apart, refused where they are none
+        // (`named_readings`).
+        named_readings: k_rust_backend::open_point::NamedReadings::default(),
     }
 }
 

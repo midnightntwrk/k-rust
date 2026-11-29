@@ -61,7 +61,7 @@ const c111 = control("c111-guard-hookless-items");
 const S = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
 
 async function replay(c: ReturnType<typeof control>, t: Transcript): Promise<Answer> {
-  const form = formRewrites(binding, c.def) as Form;
+  const form = formRewrites(binding, c.def, [c.pgm]) as Form;
   return runLeg({ binding, object: binding.parseKoreDefinitionNative(c.def), module: c.module, pgm: c.pgm, koreK, backend: new ReplayBackend(t), form });
 }
 
@@ -90,7 +90,7 @@ describe("a final answer", () => {
     expect(koreSpelled(c320)).toBe(true);
     expect(sameCell(cell(answer), written(c320))).toBe(true);
     if (answer.end !== "final") return;
-    expect(answer.metrics).toEqual({ ...formMetrics(formRewrites(binding, c320.def) as Form), "llvm-floats-canonicalised": 3 });
+    expect(answer.metrics).toEqual({ ...formMetrics(formRewrites(binding, c320.def, [c320.pgm]) as Form), "llvm-floats-canonicalised": 3 });
     expect(answer.metrics?.["llvm-stated-facts-skipped"]).toBe(3);
   });
 
@@ -104,7 +104,7 @@ describe("a final answer", () => {
     let noted: string | null = null;
     const answer = await runLeg({
       binding: refusing, object: binding.parseKoreDefinitionNative(c320.def), module: c320.module, pgm: c320.pgm, koreK,
-      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form, floats: (_f, refused) => (noted = refused),
+      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form, floats: (_f, refused) => (noted = refused),
     });
     expect(noted).toBe("above-range Float");
     expect(answer.end).toBe("final");
@@ -126,7 +126,7 @@ describe("a final answer", () => {
 
 describe("step 0: the text's form", () => {
   test("c320: the prelude's four sentences, the three stated facts skipped with non-executable, the rewrite not", () => {
-    const form = formRewrites(binding, c320.def) as Form;
+    const form = formRewrites(binding, c320.def, [c320.pgm]) as Form;
     expect(form.prelude.map((s) => [s.sentence, s.kind, s.name])).toEqual([[0, "sort", "SortK"], [1, "sort", "SortKItem"], [2, "symbol", "inj"], [3, "axiom", null]]);
     expect(form.skipped.map((s) => [s.sentence, s.fact.form, s.fact.symbols, s.already])).toEqual([
       [17, "one-value", ["Lblgo"], false], [18, "one-value", ["Lblc"], false], [19, "apart", ["Lblgo", "Lblc"], false],
@@ -138,7 +138,7 @@ describe("step 0: the text's form", () => {
     expect(marked).toEqual([17, 18, 19]);
     // The text run declares the prelude's sentences now, each identical to the prelude's own, so a
     // second pass reuses all four and writes nothing.
-    const again = formRewrites(binding, form.text) as Form;
+    const again = formRewrites(binding, form.text, [c320.pgm]) as Form;
     expect("end" in again).toBe(false);
     expect(again.prelude.map((s) => [s.sentence, s.kind, s.name])).toEqual([[0, "reused", "SortK"], [1, "reused", "SortKItem"], [2, "reused", "inj"], [3, "reused", null]]);
     expect(formMetrics(again)["llvm-prelude-sentences-added"]).toBe(0);
@@ -147,7 +147,7 @@ describe("step 0: the text's form", () => {
   });
 
   test("c7: ten facts skipped, the two equations left for the backend", () => {
-    const form = formRewrites(binding, c7.def) as Form;
+    const form = formRewrites(binding, c7.def, [c7.pgm]) as Form;
     expect(form.skipped.length).toBe(10);
     expect(form.unmarked.map((a) => [a.sentence, a.fact, a.erratum, a.silence])).toEqual([[20, null, null, null], [21, null, null, null]]);
   });
@@ -155,12 +155,39 @@ describe("step 0: the text's form", () => {
   test("c111: a text that declares SortKItem otherwise than the prelude is could-not-apply adapter-refused with the binding's reason, before any run", () => {
     // c111's own SortKItem declaration differs from the prelude's (measured with the binding at
     // b4d808381d), so it is not reused.
-    const answer = formRewrites(binding, c111.def) as Answer;
+    const answer = formRewrites(binding, c111.def, [c111.pgm]) as Answer;
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([]);
     expect(answer.assumes).toEqual([...ASSUMES]);
     if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
     if (answer.end === "could-not-apply") expect(answer.reason).toContain("already declares SortKItem");
+  });
+
+  test("step 0i: the named identities apply where a8 admitted them, each listed by name at its DEF position, and nowhere on c320 or c7", () => {
+    for (const c of [c320, c7]) {
+      const form = formRewrites(binding, c.def, [c.pgm]) as Form;
+      expect(form.identities).toEqual([]);
+      expect(formMetrics(form)["form-identities-applied"]).toBe(0);
+    }
+    const cases: [string, [number, string][]][] = [
+      ["c705-lhs-top-step", [[13, "top-argument-fresh-variable"]]],
+      ["c706-lhs-top-and-apart", [[13, "and-top-left-unit"]]],
+      ["c10-t211-owise-premise", [[17, "and-top-right-unit"]]],
+      ["c24-self-equation", [[11, "membership-as-pattern"]]],
+      ["c840-selfcyc-self-application-final", [[7, "membership-as-pattern"]]],
+      ["c95-alias-validity-undecided", [[3, "unapplied-alias-dropped"]]],
+    ];
+    for (const [id, expected] of cases) {
+      const c = control(id);
+      const form = formRewrites(binding, c.def, [c.pgm]) as Form;
+      expect("end" in form).toBe(false);
+      expect(form.identities.map((i) => [i.sentence, i.identity])).toEqual(expected);
+      expect(formMetrics(form)["form-identities-applied"]).toBe(expected.length);
+    }
+    // An alias the start applies is kept.
+    const c95 = control("c95-alias-validity-undecided");
+    const kept = formRewrites(binding, c95.def, ["fix{}(Lbla{}())"]) as Form;
+    expect(kept.identities).toEqual([]);
   });
 });
 
@@ -240,7 +267,7 @@ describe("codegen's refusal and no answer", () => {
     } as typeof binding;
     const answer = await runLeg({
       binding: refusing, object: binding.parseKoreDefinitionNative(c320.def), module: c320.module, pgm: c320.pgm, koreK,
-      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form,
+      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form,
     });
     expect(answer.end).toBe("could-not-apply");
     if (answer.end === "could-not-apply") {
@@ -268,12 +295,12 @@ describe("codegen's refusal and no answer", () => {
       toJson: (p?: boolean) => valid.toJson(p),
       validity,
     });
-    const refused = await runLeg({ binding, object: stub(() => invalid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form });
+    const refused = await runLeg({ binding, object: stub(() => invalid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form });
     expect(refused.end === "could-not-apply" && refused.class).toBe("adapter-refused");
     if (refused.end === "could-not-apply") expect(refused.reason).toContain("ArgumentSort");
     expect(valid.validity()).toBeNull();
     calls = 0;
-    const failed = await runLeg({ binding, object: stub(() => valid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form }).catch((e) => e);
+    const failed = await runLeg({ binding, object: stub(() => valid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form }).catch((e) => e);
     expect((failed as Failure).code).toBe(1);
   });
 
@@ -379,9 +406,10 @@ describe("the matching step's refusals, by signature (site and shape)", () => {
     const leg = (dir: string, build: BuildReply) => {
       const def = defOf(dir);
       const end = Bun.TOML.parse(fs.readFileSync(path.join(native, dir, "end.toml"), "utf8")) as { module: string };
+      const pgm = fs.readFileSync(path.join(native, dir, "start.kore"), "utf8");
       return runLeg({
-        binding, object: binding.parseKoreDefinitionNative(def), module: end.module, pgm: fs.readFileSync(path.join(native, dir, "start.kore"), "utf8"),
-        koreK, backend: new ReplayBackend([{ call: "build", reply: build }]), form: formRewrites(binding, def) as Form,
+        binding, object: binding.parseKoreDefinitionNative(def), module: end.module, pgm,
+        koreK, backend: new ReplayBackend([{ call: "build", reply: build }]), form: formRewrites(binding, def, [pgm]) as Form,
       });
     };
     const c450 = abortOf("c450");

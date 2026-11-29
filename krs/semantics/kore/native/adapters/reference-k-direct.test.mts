@@ -281,6 +281,7 @@ describe("step 0: DEF's form", () => {
     expect(form.sides).toEqual([]);
     expect(formMetrics(form)).toEqual({
       "form-has-domain-values-added": 1, "form-rewrite-sides-wrapped": 0, "form-rewrite-sides-already-wrapped": 0,
+      "form-rewrite-requires-moved-first": 0, "form-rewrite-requires-first": 0,
       "form-free-constructors-marked": form.marks.applied.length, "form-free-constructors-left": 0,
     });
     // The text run reads as a definition, and step 0 written again changes nothing more.

@@ -16,12 +16,17 @@ import binding from '../dist/index.js'
 const { FREE_CONSTRUCTOR_HYPOTHESIS, KoreDefinition, addHasDomainValues, markFreeConstructors, wrapRewriteSides } =
   binding
 
+// Marking runs over c205, a control kept unmarked on purpose (KK-KSHAPE's `KEPT_BY_HAND` in
+// `krs/semantics/kore/native/tools/kshape.ts`): it has symbols to mark and a hooked function
+// symbol to leave alone. c707 is K-shaped, so every constructor of it is already marked.
 test('marking free constructors changes exactly the reported declarations and names its hypothesis', () => {
-  const input = addHasDomainValues(wrapRewriteSides(text).text).text
+  const input = addHasDomainValues(wrapRewriteSides(unmarkedText).text).text
   const marked = markFreeConstructors(input)
   assert.ok(marked.applied.length > 0)
   assert.equal(marked.hypothesis, FREE_CONSTRUCTOR_HYPOTHESIS)
   const expected = KoreDefinition.parse(input).toJson()
+  const symbols = expected.definition.modules.flatMap((module) => module.sentences).filter((sentence) => sentence.tag === 'Symbol')
+  assert.ok(marked.applied.length < symbols.length, 'some symbol declaration is left unmarked')
   for (const mark of marked.applied) {
     assert.equal(mark.hypothesis, FREE_CONSTRUCTOR_HYPOTHESIS)
     const module = expected.definition.modules.find((module) => module.name === mark.module)
@@ -51,6 +56,15 @@ const text = fs.readFileSync(
   'utf8',
 )
 
+const unmarkedText = fs.readFileSync(
+  path.join(
+    import.meta.dirname,
+    '../../..',
+    'krs/semantics/kore/native/controls/c205-strslice-t171-substr-empty/c205-strslice-t171-substr-empty.kore',
+  ),
+  'utf8',
+)
+
 test('both rewrites change exactly the reported sentences, and a second run changes nothing', () => {
   const wrapped = wrapRewriteSides(text)
   const added = addHasDomainValues(wrapped.text)
@@ -66,9 +80,15 @@ test('both rewrites change exactly the reported sentences, and a second run chan
     for (const [side, outcome] of [['source', wrap.left], ['dest', wrap.right]] as const) {
       if (outcome === 'wrapped') {
         rewrite[side] = { tag: 'And', sort: rewrite.sort, patterns: [{ tag: 'Top', sort: rewrite.sort }, rewrite[side]] }
+      } else if (outcome === 'requires-moved-first') {
+        const conjunction = rewrite[side]
+        assert.ok(conjunction.tag === 'And' && conjunction.patterns.length === 2)
+        conjunction.patterns.reverse()
       }
     }
   }
+  // c707's r1 holds its requires clause after its pattern; r2 holds none.
+  assert.deepEqual(wrapped.applied.map(({ left, right }) => [left, right]), [['requires-moved-first', 'wrapped'], ['wrapped', 'wrapped']])
   for (const sort of added.applied) {
     const sentence = expected.definition.modules[moduleIndex(sort.module)].sentences[sort.sentence]
     assert.ok(sentence.tag === 'Sort' && sentence.name === sort.sort)
@@ -77,7 +97,7 @@ test('both rewrites change exactly the reported sentences, and a second run chan
   assert.deepEqual(KoreDefinition.parse(added.text).toJson(), expected)
 
   const again = wrapRewriteSides(added.text)
-  assert.ok(again.applied.every(({ left, right }) => left === 'already-wrapped' && right === 'already-wrapped'))
+  assert.deepEqual(again.applied.map(({ left, right }) => [left, right]), [['requires-first', 'already-wrapped'], ['already-wrapped', 'already-wrapped']])
   assert.deepEqual(addHasDomainValues(again.text).applied, [])
 })
 

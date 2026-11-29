@@ -54,13 +54,24 @@ test('the K prelude opens the module, the case follows unchanged, and a second r
   )
 })
 
-test('c320 states two one-value facts and one apart fact, and the prelude axiom states none', () => {
+// c320 is K-shaped (KK-KSHAPE). Its hand-written axioms state go and c one value each and go and c
+// apart. kompile's added ones state go and c apart again (no-confusion), c one way (injectivity),
+// isNaN, precision and exponentBits one value each (the total hooks' functional axioms; lt, eq, ge
+// and le are not total), and SortS made of go and the c-terms (no-junk), a fact of the sort and of
+// no symbol's value, apartness or injectivity, so no fact.
+test("c320's hand-written and K-shape axioms state their facts, no-junk and the prelude axiom state none", () => {
   assert.deepEqual(
     statedFactAxioms(text).map(({ fact }) => fact),
     [
       { form: 'one-value', symbols: ['Lblgo'] },
       { form: 'one-value', symbols: ['Lblc'] },
       { form: 'apart', symbols: ['Lblgo', 'Lblc'] },
+      { form: 'apart', symbols: ['Lblgo', 'Lblc'] },
+      { form: 'one-way', symbols: ['Lblc'] },
+      { form: 'one-value', symbols: ['LblisNaN'] },
+      { form: 'one-value', symbols: ['Lblprec'] },
+      { form: 'one-value', symbols: ['Lblexpb'] },
+      null,
     ],
   )
   const prelude = statedFactAxioms(addKPrelude(text).text).find(({ sentence }) => sentence === 3)

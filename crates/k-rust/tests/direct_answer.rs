@@ -12,7 +12,7 @@ use k_rust::{
     builtin::embedded,
     direct_answer::{
         Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
-        normal_end, search_answer, tickets,
+        direct_record_under, normal_end, search_answer, tickets,
     },
     kast::Sort,
     kompile::{
@@ -1196,5 +1196,56 @@ fn a_symbolic_run_answers_its_end_in_normal_form() {
             assert_eq!(end_form::end_shape_violation(&sort_s(), &finals), None);
         }
         other => panic!("{other:?}"),
+    }
+}
+
+/// Named readings (`direct_record_under`): the run takes them and its record lists them whole,
+/// in either mode, beside the answer it gives under them; a reading krust's code has no path for
+/// is a could-not-apply naming the parameter, taking none; a malformed list gives no answer.
+#[test]
+fn a_run_under_named_readings_lists_them_or_could_not_apply_them() {
+    let applied = "kk:t03-applied-rule-blocks#applied-blocks";
+    let signed = "kk:t538-bytes-mint-signedness#signed";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record =
+            direct_record_under(PLAIN_START, "M", "Lbla{}()", BUDGET, mode, &[signed, applied])
+                .unwrap();
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [compact("Lbla{}()")]),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(record.readings, [applied, signed], "{mode:?}");
+        assert!(record.picks.is_empty(), "{mode:?}");
+        let document = record.document().unwrap();
+        assert_eq!(document.parameter, None);
+
+        let other = "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block";
+        let record =
+            direct_record_under(PLAIN_START, "M", "Lbla{}()", BUDGET, mode, &[other]).unwrap();
+        match &record.answer {
+            DirectAnswer::CouldNotApply { parameter, cause } => {
+                assert_eq!(parameter, "rule-blocks-with-undefined-result");
+                assert!(cause.contains(other), "{cause}");
+            }
+            answer => panic!("{answer:?}"),
+        }
+        assert!(record.readings.is_empty());
+        let document = serde_json::to_value(record.document().unwrap()).unwrap();
+        assert_eq!(document["answer"], json!("could-not-apply"));
+        assert_eq!(
+            document["parameter"],
+            json!("rule-blocks-with-undefined-result")
+        );
+
+        for malformed in [
+            &["kk:t03-applied-rule-blocks#no-such-reading"][..],
+            &["t03#applied-blocks"],
+            &[applied, applied],
+        ] {
+            let failure =
+                direct_record_under(PLAIN_START, "M", "Lbla{}()", BUDGET, mode, malformed)
+                    .unwrap_err();
+            assert!(failure.0.contains("malformed"), "{failure}");
+        }
     }
 }
