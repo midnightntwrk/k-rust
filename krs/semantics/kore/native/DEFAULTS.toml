@@ -814,3 +814,30 @@ parameter = "float-nan-sign-after-negation"
 point = "nan-sign-after-negation"
 reading = "kk:t143-float-special-operands/nan-sign-after-negation#rest"
 labels = ["KORE-NATIVE.t143-nan-sign-after-negation-rest"]
+
+# RANGEBUF2 (HOOK-PLAN.md section 5 (e), RANGEMAP): a concatenation of range maps whose ranges overlap,
+# and the lookup and find_range at a key no range holds, have no value (kore.k section 12 (d)).
+# Controls: native/controls/c1404-rangebuf-t355-lookup-off-domain and c1405-rangebuf-t355-concat-overlap.
+[[default]]
+entry = "kk:t355-rangemap-off-domain"
+parameter = "rangemap-off-domain"
+reading = "kk:t355-rangemap-off-domain#no-value"
+labels = ["KORE-NATIVE.t355-concat-overlap-no-value", "KORE-NATIVE.t355-lookup-off-domain", "KORE-NATIVE.t355-find-range-off-domain"]
+
+# RANGEBUF2: r|-> at an empty or reversed range has no value (kore.k section 12 (d), rmBounds).
+# Control: native/controls/c1403-rangebuf-t469-empty-range-element.
+[[default]]
+entry = "kk:t469-rangemap-element-choice-writings"
+parameter = "rangemap-empty-range-element"
+point = "empty-range-element"
+reading = "kk:t469-rangemap-element-choice-writings/empty-range-element#empty-range-no-value"
+labels = ["KORE-NATIVE.t469-empty-range-no-value"]
+
+# RANGEBUF2: contiguous ranges of one value are one range, as find_range observes (kore.k section 12 (d),
+# rmGrow). Control: native/controls/c1402-rangebuf-t469-merged-find-range.
+[[default]]
+entry = "kk:t469-rangemap-element-choice-writings"
+parameter = "rangemap-contiguous-split-writing"
+point = "contiguous-split-writing"
+reading = "kk:t469-rangemap-element-choice-writings/contiguous-split-writing#merged"
+labels = ["KORE-NATIVE.t469-contiguous-split-merged-right", "KORE-NATIVE.t469-contiguous-split-merged-left"]

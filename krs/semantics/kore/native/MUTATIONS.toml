@@ -2837,3 +2837,67 @@ misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #f
   file = "kore.k"
   find = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK'''
   replace = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hRest'''
+
+[[mutation]]
+id = "t469-empty-range-element-unit-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-range-unit is taken at empty-range-element: [a, b) r|-> v at b <= a is .RangeMap, the map binding no key (against the registry's decided default empty-range-no-value, parameter rangemap-empty-range-element: no value). The edit is at rmBounds's rule for an empty or reversed range (rule t469-empty-range-no-value, kore.k section 12 (d)). native/controls/c1403-rangebuf-t469-empty-range-element kills it: under the default r(lod([3, 3) r|-> 1, 0, 9)) has no value, done of the empty set; taken, lod gives the default 9 and the run ends r(9)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I'''
+  replace = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decItems(.List) requires J <=Int I'''
+
+[[mutation]]
+id = "t469-empty-range-element-rest-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is taken at empty-range-element: K's text states no value of r|-> at an empty or reversed range, each interpretation giving a range map or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-range-no-value). The edit is at rule t469-empty-range-no-value (kore.k section 12 (d)). native/controls/c1403-rangebuf-t469-empty-range-element kills it: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I'''
+  replace = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decStop(evStop(unsupported(ticketHook()))) requires J <=Int I'''
+
+[[mutation]]
+id = "t355-rest-taken"
+misunderstanding = "kk:t355-rangemap-off-domain's reading rest is taken: the exceptions describe runs only, so the concatenation of range maps whose ranges overlap, and the lookup and find_range at a key no range holds, take each interpretation's value or none, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter rangemap-off-domain). The edits are at the point's three labelled rules (t355-concat-overlap-no-value, t355-lookup-off-domain, t355-find-range-off-domain; kore.k section 12 (d)). native/controls/c1404-rangebuf-t355-lookup-off-domain kills it (M2 [ 3 ]: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c1405-rangebuf-t355-concat-overlap"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decNone'''
+  replace = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decStop(evStop(unsupported(ticketHook())))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t355-lookup-off-domain]: rmLookup(rMiss) => vals(.List)'''
+  replace = '''rule [t355-lookup-off-domain]: rmLookup(rMiss) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t355-find-range-off-domain]: rmFindRange(rMiss) => vals(.List)'''
+  replace = '''rule [t355-find-range-off-domain]: rmFindRange(rMiss) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t469-contiguous-split-writing-as-written-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading as-written is taken at contiguous-split-writing: the merging sentence speaks of how one map stores its keys, so a concatenation keeps its operands' written ranges, and find_range at a key gives the written range holding it (against the registry's decided default merged, parameter rangemap-contiguous-split-writing). The edits are at the two labelled rules that join a neighbour of one value (t469-contiguous-split-merged-right and -left, kore.k section 12 (d)): the neighbour is left apart. native/controls/c1402-rangebuf-t469-merged-find-range kills it: under the default r([0, 2), [1, 2), [0, 3)); taken, r([0, 1), [1, 2), [2, 3))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-contiguous-split-merged-right]: rmJoinR(Fa, ri(A, AP:KorePattern, _, _, V:KorePattern, G:KoreSymbolId), ri(_, _, B, BP:KorePattern, _, _), kSame, Is)
+    => rmGrow(Fa, rHit(ri(A, AP, B, BP, V, G)), Is)'''
+  replace = '''rule [t469-contiguous-split-merged-right]: rmJoinR(Fa, ri(A, AP:KorePattern, B0, BP0:KorePattern, V:KorePattern, G:KoreSymbolId), ri(_, _, _, _, _, _), kSame, Is)
+    => rmGrowL(Fa, ri(A, AP, B0, BP0, V, G), rmBefore(ri(A, AP, B0, BP0, V, G), Is), Is)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-contiguous-split-merged-left]: rmJoinL(Fa, ri(_, _, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ri(A, AP:KorePattern, _, _, _, _), kSame, Is)
+    => rmGrowL(Fa, ri(A, AP, B, BP, V, G), rmBefore(ri(A, AP, B, BP, V, G), Is), Is)'''
+  replace = '''rule [t469-contiguous-split-merged-left]: rmJoinL(_, X:RItem, ri(_, _, _, _, _, _), kSame, _)
+    => rHit(X)'''
+
+[[mutation]]
+id = "t469-contiguous-split-writing-rest-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is taken at contiguous-split-writing: whether merged and split writings are one range map is one interpretation's, so find_range where a neighbour of one value stands beside the range holding the key has no stated value, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default merged). The edits are at rules t469-contiguous-split-merged-right and -left (kore.k section 12 (d)). native/controls/c1402-rangebuf-t469-merged-find-range kills it: under the default r([0, 2), [1, 2), [0, 3)); taken, unsupported(KK-WAVE0-S2-HOOK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-contiguous-split-merged-right]: rmJoinR(Fa, ri(A, AP:KorePattern, _, _, V:KorePattern, G:KoreSymbolId), ri(_, _, B, BP:KorePattern, _, _), kSame, Is)
+    => rmGrow(Fa, rHit(ri(A, AP, B, BP, V, G)), Is)'''
+  replace = '''rule [t469-contiguous-split-merged-right]: rmJoinR(_, ri(_, _, _, _, _, _), ri(_, _, _, _, _, _), kSame, _)
+    => rStop(evStop(unsupported(ticketHook())))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-contiguous-split-merged-left]: rmJoinL(Fa, ri(_, _, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ri(A, AP:KorePattern, _, _, _, _), kSame, Is)
+    => rmGrowL(Fa, ri(A, AP, B, BP, V, G), rmBefore(ri(A, AP, B, BP, V, G), Is), Is)'''
+  replace = '''rule [t469-contiguous-split-merged-left]: rmJoinL(_, ri(_, _, _, _, _, _), ri(_, _, _, _, _, _), kSame, _)
+    => rStop(evStop(unsupported(ticketHook())))'''

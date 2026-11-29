@@ -7623,6 +7623,8 @@ module KORE-NATIVE
                     | "collList"  [symbol(collList)]
                     | "collInt"   [symbol(collInt)]
                     | "collBool"  [symbol(collBool)]
+                    | "collRMap"  [symbol(collRMap)]    // a RangeMap place (section 12 (d))
+                    | "collRange" [symbol(collRange)]   // a Range place (section 12 (d))
   syntax CollSig  ::= csig(List, CollSort) [symbol(csig)]   // the argument places, the result's
                     | "noCSig"             [symbol(noCSig)]
   syntax CollSig  ::= cSigOf(String) [function, total, symbol(cSigOf)]
@@ -7656,6 +7658,16 @@ module KORE-NATIVE
   rule cSigOf("SET.intersection") => csig(ListItem(collSet) ListItem(collSet), collSet)
   rule cSigOf("SET.inclusion")    => csig(ListItem(collSet) ListItem(collSet), collBool)
   rule cSigOf("SET.list2set")     => csig(ListItem(collList), collSet)
+  // RANGEBUF2 (section 12 (d)): RANGEMAP at the library's signature (domains.md:508-559); a RangeMap
+  // place is a sort declared with RANGEMAP.RangeMap's sort hook whose element is declared at
+  // (SortRange{}, SortKItem{}), a Range place SortRange{} by its whole name (kk:t798 (2)).
+  rule cSigOf("RANGEMAP.unit")            => csig(.List, collRMap)
+  rule cSigOf("RANGEMAP.elementRng")      => csig(ListItem(collRange) ListItem(collKItem), collRMap)
+  rule cSigOf("RANGEMAP.concat")          => csig(ListItem(collRMap) ListItem(collRMap), collRMap)
+  rule cSigOf("RANGEMAP.in_keys")         => csig(ListItem(collKItem) ListItem(collRMap), collBool)
+  rule cSigOf("RANGEMAP.lookupOrDefault") => csig(ListItem(collRMap) ListItem(collKItem) ListItem(collKItem), collKItem)
+  rule cSigOf("RANGEMAP.lookup")          => csig(ListItem(collRMap) ListItem(collKItem), collKItem)
+  rule cSigOf("RANGEMAP.find_range")      => csig(ListItem(collRMap) ListItem(collKItem), collRange)
   rule cSigOf(_) => noCSig [owise]
   syntax Bool ::= c1Hook(String) [function, total, symbol(c1Hook)]
   rule c1Hook(H) => cSigOf(H) =/=K noCSig
@@ -7679,7 +7691,8 @@ module KORE-NATIVE
   rule collSortsAre(_, _, _, _) => false [owise]
   rule collSortIs(_, _, S:KoreSort, collKItem) => S ==K kitemSort()
   rule collSortIs(Sy, At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => collSortBy(hookIs(At, N, collDomain(D)), Sy, At, N, D)
-    requires D =/=K collKItem andBool D =/=K collInt andBool D =/=K collBool
+    requires D =/=K collKItem andBool D =/=K collInt andBool D =/=K collBool andBool D =/=K collRange
+  rule collSortIs(_, _, S:KoreSort, collRange) => S ==K rangeSort()
   rule collSortIs(_, At, S:KoreSort, collInt) => domainSort(At, S, "INT.Int")
   rule collSortIs(_, At, S:KoreSort, collBool) => domainSort(At, S, "BOOL.Bool")
   rule collSortIs(_, _, _, _) => false [owise]
@@ -7690,6 +7703,7 @@ module KORE-NATIVE
   rule elemDeclPasses(sym(_, As:KoreSorts, _, _), collMap) => As ==K `kore'Sorts`(kitemSort(), `kore'Sorts`(kitemSort(), .KoreSorts))
   rule elemDeclPasses(sym(_, As:KoreSorts, _, _), collSet) => As ==K `kore'Sorts`(kitemSort(), .KoreSorts)
   rule elemDeclPasses(sym(_, As:KoreSorts, _, _), collList) => As ==K `kore'Sorts`(kitemSort(), .KoreSorts)
+  rule elemDeclPasses(sym(_, As:KoreSorts, _, _), collRMap) => As ==K `kore'Sorts`(rangeSort(), `kore'Sorts`(kitemSort(), .KoreSorts))
   rule elemDeclPasses(_, _) => false [owise]
   syntax String ::= collDomain(CollSort) [function, total, symbol(collDomain)]
   rule collDomain(collMap)   => "MAP.Map"
@@ -7698,9 +7712,14 @@ module KORE-NATIVE
   rule collDomain(collInt)   => "INT.Int"
   rule collDomain(collBool)  => "BOOL.Bool"
   rule collDomain(collKItem) => ""
+  rule collDomain(collRMap)  => "RANGEMAP.RangeMap"
+  rule collDomain(collRange) => ""
   // The sort t405 [ruling.kore] (2) names at a collection's elements.
   syntax KoreSort ::= kitemSort() [function, total, symbol(kitemSort)]
   rule kitemSort() => `kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts)
+  // The sort K's library declares Range at, read by its whole KORE name (kk:t798-hookless-library-sort-recognition (2)).
+  syntax KoreSort ::= rangeSort() [function, total, symbol(rangeSort)]
+  rule rangeSort() => `kore'Sort'App`(#token("SortRange", "KoreId"), .KoreSorts)
 
   // A cell collection's unit, element and concatenation (slice C3, node COLLSLICE). By
   // kk:t405-hook-attribute [ruling.kore] (5), a sort S declared with hook{}("SET.Set") or
@@ -7802,6 +7821,8 @@ module KORE-NATIVE
   rule collAt("LIST.push", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => pushAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // the list is the second place
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
     requires queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12 (c); the hook sets are disjoint, written so the pairs with the two rules above are refuted
+  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => rmAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
+    requires rangeOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12 (d); disjoint from the hook sets above, as written
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
     => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
@@ -7875,6 +7896,9 @@ module KORE-NATIVE
   rule collRole(collList, "LIST.unit")    => roleUnit
   rule collRole(collList, "LIST.element") => roleElem
   rule collRole(collList, "LIST.concat")  => roleConcat
+  rule collRole(collRMap, "RANGEMAP.unit")       => roleUnit
+  rule collRole(collRMap, "RANGEMAP.elementRng") => roleElem
+  rule collRole(collRMap, "RANGEMAP.concat")     => roleConcat
   rule collRole(_, _) => roleOther [owise]
   syntax Dec ::= dec(CollSort, Ctx, Map, List, Map, KorePattern) [function, total, symbol(dec)]
                | decHead(CollSort, CollRole, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(decHead)]
@@ -8572,6 +8596,234 @@ module KORE-NATIVE
   rule elemArgs(_, _) => .KorePatterns [owise]   // dec's items are of the kind's shape: none reaches it
   rule unwrittenTicket(collList) => ticketListUnwritten()
   rule unwrittenTicket(_) => ticketCollUnwritten() [owise]
+
+  // ================================================================ 12 (d). RANGEMAP (lane RANGEBUF2)
+  //
+  // k-rust-a8's ruling (2026-11-29), by the standing rule (a host hook for a library's arithmetic, in K
+  // where the entry shows a dispute) and section 12's precedent: RANGEMAP values are the text's own
+  // terms, as MAP's and SET's are. kore.k's host has no RANGEMAP hook, and kore.k never calls krust, the
+  // implementation under test. So a range map is read from its written term (rmDec): its unit,
+  // elementRng and concat symbols by their own hooks, at the library's signature (cSigOf rows, collRMap;
+  // a Range place is SortRange{} by its whole name, kk:t798-hookless-library-sort-recognition (2)),
+  // into a K List of entries ri(A, A', B, B', V, G): the range [A, B) written G(A', B'), A' and B' the
+  // bound terms, A and B their Int values, V the value. A range map binds each key of each entry's range
+  // to its value (kk:t565-rangemap-lookup-update (1), kk:t469-rangemap-element-choice-writings (1)).
+  //   - The range constructor is the symbol both of whose marks name K's RangeMap:Range: symbol'Kywd'
+  //     (kwOf) and the id kompile writes from it (LblRangeMap'Coln'Range). Which symbol is the
+  //     library's constructor is kk:t790-hook-constant-recognition's point (t790 (9), kk:t798 (3)): where
+  //     the marks agree every reading gives that constructor; where they part the decided default is rest,
+  //     not built here (KK-WAVE0-S2-RANGE-MARKS); a symbol neither mark names, kk:t761's foreign element,
+  //     and a bound or key that is no Int literal under an injection answer KK-WAVE0-S2-RANGE-ARG, as
+  //     idxOf answers at a List index.
+  //   - Each key test is H1's literal fact on two Int literals (one element at one value, apart at two),
+  //     read as the literals' values: a key k is in [A, B) where A <= k < B.
+  //   - [A, B) r|-> V at B <= A (an empty or reversed range): kk:t469 empty-range-element, the registry's
+  //     decided default empty-range-no-value (parameter rangemap-empty-range-element), no value, rule
+  //     [t469-empty-range-no-value].
+  //   - M N: the entries of both where no range of M meets one of N; where two meet,
+  //     kk:t355-rangemap-off-domain's point, the decided default no-value (parameter rangemap-off-domain),
+  //     rule [t355-concat-overlap-no-value].
+  //   - k in_keys(M) and M [ k ] orDefault D (kk:t735-rangemap-unit-in-keys-or-default): whether some
+  //     entry holds k; that entry's value, else D.
+  //   - M [ k ] and find_range(M, k) (kk:t565-rangemap-lookup-update): the value, the range, of the entry
+  //     holding k; at a key no entry holds, t355's point, no value ([t355-lookup-off-domain],
+  //     [t355-find-range-off-domain]).
+  //   - find_range observes how the keys are stored: an entry beside the one holding k (one's upper bound
+  //     the other's lower) whose value is one element with its value (keyBy, the matcher's verdict; an
+  //     undecided pair answers its own answer) is one range with it, kk:t469 contiguous-split-writing's
+  //     decided default merged (parameter rangemap-contiguous-split-writing), rules
+  //     [t469-contiguous-split-merged-right] and [t469-contiguous-split-merged-left]; the range is written
+  //     G(A', B') from the outermost entries' bound terms, the text's own term.
+  // An argument with no value leaves none (kk:t30-hooks-strict), else one not known its answer (the worse
+  // of two), as at MAP.lookup; each value holds every residual its arguments hold, else silentAnswer
+  // (keptOf). A unit, element or concatenation term with a value stands as its object term (standTerm,
+  // collRole's collRMap rows), as a Map term does. A sentence that applies the symbol is
+  // KK-WAVE0-S2-HOOK-EQ's. The other RANGEMAP hooks keep the gate's ticket (HOOK-PLAN 5 (e)).
+  syntax Bool ::= rangeOp(String) [function, total, symbol(rangeOp)]
+  rule rangeOp(H) => H ==String "RANGEMAP.unit" orBool H ==String "RANGEMAP.elementRng" orBool H ==String "RANGEMAP.concat"
+                     orBool H ==String "RANGEMAP.in_keys" orBool H ==String "RANGEMAP.lookupOrDefault"
+                     orBool H ==String "RANGEMAP.lookup" orBool H ==String "RANGEMAP.find_range"
+  syntax String ::= ticketRangeArg()   [function, total, symbol(ticketRangeArg)]     // a range, bound or key no Int literal, or no constructor of Range's
+                  | ticketRangeMarks() [function, total, symbol(ticketRangeMarks)]   // a range whose constructor's two marks part (t790's rest, unbuilt)
+  rule ticketRangeArg()   => "KK-WAVE0-S2-RANGE-ARG"
+  rule ticketRangeMarks() => "KK-WAVE0-S2-RANGE-MARKS"
+  syntax RItem ::= ri(Int, KorePattern, Int, KorePattern, KorePattern, KoreSymbolId) [symbol(ri)]
+  syntax KorePattern ::= rVal(RItem) [function, total, symbol(rVal)]
+  rule rVal(ri(_, _, _, _, V, _)) => V
+  // A key or bound: the value of an Int literal under an injection, else the answer.
+  syntax RKey ::= rk(Int)         [symbol(rk)]
+                | rkStop(EvRes)   [symbol(rkStop)]
+  syntax RKey ::= rmKey(Ctx, KorePattern)   [function, total, symbol(rmKey)]
+                | rmKeyDv(Ctx, KorePattern) [function, total, symbol(rmKeyDv)]
+                | rmKeyLit(DvLit)           [function, total, symbol(rmKeyLit)]
+  rule rmKey(Cx, P:KorePattern) => rmKeyDv(Cx, injArg(P)) requires injApp(cxSy(Cx), cxAt(Cx), P)
+  rule rmKey(_, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  rule rmKeyDv(Cx, \dv { S:KoreSort } ( L:KoreString )) => rmKeyLit(litOf(cxAt(Cx), S, L)) requires domainSort(cxAt(Cx), S, "INT.Int")
+  rule rmKeyDv(_, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  rule rmKeyLit(dvLitInt(I)) => rk(I)
+  rule rmKeyLit(_) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  syntax Bool ::= rangeCtor(Ctx, KoreSymbolId)    [function, total, symbol(rangeCtor)]
+                | rangeMarkOne(Ctx, KoreSymbolId) [function, total, symbol(rangeMarkOne)]
+  rule rangeCtor(Cx, G:KoreSymbolId) => kwOf(cxAt(Cx), G) ==String "RangeMap:Range" andBool symString(G) ==String "LblRangeMap'Coln'Range"
+  rule rangeMarkOne(Cx, G:KoreSymbolId) => kwOf(cxAt(Cx), G) ==String "RangeMap:Range" orBool symString(G) ==String "LblRangeMap'Coln'Range"
+  // A range map read from its term: decItems of its entries, decNone, or decStop.
+  syntax Dec ::= rmDec(Ctx, Map, List, Map, KorePattern) [function, total, symbol(rmDec)]
+               | rmDecHead(CollRole, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(rmDecHead)]
+               | rmDecVal(Ctx, Map, List, Map, EvRes)  [function, total, symbol(rmDecVal)]
+               | rmDecStop(EvRes)                      [function, total, symbol(rmDecStop)]
+               | rmElem(Ctx, EvArgs)                   [function, total, symbol(rmElem)]
+               | rmRange(Ctx, KorePattern, KorePattern) [function, total, symbol(rmRange)]
+               | rmBounds(RKey, KorePattern, RKey, KorePattern, KorePattern, KoreSymbolId) [function, total, symbol(rmBounds)]
+               | rmCat(Dec, Dec)                       [function, total, symbol(rmCat)]
+               | rmCross(Bool, List, List)             [function, total, symbol(rmCross)]
+  rule rmDec(Cx, Sg, Stk, Th, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => rmDecHead(collRole(collRMap, hookOf(cxAt(Cx), G)), plainHook(Cx, G), Cx, Sg, Stk, Th, G, Ps)
+  rule rmDec(Cx, Sg, Stk, Th, P:KorePattern) => rmDecVal(Cx, Sg, Stk, Th, ev(Cx, Sg, Stk, Th, P)) [owise]
+  rule rmDecHead(roleOther, _, Cx, Sg, Stk, Th, G:KoreSymbolId, Ps:KorePatterns) => rmDecVal(Cx, Sg, Stk, Th, ev(Cx, Sg, Stk, Th, `kore'App`(G, .KoreSorts, Ps)))
+  rule rmDecHead(R:CollRole, false, Cx, _, _, _, G:KoreSymbolId, _) => decStop(evStop(unsupported(eqTicket(hookOf(cxAt(Cx), G)))))
+    requires R =/=K roleOther
+  rule rmDecHead(roleUnit, true, _, _, _, _, _, .KorePatterns) => decItems(.List)
+  rule rmDecHead(roleElem, true, Cx, Sg, Stk, Th, _, Ps:KorePatterns) => rmElem(Cx, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule rmDecHead(roleConcat, true, Cx, Sg, Stk, Th, _, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => rmCat(rmDec(Cx, Sg, Stk, Th, A), rmDec(Cx, Sg, Stk, Th, B))
+  rule rmDecHead(_, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid
+  // A value that is itself a range map term is read as written (as decVal reads one); any other value
+  // is ticketCollArg's.
+  rule rmDecVal(_, _, _, _, vals(.List)) => decNone
+  rule rmDecVal(Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern)))
+    => #if collTermAt(collRMap, Cx, V) #then rmDec(Cx, Sg, Stk, Th, V) #else decStop(evStop(unsupported(ticketCollArg()))) #fi
+  rule rmDecVal(_, _, _, _, E) => rmDecStop(E) [owise]
+  rule rmDecStop(vals(_)) => decStop(evStop(unsupported(ticketCollArg())))
+  rule rmDecStop(E) => decStop(E) [owise]
+  rule rmElem(Cx, argVals(`kore'Patterns`(R:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))) => rmRange(Cx, R, V)
+  rule rmElem(_, argNone) => decNone
+  rule rmElem(_, argStop(E)) => decStop(E)
+  rule rmElem(_, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // two places, by the signature: none reaches it
+  rule rmRange(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))), V:KorePattern)
+    => rmBounds(rmKey(Cx, A), A, rmKey(Cx, B), B, V, G)
+    requires rangeCtor(Cx, G)
+  rule rmRange(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns), _) => decStop(evStop(unsupported(ticketRangeMarks())))
+    requires notBool rangeCtor(Cx, G) andBool rangeMarkOne(Cx, G)
+  rule rmRange(_, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I
+  rule rmBounds(rk(I), A:KorePattern, rk(J), B:KorePattern, V:KorePattern, G:KoreSymbolId) => decItems(ListItem(ri(I, A, J, B, V, G))) requires I <Int J
+  rule rmBounds(rkStop(E), _, _, _, _, _) => decStop(E)
+  rule rmBounds(rk(_), _, rkStop(E), _, _, _) => decStop(E)
+  rule rmCat(decNone, _) => decNone
+  rule rmCat(D:Dec, decNone) => decNone requires D =/=K decNone
+  rule rmCat(decStop(E1), decStop(E2)) => decStop(worseEv(E1, E2))
+  rule rmCat(decStop(E), decItems(_)) => decStop(E)
+  rule rmCat(decItems(_), decStop(E)) => decStop(E)
+  rule rmCat(decItems(L1), decItems(L2)) => rmCross(rmMeetAny(L1, L2), L1, L2)
+  rule rmCross(false, L1, L2) => decItems(L1 L2)
+  rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decNone
+  syntax Bool ::= rmMeetAny(List, List)   [function, total, symbol(rmMeetAny)]
+                | rmMeetOne(RItem, List)  [function, total, symbol(rmMeetOne)]
+                | rmMeet(RItem, RItem)    [function, total, symbol(rmMeet)]
+  rule rmMeetAny(.List, _) => false
+  rule rmMeetAny(ListItem(X:RItem) Xs, L) => rmMeetOne(X, L) orBool rmMeetAny(Xs, L)
+  rule rmMeetAny(ListItem(_) Xs, L) => rmMeetAny(Xs, L) [owise]
+  rule rmMeetOne(_, .List) => false
+  rule rmMeetOne(X, ListItem(Y:RItem) L) => rmMeet(X, Y) orBool rmMeetOne(X, L)
+  rule rmMeetOne(X, ListItem(_) L) => rmMeetOne(X, L) [owise]
+  rule rmMeet(ri(A1, _, B1, _, _, _), ri(A2, _, B2, _, _, _)) => A1 <Int B2 andBool A2 <Int B1
+  // The hooks: a unit, element or concatenation term stands; the queries read the map, then the rest.
+  syntax EvRes ::= rmAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(rmAt)]
+                 | rmStand(Dec, Ctx, Map, List, Map, KorePattern)    [function, total, symbol(rmStand)]
+                 | rmBy(String, Ctx, Map, KoreSymbolId, Dec, EvArgs)  [function, total, symbol(rmBy)]
+                 | rmVal(String, Ctx, KoreSort, List, KorePatterns)   [function, total, symbol(rmVal)]
+  rule rmAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+  rule rmAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
+    => rmStand(rmDec(Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps))
+    requires collRole(collRMap, H) =/=K roleOther
+  rule rmAt("RANGEMAP.in_keys", true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(K:KorePattern, `kore'Patterns`(M:KorePattern, .KorePatterns)))
+    => rmBy("RANGEMAP.in_keys", Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns)))
+  rule rmAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, Ps:KorePatterns))
+    => rmBy(H, Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, Ps))
+    requires collRole(collRMap, H) ==K roleOther andBool H =/=String "RANGEMAP.in_keys"
+  rule rmAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // the places agree with the signature: none reaches it
+  rule rmStand(decItems(_), Cx, Sg, Stk, Th, P:KorePattern) => vals(ListItem(standTerm(collRMap, Cx, Sg, Stk, Th, P)))
+  rule rmStand(decNone, _, _, _, _, _) => vals(.List)
+  rule rmStand(decStop(E), _, _, _, _, _) => E
+  rule rmBy(_, _, _, _, _, argNone) => vals(.List)
+  rule rmBy(_, _, _, _, decNone, A:EvArgs) => vals(.List) requires A =/=K argNone
+  rule rmBy(_, _, _, _, decStop(E), argVals(_)) => E
+  rule rmBy(_, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
+  rule rmBy(_, _, _, _, decItems(_), argStop(E)) => E
+  rule rmBy(H, Cx, Sg, F:KoreSymbolId, decItems(Is), argVals(Vs:KorePatterns))
+    => keptOf(rmResids(Sg, Is) unknownResidsAll(Sg, Vs), rmVal(H, Cx, resultAt(cxSy(Cx), F), Is, Vs))
+  rule rmBy(_, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+  syntax List ::= rmResids(Map, List) [function, total, symbol(rmResids)]
+  rule rmResids(_, .List) => .List
+  rule rmResids(Sg, ListItem(ri(_, A:KorePattern, _, B:KorePattern, V:KorePattern, _)) Is) => unknownResids(Sg, A) unknownResids(Sg, B) unknownResids(Sg, V) rmResids(Sg, Is)
+  rule rmResids(Sg, ListItem(_) Is) => rmResids(Sg, Is) [owise]
+  rule rmVal("RANGEMAP.in_keys", Cx, R:KoreSort, Is, `kore'Patterns`(K:KorePattern, .KorePatterns)) => rmInKeys(R, rmFind(rmKey(Cx, K), Is))
+  rule rmVal("RANGEMAP.lookupOrDefault", Cx, _, Is, `kore'Patterns`(K:KorePattern, `kore'Patterns`(D:KorePattern, .KorePatterns)))
+    => rmOrDefault(rmFind(rmKey(Cx, K), Is), D)
+  rule rmVal("RANGEMAP.lookup", Cx, _, Is, `kore'Patterns`(K:KorePattern, .KorePatterns)) => rmLookup(rmFind(rmKey(Cx, K), Is))
+  rule rmVal("RANGEMAP.find_range", Cx, _, Is, `kore'Patterns`(K:KorePattern, .KorePatterns)) => rmFindRange(rmGrow(cxFa(Cx), rmFind(rmKey(Cx, K), Is), Is))
+  rule rmVal(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list per signature: none reaches it
+  // The entry holding a key (the ranges of a map's entries do not meet, so at most one), rMiss, or the
+  // key's answer.
+  syntax RHit ::= rHit(RItem)    [symbol(rHit)]
+                | "rMiss"        [symbol(rMiss)]
+                | rStop(EvRes)   [symbol(rStop)]
+  syntax RHit ::= rmFind(RKey, List) [function, total, symbol(rmFind)]
+  rule rmFind(rkStop(E), _) => rStop(E)
+  rule rmFind(rk(_), .List) => rMiss
+  rule rmFind(rk(K), ListItem(ri(A, AP:KorePattern, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId)) Is)
+    => #if A <=Int K andBool K <Int B #then rHit(ri(A, AP, B, BP, V, G)) #else rmFind(rk(K), Is) #fi
+  rule rmFind(rk(K), ListItem(_) Is) => rmFind(rk(K), Is) [owise]
+  syntax EvRes ::= rmInKeys(KoreSort, RHit)       [function, total, symbol(rmInKeys)]
+                 | rmOrDefault(RHit, KorePattern) [function, total, symbol(rmOrDefault)]
+                 | rmLookup(RHit)                 [function, total, symbol(rmLookup)]
+                 | rmFindRange(RHit)              [function, total, symbol(rmFindRange)]
+  rule [t735-in-keys]: rmInKeys(R:KoreSort, rHit(_)) => vals(ListItem(boolDv(R, true)))
+  rule [t735-not-in-keys]: rmInKeys(R:KoreSort, rMiss) => vals(ListItem(boolDv(R, false)))
+  rule rmInKeys(_, rStop(E)) => E
+  rule [t735-or-default-bound]: rmOrDefault(rHit(X:RItem), _) => vals(ListItem(rVal(X)))
+  rule [t735-or-default-unbound]: rmOrDefault(rMiss, D:KorePattern) => vals(ListItem(D))
+  rule rmOrDefault(rStop(E), _) => E
+  rule [t565-lookup]: rmLookup(rHit(X:RItem)) => vals(ListItem(rVal(X)))
+  rule [t355-lookup-off-domain]: rmLookup(rMiss) => vals(.List)
+  rule rmLookup(rStop(E)) => E
+  rule [t565-find-range]: rmFindRange(rHit(ri(_, A:KorePattern, _, B:KorePattern, _, G:KoreSymbolId)))
+    => vals(ListItem(`kore'App`(G, .KoreSorts, `kore'Patterns`(A, `kore'Patterns`(B, .KorePatterns)))))
+  rule [t355-find-range-off-domain]: rmFindRange(rMiss) => vals(.List)
+  rule rmFindRange(rStop(E)) => E
+  // The entry holding the key grown by its neighbours of one value (merged): rightwards first, then
+  // leftwards; a neighbour apart stops that side, an undecided one answers its answer.
+  syntax RHit ::= rmGrow(Facts, RHit, List)                 [function, total, symbol(rmGrow)]
+                | rmGrowR(Facts, RItem, RHit, List)          [function, total, symbol(rmGrowR)]
+                | rmGrowL(Facts, RItem, RHit, List)          [function, total, symbol(rmGrowL)]
+                | rmJoinR(Facts, RItem, RItem, KeyV, List)   [function, total, symbol(rmJoinR)]
+                | rmJoinL(Facts, RItem, RItem, KeyV, List)   [function, total, symbol(rmJoinL)]
+                | rmAfter(RItem, List)                       [function, total, symbol(rmAfter)]
+                | rmBefore(RItem, List)                      [function, total, symbol(rmBefore)]
+  rule rmGrow(Fa, rHit(X:RItem), Is) => rmGrowR(Fa, X, rmAfter(X, Is), Is)
+  rule rmGrow(_, H, _) => H [owise]
+  rule rmGrowR(Fa, X:RItem, rHit(Y:RItem), Is) => rmJoinR(Fa, X, Y, keyBy(Fa, rVal(X), rVal(Y)), Is)
+  rule rmGrowR(Fa, X:RItem, _, Is) => rmGrowL(Fa, X, rmBefore(X, Is), Is) [owise]
+  rule [t469-contiguous-split-merged-right]: rmJoinR(Fa, ri(A, AP:KorePattern, _, _, V:KorePattern, G:KoreSymbolId), ri(_, _, B, BP:KorePattern, _, _), kSame, Is)
+    => rmGrow(Fa, rHit(ri(A, AP, B, BP, V, G)), Is)
+  rule rmJoinR(Fa, X:RItem, _, kApart, Is) => rmGrowL(Fa, X, rmBefore(X, Is), Is)
+  rule rmJoinR(_, _, _, kUndec(why(A:Answer)), _) => rStop(evStop(A))
+  rule rmJoinR(_, _, _, _, _) => rStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // keyBy's verdicts: none reaches it
+  rule rmGrowL(Fa, X:RItem, rHit(Y:RItem), Is) => rmJoinL(Fa, X, Y, keyBy(Fa, rVal(X), rVal(Y)), Is)
+  rule rmGrowL(_, X:RItem, _, _) => rHit(X) [owise]
+  rule [t469-contiguous-split-merged-left]: rmJoinL(Fa, ri(_, _, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ri(A, AP:KorePattern, _, _, _, _), kSame, Is)
+    => rmGrowL(Fa, ri(A, AP, B, BP, V, G), rmBefore(ri(A, AP, B, BP, V, G), Is), Is)
+  rule rmJoinL(_, X:RItem, _, kApart, _) => rHit(X)
+  rule rmJoinL(_, _, _, kUndec(why(A:Answer)), _) => rStop(evStop(A))
+  rule rmJoinL(_, _, _, _, _) => rStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // keyBy's verdicts: none reaches it
+  rule rmAfter(_, .List) => rMiss
+  rule rmAfter(ri(A, AP:KorePattern, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ListItem(ri(C, CP:KorePattern, D, DP:KorePattern, W:KorePattern, H:KoreSymbolId)) Is)
+    => #if C ==Int B #then rHit(ri(C, CP, D, DP, W, H)) #else rmAfter(ri(A, AP, B, BP, V, G), Is) #fi
+  rule rmAfter(X, ListItem(_) Is) => rmAfter(X, Is) [owise]
+  rule rmBefore(_, .List) => rMiss
+  rule rmBefore(ri(A, AP:KorePattern, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ListItem(ri(C, CP:KorePattern, D, DP:KorePattern, W:KorePattern, H:KoreSymbolId)) Is)
+    => #if D ==Int A #then rHit(ri(C, CP, D, DP, W, H)) #else rmBefore(ri(A, AP, B, BP, V, G), Is) #fi
+  rule rmBefore(X, ListItem(_) Is) => rmBefore(X, Is) [owise]
 
   // ================================================================ 12b. the hooks whose value K's text leaves open (NDHOOKS)
   //

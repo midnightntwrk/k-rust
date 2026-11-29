@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c1404-rangebuf-t355-lookup-off-domain (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1404-RANGEBUF-T355-LOOKUP-OFF-DOMAIN"
+argument = '''
+Lane RANGEBUF2: a lookup off the map, kk:t355-rangemap-off-domain's point, at the registry's decided
+default no-value (parameter rangemap-off-domain; native/DEFAULTS.toml).
+The text: as c1401's, with look at (R, KItem) : KItem (RANGEMAP.lookup, not total). Write n for
+inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")).
+The start is r(look(rcat([0, 2) r|-> 1, [5, 7) r|-> 2), 3)): the map binds 0, 1, 5 and 6 (pairs apart,
+t355 (1)), and 3 is in no range of it.
+The value. Under no-value, "only defined on" read as definedness, M [ 3 ] has no value, and r has none.
+So no final.
+The end: done of the empty set. In strict mode the point is open on kk:t355 (rest leaves the value to
+each interpretation). It kills t355-rest-taken.
+'''
+
+[[end]]
+finals = []
