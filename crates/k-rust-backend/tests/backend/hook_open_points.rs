@@ -218,7 +218,12 @@ fn run(
 /// it now leaves the application unevaluated, and the attempt refuses the `\ceil` it would carry,
 /// `simplify::refuse_uncomputed_applications`.)
 fn assert_refused(wrap: &str, application: &str, hook: &str) {
-    let definition = definition(&go("go{}()", wrap, application));
+    assert_refused_in("", wrap, application, hook);
+}
+
+/// [`assert_refused`] in a definition holding `sentences` beside the prelude.
+fn assert_refused_in(sentences: &str, wrap: &str, application: &str, hook: &str) {
+    let definition = definition(&format!("{sentences}\n{}", go("go{}()", wrap, application)));
     for mode in MODES {
         let result = run(&definition, "go{}()", mode);
         let [leaf] = result.leaves.as_slice() else {
@@ -1072,6 +1077,44 @@ fn the_unevaluated_hooks_are_refused_on_values_off_their_described_arguments() {
     // evaluator; it is now `[0, 2) r|-> 1` (`range_map_builders_compute_the_bindings_they_describe`),
     // and a final state holding a range map is refused there, after the step
     // (`the_refusal_of_an_unevaluated_hook_names_its_registry_rows`).)
+}
+
+/// `String2Float` at a string of Float's syntax under neither reading of
+/// kk:t90-float-literal-forms (kk:t470-string2float-off-syntax, settled) and `String2JSON` at a
+/// string not written in valid JSON (kk:t475-json-string-conversions, settled) have no value.
+/// KCore's rel51 dropped both rows (string2float-off-syntax, string2json-invalid-json) as
+/// settled. krust has no evaluator for either hook, so it does not compute that answer: each
+/// application on values is the unsupported-hook refusal, in both modes, before any step, with
+/// no reading and no open point (tickets krust-string2float-evaluator and krust-json-hooks). No
+/// value is taken.
+#[test]
+fn string2float_and_string2json_off_their_syntax_are_refused_without_a_reading() {
+    let sentences = format!(
+        r#"{SCALARS}
+  hooked-symbol string2Float{{}}(SortString{{}}) : SortFloat{{}}
+    [function{{}}(), hook{{}}("STRING.string2float")]
+  sort SortJSON{{}} []
+  hooked-symbol string2JSON{{}}(SortString{{}}) : SortJSON{{}}
+    [function{{}}(), hook{{}}("JSON.string2json")]
+  symbol doneJ{{}}(SortJSON{{}}) : SortC{{}} [constructor{{}}()]
+"#
+    );
+    for value in ["abc", "", "1,5", " 1.0", "+NaN", "1.0p24", "inf", "nan"] {
+        assert_refused_in(
+            &sentences,
+            "doneF",
+            &format!("string2Float{{}}({})", text(value)),
+            "STRING.string2float",
+        );
+    }
+    for value in ["", "NaN"] {
+        assert_refused_in(
+            &sentences,
+            "doneJ",
+            &format!("string2JSON{{}}({})", text(value)),
+            "JSON.string2json",
+        );
+    }
 }
 
 /// The message of the leaf of `go() => wrap(application)` in default mode, the refusal's or

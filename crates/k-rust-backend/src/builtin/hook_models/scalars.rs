@@ -714,18 +714,25 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
         // (`rfind`, rfind-direction's `at-or-before`, which the models' default-mode scope
         // takes, past the length included), in code points; -1 if there is none. `find` past
         // the length is -1 at every needle: no occurrence starts there. From a negative start
-        // `find` is the search from 0 (kk:t184-find-negative-index, settled) and `rfind` is the
+        // `find` is the search from 0 (kk:t184-find-negative-index, settled: the entry's text
+        // determines it), so the model states that value. `rfind` from a negative start is the
         // open point rfind-below-zero (default `bound-at-or-before`, -1); at a start at or past
-        // the length the empty needle, `find`'s at the length and `rfind`'s at every such start,
-        // is search-at-length (default `occurs-at-length`). The model states no value at either
-        // region (`Spec::open`), so it accepts what the hook gives there, weaker than those
-        // rows. Below the length the empty needle occurs at the start itself.
+        // the length the empty needle, `find`'s at the length (from 0 at the empty haystack
+        // too) and `rfind`'s at every such start, is search-at-length (default
+        // `occurs-at-length`). The model states no value at those two regions (`Spec::open`),
+        // so it accepts what the hook gives there, weaker than those rows. Below the length the
+        // empty needle occurs at the start itself.
         ("STRING.find" | "STRING.rfind", [Str(haystack), Str(needle), Int(start)]) => {
             let units = units(haystack);
             let length = BigInt::from(units.len());
             if hook == "STRING.find" && *start > length {
                 return Spec::value(Val::int(-1));
             }
+            let start = &if hook == "STRING.find" && start.is_negative() {
+                BigInt::from(0)
+            } else {
+                start.clone()
+            };
             if start.is_negative() || (needle.is_empty() && *start >= length) {
                 return Spec::open();
             }
