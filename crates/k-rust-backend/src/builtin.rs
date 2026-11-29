@@ -559,6 +559,13 @@ pub enum ChosenClass {
     /// lower bound; a default-mode execution takes that order and marks it, and every other
     /// evaluation, a strict execution's included, leaves the application unevaluated, defined.
     RangeMapOrder,
+    /// The string `Float2String(F)` is (`STRING.float2string`): exactly one string of Float's
+    /// syntax that `String2Float` reads back as `F`, and which one K's text does not name, no
+    /// candidate given and no registry row reading it (kk:t471-float2string-spelling,
+    /// [`Self::ruling`]). krust's is the canonical text the literal reader writes; a default-mode
+    /// execution takes it and marks it, and every other evaluation, a strict execution's
+    /// included, leaves the application unevaluated, defined.
+    FloatSpelling,
 }
 
 impl ChosenClass {
@@ -575,15 +582,18 @@ impl ChosenClass {
             Self::FloatRounding => "float-rounding",
             Self::OutsideDomain => "outside-domain",
             Self::RangeMapOrder => "rangemap-order",
+            Self::FloatSpelling => "float-spelling",
         }
     }
 
     /// The ruling that leaves a class's value open where no registry row names it
     /// (`registry_rows::chosen_row` gives none): kk:t566-rangemap-keys-list-values for
-    /// [`Self::RangeMapOrder`]. `None` for every other class.
+    /// [`Self::RangeMapOrder`], kk:t471-float2string-spelling for [`Self::FloatSpelling`]. `None`
+    /// for every other class.
     pub fn ruling(self) -> Option<&'static str> {
         match self {
             Self::RangeMapOrder => Some("kk:t566-rangemap-keys-list-values"),
+            Self::FloatSpelling => Some("kk:t471-float2string-spelling"),
             _ => None,
         }
     }
@@ -786,6 +796,10 @@ pub enum HookOutcome<'a> {
 ///   the listing where the outcome gives it, and on `M`'s written pieces otherwise): K's text
 ///   states no order (kk:t566-rangemap-keys-list-values (3)), no registry row reads it, and only
 ///   a default-mode execution takes krust's ascending order ([`ChosenClass::withheld_in_strict`]).
+/// - `FloatSpelling`: `Float2String(F)` wherever the evaluator writes a string for `F`
+///   (`float::spells_a_float`): it is one string of Float's syntax that reads back as `F`, which
+///   K's text does not name (kk:t471-float2string-spelling), no registry row reads it, and only a
+///   default-mode execution takes krust's canonical text ([`ChosenClass::withheld_in_strict`]).
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
@@ -843,6 +857,9 @@ pub fn chosen_value(
             ChosenClass::FreshName,
             substitution::substitutes_under_a_binder(arguments),
         ),
+        "STRING.float2string" => {
+            fires(ChosenClass::FloatSpelling, float::spells_a_float(arguments))
+        }
         "FLOAT.float2int" => fires(ChosenClass::FloatRounding, float::float2int_tie(arguments)),
         "FLOAT.root" => fires(
             ChosenClass::OutsideDomain,
@@ -880,6 +897,12 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
              text does not state ({}, no registry row), which only a default-mode execution \
              reads",
             ChosenClass::RangeMapOrder.ruling().unwrap_or_default()
+        ),
+        ChosenClass::FloatSpelling => format!(
+            "{hook} of a Float is one string of the Float sort's syntax that reads back as it, \
+             which K's text does not name ({}, no registry row), which only a default-mode \
+             execution reads",
+            ChosenClass::FloatSpelling.ruling().unwrap_or_default()
         ),
         ChosenClass::Order => several("lists them in an order"),
         ChosenClass::Item => several("gives one of them, which"),
@@ -8145,6 +8168,7 @@ mod tests {
                 ChosenClass::FloatRounding,
                 ChosenClass::OutsideDomain,
                 ChosenClass::RangeMapOrder,
+                ChosenClass::FloatSpelling,
             ]
             .map(ChosenClass::name),
             [
@@ -8158,7 +8182,44 @@ mod tests {
                 "float-rounding",
                 "outside-domain",
                 "rangemap-order",
+                "float-spelling",
             ]
+        );
+    }
+
+    /// `Float2String(F)` is one string the text does not name (kk:t471-float2string-spelling):
+    /// the class `float-spelling` wherever the evaluator writes a string for `F`, at binary64 and
+    /// at another format whose fields are at least 2, and nowhere it writes none (a format with a
+    /// field of 1, a non-ground argument). It names no row, is withheld in a strict execution,
+    /// and the detail of its withheld application cites t471.
+    #[test]
+    fn the_float_spelling_cites_its_ruling() {
+        let class = ChosenClass::FloatSpelling;
+        assert!(class.withheld_in_strict() && !class.may_be_undefined());
+        let chosen = |argument: Term| {
+            chosen_value(
+                "STRING.float2string",
+                &[argument],
+                HookOutcome::Unknown,
+                true,
+            )
+            .map(|chosen| chosen.class)
+        };
+        for token in ["1.5", "1.0f", "-Infinity", "NaN", "1.5p20x8"] {
+            assert_eq!(chosen(float_term(token)), Some(class), "{token}");
+        }
+        assert_eq!(chosen(float_term("1.0p1x8")), None);
+        assert_eq!(
+            chosen(Term::variable(Variable::new(
+                "F",
+                Sort::simple("SortFloat")
+            ))),
+            None
+        );
+        let detail = chosen_detail(&ChosenValue::new("STRING.float2string".into(), class), &[]);
+        assert!(
+            detail.contains("kk:t471-float2string-spelling") && detail.contains("no registry row"),
+            "{detail}"
         );
     }
 

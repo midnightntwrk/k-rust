@@ -1672,19 +1672,24 @@ fn the_end_of_a_bounded_search_rests_on_its_list() {
 const PLAIN: &str = r#"
 module MAIN
   imports INT
-  imports FLOAT
   imports STRING
-  syntax Pgm ::= s(Float) | done(String)
+  syntax Pgm ::= s(String) | done(String)
   configuration <k> $PGM:Pgm </k>
-  rule s(F) => done(Float2String(F))
+  rule s(S) => done(directionalityChar(S))
 endmodule
 "#;
 
 /// A run that evaluates no open value is as on main: no mark and no
 /// `implementationChosenValues` key, its other diagnostics unchanged.
+///
+/// Re-pinned (cause: `Float2String` is evaluated, its string the class `float-spelling`,
+/// kk:t471-float2string-spelling): the run applied `Float2String(1.0)`, which now reads an open
+/// value (`float_to_string_is_marked_float_spelling_only_in_default_mode`). It applies
+/// `directionalityChar`, which the backend does not evaluate, so the diagnostics are main's with
+/// that hook named in place of `STRING.float2string`.
 #[test]
 fn a_run_without_open_values_has_main_s_diagnostics_and_no_list() {
-    let (kore, initial) = compile(PLAIN, "s(1.0)");
+    let (kore, initial) = compile(PLAIN, r#"s("a")"#);
     for modality in MODALITIES {
         let result = backend(&kore)
             .execute_kore(request(&initial, modality, ExecutionStrategy::All))
@@ -1701,8 +1706,62 @@ fn a_run_without_open_values_has_main_s_diagnostics_and_no_list() {
         // The diagnostics of main 9906372f8.
         assert_eq!(
             serde_json::to_string(&diagnostics).unwrap(),
-            r#"[[{"hook":"STRING.float2string","kind":"unsupported-hook-unevaluated","reason":"no evaluator in this backend, and no equation of the definition applies"}]]"#,
+            r#"[[{"hook":"STRING.directionality","kind":"unsupported-hook-unevaluated","reason":"no evaluator in this backend, and no equation of the definition applies"}]]"#,
             "{modality:?}: {result:#}"
+        );
+    }
+}
+
+const SPELLING: &str = r#"
+module MAIN
+  imports INT
+  imports FLOAT
+  imports STRING
+  syntax Pgm ::= s(Float) | done(String)
+  configuration <k> $PGM:Pgm </k>
+  rule s(F) => done(Float2String(F))
+endmodule
+"#;
+
+/// `Float2String(1.0)` is one string of Float's syntax that reads back as 1.0, which K's text
+/// does not name (kk:t471-float2string-spelling): a default-mode execution takes krust's
+/// canonical text and lists the mark `float-spelling`, which names no row; a strict one leaves
+/// the application unevaluated and lists nothing.
+#[test]
+fn float_to_string_is_marked_float_spelling_only_in_default_mode() {
+    let (kore, initial) = compile(SPELLING, "s(1.0)");
+    for modality in MODALITIES {
+        let run = |mode| {
+            let result = backend(&kore)
+                .execute_kore(ExecuteRequest {
+                    reading_mode: mode,
+                    ..request(&initial, modality, ExecutionStrategy::All)
+                })
+                .unwrap();
+            serde_json::to_value(&result).unwrap()
+        };
+        let default = run(ReadingModeArg::Default);
+        assert_eq!(
+            run_marks(&default),
+            [mark("STRING.float2string", "float-spelling")],
+            "{modality:?}: {default:#}"
+        );
+        assert!(
+            default["implementationChosenValues"][0]
+                .get("row")
+                .is_none(),
+            "{default:#}"
+        );
+        assert!(
+            leaves(&default)
+                .iter()
+                .any(|leaf| printed(leaf).contains("1.0000000000000000e+00p53x11")),
+            "{modality:?}: {default:#}"
+        );
+        let strict = run(ReadingModeArg::Strict);
+        assert!(
+            strict.get("implementationChosenValues").is_none(),
+            "{modality:?}: {strict:#}"
         );
     }
 }
@@ -1710,7 +1769,7 @@ fn a_run_without_open_values_has_main_s_diagnostics_and_no_list() {
 /// The capability is advertised.
 #[test]
 fn the_capability_is_advertised() {
-    let (kore, _) = compile(PLAIN, "s(1.0)");
+    let (kore, _) = compile(PLAIN, r#"s("a")"#);
     let capabilities = serde_json::to_value(backend(&kore).capabilities()).unwrap();
     assert_eq!(capabilities["implementationChosenValues"], true);
 }

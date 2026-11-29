@@ -249,6 +249,27 @@ open_points! {
     /// krust's own pick there, [`OVERFLOW_TO_INFINITY`], at each such step and records it.
     pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self::at("float-literal-above-range");
 
+    /// kk:t470-string2float-off-syntax: `String2Float` of a string outside the Float sort's
+    /// syntax, which the text states no value for and a backend gives one (decided `rest`): the
+    /// application is left unevaluated, a strict run stopping there (`builtin::float`'s
+    /// `string_to_float`).
+    pub const STRING2FLOAT_OFF_SYNTAX: Self = Self::at("string2float-off-syntax");
+
+    /// kk:t472-floatformat-mpfr-precision (6), point `input-precision`: the precision of the
+    /// MPFR number carrying a Float to `mpfr_printf`, on which the digits of a conversion `e` or
+    /// `E` with no precision written depend (`Float2String(F, format)`, `STRING.floatFormat`).
+    pub const FLOATFORMAT_INPUT_PRECISION: Self = Self::at("floatformat-input-precision");
+
+    /// kk:t472-floatformat-mpfr-precision (5)(d), point `exponent-digits`: how many digits write
+    /// the exponent of a conversion `e` or `E`, or `g` or `G` in `e` style, at an exponent of one
+    /// digit (`two-digit`, printf's sentence, against `minimal`, MPFR's instance).
+    pub const FLOATFORMAT_EXPONENT_DIGITS: Self = Self::at("floatformat-exponent-digits");
+
+    /// kk:t472-floatformat-mpfr-precision (5)(e), point `zero-sign`: whether a conversion of a
+    /// negative zero with no `+` flag begins with a minus sign (`negative-sign`, C23's sentence,
+    /// against `negative-value`, C11's read alone).
+    pub const FLOATFORMAT_NEGATIVE_ZERO_SIGN: Self = Self::at("floatformat-negative-zero-sign");
+
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
     pub const BYTES_TO_INT_EMPTY: Self = Self::at("bytes-to-int-empty");
 
