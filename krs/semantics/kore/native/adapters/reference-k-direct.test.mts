@@ -39,6 +39,13 @@
 //   c182                        recorded live on the native control c182-t13-residual-in-successor:
 //                               a solution under a predicate, could-not-apply
 //                               adapter-cannot-hold-constrained-final;
+//   c403-undecided              recorded live (kore-rpc, binding 26bfc65106, 2026-11-29) on the native
+//                               control c403-setvar-rhs-only: the search answers \bottom, the start
+//                               steps to one state at depth 1, which is stuck: could-not-apply
+//                               backend-internal-error (c511, c832 and c833 give the same replies);
+//   c820-solution-invalid-params  recorded live (same build) on the native control
+//                               c820-kddefcite-t712-chrchar-surrogate: the server answers Invalid
+//                               params to the solution's execute, could-not-apply backend-internal-error;
 //   rewrite-off-spine.kore      a definition with a \rewrites under \not, whose sides step 0
 //                               refuses to write (hand-written);
 //   c100-one-step-search-from-final.kore   kore-exec --searchType ONE --depth 1 from c100's final,
@@ -61,8 +68,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  ADAPTER_REFUSED, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
-  scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type Premise, type SearchReply, type Transcript,
+  ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
+  INVALID_PARAMS, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type Premise, type RpcReply, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -124,6 +131,8 @@ const control = (id: string, module: string) => {
 };
 const c1 = control("c1-t409-alone", "C1-T409-ALONE");
 const c182 = control("c182-t13-residual-in-successor", "C182-T13-RESIDUAL-IN-SUCCESSOR");
+const c403 = control("c403-setvar-rhs-only", "C403-SETVAR-RHS-ONLY");
+const c820 = control("c820-kddefcite-t712-chrchar-surrogate", "C820-KDDEFCITE-T712-CHRCHAR-SURROGATE");
 
 // A backend that gives a transcript's replies in order, each to the call it was recorded for.
 class Replay implements Backend {
@@ -155,7 +164,10 @@ class Replay implements Backend {
 }
 
 async function replay(name: string, def: string, pgm: string, module = "CASE", form?: Form): Promise<{ answer: Answer; premise?: Premise }> {
-  const backend = new Replay(JSON.parse(fixture(`${name}.transcript.json`)));
+  return replayTranscript(JSON.parse(fixture(`${name}.transcript.json`)), def, pgm, module, form);
+}
+async function replayTranscript(transcript: Transcript, def: string, pgm: string, module = "CASE", form?: Form): Promise<{ answer: Answer; premise?: Premise }> {
+  const backend = new Replay(transcript);
   let premise: Premise | undefined;
   const answer = await runLeg({
     binding, object: binding.parseKoreDefinitionNative(def), module, pgm, backend, koreK, premise: (p) => (premise = p), form,
@@ -366,6 +378,36 @@ describe("no answer of the program", () => {
     expect(answer.reason.startsWith("adapter-cannot-hold-constrained-final: ")).toBe(true);
     expect(answer.reason).toContain("carries a predicate");
     expect(answer.reason).not.toContain("backend");
+  });
+
+  test("c403: an empty search, the start stepping to one state the server finds stuck: the backend's replies disagree, could-not-apply backend-internal-error; any other reply from that state is no answer", async () => {
+    const form = formRewrites(binding, c403.def) as Form;
+    const { answer } = await replay("c403-undecided", c403.def, c403.pgm, c403.module, form);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([START_READING]);
+    if (answer.end !== "could-not-apply") return;
+    expect(answer.class).toBe("backend-internal-error");
+    expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} the backend's replies disagree on the end: `)).toBe(true);
+    // The successor not stuck (cut again at depth 1): the empty result stays unexplained.
+    const t = JSON.parse(fixture("c403-undecided.transcript.json")) as Transcript;
+    (t[4].reply as RpcReply).result = { ...(t[4].reply as RpcReply).result, reason: "depth-bound", depth: 1 };
+    const cut = await replayTranscript(t, c403.def, c403.pgm, c403.module, form).catch((e) => e);
+    expect((cut as Failure).code).toBe(1);
+  });
+
+  test("c820: the server refusing its own backend's solution (Invalid params) is could-not-apply backend-internal-error; another RPC error on it is no answer", async () => {
+    const form = formRewrites(binding, c820.def) as Form;
+    const { answer } = await replay("c820-solution-invalid-params", c820.def, c820.pgm, c820.module, form);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([START_READING]);
+    if (answer.end !== "could-not-apply") return;
+    expect(answer.class).toBe("backend-internal-error");
+    expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} `)).toBe(true);
+    expect(answer.reason).toContain(`{"code":${INVALID_PARAMS},"message":"Invalid params"}`);
+    const t = JSON.parse(fixture("c820-solution-invalid-params.transcript.json")) as Transcript;
+    (t[3].reply as RpcReply).error = { code: -32603, message: "Internal error" };
+    const other = await replayTranscript(t, c820.def, c820.pgm, c820.module, form).catch((e) => e);
+    expect((other as Failure).code).toBe(1);
   });
 
   test("the heap bound reached by the server is exhausted", async () => {

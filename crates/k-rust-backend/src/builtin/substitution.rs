@@ -50,6 +50,7 @@ use super::{BuiltinResult, HookResult, UnsupportedHookReason, expect_arity};
 use crate::{
     definition::BackendDefinition,
     matching::SortGraph,
+    open_point::{OpenPoint, ParameterReading, chosen_reading, parameter_reading},
     term::{DomainKind, HeadRole, Name, Sort, SortNode, Term, TermKind},
 };
 
@@ -334,21 +335,30 @@ fn subst_one(
             force: false,
         }
     };
-    Ok(
-        match substitute(
-            body,
-            &target,
-            &replacement,
-            &replacement_free,
-            kvar_sorts,
-            sort_graph,
-            &mut fresh,
-        )? {
-            SubstituteOutcome::Value(term) => BuiltinResult::Value(term),
-            SubstituteOutcome::NotApplicable => BuiltinResult::NotApplicable,
-            SubstituteOutcome::Bottom => BuiltinResult::Bottom(Undefinedness::Stated),
-        },
-    )
+    // The KVars some reading of binder-middle-variable-position replaces: `B` (`variable-last`)
+    // and `A` where it denotes a KVar (`variable-first`), over-approximated by every KVar of `A`
+    // (`\and(y, y)` denotes `y`).
+    let mut candidates = BTreeSet::from([target.clone()]);
+    collect_kvars(&replacement, kvar_sorts, &mut candidates)?;
+    let middle_site = binder_with_a_middle_holding(body, &candidates, kvar_sorts)?;
+    let computed = match substitute(
+        body,
+        &target,
+        &replacement,
+        &replacement_free,
+        kvar_sorts,
+        sort_graph,
+        &mut fresh,
+    )? {
+        SubstituteOutcome::Value(term) => BuiltinResult::Value(term),
+        SubstituteOutcome::NotApplicable => return Ok(BuiltinResult::NotApplicable),
+        SubstituteOutcome::Bottom => BuiltinResult::Bottom(Undefinedness::Stated),
+        SubstituteOutcome::MiddleCapture(at) => return at_middle_capture(&at),
+    };
+    match middle_site {
+        Some(at) => at_middle_variable_position(&at, computed),
+        None => Ok(computed),
+    }
 }
 
 struct FreshNames {
@@ -376,6 +386,10 @@ enum SubstituteOutcome {
     Value(Term),
     NotApplicable,
     Bottom,
+    /// The substitution puts the replacement into a middle nonterminal of this binder
+    /// application, and the replacement holds the binder's bound variable free: the capture case
+    /// of binder-middle-capture ([`MIDDLE_CAPTURE`]), where krust computes no value.
+    MiddleCapture(Term),
 }
 
 macro_rules! substitution_value {
@@ -384,8 +398,100 @@ macro_rules! substitution_value {
             SubstituteOutcome::Value(term) => term,
             SubstituteOutcome::NotApplicable => return Ok(SubstituteOutcome::NotApplicable),
             SubstituteOutcome::Bottom => return Ok(SubstituteOutcome::Bottom),
+            SubstituteOutcome::MiddleCapture(at) => {
+                return Ok(SubstituteOutcome::MiddleCapture(at));
+            }
         }
     };
+}
+
+/// kk:t796-binder-middle-nonterminals, point kvar-position: which argument of `T[A / B]` is the
+/// `KVar` replaced, at a `binder` production of more than two nonterminals. A binder's middle
+/// nonterminals lie outside its bound term (substitution.md:65-68: the first nonterminal holds
+/// the bound variable, the last the term that is bound), so an occurrence of the replaced `KVar`
+/// in one is free and is replaced, under every reading; which `KVar` that is rests on this
+/// point. krust computes `variable-last`'s value, `B` the `KVar` and `A` its replacement.
+const MIDDLE_VARIABLE_POSITION: OpenPoint = OpenPoint::at("binder-middle-variable-position");
+
+/// kk:t796-binder-middle-nonterminals, point middle-scope, decided `rest`: a substitution that
+/// puts into a binder's middle nonterminal a replacement holding that binder's bound variable
+/// free. `rest` names no value, so krust computes none there.
+const MIDDLE_CAPTURE: OpenPoint = OpenPoint::at("binder-middle-capture");
+
+/// [`MIDDLE_VARIABLE_POSITION`]'s reading `variable-last`, the one krust computes.
+const VARIABLE_LAST: ParameterReading =
+    parameter_reading!(MIDDLE_VARIABLE_POSITION, "variable-last");
+
+/// The first application of a `binder` production with a middle nonterminal (more than two
+/// arguments) in `body`, outside opaque subterms, one of whose middle nonterminals holds a `KVar`
+/// of `candidates`: the `KVar`s some reading of [`MIDDLE_VARIABLE_POSITION`] may replace (`B`,
+/// and every `KVar` of `A`). Elsewhere no middle nonterminal changes under any of those
+/// readings (a middle one changes only where the replaced `KVar` occurs in it, and renaming a
+/// binder's bound variable reaches only its last nonterminal), so what the readings may give
+/// apart lies at a binder's first and last nonterminals, which a binder of two nonterminals has
+/// too: no question of this point. Every occurrence counts, free or not, which may find a site
+/// where the readings agree, never miss one where they part.
+fn binder_with_a_middle_holding(
+    body: &Term,
+    candidates: &BTreeSet<Name>,
+    kvar_sorts: &KVarTokens,
+) -> HookResult<Option<Term>> {
+    let mut pending = vec![body];
+    while let Some(term) = pending.pop() {
+        crate::stop::check()?;
+        if is_opaque(term) {
+            continue;
+        }
+        if let TermKind::Application {
+            symbol, arguments, ..
+        } = term.kind()
+            && symbol.attributes.binder
+            && arguments.len() > 2
+        {
+            let mut names = BTreeSet::new();
+            for middle in &arguments[1..arguments.len() - 1] {
+                collect_kvars(middle, kvar_sorts, &mut names)?;
+            }
+            if !names.is_disjoint(candidates) {
+                return Ok(Some(term.clone()));
+            }
+        }
+        pending.extend(crate::term::immediate_children(term.kind()));
+    }
+    Ok(None)
+}
+
+/// `substOne`'s result `computed` (`variable-last`'s, a value or `\bottom`) at a body with a
+/// [`MIDDLE_VARIABLE_POSITION`] site `at` ([`binder_with_a_middle_holding`]): a default-mode
+/// run takes the registry's choice there, records it and, where it is `variable-last`, gives
+/// `computed`; a strict run stops; work no run answers with leaves the application unevaluated
+/// (`super::at_open_point`).
+fn at_middle_variable_position(at: &Term, computed: BuiltinResult) -> HookResult<BuiltinResult> {
+    let point = MIDDLE_VARIABLE_POSITION;
+    let reading = chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == VARIABLE_LAST.reading).then_some(super::Stated::Answer(computed))
+    })
+}
+
+/// `substOne` at the capture case of binder-middle-capture at the binder application `at`
+/// ([`SubstituteOutcome::MiddleCapture`]), met under `variable-last`'s reading of
+/// [`MIDDLE_VARIABLE_POSITION`]: the inserted replacement lands in a middle nonterminal, outside
+/// the binder's bound term, holding the bound variable free. The row's default `rest` names no
+/// value, so krust computes none, the text's included: a default-mode run takes `rest` and
+/// `variable-last`, records both, and leaves the application unevaluated naming the point, its
+/// definedness unknown, which holds under every interpretation; a strict run stops at the
+/// point; work no run answers with leaves it unevaluated taking no reading
+/// (`super::at_open_points`).
+fn at_middle_capture(at: &Term) -> HookResult<BuiltinResult> {
+    let readings = [
+        (MIDDLE_CAPTURE, chosen_reading(MIDDLE_CAPTURE, false)),
+        (
+            MIDDLE_VARIABLE_POSITION,
+            chosen_reading(MIDDLE_VARIABLE_POSITION, false),
+        ),
+    ];
+    super::at_open_points(MIDDLE_CAPTURE, &readings, at, || None)
 }
 
 fn substitute(
@@ -459,6 +565,19 @@ fn substitute(
             let last = arguments.len() - 1;
             let mut updated = Vec::with_capacity(arguments.len());
             updated.push(arguments[0].clone());
+            // A middle nonterminal lies outside the bound term (substitution.md:65-68), so a
+            // free occurrence of the target in it is replaced, whatever the bound variable. Where
+            // the replacement holds the bound variable free, that is binder-middle-capture's case.
+            if replacement_free.contains(&bound) {
+                for argument in &arguments[1..last] {
+                    let Some(occurs) = contains_free_kvar(argument, target, kvar_sorts)? else {
+                        return Ok(SubstituteOutcome::NotApplicable);
+                    };
+                    if occurs {
+                        return Ok(SubstituteOutcome::MiddleCapture(term.clone()));
+                    }
+                }
+            }
             for argument in &arguments[1..last] {
                 let argument = substitution_value!(substitute(
                     argument,
@@ -1944,6 +2063,145 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    /// `let K = E in B`, kk:t796-binder-middle-nonterminals' production
+    /// `syntax Exp ::= "let" KVar "=" Exp "in" Exp [binder]`: a binder of three nonterminals,
+    /// `E` its middle one.
+    fn let_in(name: &str, middle: Term, body: Term) -> Term {
+        let mut symbol =
+            Symbol::constructor("let", vec![kvar_sort(), exp_sort(), exp_sort()], exp_sort());
+        symbol.attributes.binder = true;
+        Term::application(Arc::new(symbol), Vec::new(), vec![kvar(name), middle, body])
+    }
+
+    fn in_mode(
+        mode: crate::open_point::ReadingMode,
+        body: &Term,
+        replacement: &Term,
+        target: &Term,
+    ) -> Result<(BuiltinResult, Vec<ParameterReading>), OpenPoint> {
+        crate::builtin::open_point_scopes::in_mode(mode, || {
+            subst_one(
+                &[body.clone(), replacement.clone(), target.clone()],
+                &facts(),
+                &sort_graph(),
+            )
+        })
+    }
+
+    /// `(let x = x in x)[y / x]`: the middle `x` lies outside the bound term, so it is free and
+    /// replaced, and the last one bound and kept. Which argument is the KVar decides the value
+    /// (`variable-first` replaces `y`, which does not occur, and gives the term unchanged): a
+    /// default-mode run takes `variable-last`, records it and gives `let x = y in x`; a strict
+    /// run stops at binder-middle-variable-position.
+    #[test]
+    fn a_middle_occurrence_is_replaced_under_the_recorded_variable_position() {
+        let body = let_in("x", exp_var("x"), exp_var("x"));
+        let expected = BuiltinResult::Value(let_in("x", exp_var("y"), exp_var("x")));
+        crate::builtin::open_point_scopes::assert_reads(
+            MIDDLE_VARIABLE_POSITION,
+            VARIABLE_LAST.reading,
+            &expected,
+            || {
+                subst_one(
+                    &[body.clone(), kvar("y"), kvar("x")],
+                    &facts(),
+                    &sort_graph(),
+                )
+            },
+        );
+        // `variable-first`'s KVar in a middle nonterminal reads the point too, where
+        // `variable-last`'s does not occur: `(let x = y in x)[y / z]` is unchanged under
+        // `variable-last` and replaces the middle `y` by `z` under `variable-first`.
+        let body = let_in("x", exp_var("y"), exp_var("x"));
+        crate::builtin::open_point_scopes::assert_reads(
+            MIDDLE_VARIABLE_POSITION,
+            VARIABLE_LAST.reading,
+            &BuiltinResult::Value(body.clone()),
+            || {
+                subst_one(
+                    &[body.clone(), kvar("y"), kvar("z")],
+                    &facts(),
+                    &sort_graph(),
+                )
+            },
+        );
+    }
+
+    /// Where neither candidate KVar occurs in a middle nonterminal, the middle is the same under
+    /// every reading, and the value rests on no question of binder-middle-variable-position:
+    /// no reading of it is taken and a strict run does not stop at it. A binder of two
+    /// nonterminals has no middle one and never reads the point.
+    #[test]
+    fn a_middle_holding_neither_candidate_reads_no_variable_position() {
+        use crate::open_point::ReadingMode;
+        let body = let_in("x", exp_var("w"), exp_var("x"));
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_mode(mode, &body, &kvar("y"), &kvar("z")),
+                Ok((BuiltinResult::Value(body.clone()), Vec::new())),
+                "{mode:?}"
+            );
+            assert_eq!(
+                in_mode(mode, &lambda("y", exp_var("x")), &kvar("v"), &kvar("x")),
+                Ok((BuiltinResult::Value(lambda("y", exp_var("v"))), Vec::new())),
+                "{mode:?}"
+            );
+        }
+    }
+
+    /// `(let y = x in y)[y / x]`, binder-middle-capture's case: the replacement `y` lands in the
+    /// middle nonterminal and holds the binder's bound variable free. The row's default `rest`
+    /// names no value, so a default-mode run computes none, neither the text's `let y = y in y`
+    /// nor a renamed one: it records `rest` (and `variable-last`, under which the case arises)
+    /// and leaves the application unevaluated, naming the point. A strict run stops there.
+    #[test]
+    fn a_middle_capture_stops_in_strict_and_gives_no_value_in_default() {
+        use crate::open_point::ReadingMode;
+        let body = let_in("y", exp_var("x"), exp_var("y"));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, &body, &kvar("y"), &kvar("x")),
+            Err(MIDDLE_CAPTURE)
+        );
+        let (result, readings) = in_mode(ReadingMode::Default, &body, &kvar("y"), &kvar("x"))
+            .expect("a default-mode run takes the row's default");
+        assert!(
+            matches!(
+                &result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    point: Some(point),
+                    defined: false,
+                    ..
+                }) if *point == MIDDLE_CAPTURE
+            ),
+            "{result:?}"
+        );
+        assert_eq!(
+            readings,
+            vec![
+                ParameterReading::of(MIDDLE_CAPTURE, crate::open_point::REST),
+                VARIABLE_LAST,
+            ]
+        );
+        // The same where the bound variable is the target itself: the middle `x` is free and
+        // replaced by `x`, which the binder binds in its last nonterminal.
+        let body = let_in("x", exp_var("x"), exp_var("x"));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, &body, &kvar("x"), &kvar("x")),
+            Err(MIDDLE_CAPTURE)
+        );
+        // A replacement holding the bound variable only bound, or a middle where the target
+        // does not occur free, is no capture.
+        let body = let_in("y", exp_var("x"), exp_var("y"));
+        let closed = Term::injection(val_sort(), exp_sort(), lambda("y", exp_var("y")));
+        assert_eq!(
+            in_mode(ReadingMode::Default, &body, &closed, &kvar("x")),
+            Ok((
+                BuiltinResult::Value(let_in("y", closed.clone(), exp_var("y"))),
+                vec![VARIABLE_LAST]
+            ))
+        );
     }
 }
 

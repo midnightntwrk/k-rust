@@ -6,6 +6,10 @@
 #   The text: at the one sort SortS{}, f a function symbol; e, f(X0) = b where X0 is a, with no
 #   mark; s, f(X0) = c where X0 is a, of the same form, with simplification{}(); the rewrite axiom
 #   d => f(a). Each constant denotes one element, and no two share one.
+#   What s claims. s, marked simplification{}(), is written \equals(f(X0), \and(c, \top)): it states
+#   f(a) = c as an equality, holding in both directions, not only that c's element is f(a)'s
+#   (kk:t295-simplification-one-direction, its [ruling.kore]). Given e, f(a) = b, and b apart from c,
+#   the claim is false.
 #   s is no sentence of the theory. A simplification axiom is a claim, not a sentence of the theory
 #   (kk:t217-simp-ens; kk:t216-simp-owise), and kk:t12-eq-priority-owise [ruling.kore] keys the
 #   equation axioms on "no simplification attribute" and rules that "A simplification axiom is
