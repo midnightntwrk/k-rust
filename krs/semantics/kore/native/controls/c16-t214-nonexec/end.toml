@@ -32,7 +32,14 @@ n holds at a and restricts e, f(a) = b, and d steps to b, which no rule's left s
 is {b}. (Before KD-DECIDE4 the run forked on t214 and answered open("kk:t214-eq-nonexec-owise").)
 The alternative outside-order (mutation t214-outside-order-taken) gives no model at f(a), which no
 settled entry rules here: the interim unsupported("KK-EQ-NO-MODEL").
+The strict end is open on kk:t214-eq-nonexec-owise, as above, and the default end {b} follows from
+the registry's decided reading (row equation-nonexecutable-beside-owise, in-order,
+kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t214-eq-nonexec-owise"
+
+[default_end]
 finals = ["Lblb{}()"]
+defaults = { equation-nonexecutable-beside-owise = "in-order" }
