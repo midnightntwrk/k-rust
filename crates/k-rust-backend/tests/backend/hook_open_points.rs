@@ -1521,28 +1521,17 @@ fn mint(text: &str) -> String {
 
 /// kk:t441-mint-division-by-zero's instances: `7p8 /sMInt 0p8`, `7p8 %sMInt 0p8`, `7p8 /uMInt
 /// 0p8` and `7p8 %uMInt 0p8`, each the open point mint-division-by-zero. A strict run stops
-/// there; a default-mode run takes the policy `stated-value-else-none`'s pick and records it:
-/// `modulus-dividend` at the moduli, whose value is the dividend, and `no-value` at the
-/// quotients, which have none.
+/// there; a default-mode run takes the default `no-value` and records it: none of the four has
+/// a value.
 #[test]
 fn a_machine_integer_division_by_zero_is_the_point_mint_division_by_zero() {
     let point = OpenPoint::MINT_DIVISION_BY_ZERO;
     let operands = format!("{}, {}", mint("7p8"), mint("0p8"));
-    for modulus in ["sremMInt", "uremMInt"] {
+    for division in ["sdivMInt", "sremMInt", "udivMInt", "uremMInt"] {
         assert_reads_beside(
             SCALARS,
             "doneM",
-            &format!("{modulus}{{}}({operands})"),
-            point,
-            "modulus-dividend",
-            Pick::Value(mint("7p8")),
-        );
-    }
-    for quotient in ["sdivMInt", "udivMInt"] {
-        assert_reads_beside(
-            SCALARS,
-            "doneM",
-            &format!("{quotient}{{}}({operands})"),
+            &format!("{division}{{}}({operands})"),
             point,
             "no-value",
             Pick::NoValue,
@@ -2238,8 +2227,8 @@ fn strict_leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf>
 /// kk:t733-string-count-overlap: `countAllOccurrences(S, N)` where occurrences of `N` overlap
 /// (`"aa"` in `"aaa"` at 0 and 1, in `"aaaa"` at 0, 1 and 2) has the prose's count of every
 /// index beside the equations' count from the left, string-count-overlapping-occurrences,
-/// decided `rest`: a default-mode run takes krust's pick `left-to-right` and records it, a
-/// strict run stops there (the symbol is total: when it simplifies the step's result). Where
+/// decided `left-to-right`: a default-mode run takes the default and records it, a strict run
+/// stops there (the symbol is total: when it simplifies the step's result). Where
 /// the counts agree (`"ab"` in `"abab"`) no reading is taken.
 #[test]
 fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
@@ -3457,37 +3446,28 @@ fn float(text: &str) -> String {
 /// records the pick by its own name, never as `rest`, and every leaf of either mode (default,
 /// strict) that records `rest` at one of these rows still holds the hooked application, in its
 /// term or in its constraints (the definedness split of a partial one). The rows decided `rest`
-/// where krust picks its own value are string-count-overlapping-occurrences (`left-to-right`),
-/// float-to-int-non-finite (`unspecified`), float-nan-sign-after-negation (`sign-kept`) and
-/// rangemap-choice-which-key (`least-first`).
+/// where krust picks its own value are float-to-int-non-finite (`unspecified`),
+/// float-nan-sign-after-negation (`sign-kept`) and rangemap-choice-which-key (`least-first`).
 ///
 /// Moved: the sites were also those of find-negative-index, rfind-below-zero,
 /// search-at-length, count-empty-needle, replace-empty-needle, chrchar-surrogate-number and
 /// replaceat-empty-off-range, rows decided `rest` with krust's pick; none gives `rest` now, so
 /// none is a site of this test (cause: KCore's rel51, which drops find-negative-index and makes
 /// krust's value each other row's default, and KCore's rel44a, which decides
-/// replaceat-empty-off-range `description`).
+/// replaceat-empty-off-range `description`). Moved: string-count-overlapping-occurrences left
+/// the sites, its pick `left-to-right` now the row's default (cause: KCore's rel64).
 #[test]
 fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluated() {
     const LOCAL: &str = r#"
-  hooked-symbol countAllOccurrences{}(SortString{}, SortString{}) : SortInt{}
-    [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
   hooked-symbol totalFloat2Int{}(SortFloat{}) : SortInt{}
     [function{}(), total{}(), hook{}("FLOAT.float2int")]
 "#;
-    const ROWS: [&str; 4] = [
-        "string-count-overlapping-occurrences",
+    const ROWS: [&str; 3] = [
         "float-to-int-non-finite",
         "float-nan-sign-after-negation",
         "rangemap-choice-which-key",
     ];
     let sites = [
-        (
-            "doneI",
-            "countAllOccurrences",
-            format!("countAllOccurrences{{}}({}, {})", text("aaa"), text("aa")),
-            LOCAL,
-        ),
         (
             "doneI",
             "totalFloat2Int",
@@ -4190,8 +4170,6 @@ const TOTALS: &str = r#"
     [function{}(), total{}(), hook{}("LIST.get")]
   hooked-symbol totalSdivMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
     [function{}(), total{}(), hook{}("MINT.sdiv")]
-  hooked-symbol totalSremMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
-    [function{}(), total{}(), hook{}("MINT.srem")]
   hooked-symbol totalPow{}(SortInt{}, SortInt{}) : SortInt{}
     [function{}(), total{}(), hook{}("INT.pow")]
   hooked-symbol totalPowmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
@@ -4391,8 +4369,8 @@ fn a_total_declaration_excludes_a_chosen_reading_that_gives_no_value() {
 /// answered as at a partial symbol, except that the step applies first, its result defined
 /// under every reading: a strict run stops at the point when it simplifies the step's result,
 /// the application left as written, taking no reading; a default-mode run takes the reading,
-/// records it, and gives its value. So `1 ^Int -3` (`integer-power`), `7p8 %sMInt 0p8`
-/// (`modulus-dividend`) and `replaceAtBytes(abc, 1, xy)` (`description`) at total symbols, as
+/// records it, and gives its value. So `1 ^Int -3` (`integer-power`) and
+/// `replaceAtBytes(abc, 1, xy)` (`description`) at total symbols, as
 /// `Bytes2Int(.Bytes, E, S)` (`zero`) at the library's total `Bytes2Int`
 /// (`bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty`).
 #[test]
@@ -4404,13 +4382,6 @@ fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
             OpenPoint::INT_POW_NEGATIVE,
             "integer-power",
             int(1),
-        ),
-        (
-            "doneM",
-            format!("totalSremMInt{{}}({}, {})", mint("7p8"), mint("0p8")),
-            OpenPoint::MINT_DIVISION_BY_ZERO,
-            "modulus-dividend",
-            mint("7p8"),
         ),
         (
             "doneB",

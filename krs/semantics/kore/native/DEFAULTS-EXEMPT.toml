@@ -33,6 +33,12 @@
 # computes the default). Its rule (any-member, one unnamed String per argument, a class apart from
 # undClass since K's text describes printKORE) and its mutants (rest, closure-none) wait on kore.k
 # reading the hook (NDHOOKS; READINGS-BASELINE.toml).
+# bytes-conversion-added-enum-constructor (kk:t495-bytes-foreign-enum-value, default described):
+# default not computed: KK-WAVE0-S2-BYTES-ENUM. kore.k's unlabelled int2bytes and b2iVal rules
+# (BYTESSLICE) answer that ticket where an Endianness or Signedness value is none of BYTES'
+# constructors; a rule that answers a ticket does not compute the default (k-rust-a8's ruling 1,
+# 2026-11-30), so no DEFAULTS.toml row cites the point and no class here fits it: it stays owed,
+# a decided row with no citation, until kore.k carries the described value (one of two).
 
 # --- frontend --------------------------------------------------------------------------------
 
@@ -99,8 +105,3 @@ reason = "No reading of the point adds a sentence to the written theory, and kor
 parameter = "requires-of-several-values-or"
 class = "equivalence"
 reason = "The written axiom, the same under both readings, decides the point, and kore.k reads it (native/EQUIVALENT.toml, kk:t125-req-or#evaluates-to-true)."
-
-[[exempt]]
-parameter = "requires-predicate-at-bool"
-class = "equivalence"
-reason = "The written axioms, the same under both readings, decide the point, and kore.k reads them (native/EQUIVALENT.toml, kk:t307-req-predicate-at-bool#evaluates-to-true)."

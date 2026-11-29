@@ -4169,9 +4169,11 @@ impl MintOperation {
 ///   those orders, as their `smt-hook`s state.
 ///
 /// `None` for every other hook, which stays an opaque value of its sort: the four divisions, whose
-/// value at a zero divisor is the open point `mint-division-by-zero`; `^MInt`, for which
-/// `domains.md` gives no `smt-hook` and no width but 64 and 256; and the conversions to and from
-/// `Int`, `Bytes` and other widths, which this translation leaves out of the bit-vector fragment.
+/// value at a zero divisor is the open point `mint-division-by-zero` (SMT-LIB's `bvudiv`,
+/// `bvurem`, `bvsdiv` and `bvsrem` have values at 0, where its default `no-value` gives none);
+/// `^MInt`, for which `domains.md` gives no `smt-hook` and no width but 64 and 256; and the
+/// conversions to and from `Int`, `Bytes` and other widths, which this translation leaves out of
+/// the bit-vector fragment.
 fn mint_operation(hook: Option<&str>, result: &Sort, arguments: &[Term]) -> Option<MintOperation> {
     let operation = hook?.strip_prefix("MINT.")?;
     let first = arguments.first()?;

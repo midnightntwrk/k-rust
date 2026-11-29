@@ -1815,7 +1815,9 @@ module KORE-NATIVE
   // predicate operand has noReq. The gate reads one predicate form, \equals of two terms a right
   // side may hold (reqRead), whose variables P binds (an equality holds at a valuation where its two
   // sides denote the same set, tex:880-885; a variable P does not bind would range over its whole
-  // sort, and the requires would be another sentence, kk:t122-rule-lhs-exists's kind).
+  // sort, and the requires would be another sentence, kk:t122-rule-lhs-exists's kind). Since KDDEFGAPS
+  // it also reads \equals(E, true) with E a predicate at Bool (reqAtBool), t307's point, judged by
+  // the registry's decided default (section 5, rule t307-req-predicate-default).
   syntax Req ::= "noReq"          [symbol(noReq)]
                | req(KorePattern) [symbol(req)]
   syntax KorePattern ::= lhsTerm(KorePattern) [function, total, symbol(lhsTerm)]
@@ -1831,12 +1833,30 @@ module KORE-NATIVE
     requires isPred(Q) andBool notBool isPred(P)
   rule lhsReq(_) => noReq [owise]
   syntax Bool ::= reqRead(Map, Map, Req, KorePattern) [function, total, symbol(reqRead)]   // the requires, the term part
+                | eqReqRead(Bool, Map, Map, KorePattern, KorePattern) [function, total, symbol(eqReqRead)]   // reqAtBool's verdict, .., the \equals, the term part
   rule reqRead(_, _, noReq, _) => true
   rule reqRead(_, _, req(\top { _:KoreSort } ( )), _) => true   // \top holds at every valuation (a left side \and(\top, P), read as before KDREQ)
   rule reqRead(Sy, At, req(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )), P:KorePattern)
+    => eqReqRead(reqAtBool(At, \equals { S1 , S2 } ( A , B )), Sy, At, \equals { S1 , S2 } ( A , B ), P)
+  rule reqRead(_, _, _, _) => false [owise]
+  rule eqReqRead(false, Sy, At, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ), P:KorePattern)
     => fnTerm(Sy, At, A, true) andBool fnTerm(Sy, At, B, true)
        andBool freeVars(\equals { S1 , S2 } ( A , B ), .Set) <=Set freeVars(P, .Set)
-  rule reqRead(_, _, _, _) => false [owise]
+  // A predicate requires at Bool (t307's point; section 5, rule t307-req-predicate-default): read
+  // where its variables are the term part's. What the predicate holds of is judged at the match's
+  // valuation (jdg), and a connective or term jdg does not read answers its ticket there.
+  rule eqReqRead(true, _, _, Q:KorePattern, P:KorePattern) => freeVars(Q, .Set) <=Set freeVars(P, .Set)
+  rule eqReqRead(_, _, _, _, _) => false [owise]
+
+  // A requires that is a predicate at Bool (kk:t307-req-predicate-at-bool): \equals(E, true), E a
+  // predicate (isPred, section 6) and true the Bool literal (litOf, section 11), the form kompile
+  // writes for a K requires that is #Ceil, #Floor, #Equals, #Top, a quantifier or #Implies (t307
+  // [ruling.kore]). E at Bool denotes nothing where it fails and the whole of Bool, true and false,
+  // where it holds (t307 (1); domains.md:1084), never true alone.
+  syntax Bool ::= reqAtBool(Map, KorePattern) [function, total, symbol(reqAtBool)]
+  rule reqAtBool(At, \equals { _:KoreSort , _:KoreSort } ( E:KorePattern , \dv { S:KoreSort } ( L:KoreString ) ))
+    => isPred(E) andBool litOf(At, S, L) ==K dvLitBool(true)
+  rule reqAtBool(_, _) => false [owise]
 
   syntax Bool ::= ctorSym(Map, Map, KoreSymbolId)            [function, total, symbol(ctorSym)]
                 | ctorTerm(Map, Map, KorePattern, Bool)      [function, total, symbol(ctorTerm)]   // variables allowed
@@ -3290,9 +3310,23 @@ module KORE-NATIVE
   rule judgeNext(Cx, Sg, Rs, least(N)) => judgeReqs(Cx, Sg, judgeAt(Cx, Sg, Rs, N)) requires notBool settledBelow(Rs, N)
   rule [t01-requires-larger-unjudged]: judgeNext(_, _, Rs, least(N)) => Rs requires settledBelow(Rs, N)
   rule judgeAt(_, _, .List, _) => .List
-  rule [t01-requires-judged]: judgeAt(Cx, Sg, ListItem(pend(I, Q:KorePattern, Th, R:KorePattern)) Rs, N) => ListItem(reqBy(I, Th, jdg(Cx, Sg, .List, Th, Q), R)) judgeAt(Cx, Sg, Rs, N)
+  rule [t01-requires-judged]: judgeAt(Cx, Sg, ListItem(pend(I, Q:KorePattern, Th, R:KorePattern)) Rs, N) => ListItem(reqBy(I, Th, reqJdg(reqAtBool(cxAt(Cx), Q), Cx, Sg, Th, Q), R)) judgeAt(Cx, Sg, Rs, N)
     requires I ==Int N
   rule judgeAt(Cx, Sg, ListItem(E) Rs, N) => ListItem(E) judgeAt(Cx, Sg, Rs, N) [owise]
+  // The requires judged (reqAtBool's verdict first). A requires that is a predicate E at Bool,
+  // \equals(E, true) (section 2, reqAtBool), is kk:t307-req-predicate-at-bool's point: E denotes
+  // nothing where it fails and both Booleans where it holds, never true alone, so whether the rule
+  // applies where E holds is whether a requires that denotes true among other values evaluates to
+  // true (t307 (4); kk:t125-req-or's question). The registry decides it, requires-predicate-at-bool,
+  // default can-evaluate-to-true (kk:t307-req-predicate-at-bool [default]): a requires holds where
+  // true is among the values it denotes. Under it the requires holds exactly where E holds, so it is
+  // judged as E (jdg: jHolds, jFails or no verdict). The alternative evaluates-to-true (the requires
+  // holds where it denotes true alone) holds nowhere: t307-evaluates-to-true-taken, jFails. Every
+  // other requires is judged as written.
+  syntax Jd ::= reqJdg(Bool, Ctx, Map, Map, KorePattern) [function, total, symbol(reqJdg)]
+  // requires-predicate-at-bool: kk:t307-req-predicate-at-bool#can-evaluate-to-true.
+  rule [t307-req-predicate-default]: reqJdg(true, Cx, Sg, Th, \equals { _:KoreSort , _:KoreSort } ( E:KorePattern , _:KorePattern )) => jdg(Cx, Sg, .List, Th, E)
+  rule reqJdg(_, Cx, Sg, Th, Q:KorePattern) => jdg(Cx, Sg, .List, Th, Q) [owise]
   // A verdict below N that applies or leaves the answer open.
   syntax Bool ::= settledBelow(List, Int) [function, total, symbol(settledBelow)]
   rule settledBelow(.List, _) => false
@@ -4407,9 +4441,10 @@ module KORE-NATIVE
   syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
   // The facts' first Set starts with t493's criterion's items (equatedOf, section 3, "the decided
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
-  // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences").
+  // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
+  // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
   rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), hbKeep(eqsOf(St, 0, At, .Map), At, Sy), hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), unreadSyms(St, At))
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -5887,6 +5922,101 @@ module KORE-NATIVE
   rule [t340-hook-eq-false-no-model]: hbFalseBy(true, _) => evNoModelAt(hookEqValues())
   rule hbFalseBy(false, E) => E
 
+  // ---------------------------------------------------------------- a collection concatenation's own order sentences (HOOKEQC)
+  //
+  // An equality (section 6) of a symbol F declared with hook{}("LIST.concat"), hook{}("SET.concat") or
+  // hook{}("MAP.concat") at the library's signature (S, S) : S, S a sort hooked LIST.List, SET.Set or
+  // MAP.Map whose element is declared at SortKItem{} (kk:t405-hook-attribute [ruling.kore] (2)'s test,
+  // c1Sig, section 12), may be one of the sentences the hook attribute adds at S already
+  // (kk:t405-hook-attribute (D); kk:t34-collection-values [ruling.kore] (2)(b), which writes them, at
+  // UNIT and CONCAT any symbols declared with S's domain's unit and concat hooks):
+  //   - the units:   CONCAT(UNIT(), A) = A and CONCAT(A, UNIT()) = A;
+  //   - associativity: CONCAT(CONCAT(A, B), C) = CONCAT(A, CONCAT(B, C)),
+  // A, B and C element variables. These hold of the hook at every element, which t34's no junk makes
+  // a finite sequence, set or map: the concatenation of sequences is total and associative with the
+  // empty sequence its unit (t34 [ruling] and reason (3)); for SET.Set and MAP.Map they hold also where
+  // one side has no value, the other then having none (t34 [ruling.kore] (2)(b); kk:t35-set-concat-overlap,
+  // kk:t36-map-concat: both sides of the associativity sentence have a value exactly where A, B and C
+  // have pairwise no item or key in common, and both sides of a unit sentence have one at every A).
+  // So such a sentence states nothing the hook does not, as a BOOL hook's true sentence above
+  // (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)), and it is dropped from F's list
+  // (rule t34-hook-eq-order-adds-nothing); where every one is, the hook gives F's value (plainHook,
+  // section 12). Each operand an equality applies F is one entry of F's list (bareEquality), so the
+  // associativity sentence is two, one per direction, and each is recognised on its own, by its form:
+  // its variables at the places the law names (the same variable where the law repeats one), and its
+  // unit and inner concatenation by their hooks and sorts, not by name or by the sentence's
+  // attributes. A premise is not read: an implication whose conclusion holds at every valuation holds.
+  // Not decided here, and kept on F's eqTicket: a sentence of another form, Set's and Map's
+  // commutativity among them (which kompile 7.1.337 does not write), and every sentence at a cell
+  // collection's sort (kk:t405-hook-attribute [ruling.kore] (5), kk:t207-hook-result-sort (5)).
+  // Set's idempotency sentence at the library's Set sort is no sentence of the theory
+  // (kk:t35-set-concat-overlap [ruling.kore] (4); erratumOf, section 3), so it never reaches here.
+  // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
+  syntax Map ::= ccKeep(Map, Map, Map)                       [function, total, symbol(ccKeep)]   // f |-> its eqn List, attributes, symbols
+               | ccKeepKeys(Map, Map, Map, List)             [function, total, symbol(ccKeepKeys)]
+               | ccKeepAt(Bool, Map, Map, Map, KoreSymbolId) [function, total, symbol(ccKeepAt)]
+               | ccSet(Map, KoreSymbolId, List)              [function, total, symbol(ccSet)]
+  syntax List ::= ccSift(Map, Map, KoreSymbolId, List)        [function, total, symbol(ccSift)]   // attributes, symbols, F, its list
+  syntax Bool ::= ccConcat(Map, Map, KoreSymbolId)            [function, total, symbol(ccConcat)]   // symbols, attributes
+                | ccConcatHook(String)                        [function, total, symbol(ccConcatHook)]
+                | ccOrder(Map, Map, KoreSymbolId, KItem)      [function, total, symbol(ccOrder)]
+                | ccShape(Map, Map, KoreSymbolId, KorePatterns, KorePattern) [function, total, symbol(ccShape)]
+                | ccUnitL(Map, Map, KoreSymbolId, KorePattern, KorePattern, KorePattern) [function, total, symbol(ccUnitL)]
+                | ccUnitR(Map, Map, KoreSymbolId, KorePattern, KorePattern, KorePattern) [function, total, symbol(ccUnitR)]
+                | ccAssocL(KoreSymbolId, KorePattern, KorePattern, KorePattern) [function, total, symbol(ccAssocL)]
+                | ccAssocR(KoreSymbolId, KorePattern, KorePattern, KorePattern) [function, total, symbol(ccAssocR)]
+                | ccUnit(Map, Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(ccUnit)]   // symbols, attributes, F, U
+                | ccSameResult(Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(ccSameResult)]
+                | ccVar(KorePattern)                          [function, total, symbol(ccVar)]
+  syntax String ::= ccUnitHook(String) [function, total, symbol(ccUnitHook)]   // a concat hook's unit hook
+  rule ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"
+  rule ccUnitHook("LIST.concat") => "LIST.unit"
+  rule ccUnitHook("SET.concat")  => "SET.unit"
+  rule ccUnitHook("MAP.concat")  => "MAP.unit"
+  rule ccUnitHook(_) => "" [owise]
+  // F at the library's signature (c1Sig alone: a cell collection's sort is not read here).
+  rule ccConcat(Sy, At, F:KoreSymbolId) => ccConcatHook(hookOf(At, F)) andBool c1Sig(Sy, At, {Sy:Map [ F ]}:>SymDecl, cSigOf(hookOf(At, F)))
+    requires F in_keys(Sy)
+  rule ccConcat(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule ccKeep(E, At, Sy) => ccKeepKeys(E, At, Sy, keys_list(E))
+  rule ccKeepKeys(E, _, _, .List) => E
+  rule ccKeepKeys(E, At, Sy, ListItem(F:KoreSymbolId) Ks) => ccKeepKeys(ccKeepAt(ccConcat(Sy, At, F), E, At, Sy, F), At, Sy, Ks)
+  rule ccKeepKeys(E, At, Sy, ListItem(_) Ks) => ccKeepKeys(E, At, Sy, Ks) [owise]
+  rule ccKeepAt(false, E, _, _, _) => E
+  rule [t34-hook-eq-order-sifted]: ccKeepAt(true, E, At, Sy, F:KoreSymbolId) => ccSet(E, F, ccSift(At, Sy, F, eqsAt(E, F)))
+  rule ccSet(E, F:KoreSymbolId, .List) => removeAll(E, SetItem(F))
+  rule ccSet(E, F:KoreSymbolId, K) => E:Map [ F <- K ] requires K =/=K .List
+  rule ccSift(_, _, _, .List) => .List
+  rule ccSift(At, Sy, F:KoreSymbolId, ListItem(Q) L) => #if ccOrder(At, Sy, F, Q) #then ccSift(At, Sy, F, L) #else ListItem(Q) ccSift(At, Sy, F, L) #fi
+  rule [t34-hook-eq-order-adds-nothing]: ccOrder(At, Sy, F:KoreSymbolId, eqn(_, _, Ts:KorePatterns, _, Q:KorePattern, _)) => ccShape(At, Sy, F, Ts, Q)
+  rule ccOrder(_, _, _, _) => false [owise]
+  rule ccShape(At, Sy, F:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)), Q:KorePattern)
+    => ccUnitL(At, Sy, F, A, B, Q) orBool ccUnitR(At, Sy, F, A, B, Q) orBool ccAssocL(F, A, B, Q) orBool ccAssocR(F, A, B, Q)
+  rule ccShape(_, _, _, _, _) => false [owise]
+  // CONCAT(UNIT(), V) = V and CONCAT(V, UNIT()) = V.
+  rule [t34-hook-eq-unit-left]: ccUnitL(At, Sy, F:KoreSymbolId, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), V:KorePattern, Q:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q
+  rule ccUnitL(_, _, _, _, _, _) => false [owise]
+  rule [t34-hook-eq-unit-right]: ccUnitR(At, Sy, F:KoreSymbolId, V:KorePattern, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), Q:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q
+  rule ccUnitR(_, _, _, _, _, _) => false [owise]
+  // CONCAT(CONCAT(X, Y), Z) = CONCAT(X, CONCAT(Y, Z)), held for either operand.
+  rule [t34-hook-eq-assoc-left]: ccAssocL(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), Z:KorePattern,
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y2:KorePattern, `kore'Patterns`(Z2:KorePattern, .KorePatterns))), .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2
+  rule ccAssocL(_, _, _, _) => false [owise]
+  rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2
+  rule ccAssocR(_, _, _, _) => false [owise]
+  // U is declared with the unit hook of F's domain, at the library's signature () : S, S F's sort.
+  rule ccUnit(Sy, At, F:KoreSymbolId, U:KoreSymbolId) => hookOf(At, U) ==String ccUnitHook(hookOf(At, F)) andBool c1Sym(Sy, At, U) andBool ccSameResult(Sy, F, U)
+  rule ccSameResult(Sy, F:KoreSymbolId, U:KoreSymbolId) => resultOf({Sy:Map [ F ]}:>SymDecl) ==K resultOf({Sy:Map [ U ]}:>SymDecl)
+    requires F in_keys(Sy) andBool U in_keys(Sy)
+  rule ccSameResult(_, _, _) => false [owise]
+  rule ccVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule ccVar(_) => false [owise]
+
   // ================================================================ 10. the tickets of a construct not read (H0b)
   //
   // A construct this definition does not read yet answers unsupported(T), with T the construct's
@@ -6004,9 +6134,15 @@ module KORE-NATIVE
   rule reqGate(_, _, noReq, _) => formed
   rule reqGate(_, _, req(\top { _:KoreSort } ( )), _) => formed
   rule reqGate(Sy, At, req(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )), P:KorePattern)
+    => eqReqGate(reqAtBool(At, \equals { S1 , S2 } ( A , B )), Sy, At, \equals { S1 , S2 } ( A , B ), P)
+  rule reqGate(_, _, _, _) => notRead(ticketSide()) [owise]
+  // As eqReqRead: \equals of two terms, or a predicate at Bool (reqAtBool) whose variables P binds.
+  syntax Gate ::= eqReqGate(Bool, Map, Map, KorePattern, KorePattern) [function, total, symbol(eqReqGate)]
+  rule eqReqGate(false, Sy, At, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ), P:KorePattern)
     => rhsGate(Sy, At, A, true) &&G rhsGate(Sy, At, B, true)
        &&G reqVarsGate(freeVars(\equals { S1 , S2 } ( A , B ), .Set) <=Set freeVars(P, .Set))
-  rule reqGate(_, _, _, _) => notRead(ticketSide()) [owise]
+  rule eqReqGate(true, _, _, Q:KorePattern, P:KorePattern) => reqVarsGate(freeVars(Q, .Set) <=Set freeVars(P, .Set))
+  rule eqReqGate(_, _, _, _, _) => notRead(ticketSide()) [owise]
   rule reqVarsGate(true) => formed
   rule reqVarsGate(false) => notRead(ticketSide())
   rule rulesGate(Sy, At, ListItem(_) Rs) => rulesGate(Sy, At, Rs) [owise]
@@ -6881,20 +7017,17 @@ module KORE-NATIVE
 
   // ---- the decided default at a zero divisor (kk:t441-mint-division-by-zero, unsettled in the text)
   //
-  // Parameter mint-division-by-zero, policy stated-value-else-none, picks modulus-dividend at %sMInt
-  // and %uMInt and no-value at /sMInt and /uMInt. At %sMInt and %uMInt the modulus by 0, taken as the
-  // residue modulo 0, is the dividend: its own N bits (t441 (6)). At /sMInt and /uMInt no integer is
-  // a quotient by 0, and the pick names no MInt no sentence names (the four are function and not
-  // total): the application denotes nothing (hNoValue). The alternatives, each a "-taken" mutation:
-  // rest (t441-rest-taken: all four answer ticketMIntDivZero), some-value (t441-some-value-taken: all
-  // four have a value no sentence names, ticketMIntUnnamed), no-value at the moduli too
-  // (t441-no-value-taken), modulus-dividend at the quotients, which leaves them as rest does
-  // (t441-modulus-dividend-taken: ticketMIntDivZero).
+  // Parameter mint-division-by-zero, default no-value: none of the four has a value at a zero
+  // divisor (hNoValue). They are the machine counterparts of /Int and %Int, which K's text leaves
+  // without a value at a zero divisor, and they are function and not total, where a zero divisor is
+  // the one argument at which that partiality can apply to %uMInt. The application denotes nothing.
+  // The alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four answer
+  // ticketMIntDivZero), some-value (t441-some-value-taken: all four have a value no sentence names,
+  // ticketMIntUnnamed), and modulus-dividend (t441-modulus-dividend-taken: the dividend at the moduli,
+  // ticketMIntDivZero at the quotients, which that reading leaves as rest does).
   syntax HVal ::= mintDivZero(String, Int, Int) [function, total, symbol(mintDivZero)]   // the hook, the width, the dividend
-  // mint-division-by-zero's pick at %sMInt and %uMInt: kk:t441-mint-division-by-zero#modulus-dividend.
-  rule [t441-mint-rem-zero-dividend]: mintDivZero(H, N, X) => hMInt(N, X) requires H ==String "MINT.urem" orBool H ==String "MINT.srem"
-  // mint-division-by-zero's pick at /sMInt and /uMInt: kk:t441-mint-division-by-zero#no-value.
-  rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValue requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv"
+  // mint-division-by-zero's default at all four: kk:t441-mint-division-by-zero#no-value.
+  rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValue requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.srem"
   rule mintDivZero(_, _, _) => hNone [owise]
 
   // The tickets of MINTSLICE's points (native/TICKETS.toml).
@@ -12966,9 +13099,10 @@ module KORE-NATIVE
   rule fMaxBy(true, _) => hUnnamed
   // Int2Float at a nonzero integer that is a datum of the format: that datum (t142, "What is
   // stated"); at any other nonzero integer, kk:t142-float-inexact-rounding's point, which the
-  // registry decides as a departure (parameter float-inexact-conversion, default nearest-even: round
-  // to nearest, ties to even, an overflow the infinity of the integer's sign), which is the host's
-  // Int2Float: the labelled rule t142-inexact-conversion-nearest-even. At 0, which zero:
+  // registry decides at t142's reading nearest-even (parameter float-inexact-conversion: round to
+  // nearest, ties to even, an overflow the infinity of the integer's sign), which is the host's
+  // Int2Float: the labelled rule t142-inexact-conversion-nearest-even. The alternative reading rest is
+  // the mutation t142-rest-taken. At 0, which zero:
   // kk:t143-float-special-operands's question of a zero result's sign (t142), ticketFloatUnnamed.
   rule fI2fAt(fldNone, _, _, _) => hNoValue
   rule fI2fAt(fldTk(T), _, _, _) => hTicket(T)
@@ -13135,11 +13269,12 @@ module KORE-NATIVE
   //   - an exact result that is a datum of the format (fClassQ, fcExact): that datum, the stated
   //     value, which the host computes exactly;
   //   - any other result (between two data, midway, above the largest value, nearer 0 than the least
-  //     datum): kk:t140's point inexact-arithmetic-rounding, decided nearest-even as a departure
-  //     (parameter float-inexact-arithmetic-rounding, an implementation's alternative; the entry's
-  //     [[note]]), the host's value: rule t140-inexact-arithmetic-rounding. An overflow is the host's
-  //     infinity, which the writer answers ticketFloatInfinity; an underflow the host's zero of the
-  //     exact result's sign. Those limits are t140's point, not t143's (t140's note).
+  //     datum): kk:t804-float-inexact-arithmetic's point, which the registry decides at t804's
+  //     reading nearest-even (parameter float-inexact-arithmetic-rounding), the host's value: rule
+  //     t804-inexact-arithmetic-rounding; the alternative reading rest is the mutation
+  //     t804-rest-taken. An overflow is the host's infinity, which the writer answers
+  //     ticketFloatInfinity; an underflow the host's zero of the exact result's sign. Those limits
+  //     are t804's point, not t143's (t804's reading nearest-even states them).
   syntax FOp ::= "fAdd" [symbol(fAdd)] | "fSub" [symbol(fSub)] | "fMul" [symbol(fMul)] | "fDiv" [symbol(fDiv)]
   syntax FQ ::= fq(Int, Int, Int) [symbol(fq)]   // Z / D * 2^E: a signed numerator, a positive denominator, an exponent of two
   syntax HVal ::= fArith(FOp, FDat, FDat)              [function, total, symbol(fArith)]
@@ -13182,7 +13317,7 @@ module KORE-NATIVE
   rule fNegZero(F) => F ==Float 0.0 andBool signFloat(F)
   rule fPosZero(F) => F ==Float 0.0 andBool notBool signFloat(F)
   rule fArithCls(fcExact, Op, X, Y) => hFloat(fHost(Op, X, Y))
-  rule [t140-inexact-arithmetic-rounding]: fArithCls(C, Op, X, Y) => hFloat(fHost(Op, X, Y)) requires C =/=K fcExact
+  rule [t804-inexact-arithmetic-rounding]: fArithCls(C, Op, X, Y) => hFloat(fHost(Op, X, Y)) requires C =/=K fcExact
   syntax Bool ::= fPosZero64(Float) [function, total, symbol(fPosZero64)]   // binary64's positive zero
   rule fPosZero64(F) => precisionFloat(F) ==Int 53 andBool exponentBitsFloat(F) ==Int 11 andBool F ==Float 0.0 andBool notBool signFloat(F)
   syntax Float ::= fHost(FOp, Float, Float) [function, total, symbol(fHost)]   // read past fArithBy's zero divisor alone
