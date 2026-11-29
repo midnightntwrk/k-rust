@@ -564,7 +564,8 @@ pub enum FailureCause {
     /// aborts the campaign.
     Stop(StopCause),
     /// The backend refused the initial state (`BackendErrorKind::InvalidState`, or
-    /// `StateNotInternalized`): the case is `rejected`.
+    /// `StateNotInternalized`), or the admission of an assembled start refused it as krun does
+    /// (`CaseRequestShape::for_program`): the case is `rejected`.
     StateRefused,
     /// The request is nested deeper than the largest stack the backend provides for one
     /// operation (`BackendErrorKind::InsufficientStack`): a bound the build fixes, so a

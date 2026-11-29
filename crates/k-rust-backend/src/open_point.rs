@@ -906,6 +906,14 @@ impl Parameter {
         }
     }
 
+    /// Whether this build knows the rule of this row's choice: a default, no choice, or a
+    /// policy of [`KNOWN_POLICIES`]. Only such a row is a point a run can ask
+    /// ([`OpenPoint::at`]), so a reading named at run time (a request's start readings) of a
+    /// row whose policy krust has no rule for is refused before any run.
+    pub fn choice_known(&self) -> bool {
+        !matches!(&self.choice, Choice::Policy { name, .. } if !KNOWN_POLICIES.contains(name))
+    }
+
     /// The full id of `reading`, a reading of this parameter, the spelling
     /// `kcore/open-points.toml` and the catalogue cite a reading in: `kk:<dir>#<reading>` at an
     /// entry of one point (`kk:t260-cell-collection-subsort#one-cell-collection`), and

@@ -57,8 +57,9 @@
 //!    map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
 //!    ticket krust-array-value-identity.
 //! 7. `start-counter` at the start routes that pass no start readings (above: kink, krs-exec;
-//!    each can pass its start's readings as an execute or search request's `startReadings`);
-//!    ticket krust-start-counter-reading.
+//!    each can pass its start's readings as an execute or search request's `startReadings`), and
+//!    at a pattern search (`searchPattern`, `searchPatternPaths`), whose request takes no
+//!    `startReadings`; ticket krust-start-counter-reading.
 //! 8. `literal-two-token-productions`, `literal-keyword-and-token-production`,
 //!    `literal-own-prec-below-regex`, `literal-equal-prec-regex` and
 //!    `literal-own-prec-in-rule-view`: per-production, per-production-token and literal-first in

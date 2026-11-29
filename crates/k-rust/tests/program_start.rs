@@ -531,6 +531,38 @@ fn an_execution_passed_its_starts_readings_records_start_counter() {
     assert!(deserialize_request::<ExecuteRequest>(&malformed.to_string()).is_err());
 }
 
+/// Every pair a request can name, each reading of each registry row krust runs, in either mode:
+/// a row whose policy this build has no rule for, which no run can ask, is refused before the
+/// run; every other pair answers the run (it may stop at the start, or take the reading and
+/// step) and never panics, also where its row's choice does not take the reading.
+#[test]
+fn every_start_reading_is_refused_or_answers_in_either_mode() {
+    let (mut backend, own) = start_request(false);
+    let own = with(own, "maxDepth", 0.into());
+    for row in k_rust::k_rust_backend::open_point::PARAMETERS {
+        for reading in row.readings {
+            for mode in ["default", "strict"] {
+                let request = with(
+                    with(own.clone(), "readingMode", mode.into()),
+                    "startReadings",
+                    json!([{"parameter": row.name, "reading": reading}]),
+                );
+                if !row.choice_known() {
+                    assert_refused(execute(&mut backend, &request), row.name);
+                    continue;
+                }
+                let answer = execute(&mut backend, &request)
+                    .unwrap_or_else(|error| panic!("{} {reading} {mode}: {error}", row.name));
+                assert!(
+                    !answer["leaves"].as_array().expect("leaves").is_empty(),
+                    "{} {reading} {mode}",
+                    row.name
+                );
+            }
+        }
+    }
+}
+
 /// A search of c131's start that passes the start's readings records start-counter as an
 /// execution does: in default mode on every state and in the search's own `readings`, and in
 /// strict mode the start is an `indeterminate` entry at `open(start-counter)`. Without the field

@@ -3179,7 +3179,8 @@ pub enum BackendErrorKind {
 ///
 /// # Errors
 /// An error of kind [`BackendErrorKind::InvalidReadings`] naming the first pair whose parameter
-/// is no row of the registry krust runs, or whose reading is no reading of that row's entry.
+/// is no row of the registry krust runs or a row whose policy this build has no rule for
+/// (`Parameter::choice_known`), or whose reading is no reading of that row's entry.
 pub fn request_start_readings(
     pairs: &[wire::StartReadingArg],
 ) -> Result<Vec<k_rust_backend::open_point::ParameterReading>, BackendError> {
@@ -3200,6 +3201,12 @@ pub fn request_start_readings(
                 k_rust_backend::open_point::Parameter::named(&pair.parameter).ok_or_else(|| {
                     refused(format!("{:?} is no parameter krust runs", pair.parameter))
                 })?;
+            if !row.choice_known() {
+                return Err(refused(format!(
+                    "this build of krust knows no rule for {}'s policy, so no run asks it",
+                    row.name
+                )));
+            }
             let reading = row
                 .readings
                 .iter()
