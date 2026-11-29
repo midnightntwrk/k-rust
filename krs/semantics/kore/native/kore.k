@@ -3470,11 +3470,11 @@ module KORE-NATIVE
   rule apartAll(Fa, L:KorePattern, ListItem(V:KorePattern) Ls) => match(Fa, L, V) ==K apart andBool apartAll(Fa, L, Ls)
   rule apartAll(_, _, _) => false [owise]
 
-  // An undecided verdict where its number bears: the run ends with its answer, unless it is the one
-  // such verdict and a match section 5b splits on (splitAt, undecidedAt): then the end is
-  // conditioned (CONDNF).
+  // An undecided verdict where its number bears: the run ends with its answer, unless section 5b
+  // splits on it (the one such verdict, or each of several a ground left side split on: splitOnly,
+  // undecidedAt): then the end is conditioned (CONDNF).
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, Lo, Q, Seen, Fs, FL)
-        => undecidedAt(splitOnly(openVerdicts(Res, Lo), splitOne(splitAt(Cx, Sg, Rs, T, Lo), reqSplitAt(Cx, Sg, Rs, openNum(Res, Lo), T))),
+        => undecidedAt(splitOnly(openVerdicts(Res, Lo), splitCount(Cx, Sg, Rs, T, Lo), splitAt(Cx, Sg, Rs, T, Lo), reqSplitAt(Cx, Sg, Rs, openNum(Res, Lo), T)),
                        whyAnswer(relevantWhy(Res, Lo)), Cx, Rs, Sg, T, Q, Seen, Fs, FL) ... </k>
     requires relevantWhy(Res, Lo) =/=K noWhy andBool reqStopsAt(Res,Lo) ==K vals(.List)
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, noLeast, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>
@@ -3608,8 +3608,8 @@ module KORE-NATIVE
 
   // ---------------------------------------------------------------- 5b. conditioned ends (CONDNF)
   //
-  // Where the step's one undecided verdict at a term T is a ground left side L against T whose two
-  // heads differ, and the verdict rests on which element T is (an unnamed value or a residual
+  // Where an undecided verdict of the step at a term T is a ground left side L against T (several:
+  // below), and the verdict rests on which element T is (an unnamed value or a residual
   // inspected, silentAnswer: kk:t13-fn-no-equation's rest, kk:t14-total-no-equation's unnamed
   // value) or on the apart fact of the two heads no sentence states (kk:t423-unstated-fact-
   // conditional-end), the theory leaves undecided whether T is in L. T is a state, at most one
@@ -3619,8 +3619,10 @@ module KORE-NATIVE
   // from T twice (rule [t423-condnf-split]), and the finals are the union of the two runs' finals:
   //   - L not taken: T cut by L, the state's own condition (../SCHEMA.md 2.3, CONDNF, W1:
   //     \and{S}(T, \not{S}(L))); the rule is apart from T there. Where T is then final, that is the
-  //     final (rule [t423-condnf-final]). Where T steps by another rule, the cut would have to stand
-  //     beside a successor as a predicate, which W1 to W3 do not write: the verdict's ticket stays
+  //     final (rule [t423-condnf-final]). Where T steps by another rule, the cut stands beside
+  //     each successor as a predicate, \not{S}(\ceil{S, S}(\and{S}(L, T))), "T shares no element
+  //     with L" (k-rust-a8's spelling, 2026-11-29): the predicate form of W1's cut, true in exactly
+  //     the models the branch stands for, and carried with the state's other predicates
   //     ([t13-condnf-cut-steps]);
   //   - L taken: the predicate \ceil{S, S}(\and{S}(L, T)) (W2), carried to every state reached from
   //     T ([t13-condnf-successors]); under it L matches T, at the empty valuation, since T has at
@@ -3642,11 +3644,17 @@ module KORE-NATIVE
   // carried to every successor (unlike W1's cut): under P the rule's verdict is matched at Th
   // ([t14-condreq-taken]), under \not{S}(P) apart ([t14-condreq-cut]); nothing is evaluated for
   // either. P is the axiom's own predicate, its sides in SCHEMA 2.3's order (E1; reqInst).
-  // Kept as the verdict's ticket: another undecided verdict where the number bears beside it
-  // (openVerdicts), a left side with variables or a requires (but W3's), one whose head is T's, a
-  // verdict that rests on another fact (a one-way or a one-value fact, an overload family), and a
-  // cut T that steps. The current state's conditions ride in the readings as pCond, which only this
-  // section reads; a run where no split was made never holds it.
+  // Several undecided verdicts where the number bears, each a ground left side split on as above
+  // ([t14-condnf-each]): each is a predicate that holds or not in each model, independently of the
+  // others, so the run splits on one and asks T again under the new condition, where the others
+  // are still undecided and split in turn (c26: m against g(f(c)), then g(b) against it). A left
+  // side with T's head is split on as one with another head: T is at most one element and L is
+  // ground, so the argument above does not read the heads.
+  // Kept as the verdict's ticket: another undecided verdict where the number bears beside one that
+  // is not split on (openVerdicts, splitCount), or beside W3's, a left side with variables or a
+  // requires (but W3's), and a verdict that rests on another fact (a one-way or a one-value fact,
+  // an overload family). The current state's conditions ride in the readings as pCond, which only
+  // this section reads; a run where no split was made never holds it.
   syntax Param ::= "pCond" [symbol(pCond)]
   syntax CondSet ::= conds(KoreSort, List, List, Answer) [symbol(conds)]   // the end's sort, the predicates (sorted), the left sides T is cut by, the ticket a cut T that steps answers
                    | "noConds"                          [symbol(noConds)]
@@ -3671,8 +3679,9 @@ module KORE-NATIVE
     requires pCond in_keys(Sg)
 
   // The verdicts at a state under conditions: a ground left side with no requires that the state's
-  // predicates say it meets is matched ([t14-condnf-decided]), one it is cut by is apart; every
-  // other verdict is the search's (residResults).
+  // predicates say it meets is matched ([t14-condnf-decided]), one it is cut by, or whose cut a
+  // predicate carries (\not of the same \ceil, condCarry), is apart; every other verdict is the
+  // search's (residResults).
   syntax List ::= condResults(Ctx, Map, List, KorePattern) [function, total, symbol(condResults)]
                 | condRes(CondSet, Ctx, Map, Int, KorePattern, KorePattern, KorePattern) [function, total, symbol(condRes)]
   rule condResults(_, _, .List, _) => .List
@@ -3680,8 +3689,9 @@ module KORE-NATIVE
   rule condResults(Cx, Sg, ListItem(_) Rs, T:KorePattern) => condResults(Cx, Sg, Rs, T) [owise]
   rule [t14-condnf-decided]: condRes(conds(S:KoreSort, Ps, _, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, matched(.Map), R))
     requires condTaken(L) andBool listHas(Ps, condMeet(S, lhsTerm(L), T))
-  rule condRes(conds(S:KoreSort, Ps, Ns, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, apart, R))
-    requires condTaken(L) andBool notBool listHas(Ps, condMeet(S, lhsTerm(L), T)) andBool listHas(Ns, lhsTerm(L))
+  rule [t13-condnf-cut-apart]: condRes(conds(S:KoreSort, Ps, Ns, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, apart, R))
+    requires condTaken(L) andBool notBool listHas(Ps, condMeet(S, lhsTerm(L), T))
+     andBool (listHas(Ns, lhsTerm(L)) orBool listHas(Ps, \not { S } ( condMeet(S, lhsTerm(L), T) )))
   rule condRes(_, Cx, Sg, I, L:KorePattern, R:KorePattern, T:KorePattern) => residResults(Cx, Sg, ListItem(rl(I, L, R)), T) [owise]
   // W3: a rule with a requires whose term part matches T at Th, and whose requires instantiated
   // by Th (or its \not) is one of the state's predicates.
@@ -3723,19 +3733,30 @@ module KORE-NATIVE
   rule listHas(ListItem(X) L, Y) => X ==K Y orBool listHas(L, Y)
   rule listHas(_, _) => false [owise]
 
-  // The one undecided verdict where the number bears, and the left side split on.
+  // The undecided verdicts where the number bears, and the left side split on: the one verdict's
+  // (a ground left side or W3's requires), or, of several, the first rule's where every one is a
+  // ground left side split on (splitCount, the number of those, equals openVerdicts).
   syntax Int ::= openVerdicts(List, Least) [function, total, symbol(openVerdicts)]
   rule openVerdicts(.List, _) => 0
   rule openVerdicts(ListItem(res(I, undecided(_), _)) Rs, Lo) => 1 +Int openVerdicts(Rs, Lo) requires relevantAt(I, Lo)
   rule openVerdicts(ListItem(_) Rs, Lo) => openVerdicts(Rs, Lo) [owise]
-  syntax Split ::= splitOnly(Int, Split)                              [function, total, symbol(splitOnly)]
+  syntax Split ::= splitOnly(Int, Int, Split, Split)                  [function, total, symbol(splitOnly)]
                  | splitAt(Ctx, Map, List, KorePattern, Least)        [function, total, symbol(splitAt)]
                  | splitOne(Split, Split)                             [function, total, symbol(splitOne)]
                  | splitWhere(Ctx, Map, KorePattern, KorePattern)     [function, total, symbol(splitWhere)]
                  | splitTest(Facts, Map, KorePattern, KorePattern, CondSort) [function, total, symbol(splitTest)]
                  | splitVerdict(KorePattern, KoreSort, Match)         [function, total, symbol(splitVerdict)]
-  rule splitOnly(1, P) => P
-  rule splitOnly(_, _) => noSplit [owise]
+  rule splitOnly(1, _, P, Q) => splitOne(P, Q)
+  rule [t14-condnf-each]: splitOnly(N:Int, K:Int, P, _) => P requires N >Int 1 andBool K ==Int N
+  rule splitOnly(_, _, _, _) => noSplit [owise]
+  syntax Int ::= splitCount(Ctx, Map, List, KorePattern, Least) [function, total, symbol(splitCount)]
+               | splitHas(Split)                                [function, total, symbol(splitHas)]
+  rule splitCount(_, _, .List, _, _) => 0
+  rule splitCount(Cx, Sg, ListItem(rl(I, L:KorePattern, _)) Rs, T:KorePattern, Lo) => splitHas(splitWhere(Cx, Sg, L, T)) +Int splitCount(Cx, Sg, Rs, T, Lo)
+    requires relevantAt(I, Lo)
+  rule splitCount(Cx, Sg, ListItem(_) Rs, T:KorePattern, Lo) => splitCount(Cx, Sg, Rs, T, Lo) [owise]
+  rule splitHas(split(_, _, _)) => 1
+  rule splitHas(_) => 0 [owise]
   rule splitAt(_, _, .List, _, _) => noSplit
   rule splitAt(Cx, Sg, ListItem(rl(I, L:KorePattern, _)) Rs, T:KorePattern, Lo) => splitOne(splitWhere(Cx, Sg, L, T), splitAt(Cx, Sg, Rs, T, Lo))
     requires relevantAt(I, Lo)
@@ -3745,12 +3766,13 @@ module KORE-NATIVE
   rule splitWhere(Cx, Sg, L:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
     requires condTaken(L)
   rule splitWhere(_, _, _, _) => noSplit [owise]
-  // Two heads that differ, no overload axiom between them (section 3b), not decided by the state's
-  // conditions, and T no residual the readings mark defined (residMatch reads that one): the match is
-  // the heads' (section 4, headsAt), which rests on the apart fact alone, or on an unnamed value.
+  // No overload axiom between the two heads (section 3b), not decided by the state's conditions,
+  // and T no residual the readings mark defined (residMatch reads that one): the match rests on the
+  // apart fact of two heads alone, or on an unnamed value, at T or below a head T shares with L
+  // (c26: g(b) against g(f(c)) asks which element f(c) is); splitVerdict keeps those two answers.
   rule splitTest(Fa, Sg, `kore'App`(G:KoreSymbolId, .KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
     => splitVerdict(`kore'App`(G, .KoreSorts, Gp), S, match(Fa, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts)))
-    requires F =/=K G andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
+    requires notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
      andBool notBool condKnown(condsOf(Sg), S, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts))
      andBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
   rule splitTest(_, _, _, _, _) => noSplit [owise]
@@ -3758,7 +3780,7 @@ module KORE-NATIVE
     requires A ==K silentAnswer() orBool A ==K unsupported(ticketUnstated())
   rule splitVerdict(_, _, _) => noSplit [owise]
   syntax Bool ::= condKnown(CondSet, KoreSort, KorePattern, KorePattern) [function, total, symbol(condKnown)]
-  rule condKnown(conds(_, Ps, Ns, _), S:KoreSort, L:KorePattern, T:KorePattern) => listHas(Ps, condMeet(S, L, T)) orBool listHas(Ns, L)
+  rule condKnown(conds(_, Ps, Ns, _), S:KoreSort, L:KorePattern, T:KorePattern) => listHas(Ps, condMeet(S, L, T)) orBool listHas(Ns, L) orBool listHas(Ps, \not { S } ( condMeet(S, L, T) ))
   rule condKnown(_, _, _, _) => false [owise]
   rule splitOne(splitReq(P:KorePattern, S:KoreSort, A:Answer), _) => splitReq(P, S, A)
 
@@ -3865,9 +3887,12 @@ module KORE-NATIVE
        <symbols> Sy </symbols> <attrs> At </attrs>
     requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool pCond in_keys(Sg)
 
-  // The successors of a state under conditions carry its predicates, not its cuts
-  // ([t13-condnf-successors]); a cut state that steps answers the cut verdict's ticket
-  // ([t13-condnf-cut-steps]).
+  // The successors of a state under conditions carry its predicates ([t13-condnf-successors]); a
+  // cut state's carry each of its cuts as the predicate \not{S}(\ceil{S, S}(\and{S}(L, T))) beside
+  // them ([t13-condnf-cut-steps], condCarry): a successor is no element of T, so W1's \not{S}(L)
+  // would not say it, while "T shares no element with L" is a fact of the model, true wherever the
+  // successor is reached from the cut T. The conds' ticket is the cut verdict's, which no live rule
+  // answers any more.
   rule condSuccs(_, .List) => .List
   rule condSuccs(conds(S:KoreSort, Ps, _, A:Answer), ListItem(U:KorePattern) Us) => ListItem(cst(U, conds(S, Ps, .List, A))) condSuccs(conds(S, Ps, .List, A), Us)
   rule condSuccs(C, ListItem(X) Us) => ListItem(X) condSuccs(C, Us) [owise]
@@ -3880,8 +3905,16 @@ module KORE-NATIVE
   rule [t13-condnf-successors]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
         => explore(Cx, Rs, Sg, Q unseen(condSuccs(condsOf(Sg), Us), Seen), Seen |Set listSet(condSuccs(condsOf(Sg), Us)), Fs, FL) ... </k>
     requires steppedWhy(cxFa(Cx), Sg, St, Us) ==K noWhy andBool pCond in_keys(Sg) andBool condCuts(condsOf(Sg)) ==K .List
-  rule [t13-condnf-cut-steps]: <k> stepped(Cx, _, Sg, St:KorePattern, Us, _, _, _, _) => ended(stopEnd(condTicket(condsOf(Sg)))) ... </k>
+  rule [t13-condnf-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condCarry(condsOf(Sg), St), Us), Seen), Seen |Set listSet(condSuccs(condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>
     requires steppedWhy(cxFa(Cx), Sg, St, Us) ==K noWhy andBool pCond in_keys(Sg) andBool condCuts(condsOf(Sg)) =/=K .List
+  syntax CondSet ::= condCarry(CondSet, KorePattern) [function, total, symbol(condCarry)]
+  syntax List ::= condCutPreds(KoreSort, List, KorePattern, List) [function, total, symbol(condCutPreds)]
+  rule condCarry(conds(S:KoreSort, Ps, Ns, A:Answer), T:KorePattern) => conds(S, condCutPreds(S, Ns, T, Ps), .List, A)
+  rule condCarry(C, _) => C [owise]
+  rule condCutPreds(_, .List, _, Ps) => Ps
+  rule condCutPreds(S:KoreSort, ListItem(L:KorePattern) Ns, T:KorePattern, Ps) => condCutPreds(S, Ns, T, condAdd(\not { S } ( condMeet(S, L, T) ), Ps))
+  rule condCutPreds(S:KoreSort, ListItem(_) Ns, T:KorePattern, Ps) => condCutPreds(S, Ns, T, Ps) [owise]
 
   // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
   // the end. Every fork is of one reading, a mark (evNeeds is made by residual's pResid and by
@@ -11928,7 +11961,7 @@ module KORE-NATIVE
   rule dvMatchBy(false, dvLitFloat(fVal(A)), dvLitFloat(fVal(B))) => #if fSame(A, B) #then matched(.Map) #else apart #fi [priority(40)]
   syntax Bool ::= fSame(Float, Float) [function, total, symbol(fSame)]
   rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
-                      andBool signFloat(A) ==Bool signFloat(B)
+                      andBool (signFloat(A) ==Bool signFloat(B))   // bracketed: BOOL's ==Bool is below andBool
 
   // The Float case of litOf and dvRead (as STRSLICE's String case, tried first). A sort whose hook
   // is FLOAT.Float carries no other hook (hookIs), so it is neither String's sort, nor Bytes's, nor a
