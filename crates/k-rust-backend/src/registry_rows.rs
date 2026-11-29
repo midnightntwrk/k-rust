@@ -217,14 +217,12 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// The hooks without an evaluator whose refusal on values names rows, and the rows: each row's
 /// point is an application of the hook (or, for a namespace `NS.`, of a hook of the namespace)
 /// off its described arguments. The refusal itself is no reading of the rows, and krust refuses
-/// the in-domain applications too, for want of an evaluator. A `RangeMap` value is itself an
-/// application of a `RANGEMAP` hook left unevaluated (`builtin::rangemap`), and which one a step
-/// refuses first depends on the value's shape (`updateRng(.RangeMap, R, V)` is refused at
-/// `RANGEMAP.unit`), so every `RANGEMAP` refusal names the rows of the hooks still without an
-/// evaluator off their described arguments: `updateRng` at an improper range
-/// (rangemap-update-improper-range) and `removeRng` and `removeAll` at one
-/// (rangemap-remove-improper-range). rangemap-off-domain's and rangemap-empty-range-element's
-/// points have an evaluator, and a refusal names them no longer.
+/// the in-domain applications too, for want of an evaluator. A key ending in `.` names every hook
+/// of that namespace. No `RANGEMAP` refusal names a row: every `RANGEMAP` row's point
+/// (rangemap-off-domain, rangemap-empty-range-element, rangemap-update-improper-range at
+/// `updateRng`, rangemap-remove-improper-range at `removeRng` and `removeAll`) is read by an
+/// evaluator (`builtin::rangemap`), and the hooks still without one (`.RangeMap`, `keys`,
+/// `keys_list`, `values`) have no row of their own.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
     (
@@ -240,13 +238,6 @@ const REFUSALS: &[(&str, &[&str])] = &[
         ],
     ),
     ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
-    ("RANGEMAP.", RANGEMAP_REFUSAL_ROWS),
-];
-
-/// The rows every `RANGEMAP` refusal names ([`REFUSALS`]).
-const RANGEMAP_REFUSAL_ROWS: &[&str] = &[
-    "rangemap-update-improper-range",
-    "rangemap-remove-improper-range",
 ];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
@@ -453,9 +444,17 @@ mod tests {
             detail: "this backend does not evaluate FLOAT.minValue to the format p113x15".into(),
         };
         assert!(!refusal_text("FLOAT.minValue", &format).contains("float-min-value-off-domain"));
-        // Every RANGEMAP hook, the unit a value's shape may make refused first included.
-        for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.updateRng"] {
-            assert_eq!(refusal_rows(hook), RANGEMAP_REFUSAL_ROWS, "{hook}");
+        // The RANGEMAP hooks whose off-domain points are rows have evaluators, which read them
+        // (`builtin::rangemap`): no RANGEMAP refusal names a row, the unit's included.
+        for hook in [
+            "RANGEMAP.unit",
+            "RANGEMAP.elementRng",
+            "RANGEMAP.updateRng",
+            "RANGEMAP.removeRng",
+            "RANGEMAP.removeAll",
+            "RANGEMAP.keys_list",
+        ] {
+            assert!(refusal_rows(hook).is_empty(), "{hook}");
         }
         // The key a range map's `choice` gives at two or more keys names its own row.
         assert_eq!(

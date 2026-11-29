@@ -479,6 +479,10 @@ pub struct SortInfo {
     pub hook: Option<Name>,
     pub has_domain_values: bool,
     collection: Option<CollectionSort>,
+    /// At a sort hooked `RANGEMAP.RangeMap`, the unit, element and concatenation symbols its
+    /// `unit`, `element` and `concat` attributes name ([`BackendDefinition::range_map_symbols`]).
+    /// A range map has no term of its own: it is written with these symbols.
+    range_map: Option<CollectionSymbols>,
     /// At a cell collection's sort, its instance sort and how one instance is held
     /// ([`CellCollection`]).
     cell_collection: Option<CellCollection>,
@@ -532,6 +536,16 @@ pub(crate) struct KeyProjection {
     cell: Name,
     /// The position `i` of the argument the equation's right side is.
     position: usize,
+}
+
+/// The unit, element and concatenation symbols of a `RANGEMAP.RangeMap` sort
+/// ([`BackendDefinition::range_map_symbols`]): a range map has no term of its own, and a value
+/// of the sort is written with these.
+#[derive(Clone, Debug)]
+pub(crate) struct RangeMapSymbols {
+    pub(crate) unit: Arc<Symbol>,
+    pub(crate) element: Arc<Symbol>,
+    pub(crate) concat: Arc<Symbol>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -3670,11 +3684,13 @@ impl BackendDefinition {
                 };
                 reject_duplicates(parameters)?;
                 let collection = collection_sort(attributes)?;
+                let range_map = range_map_sort(attributes)?;
                 let info = SortInfo {
                     parameters: parameters.iter().cloned().map(Into::into).collect(),
                     hook: attributes.string(KoreAttribute::Hook)?.map(Into::into),
                     has_domain_values: attributes.has(KoreAttribute::HasDomainValues),
                     collection,
+                    range_map,
                     cell_collection: None,
                     instance_of: None,
                 };
@@ -4546,6 +4562,35 @@ impl BackendDefinition {
             Some(CollectionMetadata::List(list)) => Some(list.clone()),
             _ => None,
         }
+    }
+
+    /// The symbols a range map of `sort` is written with, where `sort` is hooked
+    /// `RANGEMAP.RangeMap`: the unit, element and concatenation its attributes name, each
+    /// declared without sort parameters at the result sort `sort`, taking no argument, two (a
+    /// range and a value) and two of `sort`. `None` elsewhere: such a sort names no symbols a
+    /// value of it can be written with.
+    pub(crate) fn range_map_symbols(&self, sort: &Sort) -> Option<RangeMapSymbols> {
+        let SortNode::Application { name, .. } = sort.node() else {
+            return None;
+        };
+        let names = self.sorts.get(name)?.range_map.as_ref()?;
+        let declared = |name: &Name, arguments: &[Option<&Sort>]| {
+            let symbol = self.symbols.get(name)?;
+            (symbol.sort_variables.is_empty()
+                && symbol.result_sort == *sort
+                && symbol.argument_sorts.len() == arguments.len()
+                && symbol
+                    .argument_sorts
+                    .iter()
+                    .zip(arguments)
+                    .all(|(declared, wanted)| wanted.is_none_or(|wanted| declared == wanted)))
+            .then(|| symbol.clone())
+        };
+        Some(RangeMapSymbols {
+            unit: declared(&names.unit, &[])?,
+            element: declared(&names.element, &[None, None])?,
+            concat: declared(&names.concat, &[Some(sort), Some(sort)])?,
+        })
     }
 
     /// Returns the equations for function applications.
@@ -6260,6 +6305,37 @@ fn collection_sort(
             "collection sorts require unit, element, concat, and a collection hook".into(),
         )),
     }
+}
+
+/// The unit, element and concatenation symbols a sort hooked `RANGEMAP.RangeMap` names in its
+/// `unit`, `element` and `concat` attributes, the symbols a range map of the sort is written
+/// with; `None` at any other sort, or one that names them not all ([`collection_sort`] has
+/// already refused a sort that names only some).
+fn range_map_sort(
+    attributes: &kore::Attributes,
+) -> Result<Option<CollectionSymbols>, DefinitionError> {
+    if attributes.string(KoreAttribute::Hook)? != Some("RANGEMAP.RangeMap") {
+        return Ok(None);
+    }
+    let symbol = |attribute| {
+        attributes
+            .nullary_symbol(attribute)
+            .map(|name| name.map(Name::from))
+    };
+    Ok(
+        match (
+            symbol(KoreAttribute::Unit)?,
+            symbol(KoreAttribute::Element)?,
+            symbol(KoreAttribute::Concat)?,
+        ) {
+            (Some(unit), Some(element), Some(concat)) => Some(CollectionSymbols {
+                unit,
+                element,
+                concat,
+            }),
+            _ => None,
+        },
+    )
 }
 
 /// Builds each collection sort's description from its declaration, the one place a collection's

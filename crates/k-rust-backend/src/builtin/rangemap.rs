@@ -19,9 +19,17 @@
 //! ranges overlap. At their other ground arguments the application is the range map, defined,
 //! and left as the term that denotes it ([`defined_range_map`]); `.RangeMap`, `total`, is left
 //! unevaluated everywhere (`NotImplemented`). So a run that ends on, or branches on, a range map
-//! is still refused there. The hooks that build a range map, a `Set` or a `List`
-//! from one (`updateRng`, `removeRng`, `difference`, `updateAll`, `removeAll`, `keys`,
-//! `keys_list`, `values`) have no evaluator yet (`evaluated::NOT_EVALUATED`).
+//! is still refused there.
+//!
+//! The hooks that build a range map from range maps (`updateRng`, `removeRng`, `difference`,
+//! `updateAll`, `removeAll`) compute the bindings their descriptions state, key by key, and
+//! write the result in the symbols of the declared result sort, the unit, element and
+//! concatenation its attributes name ([`write`]): the ranges sorted by their lower bounds, each
+//! `R r|-> V`, concatenated from the lowest up, `.RangeMap` for none. A bound of a result range
+//! is a bound written in an argument, so nothing is spelled that the arguments do not spell.
+//! Without such a sort (no definition, or a result sort hooked otherwise) they are left
+//! unevaluated. `keys`, `keys_list` and `values` have no evaluator yet
+//! (`evaluated::NOT_EVALUATED`).
 //!
 //! The decided readings each answer rests on (kcore/open-points.toml):
 //!
@@ -40,16 +48,30 @@
 //!   where an execution in default mode takes krust's own pick `least-first`, the least key the
 //!   map binds, and records it ([`choice`]).
 //!
+//! - rangemap-update-improper-range (kk:t717-rangemap-update-improper-range): `M [ R <- V ]` at a
+//!   range that holds no key: `update-no-value` gives none, `update-unchanged` gives `M`.
+//! - rangemap-remove-improper-range (the same entry): `M [ R <- undef ]` and `removeAll(M, S)` at
+//!   such a range (an element of `S`): decided `rest`, which states nothing there, so a
+//!   default-mode run records `rest` and leaves the application unevaluated; `remove-unchanged`
+//!   (the range removes no key) and `remove-no-value` give their own.
+//! - rangemap-adjacent-keys-and-size (kk:t736-rangemap-keys-size): where an update writes a
+//!   range it inserts contiguous to a range of the map it updates, of one value, `merged` gives
+//!   the one range they make. A result whose inserted ranges fuse with none takes no reading.
+//!
 //! kk:t467-rangemap-inclusion (settled) gives `<=RangeMap`: every key of the first map is a key
-//! of the second bound to the same value.
+//! of the second bound to the same value. `difference` (domains.md:584-588) unbinds the keys the
+//! second map binds to the value the first binds them to; `updateAll` (596-602) binds the second
+//! map's keys to its values and every other key as the first map does; `removeRng` and
+//! `removeAll` (574-577, 610-613) unbind the keys of the range, of each range of the set.
 
 use num_bigint::BigInt;
 
 use super::{
-    BuiltinResult, HookResult, Stated, UnsupportedHookReason, absent_at_open_point, at_open_point,
-    at_open_points, bool_term, evaluate_equality, expect_arity, int_term, read_int,
+    BuiltinResult, HookResult, Stated, Undefinedness, UnsupportedHookReason, absent_at_open_point,
+    at_open_point, at_open_points, bool_term, evaluate_equality, expect_arity, int_term, read_int,
 };
 use crate::{
+    definition::RangeMapSymbols,
     matching::SortGraph,
     open_point::{OpenPoint, REST, chosen_or_picked, chosen_reading},
     term::{Sorts, Symbol, Term, TermKind},
@@ -57,6 +79,10 @@ use crate::{
 use std::sync::Arc;
 
 /// The registry's reading names this module reads.
+const UPDATE_NO_VALUE: &str = "update-no-value";
+const UPDATE_UNCHANGED: &str = "update-unchanged";
+const REMOVE_NO_VALUE: &str = "remove-no-value";
+const REMOVE_UNCHANGED: &str = "remove-unchanged";
 const NO_VALUE: &str = "no-value";
 const EMPTY_RANGE_NO_VALUE: &str = "empty-range-no-value";
 const MERGED: &str = "merged";
@@ -68,12 +94,26 @@ const EMPTY_NO_VALUE: &str = "empty-no-value";
 /// admit: the least key the map binds by Int's order, the lower bound of its lowest range.
 const LEAST_FIRST: &str = "least-first";
 
+/// `symbols`: the symbols of the applied symbol's result sort, where it is a range map sort
+/// ([`crate::definition::BackendDefinition::range_map_symbols`]), which a hook that builds a
+/// range map writes its result with.
 pub(super) fn evaluate(
     hook: &str,
     arguments: &[Term],
     sorts: Option<&SortGraph>,
+    symbols: Option<RangeMapSymbols>,
 ) -> HookResult<BuiltinResult> {
+    type Build = fn(&[Term], Option<&SortGraph>, &RangeMapSymbols) -> HookResult<BuiltinResult>;
+    let built = |build: Build| match &symbols {
+        Some(symbols) => build(arguments, sorts, symbols),
+        None => Ok(BuiltinResult::NotApplicable),
+    };
     match hook {
+        "RANGEMAP.updateRng" => built(update),
+        "RANGEMAP.removeRng" => built(remove),
+        "RANGEMAP.removeAll" => built(remove_all),
+        "RANGEMAP.difference" => built(difference),
+        "RANGEMAP.updateAll" => built(update_all),
         "RANGEMAP.elementRng" => element(arguments),
         "RANGEMAP.concat" => concat(arguments),
         "RANGEMAP.lookup" => lookup(arguments),
@@ -510,4 +550,322 @@ pub(super) fn chooses_among_several_keys(arguments: &[Term]) -> bool {
         [piece] => &piece.high - &piece.low > BigInt::from(1),
         _ => true,
     })
+}
+
+/// A range `[low, high)` an argument writes, its bounds as integers and as written: the keys a
+/// hook unbinds or overwrites ([`without`]).
+struct Cut<'a> {
+    low: &'a BigInt,
+    high: &'a BigInt,
+    low_term: &'a Term,
+    high_term: &'a Term,
+}
+
+impl Piece {
+    fn cut(&self) -> Cut<'_> {
+        Cut {
+            low: &self.low,
+            high: &self.high,
+            low_term: &self.low_term,
+            high_term: &self.high_term,
+        }
+    }
+}
+
+fn cut_of(range: &WrittenRange) -> Cut<'_> {
+    Cut {
+        low: &range.0,
+        high: &range.1,
+        low_term: &range.2,
+        high_term: &range.3,
+    }
+}
+
+/// `pieces`, disjoint and sorted by their lower bounds, with the keys of `cut` unbound: a piece
+/// that meets `cut` keeps its part below it, `[low, A)`, and its part above it, `[B, high)`, each
+/// bound to the piece's value, written with the piece's range constructor and, where `cut` ends
+/// it, `cut`'s own bound. Every other key keeps its binding. The result is disjoint and sorted.
+fn without(pieces: Vec<Piece>, cut: &Cut<'_>) -> Vec<Piece> {
+    let mut kept = Vec::with_capacity(pieces.len() + 1);
+    for piece in pieces {
+        if &piece.high <= cut.low || &piece.low >= cut.high {
+            kept.push(piece);
+            continue;
+        }
+        if &piece.low < cut.low {
+            kept.push(Piece {
+                high: cut.low.clone(),
+                high_term: cut.low_term.clone(),
+                ..piece.clone()
+            });
+        }
+        if &piece.high > cut.high {
+            kept.push(Piece {
+                low: cut.high.clone(),
+                low_term: cut.high_term.clone(),
+                ..piece
+            });
+        }
+    }
+    kept
+}
+
+/// The range map of `pieces`, disjoint and sorted by their lower bounds, as a term of the result
+/// sort written in its own `symbols`: `.RangeMap` where there is none, and otherwise each
+/// piece's element `R r|-> V`, concatenated from the lowest range up, nested to the left. The
+/// writing is one of the result's; a hook reading it reads its bindings, whatever the writing.
+fn write(symbols: &RangeMapSymbols, pieces: &[Piece]) -> Term {
+    pieces
+        .iter()
+        .map(|piece| {
+            Term::application(
+                symbols.element.clone(),
+                Sorts::EMPTY,
+                vec![piece.range_term(), piece.value.clone()],
+            )
+        })
+        .reduce(|left, right| {
+            Term::application(symbols.concat.clone(), Sorts::EMPTY, vec![left, right])
+        })
+        .unwrap_or_else(|| Term::application(symbols.unit.clone(), Sorts::EMPTY, vec![]))
+}
+
+/// The pieces of the map that binds the keys of `inserted` (disjoint, sorted) to its values and
+/// every other key as `base` (disjoint, sorted) binds it, and whether a range of `inserted` and
+/// a contiguous range of `base`, of one value, were fused into one range there
+/// (rangemap-adjacent-keys-and-size's `merged`). Contiguous ranges of one side are kept as that
+/// side writes them: their fusion is the concatenation's point,
+/// rangemap-contiguous-split-writing, which a hook observing the ranges reads. `None` where the
+/// equality of two such values is not decided.
+fn overwritten(
+    base: Vec<Piece>,
+    inserted: Vec<Piece>,
+    sorts: Option<&SortGraph>,
+) -> Option<(Vec<Piece>, bool)> {
+    let mut kept = base;
+    for piece in &inserted {
+        kept = without(kept, &piece.cut());
+    }
+    let mut pieces: Vec<(Piece, bool)> = kept
+        .into_iter()
+        .map(|piece| (piece, false))
+        .chain(inserted.into_iter().map(|piece| (piece, true)))
+        .collect();
+    pieces.sort_by(|(left, _), (right, _)| left.low.cmp(&right.low));
+    let mut result: Vec<Piece> = Vec::with_capacity(pieces.len());
+    let mut last_inserted = false;
+    let mut fused = false;
+    for (piece, is_inserted) in pieces {
+        if let Some(last) = result.last_mut()
+            && is_inserted != last_inserted
+            && last.high == piece.low
+            && evaluate_equality(&last.value, &piece.value, sorts)?
+        {
+            last.high = piece.high;
+            last.high_term = piece.high_term;
+            fused = true;
+        } else {
+            result.push(piece);
+        }
+        last_inserted = is_inserted;
+    }
+    Some((result, fused))
+}
+
+/// The map that binds the keys of `inserted` to its values over `base` ([`overwritten`]),
+/// written in `symbols`. Where an inserted range fuses with a contiguous range of `base`, the
+/// result's ranges rest on rangemap-adjacent-keys-and-size, whose `merged` gives the fused
+/// writing; another reading computes nothing here (`as-written`'s two ranges would be read as one
+/// by the observers' rangemap-contiguous-split-writing).
+fn updated(
+    symbols: &RangeMapSymbols,
+    base: Vec<Piece>,
+    inserted: Vec<Piece>,
+    sorts: Option<&SortGraph>,
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    let Some((pieces, fused)) = overwritten(base, inserted, sorts) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let map = BuiltinResult::Value(write(symbols, &pieces));
+    if !fused {
+        return Ok(map);
+    }
+    let point = OpenPoint::RANGEMAP_ADJACENT_KEYS_AND_SIZE;
+    let reading = chosen_reading(point, false);
+    at_open_point(point, &[reading], at, || match reading? {
+        MERGED => Some(Stated::Answer(map)),
+        REST => Some(Stated::Nothing),
+        _ => None,
+    })
+}
+
+/// `M [ R <- V ]` (domains.md:564-566): the map that binds the keys of `R` to `V` and every other
+/// key as `M` does. At a range that holds no key, empty or reversed, the answer rests on
+/// rangemap-update-improper-range: `update-no-value` gives none, `update-unchanged` gives `M`.
+fn update(
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    symbols: &RangeMapSymbols,
+) -> HookResult<BuiltinResult> {
+    expect_arity("RANGEMAP.updateRng", arguments, 3)?;
+    let (Some(pieces), Some((low, high, low_term, high_term, range))) =
+        (read(&arguments[0]), written_range(&arguments[1]))
+    else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let value = &arguments[2];
+    if !value.attributes().constructor_like {
+        return Ok(BuiltinResult::NotApplicable);
+    }
+    if low >= high {
+        let point = OpenPoint::RANGEMAP_UPDATE_IMPROPER_RANGE;
+        let reading = chosen_reading(point, false);
+        return at_open_point(point, &[reading], &arguments[0], || match reading? {
+            UPDATE_NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(
+                Undefinedness::Stated,
+            ))),
+            UPDATE_UNCHANGED => Some(Stated::Answer(BuiltinResult::Value(arguments[0].clone()))),
+            REST => Some(Stated::Nothing),
+            _ => None,
+        });
+    }
+    let inserted = Piece {
+        low,
+        high,
+        low_term,
+        high_term,
+        value: value.clone(),
+        range,
+    };
+    updated(symbols, pieces, vec![inserted], sorts, &arguments[0])
+}
+
+/// `updateRangeMap(M1, M2)` (domains.md:596-602): the map that binds the keys of `M2` to `M2`'s
+/// values and every other key as `M1` does.
+fn update_all(
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    symbols: &RangeMapSymbols,
+) -> HookResult<BuiltinResult> {
+    expect_arity("RANGEMAP.updateAll", arguments, 2)?;
+    let (Some(base), Some(inserted)) = (read(&arguments[0]), read(&arguments[1])) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    updated(symbols, base, inserted, sorts, &arguments[0])
+}
+
+/// A removal at a range that holds no key, empty or reversed (rangemap-remove-improper-range,
+/// decided `rest`, which states nothing there): `remove-unchanged` gives `unchanged`, the
+/// removal's answer with that range unbinding no key; `remove-no-value` gives none.
+fn removed_at_improper_range(at: &Term, unchanged: BuiltinResult) -> HookResult<BuiltinResult> {
+    let point = OpenPoint::RANGEMAP_REMOVE_IMPROPER_RANGE;
+    let reading = chosen_reading(point, false);
+    at_open_point(point, &[reading], at, || match reading? {
+        REMOVE_UNCHANGED => Some(Stated::Answer(unchanged)),
+        REMOVE_NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(
+            Undefinedness::Stated,
+        ))),
+        REST => Some(Stated::Nothing),
+        _ => None,
+    })
+}
+
+/// `M [ R <- undef ]` (domains.md:574-577): `M` with the keys of `R` unbound. At a range that
+/// holds no key the answer rests on rangemap-remove-improper-range, whose `remove-unchanged`
+/// gives `M`.
+fn remove(
+    arguments: &[Term],
+    _: Option<&SortGraph>,
+    symbols: &RangeMapSymbols,
+) -> HookResult<BuiltinResult> {
+    expect_arity("RANGEMAP.removeRng", arguments, 2)?;
+    let (Some(pieces), Some(range)) = (read(&arguments[0]), written_range(&arguments[1])) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    if range.0 >= range.1 {
+        return removed_at_improper_range(
+            &arguments[0],
+            BuiltinResult::Value(arguments[0].clone()),
+        );
+    }
+    Ok(BuiltinResult::Value(write(
+        symbols,
+        &without(pieces, &cut_of(&range)),
+    )))
+}
+
+/// `removeAll(M, S)` (domains.md:610-613): `M` with the keys of every range of `S`, a closed set
+/// of ranges (each a `KItem`, the injection of a range or a range), unbound. Where `S` holds a
+/// range that holds no key the answer rests on rangemap-remove-improper-range, whose
+/// `remove-unchanged` gives the removal of `S`'s other ranges.
+fn remove_all(
+    arguments: &[Term],
+    _: Option<&SortGraph>,
+    symbols: &RangeMapSymbols,
+) -> HookResult<BuiltinResult> {
+    expect_arity("RANGEMAP.removeAll", arguments, 2)?;
+    let Some(mut pieces) = read(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let TermKind::Set {
+        elements,
+        rest: None,
+        ..
+    } = arguments[1].kind()
+    else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    if elements.symbolic_keys() > 0 {
+        return Ok(BuiltinResult::NotApplicable);
+    }
+    let mut improper = false;
+    for element in elements.iter() {
+        let element = match element.kind() {
+            TermKind::Injection { term, .. } => term,
+            _ => element,
+        };
+        let Some(range) = written_range(element) else {
+            return Ok(BuiltinResult::NotApplicable);
+        };
+        if range.0 >= range.1 {
+            improper = true;
+            continue;
+        }
+        pieces = without(pieces, &cut_of(&range));
+    }
+    let removed = BuiltinResult::Value(write(symbols, &pieces));
+    if improper {
+        return removed_at_improper_range(&arguments[0], removed);
+    }
+    Ok(removed)
+}
+
+/// `M1 -RangeMap M2` (domains.md:584-588): `M1` with the keys unbound that `M2` binds to the value
+/// `M1` binds them to; a key `M2` binds to another value keeps its binding.
+fn difference(
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    symbols: &RangeMapSymbols,
+) -> HookResult<BuiltinResult> {
+    expect_arity("RANGEMAP.difference", arguments, 2)?;
+    let (Some(mut pieces), Some(right)) = (read(&arguments[0]), read(&arguments[1])) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    for other in &right {
+        let mut kept = Vec::with_capacity(pieces.len());
+        for piece in pieces {
+            if piece.high <= other.low || piece.low >= other.high {
+                kept.push(piece);
+                continue;
+            }
+            match evaluate_equality(&piece.value, &other.value, sorts) {
+                Some(true) => kept.extend(without(vec![piece], &other.cut())),
+                Some(false) => kept.push(piece),
+                None => return Ok(BuiltinResult::NotApplicable),
+            }
+        }
+        pieces = kept;
+    }
+    Ok(BuiltinResult::Value(write(symbols, &pieces)))
 }

@@ -2013,7 +2013,14 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Substitution) => {
                     substitution::evaluate(hook, arguments, definition)
                 }
-                Some(HookNamespace::RangeMap) => rangemap::evaluate(hook, arguments, sort_graph),
+                Some(HookNamespace::RangeMap) => rangemap::evaluate(
+                    hook,
+                    arguments,
+                    sort_graph,
+                    definition
+                        .zip(result_sort)
+                        .and_then(|(definition, sort)| definition.range_map_symbols(sort)),
+                ),
                 _ => Ok(BuiltinResult::Unsupported(
                     UnsupportedHookReason::NotImplemented,
                 )),
