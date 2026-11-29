@@ -1372,7 +1372,7 @@ fn c56_keq_at_a_bool_sort_of_another_name_answers_its_end() {
 }
 
 // c58-h3-keq-ctors-apart's KEQUAL part with its apartness carried by `constructor{}()`, not by
-// written facts (which krust reads on another branch): `a` and `b` two constructors of KItem.
+// written facts (c58's own, which the c58 test below reads): `a` and `b` two constructors of KItem.
 const KEQ_CTORS_APART: &str = r#"
 []
 module M
@@ -1417,6 +1417,40 @@ fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
     }
 }
 
+/// c57-h3-keq-literals-apart: `KEQUAL.eq` and `KEQUAL.ne` of `kseq(k(7), dotk)` and
+/// `kseq(k(8), dotk)` at `(K, K) : B`. The two literals of `N`, a sort hooked `INT.Int` alone, are
+/// different integers and so apart (kk:t405-hook-attribute [ruling.kore] (3)); `k` and `kseq` are
+/// one way by written facts, which carry that apartness up to the sequences. The end is end.toml's
+/// `c(false, true)` in both modes.
+#[test]
+fn c57_keq_of_sequences_of_apart_literals_answers_its_end() {
+    let control = "c57-h3-keq-literals-apart";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// c58-h3-keq-ctors-apart: `KEQUAL.eq` of `kseq(a, dotk)` and `kseq(b, dotk)`, where the text writes
+/// that `a` and `b` are apart and that `kseq` is one way, so the sequences are different elements.
+/// The end is end.toml's `c(false)` in both modes.
+#[test]
+fn c58_keq_of_sequences_of_written_apart_items_answers_its_end() {
+    let control = "c58-h3-keq-ctors-apart";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
 /// c1203-kdparam-t207-free-other-sig: `fr` hooked `FFI.free` at `(N) : N`, `N` hooked `INT.Int`.
 /// The library's value `.K` is no integer, so it lies outside the declared result sort, the
 /// point kk:t207-hook-result-sort (7). A strict run stops there, naming the row
@@ -1424,8 +1458,8 @@ fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
 /// `fr(5)` has no value; go's right side then denotes nothing, and under t03's default
 /// `applied-blocks` go has no successor and is no final: the end is no finals, both readings
 /// recorded. Before, every mode stopped at `FFI.free` having no evaluator (after the load, which
-/// refused `\dv{SortN{}}` for want of hasDomainValues). end.toml's `[default_end]` still names
-/// KK-T207-FFI-FREE-SIG, written before the scope note.
+/// refused `\dv{SortN{}}` for want of hasDomainValues). end.toml states the same: the end open on
+/// t207 and t03, and `[default_end]` no finals under those two defaults.
 #[test]
 fn c1203_free_at_an_int_sort_has_no_value_under_hook_carries() {
     let control = "c1203-kdparam-t207-free-other-sig";
