@@ -39,6 +39,10 @@ import {
   replaceKoreAttributesNative,
   runFuzzCampaignNative,
   wrapRewriteSidesNative,
+  nameLeftSideTopsNative,
+  terminateEquationArgumentsNative,
+  bindMembershipVariablesNative,
+  dropUnappliedAliasesNative,
   addHasDomainValuesNative,
   addKPreludeNative,
   markFreeConstructorsNative,
@@ -3950,6 +3954,73 @@ export interface KoreDomainValuesAdded {
  */
 export function wrapRewriteSides(definitionText: string): KoreFormRewrite<KoreRewriteWrap> {
   return JSON.parse(wrapRewriteSidesNative(definitionText)) as KoreFormRewrite<KoreRewriteWrap>
+}
+
+/**
+ * A named matching-logic identity a form rewrite applied (k-rust-kore's `form_rewrites::Identity`,
+ * where each is argued):
+ * - `top-argument-fresh-variable`: `c(…, \top{S}(), …)` ≡ `∃V:S. c(…, V, …)`, `V` fresh, written
+ *   free on a rule's left side (kk:t124: `\top` at an argument denotes every element);
+ * - `and-top-left-unit`: `\and{S}(\top{S}(), φ)` ≡ `φ`; `and-top-right-unit`: `\and{S}(φ, \top{S}())` ≡ `φ`;
+ * - `membership-as-pattern`: `\in{S, R}(X, P)` ≡ `\in{S, R}(X, \and{S}(P, X))`, `X` an element variable;
+ * - `unapplied-alias-dropped`: an alias that no pattern applies is dropped.
+ */
+export type KoreIdentity =
+  | 'top-argument-fresh-variable'
+  | 'and-top-left-unit'
+  | 'and-top-right-unit'
+  | 'membership-as-pattern'
+  | 'unapplied-alias-dropped'
+
+/** One place a form rewrite applied a named identity. */
+export interface KoreIdentityApplied {
+  module: string
+  /** The sentence's index among the module's sentences in the input, from 0, every kind counted. */
+  sentence: number
+  identity: KoreIdentity
+  /** The identity as an equation. */
+  statement: string
+  /** The sort at which it applied, as KORE writes it. */
+  sort: string
+  /** The variable written (`V:S`), the alias dropped, or null for a unit law. */
+  name: string | null
+}
+
+/**
+ * The KORE definition `definitionText` with each `\top{S}()` argument of an application on a
+ * rule's left side written as a fresh element variable (`top-argument-fresh-variable`), and each
+ * two-operand `\and` with a `\top` operand at such an argument written as its other operand
+ * (`and-top-left-unit`, `and-top-right-unit`). Right sides, equations, predicates and the sides'
+ * own `\and`s are not touched; only the changed bytes are new.
+ */
+export function nameLeftSideTops(definitionText: string): KoreFormRewrite<KoreIdentityApplied> {
+  return JSON.parse(nameLeftSideTopsNative(definitionText)) as KoreFormRewrite<KoreIdentityApplied>
+}
+
+/**
+ * The KORE definition `definitionText` with the bare `\in{S, R}(…)` that ends a function equation's
+ * argument conjunction written `\and{R}(\in{S, R}(…), \top{R}())` (`and-top-right-unit`).
+ */
+export function terminateEquationArguments(definitionText: string): KoreFormRewrite<KoreIdentityApplied> {
+  return JSON.parse(terminateEquationArgumentsNative(definitionText)) as KoreFormRewrite<KoreIdentityApplied>
+}
+
+/**
+ * The KORE definition `definitionText` with each `\in{S, R}(X, P)` conjunct of a function
+ * equation's arguments, `X` an element variable named on the equation's right or in its requires,
+ * written `\in{S, R}(X, \and{S}(P, X))` (`membership-as-pattern`).
+ */
+export function bindMembershipVariables(definitionText: string): KoreFormRewrite<KoreIdentityApplied> {
+  return JSON.parse(bindMembershipVariablesNative(definitionText)) as KoreFormRewrite<KoreIdentityApplied>
+}
+
+/**
+ * The KORE definition `definitionText` without each alias declaration that holds a `\mu`, `\nu`
+ * or `\next` and that no pattern of the text or of `also` (pattern texts read with it, such as a
+ * start) applies (`unapplied-alias-dropped`). Throws where a pattern of `also` does not parse.
+ */
+export function dropUnappliedAliases(definitionText: string, also: string[]): KoreFormRewrite<KoreIdentityApplied> {
+  return JSON.parse(dropUnappliedAliasesNative(definitionText, also)) as KoreFormRewrite<KoreIdentityApplied>
 }
 
 /**
