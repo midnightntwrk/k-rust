@@ -1579,6 +1579,98 @@ fn a_grammar_mutant_that_rejects_an_accepted_case_is_killed() {
     );
 }
 
+/// A halt of lexing is no rejection (kink/trust.md, "What a grammar kill trusts"). The literal
+/// token production `"1" [token, prec(1)]` beside `Int`'s regex, which matches `1` at its whole
+/// length at `prec(2)`, makes k-rust stop lexing a program that writes `1` there, taking no
+/// reading of the token (`ParseError::LexingHalt`, `kk:t433-literal-own-prec-before-regex`). On
+/// a grammar mutant's side the accepted `1 + 2` is then `refused`, `unknown`
+/// (`grammar-mutant-refuses`, `inputs`/`lexing-halt`), not a `mutant-rejects` kill, while a case
+/// without the token still parses alike; on the specification's side a program that writes it
+/// is refused `inputs`/`lexing-halt`, and its `rejected = "parse"` statement is not met.
+#[test]
+fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
+    use serde_json::json;
+    let literal = "Exp ::= Int\n               | \"1\" [token, prec(1)]\n";
+    let dir = scratch("run-grammar-halt");
+    write(&dir.join("calc.k"), CALC_K);
+    write(
+        &dir.join("FLOW.toml"),
+        "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
+         [stop]\nbefore = [\"CALC.add\"]\n\n\
+         [[program]]\nid = \"halts\"\ntext = \"1 + 2\"\n\n\
+         [[program]]\nid = \"lexes\"\ntext = \"2 + 3\"\n",
+    );
+    let manifest = dir.join("FLOW.toml");
+    let mutations = dir.join("MUTATIONS.toml");
+    write(
+        &mutations,
+        &one_edit(
+            "halting-literal",
+            &format!(
+                "  production = \"add\"\n  find = \"Exp ::= Int\\n\"\n  replace = {}",
+                toml::Value::String(literal.to_owned()),
+            ),
+        ),
+    );
+    let (check, _) = check_list(&manifest, &mutations, None);
+    assert_eq!(row(&check, "halting-literal")["outcome"], "ok", "{check:#}");
+    let (document, _) = flow_support::corpus_run(&manifest, &mutations);
+    let halting = row(&document, "halting-literal");
+    assert_ne!(halting["status"], "killed", "{halting:#}");
+    assert_ne!(halting["direction"], "mutant-rejects", "{halting:#}");
+    let halts = &halting["grammar"][0];
+    assert_eq!(
+        (
+            &halts["program"],
+            &halts["reparse"],
+            &halts["verdict"],
+            &halts["reason"]
+        ),
+        (
+            &json!("halts"),
+            &json!("refused"),
+            &json!("unknown"),
+            &json!("grammar-mutant-refuses")
+        ),
+        "{halting:#}"
+    );
+    let detail = halts["detail"].as_str().unwrap();
+    assert!(
+        detail.contains("inputs/lexing-halt") && detail.contains("stopped at the token \"1\""),
+        "{halting:#}"
+    );
+    assert_eq!(halting["grammar"][1]["reparse"], "same", "{halting:#}");
+    // The specification itself writing the production: the program that writes `1` is refused
+    // `inputs`/`lexing-halt`, so its statement that it must be rejected at parse is not met.
+    let spec = scratch("admit-grammar-halt");
+    write(
+        &spec.join("calc.k"),
+        &CALC_K.replacen("Exp ::= Int\n", literal, 1),
+    );
+    write(
+        &spec.join("FLOW.toml"),
+        "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
+         [[program]]\nid = \"halts\"\ntext = \"1 + 2\"\nexpect = { rejected = \"parse\" }\n\n\
+         [[program]]\nid = \"lexes\"\ntext = \"2 + 3\"\n",
+    );
+    let admission = admit_manifest(&spec.join("FLOW.toml"));
+    assert!(
+        admission.record.refusal.is_none(),
+        "{}",
+        admission.record.text()
+    );
+    assert_eq!(
+        outcomes(&admission),
+        [
+            (
+                "halts".to_owned(),
+                Some(("inputs".into(), "lexing-halt".into()))
+            ),
+            ("lexes".to_owned(), None),
+        ]
+    );
+}
+
 /// `kink-flow run` through the library with the lock `lock` (written unless `locked`).
 fn locked_run(manifest: &Path, mutations: &Path, lock: &Path, locked: bool) -> (Value, bool) {
     kink_flow::search::run(
