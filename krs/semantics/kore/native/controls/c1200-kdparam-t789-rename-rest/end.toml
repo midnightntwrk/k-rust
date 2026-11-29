@@ -39,9 +39,10 @@ CONDNF, absorption), so the end is that one final, unconditioned. Under undefine
 would hold go where the application has none as well, so the end rests on t03's default as well as on
 t468's row.
 What this control tells. t789-closure-none-taken (no value at any argument) gives {}, which is not this
-end. t789-any-member-taken (one value, unnamed) has this end's pattern by meaning; it is told apart
-only where a step reads whether the application has a value. Before KDPARAM kore.k answered
-KK-WAVE0-S2-PARAM here.
+end. Under the reading any-member the end has this end's pattern by meaning; the mutation
+t789-any-member-taken, which writes the unnamed application while no one-value fact is written, is
+told apart by the step's one-value check, which then answers KK-WAVE0-L3-UNSTATED (MUTATIONS.toml).
+Before KDPARAM kore.k answered KK-WAVE0-S2-PARAM here.
 '''
 
 [[end]]

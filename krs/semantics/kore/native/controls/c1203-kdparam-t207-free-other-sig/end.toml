@@ -42,4 +42,4 @@ open = ["kk:t207-hook-result-sort", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 unsupported = "KK-T207-FFI-FREE-SIG"
-defaults = { hook-at-declared-sort = "hook-carries" }
+defaults = { hook-at-declared-sort = "hook-carries", rule-blocks-with-undefined-result = "applied-blocks" }
