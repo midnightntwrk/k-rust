@@ -3302,6 +3302,27 @@ misunderstanding = "An evidence mutant of kk:t796-binder-middle-nonterminals, no
   find = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ X ]}:>KorePattern) requires X in_keys(M)'''
   replace = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ kvarOf(Fa, {M [ X ]}:>KorePattern) ] orDefault M [ X ]}:>KorePattern) requires X in_keys(M)'''
 
+# DEFCITE-B: kk:t796-binder-middle-nonterminals's point kvar-position (row
+# binder-middle-variable-position, default variable-last). Which argument of T[A / B] is the KVar is
+# chosen once per application, in substOneBy, before the walk meets any binder, so a binder of three
+# nonterminals meets the same rule as one of two: each mutant is t476's edit under t796's name, one
+# kore.k behaviour reached from two readings (as t802-rest-taken is t712-rest-taken's).
+[[mutation]]
+id = "t796-kvar-position-variable-first-taken"
+misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading variable-first: at a binder of three nonterminals, in T[A / B] the argument before the slash, A, is the KVar replaced, so (let x = x in x)[y / x] is let x = x in x (against the registry's decided default, parameter binder-middle-variable-position, default variable-last: B is the KVar replaced, as row substitution-variable-position reads it, the operation's argument order not turning on the binder it meets). The edit is t476-kvar-position-variable-first-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
+  replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, A), B)'''
+
+[[mutation]]
+id = "t796-kvar-position-position-rest-taken"
+misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading position-rest: at a binder of three nonterminals each interpretation takes one of the two arguments of T[A / B] as the KVar, and the value is what each gives, one term no sentence names where they differ (against the registry's decided default, parameter binder-middle-variable-position, default variable-last). The edit is t476-kvar-position-position-rest-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y; taken, the choices give y and x, and the value is the unnamed application subst(x, y, x) (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
+  replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => #if substKV(Fa, T, kvarOf(Fa, B), A) ==K substKV(Fa, T, kvarOf(Fa, A), B) #then substKV(Fa, T, kvarOf(Fa, B), A) #else sCapture #fi'''
+
 [[mutation]]
 id = "t469-empty-range-element-empty-range-unit-taken"
 misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-range-unit is taken at empty-range-element: [a, b) r|-> v at b <= a is .RangeMap, the map binding no key (against the registry's decided default empty-range-no-value, parameter rangemap-empty-range-element: no value). The edit is at rmBounds's rule for an empty or reversed range (rule t469-empty-range-no-value, kore.k section 12 (d)). native/controls/c1403-rangebuf-t469-empty-range-element kills it: under the default r(lod([3, 3) r|-> 1, 0, 9)) has no value, done of the empty set; taken, lod gives the default 9 and the run ends r(9)"
@@ -3687,6 +3708,20 @@ misunderstanding = "kk:t143-float-special-operands's point floor-infinity is tak
   file = "kore.k"
   find = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)'''
   replace = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(_, _, _)) => hUnnamed'''
+
+# --- KDDEFCITE-A: Float2Int at a NaN literal and a token Infinity (kore.k, fF2i), t143's point float2int-non-finite
+
+[[mutation]]
+id = "t143-float2int-non-finite-no-value-taken"
+misunderstanding = "The registry row float-to-int-non-finite's departing column no-value is taken (LLVM, measured: its interpreter aborts at Float2Int of +Infinity, -Infinity and NaN, cases 511-513): Float2Int has no value at a non-finite argument, against the point's one reading rest, the registry's decided default: Float2Int is declared total (domains.md:1662), so by the settled kk:t296-total-silent-hook it has exactly one value there, an integer no sentence names, the unnamed application. The edits are at the rules t143-float2int-non-finite-rest and t143-float2int-infinity-rest (kore.k, FLOATSLICE, fF2i). native/controls/c1005-float-float2int-nan kills it: {c(f2i(NaN))} under kore.k; taken, f2i(NaN) has no value and go no successor under applied-blocks, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-float2int-non-finite-rest]: fF2i(fNaN(_, _)) => hUnnamed'''
+  replace = '''rule [t143-float2int-non-finite-rest]: fF2i(fNaN(_, _)) => hNoValue'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-float2int-infinity-rest]: fF2i(fInf(_, _, _)) => hUnnamed'''
+  replace = '''rule [t143-float2int-infinity-rest]: fF2i(fInf(_, _, _)) => hNoValue'''
 
 # --- FLOATHOST2: the guards of the FLOAT hooks kore.k calls past them (kore.k, FLOATHOST)
 

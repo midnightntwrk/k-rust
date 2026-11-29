@@ -55,4 +55,4 @@ value = "some-or-none"
 parameter = "chr-ord-off-range"
 reading = "no-value"
 decided_by = "KCore"
-reason = "At kk:t174-chr-off-range, chrChar and ordChar are declared function and not total, and both a value and none are consistent with the text at a number that is no code point and at a string that is not one code point, so no-value chooses no string or integer no sentence names; the default names a hypothesis and discharges nothing."
+reason = '''chrChar and ordChar convert between a character, "a string containing a single code point", and its number (domains.md:1738-1739), and each is the other's inverse: chrChar(97) = "a" and ordChar("a") = 97. No character has the number 1114112 or -1, and "ab" is no single code point, so at those arguments the conversion has nothing to convert to (kk:t174-chr-off-range); clamping or wrapping a number would give a character whose number is another, which ordChar would not take back, and both are declared function and not total (1742-1743). Row chrchar-surrogate-number reads chrChar at a number no character has the same way, as row decodebytes-ill-formed-input reads decodeBytes at Bytes that encode no string.'''

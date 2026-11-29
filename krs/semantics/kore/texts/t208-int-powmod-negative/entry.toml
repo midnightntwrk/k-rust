@@ -53,7 +53,7 @@ parameter = "int-powmod-negative"
 policy = "stated-value-else-none"
 picks = ["integer-power", "no-value"]
 decided_by = "KCore"
-reason = "At kk:t208-int-powmod-negative every reading keeps A ^%Int B C equal in value to (A ^Int B) %Int C, so the point is answered by int-pow-negative's pick at the same A and B, never independently: integer-power at |A| = 1 and no-value elsewhere; the default names a hypothesis and discharges nothing."
+reason = '''A ^%Int B C "is equal in value to `(A ^Int B) %Int C`, but has a better asymptotic complexity" (domains.md:1229-1231): it is a faster way to a value ^Int and %Int already give, not an operation of its own. So at B < 0 and C not 0 it is the t-division remainder by C of the power where the power is an integer, 1 ^%Int -3 5 = 1 and (-1) ^%Int -3 5 = -1, and has no value where A ^Int B has none, at |A| > 1 and at A = 0 (kk:t208-int-powmod-negative (1)-(3); row int-pow-negative). Reading a negative exponent as a modular inverse, 2 ^%Int -1 5 = 3, would make the two terms differ in value, which is exactly what the sentence denies.'''
 
 [rules]
 hook = ["INT.powmod"]

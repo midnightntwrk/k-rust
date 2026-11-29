@@ -55,4 +55,4 @@ value = "some-or-none"
 parameter = "replace-negative-count"
 reading = "no-value"
 decided_by = "KCore"
-reason = "At kk:t175-replace-negative-count, replace is declared function and not total and both a value and none are consistent with its sentences at a negative count, so no-value chooses no string no sentence names; the default names a hypothesis and discharges nothing."
+reason = '''replace(S, N, R, times) "replaces the first `times` occurrences" (domains.md:1845), a count of occurrences, and no string has -1 occurrences of anything, so at a negative count the description names no occurrences to replace and no string (kk:t175-replace-negative-count). Reading -1 as 0, giving S, would answer a request the caller did not make and hide the mistake of passing a negative count. The module's own equations stop at Count >= 0 and leave the case out (1911-1916), and row memset-negative-count reads memsetBytes's count of bytes the same way; replace is declared function and not total (1853), so no value is open to it.'''
