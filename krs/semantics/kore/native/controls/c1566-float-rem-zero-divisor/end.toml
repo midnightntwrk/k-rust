@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c1566-float-rem-zero-divisor (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1566-FLOAT-REM-ZERO-DIVISOR"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); rem at (F, F) : F declared with
+hook{}("FLOAT.rem"), function and not total, as K's text declares %Float (domains.md:1567);
+constructors go and c of one argument, K-shaped; and the one rewrite axiom go => c(rem(5.0, 0.0)),
+each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+5.0 is a datum of binary64 (kk:t90-float-literal-forms (2)); 0.0 is a zero of binary64, of value 0
+under every reading of kk:t290-float-literal-neg-zero, so the quotient 5/0 names no real number and
+no integer is nearest it.
+kk:t536-float-rem-non-tie (settled) states F %Float G for finite floats of one format with G
+nonzero; a zero divisor is not ruled there (t536 (6)), and no other entry rules it. So the catalogue
+gives no value of rem(5.0, 0.0) to compute, and kore.k would not ask its host for one even where the
+host evaluated %Float: the application answers ticketFloatPointUnread (fGapBy, outside fGapDom),
+open work of kore.k's, never coverage; it moves when an entry rules the point. It is decided before
+the host gap of %Float (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM), met only inside the ruled domain.
+What this control tells. A reader that drops the nonzero divisor from %Float's domain (mutation
+t536-zero-divisor-unchecked) takes the application for one inside the ruled domain and answers the
+host ticket in place of this one.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"

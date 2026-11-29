@@ -1,0 +1,13 @@
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortInt{}, SortKItem{}}(
+        LblMInt2Signed'LParUndsRParUnds'MINT'Unds'Int'Unds'MInt{SortW{}}(
+          LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{SortW{}}(\dv{SortInt{}}("255"))
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)

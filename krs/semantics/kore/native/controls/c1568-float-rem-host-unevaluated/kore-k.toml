@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1568-float-rem-host-unevaluated.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   %Float alone, split off c1002-float-pow-rem-rat2float (whose run answers pow's host ticket first),
+#   on the shape of c1101-minthost-t561-pow: one program per host ticket.
+#   The text: a sort F declared with hook{}("FLOAT.Float"); rem at (F, F) : F declared with
+#   hook{}("FLOAT.rem"), function and not total, as K's text declares %Float (domains.md:1567);
+#   constructors go and c of two arguments, K-shaped; and the one rewrite axiom
+#   go => c(rem(5.0, 3.0), rem(-5.0, 3.0)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals are data of binary64 (kk:t90-float-literal-forms (2)), none a zero.
+#   The values. For finite floats of one format, the divisor nonzero and the quotient no tie, F %Float G
+#   is f - n*g, n the integer nearest f/g, where that is a datum: 5.0 %Float 3.0 is -1.0 (5/3 nearest
+#   2) and -5.0 %Float 3.0 is 1.0 (-5/3 nearest -2) (kk:t536-float-rem-non-tie, settled, points 1 and
+#   3). Neither quotient is halfway between two integers, so the tie of kk:t146-float-rem-tie is not
+#   reached, and neither result is a zero.
+#   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
+#   final (kk:t06-final-configuration). The end is {c(-1.0p53x11, 1.0p53x11)}, settled.
+#   What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rem
+#   (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), and such a gap is a kore.k ticket
+#   at that hook, never a reason to compute the hook in K: inside the ruled domain (one format, the
+#   divisor nonzero) kore.k answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM (fGap), the waiver of this
+#   control in native/FLOW.toml. That is open work; this end is the text's, which kore.k reaches when
+#   krust evaluates FLOAT.rem and the rule applying it tests t146's tie first. Once reached it tells the
+#   nearest integer from truncation (5.0 %Float 3.0 is 2.0 under fmod's truncated quotient) and the
+#   operand order.
+
+[inputs]
+DEF = { "$file" = "c1568-float-rem-host-unevaluated.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1568-FLOAT-REM-HOST-UNEVALUATED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
