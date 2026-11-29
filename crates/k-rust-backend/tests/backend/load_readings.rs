@@ -42,7 +42,10 @@ use k_rust_backend::{
     },
     rewrite::{ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern},
     rule::Predicate,
-    search::{IncompleteSearch, SearchOptions, search_graph},
+    search::{
+        IncompleteSearch, PatternPathSearchResult, PatternSearchResult, SearchOptions,
+        search_graph, search_pattern, search_pattern_paths,
+    },
     simplify::SimplificationOptions,
     smt::NoSolver,
 };
@@ -428,6 +431,129 @@ fn a_strict_run_time_use_of_the_discharge_halts_naming_the_parameter() {
         default.pattern.term,
         internal_term(&marked, "vp{}(s{}(z{}()))"),
         "{default:#?}"
+    );
+}
+
+/// The pattern search of `definition` from `subject` for any configuration (`X:SortS`) in `mode`,
+/// over its final states, as [`search_graph`]'s default search is.
+fn pattern_search(
+    definition: &BackendDefinition,
+    subject: &str,
+    mode: ReadingMode,
+) -> (PatternSearchResult, PatternPathSearchResult) {
+    let target = from(definition, "X:SortS{}");
+    let options = SearchOptions {
+        reading_mode: mode,
+        ..SearchOptions::default()
+    };
+    (
+        search_pattern(
+            definition,
+            from(definition, subject),
+            &target,
+            options.clone(),
+        ),
+        search_pattern_paths(definition, from(definition, subject), &target, options),
+    )
+}
+
+/// Whether `incomplete` is one entry, `start` stopped before any step by `go` at
+/// `open(anywhere-production-value)`, taking no reading: a strict search's halt there.
+fn stops_at_go_before_its_first_step(
+    definition: &BackendDefinition,
+    incomplete: &[IncompleteSearch],
+) -> bool {
+    matches!(
+        incomplete,
+        [IncompleteSearch::Indeterminate {
+            state,
+            reason: IndeterminateReason::OpenPoint { rule_id, point },
+        }] if rule_id == "go"
+            && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
+            && state.pattern == start(definition)
+            && state.depth == 0
+            && state.trace.is_empty()
+            && state.readings().is_empty()
+    )
+}
+
+/// A pattern search, of states or of paths, takes its definition's load readings as a search
+/// does: in default mode its record and each match and incomplete entry list
+/// `kk:t491-anywhere-production-value#is-value`, a match that rests on nothing else included
+/// (from `begin`, by `other`, to `m(z)`); from `start` the state the step by `go` reaches is
+/// reported undecided with the reading. In strict mode it takes none: from `begin` the match by
+/// `other` lists nothing, and from `start` the search stops before its first step, at the step by
+/// `go`, whose definedness the load discharged through the reading, naming the parameter.
+#[test]
+fn a_pattern_search_takes_the_load_readings_as_a_search_does() {
+    let marked = definition(PLAIN_VALUE_PRODUCTION);
+    let m_z = internal_term(&marked, "m{}(z{}())");
+
+    let (states, paths) = pattern_search(&marked, "begin{}()", ReadingMode::Default);
+    assert_eq!(states.readings, [IS_VALUE], "{states:#?}");
+    assert!(
+        matches!(
+            states.matches.as_slice(),
+            [found] if found.state.pattern.term == m_z && found.state.readings() == [IS_VALUE]
+        ),
+        "{states:#?}"
+    );
+    assert_eq!(paths.readings, [IS_VALUE], "{paths:#?}");
+    assert!(
+        matches!(
+            paths.matches.as_slice(),
+            [found] if found.witness.pattern.term == m_z
+                && k_rust_backend::diagnostic::parameter_readings(&found.witness.diagnostics)
+                    == [IS_VALUE]
+        ),
+        "{paths:#?}"
+    );
+
+    let (states, paths) = pattern_search(&marked, "start{}()", ReadingMode::Default);
+    assert_eq!(states.readings, [IS_VALUE], "{states:#?}");
+    assert!(
+        states.matches.is_empty()
+            && !states.incomplete.is_empty()
+            && states.incomplete.iter().all(|entry| matches!(
+                entry,
+                IncompleteSearch::Indeterminate { state, .. } if state.readings() == [IS_VALUE]
+            )),
+        "{states:#?}"
+    );
+    assert_eq!(paths.readings, [IS_VALUE], "{paths:#?}");
+
+    let (states, paths) = pattern_search(&marked, "begin{}()", ReadingMode::Strict);
+    assert_eq!(states.readings, [], "{states:#?}");
+    assert!(
+        matches!(
+            states.matches.as_slice(),
+            [found] if found.state.pattern.term == m_z && found.state.readings().is_empty()
+        ),
+        "{states:#?}"
+    );
+    assert_eq!(paths.readings, [], "{paths:#?}");
+    assert!(
+        matches!(
+            paths.matches.as_slice(),
+            [found] if found.witness.pattern.term == m_z
+                && k_rust_backend::diagnostic::parameter_readings(&found.witness.diagnostics)
+                    .is_empty()
+        ),
+        "{paths:#?}"
+    );
+
+    let (states, paths) = pattern_search(&marked, "start{}()", ReadingMode::Strict);
+    assert_eq!(states.readings, [], "{states:#?}");
+    assert!(states.matches.is_empty(), "{states:#?}");
+    assert!(
+        stops_at_go_before_its_first_step(&marked, &states.incomplete),
+        "{states:#?}"
+    );
+    assert_eq!(paths.readings, [], "{paths:#?}");
+    assert!(paths.matches.is_empty(), "{paths:#?}");
+    assert!(
+        stops_at_go_before_its_first_step(&marked, &paths.incomplete),
+        "{paths:#?}"
     );
 }
 
