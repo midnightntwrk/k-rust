@@ -341,6 +341,7 @@ fn subst_one(
     let mut candidates = BTreeSet::from([target.clone()]);
     collect_kvars(&replacement, kvar_sorts, &mut candidates)?;
     let middle_site = binder_with_a_middle_holding(body, &candidates, kvar_sorts)?;
+    let position_parts = variable_position_parts(body, &replacement, &target, kvar_sorts)?;
     let computed = match substitute(
         body,
         &target,
@@ -353,12 +354,9 @@ fn subst_one(
         SubstituteOutcome::Value(term) => BuiltinResult::Value(term),
         SubstituteOutcome::NotApplicable => return Ok(BuiltinResult::NotApplicable),
         SubstituteOutcome::Bottom => BuiltinResult::Bottom(Undefinedness::Stated),
-        SubstituteOutcome::MiddleCapture(at) => return at_middle_capture(&at),
+        SubstituteOutcome::MiddleCapture(at) => return at_middle_capture(&at, position_parts),
     };
-    match middle_site {
-        Some(at) => at_middle_variable_position(&at, computed),
-        None => Ok(computed),
-    }
+    at_variable_positions(middle_site.as_ref(), position_parts, variable, computed)
 }
 
 struct FreshNames {
@@ -422,6 +420,48 @@ const MIDDLE_CAPTURE: OpenPoint = OpenPoint::at("binder-middle-capture");
 const VARIABLE_LAST: ParameterReading =
     parameter_reading!(MIDDLE_VARIABLE_POSITION, "variable-last");
 
+/// kk:t476-substitution-capture-aware, point kvar-position, decided `variable-last`: which
+/// argument of `T[A / B]` is the `KVar` replaced (its (6)): `B`, replaced by `A`, under
+/// `variable-last`; `A`, replaced by `B`, under `variable-first`; either, as each interpretation
+/// gives, under `position-rest`. krust computes `variable-last`'s value.
+/// [`MIDDLE_VARIABLE_POSITION`] is this point at a binder of more than two nonterminals, and
+/// rests on this row.
+const VARIABLE_POSITION: OpenPoint = OpenPoint::at("substitution-variable-position");
+
+/// [`VARIABLE_POSITION`]'s reading `variable-last`, the one krust computes.
+const POSITION_VARIABLE_LAST: ParameterReading =
+    parameter_reading!(VARIABLE_POSITION, "variable-last");
+
+/// Whether the readings of [`VARIABLE_POSITION`] may give `T[A / B]` (`body`, `replacement`
+/// with its injections peeled, `target` the `KVar` `B`) different values. They give the same
+/// one, `T` itself, where `A` is the `KVar` `B` (each replaces the free occurrences of a `KVar`
+/// by that `KVar`), or where `A` is a `KVar` and neither it nor `B` occurs free in `T` (each
+/// replaces nothing; kk:t476 (6): `(lambda x . x)[y / x]` is `lambda x . x` under each).
+/// Everywhere else they may part: where one of the two occurs free, each reading replaces
+/// another `KVar` (`x[y / x]` is `y` under `variable-last` and `x` under `variable-first`), and
+/// where `A` is no `KVar` `variable-first` puts `B` in place of a KItem that is no `KVar`, the
+/// uncovered argument of kk:t476 (7), at which no reading of this row states `variable-last`'s
+/// value. A middle nonterminal's occurrence counts as free (kk:t796-binder-middle-nonterminals
+/// (1), (2)), and a `T` whose free `KVar`s are not known counts as one where they part, so the
+/// test may find a site where the readings agree, never miss one where they part.
+fn variable_position_parts(
+    body: &Term,
+    replacement: &Term,
+    target: &Name,
+    kvar_sorts: &KVarTokens,
+) -> HookResult<bool> {
+    let Some(first) = read_kvar(replacement, kvar_sorts) else {
+        return Ok(true);
+    };
+    if first == *target {
+        return Ok(false);
+    }
+    let Some(free) = free_kvars(body, kvar_sorts)? else {
+        return Ok(true);
+    };
+    Ok(free.contains(target) || free.contains(&first))
+}
+
 /// The first application of a `binder` production with a middle nonterminal (more than two
 /// arguments) in `body`, outside opaque subterms, one of whose middle nonterminals holds a `KVar`
 /// of `candidates`: the `KVar`s some reading of [`MIDDLE_VARIABLE_POSITION`] may replace (`B`,
@@ -461,16 +501,46 @@ fn binder_with_a_middle_holding(
     Ok(None)
 }
 
-/// `substOne`'s result `computed` (`variable-last`'s, a value or `\bottom`) at a body with a
-/// [`MIDDLE_VARIABLE_POSITION`] site `at` ([`binder_with_a_middle_holding`]): a default-mode
-/// run takes the registry's choice there, records it and, where it is `variable-last`, gives
-/// `computed`; a strict run stops; work no run answers with leaves the application unevaluated
-/// (`super::at_open_point`).
-fn at_middle_variable_position(at: &Term, computed: BuiltinResult) -> HookResult<BuiltinResult> {
-    let point = MIDDLE_VARIABLE_POSITION;
-    let reading = chosen_reading(point, false);
-    super::at_open_point(point, &[reading], at, || {
-        (reading? == VARIABLE_LAST.reading).then_some(super::Stated::Answer(computed))
+/// `substOne`'s result `computed` (`variable-last`'s, a value or `\bottom`), at the rows its
+/// value rests on: [`MIDDLE_VARIABLE_POSITION`] where the body has a site of it, `middle`
+/// ([`binder_with_a_middle_holding`]), and [`VARIABLE_POSITION`] where its readings may part
+/// (`position_parts`, [`variable_position_parts`]), at the argument `variable`, the `KVar` `B`.
+/// Where neither is read, `computed` is the value under every reading. Elsewhere a default-mode
+/// run takes the registry's choice at each, records it and, where each is `variable-last`,
+/// gives `computed`; a strict run stops, at the middle point where there is one; work no run
+/// answers with leaves the application unevaluated (`super::at_open_points`).
+fn at_variable_positions(
+    middle: Option<&Term>,
+    position_parts: bool,
+    variable: &Term,
+    computed: BuiltinResult,
+) -> HookResult<BuiltinResult> {
+    let mut readings = Vec::new();
+    if middle.is_some() {
+        let point = MIDDLE_VARIABLE_POSITION;
+        readings.push((point, chosen_reading(point, false), VARIABLE_LAST.reading));
+    }
+    if position_parts {
+        let point = VARIABLE_POSITION;
+        readings.push((
+            point,
+            chosen_reading(point, false),
+            POSITION_VARIABLE_LAST.reading,
+        ));
+    }
+    let Some(&(point, _, _)) = readings.first() else {
+        return Ok(computed);
+    };
+    let at = middle.unwrap_or(variable);
+    let taken: Vec<_> = readings
+        .iter()
+        .map(|&(point, reading, _)| (point, reading))
+        .collect();
+    super::at_open_points(point, &taken, at, || {
+        readings
+            .iter()
+            .all(|&(_, reading, last)| reading == Some(last))
+            .then_some(super::Stated::Answer(computed))
     })
 }
 
@@ -479,18 +549,22 @@ fn at_middle_variable_position(at: &Term, computed: BuiltinResult) -> HookResult
 /// [`MIDDLE_VARIABLE_POSITION`]: the inserted replacement lands in a middle nonterminal, outside
 /// the binder's bound term, holding the bound variable free. The row's default `rest` names no
 /// value, so krust computes none, the text's included: a default-mode run takes `rest` and
-/// `variable-last`, records both, and leaves the application unevaluated naming the point, its
+/// `variable-last` (of [`MIDDLE_VARIABLE_POSITION`], and of [`VARIABLE_POSITION`], on which it
+/// rests, where that row's readings part, `position_parts`), records them, and leaves the application unevaluated naming the point, its
 /// definedness unknown, which holds under every interpretation; a strict run stops at the
 /// point; work no run answers with leaves it unevaluated taking no reading
 /// (`super::at_open_points`).
-fn at_middle_capture(at: &Term) -> HookResult<BuiltinResult> {
-    let readings = [
+fn at_middle_capture(at: &Term, position_parts: bool) -> HookResult<BuiltinResult> {
+    let mut readings = vec![
         (MIDDLE_CAPTURE, chosen_reading(MIDDLE_CAPTURE, false)),
         (
             MIDDLE_VARIABLE_POSITION,
             chosen_reading(MIDDLE_VARIABLE_POSITION, false),
         ),
     ];
+    if position_parts {
+        readings.push((VARIABLE_POSITION, chosen_reading(VARIABLE_POSITION, false)));
+    }
     super::at_open_points(MIDDLE_CAPTURE, &readings, at, || None)
 }
 
@@ -1495,7 +1569,11 @@ mod tests {
         }
     }
 
+    /// `body[replacement / target]` in a default-mode run, which takes `variable-last` of
+    /// substitution-variable-position (kk:t476-substitution-capture-aware) where its readings
+    /// part, and gives that reading's value.
     fn run(body: Term, replacement: Term, target: Term) -> BuiltinResult {
+        let _run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         subst_one(&[body, replacement, target], &facts(), &sort_graph()).unwrap()
     }
 
@@ -2044,10 +2122,58 @@ mod tests {
             vec![kvar("x"), kvar("y"), kvar("x")],
         );
 
+        // `x[y / x]` is `y` under `variable-last`, which a default-mode run takes and records.
+        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         assert_eq!(
             crate::builtin::evaluate_in_definition(&application, &definition),
             Ok(Ok(BuiltinResult::Value(kvar("y"))))
         );
+        assert_eq!(scope.readings(), vec![POSITION_VARIABLE_LAST]);
+    }
+
+    /// `x[y / x]` is `y` under `variable-last` and `x` under `variable-first`
+    /// (kk:t476-substitution-capture-aware (6)): a strict run stops at
+    /// substitution-variable-position, and a default-mode run takes `variable-last`, records it
+    /// and gives `y`. `x[lambda y . y / x]`, whose `A` is no `KVar`, is `variable-first`'s
+    /// uncovered argument (7), so the readings part there too. They agree, and nothing is read,
+    /// where `A` is `B` (`x[x / x]`) and where neither occurs free in `T`
+    /// (`(lambda x . x)[y / x]`, and `w[y / x]`).
+    #[test]
+    fn the_variable_position_is_read_where_its_readings_part() {
+        use crate::builtin::open_point_scopes::assert_reads;
+        use crate::open_point::ReadingMode;
+        assert_reads(
+            VARIABLE_POSITION,
+            POSITION_VARIABLE_LAST.reading,
+            &BuiltinResult::Value(kvar("y")),
+            || subst_one(&[kvar("x"), kvar("y"), kvar("x")], &facts(), &sort_graph()),
+        );
+        let closed = Term::injection(val_sort(), exp_sort(), lambda("y", exp_var("y")));
+        assert_reads(
+            VARIABLE_POSITION,
+            POSITION_VARIABLE_LAST.reading,
+            &BuiltinResult::Value(closed.clone()),
+            || {
+                subst_one(
+                    &[exp_var("x"), closed.clone(), kvar("x")],
+                    &facts(),
+                    &sort_graph(),
+                )
+            },
+        );
+        for (body, replacement) in [
+            (exp_var("x"), kvar("x")),
+            (lambda("x", exp_var("x")), kvar("y")),
+            (exp_var("w"), kvar("y")),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, &body, &replacement, &kvar("x")),
+                    Ok((BuiltinResult::Value(body.clone()), Vec::new())),
+                    "{body:?}[{replacement:?} / x], {mode:?}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -2093,46 +2219,43 @@ mod tests {
     /// `(let x = x in x)[y / x]`: the middle `x` lies outside the bound term, so it is free and
     /// replaced, and the last one bound and kept. Which argument is the KVar decides the value
     /// (`variable-first` replaces `y`, which does not occur, and gives the term unchanged): a
-    /// default-mode run takes `variable-last`, records it and gives `let x = y in x`; a strict
-    /// run stops at binder-middle-variable-position.
+    /// default-mode run takes `variable-last` of binder-middle-variable-position and of
+    /// substitution-variable-position, on which it rests, records both and gives
+    /// `let x = y in x`; a strict run stops at binder-middle-variable-position.
     #[test]
     fn a_middle_occurrence_is_replaced_under_the_recorded_variable_position() {
+        use crate::open_point::ReadingMode;
+        let both = vec![VARIABLE_LAST, POSITION_VARIABLE_LAST];
         let body = let_in("x", exp_var("x"), exp_var("x"));
         let expected = BuiltinResult::Value(let_in("x", exp_var("y"), exp_var("x")));
-        crate::builtin::open_point_scopes::assert_reads(
-            MIDDLE_VARIABLE_POSITION,
-            VARIABLE_LAST.reading,
-            &expected,
-            || {
-                subst_one(
-                    &[body.clone(), kvar("y"), kvar("x")],
-                    &facts(),
-                    &sort_graph(),
-                )
-            },
+        assert_eq!(
+            in_mode(ReadingMode::Strict, &body, &kvar("y"), &kvar("x")),
+            Err(MIDDLE_VARIABLE_POSITION)
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Default, &body, &kvar("y"), &kvar("x")),
+            Ok((expected, both.clone()))
         );
         // `variable-first`'s KVar in a middle nonterminal reads the point too, where
         // `variable-last`'s does not occur: `(let x = y in x)[y / z]` is unchanged under
         // `variable-last` and replaces the middle `y` by `z` under `variable-first`.
         let body = let_in("x", exp_var("y"), exp_var("x"));
-        crate::builtin::open_point_scopes::assert_reads(
-            MIDDLE_VARIABLE_POSITION,
-            VARIABLE_LAST.reading,
-            &BuiltinResult::Value(body.clone()),
-            || {
-                subst_one(
-                    &[body.clone(), kvar("y"), kvar("z")],
-                    &facts(),
-                    &sort_graph(),
-                )
-            },
+        assert_eq!(
+            in_mode(ReadingMode::Strict, &body, &kvar("y"), &kvar("z")),
+            Err(MIDDLE_VARIABLE_POSITION)
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Default, &body, &kvar("y"), &kvar("z")),
+            Ok((BuiltinResult::Value(body.clone()), both))
         );
     }
 
     /// Where neither candidate KVar occurs in a middle nonterminal, the middle is the same under
     /// every reading, and the value rests on no question of binder-middle-variable-position:
-    /// no reading of it is taken and a strict run does not stop at it. A binder of two
-    /// nonterminals has no middle one and never reads the point.
+    /// no reading of it is taken and a strict run does not stop at it (nor at
+    /// substitution-variable-position, whose `KVar`s occur free nowhere there). A binder of two
+    /// nonterminals has no middle one and never reads the point; `(lambda y . x)[v / x]` reads
+    /// substitution-variable-position alone, its `x` free.
     #[test]
     fn a_middle_holding_neither_candidate_reads_no_variable_position() {
         use crate::open_point::ReadingMode;
@@ -2143,12 +2266,19 @@ mod tests {
                 Ok((BuiltinResult::Value(body.clone()), Vec::new())),
                 "{mode:?}"
             );
-            assert_eq!(
-                in_mode(mode, &lambda("y", exp_var("x")), &kvar("v"), &kvar("x")),
-                Ok((BuiltinResult::Value(lambda("y", exp_var("v"))), Vec::new())),
-                "{mode:?}"
-            );
         }
+        let lambda_body = lambda("y", exp_var("x"));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, &lambda_body, &kvar("v"), &kvar("x")),
+            Err(VARIABLE_POSITION)
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Default, &lambda_body, &kvar("v"), &kvar("x")),
+            Ok((
+                BuiltinResult::Value(lambda("y", exp_var("v"))),
+                vec![POSITION_VARIABLE_LAST]
+            ))
+        );
     }
 
     /// `(let y = x in y)[y / x]`, binder-middle-capture's case: the replacement `y` lands in the
@@ -2182,6 +2312,7 @@ mod tests {
             vec![
                 ParameterReading::of(MIDDLE_CAPTURE, crate::open_point::REST),
                 VARIABLE_LAST,
+                POSITION_VARIABLE_LAST,
             ]
         );
         // The same where the bound variable is the target itself: the middle `x` is free and
@@ -2199,7 +2330,7 @@ mod tests {
             in_mode(ReadingMode::Default, &body, &closed, &kvar("x")),
             Ok((
                 BuiltinResult::Value(let_in("y", closed.clone(), exp_var("y"))),
-                vec![VARIABLE_LAST]
+                vec![VARIABLE_LAST, POSITION_VARIABLE_LAST]
             ))
         );
     }

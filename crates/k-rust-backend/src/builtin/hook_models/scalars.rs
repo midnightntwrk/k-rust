@@ -407,7 +407,10 @@ fn bytes_model(hook: &str, arguments: &[Val]) -> Spec {
                 _ => Spec::bottom(),
             }
         }
-        // `#False` if `value` is not in [0..255], or if the length is negative.
+        // `#False` if `value` is not in [0..255], or if the length is negative. Inside that
+        // domain, how many bytes the padding adds is the open point bytes-pad-added-length
+        // (kk:t181-pad-at-least), whose default `fewest` the models' default-mode scope takes:
+        // max(length, the input's length) bytes.
         ("BYTES.padRight" | "BYTES.padLeft", [Bytes(bytes), Int(length), Int(value)]) => {
             Spec::partial(length.to_usize().zip(byte(value)).map(|(length, value)| {
                 let padding = vec![value; length.saturating_sub(bytes.len())];
