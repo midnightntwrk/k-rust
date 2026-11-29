@@ -685,8 +685,9 @@ impl NativeKoreDefinition {
     }
 
     /// The textual KORE pattern `pattern` with every collection of this definition's LIST, SET and
-    /// MAP sorts written in one form (`kore::canonical::order_collections`), printed at `width`
-    /// (100 by default).
+    /// MAP sorts written in one form (`kore::canonical::order_collections`), every associative
+    /// application of one operand first replaced by its operand (kk:t691-assoc-chain (1)(e)),
+    /// printed at `width` (100 by default).
     #[napi]
     pub fn order_collections(&self, pattern: String, width: Option<u32>) -> Result<String> {
         let mut pattern = pattern_from_text(&pattern).map_err(napi_error)?;
@@ -924,7 +925,9 @@ pub fn renumber_generated_variables_native(sentence: String) -> Result<String> {
 
 /// One sentence, as KORE definition JSON v1's `Sentence`, with the operands of each `\and` and
 /// `\or` of its pattern flattened and ordered (KB-6, `kore::canonical::order_connective_operands`).
-/// Both connectives are associative and commutative, so the sentence keeps its theory.
+/// Both connectives are associative and commutative, so the sentence keeps its theory. Every
+/// associative application of one operand is its operand (kk:t691-assoc-chain (1)(e)), replaced
+/// before the order reads it.
 #[napi]
 pub fn order_connective_operands_native(sentence: String) -> Result<String> {
     let mut sentence = read_sentence_json(&sentence)?;

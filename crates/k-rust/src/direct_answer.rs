@@ -360,10 +360,14 @@ pub fn load_reason(error: &DefinitionError) -> Reason {
 /// case, the class its ruling (5) states. A sort variable the start uses is a parameter no request
 /// declares (the start is read as an `axiom{}`'s pattern, with none in scope): t463's class does
 /// not name it, so krust answers its start ticket there rather than claim that entry's ruling. A
-/// raw character is refused before, naming its own entry, as the start's text is read. The
-/// conditions of a definition's sentences and modules are no pattern's.
+/// raw character is refused before, naming its own entry, as the start's text is read. An
+/// associative application with no operand is no pattern whatever the module declares
+/// (kk:t691-assoc-chain (1)(f)), not one of patterns 1 to 5, so it is refused naming that entry,
+/// as a raw character is. The conditions of a definition's sentences and modules are no
+/// pattern's.
 pub fn start_reason(condition: Condition) -> Reason {
     match condition {
+        Condition::AssociativeNoOperand => Reason::Refused(condition.entry()),
         Condition::UndeclaredSort
         | Condition::UndeclaredHead
         | Condition::SortArity

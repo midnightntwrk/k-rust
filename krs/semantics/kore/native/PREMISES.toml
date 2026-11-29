@@ -41,6 +41,7 @@ t409-as-integer-taken = ["defaults"]
 t409-unstated-taken-signed = ["defaults"]
 t409-unstated-taken-minuszero = ["defaults"]
 t409-unread-is-50-taken-rule = ["defaults"]
+t409-as-integer-taken-rule = ["defaults"]
 t409-rule-refuses-when-agree = ["ends"]
 t411-outside-step-taken = ["defaults"]
 t411-outside-step-taken-positive = ["defaults"]
@@ -84,6 +85,13 @@ t13-condnf-cut-lookup-dropped = ["silent"]
 t14-condnf-each-interim-taken = ["silent"]
 t14-condnf-each-some-split-taken = ["silent"]
 t14-condnf-heads-differ-taken = ["silent"]
+# CONDEND2: a left side with variables (t423 (6)(ii), (7); a8's ruling of 2026-11-30): the interim
+# answered again, its variables left free in the conditions, split among several verdicts, and the
+# overload family read as another fact.
+t423-condnf-var-interim-taken = ["silent"]
+t423-condnf-var-unbound-taken = ["ends"]
+t423-condnf-var-several-taken = ["silent"]
+t423-condnf-overload-interim-taken = ["silent"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]
@@ -297,6 +305,7 @@ t143-zero-divisor-nan-and-negative-zero-taken = ["defaults"]
 # KDFOLLOWB: t143's point zero-divisor, decided per case (each pick taken at the other's case above);
 # its reading rest, the residual FLOAT5 took. t143's point abs-nan, decided abs-nan; its reading rest.
 t143-zero-divisor-rest-taken = ["defaults"]
+t143-zero-divisor-signed-limits-taken-nandividend = ["defaults"]
 t143-abs-nan-rest-taken = ["defaults"]
 # KDFOLLOWD: t143's point neg-nan, decided neg-nan; its reading rest.
 t143-neg-nan-rest-taken = ["defaults"]
@@ -365,6 +374,7 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t407-as-written-taken" = ["defaults"]
 "t407-distinct-taken" = ["defaults"]
 "t407-meet-test-dropped" = ["defaults"]
+"t407-overload-equal-taken-unclosed" = ["defaults"]
 "t330-distinct-taken" = ["defaults"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
@@ -494,6 +504,10 @@ t796-kvar-position-position-rest-taken = ["defaults"]
 # rangemap-element-injective), off its default injectivity-unless-equated, at the rule that reads a
 # function symbol's one-way fact (t801-unless-equated-one-way).
 t469-injective-attribute-injective-word-taken = ["defaults"]
+# RMGUARD: the range map's guarded fact (k-rust-a8's ruling of 2026-11-30, A) dropped at its headGuard
+# case (t469-rangemap-guarded-fact); as KK-GUARDED-FACT's guard, it has no overlap or empty-range case
+# of its own (dec refuses both before such a term stands), so no mutation of one.
+rangemap-guarded-fact-unread = ["collections"]
 # FOLLOWC: kk:t147-float-defined-ops's point float-isinfinite-at-infinity-tokens, off its default ends,
 # at t144's comparison rule (t144-infinity-token-order-ends), which isInfinite's equation meets.
 t147-rest-taken = ["defaults"]
@@ -508,6 +522,8 @@ t356-fill-rest-taken = ["defaults"]
 t356-update-all-from-back-taken = ["defaults"]
 t356-fill-from-back-taken = ["defaults"]
 t456-rest-taken = ["defaults"]
+t456-rest-taken-get = ["defaults"]
+t456-rest-taken-update = ["defaults"]
 t456-update-top-bit-no-value = ["defaults"]
 # Lane T799: LIST.fill at a negative length, rest at kk:t799-list-fill-negative-length's points and at
 # kk:t356-list-off-range's.

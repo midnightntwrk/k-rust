@@ -4,8 +4,10 @@
 //! A text that breaks one is not a valid KORE definition, and is refused naming the catalogue
 //! entry that rules the condition: kk:t414-duplicate-declaration, kk:t415-import-order,
 //! kk:t416-undeclared-in-scope, kk:t417-undeclared-use, kk:t418-variable-binding,
-//! kk:t419-alias-sentence, kk:t412-ill-sorted-application, and kk:t492-raw-non-ascii-literal
-//! (below). Each condition is one the entry
+//! kk:t419-alias-sentence, kk:t412-ill-sorted-application, kk:t492-raw-non-ascii-literal
+//! (below), and kk:t691-assoc-chain (an associative application with no operand, which the reader
+//! parses as the grammar admits it, is no pattern: [`Condition::AssociativeNoOperand`]). Each
+//! condition is one the entry
 //! argues has no meaning, or one under which the text has a definite theory but is no valid
 //! definition all the same ([`Condition::definite`]). Every module is checked, each in its own
 //! scope: its declarations and those of the modules it imports, transitively, which an import
@@ -47,7 +49,8 @@ use super::ast::{
     VariableKind,
 };
 
-/// The condition a violation breaks, as kk:t414 to kk:t419 and kk:t412 rule them.
+/// The condition a violation breaks, as kk:t414 to kk:t419, kk:t412, kk:t492 and kk:t691 rule
+/// them.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum Condition {
     /// A module name declared more than once (definition 5).
@@ -124,6 +127,12 @@ pub enum Condition {
     /// has, and the same code point written as an escape is valid, so the text would have a
     /// definite theory.
     RawCharacterInLiteral,
+    /// A `\left-assoc` or `\right-assoc` application with no operand. The grammar admits it
+    /// (`kore-syntax.md`:168-169, 212-213), but the construct is notation for the fold of a
+    /// binary head over its operands (:211-219), and the fold of none has nothing to stand for:
+    /// the syntax gives it no unit, and with no operand there is no sort for it to take. So it is
+    /// no pattern, and a text holding one is no valid KORE text (kk:t691-assoc-chain (1)(f)).
+    AssociativeNoOperand,
 }
 
 /// The catalogue entry that rules [`Condition::RawCharacterInLiteral`], whose text is
@@ -152,8 +161,14 @@ pub enum Site {
     Pattern,
 }
 
+/// The catalogue entry that rules [`Condition::AssociativeNoOperand`]: an associative application
+/// with no operand is no pattern (kk:t691-assoc-chain (1)(f)).
+const ASSOCIATIVE_NO_OPERAND_ENTRY: &str = "kk:t691-assoc-chain";
+
 /// The entries in the order a text's first violation is chosen by (the family's ruling).
-const ENTRY_RANK: [&str; 8] = [
+/// kk:t691-assoc-chain is outside the family, whose ruling does not rank it; it comes last, so
+/// that it decides the first violation only of a text that breaks no condition the family rules.
+const ENTRY_RANK: [&str; 9] = [
     RAW_CHARACTER_ENTRY,
     "kk:t414-duplicate-declaration",
     "kk:t418-variable-binding",
@@ -162,6 +177,7 @@ const ENTRY_RANK: [&str; 8] = [
     "kk:t417-undeclared-use",
     "kk:t412-ill-sorted-application",
     "kk:t419-alias-sentence",
+    ASSOCIATIVE_NO_OPERAND_ENTRY,
 ];
 
 impl Condition {
@@ -192,6 +208,9 @@ impl Condition {
             Self::AliasLeftSignature => "kore-syntax.md Validity, definition 4b",
             Self::AliasResultSort => "kore-syntax.md Validity, definition 4c",
             Self::AliasFreeVariable => "kore-syntax.md Validity, definition 4d",
+            Self::AssociativeNoOperand => {
+                "kore-syntax.md:211-219, \\left-assoc and \\right-assoc as syntactic sugar"
+            }
             Self::RawCharacterInLiteral => "kore-syntax.md:17-29, String literals",
         }
     }
@@ -237,6 +256,7 @@ impl Condition {
             | Self::AliasLeftSignature
             | Self::AliasResultSort
             | Self::AliasFreeVariable => "kk:t419-alias-sentence",
+            Self::AssociativeNoOperand => ASSOCIATIVE_NO_OPERAND_ENTRY,
             Self::RawCharacterInLiteral => RAW_CHARACTER_ENTRY,
         }
     }
@@ -1549,6 +1569,25 @@ impl SentenceChecker<'_, '_> {
         variables: &[&str],
         node: usize,
     ) -> Option<Sort> {
+        // The fold of no operand stands for nothing, whatever the head and its declaration, so
+        // the form is reported first and has no sort; the head's own conditions are still read.
+        let no_operand = associativity.is_some() && operands.is_empty();
+        if no_operand {
+            self.report(
+                Condition::AssociativeNoOperand,
+                node,
+                format!(
+                    "\\{}-assoc of {} has no operand: an associative application with no \
+                     operands is no pattern (kk:t691-assoc-chain (1)(f))",
+                    if associativity == Some(Associativity::Left) {
+                        "left"
+                    } else {
+                        "right"
+                    },
+                    symbol.name
+                ),
+            );
+        }
         let mut sort_arguments_valid = true;
         for sort in &symbol.sort_parameters {
             sort_arguments_valid &= self.sort(sort, variables, node);
@@ -1627,7 +1666,11 @@ impl SentenceChecker<'_, '_> {
         };
         // `\left-assoc{}(f(a1, ..., an))` is `f(...f(f(a1, a2), a3)..., an)` and
         // `\right-assoc{}(f(a1, ..., an))` is `f(a1, f(a2, ...f(an-1, an)...))`: each
-        // application of the fold must satisfy the conditions.
+        // application of the fold must satisfy the conditions. With no operand there is no fold,
+        // reported above.
+        if no_operand {
+            return None;
+        }
         let [left, right] = expected.as_slice() else {
             self.report(
                 Condition::ArgumentCount,
@@ -1641,12 +1684,7 @@ impl SentenceChecker<'_, '_> {
             return Some(result);
         };
         let Some((first, rest)) = operands.split_first() else {
-            self.report(
-                Condition::ArgumentCount,
-                node,
-                "an associative application needs at least one operand".to_owned(),
-            );
-            return Some(result);
+            unreachable!("an associative application with no operand returned above");
         };
         match associativity {
             Associativity::Left => {

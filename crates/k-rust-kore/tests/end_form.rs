@@ -467,6 +467,59 @@ fn spellings_that_stay_apart() {
     );
 }
 
+// kk:t691-assoc-chain (1)(e): an associative application of one operand is that operand.
+
+#[test]
+fn a_one_operand_associative_application_is_its_operand() {
+    // `r(\left-assoc(cat(el(b))))` and `r(el(b))` are one end, under either notation, and a list
+    // holding both spellings has one final. A written end that keeps the notation has a law left
+    // unapplied.
+    let operand = r"Lblr{}(Lblel{}(Lblb{}()))";
+    for written in [
+        r"Lblr{}(\left-assoc{}(Lblcat{}(Lblel{}(Lblb{}()))))",
+        r"Lblr{}(\right-assoc{}(Lblcat{}(Lblel{}(Lblb{}()))))",
+    ] {
+        rewrites(written, operand);
+        assert_eq!(end(&[written]), end(&[operand]), "{written}");
+        assert_eq!(end(&[written, operand]), end(&[operand]), "{written}");
+        assert!(!normal_end(&[written]), "{written}");
+    }
+    assert!(normal_end(&[operand]));
+    // Nested ones collapse whole.
+    rewrites(
+        r"\left-assoc{}(Lblcat{}(\right-assoc{}(Lblg{}(Lblel{}(Lblb{}())))))",
+        r"Lblel{}(Lblb{}())",
+    );
+    // Two operands are kept, and so is none ((1)(f): no pattern, which validity refuses).
+    stays(r"Lblr{}(\left-assoc{}(Lblcat{}(Lblel{}(Lblb{}()), Lblel{}(Lblc{}()))))");
+    stays(r"Lblr{}(\left-assoc{}(Lblcat{}()))");
+
+    // The law is taken before the others, which read the operand it exposes. A1:
+    rewrites(
+        r"\and{SortS{}}(\left-assoc{}(Lblg{}(\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblb{}())))), \not{SortS{}}(Lblc{}()))",
+        r"\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblb{}()), \not{SortS{}}(Lblc{}()))",
+    );
+    // E1, then A2:
+    rewrites(
+        r"\and{SortS{}}(Lblb{}(), \equals{SortS{}, SortS{}}(\left-assoc{}(Lblg{}(Lbla{}())), Lbla{}()))",
+        "Lblb{}()",
+    );
+    // The list stage splits an `\or` final the law exposes:
+    assert_eq!(
+        end(&[r"\right-assoc{}(Lblg{}(\or{SortS{}}(Lblp{}(), Lblq{}())))"]),
+        end(&["Lblp{}()", "Lblq{}()"])
+    );
+    // C flattens and orders a nest the law exposes with the nest around it:
+    let laws = collection_laws();
+    let exposed = format!(
+        r"Lbl'Unds'Set'Unds'{{}}(\left-assoc{{}}(Lbl'Unds'Set'Unds'{{}}({})), {})",
+        set(3, 2),
+        set_item(1)
+    );
+    let expected = format!("Lbl'Unds'Set'Unds'{{}}({}, {})", set_item(1), set(2, 3));
+    assert_eq!(nf_with(&laws, &parsed(&exposed)), parsed(&expected));
+}
+
 // The list stage.
 
 fn end(texts: &[&str]) -> Vec<Pattern> {

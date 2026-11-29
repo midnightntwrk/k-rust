@@ -1313,6 +1313,35 @@ fn a_start_with_a_raw_character_is_refused_by_its_entry() {
     }
 }
 
+const BINARY_HEAD: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lblp{}(SortS{}, SortS{}) : SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+endmodule []
+";
+
+/// A start holding an associative application with no operand is no pattern, whatever its head
+/// declares (kk:t691-assoc-chain (1)(f)): it is refused naming that entry, under either notation
+/// and below the start's root, with (1)(f) in the cause.
+#[test]
+fn a_start_with_a_zero_operand_associative_application_is_refused_by_its_entry() {
+    for start in [
+        r"\left-assoc{}(Lblp{}())",
+        r"\right-assoc{}(Lblp{}())",
+        r"Lblp{}(Lbla{}(), \left-assoc{}(Lblp{}()))",
+    ] {
+        match answer(BINARY_HEAD, "M", start) {
+            DirectAnswer::Refused { entry, cause } => {
+                assert_eq!(entry, "kk:t691-assoc-chain", "{start}: {cause}");
+                assert!(cause.contains("(1)(f)"), "{start}: {cause}");
+            }
+            other => panic!("{start}: {other:?}"),
+        }
+    }
+}
+
 // A symbolic run: `f(a)` rewrites to `b`, and `f(X)` with `X` unknown is either. The
 // constructors' one-value sentences (form F1) are written as a kompiled text writes them: the
 // step binds `X` to `a`, reading it as one element, which is not what the tests over this text

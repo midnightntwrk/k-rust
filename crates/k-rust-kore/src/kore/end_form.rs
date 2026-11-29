@@ -16,7 +16,19 @@
 //! of the node and its children in normal form, with no search, so it may be applied at any
 //! depth.
 //!
-//! [`normalize_end_pattern`] is one bottom-up pass; at each node, after its children are in
+//! Before anything else, every `\left-assoc` or `\right-assoc` application of one operand is
+//! replaced by that operand, from the leaves up
+//! ([`super::canonical::collapse_one_operand_notation`], the canonical form's step, unchanged;
+//! kk:t691-assoc-chain (1)(e)). The notation stands for the fold of a chain of binary
+//! applications of its head over its operands, and the fold of one operand is that operand, of
+//! its own sort, whatever the head: both sides denote one set at every valuation in every model.
+//! It is taken first because the operand it exposes is what the other laws read: a nest of a
+//! concatenation (C), an `\and` under an `\and` (A1), a `\not` under a `\not` (N1), two equal
+//! sides of an `\equals` (E1), or an `\or` final the list splits. A form with two or more
+//! operands is kept, and so is one with none, which is no pattern (kk:t691-assoc-chain (1)(f)):
+//! validity refuses it, and the form does not repair it.
+//!
+//! [`normalize_end_pattern`] is then one bottom-up pass; at each node, after its children are in
 //! normal form, it applies, in this order:
 //!
 //! 1. C: a maximal nest of a LIST, SET or MAP concatenation is flattened, its units dropped, its
@@ -37,7 +49,9 @@
 //!    `t` denotes nothing the term operand does too (applications are strict, pointwise), and
 //!    where `t` denotes something the `\ceil` is the whole carrier. The applications are those
 //!    written out: `t` is a term with no `\left-assoc` or `\right-assoc` in it, and the path to it
-//!    crosses none (a8, 2026-11-28: the notation is left out of absorption).
+//!    crosses none (a8, 2026-11-28: the notation is left out of absorption). A one-operand form
+//!    is already its operand by then, so the notation left is one of two or more operands (or
+//!    none).
 //! 6. A4: the operands of `\and` and `\or` are ordered by [`Pattern`]'s total order (the order of
 //!    SCHEMA.md 2.3's "The normal form of a library collection", items 1 to 5) of each operand's
 //!    normal form with its variables renamed by first occurrence; operands with one key keep
@@ -84,25 +98,30 @@
 //! form is the written list with each final's variables renamed on its own
 //! ([`super::canonical::normalize_standalone_pattern`], and no law), the list's order not
 //! counted. A written `\or` or `\bottom` final at the end's sort, a final written twice, or a law
-//! left unapplied (`\and(t, \top)`) fails it. The renaming is per final, so a written end that
+//! left unapplied (`\and(t, \top)`, or a one-operand `\left-assoc`) fails it. The renaming is per final, so a written end that
 //! relies on a variable shared between two finals, or with the start, says something else in
 //! normal form; the test does not see that, and such an end is written without one.
 
 use super::ast::{Pattern, Sort, VariableKind};
 use super::canonical::{
-    CollectionLaws, flatten_connective, is_term, nest_symbol, normalize_commuting_exists,
-    normalize_standalone_pattern, order_collection_nest, renamed_by_first_occurrence,
+    CollectionLaws, collapse_one_operand_notation, flatten_connective, is_term, nest_symbol,
+    normalize_commuting_exists, normalize_standalone_pattern, order_collection_nest,
+    renamed_by_first_occurrence,
 };
 use crate::json_tree::Node;
 
 /// The normal form of one pattern of an end (the module documentation's laws), under the
-/// collection laws `laws` of the end's definition.
+/// collection laws `laws` of the end's definition: each one-operand associative application
+/// replaced by its operand ([`collapse_one_operand_notation`], kk:t691-assoc-chain (1)(e)), then
+/// the bottom-up pass.
 ///
 /// It is a fixed point of itself: `normalize_end_pattern(&normalize_end_pattern(p, laws), laws)`
 /// is `normalize_end_pattern(p, laws)`.
 #[must_use]
 pub fn normalize_end_pattern(pattern: &Pattern, laws: &CollectionLaws) -> Pattern {
-    let mut normal = super::walk::rebuild(pattern, |node, mut children: Vec<Pattern>| {
+    let mut collapsed = pattern.clone();
+    collapse_one_operand_notation(&mut collapsed);
+    let mut normal = super::walk::rebuild(&collapsed, |node, mut children: Vec<Pattern>| {
         // C at each maximal nest: a child that is a concatenation is the root of its nest
         // unless this node applies the same concatenation, in which case its nest goes on here
         // and is ordered at its own root.

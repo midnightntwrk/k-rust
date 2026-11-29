@@ -23,6 +23,8 @@
 #   unnamed application c(div(1.0p53x11, 0.0p53x11)) stands; under the reading rest (mutation
 #   t143-zero-divisor-rest-taken) the quotient is a residual of unknown definedness, which stands in the
 #   c-term too. The zero and NaN dividends are c1767-kdfollowb-t143-zero-divisor-picks's.
+#   The end rests on the one instance div(1.0, 0.0), where the policy takes signed-limits, so `defaults`
+#   names that pick.
 
 [inputs]
 DEF = { "$file" = "c507-floatslice-t143-zero-divisor.kore" }

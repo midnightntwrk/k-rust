@@ -359,3 +359,91 @@ fn the_first_violation_is_chosen_by_entry_rank() {
     let violation = first_violation(&parse_definition(text).unwrap()).unwrap();
     assert_eq!(violation.condition.entry(), "kk:t414-duplicate-declaration");
 }
+
+/// The declarations of kk:t691-assoc-chain's measurement: sorts S and U, constants a : S and
+/// u : U, a nullary p : S, and the binary cat(S, S) : S.
+const ASSOC_SIGNATURE: &str = "sort S{} [] sort U{} [] symbol a{}() : S{} [] symbol u{}() : U{} [] symbol p{}() : S{} [] symbol cat{}(S{}, S{}) : S{} []";
+
+/// An associative application with no operand parses, as the grammar admits it
+/// (`kore-syntax.md`:168-169, 212-213), and validity refuses it: the fold of no operand stands
+/// for no pattern (kk:t691-assoc-chain (1)(f)), at a binary head and at a nullary one alike, in a
+/// definition's axiom and in a pattern read against a module.
+#[test]
+fn an_associative_application_with_no_operand_parses_and_is_no_pattern() {
+    for (form, head) in [
+        ("left", "cat"),
+        ("right", "cat"),
+        ("left", "p"),
+        ("right", "p"),
+    ] {
+        let pattern = format!("\\{form}-assoc{{}}({head}{{}}())");
+        let text = format!(
+            "[] module M {ASSOC_SIGNATURE} axiom{{}} \\equals{{S{{}}, S{{}}}}({pattern}, a{{}}()) [] endmodule []"
+        );
+        let definition = parse_definition(&text).expect("no operand parses");
+        let violation = first_violation(&definition).expect("no operand is no pattern");
+        assert_eq!(
+            violation.condition,
+            Condition::AssociativeNoOperand,
+            "{pattern}"
+        );
+        assert_eq!(violation.condition.entry(), "kk:t691-assoc-chain");
+        assert_eq!(violation.sentence, Some(6), "{violation:?}");
+        assert!(
+            violation
+                .message
+                .contains("an associative application with no operands is no pattern (kk:t691-assoc-chain (1)(f))"),
+            "{violation:?}"
+        );
+        assert!(violation.message.contains(head), "{violation:?}");
+        assert_eq!(
+            violations(&definition).len(),
+            1,
+            "{pattern}: no other condition is read of a fold that is not there"
+        );
+
+        let read = k_rust_kore::kore::validity::read_pattern(
+            &parse_definition(&format!("[] module M {ASSOC_SIGNATURE} endmodule []")).unwrap(),
+            "M",
+            &k_rust_kore::kore::parser::parse_pattern(&pattern).expect("no operand parses"),
+        )
+        .unwrap();
+        assert_eq!(read.sort, None, "{pattern}");
+        assert_eq!(
+            read.violation.map(|violation| violation.condition),
+            Some(Condition::AssociativeNoOperand),
+            "{pattern}"
+        );
+    }
+}
+
+/// One operand or more is unchanged: one stands for the operand itself, of its own sort, which
+/// need not be the head's (kk:t691-assoc-chain (1)(e)); two or more for the chain, whose every
+/// application meets condition 1b ((1)(a), (b), (2)).
+#[test]
+fn an_associative_application_with_operands_reads_as_its_chain() {
+    let definition =
+        parse_definition(&format!("[] module M {ASSOC_SIGNATURE} endmodule []")).unwrap();
+    for (pattern, sort) in [
+        (r"\left-assoc{}(cat{}(a{}()))", "S"),
+        (r"\right-assoc{}(cat{}(u{}()))", "U"),
+        (r"\left-assoc{}(cat{}(a{}(), a{}()))", "S"),
+        (r"\right-assoc{}(cat{}(a{}(), a{}(), a{}()))", "S"),
+    ] {
+        let read = k_rust_kore::kore::validity::read_pattern(
+            &definition,
+            "M",
+            &k_rust_kore::kore::parser::parse_pattern(pattern).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(read.violation, None, "{pattern}");
+        assert_eq!(
+            read.sort,
+            Some(k_rust_kore::kore::ast::Sort::Application {
+                name: sort.to_owned(),
+                arguments: Vec::new()
+            }),
+            "{pattern}"
+        );
+    }
+}
