@@ -285,6 +285,7 @@ Each entry's statement says, case by case, whether the text would otherwise have
 | pattern 1a, 1b, 2, 4 (`:325-328`, `:330`), in an axiom, a claim, an alias's right side | `kk:t412-ill-sorted-application` | none |
 | pattern 3, a symbol, alias or sort used with no declaration in scope (`:329`) | `kk:t417-undeclared-use` | none |
 | pattern 5, a binder's variable at another sort than a free occurrence in its body (`:331`) | `kk:t418-variable-binding` | definite |
+| `\left-assoc` or `\right-assoc` of no operand (`:211-219`), in an axiom, a claim, an alias's two sides | `kk:t691-assoc-chain` ((1)(f), not a valid pattern by meaning) | none |
 
 Every condition of the list is a validity condition by its text; none is only informative.
 Pattern 3's "declared before being used" is read as declared in scope, not earlier in the text (`kk:t417-undeclared-use` (2), from `:320` and `:321`).
@@ -292,10 +293,11 @@ Pattern 5 is read of a binder and the occurrences free in its body (`:331`, "In 
 One more condition is the string literal grammar's, not this list's: a literal writes a character outside printable ASCII only as an escape (`kore-syntax.md:17-29`). krust's validity names its failure `RawCharacterInLiteral` and refuses the text by `kk:t492-raw-non-ascii-literal`, before every entry above, the text's theory definite (t492 (2), (5)). kore.k does not read it: `KoreString` refuses such a text before the reader runs, so it has no run, until `KK-READER-RAW-LITERAL` ("Interim tickets", below).
 
 **The order.** Where a text fails several conditions, the answer names the first of
-`kk:t414-duplicate-declaration` > `kk:t418-variable-binding` > `kk:t415-import-order` > `kk:t416-undeclared-in-scope` > `kk:t417-undeclared-use` > `kk:t412-ill-sorted-application` > `kk:t419-alias-sentence`.
+`kk:t414-duplicate-declaration` > `kk:t418-variable-binding` > `kk:t691-assoc-chain` > `kk:t415-import-order` > `kk:t416-undeclared-in-scope` > `kk:t417-undeclared-use` > `kk:t412-ill-sorted-application` > `kk:t419-alias-sentence`.
 Each condition is decided only on a text that meets the conditions it presupposes:
 - every later condition reads a name's declaration, or the binding of a variable, which is one only when names are unique (t414);
 - t418 reads neither a declaration nor a scope; it is a property of one sentence and comes after the definition-wide t414;
+- t691 at no operand reads neither either: it is a property of one pattern's form, presupposes no other condition, and stands beside t418, the other condition decided of a sentence's patterns without a scope (its place among t414, t418 and t415 is not ruled; KDT691, 2026-11-30);
 - a module's scope is computed through its imports and is determined only when each import names an earlier module of the text (t415), and which module that is, only when module names are unique (t414);
 - t416 and t417 read the declarations in scope; t417 reads the declarations of the symbols a pattern applies, whose sorts t416 checks;
 - pattern conditions 1, 2 and 4 read "its declaration", which t417 asks for (t412 after t417);
