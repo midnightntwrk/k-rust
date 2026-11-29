@@ -9,13 +9,12 @@
 #   kompile writes for a symbol declared total; constructors go and c of one argument, K-shaped; and the
 #   one rewrite axiom go => c(f2i(NaN)), NaN a \dv of F. No name is read (kk:t405-hook-attribute
 #   [ruling.kore] (1) to (3)).
-#   The literal. NaN names a NaN of binary64 (kk:t90-float-literal-forms (3)); which NaN, and whether a
-#   NaN literal denotes one element, is t90's point nan-literal-identity, whose one reading is
-#   one-positive-nan (one element, its sign positive; the registry's float-nan-literal-identity decides
-#   that reading, so no default is leaned on). Its probe alternatives are no readings (t90's kore.k
-#   note), and none would move this end: occurrence-distinct and spelling-distinct need two occurrences
-#   or two spellings, and the literal occurs once; under negative-nan f2i(NaN) is still an integer none
-#   names (below).
+#   The literal. NaN names one element, a NaN of binary64 (kk:t90-float-literal-forms (3)); its sign is
+#   t90's point nan-literal-sign, whose readings are one-positive-nan (the registry's
+#   float-nan-literal-identity decides it) and rest (the sign the interpretation's). Neither moves this
+#   end, and neither does a probe alternative (t90's kore.k note): occurrence-distinct and
+#   spelling-distinct need two occurrences or two spellings, and the literal occurs once; under
+#   negative-nan or rest f2i(NaN) is still an integer none names (below).
 #   The value of f2i(NaN). This is kk:t143-float-special-operands's point float2int-non-finite, whose one
 #   reading is rest: no sentence states Float2Int's value at a NaN, which no integer is nearest to, and
 #   the symbol is declared total, so its value there is an integer the text does not name (t143's

@@ -14,6 +14,13 @@
 #   stands at SortS{}. So a rule applies to a, a is not final (kk:t06-final-configuration), and the
 #   only state reachable from a is a itself: no final configuration is reachable. The end is the
 #   empty finals list.
+#   The departing implementation, weighed. The measured reference-k-direct leg reports a as final
+#   (record32, request d980967ba6e95910; kk:t02-step-successors's notes): read in its source, it never
+#   instantiates a rewrite axiom's sort parameters and meets a state only with a rule of the same written
+#   sort, so the axiom applies nowhere. That reads the sort parameter as one fixed sort no state has;
+#   an axiom with sort parameters is a schema, one axiom at each sort (t02 (5)), so its answer is the
+#   end of a theory without the instance at SortS{}. The llvm-direct leg gives no end (backend-refused).
+#   The empty finals list stands.
 
 [inputs]
 DEF = { "$file" = "c680-sortvar-rule-instance.kore" }

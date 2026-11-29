@@ -119,8 +119,8 @@ pub(super) enum TheoryScan<K> {
     NotApplicable(NoOfferedEquationMatched<K>),
 }
 
-/// The readings of equation-owise-beside-priority that the function scan's result at `term`
-/// rests on, where `applied` applied in the first of `groups` (`rule_order`): for each equation
+/// The readings of equation-owise-beside-priority and priority-not-a-numeral that the function
+/// scan's result at `term` rests on, where `applied` applied in the first of `groups` (`rule_order`): for each equation
 /// of those groups whose order against `applied` the parameter decides
 /// (`rule_order::equation_pair_readings`), whose left-hand side's key does not refute `term`,
 /// and which `may_apply` (its attempt there is neither refuted nor context dependent), the
@@ -341,10 +341,13 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 // A function equation marked owise beside one other number ranks at the less of
                 // the two (`rule_order`, equation-owise-beside-priority): where the equation that
                 // applied and an equation of this group or a later one whose number lies between
-                // the two may both apply, the application's value rests on that order.
+                // the two may both apply, the application's value rests on that order. So it
+                // does where either of two that may both apply has a number
+                // priority-not-a-numeral's as-integer read; a step names equation-owise-beside-
+                // priority's point first where both rest.
                 if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block
                     && let crate::term::TermKind::Application { symbol, .. } = term.kind()
-                    && definition.has_owise_beside_equation(&symbol.name)
+                    && definition.has_equation_order_point(&symbol.name)
                 {
                     let applied_at = applied_instance.get();
                     let readings = owise_beside_readings(
@@ -363,7 +366,16 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                     )?;
                     applied_instance.set(applied_at);
                     if !readings.is_empty() {
-                        let point = crate::open_point::OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY;
+                        let owise_beside =
+                            crate::open_point::OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY;
+                        let point = if readings.iter().any(|reading| {
+                            reading.parameter
+                                == crate::registry_rows::EQUATION_OWISE_BESIDE_PRIORITY
+                        }) {
+                            owise_beside
+                        } else {
+                            crate::open_point::OpenPoint::PRIORITY_NOT_A_NUMERAL
+                        };
                         match crate::open_point::answer(point, &readings) {
                             crate::open_point::Answer::Open => {
                                 return Err(super::SimplificationError::OpenPoint {

@@ -23,14 +23,14 @@
 #   more are stated, 200 among them here" (entry.toml :24). kk:t02-step-successors [ruling.kore] (1)
 #   agrees: "For two priority attributes the point is kk:t410-two-priority-attributes's"
 #   (entry.toml :69); and r has two applications of priority{}(..) stating two different numbers,
-#   kk:t410-two-priority-attributes's form ([ruling.kore], entry.toml :48). So the open point named is
-#   t410's, its [ruling.kore.end] open = "kk:t410-two-priority-attributes" (entry.toml :60), and not
+#   kk:t410-two-priority-attributes's form ([ruling.kore], entry.toml :49). So the open point named is
+#   t410's, its [ruling.kore.end] open = "kk:t410-two-priority-attributes" (entry.toml :61), and not
 #   t424's own end, which is that of an axiom whose marks state one number beside owise. r's
-#   candidates are 40, 60 and 200 (kk:t410-two-priority-attributes (3), entry.toml :15; t424 (6)),
+#   candidates are 40, 60 and 200 (kk:t410-two-priority-attributes (3), entry.toml :16; t424 (6)),
 #   and the interval is [40, 200].
 #   The end. q = 100 lies in [40, 200], so the point bears: "for one axiom of the form whose stated
 #   numbers range from N1 to N2, where another rewrite axiom of its sort has a number q with
-#   N1 <= q <= N2" (kk:t410-two-priority-attributes [ruling.kore], "Where it bears", entry.toml :52;
+#   N1 <= q <= N2" (kk:t410-two-priority-attributes [ruling.kore], "Where it bears", entry.toml :54;
 #   t424 [ruling.kore], 200 included). Under the candidates 40 and 60, r's number is below 100: r''s
 #   A_100 holds r's App, a, which holds the element of a, so r' applies nowhere at a; r's A holds no
 #   disjunct; the element of a steps to the element of b alone, and the end is {Lblb{}()}. Under the
@@ -42,7 +42,7 @@
 #   Lbla{}(), of SortS{}, so the strict ruling is the open point: open("kk:t410-two-priority-attributes").
 #   The end in a run with no hypotheses (KD-PRIO). The registry decides t410's point (parameter
 #   rule-with-two-priorities, default priority-smaller, kk:t410-two-priority-attributes's [default],
-#   entry.toml :82-86), and t424's row says "Owise beside two or more numbers takes
+#   entry.toml :92-96), and t424's row says "Owise beside two or more numbers takes
 #   rule-with-two-priorities' default" (kk:t424-rewrite-owise-beside-another-priority's [default],
 #   entry.toml :112). By KDEFAULTS (k-rust-a8's ruling of 2026-11-27) a run
 #   with no hypotheses is that decision: kk:t410-two-priority-attributes#priority-smaller, "The

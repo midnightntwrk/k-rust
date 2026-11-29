@@ -20,7 +20,7 @@
 #   ([ruling.kore], "The exact form of the point"). e2 has 50 (kk:t12-eq-priority-owise
 #   [ruling.kore]: neither mark, 50), and its premise holds with e1's at a, which the run reads at d's
 #   one step: "Where it bears on an equation axiom r of f" is met. The registry decides t409's point
-#   (parameter priority-not-a-numeral, default unstated; KDROWS3, k-rust-a8's ruling (A)): e1 has a
+#   (parameter priority-not-a-numeral, policy nonnegative-numeral-else-unstated, which picks unstated at "-1"; KDROWS3, k-rust-a8's ruling (A)): e1 has a
 #   natural number no sentence names, fixed by each interpretation, and the run takes one number of
 #   each class of its order against e2's 50: below 50, at 50, above 50. (Before KDROWS3 the run forked
 #   on the three readings, unread-is-50's 50 and as-integer's -1 beside unstated's classes; their
