@@ -424,9 +424,22 @@ fn parameters((clock, units): AttemptLimit) -> Params {
     parameters
 }
 
+/// A solver over one definition's prelude, as built once and kept by its session.
+///
+/// The handle answers with one of the definition's preludes by the reading scope of each query
+/// ([`super::ScopedPrelude`]): this solver's, whose lemmas rest on `prelude_readings`, for work
+/// that takes them (`open_point::takes_prelude_readings`, which records them in that work's
+/// scope), and `reading_free`'s for every other. The two keep their own consistency state and
+/// typed cache, since an answer under one prelude is no answer under the other; they share the
+/// result cache, keyed by the whole script, prelude included, and the prelude-failure signal.
 #[derive(Clone, Debug)]
 pub struct Z3Solver {
     prelude: SmtPrelude,
+    /// The readings the lemmas of `prelude` rest on, which every query answered under it takes.
+    prelude_readings: Arc<[crate::open_point::ParameterReading]>,
+    /// The solver over the prelude without the lemmas that rest on a reading, which holds in
+    /// every reading; `None` where no lemma rests on one, so that this solver's prelude does.
+    reading_free: Option<Arc<Z3Solver>>,
     /// The provided hooks the prelude's construction read: it prepares the domains of the
     /// `smt-lemma`s' operands (`smt::prepare_lemma_domains`), which reads a hook's value on
     /// literal arguments (`builtin::hook_domain`), and whether and how a lemma is stated then
@@ -576,11 +589,14 @@ impl Z3Solver {
         prelude: Option<&str>,
     ) -> Result<Self, SmtError> {
         let (prelude, prelude_hooks) = crate::provided_hooks::capture(|| match prelude {
-            Some(prelude) => SmtPrelude::from_definition_with_prelude(definition, prelude),
-            None => SmtPrelude::from_definition(definition),
+            Some(prelude) => SmtPrelude::scoped_with_prelude(definition, prelude),
+            None => SmtPrelude::scoped(definition),
         });
-        let solver = Self {
-            prelude: prelude?,
+        let prelude = prelude?;
+        let mut solver = Self {
+            prelude: prelude.default,
+            prelude_readings: prelude.readings.into(),
+            reading_free: None,
             prelude_hooks: Arc::new(prelude_hooks),
             options,
             model_kinds: ModelKinds {
@@ -608,7 +624,35 @@ impl Z3Solver {
             #[cfg(test)]
             attempt_limits: Arc::new(Mutex::new(Vec::new())),
         };
+        if let Some(reading_free) = prelude.reading_free {
+            solver.reading_free = Some(Arc::new(Self {
+                prelude: reading_free,
+                prelude_readings: Arc::from([]),
+                reading_free: None,
+                typed_cache: Arc::new(Mutex::new(typed_cache::Cache::new(
+                    typed_cache::ENTRY_LIMIT,
+                    typed_cache::RETENTION_LIMIT,
+                ))),
+                prelude_state: Arc::new(Mutex::new(PreludeState::Unchecked)),
+                ..solver.clone()
+            }));
+        }
         Ok(solver)
+    }
+
+    /// The solver of this handle whose prelude the innermost reading scope uses
+    /// ([`super::ScopedPrelude`]): this one where the scope takes the readings its prelude's
+    /// lemmas rest on, which it then records (`open_point::takes_prelude_readings`), and the
+    /// one over the prelude that holds in every reading otherwise.
+    fn in_scope(&self) -> &Self {
+        match &self.reading_free {
+            Some(reading_free)
+                if !crate::open_point::takes_prelude_readings(&self.prelude_readings) =>
+            {
+                reading_free
+            }
+            _ => self,
+        }
     }
 
     #[cfg(test)]
@@ -624,6 +668,9 @@ impl Z3Solver {
     #[cfg(test)]
     pub(crate) fn without_clock(mut self) -> Self {
         self.without_clock = true;
+        if let Some(reading_free) = &mut self.reading_free {
+            Arc::make_mut(reading_free).without_clock = true;
+        }
         self
     }
 
@@ -1323,14 +1370,19 @@ impl Z3Solver {
 /// outlives the request moves no run's count.
 ///
 /// Each answer records the provided hooks the prelude's construction read (`prelude_hooks`).
+///
+/// Each query is answered under the prelude its reading scope uses (`Z3Solver::in_scope`), which
+/// records the readings that prelude's lemmas rest on before the query's own work, as every
+/// query under it does, the one that built it or not.
 impl SmtSolver for Z3Solver {
     fn is_sat(
         &self,
         predicates: &[Predicate],
         substitution: &Substitution,
     ) -> Stoppable<Result<Satisfiability, SmtError>> {
-        crate::provided_hooks::replay(&self.prelude_hooks);
-        stop::as_one_poll(|| self.is_sat_uncounted(predicates, substitution))
+        let solver = self.in_scope();
+        crate::provided_hooks::replay(&solver.prelude_hooks);
+        stop::as_one_poll(|| solver.is_sat_uncounted(predicates, substitution))
     }
 
     fn check_predicates(
@@ -1339,13 +1391,15 @@ impl SmtSolver for Z3Solver {
         substitution: &Substitution,
         checked: &[Predicate],
     ) -> Stoppable<Result<Validity, SmtError>> {
-        crate::provided_hooks::replay(&self.prelude_hooks);
-        stop::as_one_poll(|| self.check_predicates_inner(known, substitution, checked, true))
+        let solver = self.in_scope();
+        crate::provided_hooks::replay(&solver.prelude_hooks);
+        stop::as_one_poll(|| solver.check_predicates_inner(known, substitution, checked, true))
     }
 
     fn get_model(&self, query: &ModelQuery<'_>) -> Stoppable<Result<ModelResult, SmtError>> {
-        crate::provided_hooks::replay(&self.prelude_hooks);
-        stop::as_one_poll(|| self.get_model_uncounted(query))
+        let solver = self.in_scope();
+        crate::provided_hooks::replay(&solver.prelude_hooks);
+        stop::as_one_poll(|| solver.get_model_uncounted(query))
     }
 
     fn prelude_signal(&self) -> Option<&PreludeSignal> {
@@ -5160,6 +5214,230 @@ mod tests {
             "{:?}",
             SmtPrelude::from_definition(&definition).map(|prelude| prelude.declarations().to_vec())
         );
+    }
+
+    /// The definition of the scoped-prelude tests: the lemma `p-zero`, `p(X) = 0 requires
+    /// k(X) ==Int k(X)`, where `k` is declared `functional{}()` alone, so the domain of `k(X)`
+    /// is `\top` only under kk:t397's `functional-axiom`. Under that reading the lemma states
+    /// `p(X) = 0` for every `X`; without it the domain stays `k`'s domain function and the lemma
+    /// is no closed formula.
+    fn functional_alone_lemma_definition() -> BackendDefinition {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                symbol k{}(SortInt{}) : SortInt{} [function{}(), functional{}(), smtlib{}("k")]
+                symbol p{}(SortInt{}) : SortInt{} [function{}(), total{}(), smtlib{}("p")]
+                axiom{R} \implies{R}(
+                    \equals{SortBool{}, R}(
+                        eqInt{}(k{}(X:SortInt{}), k{}(X:SortInt{})),
+                        \dv{SortBool{}}("true")),
+                    \equals{SortInt{}, R}(p{}(X:SortInt{}),
+                        \and{SortInt{}}(\dv{SortInt{}}("0"), \top{SortInt{}}())))
+                    [simplification{}(), smt-lemma{}(), label{}("p-zero")]
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+    }
+
+    /// How `solver` answers `p(4) = 0` in a scope of `mode`: the answer, the readings the scope
+    /// recorded and the point it stopped at.
+    fn p_zero_in(
+        definition: &BackendDefinition,
+        solver: &Z3Solver,
+        mode: crate::open_point::ReadingMode,
+    ) -> (
+        Validity,
+        Vec<crate::open_point::ParameterReading>,
+        Option<crate::open_point::OpenPoint>,
+    ) {
+        let checked = Predicate::Equals(
+            term(definition, r#"p{}(\dv{SortInt{}}("4"))"#),
+            term(definition, r#"\dv{SortInt{}}("0")"#),
+        );
+        let scope = crate::open_point::ReadingScope::enter(mode);
+        let answer = solver
+            .check_predicates(&[], &Substitution::new(), &[checked])
+            .expect("not stopped")
+            .expect("answered");
+        (answer, scope.readings(), scope.opened())
+    }
+
+    /// a8 ruling: a lemma whose `requires` encodes a predicate at Bool, `q(X) = 0 requires
+    /// \equals{Bool}(\equals{Int, Bool}(X, X), true)`, states `q(X) = 0` only under
+    /// kk:t307's `can-evaluate-to-true` (the written equality holds nowhere, a predicate at Bool
+    /// denoting nothing or the whole of Bool): a default-mode query is decided by it and records
+    /// the reading, a strict one is not and records nothing, in either order.
+    #[test]
+    fn a_lemma_whose_requires_reads_a_row_serves_only_default_scopes_which_record_it() {
+        use crate::open_point::{
+            CAN_EVALUATE_TO_TRUE, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+        };
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                symbol q{}(SortInt{}) : SortInt{} [function{}(), total{}(), smtlib{}("q")]
+                axiom{R} \implies{R}(
+                    \equals{SortBool{}, R}(
+                        \equals{SortInt{}, SortBool{}}(X:SortInt{}, X:SortInt{}),
+                        \dv{SortBool{}}("true")),
+                    \equals{SortInt{}, R}(q{}(X:SortInt{}),
+                        \and{SortInt{}}(\dv{SortInt{}}("0"), \top{SortInt{}}())))
+                    [simplification{}(), smt-lemma{}(), label{}("q-zero")]
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+        let reading =
+            ParameterReading::of(OpenPoint::REQUIRES_PREDICATE_AT_BOOL, CAN_EVALUATE_TO_TRUE);
+        let scoped = SmtPrelude::scoped(&definition).expect("the preludes are built");
+        assert_eq!(scoped.readings, [reading]);
+        assert!(scoped.reading_free.is_some());
+        let checked = Predicate::Equals(
+            term(&definition, r#"q{}(\dv{SortInt{}}("4"))"#),
+            term(&definition, r#"\dv{SortInt{}}("0")"#),
+        );
+        let ask = |solver: &Z3Solver, mode| {
+            let scope = ReadingScope::enter(mode);
+            let answer =
+                solver.check_predicates(&[], &Substitution::new(), std::slice::from_ref(&checked));
+            (answer, scope.readings(), scope.opened())
+        };
+        for order in [
+            [ReadingMode::Strict, ReadingMode::Default],
+            [ReadingMode::Default, ReadingMode::Strict],
+        ] {
+            let solver = Z3Solver::new(&definition).expect("Z3 should start");
+            for mode in order {
+                let expected = match mode {
+                    ReadingMode::Default => (Ok(Ok(Validity::Valid)), vec![reading], None),
+                    ReadingMode::Strict => (Ok(Ok(Validity::Contingent)), Vec::new(), None),
+                };
+                assert_eq!(ask(&solver, mode), expected, "{mode:?} in {order:?}");
+            }
+        }
+    }
+
+    /// `Z3Solver::in_scope` makes no options of its own: the solver it hands a scope that takes no
+    /// prelude readings is the reading-free variant, built with the handle's options, so its
+    /// budget is the one the handle was given (units by default).
+    #[test]
+    fn the_reading_free_variant_keeps_the_handles_options() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let definition = functional_alone_lemma_definition();
+        let options = Z3Options {
+            budget: SmtBudget::Units(std::num::NonZeroU32::new(1234).expect("nonzero")),
+            retry_limit: 2,
+        };
+        let solver = Z3Solver::with_options(&definition, options).expect("Z3 should start");
+        assert!(solver.reading_free.is_some());
+        let _scope = ReadingScope::enter(ReadingMode::Strict);
+        let used = solver.in_scope();
+        assert!(
+            !std::ptr::eq(used, &solver),
+            "a strict scope uses the reading-free variant"
+        );
+        assert_eq!(used.options, options);
+        assert_eq!(
+            Z3Solver::new(&definition)
+                .expect("Z3 should start")
+                .in_scope()
+                .options,
+            Z3Options::DEFAULT
+        );
+    }
+
+    /// a8 ruling: a lemma whose statement rests on a reading is in the default prelude, with the
+    /// reading, and out of the prelude that holds in every reading. `p-zero` rests on
+    /// `functional-axiom` alone.
+    #[test]
+    fn a_lemma_resting_on_a_reading_is_left_out_of_the_reading_free_prelude() {
+        use crate::open_point::FUNCTIONAL_AXIOM;
+        let definition = functional_alone_lemma_definition();
+        let scoped = SmtPrelude::scoped(&definition).expect("the preludes are built");
+        assert_eq!(scoped.readings, [FUNCTIONAL_AXIOM]);
+        let reading_free = scoped
+            .reading_free
+            .as_ref()
+            .expect("a reading-free prelude");
+        assert_eq!(scoped.default.reading_dependent_lemmas().len(), 1);
+        assert!(scoped.default.dropped_lemmas().is_empty());
+        assert!(reading_free.dropped_lemmas().is_empty());
+        assert_eq!(
+            scoped.default.declarations().len(),
+            reading_free.declarations().len() + 1
+        );
+        assert_eq!(
+            SmtPrelude::from_definition(&definition)
+                .expect("the prelude is built")
+                .declarations(),
+            reading_free.declarations()
+        );
+    }
+
+    /// a8 ruling: the prelude is built once, by whichever scope first needs the solver, and
+    /// serves every query after. A default-mode query is decided by `p-zero` and records
+    /// `functional-axiom`, whether or not its scope built the solver (a); a strict query never
+    /// uses the lemma, so `p(4) = 0` is undecided there, with nothing recorded and no stop (b);
+    /// and the answers and records are the same whichever mode built the solver and asked first
+    /// (c), the typed cache serving no answer across the two preludes.
+    #[test]
+    fn a_lemma_resting_on_a_reading_serves_only_default_scopes_which_record_it() {
+        use crate::open_point::{FUNCTIONAL_AXIOM, ReadingMode, ReadingScope};
+        let definition = functional_alone_lemma_definition();
+        let default = (Validity::Valid, vec![FUNCTIONAL_AXIOM], None);
+        let strict = (Validity::Contingent, Vec::new(), None);
+        let (strict_first, default_first) = (
+            [ReadingMode::Strict, ReadingMode::Default],
+            [ReadingMode::Default, ReadingMode::Strict],
+        );
+        for (builder, order) in [
+            (ReadingMode::Strict, strict_first),
+            (ReadingMode::Default, default_first),
+            (ReadingMode::Strict, default_first),
+            (ReadingMode::Default, strict_first),
+        ] {
+            let solver = {
+                let scope = ReadingScope::enter(builder);
+                let solver = Z3Solver::new(&definition).expect("Z3 should start");
+                assert_eq!(
+                    (scope.readings(), scope.opened()),
+                    (Vec::new(), None),
+                    "building records nothing in the builder's scope"
+                );
+                solver
+            };
+            for mode in order {
+                // Twice: the second is answered from the variant's typed cache.
+                for _ in 0..2 {
+                    let expected = match mode {
+                        ReadingMode::Default => &default,
+                        ReadingMode::Strict => &strict,
+                    };
+                    assert_eq!(
+                        &p_zero_in(&definition, &solver, mode),
+                        expected,
+                        "{mode:?} after building in {builder:?}, order {order:?}"
+                    );
+                }
+            }
+            // Work in no scope takes no reading: the reading-free prelude.
+            let checked = Predicate::Equals(
+                term(&definition, r#"p{}(\dv{SortInt{}}("4"))"#),
+                term(&definition, r#"\dv{SortInt{}}("0")"#),
+            );
+            assert_eq!(
+                solver.check_predicates(&[], &Substitution::new(), &[checked]),
+                Ok(Ok(Validity::Contingent))
+            );
+        }
     }
 
     /// A definition whose `Float`, `MInt{8}` and renamed-`Int` operations carry the `smt-hook`s

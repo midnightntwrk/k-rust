@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c1723-kddefgaps-t307-ceil-undefined (README.md,
+# "Controls"; KDDEFGAPS, k-rust-a8's ruling 2 of 2026-11-30): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file. c1722's text at go(0),
+# where t307's readings agree: a reading of a predicate requires that ignored the predicate would
+# step go(0) to b.
+module = "C1723-KDDEFGAPS-T307-CEIL-UNDEFINED"
+argument = '''
+Deliberately unmarked (KK-KSHAPE; as c1722-kddefgaps-t307-ceil-defined, whose text this is).
+The text: c1722-kddefgaps-t307-ceil-defined's. At sort S go of one Int argument and the constants b
+and c, each term stated to denote exactly one element and any two of them apart; Int and Bool the
+hooked sorts INT.Int and BOOL.Bool, and tdiv the hook INT.tdiv at (Int, Int) : Int, declared
+function and not total. r1 = \and(go(X), \equals(\ceil{Int, Bool}(tdiv(1, X)), true)) => b (50),
+the rule go(X) => b requires #Ceil(1 /Int X), and r2 = go(X) => c [priority(60)]. The start is
+go(0).
+r1's left side matches go(0) at X = 0. 1 /Int 0 has no value (kk:t31-int-division), so its \ceil
+denotes nothing (introduction-to-matching-logic.tex:840-845): the requires denotes no value, true
+not among them, so it does not evaluate to true under either reading of
+kk:t307-req-predicate-at-bool (t307 (4): gc(0) steps to other under both). r1 does not apply
+(kk:t01-rule-applies [ruling]); r2, tried where no rule of a smaller number applies
+(kk:t08-priority-order), steps go(0) to c, final (kk:t06-final-configuration).
+The end: {c}, under both readings of t307, so no decision bears.
+'''
+
+[[end]]
+finals = ["Lblc{}()"]

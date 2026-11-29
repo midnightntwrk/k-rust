@@ -1193,3 +1193,14 @@ entry = "kk:t803-json-sort-subsort-only"
 parameter = "json-subsort-extension"
 reading = "kk:t803-json-sort-subsort-only#own-sort-productions"
 labels = ["KORE-NATIVE.t803-json-subsort-own-sort-productions"]
+
+# KDDEFGAPS (kore.k section 5, reqJdg; k-rust-a8's ruling 2, 2026-11-30): a rule's requires that is
+# a predicate E at Bool, \equals(E, true) (section 2, reqAtBool), holds where E holds, true being
+# among what E then denotes. The row was exempt as equivalence until KDDEFGAPS; the readings part on
+# such a requires (c1721, c1722). Alternative evaluates-to-true: t307-evaluates-to-true-taken
+# (c1721-kddefgaps-t307-top-at-bool and c1722-kddefgaps-t307-ceil-defined, {c} taken against {b}).
+[[default]]
+entry = "kk:t307-req-predicate-at-bool"
+parameter = "requires-predicate-at-bool"
+reading = "kk:t307-req-predicate-at-bool#can-evaluate-to-true"
+labels = ["KORE-NATIVE.t307-req-predicate-default"]

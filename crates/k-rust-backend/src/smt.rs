@@ -2838,6 +2838,10 @@ pub struct SmtPrelude {
     /// an integer literal base with a symbolic exponent (`KRUST-POWER-OF-b`) among them
     /// (`translate_smt_lemma`); each once (the equations internalized from one axiom share it).
     dropped_lemmas: Vec<String>,
+    /// The `UNIQUE_ID`s of the `smt-lemma`s whose statement rests on a reading of a parameter
+    /// ([`ScopedPrelude`]), each once: stated by the default prelude, left out of the prelude
+    /// that holds in every reading.
+    reading_dependent_lemmas: Vec<String>,
     congruence: Option<Arc<CongruencePolicy>>,
     /// The sorts named `SortInt` and `SortBool` that the definition does not declare with the
     /// hooks `INT.Int` and `BOOL.Bool`, and the bit-vector-read `SortMInt` sorts where it does
@@ -2978,8 +2982,58 @@ fn collect_binders(predicate: &Predicate, sorts: &mut Vec<Sort>) {
     }
 }
 
+/// The preludes of one definition, by what their `smt-lemma`s rest on ([`SmtPrelude::scoped`]).
+///
+/// A lemma's statement may rest on a reading of a parameter of KCore's registry: preparing the
+/// domains of its `requires`' operands takes a reading (kk:t397's `functional-axiom` for the one
+/// value of a head declared `functional{}()` alone, say) or answers by a reading of the
+/// definition's load. A prelude is built once and serves every request on the solver, of either
+/// mode, so it cannot record such a reading where it is built, nor stop there. Instead:
+///
+/// - the default prelude states every lemma, and keeps the readings its lemmas rest on, which
+///   every query that uses it takes in its own scope (`open_point::takes_prelude_readings`):
+///   only work in a default-mode scope under no named readings uses it;
+/// - every other scope (strict, withholding, none, or under named readings) uses the prelude
+///   without the lemmas that rest on a reading. Leaving out an axiom only weakens what the
+///   solver knows, so its answers hold in every reading.
+#[derive(Clone, Debug)]
+pub struct ScopedPrelude {
+    /// Every lemma the translation states.
+    pub default: SmtPrelude,
+    /// The readings the default prelude's lemmas rest on, sorted, each once.
+    pub readings: Vec<crate::open_point::ParameterReading>,
+    /// The prelude without the lemmas whose statement rests on a reading; `None` where no
+    /// lemma's does, so that the default prelude holds in every reading.
+    pub reading_free: Option<SmtPrelude>,
+}
+
+impl ScopedPrelude {
+    /// The prelude that holds in every reading.
+    #[must_use]
+    pub fn into_reading_free(self) -> SmtPrelude {
+        self.reading_free.unwrap_or(self.default)
+    }
+
+    fn push_user_prelude(&mut self, prelude: &str) {
+        if prelude.trim().is_empty() {
+            return;
+        }
+        for generated in std::iter::once(&mut self.default).chain(self.reading_free.as_mut()) {
+            generated.declarations.push(prelude.to_owned());
+            generated.user_script = true;
+        }
+    }
+}
+
 impl SmtPrelude {
+    /// The prelude that holds in every reading ([`ScopedPrelude::into_reading_free`]): what
+    /// work in no reading scope, or one that takes no reading, uses.
     pub fn from_definition(definition: &BackendDefinition) -> Result<Self, TranslationError> {
+        Self::scoped(definition).map(ScopedPrelude::into_reading_free)
+    }
+
+    /// The preludes of `definition`, by what their lemmas rest on ([`ScopedPrelude`]).
+    pub fn scoped(definition: &BackendDefinition) -> Result<ScopedPrelude, TranslationError> {
         let mut declarations = definition
             .sorts()
             .iter()
@@ -3034,7 +3088,6 @@ impl SmtPrelude {
         }
         let congruence = CongruencePolicy::from_definition(definition).map(Arc::new);
         let (assertions, dropped) = lemma_assertions(definition, congruence.clone())?;
-        declarations.extend(assertions);
         // One per lemma as written: the equations internalized from one axiom share its unique
         // id, and are one lemma to its author, as in the load warning.
         let mut dropped_lemmas = Vec::<String>::new();
@@ -3047,28 +3100,64 @@ impl SmtPrelude {
             k_rust_kore::measure::Counter::SmtLemmasLeftOut,
             dropped_lemmas.len() as u64,
         );
-        Ok(Self {
+        let mut readings = BTreeSet::new();
+        let mut reading_dependent_lemmas = Vec::<String>::new();
+        let mut reading_free = declarations.clone();
+        for lemma in &assertions {
+            if lemma.rests_on.rests {
+                readings.extend(lemma.rests_on.readings.iter().copied());
+                if !reading_dependent_lemmas.contains(&lemma.unique_id) {
+                    reading_dependent_lemmas.push(lemma.unique_id.clone());
+                }
+            } else {
+                reading_free.push(lemma.assertion.clone());
+            }
+        }
+        declarations.extend(assertions.into_iter().map(|lemma| lemma.assertion));
+        #[cfg(any(feature = "z3", test))]
+        let source = summary::Source::new(definition);
+        let unhooked = unhooked_builtin_sorts(definition);
+        let prelude = |declarations| Self {
             declarations,
-            smtlib_names,
+            smtlib_names: smtlib_names.clone(),
             user_script: false,
-            dropped_lemmas,
-            congruence,
-            unhooked_builtin_sorts: unhooked_builtin_sorts(definition),
+            dropped_lemmas: dropped_lemmas.clone(),
+            reading_dependent_lemmas: reading_dependent_lemmas.clone(),
+            congruence: congruence.clone(),
+            unhooked_builtin_sorts: unhooked.clone(),
             #[cfg(any(feature = "z3", test))]
-            source: Some(summary::Source::new(definition)),
+            source: Some(source.clone()),
+        };
+        let reading_free = (!reading_dependent_lemmas.is_empty()).then(|| prelude(reading_free));
+        Ok(ScopedPrelude {
+            default: prelude(declarations),
+            readings: readings.into_iter().collect(),
+            reading_free,
         })
     }
 
+    /// [`Self::from_definition`] followed by the user prelude `prelude`.
     pub fn from_definition_with_prelude(
         definition: &BackendDefinition,
         prelude: &str,
     ) -> Result<Self, TranslationError> {
-        let mut generated = Self::from_definition(definition)?;
-        if !prelude.trim().is_empty() {
-            generated.declarations.push(prelude.to_owned());
-            generated.user_script = true;
-        }
+        Self::scoped_with_prelude(definition, prelude).map(ScopedPrelude::into_reading_free)
+    }
+
+    /// [`Self::scoped`], each prelude followed by the user prelude `prelude`.
+    pub fn scoped_with_prelude(
+        definition: &BackendDefinition,
+        prelude: &str,
+    ) -> Result<ScopedPrelude, TranslationError> {
+        let mut generated = Self::scoped(definition)?;
+        generated.push_user_prelude(prelude);
         Ok(generated)
+    }
+
+    /// The `UNIQUE_ID`s of the `smt-lemma`s whose statement rests on a reading of a parameter,
+    /// which only the default prelude states ([`ScopedPrelude`]).
+    pub fn reading_dependent_lemmas(&self) -> &[String] {
+        &self.reading_dependent_lemmas
     }
 
     pub fn declarations(&self) -> &[String] {
@@ -3478,6 +3567,9 @@ pub enum LeftOutReason {
     /// does not declare with that builtin's hook: stated, the lemma would read the sort as
     /// SMT-LIB's `Int` or `Bool`, which is no reading of it (`SmtPrelude::readable_part`).
     UnhookedBuiltinSort(Sort),
+    /// The lemma's `requires` encodes a condition whose reading a registry row decides
+    /// (`rule::RequiresReads`), and the prelude's construction took no reading of it.
+    RequiresReading,
 }
 
 impl fmt::Display for LeftOutReason {
@@ -3494,6 +3586,9 @@ impl fmt::Display for LeftOutReason {
             Self::AbstractedTerm => "its ceil condition holds a term with no SMT reading",
             Self::UnhookedBuiltinSort(_) => {
                 "it holds a term of a sort named for a builtin its definition does not hook"
+            }
+            Self::RequiresReading => {
+                "its condition's encoding is read by a registry row no reading of which was taken"
             }
         })
     }
@@ -3544,16 +3639,43 @@ pub fn dropped_smt_lemmas(definition: &BackendDefinition) -> Vec<DroppedLemma<'_
 /// (`functional::prepare`'s budget and depth guard), so it ends without a deadline, and which
 /// lemmas the prelude states is a function of the definition, as the load-time check's verdicts
 /// are.
+///
+/// Each lemma is translated in a default-mode scope of its own (`open_point::read_for_prelude`),
+/// whatever scope the build runs in, and its assertion is kept with what its statement rests on:
+/// the prelude a scope uses states it only where the scope takes those readings
+/// ([`ScopedPrelude`]).
 fn lemma_assertions(
     definition: &BackendDefinition,
     congruence: Option<Arc<CongruencePolicy>>,
-) -> Result<(Vec<String>, Vec<DroppedLemma<'_>>), TranslationError> {
+) -> Result<(Vec<StatedLemma>, Vec<DroppedLemma<'_>>), TranslationError> {
     crate::stop::detached(|| {
         let mut assertions = Vec::new();
         let mut dropped = Vec::new();
         for rule in smt_lemmas(definition) {
-            match translate_smt_lemma(definition, congruence.clone(), rule)? {
-                LemmaTranslation::Stated(lemma) => assertions.push(format!("(assert {lemma})")),
+            let (translation, rests_on) =
+                crate::open_point::read_for_prelude(definition.load_readings(), || {
+                    // The lemma states `l = r` where its `requires` holds by the condition
+                    // slot's reading ("`P` holds"), which an encoding over a predicate at Bool,
+                    // or over terms that may denote several values, reads only under a row's
+                    // reading (`rule::RequiresReads`): the statement rests on it.
+                    let rows = rule.computed_attributes.requires_reads.readings();
+                    if let Some(&(point, _)) = rows.first() {
+                        let readings: Vec<_> = rows.iter().map(|&(_, reading)| reading).collect();
+                        if !crate::open_point::takes_readings(point, &readings) {
+                            return Ok(LemmaTranslation::LeftOut {
+                                operand: None,
+                                reason: LeftOutReason::RequiresReading,
+                            });
+                        }
+                    }
+                    translate_smt_lemma(definition, congruence.clone(), rule)
+                });
+            match translation? {
+                LemmaTranslation::Stated(lemma) => assertions.push(StatedLemma {
+                    assertion: format!("(assert {lemma})"),
+                    unique_id: rule.attributes.unique_id.clone(),
+                    rests_on,
+                }),
                 LemmaTranslation::LeftOut { operand, reason } => dropped.push(DroppedLemma {
                     rule,
                     operand,
@@ -3563,6 +3685,15 @@ fn lemma_assertions(
         }
         Ok((assertions, dropped))
     })
+}
+
+/// An `smt-lemma` the prelude states (`lemma_assertions`).
+struct StatedLemma {
+    /// The SMT-LIB assertion that states it.
+    assertion: String,
+    unique_id: String,
+    /// What its statement rests on.
+    rests_on: crate::open_point::PreludeReadings,
 }
 
 /// How the prelude reads one `smt-lemma` (`translate_smt_lemma`).

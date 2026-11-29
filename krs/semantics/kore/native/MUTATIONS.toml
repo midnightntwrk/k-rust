@@ -3995,3 +3995,11 @@ misunderstanding = "a List pattern of element patterns and no frame matches ever
   file = "kore.k"
   find = '''rule [t38-list-no-frame-same-order]: listWalk(Fa, RB, OW, .List, Ts, A, M) => frames(Fa, RB, OW, .List, Ts, A, M)'''
   replace = '''rule [t38-list-no-frame-same-order]: listWalk(Fa, RB, OW, .List, _:List, A, M) => frames(Fa, RB, OW, .List, .List, A, M)'''
+
+[[mutation]]
+id = "t307-evaluates-to-true-taken"
+misunderstanding = "kk:t307-req-predicate-at-bool's reading evaluates-to-true is taken: a requires holds where it denotes the value true and nothing else, so a rule whose requires is a predicate E at Bool, \\equals(E, true), never applies (E denotes nothing or both Booleans, never true alone, t307 (1)); the registry's decided default is can-evaluate-to-true (kk:t307-req-predicate-at-bool [default]; kcore/open-points.toml requires-predicate-at-bool): a requires holds where true is among the values it denotes, so the rule applies where E holds. The edit is at the labelled rule t307-req-predicate-default (kore.k section 5, reqJdg), which judges such a requires as E; taken, it fails at every valuation. native/controls/c1721-kddefgaps-t307-top-at-bool (go(1) with r1 requires #Top beside go(X) => c [priority(60)]: {b}; taken, {c}) and c1722-kddefgaps-t307-ceil-defined (requires #Ceil(1 /Int X) at go(1): {b}; taken, {c}) kill it; c1723-kddefgaps-t307-ceil-undefined does not move (go(0), the predicate fails: {c} under both) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t307-req-predicate-default]: reqJdg(true, Cx, Sg, Th, \equals { _:KoreSort , _:KoreSort } ( E:KorePattern , _:KorePattern )) => jdg(Cx, Sg, .List, Th, E)'''
+  replace = '''rule [t307-req-predicate-default]: reqJdg(true, _, _, _, \equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => jFails'''
