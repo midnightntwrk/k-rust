@@ -31,7 +31,15 @@ root = ".."
 #   (`incomplete`), never `different`, and two such ends agree (`agree-incomplete`). Its reason is
 #   the run's ticket, the TICKETS.toml row of unsupported(T) (kore.k, "the tickets of an
 #   unsupported answer"), one row per ticket, so no single row is named here.
-# The two refused ends are told apart by the end itself, not by the reason's form. Each reason is
+# - answerUnnamed: done(Fs) where every final holds an element no datum names, a residual (a
+#   registry row decided rest, t409's classes) or an unnamed value (t14, t296) nothing inspected
+#   (kore.k, "the declared ends", unnamedFinals). kore.k's end is exact there, the application
+#   itself, and an answer naming a datum is one of its interpretations, which compare's equality of
+#   ends does not read: a gap, declared incomplete, its reason the ticket KK-EQ-UNNAMED-FINAL (the
+#   residual carries no registry row today). answerFinished holds at every other done(Fs), by one
+#   test, so the two never hold together. An end is the whole configuration: a done(Fs) with a
+#   final that names a datum beside such finals finishes and is compared as before.
+# The refused ends are told apart by the end itself, not by the reason's form. Each reason is
 # answerReason, the entry's id or the ticket's name, a String, which a refusal compares by.
 [[end]]
 class = "finished"
@@ -45,6 +53,12 @@ reason = "answerReason"
 [[end]]
 class = "refused"
 function = "answerUnsupported"
+reason = "answerReason"
+incomplete = true
+
+[[end]]
+class = "refused"
+function = "answerUnnamed"
 reason = "answerReason"
 incomplete = true
 
