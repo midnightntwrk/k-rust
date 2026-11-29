@@ -701,12 +701,15 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
 /// nothing else can interpret the symbol on new arguments (its result sort a builtin carrier,
 /// whose elements are fixed) a finding is left and no end is data, and elsewhere the attribute
 /// may take data away but never adds any. Where an equation heads the symbol the attribute
-/// states nothing beyond the equations, and the verdict is the one without it. These three are
-/// probed by [`an_injective_attribute_gains_no_data_through_the_check`], and the entry is
-/// dropped. The `ConstructorHeaded` widening only adds a decided finding, so it can take data
-/// away and never add any; the load refuses a hand-written executable equation at a
-/// constructor, and the route that reaches it (an overload axiom at a constructor) is left to
-/// the overload tests.
+/// states nothing beyond the equations, and the verdict is the one without it. These are probed
+/// by [`an_injective_attribute_gains_no_data_through_the_check`], at a symbol of kk:t801's row
+/// (a function written without `anywhere`) and of kk:t493's (written without `function`), and
+/// the entry is dropped. The probe computes the facts as kink does, outside any reading scope,
+/// where krust withholds every step that reads the default (the unifier's decomposition at an
+/// injective symbol of kk:t493's row among them), so no overlap is joined or refuted through it.
+/// The `ConstructorHeaded` widening only adds a decided finding, so it can take data away and
+/// never add any; it is not probed here (the load refuses a hand-written executable equation at
+/// a constructor, and an overload axiom at a constructor is the route that reaches it).
 ///
 /// The probe's KORE is hand-written because kompile decides `injective{}()` itself.
 #[test]
@@ -715,13 +718,13 @@ fn an_injective_attribute_gains_no_data_through_the_check() {
     use kink_native::data::{DataEnds, data_ends};
     // A definition where `g` is a data head (`anywhere`, `function`, `value-production`, one
     // executable equation `g(c) = d`), so an `E` can hold an application of it, and
-    // `f : E -> result` is a total function, declared `injective` or not, beside the sentences
-    // `axioms`.
-    fn load(result: &str, injective: bool, axioms: &[String]) -> BackendDefinition {
+    // `f : E -> result` is a total symbol declared `declared`, with `injective{}()` or not, beside
+    // the sentences `axioms`.
+    fn load(declared: &str, result: &str, injective: bool, axioms: &[String]) -> BackendDefinition {
         let attributes = if injective {
-            "function{}(), total{}(), injective{}()"
+            format!("{declared}, injective{{}}()")
         } else {
-            "function{}(), total{}()"
+            declared.to_owned()
         };
         let text = format!(
             r#"[]
@@ -744,9 +747,15 @@ fn an_injective_attribute_gains_no_data_through_the_check() {
         )
         .unwrap()
     }
-    // The data heads kink admits ends at in [`load`]'s definition; `None`: no end is data.
-    fn data(result: &str, injective: bool, axioms: &[String]) -> Option<Vec<String>> {
-        let facts = DataFacts::of(&load(result, injective, axioms), &[]);
+    // The data heads kink admits ends at in [`load`]'s definition, computed as kink computes
+    // them (outside any reading scope); `None`: no end is data.
+    fn data(
+        declared: &str,
+        result: &str,
+        injective: bool,
+        axioms: &[String],
+    ) -> Option<Vec<String>> {
+        let facts = DataFacts::of(&load(declared, result, injective, axioms), &[]);
         match data_ends(&facts) {
             DataEnds::Admitted(heads) => Some(heads.names().map(ToString::to_string).collect()),
             DataEnds::None => None,
@@ -772,40 +781,95 @@ fn an_injective_attribute_gains_no_data_through_the_check() {
     }
     on_a_big_stack(|| {
         let g = Some(vec!["g".to_owned()]);
-        // An injective `f` into the builtin `Int` that no equation heads: in the injectivity
-        // readings an `E` holding a new `g` application needs a value of `f` no other argument
-        // has, and the check builds no such model (nor may it collapse `f` onto one integer), so
-        // a finding is left and no end is data. Without the attribute `f` may collapse and `g` is
-        // a data head: the control that keeps the first answer from being vacuous.
-        assert_eq!(data("SortInt{}", false, &[]), g, "the control has data");
-        assert_eq!(
-            data("SortInt{}", true, &[]),
-            None,
-            "an unequated injective symbol into a builtin carrier leaves no end data"
-        );
-        // Into a sort the model can extend (`E` itself) the attribute may take data away, never
-        // add any.
-        assert_eq!(data("SortE{}", false, &[]), g, "the control has data");
-        let injective = data("SortE{}", true, &[]);
-        assert!(
-            injective
-                .as_ref()
-                .is_none_or(|heads| heads.iter().all(|head| g.as_ref().unwrap().contains(head))),
-            "{injective:?}"
-        );
+        // `f`'s one value written as a sentence (F1), so that a symbol written without
+        // `function{}()` has exactly one value; it heads no equation (`f` is on its right side).
+        let one_value = |result: &str| {
+            vec![format!(
+                r"axiom{{R}} \exists{{R}}(V:{result}, \equals{{{result}, R}}(V:{result},
+                    f{{}}(X:SortE{{}}))) []"
+            )]
+        };
+        // `f` total in kk:t801's row (a function written without `anywhere`) and in kk:t493's (a
+        // symbol written without `function`, its one value written), each row's default
+        // `injectivity-unless-equated`.
+        for (declared, axioms) in [
+            (
+                "function{}(), total{}()",
+                Box::new(|_: &str| Vec::new()) as Box<dyn Fn(&str) -> _>,
+            ),
+            ("total{}()", Box::new(one_value)),
+        ] {
+            // An injective `f` into the builtin `Int` that no equation heads: in the injectivity
+            // readings an `E` holding a new `g` application needs a value of `f` no other
+            // argument has, and the check builds no such model (nor may it collapse `f` onto one
+            // integer), so a finding is left and no end is data. Without the attribute `f` may
+            // collapse and `g` is a data head: the control that keeps the first answer from
+            // being vacuous.
+            let int = axioms("SortInt{}");
+            assert_eq!(
+                data(declared, "SortInt{}", false, &int),
+                g,
+                "{declared}: control"
+            );
+            assert_eq!(
+                data(declared, "SortInt{}", true, &int),
+                None,
+                "{declared}: an unequated injective total symbol into a builtin carrier leaves no \
+                 end data"
+            );
+            // Into a sort the model can extend (`E` itself) the attribute may take data away,
+            // never add any.
+            let e = axioms("SortE{}");
+            assert_eq!(
+                data(declared, "SortE{}", false, &e),
+                g,
+                "{declared}: control"
+            );
+            let injective = data(declared, "SortE{}", true, &e);
+            assert!(
+                injective.as_ref().is_none_or(|heads| heads
+                    .iter()
+                    .all(|head| g.as_ref().unwrap().contains(head))),
+                "{declared}: {injective:?}"
+            );
+        }
+        // `total{}()` alone, with no written one value, states none (kk:t397's row is about
+        // `functional`; `total` alone is no sentence), so `f` may have no value on new arguments,
+        // which every reading of the attribute allows (an empty application confuses nothing):
+        // nothing needs a collapse, and the attribute adds no data.
+        for result in ["SortInt{}", "SortE{}"] {
+            assert_eq!(
+                data("total{}()", result, false, &[]),
+                g,
+                "control into {result}"
+            );
+            let injective = data("total{}()", result, true, &[]);
+            assert!(
+                injective.as_ref().is_none_or(|heads| heads
+                    .iter()
+                    .all(|head| g.as_ref().unwrap().contains(head))),
+                "partial into {result}: {injective:?}"
+            );
+        }
         // Equated: `f(c)` and `f(d)` are one element, kk:t493's own case. The attribute states
-        // nothing beyond `f`'s equations, so the verdict is the one without it.
+        // nothing beyond `f`'s equations, so the verdict is the one without it, which has data.
         for (result, value) in [
             ("SortInt{}", r#"\dv{SortInt{}}("0")"#),
             ("SortE{}", "c{}()"),
         ] {
+            let declared = "function{}(), total{}()";
             let axioms = [
                 equation("f", result, "c{}()", value, "fc", false),
                 equation("f", result, "d{}()", value, "fd", false),
             ];
             assert_eq!(
-                data(result, true, &axioms),
-                data(result, false, &axioms),
+                data(declared, result, false, &axioms),
+                g,
+                "control into {result}"
+            );
+            assert_eq!(
+                data(declared, result, true, &axioms),
+                g,
                 "an equated `f` into {result}"
             );
         }
