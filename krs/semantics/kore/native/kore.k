@@ -3098,7 +3098,14 @@ module KORE-NATIVE
   rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
   rule <k> modelBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(unitLawEntry()) </answer>
-  rule <k> modelBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  // Then IOInt's and IOString's either-or sentence (section 18, "the either-or sentence of IOInt and
+  // IOString"), which reads the facts alone too: under t770's decided inclusive it leaves every
+  // theory a model, and the run goes on.
+  rule <k> modelBy(false, Cx, S:KoreSort, P:KorePattern) => ioResultBy(t770NoModel(cxFa(Cx)), Cx, S, P) </k>
+  syntax KItem ::= ioResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ioResultBy)]
+  rule <k> ioResultBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(t770ClashEntry()) </answer>
+  rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
@@ -11094,5 +11101,48 @@ module KORE-NATIVE
     => ctorExcluded(At, C)
        orBool symHasNamed(At, C, #token("idem", "KoreId")) orBool symHasNamed(At, C, #token("unit", "KoreId"))
        orBool overloadNamed(C) in Fu
+
+  // ---- the either-or sentence of IOInt and IOString (T770)
+  //
+  // kk:t770-io-result-error-sorts (1) states under every reading that every Int and every IOError is
+  // an IOInt and every String and every IOError an IOString; a text states those inclusions by its
+  // subsort axioms, which this section's closure reads. By kk:t798-hookless-library-sort-recognition
+  // [ruling.kore] (5) a text's sort whose declared name, whole, is SortIOInt{} or SortIOString{} is
+  // K's sort of that name whether or not a hooked symbol takes it, so t770's sentences reach it by
+  // that name; one declared with a hook attribute is not ruled there ((4)) and is not read here.
+  // Whether the either-or sentence of domains.md:2505-2506 exhausts the two sorts' carriers is
+  // t770's open point (4), the registry's parameter io-result-sort-membership, decided by KCore at
+  // the default inclusive. The readings part only at a text that gives such a sort S an element
+  // other than an injected one (t770 (4)), which t770Point reads: a symbol c that t401's scope test
+  // selects at S (t401Selected: by t401 (1), rule t401-inj-ctor-apart, c's terms are apart from
+  // every injection into S from a sort strictly below it), S with a sort below it in the closed
+  // relation (sortHasBelow), and c's term with a value (valuedAt, section 3, as NOMODEL's case (a)
+  // reads it), so that c's element is an element of S beside the injected ones.
+  // Under inclusive (rule t770-io-result-inclusive) the sentence names what the sorts contain and
+  // says nothing of other elements: c's element is one no sentence excludes, the meeting adds no
+  // fact, and the run goes on (ioResultBy, after the unit law's check). Under exhaustive every
+  // element of S would be an injected Int, String or IOError, and c's element is apart from every
+  // injection: the theory would have no model, ruled by t401 (1)'s apart fact, which the reading
+  // meets (t770ClashEntry). That reading is the mutation t770-exhaustive-taken (MUTATIONS.toml),
+  // killed by native/controls/c1065-sort-io-result-sorts.
+  syntax Bool ::= t770NoModel(Facts)                      [function, total, symbol(t770NoModel)]
+                | t770NoModelIn(Facts, List)              [function, total, symbol(t770NoModelIn)]
+                | t770Excludes(Bool)                      [function, total, symbol(t770Excludes)]
+                | t770Point(Facts, KoreSymbolId)          [function, total, symbol(t770Point)]
+                | t770PointAt(Facts, KoreSymbolId, KoreId) [function, total, symbol(t770PointAt)]
+  syntax String ::= t770ClashEntry() [function, total, symbol(t770ClashEntry)]
+  rule t770ClashEntry() => "kk:t401-inj-ctor-distinct"
+  rule t770NoModel(facts(Fu, Di, In, At, Sy)) => t770NoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule t770NoModelIn(_, .List) => false
+  rule t770NoModelIn(Fa, ListItem(C:KoreSymbolId) L) => t770Excludes(t770Point(Fa, C)) orBool t770NoModelIn(Fa, L)
+  rule t770NoModelIn(Fa, ListItem(_) L) => t770NoModelIn(Fa, L) [owise]
+  rule [t770-io-result-inclusive]: t770Excludes(_:Bool) => false
+  rule t770Point(Fa, C:KoreSymbolId)
+    => t770PointAt(Fa, C, #token("SortIOInt", "KoreId")) orBool t770PointAt(Fa, C, #token("SortIOString", "KoreId"))
+  rule t770PointAt(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, N:KoreId)
+    => notBool symHasNamed(At, N, #token("hook", "KoreId"))
+       andBool t401Selected(Sy, At, Fu, C, `kore'Sort'App`(N, .KoreSorts))
+       andBool sortHasBelow(`kore'Sort'App`(N, .KoreSorts)) in Fu
+       andBool valuedAt(facts(Fu, Di, In, At, Sy), C)
 
 endmodule
