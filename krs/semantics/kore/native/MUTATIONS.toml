@@ -2839,7 +2839,7 @@ misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #f
   replace = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hRest'''
 
 [[mutation]]
-id = "t469-empty-range-element-unit-taken"
+id = "t469-empty-range-element-empty-range-unit-taken"
 misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-range-unit is taken at empty-range-element: [a, b) r|-> v at b <= a is .RangeMap, the map binding no key (against the registry's decided default empty-range-no-value, parameter rangemap-empty-range-element: no value). The edit is at rmBounds's rule for an empty or reversed range (rule t469-empty-range-no-value, kore.k section 12 (d)). native/controls/c1403-rangebuf-t469-empty-range-element kills it: under the default r(lod([3, 3) r|-> 1, 0, 9)) has no value, done of the empty set; taken, lod gives the default 9 and the run ends r(9)"
   [[mutation.edit]]
   file = "kore.k"

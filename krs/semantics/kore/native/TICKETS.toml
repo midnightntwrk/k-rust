@@ -261,6 +261,20 @@ function = "ticketListUnwritten"
 prose = "LIST.range or LIST.push (lane COLL3, kore.k section 12) at a list sort whose unit{}() (range with no item kept), concat{}() or element{}() (push) attribute names no one symbol hooked LIST.unit, LIST.concat or LIST.element at c1Sym's signature with that sort as result (listSym). The value is stated (the empty sequence; K then L's items), but it has no writing in the text's own symbols that kore.k reads by declaration and attribute, so no end can be written. Answered when a writing of a List value is read from elsewhere than the sort's attributes."
 
 [[ticket]]
+ticket = "KK-WAVE0-S2-RANGE-ARG"
+family = "KK-WAVE0-S2"
+construct = "a RANGEMAP range, bound or key that is no Int literal, or a range no constructor of K's Range builds"
+function = "ticketRangeArg"
+prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range bound or key that is no Int literal under an injection, or a range whose head carries neither mark of K's RangeMap:Range (kk:t761's foreign element), as idxOf answers at a List index. Answered when such keys are read by the matcher's facts."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-RANGE-MARKS"
+family = "KK-WAVE0-S2"
+construct = "a RANGEMAP range whose constructor's two marks part"
+function = "ticketRangeMarks"
+prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range whose head carries one mark of K's RangeMap:Range (symbol'Kywd' or the id LblRangeMap'Coln'Range) and not the other: kk:t790-hook-constant-recognition's point, decided rest (parameter hook-constant-recognition), where the hook's application has no stated value. Answered when that rest is built at RANGEMAP as a residual."
+
+[[ticket]]
 ticket = "KK-WAVE0-S2-COLL-UNWRITTEN"
 family = "KK-WAVE0-S2"
 construct = "a Map or Set value the collection sort names no symbol to write"
