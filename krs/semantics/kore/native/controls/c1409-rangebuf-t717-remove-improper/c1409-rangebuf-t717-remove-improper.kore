@@ -1,0 +1,22 @@
+[]
+module C1409-RANGEBUF-T717-REMOVE-IMPROPER
+  sort SortS{} []
+  sort SortKItem{} []
+  // Range by its KORE name (kk:t798); its constructor carries both marks of K's RangeMap:Range
+  sort SortRange{} []
+  // N is Int's domain by its sort hook; R is RangeMap's by its sort hook, its element elem at (Range, KItem)
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortR{} [concat{}(Lblrcat{}()), element{}(Lblelem{}()), hook{}("RANGEMAP.RangeMap"), unit{}(Lblrunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("RangeMap:Range")]
+  // r is a constructor
+  symbol Lblr{}(SortR{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rcat, elem, runit and rem are RANGEMAP.concat, RANGEMAP.elementRng, RANGEMAP.unit and
+  // RANGEMAP.removeRng by their hooks; their names say nothing
+  hooked-symbol Lblrcat{}(SortR{}, SortR{}) : SortR{} [function{}(), hook{}("RANGEMAP.concat")]
+  hooked-symbol Lblelem{}(SortRange{}, SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng")]
+  hooked-symbol Lblrunit{}() : SortR{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), total{}()]
+  hooked-symbol Lblrem{}(SortR{}, SortRange{}) : SortR{} [function{}(), hook{}("RANGEMAP.removeRng")]
+  // the one subsort pair N < KItem; no sort is below N
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+endmodule []

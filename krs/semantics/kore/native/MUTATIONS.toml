@@ -2856,7 +2856,7 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is t
 
 [[mutation]]
 id = "t355-rest-taken"
-misunderstanding = "kk:t355-rangemap-off-domain's reading rest is taken: the exceptions describe runs only, so the concatenation of range maps whose ranges overlap, and the lookup and find_range at a key no range holds, take each interpretation's value or none, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter rangemap-off-domain). The edits are at the point's three labelled rules (t355-concat-overlap-no-value, t355-lookup-off-domain, t355-find-range-off-domain; kore.k section 12 (d)). native/controls/c1404-rangebuf-t355-lookup-off-domain kills it (M2 [ 3 ]: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c1405-rangebuf-t355-concat-overlap"
+misunderstanding = "kk:t355-rangemap-off-domain's reading rest is taken: the exceptions describe runs only, so the concatenation of range maps whose ranges overlap, and the lookup and find_range at a key no range holds, take each interpretation's value or none, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter rangemap-off-domain). The edits are at the point's three labelled rules (t355-concat-overlap-no-value, t355-lookup-off-domain, t355-find-range-off-domain; kore.k section 12 (d)). native/controls/c1404-rangebuf-t355-lookup-off-domain kills it (M2 [ 3 ]: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c1405-rangebuf-t355-concat-overlap and c1410-rangebuf-t355-find-range-off-domain (find_range at a key off the map, the third edit's)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decNone'''
@@ -2901,3 +2901,35 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is t
     => rmGrowL(Fa, ri(A, AP, B, BP, V, G), rmBefore(ri(A, AP, B, BP, V, G), Is), Is)'''
   replace = '''rule [t469-contiguous-split-merged-left]: rmJoinL(_, ri(_, _, _, _, _, _), ri(_, _, _, _, _, _), kSame, _)
     => rStop(evStop(unsupported(ticketHook())))'''
+
+[[mutation]]
+id = "t717-update-improper-range-update-unchanged-taken"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading update-unchanged is taken at update-improper-range: read as at a proper range, the update at a range that holds no key binds no key to V and leaves every key as M binds it, so M [ R <- V ] is M (against the registry's decided default update-no-value, parameter rangemap-update-improper-range). The edit is at rule t717-update-improper-no-value (kore.k section 12 (d)). native/controls/c1408-rangebuf-t717-update-improper kills it: under the default done of the empty set; taken, the one final r([0, 5) r|-> 1)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I'''
+  replace = '''rule [t717-update-improper-no-value]: rmUpd(Cx, R:KoreSort, rr(I, _, J, _, _), Is, _) => rmOut(Cx, R, Is) requires J <=Int I'''
+
+[[mutation]]
+id = "t717-update-improper-range-rest-taken"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is taken at update-improper-range: the update at a range that holds no key is M or has no value, as each interpretation gives, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default update-no-value). The edit is at rule t717-update-improper-no-value (kore.k section 12 (d)). native/controls/c1408-rangebuf-t717-update-improper kills it: under the default done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I'''
+  replace = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => evStop(unsupported(ticketHook())) requires J <=Int I'''
+
+[[mutation]]
+id = "t717-remove-improper-range-remove-unchanged-taken"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unchanged is taken at remove-improper-range: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default unsupported(KK-WAVE0-S2-RANGE-REST); taken, the one final r([0, 5) r|-> 1)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evStop(unsupported(ticketRangeRest())) requires J <=Int I'''
+  replace = '''rule [t717-remove-improper-rest]: rmRem(Cx, R:KoreSort, rr(I, _, J, _, _), Is) => rmOut(Cx, R, Is) requires J <=Int I'''
+
+[[mutation]]
+id = "t717-remove-improper-range-remove-no-value-taken"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-no-value is taken at remove-improper-range: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default unsupported(KK-WAVE0-S2-RANGE-REST); taken, done of the empty set"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evStop(unsupported(ticketRangeRest())) requires J <=Int I'''
+  replace = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => vals(.List) requires J <=Int I'''

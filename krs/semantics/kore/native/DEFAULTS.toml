@@ -841,3 +841,24 @@ parameter = "rangemap-contiguous-split-writing"
 point = "contiguous-split-writing"
 reading = "kk:t469-rangemap-element-choice-writings/contiguous-split-writing#merged"
 labels = ["KORE-NATIVE.t469-contiguous-split-merged-right", "KORE-NATIVE.t469-contiguous-split-merged-left"]
+
+# RANGE3: the update at a range that holds no key has no value (kore.k section 12 (d), rmUpd).
+# Alternatives: update-unchanged, t717-update-improper-range-update-unchanged-taken; rest,
+# t717-update-improper-range-rest-taken. Control: native/controls/c1408-rangebuf-t717-update-improper.
+[[default]]
+entry = "kk:t717-rangemap-update-improper-range"
+parameter = "rangemap-update-improper-range"
+point = "update-improper-range"
+reading = "kk:t717-rangemap-update-improper-range/update-improper-range#update-no-value"
+labels = ["KORE-NATIVE.t717-update-improper-no-value"]
+
+# RANGE3: the removal at a range that holds no key, decided rest; its residual is not built on section
+# 12's path, so the rule answers KK-WAVE0-S2-RANGE-REST (kore.k section 12 (d), rmRem). Alternatives:
+# remove-unchanged, t717-remove-improper-range-remove-unchanged-taken; remove-no-value,
+# t717-remove-improper-range-remove-no-value-taken. Control: native/controls/c1409-rangebuf-t717-remove-improper.
+[[default]]
+entry = "kk:t717-rangemap-update-improper-range"
+parameter = "rangemap-remove-improper-range"
+point = "remove-improper-range"
+reading = "kk:t717-rangemap-update-improper-range/remove-improper-range#rest"
+labels = ["KORE-NATIVE.t717-remove-improper-rest"]

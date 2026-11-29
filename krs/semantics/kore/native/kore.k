@@ -7668,6 +7668,8 @@ module KORE-NATIVE
   rule cSigOf("RANGEMAP.lookupOrDefault") => csig(ListItem(collRMap) ListItem(collKItem) ListItem(collKItem), collKItem)
   rule cSigOf("RANGEMAP.lookup")          => csig(ListItem(collRMap) ListItem(collKItem), collKItem)
   rule cSigOf("RANGEMAP.find_range")      => csig(ListItem(collRMap) ListItem(collKItem), collRange)
+  rule cSigOf("RANGEMAP.updateRng")       => csig(ListItem(collRMap) ListItem(collRange) ListItem(collKItem), collRMap)
+  rule cSigOf("RANGEMAP.removeRng")       => csig(ListItem(collRMap) ListItem(collRange), collRMap)
   rule cSigOf(_) => noCSig [owise]
   syntax Bool ::= c1Hook(String) [function, total, symbol(c1Hook)]
   rule c1Hook(H) => cSigOf(H) =/=K noCSig
@@ -8593,6 +8595,8 @@ module KORE-NATIVE
   rule elemArgs(collMap, pr(K:KorePattern, V:KorePattern)) => `kore'Patterns`(K, `kore'Patterns`(V, .KorePatterns))
   rule elemArgs(collSet, P:KorePattern) => `kore'Patterns`(P, .KorePatterns)
   rule elemArgs(collList, P:KorePattern) => `kore'Patterns`(P, .KorePatterns)
+  rule elemArgs(collRMap, ri(_, A:KorePattern, _, B:KorePattern, V:KorePattern, G:KoreSymbolId))   // section 12 (d): the range G(A', B') and the value
+    => `kore'Patterns`(`kore'App`(G, .KoreSorts, `kore'Patterns`(A, `kore'Patterns`(B, .KorePatterns))), `kore'Patterns`(V, .KorePatterns))
   rule elemArgs(_, _) => .KorePatterns [owise]   // dec's items are of the kind's shape: none reaches it
   rule unwrittenTicket(collList) => ticketListUnwritten()
   rule unwrittenTicket(_) => ticketCollUnwritten() [owise]
@@ -8638,15 +8642,19 @@ module KORE-NATIVE
   // of two), as at MAP.lookup; each value holds every residual its arguments hold, else silentAnswer
   // (keptOf). A unit, element or concatenation term with a value stands as its object term (standTerm,
   // collRole's collRMap rows), as a Map term does. A sentence that applies the symbol is
-  // KK-WAVE0-S2-HOOK-EQ's. The other RANGEMAP hooks keep the gate's ticket (HOOK-PLAN 5 (e)).
+  // KK-WAVE0-S2-HOOK-EQ's. Since lane RANGE3, updateRng and removeRng too (rmUpd, rmRem below). The
+  // other RANGEMAP hooks keep the gate's ticket (HOOK-PLAN 5 (e)).
   syntax Bool ::= rangeOp(String) [function, total, symbol(rangeOp)]
   rule rangeOp(H) => H ==String "RANGEMAP.unit" orBool H ==String "RANGEMAP.elementRng" orBool H ==String "RANGEMAP.concat"
                      orBool H ==String "RANGEMAP.in_keys" orBool H ==String "RANGEMAP.lookupOrDefault"
                      orBool H ==String "RANGEMAP.lookup" orBool H ==String "RANGEMAP.find_range"
+                     orBool H ==String "RANGEMAP.updateRng" orBool H ==String "RANGEMAP.removeRng"
   syntax String ::= ticketRangeArg()   [function, total, symbol(ticketRangeArg)]     // a range, bound or key no Int literal, or no constructor of Range's
                   | ticketRangeMarks() [function, total, symbol(ticketRangeMarks)]   // a range whose constructor's two marks part (t790's rest, unbuilt)
+                  | ticketRangeRest()  [function, total, symbol(ticketRangeRest)]    // a RANGEMAP point decided rest, its residual unbuilt on this path
   rule ticketRangeArg()   => "KK-WAVE0-S2-RANGE-ARG"
   rule ticketRangeMarks() => "KK-WAVE0-S2-RANGE-MARKS"
+  rule ticketRangeRest()  => "KK-WAVE0-S2-RANGE-REST"
   syntax RItem ::= ri(Int, KorePattern, Int, KorePattern, KorePattern, KoreSymbolId) [symbol(ri)]
   syntax KorePattern ::= rVal(RItem) [function, total, symbol(rVal)]
   rule rVal(ri(_, _, _, _, V, _)) => V
@@ -8762,7 +8770,61 @@ module KORE-NATIVE
     => rmOrDefault(rmFind(rmKey(Cx, K), Is), D)
   rule rmVal("RANGEMAP.lookup", Cx, _, Is, `kore'Patterns`(K:KorePattern, .KorePatterns)) => rmLookup(rmFind(rmKey(Cx, K), Is))
   rule rmVal("RANGEMAP.find_range", Cx, _, Is, `kore'Patterns`(K:KorePattern, .KorePatterns)) => rmFindRange(rmGrow(cxFa(Cx), rmFind(rmKey(Cx, K), Is), Is))
+  rule rmVal("RANGEMAP.updateRng", Cx, R:KoreSort, Is, `kore'Patterns`(Q:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => rmUpd(Cx, R, rmRng(Cx, Q), Is, V)
+  rule rmVal("RANGEMAP.removeRng", Cx, R:KoreSort, Is, `kore'Patterns`(Q:KorePattern, .KorePatterns)) => rmRem(Cx, R, rmRng(Cx, Q), Is)
   rule rmVal(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list per signature: none reaches it
+  // A Range argument read as written, its bounds and their terms: rr(A, A', B, B', G) of G(A', B'), at
+  // every A and B, so that a range that holds no key reaches the operation's own rule (kk:t717), not
+  // the element's ([t469-empty-range-no-value]).
+  syntax RRng ::= rr(Int, KorePattern, Int, KorePattern, KoreSymbolId) [symbol(rr)]
+                | rrStop(EvRes)                                         [symbol(rrStop)]
+  syntax RRng ::= rmRng(Ctx, KorePattern)                               [function, total, symbol(rmRng)]
+                | rmRngBy(RKey, KorePattern, RKey, KorePattern, KoreSymbolId) [function, total, symbol(rmRngBy)]
+  rule rmRng(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
+    => rmRngBy(rmKey(Cx, A), A, rmKey(Cx, B), B, G)
+    requires rangeCtor(Cx, G)
+  rule rmRng(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns)) => rrStop(evStop(unsupported(ticketRangeMarks())))
+    requires notBool rangeCtor(Cx, G) andBool rangeMarkOne(Cx, G)
+  rule rmRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  rule rmRngBy(rk(I), A:KorePattern, rk(J), B:KorePattern, G:KoreSymbolId) => rr(I, A, J, B, G)
+  rule rmRngBy(rkStop(E), _, _, _, _) => rrStop(E)
+  rule rmRngBy(rk(_), _, rkStop(E), _, _) => rrStop(E)
+  // M [ R <- V ] and M [ R <- undef ] at a proper range [I, J): M's entries less the keys of R
+  // (kk:t565-rangemap-lookup-update (4), kk:t359-rangemap-remove-absent (3)), and for the update the
+  // entry R r|-> V; the parts of an entry R cuts are written from the entry's and R's bound terms.
+  // Nothing is merged here: contiguous entries of one value are one range where an observer reads
+  // the ranges (find_range, keys, size), so the result keeps the parts as written. At a range that
+  // holds no key, kk:t717-rangemap-update-improper-range's two points: the update at the registry's
+  // decided default update-no-value (parameter rangemap-update-improper-range), no value; the removal
+  // at its decided default rest (parameter rangemap-remove-improper-range), whose residual is not
+  // built on this path (section 12's hooks do not read the residual mark the rerun sets, as hookAtBy
+  // does for H1's), KK-WAVE0-S2-RANGE-REST.
+  syntax EvRes ::= rmUpd(Ctx, KoreSort, RRng, List, KorePattern) [function, total, symbol(rmUpd)]
+                 | rmRem(Ctx, KoreSort, RRng, List)              [function, total, symbol(rmRem)]
+                 | rmOut(Ctx, KoreSort, List)                    [function, total, symbol(rmOut)]
+  rule [t565-update]: rmUpd(Cx, R:KoreSort, rr(I, A:KorePattern, J, B:KorePattern, G:KoreSymbolId), Is, V:KorePattern)
+    => rmOut(Cx, R, rmCut(Is, I, A, J, B) ListItem(ri(I, A, J, B, V, G)))
+    requires I <Int J
+  rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I
+  rule rmUpd(_, _, rrStop(E), _, _) => E
+  rule [t359-remove]: rmRem(Cx, R:KoreSort, rr(I, A:KorePattern, J, B:KorePattern, _), Is) => rmOut(Cx, R, rmCut(Is, I, A, J, B)) requires I <Int J
+  rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evStop(unsupported(ticketRangeRest())) requires J <=Int I
+  rule rmRem(_, _, rrStop(E), _) => E
+  // A RangeMap value written in the result sort's own unit, element and concatenation symbols (collOut,
+  // section 12 (c)), its entries in the order kept.
+  rule rmOut(Cx, R:KoreSort, Is) => collOut(Cx, collRMap, R, Is)
+  syntax List ::= rmCut(List, Int, KorePattern, Int, KorePattern)       [function, total, symbol(rmCut)]
+                | rmCutOne(RItem, Int, KorePattern, Int, KorePattern)   [function, total, symbol(rmCutOne)]
+                | rmPiece(Int, KorePattern, Int, KorePattern, KorePattern, KoreSymbolId) [function, total, symbol(rmPiece)]
+  rule rmCut(.List, _, _, _, _) => .List
+  rule rmCut(ListItem(X:RItem) Is, I, A:KorePattern, J, B:KorePattern) => rmCutOne(X, I, A, J, B) rmCut(Is, I, A, J, B)
+  rule rmCut(ListItem(_) Is, I, A:KorePattern, J, B:KorePattern) => rmCut(Is, I, A, J, B) [owise]
+  // An entry less the keys of [I, J): itself where the two do not meet, else its part below I and its
+  // part from J, each where it holds a key.
+  rule rmCutOne(ri(C, CP:KorePattern, D, DP:KorePattern, W:KorePattern, H:KoreSymbolId), I, A:KorePattern, J, B:KorePattern)
+    => #if D <=Int I orBool J <=Int C #then ListItem(ri(C, CP, D, DP, W, H)) #else rmPiece(C, CP, I, A, W, H) rmPiece(J, B, D, DP, W, H) #fi
+  rule rmPiece(C, CP:KorePattern, D, DP:KorePattern, W:KorePattern, H:KoreSymbolId) => #if C <Int D #then ListItem(ri(C, CP, D, DP, W, H)) #else .List #fi
   // The entry holding a key (the ranges of a map's entries do not meet, so at most one), rMiss, or the
   // key's answer.
   syntax RHit ::= rHit(RItem)    [symbol(rHit)]

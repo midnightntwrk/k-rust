@@ -275,6 +275,13 @@ function = "ticketRangeMarks"
 prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range whose head carries one mark of K's RangeMap:Range (symbol'Kywd' or the id LblRangeMap'Coln'Range) and not the other: kk:t790-hook-constant-recognition's point, decided rest (parameter hook-constant-recognition), where the hook's application has no stated value. Answered when that rest is built at RANGEMAP as a residual."
 
 [[ticket]]
+ticket = "KK-WAVE0-S2-RANGE-REST"
+family = "KK-WAVE0-S2"
+construct = "a RANGEMAP operation at a point whose decided default is rest"
+function = "ticketRangeRest"
+prose = "RANGEMAP (lane RANGE3, kore.k section 12 (d)) at a point the registry decides rest: the removal at a range that holds no key (kk:t717-rangemap-update-improper-range, parameter rangemap-remove-improper-range, rule t717-remove-improper-rest). The application is a residual of unknown definedness, which section 12's hooks do not build: the rerun's residual mark (pResid) is read by H1's hookAtBy only, not on the collAt path. Answered when collAt reads the mark and the RANGEMAP operation gives residual(F, Vs, resUnknown)."
+
+[[ticket]]
 ticket = "KK-WAVE0-S2-COLL-UNWRITTEN"
 family = "KK-WAVE0-S2"
 construct = "a Map or Set value the collection sort names no symbol to write"

@@ -368,3 +368,9 @@ t469-empty-range-element-rest-taken = ["defaults"]
 t355-rest-taken = ["defaults"]
 t469-contiguous-split-writing-as-written-taken = ["defaults"]
 t469-contiguous-split-writing-rest-taken = ["defaults"]
+# RANGE3 (kore.k section 12 (d)): the registry's decided defaults of kk:t717 (update-improper-range,
+# remove-improper-range), each alternative reading a -taken mutant.
+t717-update-improper-range-update-unchanged-taken = ["defaults"]
+t717-update-improper-range-rest-taken = ["defaults"]
+t717-remove-improper-range-remove-unchanged-taken = ["defaults"]
+t717-remove-improper-range-remove-no-value-taken = ["defaults"]

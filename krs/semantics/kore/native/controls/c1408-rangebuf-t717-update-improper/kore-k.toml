@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1408-rangebuf-t717-update-improper.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane RANGE3: the update at a range that holds no key, kk:t717-rangemap-update-improper-range's point
+#   update-improper-range, at the registry's decided default update-no-value (parameter
+#   rangemap-update-improper-range; native/DEFAULTS.toml).
+#   The text: R is RangeMap's sort, its element elem at (Range, KItem); upd at (R, Range, KItem) : R
+#   (RANGEMAP.updateRng, not total); r a constructor at (R) : S. Write n for
+#   inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and [a, b) for LblRangeMap'Coln'Range{}(a, b).
+#   The start is r(([0, 5) r|-> 1) [ [3, 3) <- 2 ]): [3, 3) holds no key (t717 (1)).
+#   The value. Under update-no-value the pair to insert is the element r|-> constructs, which at such a
+#   range describes no insertion: the update has no value, and r has none. So no final.
+#   The end: done of the empty set. It kills t717-update-improper-range-update-unchanged-taken (the one
+#   final r([0, 5) r|-> 1), the map unchanged) and t717-update-improper-range-rest-taken (a ticket).
+
+[inputs]
+DEF = { "$file" = "c1408-rangebuf-t717-update-improper.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1408-RANGEBUF-T717-UPDATE-IMPROPER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
