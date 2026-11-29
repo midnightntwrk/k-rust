@@ -22,7 +22,14 @@ The value is written in its one spelling (its exact decimal expansion and pNxM):
 end is {c(0.5p53x11)}.
 What this control tells. Under productions alone -.5 is no literal, and the run answers
 KK-WAVE0-S2-HOOK-LIT (mutation t90-literal-forms-productions-taken).
+The strict end. The readings part at L, so the strict end is open on kk:t90-float-literal-forms, and
+the default end above follows from the registry's decided reading (row float-literal-forms,
+either-form-value's pick prose-form, kcore/open-points.toml).
 '''
 
 [[end]]
-finals = ['Lblc{}(\dv{SortF{}}("0.5p53x11"))']
+open = "kk:t90-float-literal-forms"
+
+[default_end]
+defaults = { float-literal-forms = "prose-form" }
+finals =['Lblc{}(\dv{SortF{}}("0.5p53x11"))']
