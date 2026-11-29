@@ -42,6 +42,11 @@ What this control tells. A kore.k that takes the measured backend's sense (it gi
 its column mpfr-read) gives s2f(" 1.0") the value 1 in binary64, {c(1), d}; one that leaves the
 application a residual of unknown definedness, as the dropped row's rest did, gives {c(s2f(" 1.0")), d}.
 Neither is {d}. A reader that lets (1), applied with no result, block (2) at its own priority gives {}.
+The departing reference, weighed (owner, 2026-11-30). The measured LLVM leg gives c(1.0) beside d.
+It does not carry (kk:t470-string2float-off-syntax (6) and its notes): init_float2 (strings.cpp:
+446-480) makes no test of Float's syntax and hands the string to mpfr_set_str, whose reader skips
+leading white space (C's strtod convention; the host MPFR measured so in t470's note), and no K
+sentence writes white space in a Float literal. The L2 leg could not apply. {d} stands.
 '''
 
 [[end]]

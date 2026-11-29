@@ -74,10 +74,19 @@ reference_use_gate_reading_mode() {
 # shellcheck disable=SC2034  # the gate scripts that source this file pass it
 krust_gate_reading_args=()
 # The arguments of the strict run a gate adds at a program its decided-readings table lists: that
-# run takes no reading and must halt naming one of the listed parameters. It checks the strict
-# utility at those programs; it is no comparison with the reference.
+# run takes no reading but the one it is granted, and must halt naming one of the listed
+# parameters other than the granted one. It is granted start-counter's initializer-value (krun
+# --reading), the reading a kompiled definition's admitted start rests on, so that it reaches the
+# points of the program past that start. Where start-counter is a listed row, the gate also runs
+# the strict run granted nothing (krust_gate_ungranted_strict_reading_args), which must halt at
+# that start, naming start-counter: a strict run stops at the first point it meets. Both check
+# the strict utility at those programs; neither is a comparison with the reference.
 # shellcheck disable=SC2034  # the gate scripts that source this file pass it
-krust_gate_strict_reading_args=(--strict-readings)
+krust_gate_strict_reading_args=(--strict-readings --reading kk:t439-kompiled-start#initializer-value)
+# shellcheck disable=SC2034  # the gate scripts that source this file read it
+krust_gate_strict_granted_parameter=start-counter
+# shellcheck disable=SC2034  # the gate scripts that source this file pass it
+krust_gate_ungranted_strict_reading_args=(--strict-readings)
 
 # reference_krust_readings REPORT
 #   Prints the readings a default-mode krust run or kore-simplify took, one `<parameter> <reading>`

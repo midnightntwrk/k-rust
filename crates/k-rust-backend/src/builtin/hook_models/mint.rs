@@ -1021,3 +1021,278 @@ fn a_hook_result_is_built_without_parsing_its_text() {
     }
     assert_eq!(crate::term::mint_text_parses(), before);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Min/max, power, width conversion and Bytes conversion.
+
+/// The extremum hooks and `^MInt`.
+const EXTREMUM_AND_POWER: [&str; 5] = [
+    "MINT.smax",
+    "MINT.smin",
+    "MINT.umax",
+    "MINT.umin",
+    "MINT.pow",
+];
+
+/// The model of the extremum hooks and `^MInt` on `W`-bit operands, `W <= 128`: the operand whose
+/// reading is the greater or the lesser, compared as native `u128` and sign-extended `i128`
+/// (kk:t560-mint-min-max); the power by square-and-multiply on wrapping `u128` products masked to
+/// `W` bits, the exponent read unsigned and the empty product 1 at exponent 0
+/// (kk:t561-mint-pow).
+fn extremum_or_power_model(hook: &str, inputs: &[Val]) -> Spec {
+    let (width, a) = operand(&inputs[0]);
+    let (_, b) = operand(&inputs[1]);
+    let (sa, sb) = (sign_extend(a, width), sign_extend(b, width));
+    let pattern = match hook {
+        "MINT.smax" => {
+            if sb > sa {
+                b
+            } else {
+                a
+            }
+        }
+        "MINT.smin" => {
+            if sb < sa {
+                b
+            } else {
+                a
+            }
+        }
+        "MINT.umax" => a.max(b),
+        "MINT.umin" => a.min(b),
+        "MINT.pow" => {
+            let m = mask(width);
+            let (mut result, mut base, mut exponent) = (1_u128 & m, a, b);
+            while exponent > 0 {
+                if exponent & 1 == 1 {
+                    result = result.wrapping_mul(base) & m;
+                }
+                base = base.wrapping_mul(base) & m;
+                exponent >>= 1;
+            }
+            result
+        }
+        other => panic!("no model of {other}"),
+    };
+    Spec::value(mint(width, pattern))
+}
+
+#[test]
+fn extremum_and_power_agree_with_native_fixed_width_arithmetic() {
+    let tallies = run(
+        CASES,
+        &|draw| mint_case(draw, &EXTREMUM_AND_POWER),
+        &extremum_or_power_model,
+    );
+    assert_reached(&tallies, &EXTREMUM_AND_POWER, &[]);
+}
+
+/// The points of kk:t560-mint-min-max and kk:t561-mint-pow: `M = ~MInt 0p8` is signed -1 and
+/// unsigned 255; a power of `2^W` or more is its residue (`2p8 ^MInt 8p8 = 0p8`,
+/// `16p64 ^MInt 16p64 = 0p64`), and `0p64 ^MInt 0p64 = 1p64`.
+#[test]
+fn extremum_and_power_give_their_entries_points() {
+    let w8 = |text: &str| mint_term(8, text);
+    let w64 = |text: &str| mint_term(64, text);
+    for (hook, arguments, expected) in [
+        ("MINT.smax", [w8("255p8"), w8("0p8")], w8("0p8")),
+        ("MINT.smin", [w8("255p8"), w8("0p8")], w8("255p8")),
+        ("MINT.umax", [w8("255p8"), w8("0p8")], w8("255p8")),
+        ("MINT.umin", [w8("255p8"), w8("0p8")], w8("0p8")),
+        ("MINT.smax", [w8("3p8"), w8("5p8")], w8("5p8")),
+        ("MINT.umin", [w8("5p8"), w8("5p8")], w8("5p8")),
+        ("MINT.pow", [w8("2p8"), w8("3p8")], w8("8p8")),
+        ("MINT.pow", [w8("2p8"), w8("8p8")], w8("0p8")),
+        ("MINT.pow", [w64("3p64"), w64("2p64")], w64("9p64")),
+        ("MINT.pow", [w64("2p64"), w64("64p64")], w64("0p64")),
+        ("MINT.pow", [w64("16p64"), w64("16p64")], w64("0p64")),
+        ("MINT.pow", [w64("0p64"), w64("0p64")], w64("1p64")),
+        // 3 has order 64 modulo 256, so 3^255 = 3^63 = 3^-1 = 171 (3 * 171 = 513).
+        ("MINT.pow", [w8("3p8"), w8("255p8")], w8("171p8")),
+    ] {
+        assert_eq!(
+            evaluate(hook, &arguments),
+            Ok(BuiltinResult::Value(expected)),
+            "{hook}{arguments:?}"
+        );
+    }
+    // At a width whose power the bound does not let compute, the power is refused; a power
+    // that is 0 or 1 by its factors is computed at every width.
+    let width = 1_u64 << 25;
+    let word = |value: &str| mint_term(width, &format!("{value}p{width}"));
+    let refused = evaluate("MINT.pow", &[word("3"), word("5")]).unwrap();
+    assert!(
+        matches!(
+            refused,
+            BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { .. })
+        ),
+        "{refused:?}"
+    );
+    assert_eq!(
+        evaluate("MINT.pow", &[word("2"), word(&width.to_string())]),
+        Ok(BuiltinResult::Value(word("0")))
+    );
+    assert_eq!(
+        evaluate("MINT.pow", &[word("7"), word("0")]),
+        Ok(BuiltinResult::Value(word("1")))
+    );
+}
+
+/// `base ^MInt exponent` at `MInt{width}`, declared `total`.
+fn pow_mint(width: u32, base: Term, exponent: Term) -> Term {
+    let sort = Sort::application(MINT_SORT, vec![Sort::variable("W")]);
+    Term::application(
+        Arc::new(Symbol {
+            name: "Lbl'Hat'MInt".into(),
+            sort_variables: vec!["W".into()],
+            argument_sorts: vec![sort, sort],
+            result_sort: sort,
+            attributes: hooked_function("MINT.pow", FunctionType::Total),
+        }),
+        vec![Sort::simple(format!("Sort{width}"))],
+        vec![base, exponent],
+    )
+}
+
+/// `^MInt` at width 0 is refused under the ticket MINTLIST-WIDTH-ZERO: no entry rules the width
+/// (kk:t800-mint-kore-width (8)), so `0p0`, which every power would be if `Sort0` wrote 0, is not
+/// computed. Declared `total`, the application is left unevaluated, defined.
+#[test]
+fn power_refuses_width_zero() {
+    let zero = || mint_term(0, "0p0");
+    let result = evaluated(&pow_mint(0, zero(), zero()));
+    assert!(
+        matches!(
+            &result,
+            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                defined: true,
+                detail,
+                point: None,
+                ..
+            }) if detail.contains("MINTLIST-WIDTH-ZERO")
+        ),
+        "{result:?}"
+    );
+    // The same application at width 8 computes: the refusal is the width's.
+    assert_eq!(
+        evaluated(&pow_mint(8, mint_term(8, "0p8"), mint_term(8, "0p8"))),
+        BuiltinResult::Value(mint_term(8, "1p8"))
+    );
+}
+
+/// `roundMInt{N1, N2}(argument)`, the application's sort `MInt{N1}`, declared `total`.
+fn round_mint(target: u32, source: u32, argument: Term) -> Term {
+    let (to, from) = (Sort::variable("W1"), Sort::variable("W2"));
+    Term::application(
+        Arc::new(Symbol {
+            name: "LblroundMInt".into(),
+            sort_variables: vec!["W1".into(), "W2".into()],
+            argument_sorts: vec![Sort::application(MINT_SORT, vec![from])],
+            result_sort: Sort::application(MINT_SORT, vec![to]),
+            attributes: hooked_function("MINT.round", FunctionType::Total),
+        }),
+        vec![
+            Sort::simple(format!("Sort{target}")),
+            Sort::simple(format!("Sort{source}")),
+        ],
+        vec![argument],
+    )
+}
+
+/// `roundMInt` against native casts (kk:t562-mint-round): to a narrower width the low bits
+/// (`as` truncates), to a wider one the zero extension (`as` from an unsigned type extends with
+/// zeros), over every pair of native widths and edge patterns. At one width the text names no
+/// value, so the application is left unevaluated, defined; so is a width of 0 (ticket
+/// MINTLIST-WIDTH-ZERO).
+#[test]
+fn round_agrees_with_native_casts_and_names_no_value_at_one_width() {
+    let widths = [8_u32, 16, 32, 64, 128];
+    for source in widths {
+        for value in [
+            0_u128,
+            1,
+            21,
+            mask(source),
+            1 << (source - 1),
+            0x0123_4567_89ab_cdef,
+        ] {
+            let value = value & mask(source);
+            let argument = mint_term(source, &format!("{value}p{source}"));
+            for target in widths {
+                let result = evaluated(&round_mint(target, source, argument.clone()));
+                if target == source {
+                    assert_eq!(unspecified(&result), Some(true), "{value}p{source}");
+                    continue;
+                }
+                let expected = match target {
+                    8 => u128::from(value as u8),
+                    16 => u128::from(value as u16),
+                    32 => u128::from(value as u32),
+                    64 => u128::from(value as u64),
+                    _ => value,
+                };
+                assert_eq!(
+                    result,
+                    BuiltinResult::Value(mint_term(target, &format!("{expected}p{target}"))),
+                    "roundMInt({value}p{source}) at MInt{{{target}}}"
+                );
+            }
+        }
+    }
+    assert_eq!(
+        evaluated(&round_mint(4, 8, mint_term(8, "21p8"))),
+        BuiltinResult::Value(mint_term(4, "5p4"))
+    );
+    assert_eq!(
+        evaluated(&round_mint(16, 8, mint_term(8, "255p8"))),
+        BuiltinResult::Value(mint_term(16, "255p16"))
+    );
+    for (target, source) in [(0, 8), (8, 0)] {
+        let argument = mint_term(source, &format!("0p{source}"));
+        let result = evaluated(&round_mint(target, source, argument));
+        assert!(
+            matches!(
+                &result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: true,
+                    detail,
+                    point: None,
+                    ..
+                }) if detail.contains("MINTLIST-WIDTH-ZERO")
+            ),
+            "{source} to {target}: {result:?}"
+        );
+    }
+}
+
+/// `MInt2Bytes` (kk:t473-mint-bytes-conversion): at width 256 the 32 bytes of the operand, most
+/// significant first; at another width no sentence names the value, so the application is left
+/// unevaluated, not shown defined without a `total` declaration.
+#[test]
+fn mint2bytes_writes_32_big_endian_bytes_at_width_256_only() {
+    let mut one = vec![0_u8; 31];
+    one.push(1);
+    let mut two_five_eight = vec![0_u8; 30];
+    two_five_eight.extend([1, 2]);
+    for (text, expected) in [
+        ("1p256", one),
+        ("258p256", two_five_eight),
+        ("0p256", vec![0; 32]),
+    ] {
+        assert_eq!(
+            evaluate("MINT.MInt2bytes", &[mint_term(256, text)]),
+            Ok(BuiltinResult::Value(encode(&Val::Bytes(expected)))),
+            "{text}"
+        );
+    }
+    let all_ones = (BigInt::from(1) << 256_u32) - 1;
+    assert_eq!(
+        evaluate(
+            "MINT.MInt2bytes",
+            &[mint_term(256, &format!("{all_ones}p256"))]
+        ),
+        Ok(BuiltinResult::Value(encode(&Val::Bytes(vec![0xff; 32]))))
+    );
+    let other = evaluate("MINT.MInt2bytes", &[mint_term(64, "1p64")]).unwrap();
+    assert_eq!(unspecified(&other), Some(false), "{other:?}");
+}

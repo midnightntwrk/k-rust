@@ -19,6 +19,10 @@ its right side is out of StringBuffer2String of that buffer with "b" appended, t
 out("ab"), st's one successor. go, st- and out-terms are apart by the no-confusion axioms and no
 rule's left side is an out-term, so out("ab") is final (kk:t06-final-configuration). The end is that
 one final.
+The references (owner, 2026-11-30). The L2 leg leaves the StringBuffer applications unevaluated
+(record31, e5's screen of 2026-11-30): the Haskell backend registers no BUFFER evaluator (the kore
+engine's builtin modules, kore/src/Kore/Builtin.hs:91-104, hold none; the booster's are BOOL, INT,
+KEQUAL, LIST and MAP), so it claims no value, and a missing evaluator is no evidence (a8, 2026-11-28).
 '''
 
 [[end]]

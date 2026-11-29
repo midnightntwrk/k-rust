@@ -14,7 +14,8 @@ frontend_difference = "The manual tries the [owise] equation, of priority 200, b
 status = "settled"
 reason = """
 (1) Both equations match every integer and have no requires (kk:t11-eq-applies). The one rule matches go(3) and applies (kk:t01-rule-applies), its one successor out(f(3)) (kk:t02-step-successors, kk:t10-fn-innermost), and no rule's left side matches out(...), so that successor is the only final configuration (kk:t06-final-configuration).
-(2) owise sets the priority of f(_) => 0 to 200, and rules of a priority higher than 200 apply after all rules with owise have been tried (user_manual.md:1739-1746): f(_) => 0 is tried first and applies, so f(3) = 0 and the equation of 250 is never tried (kk:t211-eq-owise-prio250). The final configuration is out(0)."""
+(2) owise sets the priority of f(_) => 0 to 200, and rules of a priority higher than 200 apply after all rules with owise have been tried (user_manual.md:1739-1746): f(_) => 0 is tried first and applies, so f(3) = 0 and the equation of 250 is never tried (kk:t211-eq-owise-prio250). The final configuration is out(0).
+(3) The implementations, weighed with the text: one gives out(0), and the other's out(3) (the disposition) is the written KORE's answer, its [owise] premise negating the equation of 250, which kk:t211-eq-owise-prio250 (4) weighs, with its notes at file:line, and finds does not carry at the K level: it is evidence of what kompile writes, not of K's order, and its own two engines number the [owise] equation two ways. out(0) stands for the K text; the KORE-level end stays open as [ruling.kore] says."""
 finals = ["out(0)"]
 
 [[ruling.basis]]
