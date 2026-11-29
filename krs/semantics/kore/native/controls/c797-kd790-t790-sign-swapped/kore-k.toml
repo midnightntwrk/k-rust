@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c797-kd790-t790-sign-swapped.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
+#   G; BE at E, its id LblbigEndianBytes and its symbol'Kywd'{}("bigEndianBytes") naming one constant,
+#   as kompile writes both from BE's one symbol(_) argument (domains.md:2044; user_manual.md:341-344);
+#   two constants at G with Signed's and Unsigned's keywords exchanged: the symbol whose id is
+#   LblsignedBytes declared with symbol'Kywd'{}("unsignedBytes"), Unsigned's attribute (domains.md:2054),
+#   and the symbol whose id is LblunsignedBytes with symbol'Kywd'{}("signedBytes"); i2b declared with
+#   hook{}("BYTES.int2bytes") at (N, N, E) : B and b2i with hook{}("BYTES.bytes2int") at (B, E, G) : N,
+#   both function and total (domains.md:2082, 2083); constants go and c of one argument at N; the
+#   one-value axioms of go, of every c-term and of the three constants; the apart axiom
+#   \not(\and(go, c(X0))); and the rewrite axiom go => c(b2i(i2b(2, 65534, BE), BE, LblsignedBytes)).
+#   The run starts at go.
+#   The Bytes. BE's marks agree, so it is BE under every reading of kk:t790-hook-constant-recognition
+#   ((4)), and i2b(2, 65534, BE) is <FF FE>, the two low-order bytes of 65534 in two's complement, most
+#   significant first (kk:t180-int2bytes-length, settled).
+#   The value of b2i(<FF FE>, BE, LblsignedBytes). Its signedness argument is a symbol whose two marks
+#   part: its id names Signed and its symbol'Kywd' names Unsigned. That is t790's point (5), unsettled,
+#   its readings by-kywd (the symbol is Unsigned: 65534, kk:t721-bytes2int-nonempty), by-id (it is
+#   Signed: -2) and rest (the text states the hook convention at a constant only where both marks name
+#   it, so the application has no stated value). The registry decides the point rest
+#   (kcore/open-points.toml, parameter hook-constant-recognition). Rest fixes no value there, so the
+#   application stays a residual of unknown definedness, its arguments the values read: the Bytes
+#   <FF FE>, BE and LblsignedBytes (kore.k BYTESSLICE, [t790-marks-part-rest], constMark; hookRestBy).
+#   The step and the end. go's rule has no requires, so it applies at go under t03's decided default
+#   applied-blocks; c(b2i(<FF FE>, BE, LblsignedBytes)) is go's one successor where the application is
+#   an element, a c-term no rule rewrites, final (kk:t06-final-configuration), the definedness condition
+#   absorbed under the application (../SCHEMA.md 2.3, CONDNF), as at c207-strslice-t176-count-empty. That
+#   final holds a Bytes value, <FF FE>, and no written form of a Bytes value in an end is given (gap G10,
+#   as at c301-bytesslice-g10-bytes-end), so the end is not written: KK-WAVE0-S2-BYTES-END.
+#   What this control tells. t790-by-kywd-taken gives {c(65534)} and t790-by-id-taken {c(-2)}, each an
+#   end of Ints that is written; neither is the ticket, and the two differ from each other.
+
+[inputs]
+DEF = { "$file" = "c797-kd790-t790-sign-swapped.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C797-KD790-T790-SIGN-SWAPPED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }]

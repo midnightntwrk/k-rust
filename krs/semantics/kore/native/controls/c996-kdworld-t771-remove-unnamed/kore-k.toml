@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c996-kdworld-t771-remove-unnamed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c992-kdundesc-t296-total-unnamed's shape, with rm declared with hook{}("IO.remove") at
+#   (T) : R, T a sort hooked STRING.String and R a sort of the text's own, function{}() and total{}() with
+#   the functional axiom kompile writes for it, as K's text declares #remove total, and the rewrite axiom
+#   go => c(rm("f")). No name is read.
+#   The value of rm("f"). IO.remove is world-dependent: K's text says #remove deletes a file and gives .K
+#   or an IOError, and which one is the world's (kk:t771-io-world-hooks (1), (11)); no sentence names the
+#   element. The written one-value fact states exactly one value at every argument, so rm("f") is one
+#   element no sentence names (kk:t771-io-world-hooks (11); kk:t296-total-silent-hook (1), (3)): the
+#   unnamed application, which stands as itself (kore.k section 11, KKWORLD, [t771-remove-unnamed]). The
+#   sorts change nothing: K's text states no value of the hook at any argument, so the symbol convention
+#   adds nothing at any sort (kk:t405-hook-attribute [ruling.kore] (2)). go's rule applies at go, and c(rm("f")),
+#   one element, is its one successor, final (kk:t06-final-configuration). The end is that one final.
+#   What this control tells. t771-remove-none-unread (no value where none is stated, against t771 (11) and
+#   t296) gives go no successor under t03's decided default applied-blocks, {}; that is not the unnamed
+#   value. Before KKWORLD kore.k answered KK-WAVE0-S2-HOOK here.
+
+[inputs]
+DEF = { "$file" = "c996-kdworld-t771-remove-unnamed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C996-KDWORLD-T771-REMOVE-UNNAMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"f\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -1,4 +1,4 @@
-# counts (kcore agree's summary): agree 87, agree-at-none 2, differ 6, differ-at-none 0, no-reference 17, not-runnable 10; an -at-none verdict read the interpretation of the parameters and is outside the agree and differ counts
+# counts (kcore agree's summary): agree 91, agree-at-none 2, differ 6, differ-at-none 0, no-reference 17, not-runnable 2, unsupported 4; an -at-none verdict read the interpretation of the parameters and is outside the agree and differ counts
 agree c01-fn-prio/haskell by:CExec
 agree c01-fn-prio/llvm by:CExec
 agree c02-rule-prio/haskell by:CExec
@@ -75,8 +75,8 @@ agree c37-keq/haskell by:CExec
 agree c37-keq/llvm by:CExec
 agree c38-keq-strict/haskell by:CExec
 no-reference c38-keq-strict/llvm
-not-runnable c39-tokens-preds/haskell  # refused by the reader: registrySortName (the user sort Id carries the name of a sort of K's ID module, not imported)
-not-runnable c39-tokens-preds/llvm  # as haskell
+agree c39-tokens-preds/haskell by:CExec  # the reader accepts the user sort Id despite its name in K's unimported ID module
+agree c39-tokens-preds/llvm by:CExec  # as haskell: the reader accepts the user sort Id
 agree c40-as-patterns/haskell by:CExec
 agree c40-as-patterns/llvm by:CExec
 agree c41-total-requires/haskell by:CExec
@@ -113,11 +113,11 @@ agree c56-rule-owise-prio200-only/haskell by:CExec
 agree c56-rule-owise-prio200-only/llvm by:CExec
 agree c57-string-lt-prefix/haskell by:CExec
 agree c57-string-lt-prefix/llvm by:CExec
-not-runnable c58-ctor-library-name/haskell  # refused by the reader: registrySymbolName (the user constructor carries the name _+Int_ of INT's symbol, INT not imported)
-not-runnable c58-ctor-library-name/llvm  # as haskell
-not-runnable c59-eq-owise-prio40/haskell  # refused by the reader: owisePriority (an equation with owise and priority(40): two priorities)
-not-runnable c59-eq-owise-prio40/llvm  # as haskell
-not-runnable c60-eq-owise-prio250/haskell  # refused by the reader: owisePriority (an [owise] equation beside one of priority 250)
-not-runnable c60-eq-owise-prio250/llvm  # as haskell
+agree c58-ctor-library-name/haskell by:CExec  # the reader accepts the user constructor _+Int_ despite its name in K's unimported INT module
+agree c58-ctor-library-name/llvm by:CExec  # as haskell: the reader accepts the user constructor _+Int_
+unsupported c59-eq-owise-prio40/haskell  # accepted by the reader (equation-owise-beside-priority); CExec.ready? fails: executor gap
+unsupported c59-eq-owise-prio40/llvm  # accepted by the reader (equation-owise-beside-priority); CExec.ready? fails: executor gap
+unsupported c60-eq-owise-prio250/haskell  # accepted by the reader (equation-owise-beside-priority); CExec.ready? fails: executor gap
+unsupported c60-eq-owise-prio250/llvm  # accepted by the reader (equation-owise-beside-priority); CExec.ready? fails: executor gap
 agree c61-rule-owise-prio40-only/haskell by:CExec  # was not-runnable (refused ruleAttribute): the rule with owise and priority(40), alone at its sort, is read at 40, the least of its two numbers (Parse.rulePrio); `kcore agree` of this case over the entry's kompiled text (2026-11-25; the generator, kk/agree-kore-in-k.py, is retired)
 agree c61-rule-owise-prio40-only/llvm by:CExec  # as haskell
