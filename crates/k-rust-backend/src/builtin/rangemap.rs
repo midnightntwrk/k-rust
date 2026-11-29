@@ -494,7 +494,9 @@ fn over_pairs(
     let Some(as_written) = of(&pieces.iter().collect::<Vec<_>>()) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    split_writing(map, merged, as_written)
+    // Both answers are built above through `of`, which declines where the result sort holds no
+    // such value, so neither is a term of a sort the definition lacks.
+    split_writing(map, move || merged, move || as_written)
 }
 
 /// `keys(M)` (domains.md:621-625): the `Set` of the ranges of `M`, one element per range/value
