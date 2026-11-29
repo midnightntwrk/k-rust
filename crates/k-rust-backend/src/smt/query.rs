@@ -80,6 +80,7 @@ mod tests {
             smtlib_names: std::collections::BTreeSet::new(),
             user_script: false,
             dropped_lemmas: Vec::new(),
+            reading_dependent_lemmas: Vec::new(),
             congruence: None,
             unhooked_builtin_sorts: super::super::UnhookedSorts::default(),
             source: None,
