@@ -8369,6 +8369,60 @@ fn claims_without_cells_keep_their_body() {
     );
 }
 
+/// A claim over the declared cells that does not mention the counter gets the counter bound by
+/// an existential, which is the reading `counter-any` of `claim-unmentioned-counter`, and is
+/// marked for its KORE to list it (`kRustClaimReadings`). A claim of a definition without the
+/// counter cell (its main module sees no `Int` with domain values) is left as written and not
+/// marked. (A claim that writes the counter cell itself is left as written too; cli.rs's
+/// `kprove_records_the_counter_reading_of_a_claim_not_mentioning_the_counter` shows it takes no
+/// reading.)
+#[test]
+fn only_a_claim_leaving_the_counter_to_the_path_is_marked_with_its_reading() {
+    let marked = |definition: &Definition| {
+        let definition = resolve_semantic_casts(definition).unwrap();
+        let definition = add_implicit_computation_cell(&definition).unwrap();
+        resolve_fresh_constants(&definition, 0)
+            .unwrap()
+            .main_module()
+            .unwrap()
+            .local_sentences
+            .iter()
+            .filter_map(|sentence| match &**sentence {
+                Sentence::Claim { attributes, .. } => Some((
+                    attributes.get_str("label").unwrap_or_default().to_owned(),
+                    attributes
+                        .get_str("org.krust.ClaimUnmentionedCounter")
+                        .is_some(),
+                )),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let counter = indoc! {r#"
+        module INT
+        endmodule
+        module MAIN
+          syntax Int ::= r"[0-9]+" [token]
+          syntax Exp ::= Int | "start" | "st(" Int ")" [symbol(st)]
+          configuration <k> 0 </k>
+          claim <k> start => st(X:Int) </k> [label(cells)]
+          syntax K
+          syntax Map
+        endmodule
+    "#};
+    assert_eq!(marked(&parsed(counter)), [("cells".to_owned(), true)]);
+    let counterless = indoc! {r#"
+        module MAIN
+          syntax Exp ::= "start" | "done"
+          configuration <k> start </k>
+          claim <k> start => done </k> [label(cells)]
+          syntax K
+          syntax Map
+        endmodule
+    "#};
+    assert_eq!(marked(&parsed(counterless)), [("cells".to_owned(), false)]);
+}
+
 #[test]
 fn expands_the_internally_generated_counter_configuration() {
     let source = indoc! {r#"

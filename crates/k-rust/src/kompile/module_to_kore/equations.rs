@@ -240,6 +240,12 @@ pub(super) fn emit_rule_or_claim(
     {
         readings.push(k_rust_backend::open_point::CLAIM_ALL_PATH);
     }
+    // A claim that does not mention the generated counter says nothing of it (kk:t230-claim-reading
+    // (e)); the right side's counter bound by an existential, which `resolve_fresh_constants`
+    // wrote and marked, is the reading `counter-any` of `claim-unmentioned-counter`.
+    if claim && attributes.has(AttributeKey::ClaimUnmentionedCounter) {
+        readings.push(k_rust_backend::open_point::CLAIM_COUNTER_ANY);
+    }
     if let Some(mode) = written_reachability.or(*default_reachability) {
         right = Pattern::Application {
             symbol: Symbol {

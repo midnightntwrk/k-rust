@@ -41,8 +41,10 @@
 //!    claim's KORE, `kRustClaimReadings`, and the claim's proof takes it before its first step,
 //!    `ReachabilityClaim::frontend_readings`; k-rust's
 //!    `kprove_records_the_modality_of_a_claim_with_no_path_attribute`.)
-//! 5. `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
-//!    krust-claim-unmentioned-counter.
+//! 5. (`claim-unmentioned-counter` is recorded: the frontend lists counter-any on the KORE of a
+//!    claim that does not mention the generated counter, beside claim-all-path in the same
+//!    `kRustClaimReadings`, and the claim's proof takes it before its first step; k-rust's
+//!    `kprove_records_the_counter_reading_of_a_claim_not_mentioning_the_counter`.)
 //! 6. `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
 //!    apartness), which separates two `Array` values written by the library's private `arr`
 //!    constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the

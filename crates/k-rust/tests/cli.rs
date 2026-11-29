@@ -15254,7 +15254,7 @@ module POW
 endmodule
 module POW-SPEC
   imports POW
-  claim [power]: <k> go(Y) => done(7 ^Int Y) </k> [all-path]
+  claim [power]: <k> go(Y) => done(7 ^Int Y) </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]
 endmodule
 "#
         )
@@ -15531,7 +15531,8 @@ fn assert_undecided(verdicts: &BTreeMap<String, String>, claim: &str, output: &s
 /// source route and through a spec compiled to disk first (`kcompile --for-proving`, then
 /// `kprove --compiled-definition`), where no frontend runs in the proving process. Controls: the
 /// claim marked `[all-path]` or `[one-path]`, and the module marked `[all-path]`, take no reading
-/// and prove in both modes.
+/// and prove in both modes. The claim states its generated counter, so the modality's is the only
+/// reading it lists (`kprove_records_the_counter_reading_of_a_claim_not_mentioning_the_counter`).
 #[test]
 fn kprove_records_the_modality_of_a_claim_with_no_path_attribute() {
     let source = |module_attribute: &str, claim_attribute: &str| {
@@ -15545,7 +15546,7 @@ endmodule
 
 module PATH-SPEC {module_attribute}
   imports PATH
-  claim [go]: <k> a => b </k> {claim_attribute}
+  claim [go]: <k> a => b </k> <generatedCounter> _C => ?_D </generatedCounter> {claim_attribute}
 endmodule
 "#
         )
@@ -15610,7 +15611,8 @@ endmodule
 /// only under `claim-all-path` (kk:t230-claim-reading, point claim-modality). A default run proves
 /// the unmarked claim by that proof and takes the reading, which the report lists although the
 /// marked claim's own proof takes none; a strict run proves the marked claim and leaves the
-/// unmarked one to its own proof, which stops at its start naming the row.
+/// unmarked one to its own proof, which stops at its start naming the row. Both claims state
+/// their generated counter, so the modality's is the only reading either lists.
 #[test]
 fn kprove_takes_the_modality_reading_of_an_unmarked_claim_another_claims_proof_proves() {
     let source = r#"
@@ -15622,8 +15624,8 @@ endmodule
 
 module PATH-SPEC
   imports PATH
-  claim [marked]: <k> a => b </k> [all-path]
-  claim [unmarked]: <k> a => b </k>
+  claim [marked]: <k> a => b </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]
+  claim [unmarked]: <k> a => b </k> <generatedCounter> _C => ?_D </generatedCounter>
 endmodule
 "#;
     let (verdicts, output, readings) =
@@ -15647,6 +15649,67 @@ endmodule
         "{output}"
     );
     assert!(readings.is_empty(), "{readings:?}");
+}
+
+/// `claim-unmentioned-counter` (kk:t230-claim-reading, point unmentioned-counter, default
+/// `counter-any`): a claim that does not mention the generated counter says nothing of it, so
+/// krust writes the right side's counter bound by an existential and lists that reading on the
+/// claim's KORE (`kRustClaimReadings`): a default-mode proof records it and a strict one stops
+/// before its first step naming the row, taking no reading. The claims are marked `[all-path]`,
+/// so the counter's is the only reading they list. Control: the claim stating its counter
+/// (`<generatedCounter> _C => ?_D </generatedCounter>`) takes no reading and proves in both modes.
+/// A definition whose main module sees no `Int` with domain values has no counter cell, and its
+/// claims take no reading (kompile_passes.rs's
+/// `only_a_claim_leaving_the_counter_to_the_path_is_marked_with_its_reading`); kprove's spec
+/// module always sees one.
+#[test]
+fn kprove_records_the_counter_reading_of_a_claim_not_mentioning_the_counter() {
+    let fresh = |claim: &str| {
+        format!(
+            r#"
+module FRESH
+  imports INT
+  syntax Pgm ::= "a" | v(Int)
+  configuration <k> $PGM:Pgm </k>
+  rule <k> a => v(!_N:Int) </k>
+endmodule
+
+module FRESH-SPEC
+  imports FRESH
+  claim [go]: {claim} [all-path]
+endmodule
+"#
+        )
+    };
+    let unmentioned = fresh("<k> a => v(?_) </k>");
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&unmentioned, "FRESH", "FRESH-SPEC", &[]);
+    assert_eq!(claim_verdict(&verdicts, "go", &output), "proven");
+    assert_eq!(
+        readings,
+        ["claim-unmentioned-counter=counter-any"],
+        "{output}"
+    );
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&unmentioned, "FRESH", "FRESH-SPEC", &["--strict-readings"]);
+    assert_undecided(&verdicts, "go", &output);
+    assert!(
+        output.contains("open(claim-unmentioned-counter)"),
+        "{output}"
+    );
+    assert!(readings.is_empty(), "{readings:?}");
+
+    let mentioned = fresh("<k> a => v(?_) </k> <generatedCounter> _C => ?_D </generatedCounter>");
+    for mode in [&[][..], &["--strict-readings"][..]] {
+        let (verdicts, output, readings) =
+            claim_verdicts_and_readings(&mentioned, "FRESH", "FRESH-SPEC", mode);
+        assert_eq!(
+            claim_verdict(&verdicts, "go", &output),
+            "proven",
+            "{mode:?}"
+        );
+        assert!(readings.is_empty(), "{mode:?}: {readings:?}");
+    }
 }
 
 /// domains.md leaves the order of `keys_list` open, so neither order of the three keys is a
@@ -16520,43 +16583,43 @@ fn kprove_proves_nothing_from_a_hook_outside_its_described_domain() {
         r#"{}
 module OUTSIDE-SPEC [all-path]
   imports OUTSIDE
-  claim [upd-owise]: <k> gu(ListItem(1), 5) => no </k>
-  claim [upd-negative]: <k> gu(ListItem(1), -1) => no </k>
-  claim [upd-some]: <k> gu(ListItem(1), 5) => ?_R:Res </k>
-  claim [rng-owise]: <k> gr(ListItem(1), 2) => no </k>
-  claim [ul-owise]: <k> ga(ListItem(1), 1) => no </k>
-  claim [ul-negative]: <k> ga(ListItem(1), -1) => no </k>
-  claim [ord-owise]: <k> go("ab") => no </k>
-  claim [s2i-owise]: <k> gi("x") => no </k>
-  claim [s2base-owise]: <k> gb("12", 2) => no </k>
-  claim [s2base-radix]: <k> gb("1", 37) => no </k>
-  claim [b2s-radix]: <k> gs(1, 1) => no </k>
-  claim [dec-owise]: <k> gd(b"\xff") => no </k>
-  claim [tok-owise]: <k> gt("x") => no </k>
-  claim [upd-in-range]: <k> gu(ListItem(1), 0) => yes </k>
-  claim [get-owise]: <k> ge(ListItem(1), 5) => no </k>
-  claim [make-owise]: <k> gm(-1) => no </k>
-  claim [chr-owise]: <k> gc(-1) => no </k>
-  claim [div-owise]: <k> gz(0) => no </k>
-  claim [rpl-negative]: <k> gp(b"\x01\x02\x03", -1) => no </k>
-  claim [rpl-tail-yes]: <k> gp(b"\x01\x02\x03", 1) => yes </k>
-  claim [rpl-tail-no]: <k> gp(b"\x01\x02\x03", 1) => no </k>
-  claim [rpl-in-range]: <k> gp(b"\x01\x02\x03", 0) => yes </k>
-  claim [rpl-past]: <k> gp(b"\x01\x02\x03", 2) => no </k>
-  claim [rpl-before]: <k> gp(b"\x01\x02\x03", -3) => no </k>
-  claim [ss-empty]: <k> gss("abc", 1) => yes </k>
-  claim [ss-other]: <k> gss("abc", 1) => no </k>
-  claim [ss-some]: <k> gss("abc", 1) => ?_R:Res </k>
-  claim [ss-end]: <k> gss("abc", 3) => yes </k>
-  claim [fnd-negative]: <k> gf("abc", -1) => yes </k>
-  claim [fnd-past]: <k> gf("abc", 4) => yes </k>
-  claim [fnd-end]: <k> gf("abc", 3) => yes </k>
-  claim [fnd-in-range]: <k> gf("abc", 0) => yes </k>
-  claim [rfnd-negative]: <k> grf("abc", -1) => yes </k>
-  claim [rfnd-past]: <k> grf("abc", 4) => yes </k>
-  claim [rfnd-end]: <k> grf("abc", 3) => yes </k>
-  claim [fch-negative]: <k> gfc("abc", -1) => yes </k>
-  claim [fch-in-range]: <k> gfc("abc", 0) => yes </k>
+  claim [upd-owise]: <k> gu(ListItem(1), 5) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [upd-negative]: <k> gu(ListItem(1), -1) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [upd-some]: <k> gu(ListItem(1), 5) => ?_R:Res </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [rng-owise]: <k> gr(ListItem(1), 2) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [ul-owise]: <k> ga(ListItem(1), 1) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [ul-negative]: <k> ga(ListItem(1), -1) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [ord-owise]: <k> go("ab") => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [s2i-owise]: <k> gi("x") => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [s2base-owise]: <k> gb("12", 2) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [s2base-radix]: <k> gb("1", 37) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [b2s-radix]: <k> gs(1, 1) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [dec-owise]: <k> gd(b"\xff") => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [tok-owise]: <k> gt("x") => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [upd-in-range]: <k> gu(ListItem(1), 0) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [get-owise]: <k> ge(ListItem(1), 5) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [make-owise]: <k> gm(-1) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [chr-owise]: <k> gc(-1) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [div-owise]: <k> gz(0) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [rpl-negative]: <k> gp(b"\x01\x02\x03", -1) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [rpl-tail-yes]: <k> gp(b"\x01\x02\x03", 1) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [rpl-tail-no]: <k> gp(b"\x01\x02\x03", 1) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [rpl-in-range]: <k> gp(b"\x01\x02\x03", 0) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [rpl-past]: <k> gp(b"\x01\x02\x03", 2) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [rpl-before]: <k> gp(b"\x01\x02\x03", -3) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [ss-empty]: <k> gss("abc", 1) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [ss-other]: <k> gss("abc", 1) => no </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [ss-some]: <k> gss("abc", 1) => ?_R:Res </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [ss-end]: <k> gss("abc", 3) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [fnd-negative]: <k> gf("abc", -1) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [fnd-past]: <k> gf("abc", 4) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [fnd-end]: <k> gf("abc", 3) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [fnd-in-range]: <k> gf("abc", 0) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [rfnd-negative]: <k> grf("abc", -1) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [rfnd-past]: <k> grf("abc", 4) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [rfnd-end]: <k> grf("abc", 3) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [fch-negative]: <k> gfc("abc", -1) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [fch-in-range]: <k> gfc("abc", 0) => yes </k> <generatedCounter> _C => ?_D </generatedCounter>
 endmodule
 "#,
         include_str!("fixtures/outside-domain.k")
@@ -16820,14 +16883,14 @@ fn kprove_proves_no_claim_through_an_open_literal() {
         "{OPEN_LITERALS}
 module LIT-SPEC [all-path]
   imports LIT
-  claim [big-near]: <k> big(1) => r(255p8) </k>
-  claim [eq-near]: <k> eq(1) => r(255p8) </k>
-  claim [id-lit]: <k> id(256p8) => r(256p8) </k>
-  claim [plain]: <k> plain(1) => r(1p8) </k>
-  claim [id-near]: <k> id(255p8) => r(255p8) </k>
-  claim [gidx]: <k> w(255p8) => done() </k>
-  claim [grhs]: <k> v(255p8) => r(0) </k>
-  claim [gctor]: <k> vp(255p8) => done() </k>
+  claim [big-near]: <k> big(1) => r(255p8) </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [eq-near]: <k> eq(1) => r(255p8) </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [id-lit]: <k> id(256p8) => r(256p8) </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [plain]: <k> plain(1) => r(1p8) </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [id-near]: <k> id(255p8) => r(255p8) </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [gidx]: <k> w(255p8) => done() </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [grhs]: <k> v(255p8) => r(0) </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [gctor]: <k> vp(255p8) => done() </k> <generatedCounter> _C => ?_D </generatedCounter>
 endmodule
 "
     );
@@ -16866,9 +16929,9 @@ fn kprove_takes_the_residue_in_default_mode_and_reports_it() {
         "{OPEN_LITERALS}
 module LIT-SPEC [all-path]
   imports LIT
-  claim [big-zero]: <k> big(1) => r(0p8) </k>
-  claim [id-lit]: <k> id(256p8) => r(256p8) </k>
-  claim [plain]: <k> plain(1) => r(1p8) </k>
+  claim [big-zero]: <k> big(1) => r(0p8) </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [id-lit]: <k> id(256p8) => r(256p8) </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [plain]: <k> plain(1) => r(1p8) </k> <generatedCounter> _C => ?_D </generatedCounter>
 endmodule
 "
     );
@@ -16920,8 +16983,9 @@ fn saved_claim_readings(
 
 /// The claims of `LIT` proven here: `big-zero` through `256p8`, whose proof takes the decided
 /// reading `residue` of mint-literal-out-of-range, and `plain`, whose own proof takes no reading
-/// of it. Neither is marked `one-path` or `all-path`, so each proof also takes the decided reading
-/// `claim-all-path` of claim-without-path-attribute, which the frontend lists on the claim.
+/// of it. Neither is marked `one-path` or `all-path` nor mentions the generated counter, so each
+/// proof also takes the decided readings `claim-all-path` of claim-without-path-attribute and
+/// `counter-any` of claim-unmentioned-counter, which the frontend lists on the claim.
 const DECIDED_READING_CLAIMS: &str = "
 module LIT-SPEC
   imports LIT
@@ -16937,8 +17001,8 @@ endmodule
 /// it is decided), and proves `plain`, which may apply the saved claim as a circularity, so
 /// `plain` is saved listing the reading too, although its own proof takes none; a run reusing
 /// both keeps both lists and reports the reading they rest on, so no reuse launders it away. The
-/// claims' frontend reading `claim-all-path` travels the same way: each proof takes it, so each
-/// saved list holds it beside `residue`, and a reuse reports it.
+/// claims' frontend readings `claim-all-path` and `counter-any` travel the same way: each proof
+/// takes them, so each saved list holds them beside `residue`, and a reuse reports them.
 #[test]
 fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
     let (root, definition) = fixture();
@@ -16956,8 +17020,16 @@ fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
     let all_path =
         k_rust::backend::proving::decided_reading("claim-without-path-attribute", "claim-all-path")
             .unwrap();
-    let listed = Some(std::collections::BTreeSet::from([residue, all_path]));
+    let counter_any =
+        k_rust::backend::proving::decided_reading("claim-unmentioned-counter", "counter-any")
+            .unwrap();
+    let listed = Some(std::collections::BTreeSet::from([
+        residue,
+        all_path,
+        counter_any,
+    ]));
     let reported = [
+        "claim-unmentioned-counter=counter-any",
         "claim-without-path-attribute=claim-all-path",
         "mint-literal-out-of-range=residue",
     ];
@@ -17090,6 +17162,7 @@ fn kprove_saves_no_proof_resting_on_a_reading_no_registry_choice_admits() {
     assert_eq!(
         readings,
         [
+            "claim-unmentioned-counter=counter-any",
             "claim-without-path-attribute=claim-all-path",
             "mint-literal-out-of-range=residue",
             "total-attribute-meaning=states-nothing"
@@ -17240,8 +17313,8 @@ endmodule
 
 module CEIL-SPEC [all-path]
   imports CEIL
-  claim [one]: <k> a(X) => b(h(X)) </k> requires X ==MInt 1p8
-  claim [any]: <k> a(X) => b(h(X)) </k>
+  claim [one]: <k> a(X) => b(h(X)) </k> <generatedCounter> _C => ?_D </generatedCounter> requires X ==MInt 1p8
+  claim [any]: <k> a(X) => b(h(X)) </k> <generatedCounter> _C => ?_D </generatedCounter>
 endmodule
 "#;
     let (verdicts, output) =
@@ -17405,9 +17478,9 @@ fn kprove_refutes_a_rule_holding_an_open_literal_by_a_failed_match_first() {
         "{OPEN_LITERAL_GUARDS}
 module GUARD-SPEC [all-path]
   imports GUARD
-  claim [ctl]: <k> z(1 <Int 2) => done() </k>
-  claim [pos]: <k> s(1) => done() </k>
-  claim [kval]: <k> 255p8 => done() </k>
+  claim [ctl]: <k> z(1 <Int 2) => done() </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [pos]: <k> s(1) => done() </k> <generatedCounter> _C => ?_D </generatedCounter>
+  claim [kval]: <k> 255p8 => done() </k> <generatedCounter> _C => ?_D </generatedCounter>
 endmodule
 "
     );
