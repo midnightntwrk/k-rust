@@ -13,7 +13,7 @@ attribute. At the one sort SortS{}, the constants a, b and c, each stated to den
 element, no two sharing one; r = a => b with priority{}("-1"), q = a => c and s = c => b. The
 start is a.
 The numbers. q and s have 50 (kk:t02-step-successors [ruling.kore] (1)). r is of
-kk:t409-priority-not-numeral's form beside them, and the registry's policy plus-numeral-else-unstated, picking unstated at "-1", gives
+kk:t409-priority-not-numeral's form beside them, and the registry's policy nonnegative-numeral-else-unstated, picking unstated at "-1", gives
 it a natural number n no sentence names (KDROWS3, k-rust-a8's ruling (A)). The step reads n only
 through its order against 50, so three classes:
 - n below 50: r restricts q at a, a's one successor is b; no left side holds b (a, b and c are
