@@ -13117,7 +13117,16 @@ module KORE-NATIVE
   rule fAbs(fVal(F)) => fAbsBy(F ==Float 0.0, F)
   rule fAbsBy(false, F) => hFloat(absFloat(F))
   rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))
-  rule fAbs(fNaN(_, _)) => hTicket(ticketFloatNaN())   // abs-nan, decided abs-nan: which NaN datum the result is, not read yet (fNeg's note)
+  // At a NaN literal: kk:t143-float-special-operands's point abs-nan, decided abs-nan (parameter
+  // float-abs-nan, measured): absFloat is declared total (1608), and the reading's value is a NaN of
+  // the operand's format, which NaN datum not said (the entry's (c)). So the application is one
+  // element, a NaN of the literal's format (N, M), whose datum no sentence names: hNaNAny(N, M), the
+  // unnamed application, never the host's absFloat, whose datum (its sign cleared) would be its own
+  // choice. What the reading states of it, that it is a NaN, is read back by the comparisons, which
+  // are false at every NaN (kk:t144-float-comparisons (2)) (hNaNAny, FLOATZERO's section 15).
+  // Alternative: the reading rest, one value no sentence names, of which nothing is read back (hUnnamed;
+  // t143-abs-nan-rest-taken, control c1766-kdfollowb-t143-abs-nan).
+  rule [t143-abs-nan-of-format]: fAbs(fNaN(N, M)) => hNaNAny(N, M)
   // At a token: the point abs-infinity, decided abs-infinity (parameter float-abs-infinity,
   // measured): the datum without its sign, the one the token Infinity of the operand's format
   // writes, kore.k's own token as at fNeg. Alternative: the reading rest, the unnamed application
@@ -13199,18 +13208,16 @@ module KORE-NATIVE
   // rationals before the host is asked (fExactOf: each operand's datum I * 2^U, the writer's
   // decomposition), in this order:
   //   - an operand that is no number (fVal): its ticket, the lesser of two (as fCmp's); no decided
-  //     row speaks of arithmetic at a NaN or an infinity (kk:t143-float-special-operands);
+  //     row speaks of arithmetic at a NaN or an infinity (kk:t143-float-special-operands), but the
+  //     zero-divisor row at a NaN dividend (below);
   //   - two formats: kk:t145-float-arith-two-formats, decided some-value (registry parameter
   //     float-arith-mixed-formats): a value of a format the text does not name, the reading's value
   //     some (one value, none named), so the unnamed application (hUnnamed, KDFLOAT7), its one value
   //     the row's (section 12, "the decided row's one value"; rule t145-mixed-formats-some-value);
-  //   - /Float at a zero divisor: kk:t143's point zero-divisor. FLOAT5 took the reading rest, some
-  //     value or none per interpretation (/Float is not total): the residual of unknown definedness
-  //     (hRest; rule t143-zero-divisor-rest). q-floatm now decides the point per case (parameter
-  //     float-zero-divisor, measured: at a nonzero dividend signed-limits, the infinity of the
-  //     quotient's sign; at a zero dividend nan-and-negative-zero, a NaN), which this rule does not
-  //     take yet: open work (KDFLOATM), the residual kept meanwhile so that the controls built on it
-  //     (c507, c741, c742) keep their meaning until they are re-sourced;
+  //   - /Float at a zero divisor: kk:t143's point zero-divisor, which the registry decides per case
+  //     (parameter float-zero-divisor, measured; policy per-case, picks signed-limits and
+  //     nan-and-negative-zero), by the dividend (fDivZero, below); a NaN dividend at a zero divisor of
+  //     its format likewise (rule t143-zero-divisor-nan-dividend, before fArith's owise);
   //   - an exact result 0: the sentence states the value 0, which both zeros have (1638). At +Float
   //     and -Float which zero is kk:t143's point zero-result-sign, decided per case (parameter
   //     float-zero-result-sign, measured): the negative zero where both addends are negative zeros
@@ -13243,7 +13250,31 @@ module KORE-NATIVE
   rule fArith(_, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
   rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hUnnamed
   rule fArithFmt(true, Op, X, Y) => fArithBy(Op ==K fDiv andBool Y ==Float 0.0, Op, X, Y)
-  rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hRest
+  // A zero divisor: kk:t143-float-special-operands's point zero-divisor, decided per case (parameter
+  // float-zero-divisor, measured; policy per-case). /Float is not total and writes no #False at a zero
+  // divisor; the picks by the dividend X, a number of the divisor's format:
+  //   - X not zero: signed-limits, the infinity of the quotient's sign, negative where exactly one of
+  //     X and the zero Y is negative (the zero's sign is its written one, t290's written-sign). kore.k
+  //     writes that token of the format (hInf), as at t143-neg-infinity-named, and asks the host
+  //     nothing but the two signs (a host infinity would be written ticketFloatInfinity, fArithCls);
+  //   - X a zero of either sign: nan-and-negative-zero, a NaN of the format whose datum no sentence
+  //     names (hNaNAny), as at t143-abs-nan-of-format; the quotient of two zeros has no sign.
+  // Dispatched by Bool (fDivZero: the dividend zero), so the two picks are apart by their patterns.
+  // A NaN dividend at a zero divisor of its format is the pick nan-and-negative-zero too (rule
+  // t143-zero-divisor-nan-dividend, at fArith). An infinite dividend keeps its ticket: the row's
+  // reason and t143's default speak of a nonzero number x, and no decided row reads arithmetic at a
+  // token Infinity. Alternatives: each pick taken at every case (t143-zero-divisor-signed-limits-taken,
+  // t143-zero-divisor-nan-and-negative-zero-taken) and the reading rest, some value or none per
+  // interpretation, the residual of unknown definedness (t143-zero-divisor-rest-taken); control
+  // c1767-kdfollowb-t143-zero-divisor-picks (c507 the nonzero dividend).
+  rule fArithBy(true, _, X, Y) => fDivZero(X ==Float 0.0, X, Y)
+  syntax HVal ::= fDivZero(Bool, Float, Float) [function, total, symbol(fDivZero)]   // the dividend zero, the dividend, the zero divisor
+  rule [t143-zero-divisor-signed-limits]: fDivZero(false, X, Y)
+    => hInf(signFloat(X) =/=Bool signFloat(Y), precisionFloat(X), exponentBitsFloat(X))
+  rule [t143-zero-divisor-nan-and-negative-zero]: fDivZero(true, X, _)
+    => hNaNAny(precisionFloat(X), exponentBitsFloat(X))
+  rule [t143-zero-divisor-nan-dividend]: fArith(fDiv, fNaN(N, M), fVal(Y)) => hNaNAny(N, M)
+    requires Y ==Float 0.0 andBool precisionFloat(Y) ==Int N andBool exponentBitsFloat(Y) ==Int M
   rule fArithBy(false, Op, X, Y) => fArithQ(Op, X, Y, fExactOf(Op, X, Y))
   rule fArithQ(Op, X, Y, fq(Z, _, _)) => fArithZero(Op ==K fSub andBool fPosZero64(X) andBool fPosZero64(Y), precisionFloat(X), exponentBitsFloat(X), Op, X, Y)
     requires Z ==Int 0
@@ -13419,6 +13450,16 @@ module KORE-NATIVE
   rule isUnnHVal(hZeroAny(_, _)) => true
   rule isUnnHVal(hF2s(_)) => true
   rule unnReadAs(H, hZeroAny(N, M)) => hFl(fVal(Int2Float(0, N, M))) requires fCmpHook(H)
+  //   A NaN of the format whose datum is unnamed (hNaNAny(N, M); KDFOLLOWB): a result the text states
+  // to be a NaN of the format N, M and names no datum of (t143's decided abs-nan and the zero-divisor
+  // pick nan-and-negative-zero), written and read as one element as hZeroAny is. The comparisons'
+  // value is false at every NaN (kk:t144-float-comparisons (2)), whichever datum, so they read it as
+  // the NaN literal of its format (fNaN), which they tell from no other NaN. Every other hook keeps
+  // the unnamed argument (signFloat and --Float at it are a NaN datum's own).
+  syntax HVal ::= hNaNAny(Int, Int) [symbol(hNaNAny)]   // a NaN of the format N, M, its datum unnamed
+  rule encodeH(_, hNaNAny(_, _)) => evHookUnnamed
+  rule isUnnHVal(hNaNAny(_, _)) => true
+  rule unnReadAs(H, hNaNAny(N, M)) => hFl(fNaN(N, M)) requires fCmpHook(H)
   rule unnReadAs(H, hF2s(D)) => hF2s(D) requires H ==String "STRING.string2float"
   rule readsUnn(H) => fCmpHook(H) orBool H ==String "STRING.string2float"
   syntax Bool ::= fCmpHook(String) [function, total, symbol(fCmpHook)]
