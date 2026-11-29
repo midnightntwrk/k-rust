@@ -21,9 +21,11 @@ The signatures. K's text states each MINT hook at every width its declaration's 
 over (kk:t454-sort-parametric-hook-signature, settled), and a declaration passes
 kk:t405-hook-attribute [ruling.kore] (2)'s test where its sorts are an instance of the library's
 (domains.md:2906, 2923-2924, 3007, 3017, 3032): each declaration here writes one instance in every
-MInt place and a sort of the hook's domain elsewhere, so all seven pass. Which width a sort argument
-writes is not ruled (t454 (6)); no width is read from it, and each instance holds literals of one
-width only, so t427 (4)'s point (a literal whose suffix differs from its sort's width) is not met.
+MInt place and a sort of the hook's domain elsewhere, so all seven pass. Each instance holds
+literals of one width only, so its sort argument writes that width, SixtyFour 64 and TwoFiftySix
+256: a literal marks its sort's width (t454 (6), t427 (4)). Nothing is read from the names, and no
+case t427 (4) leaves unruled is met (a sort no literal marks, marks read as another width than the
+literal's, literals of two suffixes at one sort).
 The literals (kk:t427-mint-literal-width (2), (3)): an Int literal, p or P, the width's digits.
 12p256, 10p256, 0p64, 200p64, 7p64 and +300p64 have 0 <= v < 2^(N-1): the machine integer of that
 value under both readings (t427 (2)); 007P256 is 7 at width 256. -1p64, 18446744073709551615p64 (2^64

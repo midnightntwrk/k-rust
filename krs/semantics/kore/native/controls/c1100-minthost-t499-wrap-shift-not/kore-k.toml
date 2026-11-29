@@ -19,8 +19,9 @@
 #   The signatures. K's text states each MINT hook at every width its declaration ranges over
 #   (kk:t454-sort-parametric-hook-signature, settled), each of the eight at (MInt{W}) : MInt{W} or
 #   (MInt{W}, MInt{W}) : MInt{W}. Each place written MInt{W} is here the one sort M{Eight}, so all eight
-#   pass t405 [ruling.kore] (2)'s test. Which width Eight writes is not ruled (t454); no width is read
-#   from it, only from the literals' suffix.
+#   pass t405 [ruling.kore] (2)'s test. The literals at M{Eight} all have width 8 (below), so Eight
+#   writes 8: a literal marks its sort's width (t454 (6), t427 (4)); nothing is read from the name, only
+#   from the literals' suffix.
 #   The literals. 0p8, 1p8, 2p8, 5p8, 7p8 and 64p8 have width 8 and 0 <= v < 2^7
 #   (kk:t427-mint-literal-width (2)): under every reading each is the machine integer of 8 bits whose
 #   unsigned and signed values are both v. No literal of the text is out of range, so t427's point is
