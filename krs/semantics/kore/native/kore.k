@@ -2016,7 +2016,7 @@ module KORE-NATIVE
   rule factsOf(.List, Fa) => Fa
   rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, ovlRecord(Fa, P))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool ovlAxiom(Fa, P, As)   // ovlAxiom reads no simplification either: a claim, no fact
-  rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, factOf(Fa, P))
+  rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, ovlFnRecord(factOf(Fa, P), P, As))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool ovlAxiom(Fa, P, As)
   rule factsOf(ListItem(stated(_, _, As)) L, Fa) => factsOf(L, Fa)
     requires hasNamed(As, #token("simplification", "KoreId"))
@@ -2142,12 +2142,20 @@ module KORE-NATIVE
   // the other's guard, at two symbols not both of overload families; the third rule takes those
   // (section 3b, rule [t407-family-apart-uncovered]). A match asks it through apartAt (section
   // 18), which first reads kk:t401-inj-ctor-distinct (1) where one head is an injection at its sorts.
+  // A constructor Q overloading a function under t330's overload-equal (ovlFnHead(Q), section 3b,
+  // ovlFnRecord) is apart from no symbol by a fact: its written no-confusion sentences hold only at
+  // the arguments the overload does not cover (t330 [[reading]] overload-equal; reason (4), "a
+  // sentence against the reading" as written), and at a covered one Q's term is the overload
+  // axiom's right side, which may be the other symbol's term (capGas(inj(z)) is inf).
   rule apartWhy(facts(Fu, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy
-    requires notBool ovlBoth(Di, F, G) andBool (dpair(F, G) in Di orBool ctorApart(Fu, At, F, G))
+    requires notBool ovlBoth(Di, F, G) andBool apartStated(Fu, Di, At, F, G)
   // The interim answer to kk:t423-unstated-fact-conditional-end's ruled end (a conditioned finals
   // list, which no executor emits before its normal form is ruled, ../SCHEMA.md 2.3).
   rule apartWhy(facts(Fu, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool ovlBoth(Di, F, G) andBool notBool (dpair(F, G) in Di orBool ctorApart(Fu, At, F, G))
+    requires notBool ovlBoth(Di, F, G) andBool notBool apartStated(Fu, Di, At, F, G)
+  syntax Bool ::= apartStated(Set, Set, Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(apartStated)]
+  rule apartStated(Fu, Di, At, F:KoreSymbolId, G:KoreSymbolId)
+    => (dpair(F, G) in Di orBool ctorApart(Fu, At, F, G)) andBool notBool ovlFnHead(F) in Di andBool notBool ovlFnHead(G) in Di
   // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: the symbol carries
   // injective{}() within kk:t493-injective-attribute-alone's row's scope and heads the left side of
   // no no-claim equation of the theory, under that entry's default
@@ -2323,6 +2331,16 @@ module KORE-NATIVE
        andBool someSort(S1) ==K ovlResult(Sy, P) andBool someSort(S2) ==K ovlResult(Sy, Q)
        andBool ovlFnPair(Sy, At, Q, P, As, Ks, L)
   rule ovlFnRight(_, _, _, _, _, _) => false [owise]
+  // Under overload-equal the facts record ovlFnHead(Q) in the apart pairs' Set (no apart test reads
+  // it as apart; apartWhy reads Q apart from nothing by a fact). Under distinct nothing is recorded,
+  // and Q's written no-confusion sentences hold at every argument.
+  syntax DPair ::= ovlFnHead(KoreSymbolId) [symbol(ovlFnHead)]
+  syntax Facts ::= ovlFnRecord(Facts, KorePattern, List) [function, total, symbol(ovlFnRecord)]
+  rule ovlFnRecord(facts(Fu, Di, In, At, Sy), \equals { S:KoreSort , R:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, Ts:KorePatterns) , B:KorePattern ), L)
+    => facts(Fu, Di |Set SetItem(ovlFnHead(Q)), In, At, Sy)
+    requires ovlFnEqual() andBool notBool hasNamed(L, #token("simplification", "KoreId"))
+             andBool ovlFnAxiom(Sy, At, \equals { S , R } ( `kore'App`(Q, .KoreSorts, Ts) , B ), L)
+  rule ovlFnRecord(Fa, _, _) => Fa [owise]
   rule ovlFnPair(Sy, At, Q:KoreSymbolId, P:KoreSymbolId, As:KorePatterns, Ks:KorePatterns, L)
     => Q =/=K P andBool ovlAttr(L, Q, P) andBool ctorSym(Sy, At, Q) andBool fnSym(Sy, At, P)
        andBool ovlSorts(Sy, P) =/=K ovlSorts(Sy, Q) andBool distinctVars(Ks, .Set)
