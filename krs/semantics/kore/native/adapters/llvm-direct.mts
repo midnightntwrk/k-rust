@@ -99,6 +99,11 @@
 //   4. The end, read by the binding (normalizeLlvmEndKoreSpellingNative over the text run; a8's
 //      ruling (d)): the finals it denotes, each once, each Float domain value at a FLOAT.Float-
 //      hooked sort written in kore.k's spelling of its value, a NaN or an infinity kept as written.
+//      The binding is given the start's sort (step 1): the interpreter prints a term's sort from the
+//      place the term fills, and a final fills none, so it writes `(null)` for a final's own sort
+//      (a `\dv`'s sort: c80; an injection's target: c440, c442, c443, c701, c702). Every final of
+//      a search from a start at sort S is at S (each `\rewrites{S}` relates two patterns of S), so
+//      the binding reads that `(null)` as S; a `(null)` anywhere else it refuses, naming the final.
 //      Where the binding refuses to respell one (above range, unreadable), the end is read by
 //      normalizeLlvmEndNative instead, keeping that Float as the backend wrote it, and the refusal
 //      is the evidence line's `float_spelling_refused` (with `floats` and the raw end); then finals-answer.mts
@@ -211,8 +216,8 @@ export interface Binding extends FinalsBinding {
   addKPreludeNative(text: string): string;
   statedFactAxiomsNative(text: string): string;
   replaceKoreAttributesNative(text: string, edits: { module?: string; index?: number; attributes: string }[]): string;
-  normalizeLlvmEndNative(definitionText: string, endText: string): string;
-  normalizeLlvmEndKoreSpellingNative(definitionText: string, endText: string): string;
+  normalizeLlvmEndNative(definitionText: string, endText: string, sortJson?: string): string;
+  normalizeLlvmEndKoreSpellingNative(definitionText: string, endText: string, sortJson?: string): string;
 }
 
 // A Float domain value of the end as the backend wrote it and as written in kore.k's spelling.
@@ -481,11 +486,11 @@ async function runOnForm(r: Run): Promise<Answer> {
   let end: { finals: string[]; floats: FloatSpelled[] };
   let spellingRefused: string | null = null;
   try {
-    end = JSON.parse(r.binding.normalizeLlvmEndKoreSpellingNative(r.form.text, ran.output));
+    end = JSON.parse(r.binding.normalizeLlvmEndKoreSpellingNative(r.form.text, ran.output, sort));
   } catch (e) {
     spellingRefused = message(e);
     try {
-      end = JSON.parse(r.binding.normalizeLlvmEndNative(r.form.text, ran.output));
+      end = JSON.parse(r.binding.normalizeLlvmEndNative(r.form.text, ran.output, sort));
     } catch (e2) {
       try {
         r.binding.parseKoreNative(ran.output);
