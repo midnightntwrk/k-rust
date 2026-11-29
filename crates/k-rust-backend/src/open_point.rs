@@ -300,7 +300,10 @@ open_points! {
     /// of kk:t396-ctor-attribute-alone wherever no sentence equates their terms, and no attribute
     /// carries (c) ([ruling.kore]). A step that refutes `X = t` by a rigid cycle through a `kseq`
     /// application (`term::head::RigidCycle::through_k_sequence`) rests on (c), and reads it
-    /// ([`K_SEQUENCE_FREE_SEQUENCES`]).
+    /// ([`K_SEQUENCE_FREE_SEQUENCES`]): alone where the path passes `kseq` only, and beside
+    /// [`Self::CONSTRUCTOR_TERMS_FINITE`]'s `generated` where it also passes another free
+    /// constructor. A cycle through no `kseq` reads that one alone; no rigid cycle refutes
+    /// without a reading (`term::head::RigidCycle::refutes`).
     pub const K_SEQUENCE_FREENESS: Self = Self::at("k-sequence-freeness");
 
     /// kk:t710-ctor-terms-finite: whether being constructors for a sort states that every

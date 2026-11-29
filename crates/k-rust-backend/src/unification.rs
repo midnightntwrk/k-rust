@@ -469,8 +469,11 @@ impl Unifier<'_> {
             // when that root is evaluated (`X = incPos(X -Int 1)` holds for every `X`), so the
             // equation is kept for evaluation to decide: it is neither a binding nor a
             // contradiction. A cycle through an injection is kept so too, withheld pending KRS's
-            // entry on it (`rigid_occurrence`). A cycle through `kseq` refutes only where the
-            // step reads `k-sequence-freeness` (`RigidCycle::refutes`); otherwise it is kept so.
+            // entry on it (`rigid_occurrence`). Every rigid cycle refutes only where the step
+            // reads the finiteness it rests on (`RigidCycle::refutes`): `k-sequence-freeness`
+            // through `kseq` alone, `constructor-terms-finite` through any other free constructor
+            // (beside `k-sequence-freeness` where the path also passes a `kseq`); otherwise the
+            // equation is kept so.
             if let Some(cycle) = rigid_occurrence(&variable, &term)
                 && cycle.refutes()
             {

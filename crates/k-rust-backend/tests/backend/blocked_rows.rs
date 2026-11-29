@@ -11,10 +11,13 @@
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
-//! 1. `constructor-term-value-count`: one-value, read where a run's step or a collection hook
-//!    uses a constructor's at most one value (`SymbolAttributes::constructor_one_value_read`,
-//!    `Term::constructor_one_value_read`), but built in at the load's claims, which a run uses as
-//!    given (docs/compatibility.md, parked by ruling a8 2026-11-28); ticket
+//! 1. `constructor-term-value-count`: one-value. The row stays only for the part still parked
+//!    at the load's claims, where it is built in and a run uses the claims as given
+//!    (docs/compatibility.md, parked by ruling a8 2026-11-28). The hook part is now recorded: a
+//!    run's step and each collection hook that decides by term identity read it where their
+//!    answer rests on a constructor's at most one value
+//!    (`SymbolAttributes::constructor_one_value_read`, `Term::constructor_one_value_read`), the
+//!    hooks once that answer is settled (the tests below); ticket
 //!    krust-ctor-value-count-load-reading.
 //! 2. `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
 //!    the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.

@@ -1366,10 +1366,12 @@ impl RigidCycle {
     }
 
     /// Whether an occurrence of the variable that makes the cycle lies below a `kseq`
-    /// application. That `X = kseq(I, X)`, or a cycle through `kseq` beside other roots, has no
-    /// solution rests on sentence (c) of kk:t104-kseq-attributes, every element of `SortK{}` a
-    /// finite sequence, which no attribute of the written KORE carries: injectivity and
-    /// distinctness from `dotk` hold of infinite sequences too.
+    /// application. That `X = kseq(I, X)` has no solution rests on sentence (c) of
+    /// kk:t104-kseq-attributes, every element of `SortK{}` a finite sequence, which no attribute
+    /// of the written KORE carries: injectivity and distinctness from `dotk` hold of infinite
+    /// sequences too. A cycle through `kseq` beside another free constructor rests on that
+    /// beside kk:t710-ctor-terms-finite's `generated`, and a cycle through no `kseq` on
+    /// `generated` alone ([`Self::refutes`]): no cycle is refuted by syntax alone.
     #[must_use]
     pub(crate) fn through_k_sequence(&self) -> bool {
         occurs_rigidly_below_k_sequence(&self.variable, &self.term, false)
@@ -1482,6 +1484,12 @@ fn occurs_rigidly_below_k_sequence(variable: &Variable, term: &Term, below: bool
 /// itself. An occurrence under any other root (a function, an equation head, a collection, a
 /// conjunction) may disappear when that root is evaluated, and `term` being `variable` itself is
 /// no cycle.
+///
+/// That every value is finite is no attribute of the written KORE, so the cycle found here is
+/// no refutation by itself, through any free constructor: a step refutes the equation by it only
+/// where it reads the finiteness the cycle rests on ([`RigidCycle::refutes`]),
+/// kk:t104-kseq-attributes (c) through `kseq` alone, kk:t710-ctor-terms-finite's `generated`
+/// through any other free constructor (beside (c) where the path also passes a `kseq`).
 ///
 /// An occurrence under an injection, such as `X = c(inj(X))` or `X = inj(c(X))`, is no cycle
 /// either. An injection is no `constructor{}()` symbol, and no sentence of the catalogue says
