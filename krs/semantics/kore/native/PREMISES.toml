@@ -76,6 +76,7 @@ t14-condreq-lookup-dropped = ["silent"]
 # carried cut predicate dropped, and the interim ticket answered again.
 t13-condnf-cut-carry-dropped = ["silent"]
 t13-condnf-cut-interim-taken = ["silent"]
+t13-condnf-cut-lookup-dropped = ["silent"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]

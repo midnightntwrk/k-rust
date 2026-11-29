@@ -3519,8 +3519,8 @@ module KORE-NATIVE
 
   // ---------------------------------------------------------------- 5b. conditioned ends (CONDNF)
   //
-  // Where the step's one undecided verdict at a term T is a ground left side L against T whose two
-  // heads differ, and the verdict rests on which element T is (an unnamed value or a residual
+  // Where an undecided verdict of the step at a term T is a ground left side L against T (several:
+  // below), and the verdict rests on which element T is (an unnamed value or a residual
   // inspected, silentAnswer: kk:t13-fn-no-equation's rest, kk:t14-total-no-equation's unnamed
   // value) or on the apart fact of the two heads no sentence states (kk:t423-unstated-fact-
   // conditional-end), the theory leaves undecided whether T is in L. T is a state, at most one
@@ -3590,8 +3590,9 @@ module KORE-NATIVE
     requires pCond in_keys(Sg)
 
   // The verdicts at a state under conditions: a ground left side with no requires that the state's
-  // predicates say it meets is matched ([t14-condnf-decided]), one it is cut by is apart; every
-  // other verdict is the search's (residResults).
+  // predicates say it meets is matched ([t14-condnf-decided]), one it is cut by, or whose cut a
+  // predicate carries (\not of the same \ceil, condCarry), is apart; every other verdict is the
+  // search's (residResults).
   syntax List ::= condResults(Ctx, Map, List, KorePattern) [function, total, symbol(condResults)]
                 | condRes(CondSet, Ctx, Map, Int, KorePattern, KorePattern, KorePattern) [function, total, symbol(condRes)]
   rule condResults(_, _, .List, _) => .List
@@ -3599,8 +3600,9 @@ module KORE-NATIVE
   rule condResults(Cx, Sg, ListItem(_) Rs, T:KorePattern) => condResults(Cx, Sg, Rs, T) [owise]
   rule [t14-condnf-decided]: condRes(conds(S:KoreSort, Ps, _, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, matched(.Map), R))
     requires condTaken(L) andBool listHas(Ps, condMeet(S, lhsTerm(L), T))
-  rule condRes(conds(S:KoreSort, Ps, Ns, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, apart, R))
-    requires condTaken(L) andBool notBool listHas(Ps, condMeet(S, lhsTerm(L), T)) andBool listHas(Ns, lhsTerm(L))
+  rule [t13-condnf-cut-apart]: condRes(conds(S:KoreSort, Ps, Ns, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, apart, R))
+    requires condTaken(L) andBool notBool listHas(Ps, condMeet(S, lhsTerm(L), T))
+     andBool (listHas(Ns, lhsTerm(L)) orBool listHas(Ps, \not { S } ( condMeet(S, lhsTerm(L), T) )))
   rule condRes(_, Cx, Sg, I, L:KorePattern, R:KorePattern, T:KorePattern) => residResults(Cx, Sg, ListItem(rl(I, L, R)), T) [owise]
   // W3: a rule with a requires whose term part matches T at Th, and whose requires instantiated
   // by Th (or its \not) is one of the state's predicates.
@@ -3689,7 +3691,7 @@ module KORE-NATIVE
     requires A ==K silentAnswer() orBool A ==K unsupported(ticketUnstated())
   rule splitVerdict(_, _, _) => noSplit [owise]
   syntax Bool ::= condKnown(CondSet, KoreSort, KorePattern, KorePattern) [function, total, symbol(condKnown)]
-  rule condKnown(conds(_, Ps, Ns, _), S:KoreSort, L:KorePattern, T:KorePattern) => listHas(Ps, condMeet(S, L, T)) orBool listHas(Ns, L)
+  rule condKnown(conds(_, Ps, Ns, _), S:KoreSort, L:KorePattern, T:KorePattern) => listHas(Ps, condMeet(S, L, T)) orBool listHas(Ns, L) orBool listHas(Ps, \not { S } ( condMeet(S, L, T) ))
   rule condKnown(_, _, _, _) => false [owise]
   rule splitOne(splitReq(P:KorePattern, S:KoreSort, A:Answer), _) => splitReq(P, S, A)
 
