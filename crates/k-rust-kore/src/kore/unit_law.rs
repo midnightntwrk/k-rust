@@ -434,7 +434,8 @@ fn meeting<'a>(
 pub enum UnitFragment {
     /// FREE-MODULO-UNIT-LAWS: no unit-law symbol `c` is one way (by a written sentence, by
     /// `constructor{}()` under t396's `constructors-for-sort`, or by `injective{}()`), and none is
-    /// apart from a symbol of its sort; where `c` has a value at every argument, so has `e`.
+    /// apart from a symbol of its sort; where `c` has a value at every argument, or a rewrite
+    /// axiom stands, `e` has one.
     ///
     /// The model: the ground terms modulo the laws. Rewriting `c(t, e()) → t` and `c(e(), t) → t`
     /// shortens a term, and its one critical pair, `c(e(), e())`, gives `e()` both ways, so each
@@ -451,9 +452,11 @@ pub enum UnitFragment {
     /// keeps every fact, none speaking of `c` but its value and the no-junk sentences, whose
     /// images only grow, where no rewrite axiom applies `c` (the run's own check, krust's
     /// `direct_answer`). So the laws decide nothing about patterns that apply no unit-law symbol
-    /// beyond `e()` being one element, which a written one-value sentence and t400's `one-value`
-    /// state anyway; under `at-least-one` it narrows `e()`, a fact the run does not miss unless it
-    /// asks how many elements `e()` has.
+    /// beyond `e()` being not empty (every `a` is in `c(a, e())`), and one element where `c` has a
+    /// value. The first is what `e`'s value states, which the fragment asks for wherever a rewrite
+    /// axiom stands, so a step cannot turn on it unstated; the second a written one-value sentence
+    /// and t400's `one-value` state anyway, and under `at-least-one` it narrows `e()`, a fact the
+    /// run does not miss unless it asks how many elements `e()` has.
     FreeModuloUnitLaws,
     /// ONE-ELEMENT-UNIT-SORT: the theory states no rewrite axiom, and each unit law outside the
     /// first fragment's conditions is at a sort `S` no two of whose symbols are apart (by a
@@ -712,7 +715,7 @@ pub fn unit_law_fragment<'a>(
             && of_sort(law.sort)
                 .iter()
                 .all(|&other| !facts.apart(law.symbol, other))
-            && (!facts.valued(law.symbol) || facts.valued(law.unit))
+            && (!(facts.valued(law.symbol) || rewrites) || facts.valued(law.unit))
     };
     if laws.iter().all(free) {
         return Ok(InFragment {

@@ -1624,7 +1624,7 @@ fn unit_law_run<'a>(
                 requires, lhs, rhs, ..
             } => vec![requires, lhs, rhs],
         };
-        if let Some(symbol) = sides.into_iter().find_map(|side| law_symbol(side)) {
+        if let Some(symbol) = sides.into_iter().find_map(&law_symbol) {
             return Err(format!(
                 "an axiom the run reads applies {symbol}, so a step may turn on the law"
             ));
