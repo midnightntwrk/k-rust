@@ -3172,6 +3172,48 @@ pub(crate) mod open_point_scopes {
         }
     }
 
+    /// What `evaluation` gives in a scope of reading mode `mode`, for a step that reports no
+    /// stop as an error (a decider answering no where it is not read): its result, the readings
+    /// the scope recorded, and the point the scope was opened at, if any.
+    pub(crate) fn in_scope<T>(
+        mode: ReadingMode,
+        evaluation: impl FnOnce() -> T,
+    ) -> (T, Vec<ParameterReading>, Option<OpenPoint>) {
+        let scope = ReadingScope::enter(mode);
+        let result = evaluation();
+        (result, scope.readings(), scope.opened())
+    }
+
+    /// `evaluation`, whose answer rests on `reading` of `point`, asks the point only where it
+    /// answers ([`in_scope`]). Where it gives `answer` (`Some`), a default-mode run takes
+    /// `reading`, records it and gives the answer, and a strict run stops at the point and gives
+    /// `none`; where it answers nothing (`answer` is `None`), both give `none`, a default-mode
+    /// run records nothing, and a strict run does not stop.
+    pub(crate) fn assert_reads_only_where_answering<T: Clone + std::fmt::Debug + PartialEq>(
+        point: OpenPoint,
+        reading: &'static str,
+        answer: Option<T>,
+        none: T,
+        evaluation: impl Fn() -> T,
+    ) {
+        let default = in_scope(ReadingMode::Default, &evaluation);
+        let strict = in_scope(ReadingMode::Strict, &evaluation);
+        match answer {
+            Some(answer) => {
+                assert_eq!(
+                    default,
+                    (answer, vec![ParameterReading::of(point, reading)], None),
+                    "default"
+                );
+                assert_eq!(strict, (none, Vec::new(), Some(point)), "strict");
+            }
+            None => {
+                assert_eq!(default, (none.clone(), Vec::new(), None), "default");
+                assert_eq!(strict, (none, Vec::new(), None), "strict");
+            }
+        }
+    }
+
     /// `evaluation` at the open point `point`: a strict run stops there, and a default-mode run
     /// takes `reading` of it, records it, and gives `expected`.
     pub(crate) fn assert_reads(
@@ -3213,6 +3255,32 @@ fn absent_at_open_point(
         taken if nothing.contains(&taken) => Some(Stated::Nothing),
         _ => None,
     })
+}
+
+/// A collection hook's `answer`, computed by term identity, where it rests on reading each of
+/// `rests_on` as at most one element (a key replaced or removed in place, an element removed
+/// with every element of it): the answer where it has one and each term is read so
+/// ([`Term::at_most_one_element_read`]: a hookless literal's sentence (b) of
+/// kk:t440-hookless-token-dv, a constructor's `one-value` of kk:t400), `None` otherwise. The
+/// hook computes its answer first and collects the terms it rests on, and they are asked here,
+/// only once the answer is settled: an application the hook leaves unevaluated for another
+/// cause (a result that does not fit the declared collection) rests on no reading, so a strict
+/// run does not stop there and a default-mode run records nothing. The sibling of
+/// `answer_reading_one_values`, which asks `one-value` alone.
+fn answer_reading_one_elements<'a>(
+    answer: Option<Term>,
+    rests_on: impl IntoIterator<Item = &'a Term>,
+) -> Option<Term> {
+    answer.filter(|_| rests_on.into_iter().all(Term::at_most_one_element_read))
+}
+
+/// A collection hook's `answer` where it rests on kk:t440-hookless-token-dv's sentences
+/// wherever `holds_hookless` (the operands hold hookless literals that the answer compares):
+/// the answer where it has one and the point is read there (`crate::hookless::decides`),
+/// `None` otherwise. Asked only once the answer is settled, as at
+/// [`answer_reading_one_elements`].
+fn answer_reading_hookless(answer: Option<Term>, holds_hookless: bool) -> Option<Term> {
+    answer.filter(|_| !holds_hookless || crate::hookless::decides().is_some())
 }
 
 /// What krust's evaluator gives of `SET.choice`, `MAP.choice`, `SET.set2list`, `MAP.keys_list`

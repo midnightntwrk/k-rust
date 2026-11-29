@@ -144,19 +144,12 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
     // (`collision`): the check costs the union, `O(m log(n/m + 1))` nodes for operands of `n`
     // and `m` entries, rather than a comparison of every pair of keys.
     let united = left_entries.union(right_entries);
-    // Keys of the two operands that differ only at hookless literals are apart only under
-    // kk:t440-hookless-token-dv's sentence (a), and a key both bind makes the union `\bottom`
-    // only where its literal denotes at most one element (sentence (b)): either way the result
-    // rests on the point.
-    if left_entries.summary().extra.holds_hookless_key()
-        && right_entries.summary().extra.holds_hookless_key()
-        && crate::hookless::decides().is_none()
-    {
-        return Ok(BuiltinResult::NotApplicable);
-    }
     if united.summary().collision {
         // So the least key both bind, adjacent in the union, makes it `\bottom` only where it
-        // denotes at most one element (`Term::at_most_one_element_read`).
+        // denotes at most one element (`Term::at_most_one_element_read`, which asks
+        // kk:t440-hookless-token-dv's sentence (b) where that key holds a hookless literal).
+        // `\bottom` rests on that one key alone: whether other keys are apart (sentence (a))
+        // decides nothing here.
         let shared = united
             .iter()
             .zip(united.iter().skip(1))
@@ -167,13 +160,21 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
         }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
-    Ok(into
-        .build_from(
-            Cow::Owned(united),
-            definition,
-            left_rest.clone().or_else(|| right_rest.clone()),
-        )
-        .into())
+    // Keys of the two operands that differ only at hookless literals are apart only under
+    // kk:t440-hookless-token-dv's sentence (a), on which the union's definedness rests: asked
+    // once the union is built (`answer_reading_hookless`), so that a union that does not fit
+    // the declared collection rests on no reading.
+    let built = into.build_from(
+        Cow::Owned(united),
+        definition,
+        left_rest.clone().or_else(|| right_rest.clone()),
+    );
+    Ok(super::answer_reading_hookless(
+        built,
+        left_entries.summary().extra.holds_hookless_key()
+            && right_entries.summary().extra.holds_hookless_key(),
+    )
+    .into())
 }
 
 /// `choice(M)`: some key of `M`, the same key for the same map (`domains.md`), from a `function`
@@ -365,13 +366,16 @@ fn update(
         Ok(index) => {
             // Replacing the binding of a key gives one binding only where the key denotes at
             // most one element (`Term::at_most_one_element_read`: a hookless literal's sentence
-            // (b), a constructor's `one-value`).
-            if !key.at_most_one_element_read() {
-                return Ok(None);
-            }
-            let updated = entries.replace_at(index, (key, new_value));
-            Ok(built(into, updated, stored, rest.clone()))
+            // (b), a constructor's `one-value`), asked once the result is built: a result that
+            // does not fit the declared collection (an opaque rest of another map sort) rests
+            // on no reading.
+            let updated = entries.replace_at(index, (key.clone(), new_value));
+            let answer = built(into, updated, stored, rest.clone());
+            Ok(super::answer_reading_one_elements(answer, [&key]))
         }
+        // `absent` holds only of a map without a rest, and the result built after it from
+        // entries that are the result's already always fits: what `absent` reads rests on the
+        // answer.
         Err(index) => {
             if !absent(sorts, &key, &entries, rest) {
                 return Ok(None);
@@ -525,13 +529,14 @@ fn remove(
     if let Some(index) = index {
         // Removing the binding of a key removes every binding of it only where the key denotes
         // at most one element (`Term::at_most_one_element_read`: a hookless literal's sentence
-        // (b), a constructor's `one-value`).
-        if !key.at_most_one_element_read() {
-            return Ok(None);
-        }
+        // (b), a constructor's `one-value`), asked once the result is built: a result that does
+        // not fit the declared collection rests on no reading.
         let (updated, _) = entries.remove_at(index);
-        return Ok(built(into, updated, stored, rest.clone()));
+        let answer = built(into, updated, stored, rest.clone());
+        return Ok(super::answer_reading_one_elements(answer, [&key]));
     }
+    // `absent` holds only of a map without a rest, whose adoption always fits the result its
+    // entries were converted to above: what `absent` reads rests on the answer.
     if !absent(sorts, &key, &entries, rest) {
         Ok(None)
     } else {
@@ -2423,5 +2428,115 @@ endmodule []"#;
             .next()
             .map(|first| first.to_ascii_uppercase().to_string() + characters.as_str())
             .unwrap_or_default()
+    }
+
+    /// The hookless literal `text` of sort `SortKey`.
+    fn hookless_key(text: &str) -> Term {
+        Term::domain_value_of(
+            crate::term::DomainKind::Token,
+            Sort::simple("SortKey"),
+            text,
+        )
+    }
+
+    /// `MAP.update` and `MAP.remove` at a key the map binds, and `MAP.concat` of two maps whose
+    /// keys differ only at hookless literals, rest on kk:t440-hookless-token-dv: the key
+    /// replaced or removed in place is one element (sentence (b)), the concatenated keys are
+    /// apart (sentence (a)). Each reads the point only where it answers. Where the map's opaque
+    /// rest is of another map sort than the declared result's, the result does not fit it and
+    /// the hook gives no answer, which rests on no reading: a default-mode run records nothing
+    /// and a strict run does not stop. Moved: each hook asked the point before it built the
+    /// result.
+    #[test]
+    fn a_hookless_key_is_read_only_where_the_hook_answers() {
+        use crate::builtin::open_point_scopes::assert_reads_only_where_answering;
+        use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint};
+        let point = OpenPoint::HOOKLESS_TOKEN_LITERAL;
+        let source = definition("SortMapA");
+        let other = CollectionMetadata::Map(definition("SortMapB"));
+        let (k1, k2) = (hookless_key("k1"), hookless_key("k2"));
+        let rest = Term::variable(Variable::new("REST", Sort::simple("SortMapA")));
+        let bound = Term::map(
+            source.clone(),
+            vec![(k1.clone(), value("old")), (key("a"), value("a"))],
+            Some(rest.clone()),
+        );
+        let replaced = Term::map(
+            source.clone(),
+            vec![(k1.clone(), value("new")), (key("a"), value("a"))],
+            Some(rest.clone()),
+        );
+        let removed = Term::map(
+            source.clone(),
+            vec![(key("a"), value("a"))],
+            Some(rest.clone()),
+        );
+        // The result in the source's collection (`None`) or in a declared one.
+        fn result(declared: Option<&CollectionMetadata>) -> ResultCollection<'_> {
+            match declared {
+                Some(collection) => into(collection),
+                None => undeclared(),
+            }
+        }
+        let update_in = |declared: Option<&CollectionMetadata>| {
+            update(
+                &[bound.clone(), k1.clone(), value("new")],
+                None,
+                result(declared),
+            )
+            .unwrap()
+        };
+        let remove_in = |declared: Option<&CollectionMetadata>| {
+            remove(&[bound.clone(), k1.clone()], None, result(declared)).unwrap()
+        };
+        assert_reads_only_where_answering(
+            point,
+            DISTINCT_ELEMENTS,
+            Some(Some(replaced)),
+            None,
+            || update_in(None),
+        );
+        assert_reads_only_where_answering(point, DISTINCT_ELEMENTS, None, None, || {
+            update_in(Some(&other))
+        });
+        assert_reads_only_where_answering(
+            point,
+            DISTINCT_ELEMENTS,
+            Some(Some(removed)),
+            None,
+            || remove_in(None),
+        );
+        assert_reads_only_where_answering(point, DISTINCT_ELEMENTS, None, None, || {
+            remove_in(Some(&other))
+        });
+
+        let left = bound.clone();
+        let right = Term::map(source.clone(), vec![(k2.clone(), value("old"))], None);
+        let united = Term::map(
+            source,
+            vec![
+                (k1, value("old")),
+                (key("a"), value("a")),
+                (k2, value("old")),
+            ],
+            Some(rest),
+        );
+        let concat_in = |declared: Option<&CollectionMetadata>| {
+            concat(&[left.clone(), right.clone()], result(declared)).unwrap()
+        };
+        assert_reads_only_where_answering(
+            point,
+            DISTINCT_ELEMENTS,
+            Some(BuiltinResult::Value(united)),
+            BuiltinResult::NotApplicable,
+            || concat_in(None),
+        );
+        assert_reads_only_where_answering(
+            point,
+            DISTINCT_ELEMENTS,
+            None,
+            BuiltinResult::NotApplicable,
+            || concat_in(Some(&other)),
+        );
     }
 }
