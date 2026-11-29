@@ -1409,14 +1409,48 @@ fn the_load_reports_the_overload_rows_where_it_classifies_no_pair() {
     assert_eq!(kinds(load), kinds(&all));
 }
 
-/// A free-constructor overload family, `cE` over `cN`, with its overload equation and
-/// `gg(cE(inj(n0))) = z`: the overload equation is rooted at an overloaded symbol, so the load
-/// classifies the argument pair at `gg` (which joins: `cE(inj(n0))` and `cN(n0)` are one value)
-/// as `CheckScope::All` does.
+/// An overload family, `cE` over the free constructor `cN`, with its overload equation and
+/// `gg(cE(inj(n0))) = z`, `cE` declared as kompile writes an overload-greater production: the
+/// overload equation is rooted at an overloaded symbol, so the load classifies the argument pair
+/// at `gg` (which joins: `cE(inj(n0))` and `cN(n0)` are one value by `cE`'s equation) as
+/// `CheckScope::All` does.
+///
+/// With `cE` declared a constructor, `cE` heads its overload equation, so it is equated (a8's
+/// left-side test counts overload axioms) and no free constructor (rel53's
+/// `constructors-unless-equated`): the load still classifies the pair as `CheckScope::All` does,
+/// and the pair is unjoined. (Re-expected from joined, which read the declared `cE` as free.)
 #[test]
 fn the_load_classifies_an_argument_pair_at_a_free_constructor_overload() {
     use super::CheckScope;
-    let definition = internalized(&parse_definition(r#"[] module MAIN
+    for (c_e, joined) in [
+        ("anywhere{}(), functional{}(), injective{}()", true),
+        ("constructor{}(), functional{}(), injective{}()", false),
+    ] {
+        let definition = internalized(&constructor_overload_family(c_e));
+        let load = definition.value_claims();
+        assert_eq!(
+            (load.counts().pairs, load.counts().families),
+            (1, 1),
+            "{c_e}: {:?}",
+            load.counts()
+        );
+        assert_eq!(
+            load.unjoined().is_empty(),
+            joined,
+            "{c_e}: {:?}",
+            load.unjoined()
+        );
+        let all = definition.value_claims_in_scope(CheckScope::All);
+        let differences = load.claim_differences(&all, &definition);
+        assert!(differences.is_empty(), "{c_e}: {differences:?}");
+    }
+}
+
+/// The definition of [`the_load_classifies_an_argument_pair_at_a_free_constructor_overload`],
+/// the overload-greater `cE` declared `c_e`.
+fn constructor_overload_family(c_e: &str) -> k_rust_kore::kore::ast::Definition {
+    let source = [
+        r#"[] module MAIN
         sort SortNat{} []
         sort SortS{} []
         sort SortE{} []
@@ -1426,7 +1460,9 @@ fn the_load_classifies_an_argument_pair_at_a_free_constructor_overload() {
         symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
         symbol m{}(SortNat{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
         symbol n0{}() : SortN{} [constructor{}(), functional{}(), injective{}()]
-        symbol cE{}(SortE{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+        symbol cE{}(SortE{}) : SortS{} ["#,
+        c_e,
+        r#"]
         symbol cN{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
         axiom{R} \equals{SortS{}, R}(cE{}(inj{SortN{}, SortE{}}(K0:SortN{})), cN{}(K0:SortN{}))
             [symbol-overload{}(cE{}(), cN{}())]
@@ -1435,18 +1471,10 @@ fn the_load_classifies_an_argument_pair_at_a_free_constructor_overload() {
             \and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, cE{}(inj{SortN{}, SortE{}}(n0{}()))), \top{R}())),
             \equals{SortNat{}, R}(gg{}(X0:SortS{}), \and{SortNat{}}(z{}(), \top{SortNat{}}()))
         ) [UNIQUE'Unds'ID{}("gg")]
-endmodule []"#).expect("the definition parses"));
-    let load = definition.value_claims();
-    assert_eq!(
-        (load.counts().pairs, load.counts().families),
-        (1, 1),
-        "{:?}",
-        load.counts()
-    );
-    assert!(load.unjoined().is_empty(), "{:?}", load.unjoined());
-    let all = definition.value_claims_in_scope(CheckScope::All);
-    let differences = load.claim_differences(&all, &definition);
-    assert!(differences.is_empty(), "{differences:?}");
+endmodule []"#,
+    ]
+    .concat();
+    parse_definition(&source).expect("the definition parses")
 }
 
 /// Comparisons of one integer term with literals refute a pair whose requires bound it to no

@@ -343,10 +343,12 @@ open_points! {
     /// at a symbol written without `function{}()` or with `anywhere{}()` (ruling a8,
     /// 2026-11-28; `term::SymbolAttributes::injective_in_attribute_row_scope`); at a
     /// `function{}()` without `anywhere{}()` the row does not reach the attribute. krust takes
-    /// the weakest reading, `attribute-only` (`term::SymbolAttributes::head_role`: the attribute
-    /// states nothing), which claims nothing the default `unique-output` does not; a definition
-    /// with such a symbol and no one value known of it records it once, at load. No step stops
-    /// at it ([`load_reading_withholds_only`]).
+    /// the default `injectivity-unless-equated` (ruling a8, 2026-11-29): at a symbol that heads
+    /// the left side of no equation of the theory
+    /// (`term::SymbolAttributes::one_way_rests_on_injective_attribute`) two applications are
+    /// equal only at equal arguments, and a step that uses it asks the reading
+    /// ([`rests_on_injectivity_unless_equated`]); elsewhere the attribute states nothing beyond
+    /// the equations, and krust reads nothing from it.
     pub const INJECTIVE_ATTRIBUTE_MEANING: Self = Self::at("injective-attribute-meaning");
 
     /// kk:t397-functional-attribute-alone: what `functional{}()` states of a symbol's
@@ -1187,19 +1189,16 @@ pub(crate) const K_SEQUENCE_FREE_SEQUENCES: ParameterReading =
 /// krust takes it because it is the weakest reading, common to every other.
 pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading =
     ParameterReading::at(OpenPoint::TOTAL_ATTRIBUTE_MEANING, "states-nothing");
-/// kk:t493-injective-attribute-alone's reading `attribute-only`: `injective{}()` states nothing
-/// of a symbol's applications, in particular not the functional pattern ∃y. σ(x̄) = y (exactly
-/// one value at every argument) that the registry's default `unique-output` states. krust takes
-/// it because it is the weakest reading, common to every other, and the load records it for every
-/// injective symbol in the row's scope (written without `function{}()` or with `anywhere{}()`,
-/// ruling a8 2026-11-28) not otherwise known to have exactly one value
-/// (`definition::load_readings`); a `function{}()` without `anywhere{}()`, which the row does
-/// not reach, records nothing. krust reads `injective{}()` as injectivity nowhere
-/// (`term::SymbolAttributes::head_role`): that is the alternative `injectivity-axiom`, so no
-/// application of a declared function is decomposed or refuted by its arguments on the
-/// attribute (orchestrator ruling 2026-11-27).
-pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading =
-    ParameterReading::at(OpenPoint::INJECTIVE_ATTRIBUTE_MEANING, "attribute-only");
+/// kk:t493-injective-attribute-alone's reading `injectivity-unless-equated`, the registry's
+/// decided default of `injective-attribute-meaning` (ruling a8, 2026-11-29): `injective{}()`
+/// states the no confusion of the symbol with itself, except where a sentence of the theory
+/// equates the symbol's terms, where it states nothing beyond those sentences; it states no
+/// value count. Asked where a step uses that one way
+/// ([`rests_on_injectivity_unless_equated`]), never at load.
+pub(crate) const INJECTIVITY_UNLESS_EQUATED: ParameterReading = ParameterReading::at(
+    OpenPoint::INJECTIVE_ATTRIBUTE_MEANING,
+    "injectivity-unless-equated",
+);
 /// kk:t397-functional-attribute-alone's reading `functional-axiom`, the registry's decided
 /// default: `functional{}()` states the pattern ∀x̄ ∃y. f(x̄) = y, exactly one value at every
 /// argument, as though that sentence were written. Asked where a step uses the one value of a
@@ -2138,9 +2137,8 @@ pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<Parameter
 
 /// Whether `reading`, a reading a definition's load records, only withholds: the weakest reading
 /// of its entry, common ground of every other, so no verdict of the load or step of a run is
-/// decided by it. These are `kk:t464-total-attribute-alone#states-nothing`
-/// ([`TOTAL_ALONE_STATES_NOTHING`]) and `kk:t493-injective-attribute-alone#attribute-only`
-/// ([`INJECTIVE_ALONE_ATTRIBUTE_ONLY`]), each weaker than its row's default.
+/// decided by it. This is `kk:t464-total-attribute-alone#states-nothing`
+/// ([`TOTAL_ALONE_STATES_NOTHING`]), weaker than its row's default.
 ///
 /// This is the one place that decides how a run treats such a reading:
 ///
@@ -2156,7 +2154,7 @@ pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<Parameter
 /// read `total{}()` alone as `at-least-one`) discharges definedness by it, and so must bring its
 /// halts at the sites that use it, through [`rests_on_load_reading`], and leave this list.
 pub(crate) fn load_reading_withholds_only(reading: ParameterReading) -> bool {
-    reading == TOTAL_ALONE_STATES_NOTHING || reading == INJECTIVE_ALONE_ATTRIBUTE_ONLY
+    reading == TOTAL_ALONE_STATES_NOTHING
 }
 
 /// [`take_load_readings`], noting each reading taken as a fact of the paths
@@ -2354,6 +2352,23 @@ pub(crate) fn rests_on_functional_axiom() -> bool {
 /// in every reading: the term may denote several elements.
 pub(crate) fn rests_on_constructor_one_value(functional: bool) -> bool {
     constructor_one_value_answer(functional) == Answer::Read
+}
+
+/// Whether work that uses the one way of a symbol whose one way rests on `injective{}()` alone
+/// (`term::SymbolAttributes::one_way_rests_on_injective_attribute`: two applications at
+/// arguments of which some pair is apart are apart, and `f(s̄) = f(t̄)` with one side defined is
+/// `s̄ = t̄`) takes [`INJECTIVITY_UNLESS_EQUATED`], the default of
+/// kk:t493-injective-attribute-alone, and so rests on it. The reading is recorded where it is
+/// used, never at load, as [`rests_on_constructor_one_value`]'s is: a run's scope answers as at
+/// any other point ([`answer`]), so default mode records it on the path and strict mode stops
+/// there (the `open(injective-attribute-meaning)` halt); work no run answers with (no scope, or
+/// a withholding one) withholds. Where the answer is no, the caller keeps the weaker statement,
+/// which holds in every reading: the two applications may share an element.
+pub(crate) fn rests_on_injectivity_unless_equated() -> bool {
+    answer(
+        OpenPoint::INJECTIVE_ATTRIBUTE_MEANING,
+        &[INJECTIVITY_UNLESS_EQUATED],
+    ) == Answer::Read
 }
 
 /// [`rests_on_constructor_one_value`]'s answer itself, for a caller that reports a stop
@@ -3701,7 +3716,7 @@ mod tests {
             reading("chrchar-surrogate-number", REST),
             reading("mint-literal-out-of-range", "residue"),
             TOTAL_ALONE_STATES_NOTHING,
-            INJECTIVE_ALONE_ATTRIBUTE_ONLY,
+            INJECTIVITY_UNLESS_EQUATED,
             reading(OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter, IS_VALUE),
             reading("no-such-row", NO_VALUE),
         ] {

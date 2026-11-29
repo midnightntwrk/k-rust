@@ -1,0 +1,37 @@
+[]
+module C1615-KDT493CTL-T491-IDX-ANYWHERE
+  // texts/t491-anywhere-production-value/kore.txt's sentences of Exp, Exps and Pgm, as kompile wrote them
+  sort SortExps{} []
+  sort SortExp{} []
+  sort SortPgm{} []
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("a")]
+  symbol Lblcons{}(SortExp{}, SortExps{}) : SortExps{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("cons")]
+  symbol Lbldone{}(SortExp{}) : SortPgm{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("done")]
+  symbol Lblgo{}() : SortPgm{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("go")]
+  // idx: anywhere, functional and injective, no function{}() and no constructor{}() (kore.txt:18-19)
+  symbol Lblidx{}(SortExp{}, SortExps{}) : SortExp{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("idx")]
+  symbol Lblnil{}() : SortExps{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("nil")]
+  // kore.txt:57-62
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, inj{SortInt{}, SortExp{}}(From:SortInt{}))) [subsort{SortInt{}, SortExp{}}()]
+  // kore.txt:236-299: the functional and no-confusion axioms; none of idx with itself
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortExps{}, \equals{SortExps{}, R}(Val:SortExps{}, Lblcons{}(K0:SortExp{}, K1:SortExps{}))) [functional{}()]
+  axiom{} \implies{SortExps{}}(\and{SortExps{}}(Lblcons{}(X0:SortExp{}, X1:SortExps{}), Lblcons{}(Y0:SortExp{}, Y1:SortExps{})), Lblcons{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}), \and{SortExps{}}(X1:SortExps{}, Y1:SortExps{}))) [constructor{}()]
+  axiom{} \not{SortExps{}}(\and{SortExps{}}(Lblcons{}(X0:SortExp{}, X1:SortExps{}), Lblnil{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortPgm{}, \equals{SortPgm{}, R}(Val:SortPgm{}, Lbldone{}(K0:SortExp{}))) [functional{}()]
+  axiom{} \implies{SortPgm{}}(\and{SortPgm{}}(Lbldone{}(X0:SortExp{}), Lbldone{}(Y0:SortExp{})), Lbldone{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  axiom{} \not{SortPgm{}}(\and{SortPgm{}}(Lbldone{}(X0:SortExp{}), Lblgo{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortPgm{}, \equals{SortPgm{}, R}(Val:SortPgm{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, Lblidx{}(K0:SortExp{}, K1:SortExps{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortExps{}, \equals{SortExps{}, R}(Val:SortExps{}, Lblnil{}())) [functional{}()]
+  // kore.txt:364-385, 423-429: the no-junk axioms, idx a disjunct of Exp's
+  axiom{} \or{SortExp{}}(Lbla{}(), \exists{SortExp{}}(X0:SortExp{}, \exists{SortExp{}}(X1:SortExps{}, Lblidx{}(X0:SortExp{}, X1:SortExps{}))), \exists{SortExp{}}(Val:SortInt{}, inj{SortInt{}, SortExp{}}(Val:SortInt{})), \bottom{SortExp{}}()) [constructor{}()]
+  axiom{} \or{SortExps{}}(\exists{SortExps{}}(X0:SortExp{}, \exists{SortExps{}}(X1:SortExps{}, Lblcons{}(X0:SortExp{}, X1:SortExps{}))), Lblnil{}(), \bottom{SortExps{}}()) [constructor{}()]
+  axiom{} \or{SortPgm{}}(\exists{SortPgm{}}(X0:SortExp{}, Lbldone{}(X0:SortExp{})), Lblgo{}(), \bottom{SortPgm{}}()) [constructor{}()]
+  // kore.txt:431-460, the run's one rule, at the <k> cell's content: go steps to done(idx(a, cons(1, nil)))
+  axiom{} \rewrites{SortPgm{}}(Lblgo{}(), Lbldone{}(Lblidx{}(Lbla{}(), Lblcons{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("1")), Lblnil{}())))) []
+  // kore.txt:462-479, the anywhere rule E [ .Exps ] => E as kompile wrote it
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, VarE:SortExp{}), \and{R}(\in{SortExps{}, R}(X1:SortExps{}, Lblnil{}()), \top{R}()))), \equals{SortExp{}, R}(Lblidx{}(X0:SortExp{}, X1:SortExps{}), \and{SortExp{}}(VarE:SortExp{}, \top{SortExp{}}()))) [UNIQUE'Unds'ID{}("6532136a5cdd771a8c1dc91c84d866c3d4292ebb1c5e948c98918a17b1f0b052"), anywhere{}()]
+endmodule []

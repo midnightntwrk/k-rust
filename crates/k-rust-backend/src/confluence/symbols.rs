@@ -45,13 +45,47 @@ pub(crate) enum Class {
     /// A declared partial function without a hook.
     PartialFunction,
     /// Any other total symbol: a declared total function, a `functional` uninterpreted symbol, a
-    /// total residual. `collapsible` when it has no algebraic axiom and is not a residual: then
-    /// nothing but its totality constrains its value on new arguments. A declared `injective`
-    /// does not constrain it: krust reads no injectivity from it (kk:t493 does not reach a
-    /// function without `anywhere`, and its unique-output elsewhere states one value).
-    Total { collapsible: bool },
+    /// total residual, with whether a model may collapse it ([`Collapse`]).
+    Total { collapse: Collapse },
     /// Any other partial symbol: a partial uninterpreted or residual symbol.
     OtherPartial,
+}
+
+/// Whether the model `M'` of the closure's construction may *collapse* a total symbol without a
+/// hook: read each of its applications at new arguments that no untainted equation rewrites as
+/// one fixed old element of its sort. A collapse sends applications at distinct arguments to one
+/// element, so it is a model of the definition exactly where nothing the definition states makes
+/// the symbol injective.
+///
+/// The load and the check take no reading of the registry, so what they conclude must hold in
+/// every reading. Where the readings disagree on whether the symbol is injective, the check
+/// concludes nothing through a collapse in either direction (ruling a8, 2026-11-29): it neither
+/// keeps a claim because the symbol may collapse nor withdraws one because it may not. It reads
+/// the symbol only by an interpretation that is a model in every reading, and where none is
+/// known the claims that rest on the choice stay unadmitted, as any claim the check cannot
+/// justify (`Sorts::on_new_arguments`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Collapse {
+    /// Nothing but its totality constrains its value on new arguments: no algebraic axiom, no
+    /// residual, and no `injective{}()` that states its injectivity. That covers a symbol an
+    /// equation heads, where the attribute states nothing beyond the equations (ruling a8,
+    /// 2026-11-29, the exception of `injectivity-unless-equated`). kk:t493's `injectivity-axiom`
+    /// would state injectivity there too; the ruling keeps such a symbol as it was before the
+    /// default, and no consumer of the attribute reads it under that reading.
+    Free,
+    /// An algebraic axiom or a residual's role constrains its value on new arguments in every
+    /// reading, so the check never collapses it.
+    Constrained,
+    /// Its `injective{}()` states its injectivity under the default of the row that reaches the
+    /// attribute (`SymbolAttributes::injectivity_stated_by_attribute`: kk:t493's
+    /// `injectivity-unless-equated` at a symbol written without `function{}()` or with
+    /// `anywhere{}()`, kk:t801's at a function written without `anywhere{}()`, where no equation
+    /// heads the symbol), and states none under some of the row's other readings (kk:t493's
+    /// `unique-output` and `attribute-only`, kk:t801's `injective-gloss` and `unique-output`;
+    /// kk:t493's `injectivity-axiom` states it, as the default does). A collapse is a model
+    /// under the former and none under the latter, so whether the symbol may collapse is
+    /// undecided across the readings, and the check concludes nothing from it either way.
+    Undecided,
 }
 
 impl Class {
@@ -76,17 +110,28 @@ impl Class {
         match role {
             HeadRole::FreeConstructor | HeadRole::EquationHead => unreachable!("decided above"),
             HeadRole::Function { declared: true, .. } if !total => Self::PartialFunction,
-            // A declared `injective` puts no constraint on the model (krust reads no injectivity
-            // from it: kk:t493 does not reach a function without `anywhere`, and beside
-            // `anywhere` its unique-output states one value per application, which totality
-            // already gives), so it may collapse.
-            HeadRole::Function { .. } if total => Self::Total {
-                collapsible: attributes.algebraic_axioms().is_empty(),
+            // An algebraic axiom constrains the symbol in every reading, and is decided first.
+            // Otherwise a collapse is a model unless the symbol's injectivity is stated
+            // ([`Collapse`]). Where some reading of the row that reaches its `injective{}()`
+            // states it and another does not, the symbol is `Undecided`, not `Constrained`: its
+            // non-collapse holds under some readings only, and the load takes no reading. Where an
+            // equation heads the symbol, its `injective{}()` states nothing beyond the equations
+            // (ruling a8, 2026-11-29), so the symbol is `Free`, as without the attribute and as
+            // before kk:t493's default.
+            HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Plain if total => {
+                Self::Total {
+                    collapse: if !attributes.algebraic_axioms().is_empty() {
+                        Collapse::Constrained
+                    } else if attributes.injectivity_stated_by_attribute() {
+                        Collapse::Undecided
+                    } else {
+                        Collapse::Free
+                    },
+                }
+            }
+            HeadRole::Residual if total => Self::Total {
+                collapse: Collapse::Constrained,
             },
-            HeadRole::Uninterpreted | HeadRole::Plain if total => Self::Total {
-                collapsible: attributes.algebraic_axioms().is_empty(),
-            },
-            HeadRole::Residual if total => Self::Total { collapsible: false },
             HeadRole::Function { .. }
             | HeadRole::Uninterpreted
             | HeadRole::Plain
@@ -133,9 +178,10 @@ pub(crate) enum OnNewArguments {
     /// `\bottom`, one fixed old element of the sort, a literal, or the hook's builtin meaning:
     /// nothing new is held.
     Opaque,
-    /// No interpretation exists in general: a total algebraic symbol into a hooked sort, which
-    /// must map each new element to a fresh literal. The equation heads
-    /// its argument sorts can hold get no claim (R1.4).
+    /// No interpretation the check knows to be a model in every reading: a total symbol into a
+    /// hooked sort that is not [`Collapse::Free`], which must map each new element to a fresh
+    /// literal under a reading that keeps it from collapsing. The equation heads its argument
+    /// sorts can hold get no claim (R1.4).
     Pinned,
 }
 
@@ -240,8 +286,20 @@ impl Sorts {
             Class::Collection | Class::Hooked { .. } | Class::PartialFunction => {
                 OnNewArguments::Opaque
             }
-            Class::Total { collapsible } => {
-                if collapsible && self.surely_inhabited(&symbol.result_sort) {
+            // A collapse needs an old element in every model; `Free` takes it where there is one.
+            // Otherwise, and for `Constrained` and `Undecided`, the formal interpretation is a
+            // model in every reading: the application is a new element of its own, one value at
+            // each argument tuple (totality's claim) and distinct at distinct arguments (any
+            // reading's injectivity), and no other axiom sees it (T-obs follows its edge). It
+            // only adds the edge, so it keeps no claim a collapse would have withdrawn. Into a
+            // fixed carrier there is no formal element: an `Undecided` symbol there has no
+            // interpretation the check knows to be a model in every reading (a collapse is none
+            // under the default; a fresh literal per new element is none in general), so the
+            // heads its arguments can hold are left unadmitted and the symbol is reported as
+            // pinned, an undecided finding a client may assume (`data_term::Finding::is_decided`);
+            // nothing concludes that it cannot collapse.
+            Class::Total { collapse } => {
+                if collapse == Collapse::Free && self.surely_inhabited(&symbol.result_sort) {
                     OnNewArguments::Opaque
                 } else if builtin {
                     OnNewArguments::Pinned

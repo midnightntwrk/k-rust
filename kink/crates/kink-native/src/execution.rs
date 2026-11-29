@@ -846,6 +846,16 @@ pub fn under_decided_readings<T>(
     definition: &k_rust_backend::definition::BackendDefinition,
     work: impl FnOnce() -> T,
 ) -> Option<T> {
+    under_decided_readings_taking(definition, work).map(|(value, _)| value)
+}
+
+/// [`under_decided_readings`], with the readings the work took (those `definition`'s load rests
+/// on among them), sorted, each once: for a caller that withholds an answer resting on one of
+/// them.
+pub fn under_decided_readings_taking<T>(
+    definition: &k_rust_backend::definition::BackendDefinition,
+    work: impl FnOnce() -> T,
+) -> Option<(T, Vec<k_rust_backend::open_point::ParameterReading>)> {
     use k_rust_backend::open_point::{Parameter, ReadingMode, RequestAnswer, read_request};
     match read_request(ReadingMode::Default, definition, &[], work) {
         RequestAnswer::Answered { value, readings }
@@ -854,7 +864,7 @@ pub fn under_decided_readings<T>(
                     .is_some_and(|parameter| parameter.choice.admits(taken.reading))
             }) =>
         {
-            Some(value)
+            Some((value, readings))
         }
         RequestAnswer::Answered { .. } | RequestAnswer::Open(_) => None,
     }

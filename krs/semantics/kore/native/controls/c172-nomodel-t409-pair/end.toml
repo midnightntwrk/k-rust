@@ -29,15 +29,20 @@ t409 adds its hypothesis to a theory that has no model; under stated-laws-only r
 left side and one right side, so either order gives e the successors e. Two assignments differing
 at t409 alone give the same end (../SCHEMA.md 2.3, "Where a point bears"), and the end does not name
 it. No argument above reads a value count, so t400 does not bear either.
+Under constructors-unless-equated (the registry's default since KCore's rel53). As at c170, the unit
+law heads an equation with c, so the reading states neither c's injectivity nor c and e apart, the
+theory has stated-laws-only's model, and the argument above gives the same end: no finals. t409
+does not bear for the same reason.
 The strict end. The readings of t396 give different ends (no model; no finals), so its point bears
 and the strict end is open("kk:t396-ctor-attribute-alone"). In default mode the registry decides
-constructor-attribute-meaning as constructors-for-sort, and the end is nomodel("kk:t100-ctor-unit"),
-the [default_end] below.
+constructor-attribute-meaning as constructors-unless-equated, and the end is no finals, the
+[default_end] below (nomodel("kk:t100-ctor-unit") under constructors-for-sort, the default until
+rel53, which t396-constructors-for-sort-taken takes).
 '''
 
 [[end]]
 open = "kk:t396-ctor-attribute-alone"
 
 [default_end]
-nomodel = "kk:t100-ctor-unit"
-defaults = { constructor-attribute-meaning = "constructors-for-sort" }
+finals = []
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

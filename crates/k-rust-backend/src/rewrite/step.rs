@@ -1039,11 +1039,12 @@ fn offer_blocked_rules(
 ///   no `anywhere`, macro, alias or algebraic axiom, and in no overload relation, whose
 ///   equations may identify an application with another production's), with closed sort
 ///   arguments: distinct symbols clash, and one symbol with equal sort arguments and arity
-///   clashes where some argument pair does. This is no confusion between constructors, the
-///   reading `constructors-for-sort` of `constructor-attribute-meaning`
-///   (kk:t396-ctor-attribute-alone), `kseq` and `dotk` included (kk:t104-kseq-attributes adds
-///   nothing to a written text's theory under any of its readings), which the backend builds in
-///   at every site and records nowhere (as the matcher's constructor clashes);
+///   clashes where some argument pair does. This is no confusion between constructors that head
+///   no equation (a free-constructor role), which every reading of
+///   `constructor-attribute-meaning` (kk:t396-ctor-attribute-alone, default
+///   `constructors-unless-equated`) states, `kseq` and `dotk` included (kk:t104-kseq-attributes
+///   adds nothing to a written text's theory under any of its readings), so the backend builds
+///   it in at every site and records nowhere (as the matcher's constructor clashes);
 /// - two injections with the same closed source and target sort, which clash where their
 ///   operands do: an injection is the embedding of its source sort in its target
 ///   (docs/compatibility.md, "Sorts of compiled terms"), so equal injections have equal operands:

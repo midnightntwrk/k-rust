@@ -33,20 +33,26 @@ and the theory has a model: S = {0}, e = {0}, c(0, 0) = {0}, which meets the law
 of e and of every c-term that kk:t400-ctor-functional's default one-value states (under its
 at-least-one too). In every model c(e, e) is e by the law (K = e()), and no rewrite axiom stands, so
 e is final (kk:t06-final-configuration): the end is the finals e.
+Under constructors-unless-equated (the registry's default since KCore's rel53, parameter
+constructor-attribute-meaning). The unit law is a sentence a convention adds, no claim, with c on
+its left side (c(K, e()) = K), so it heads an equation with c, and the reading states neither c's
+injectivity nor c apart from e or another constructor of S (its statement and answer: "At a symbol
+c with unit{}(e()) ... the text keeps a model"). e heads no equation, but the apart fact of c and e
+needs both to head none. No sentence then states c and e apart, and the model and end are
+stated-laws-only's: the finals e.
 The strict end. The readings of t396 give different ends, so its point bears and the strict end is
 open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears"). In default mode the
-registry decides constructor-attribute-meaning as constructors-for-sort, and the end is
-nomodel("kk:t100-ctor-unit"), the [default_end] below.
-What this control kills. t396-stated-laws-only-taken-apart (MUTATIONS.toml) withholds the apart fact
-where either symbol's declaration gives the unit law (rule t396-apart), so c and e are not apart
-there: stated-laws-only at the apart fact, whose end, the finals e, is not this one. (c keeps its
-one-way fact under that mutant, rule t396-one-way, and its end is still the finals e: with c one
-way and the law S is e(), which is one element.)
+end is the finals e, the [default_end] below (until rel53 the default was constructors-for-sort and
+the end nomodel("kk:t100-ctor-unit")).
+What this control kills. t396-constructors-for-sort-taken (MUTATIONS.toml) states c and e apart
+whatever sentences stand, and its end is nomodel("kk:t100-ctor-unit") (kore.k section 3's no-model
+check, case (a)), not this one; so does t493-criterion-unit-law-unread, under which the criterion
+does not count the unit law.
 '''
 
 [[end]]
 open = "kk:t396-ctor-attribute-alone"
 
 [default_end]
-nomodel = "kk:t100-ctor-unit"
-defaults = { constructor-attribute-meaning = "constructors-for-sort" }
+finals = ["Lble{}()"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
