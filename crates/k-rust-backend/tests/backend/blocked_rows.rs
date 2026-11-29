@@ -27,14 +27,14 @@
 //!   krust-claim-unmentioned-counter.
 //! - `requires-of-several-values-or` and `requires-predicate-at-bool`: can-evaluate-to-true where
 //!   an equation's `requires` is decided by the SMT lemma translation
-//!   (`smt::translate_smt_lemma`); ticket krust-smt-prelude-scope. A rewrite rule's, a term
-//!   equation's and a predicate simplification's (`PredicateRewriteRule`) `requires` at the
-//!   simplifier's attempts, a ceil equation's at the definedness fold and its conditional ceil
+//!   (`smt::translate_smt_lemma`), handled in the lane krust-smt-prelude-scope. A rewrite rule's,
+//!   a term equation's and a predicate simplification's (`PredicateRewriteRule`) `requires` at
+//!   the simplifier's attempts, a ceil equation's at the definedness fold and its conditional ceil
 //!   lemmas (`definedness`'s tests), and a claim's (`ReachabilityClaim::requires_reads`, below)
 //!   record both; the critical-pair check and the hook-law sampling (which skips such an
 //!   instance by name, `Skipped::requires_reading`) take neither and conclude nothing from them
 //!   (`confluence`'s and `hook_laws`'s tests). A claim's `ensures` is read so too and records
-//!   neither yet (ticket krust-equation-requires-readings).
+//!   neither yet. Ticket krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
