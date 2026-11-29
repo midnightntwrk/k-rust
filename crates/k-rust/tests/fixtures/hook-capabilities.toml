@@ -135,6 +135,7 @@ implemented = [
   "MAP.update",
   "MAP.updateAll",
   "MAP.values",
+  "MINT.MInt2bytes",
   "MINT.add",
   "MINT.and",
   "MINT.ashr",
@@ -147,12 +148,16 @@ implemented = [
   "MINT.neg",
   "MINT.not",
   "MINT.or",
+  "MINT.pow",
+  "MINT.round",
   "MINT.sdiv",
   "MINT.sge",
   "MINT.sgt",
   "MINT.shl",
   "MINT.sle",
   "MINT.slt",
+  "MINT.smax",
+  "MINT.smin",
   "MINT.srem",
   "MINT.sub",
   "MINT.svalue",
@@ -161,6 +166,8 @@ implemented = [
   "MINT.ugt",
   "MINT.ule",
   "MINT.ult",
+  "MINT.umax",
+  "MINT.umin",
   "MINT.urem",
   "MINT.uvalue",
   "MINT.xor",
@@ -324,17 +331,10 @@ hooks = [
 ]
 
 [[unsupported]]
-reason = "machine-integer power, min/max, width conversion and Bytes conversion hooks are not implemented"
+reason = "Bytes2MInt and signExtendMInt are described by no sentence of K's text: declared total, each has one value none names, the application left unevaluated"
 hooks = [
-  "MINT.MInt2bytes",
   "MINT.bytes2MInt",
-  "MINT.pow",
-  "MINT.round",
   "MINT.sext",
-  "MINT.smax",
-  "MINT.smin",
-  "MINT.umax",
-  "MINT.umin",
 ]
 
 [[unsupported]]
