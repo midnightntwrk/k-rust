@@ -199,6 +199,22 @@ cites = "kk:t13-fn-no-equation"
 ticket = "KK-EQ-SILENT"
 reason = "t13 reason (6): the self-equation f(a) = f(a) fixes no value, so under the decided default rest the residual f(a) stays, and the end is W1's one conditioned final, f(a) cut by d's left side (end.toml's argument); kore.k answers KK-EQ-SILENT where the residual meets d's left side"
 
+# An overload axiom pairing a constructor with a function, its right side result-injected
+# (kdjsoninj, 2026-11-29): t332's text at an even n, run(inj(4)) against run(dblExp(V)) beside an
+# owise rule. The text settles {done(0)} under both of t332's readings: dblExp(inj(2)) = inj(dblInt(2))
+# = inj(4) (end.toml's argument). Reaching it needs the matcher to find V through dblInt's equation,
+# inverting the function, which kore.k's matcher does not do: section 3b does not read a family with a
+# function production, and the result-injected overload axiom is no fact (TICKETS.toml, the overload
+# prose). `reaches` is kore.k's answer by krust krun of this branch's kore.k plus answer.ts
+# (2026-11-29); run(inj(3)), the odd n, answers the same ticket.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1881-kdjsoninj-t332-even-inverts/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "at an even n t332's text settles done(0): the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) makes run(dblExp(inj(2))) denote run(inj(4)) (end.toml's argument); kore.k's matcher cannot invert dblInt to find V, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(4))"
+
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
 # row (io-world-results, kreflection-world-results, timer-results, ffi-world-results,
@@ -255,22 +271,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\
 cites = "kk:t793-string-category-results"
 ticket = "KK-EQ-SILENT"
 reason = "under rest and applied-blocks the finals are d where cat(\"A\") has a value and none where not: the conditioned final d under the definedness of cat(\"A\"), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-# An overload axiom pairing a constructor with a function, its right side result-injected
-# (kdjsoninj, 2026-11-29): t332's text at an even n, run(inj(4)) against run(dblExp(V)) beside an
-# owise rule. The text settles {done(0)} under both of t332's readings: dblExp(inj(2)) = inj(dblInt(2))
-# = inj(4) (end.toml's argument). Reaching it needs the matcher to find V through dblInt's equation,
-# inverting the function, which kore.k's matcher does not do: section 3b does not read a family with a
-# function production, and the result-injected overload axiom is no fact (TICKETS.toml, the overload
-# prose). `reaches` is kore.k's answer by krust krun of this branch's kore.k plus answer.ts
-# (2026-11-29); run(inj(3)), the odd n, answers the same ticket.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1881-kdjsoninj-t332-even-inverts/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "at an even n t332's text settles done(0): the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) makes run(dblExp(inj(2))) denote run(inj(4)) (end.toml's argument); kore.k's matcher cannot invert dblInt to find V, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(4))"
 
 # Survivors that rest on the six expectation waivers above alone (kink-flow's README, "Every survivor
 # is accounted for"), as h1-domain-sort-by-name rests on c80's below. Each any-member mutant's one
