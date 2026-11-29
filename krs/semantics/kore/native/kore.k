@@ -1386,8 +1386,8 @@ module KORE-NATIVE
   // t425's form) and beside a second priority attribute (t410's) alike. At every other form that is
   // not digits only ("-1", "", a lone "+", "x1", "+-5") the policy picks unstated: badNum, below, and
   // [t409-unstated] and [t409-unstated-rule] where it bears. The alternatives, taken (MUTATIONS.toml):
-  // t409-nonnegative-numeral-unread-taken (every signed form badNum, unstated, the default before
-  // rel64) and t409-minus-zero-unstated-taken (a "+" form alone read, "-0" unstated).
+  // t409-unstated-taken-signed (every signed form badNum, unstated, the default before
+  // rel64) and t409-unstated-taken-minuszero (a "+" form alone read, "-0" unstated).
   rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => priorityEsc(false, substrString(S, 1, lengthString(S)))
     requires notBool digitsOnly(S) andBool signedNonneg(S)
   rule priorityEsc(false, S) => badNum requires notBool digitsOnly(S) andBool notBool signedNonneg(S)
@@ -2019,7 +2019,7 @@ module KORE-NATIVE
   // comment), so the class's number stands for the class. Two or more t409 rules at S have
   // numbers no sentence names whose order against each other varies too, a joint order this does
   // not enumerate: KK-T409-RULES. The alternatives are edits of rule [t409-unstated-rule]:
-  // unread-is-50 (the rule has 50; t409-rule-unread-is-50-taken).
+  // unread-is-50 (the rule has 50; t409-unread-is-50-taken-rule).
   syntax Prep ::= orders(List)                [symbol(orders)]   // ready(..) items, one per class
                 | ruleOrders(List)            [function, total, symbol(ruleOrders)]
   syntax List ::= orderNums(List)             [function, total, symbol(orderNums)]
