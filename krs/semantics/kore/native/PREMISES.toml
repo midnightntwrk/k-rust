@@ -38,6 +38,8 @@ owise-200-not-a-candidate-beside-two = ["t424"]
 opens-wherever-the-form-stands = ["t409"]
 t409-unread-is-50-taken = ["defaults"]
 t409-as-integer-taken = ["defaults"]
+t409-nonnegative-numeral-unread-taken = ["defaults"]
+t409-minus-zero-unstated-taken = ["defaults"]
 t409-rule-unread-is-50-taken = ["defaults"]
 t409-rule-refuses-when-agree = ["ends"]
 t411-outside-step-taken = ["defaults"]
@@ -176,7 +178,7 @@ t176-rest-taken = ["defaults"]
 t176-below-length-taken = ["defaults"]
 t176-1898-holds-taken = ["defaults"]
 t733-every-index-taken = ["defaults"]
-t733-left-to-right-taken = ["defaults"]
+t733-rest-taken = ["defaults"]
 # Evidence mutants at settled STRING points (KDVALUE2D): each breaks the hooks premise, a STRING hook
 # being its operation inside its described domain (kk:t785, kk:t534, kk:t713 settle the values).
 t785-size-from-overlapping-matches-evidence = ["hooks"]
@@ -292,6 +294,10 @@ t145-no-value-taken = ["defaults"]
 t145-rest-taken = ["defaults"]
 t143-zero-divisor-signed-limits-taken = ["defaults"]
 t143-zero-divisor-nan-and-negative-zero-taken = ["defaults"]
+# KDFOLLOWB: t143's point zero-divisor, decided per case (each pick taken at the other's case above);
+# its reading rest, the residual FLOAT5 took. t143's point abs-nan, decided abs-nan; its reading rest.
+t143-zero-divisor-rest-taken = ["defaults"]
+t143-abs-nan-rest-taken = ["defaults"]
 t143-zero-result-sign-signed-limits-taken = ["defaults"]
 t143-zero-result-sign-nan-and-negative-zero-taken = ["defaults"]
 t143-zero-result-sign-rest-taken = ["defaults"]
@@ -478,6 +484,13 @@ t796-middle-bound = ["hooks"]
 # t476's kvar-position meet (t476-variable-last).
 t796-kvar-position-variable-first-taken = ["defaults"]
 t796-kvar-position-position-rest-taken = ["defaults"]
+# FOLLOWC: kk:t469-rangemap-element-choice-writings's point injective-attribute (row
+# rangemap-element-injective), off its default injectivity-unless-equated, at the rule that reads a
+# function symbol's one-way fact (t801-unless-equated-one-way).
+t469-injective-attribute-injective-word-taken = ["defaults"]
+# FOLLOWC: kk:t147-float-defined-ops's point float-isinfinite-at-infinity-tokens, off its default ends,
+# at t144's comparison rule (t144-infinity-token-order-ends), which isInfinite's equation meets.
+t147-rest-taken = ["defaults"]
 t770-exhaustive-taken = ["defaults"]
 # Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
 # from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at
@@ -551,6 +564,14 @@ hook-eq-bool-ticket-kept = ["hooks"]
 # (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-coll-order-ticket-kept = ["hooks"]
 hook-eq-coll-unit-unchecked = ["hooks"]
+# HOOKEQC2: the form test's other guards (the left unit's right side, the associativity's places) and
+# the concatenation hooks it reads (MAP.concat left out).
+hook-eq-coll-unit-left-unchecked = ["hooks"]
+hook-eq-coll-assoc-places-unchecked = ["hooks"]
+hook-eq-coll-map-unread-taken = ["hooks"]
+# HOOKEQC2: two ground collection values compared as applications, against
+# kk:t34-collection-values [ruling.kore] (2)(c).
+t34-collection-values-unread-taken = ["collections"]
 # KDCOLL: misreadings of kk:t38-collection-patterns (settled, no readings) at the Map matcher (kore.k
 # section 12) and the step (section 5): one successor only, a frame of one pair, no empty frame.
 t38-one-substitution-taken = ["collections"]

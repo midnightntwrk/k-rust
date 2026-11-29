@@ -22,7 +22,7 @@ DECIDED = {
     'one-param': {'entry': 't90-one', 'point': 't90-one', 'points': ['t90-one'], 'readings': ['dflt'],
                   'policy': False, 'departures': []},
     'pol-param': {'entry': 't91-pol', 'point': 't91-pol', 'points': ['t91-pol'], 'readings': ['pick-a', 'pick-b'],
-                  'policy': True, 'departures': []},
+                  'policy': True, 'policy_name': 'p', 'departures': []},
 }
 TAKERS = {('t90-one', 'other'): ['t90-other-taken'],
           ('t91-pol', 'pick-a'): ['t91-pick-a-taken'],
@@ -113,6 +113,40 @@ class Check(unittest.TestCase):
                              {'t91-pick-a-taken': SURVIVED, 't91-pick-b-taken': killed(DOC),
                               't91-rest-taken': SURVIVED})
         self.assertEqual(self.statuses(out), [(CTRL, 'pol-param', check.HELD)])
+
+    def test_a_the_policy_name_rests_on_every_reading(self):
+        # k-rust-a8, 2026-11-30: at a policy parameter `defaults` may name the policy itself; its
+        # alternatives are every reading's takers at the point, each pick's own among them
+        out = self.run_check({CTRL: ctrl({'pol-param': 'p'})},
+                             {'t91-pick-a-taken': killed(DOC), 't91-pick-b-taken': SURVIVED,
+                              't91-rest-taken': SURVIVED})
+        self.assertEqual(out['faults'], [])
+        self.assertEqual(self.statuses(out), [(CTRL, 'pol-param', check.HELD)])
+        out = self.run_check({CTRL: ctrl({'pol-param': 'p'})}, {})
+        self.assertEqual(out['faults'], [])
+        self.assertEqual(self.statuses(out), [(CTRL, 'pol-param', check.PENDING_RECORD)])
+        out = self.run_check({CTRL: ctrl({'pol-param': 'p'})},
+                             {'t91-pick-a-taken': SURVIVED, 't91-pick-b-taken': SURVIVED,
+                              't91-rest-taken': SURVIVED})
+        self.assertTrue(any('every alternative mutant survives' in f for f in out['faults']), out)
+
+    def test_a_a_policy_name_is_its_own_rows_only(self):
+        # another name at the policy parameter, and a policy's name at a parameter of one reading
+        out = self.run_check({CTRL: ctrl({'pol-param': 'q', 'one-param': 'p'})}, {})
+        faults = out['faults']
+        self.assertTrue(any('pol-param = q: q is not its default reading or a pick (pick-a, pick-b), '
+                            'nor its policy (p)' in f for f in faults), faults)
+        self.assertTrue(any('one-param = p: p is not its default reading or a pick (dflt)' in f
+                            and 'policy' not in f for f in faults), faults)
+        # a policy parameter whose name was not read admits its picks only
+        decided = dict(DECIDED, **{'pol-param': {k: v for k, v in DECIDED['pol-param'].items()
+                                                 if k != 'policy_name'}})
+        out = check.end_defaults_check({CTRL: ctrl({'pol-param': 'p'})}, decided, TAKERS, {}, KNOWN, MUTANTS)
+        self.assertTrue(any('p is not its default reading or a pick' in f for f in out['faults']), out)
+
+    def test_b_the_policy_name_answers_a_pick_kill(self):
+        out = self.run_check({CTRL: ctrl({'pol-param': 'p'})}, {'t91-pick-b-taken': killed(DOC)})
+        self.assertEqual(out['faults'], [])
 
     def test_b_a_recorded_kill_without_the_parameter_faults(self):
         out = self.run_check({CTRL: ctrl()}, {'t90-other-taken': killed(DOC)})
@@ -291,6 +325,16 @@ class Readers(unittest.TestCase):
                    {'id': 't91-pol', 'reading': [{'name': 'pick-a'}, {'name': 'pick-b'}],
                     'default': {'parameter': 'pol-param', 'policy': 'p', 'picks': ['pick-a', 'pick-b']}}]
         self.assertEqual(check.decided_parameters(entries), DECIDED)
+
+    def test_decided_parameters_carry_a_settled_departure_policy_name(self):
+        # the registry path: a decided departure at a settled point whose row is a policy
+        row = dict(DEPART_ROW, policy='per-case', picks=['text-value', 'llvm-value'])
+        del row['default']
+        d = check.decided_parameters([SETTLED], [row])['settled-depart']
+        self.assertEqual((d['policy'], d['policy_name'], d['readings']),
+                         (True, 'per-case', ['text-value', 'llvm-value']))
+        # a row of one default carries no policy name
+        self.assertNotIn('policy_name', check.decided_parameters([SETTLED], [DEPART_ROW])['settled-depart'])
 
 
 if __name__ == '__main__':

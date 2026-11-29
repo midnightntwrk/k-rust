@@ -1007,15 +1007,22 @@ fn search_graph_using(
 /// `open(mint-literal-out-of-range)` instead ([`open_initial_state`]). The readings `definition`'s
 /// load rests on (`BackendDefinition::load_readings`) are noted with them, so every path carries
 /// those too; a strict search takes none of them here and still explores, stopping only at a
-/// step that rests on one (`open_point::rests_on_load_reading`). So are the readings the start's
-/// own content rests on (`SearchOptions::start_readings`), where a strict search answers `Err`
-/// with the first one's point.
+/// step that rests on one (`open_point::rests_on_load_reading`), except one the load's verdicts
+/// rest on unasked by any step, where it answers `Err` with its point
+/// (`open_point::unread_load_verdict_reading`). So are the readings the start's own content
+/// rests on (`SearchOptions::start_readings`), where a strict search answers `Err` with the first
+/// one's point.
 fn request_literal_readings(
     definition: &BackendDefinition,
     options: &SearchOptions,
 ) -> Result<Vec<crate::diagnostic::BackendDiagnostic>, OpenPoint> {
     let (unread, facts) = crate::path_facts::collect(|| {
         crate::open_point::note_load_readings(definition.load_readings());
+        if let Some(point) =
+            crate::open_point::unread_load_verdict_reading(definition.load_readings())
+        {
+            return Some(point);
+        }
         if !crate::literal::note_request_literals(&options.request_literals) {
             return Some(OpenPoint::MINT_LITERAL_OUT_OF_RANGE);
         }

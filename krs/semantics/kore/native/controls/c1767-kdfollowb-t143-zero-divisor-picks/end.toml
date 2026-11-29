@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c1767-kdfollowb-t143-zero-divisor-picks (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1767-KDFOLLOWB-T143-ZERO-DIVISOR-PICKS"
+argument = '''
+The text: sorts F and B declared with hook{}("FLOAT.Float") and hook{}("BOOL.Bool"); div at (F, F) : F
+declared with hook{}("FLOAT.div"), a function and not total, as K's text declares /Float
+(domains.md:1566); eq at (F, F) : B declared with hook{}("FLOAT.eq"), function and not total (1645);
+constructors go and c of three arguments, K-shaped; and the one rewrite axiom
+go => c(div(-1.0, 0.0), eq(div(0.0, -0.0), div(0.0, -0.0)), eq(div(NaN, 0.0), div(NaN, 0.0))),
+each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literals, each of binary64 (no suffix, 1485-1486): -1.0 the datum of value -1
+(kk:t90-float-literal-forms (2)); 0.0 the positive zero and -0.0 the negative zero
+(kk:t290-float-literal-neg-zero, decided written-sign); NaN a NaN (t90 (3), decided one-positive-nan).
+Each division is at a zero divisor, kk:t143-float-special-operands's point zero-divisor: the quotient
+sentence supplies no quotient there (1556-1558), FLOAT writes no #False, and /Float is not total.
+The registry decides the point per case (parameter float-zero-divisor, measured; policy per-case):
+- div(-1.0, 0.0), a nonzero dividend: the pick signed-limits, the infinity of the quotient's sign.
+  One of the two operands is negative, so the quotient's sign is negative: the datum the token
+  -Infinity of binary64 writes (1496), one element as a token is (rule
+  t143-zero-divisor-signed-limits), written -Infinityp53x11.
+- div(0.0, -0.0), a zero dividend, and div(NaN, 0.0), a NaN dividend: the pick nan-and-negative-zero,
+  a NaN of binary64, which NaN datum not said (rules t143-zero-divisor-nan-and-negative-zero and
+  t143-zero-divisor-nan-dividend). ==Float is false wherever an operand is a NaN, whichever NaN datum
+  (domains.md:1636-1638; kk:t144-float-comparisons (2)), so each eq of such a quotient with itself
+  is false.
+c is a constructor, go's rule has no requires and c-terms are no left side, so the end is
+{c(-Infinityp53x11, false, false)} (kk:t06-final-configuration).
+What this control tells. signed-limits taken at a zero dividend (mutation
+t143-zero-divisor-signed-limits-taken) makes div(0.0, -0.0) the infinity -Infinity, equal to
+itself (t144's decided ends): c(-Infinityp53x11, true, false). nan-and-negative-zero taken at a
+nonzero dividend (mutation t143-zero-divisor-nan-and-negative-zero-taken) makes div(-1.0, 0.0) a NaN
+no sentence names, standing as the unnamed application in the c-term. The reading rest (mutation
+t143-zero-divisor-rest-taken) leaves each quotient a residual of unknown definedness, which no
+comparison reads.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortB{}}("false"), \dv{SortB{}}("false"))']
