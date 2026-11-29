@@ -15,15 +15,21 @@
 //!   errata and named silences state none);
 //! - `constructor{}()` at a symbol without `anywhere{}()`: its no confusion with itself (one way)
 //!   and with the other symbols of its result sort that carry it (apart), kk:t396-ctor-attribute-
-//!   alone's decided default `constructors-for-sort`, which the backend builds in at every
-//!   constructor and records nowhere; [ruling.kore] (4) there: the reading reaches a symbol that
-//!   also carries `unit{}()`;
+//!   alone's decided default `constructors-for-sort`; [ruling.kore] (4) there: the reading
+//!   reaches a symbol that also carries `unit{}()`. That entry's `stated-laws-only` states
+//!   neither fact at a symbol with `unit{}()`, so a meeting that reads one rests on the reading:
+//!   [`UnitNoModel::constructor_facts`] says so, and its caller records the reading;
 //! - existence: a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3))
 //!   has a value at every argument under both of that entry's readings (`one-value` and
 //!   `at-least-one` share the lower bound), so it rests on no reading.
 //!
 //! `total{}()`, `injective{}()` and `functional{}()` are not read, and neither is t400's
 //! at-most-one value, which is a reading's alone: the check is weaker for it, never stronger.
+//!
+//! The check is taken twice ([`unit_law_no_model`]): first on the written facts and existence
+//! alone, then with `constructor{}()`'s facts beside them. Each meeting asks only that some facts
+//! hold, so a meeting the first pass misses rests on a fact of `constructor{}()`, and one it finds
+//! rests on none, whatever the second would find.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -82,6 +88,10 @@ pub enum NoModelCase<'a> {
 pub struct UnitNoModel<'a> {
     pub law: UnitLaw<'a>,
     pub case: NoModelCase<'a>,
+    /// Whether the meeting reads a fact of `constructor{}()` (one way or apart), so that it
+    /// rests on kk:t396-ctor-attribute-alone's `constructors-for-sort`: no meeting of the
+    /// written facts and existence alone is found (the module's header).
+    pub constructor_facts: bool,
 }
 
 impl std::fmt::Display for UnitNoModel<'_> {
@@ -223,11 +233,12 @@ fn unit_laws_of<'a>(declarations: &BTreeMap<&'a str, Declared<'a>>) -> Vec<UnitL
         .collect()
 }
 
-/// The facts the check reads (the module's header): the written ones, t396's
-/// `constructors-for-sort` and t400's existence.
+/// The facts the check reads (the module's header): the written ones, t400's existence, and,
+/// where `constructor_facts` holds, t396's `constructors-for-sort`.
 struct Facts<'d, 'a> {
-    written: StatedFacts,
+    written: &'d StatedFacts,
     declarations: &'d BTreeMap<&'a str, Declared<'a>>,
+    constructor_facts: bool,
 }
 
 impl Facts<'_, '_> {
@@ -237,12 +248,14 @@ impl Facts<'_, '_> {
             .is_some_and(|declaration| attribute(declaration.attributes, key).is_some())
     }
 
-    /// `constructor{}()` read by kk:t396's `constructors-for-sort`: an unhooked symbol sentence
-    /// carrying it, without `anywhere{}()`.
+    /// `constructor{}()` read by kk:t396's `constructors-for-sort`, where the pass reads it: an
+    /// unhooked symbol sentence carrying it, without `anywhere{}()`.
     fn constructor(&self, symbol: &str) -> bool {
-        self.declarations
-            .get(symbol)
-            .is_some_and(|declaration| !declaration.hooked)
+        self.constructor_facts
+            && self
+                .declarations
+                .get(symbol)
+                .is_some_and(|declaration| !declaration.hooked)
             && self.carries(symbol, "constructor")
             && !self.carries(symbol, "anywhere")
     }
@@ -293,7 +306,8 @@ fn holds_overload(modules: &[&Module]) -> bool {
 /// The first unit law of the theory of `module` (in symbol order) that meets the facts in one of
 /// [`NoModelCase`]'s four ways, leaving the theory no model; `None` where none does, which says
 /// nothing of whether the theory has a model. A theory that holds an overload family is not read
-/// ([`holds_overload`]).
+/// ([`holds_overload`]). The meeting is sought first without `constructor{}()`'s facts, then with
+/// them ([`UnitNoModel::constructor_facts`], the module's header).
 #[must_use]
 pub fn unit_law_no_model<'a>(definition: &'a Definition, module: &str) -> Option<UnitNoModel<'a>> {
     let modules = closure(definition, module);
@@ -302,57 +316,73 @@ pub fn unit_law_no_model<'a>(definition: &'a Definition, module: &str) -> Option
     if laws.is_empty() || holds_overload(&modules) {
         return None;
     }
-    let facts = Facts {
-        written: stated_facts(definition, module),
-        declarations: &declarations,
-    };
-    laws.into_iter().find_map(|law| {
-        let of_sort: Vec<&str> = declarations
-            .iter()
-            .filter(|(_, declaration)| declaration.result_sort == law.sort)
-            .map(|(&name, _)| name)
-            .collect();
-        let (c, e) = (law.symbol, law.unit);
-        let apart_pair = || {
-            of_sort.iter().find_map(|&first| {
-                of_sort
-                    .iter()
-                    .find(|&&second| {
-                        first < second
-                            && facts.apart(first, second)
-                            && facts.valued(first)
-                            && facts.valued(second)
-                    })
-                    .map(|&second| (first, second))
+    let written = stated_facts(definition, module);
+    [false, true].into_iter().find_map(|constructor_facts| {
+        let facts = Facts {
+            written: &written,
+            declarations: &declarations,
+            constructor_facts,
+        };
+        laws.iter().find_map(|law| {
+            meeting(law, &facts, &declarations).map(|case| UnitNoModel {
+                law: law.clone(),
+                case,
+                constructor_facts,
             })
-        };
-        let case = if facts.apart(c, e) {
-            Some(NoModelCase::Apart { other: e })
-        } else if let Some(&other) = of_sort
-            .iter()
-            .find(|&&other| facts.apart(c, other) && facts.valued(other))
-        {
-            Some(NoModelCase::Apart { other })
-        } else if !facts.one_way(c) {
-            None
-        } else if let Some(&other) = of_sort
-            .iter()
-            .find(|&&other| facts.apart(other, e) && facts.valued(other))
-        {
-            Some(NoModelCase::OneWayUnitApart { other })
-        } else if facts.written.one_value(e)
-            && let Some((first, second)) = apart_pair()
-        {
-            Some(NoModelCase::OneWayOneUnit { first, second })
-        } else if facts.valued(c)
-            && let Some((first, second)) = apart_pair()
-        {
-            Some(NoModelCase::OneWayValued { first, second })
-        } else {
-            None
-        };
-        case.map(|case| UnitNoModel { law, case })
+        })
     })
+}
+
+/// The first of [`NoModelCase`]'s meetings of `law` with `facts`, in its order.
+fn meeting<'a>(
+    law: &UnitLaw<'a>,
+    facts: &Facts<'_, 'a>,
+    declarations: &BTreeMap<&'a str, Declared<'a>>,
+) -> Option<NoModelCase<'a>> {
+    let of_sort: Vec<&str> = declarations
+        .iter()
+        .filter(|(_, declaration)| declaration.result_sort == law.sort)
+        .map(|(&name, _)| name)
+        .collect();
+    let (c, e) = (law.symbol, law.unit);
+    let apart_pair = || {
+        of_sort.iter().find_map(|&first| {
+            of_sort
+                .iter()
+                .find(|&&second| {
+                    first < second
+                        && facts.apart(first, second)
+                        && facts.valued(first)
+                        && facts.valued(second)
+                })
+                .map(|&second| (first, second))
+        })
+    };
+    if facts.apart(c, e) {
+        Some(NoModelCase::Apart { other: e })
+    } else if let Some(&other) = of_sort
+        .iter()
+        .find(|&&other| facts.apart(c, other) && facts.valued(other))
+    {
+        Some(NoModelCase::Apart { other })
+    } else if !facts.one_way(c) {
+        None
+    } else if let Some(&other) = of_sort
+        .iter()
+        .find(|&&other| facts.apart(other, e) && facts.valued(other))
+    {
+        Some(NoModelCase::OneWayUnitApart { other })
+    } else if facts.written.one_value(e)
+        && let Some((first, second)) = apart_pair()
+    {
+        Some(NoModelCase::OneWayOneUnit { first, second })
+    } else if facts.valued(c)
+        && let Some((first, second)) = apart_pair()
+    {
+        Some(NoModelCase::OneWayValued { first, second })
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -391,6 +421,40 @@ mod tests {
              [symbol-overload{{}}(Lblf{{}}(), Lblg{{}}())]"
         ));
         assert_eq!(no_model(&overloaded), None);
+    }
+
+    fn constructor_facts(text: &str) -> Option<bool> {
+        let definition = parse_definition(text).unwrap();
+        unit_law_no_model(&definition, "M").map(|found| found.constructor_facts)
+    }
+
+    /// A meeting rests on kk:t396's `constructors-for-sort` only where no meeting of the written
+    /// facts alone is found: c106's (b), `c` one way by a written sentence and `x` apart from `e`,
+    /// rests on none though `c` also carries `constructor{}()`; without the written sentence the
+    /// one way is the attribute's, and the meeting rests on it, as c170's apart `c` and `e` do.
+    #[test]
+    fn a_meeting_rests_on_the_constructor_reading_only_where_the_written_facts_miss_it() {
+        // c106's sentence: (4)(b)'s form with both inner pairs exchanged, no erratum.
+        let written_one_way = "  axiom{} \\implies{SortS{}} (\\and{SortS{}} \
+             (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), \
+             Lblc{}(\\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \\and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []";
+        let body = format!(
+            "  symbol Lble{{}}() : SortS{{}} []\n  symbol Lblx{{}}() : SortS{{}} []\n  {C_UNIT_E}\n  \
+             axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lblx{{}}(), Lble{{}}())) []"
+        );
+        let with_written = module(&format!("{body}\n{written_one_way}"));
+        assert_eq!(
+            no_model(&with_written).as_deref(),
+            Some(
+                "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc one way and Lblx apart from Lble"
+            )
+        );
+        assert_eq!(constructor_facts(&with_written), Some(false));
+        assert_eq!(constructor_facts(&module(&body)), Some(true));
+        let apart = module(&format!(
+            "  symbol Lble{{}}() : SortS{{}} [constructor{{}}()]\n  {C_UNIT_E}"
+        ));
+        assert_eq!(constructor_facts(&apart), Some(true));
     }
 
     #[test]

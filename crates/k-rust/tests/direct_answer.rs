@@ -374,55 +374,76 @@ fn a_start_holding_a_unit_constructor_answers_no_finals() {
 }
 
 /// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) beside facts that leave the theory no model
-/// ((3)) answers `nomodel("kk:t100-ctor-unit")` before any search, in either mode, recording no
-/// reading, as each control's end states: c106 (the law, `plus` one way by a written sentence
-/// that is no erratum, and `x`, which has a value, apart from `.E`), c125 (`c` one way and valued,
-/// `r` and `x` apart and valued; `r` by kk:t400's reader's test alone), c170 (`c` and `e` apart by
-/// kk:t396's constructors-for-sort). c125's second request, under kk:t396's
-/// constructors-for-sort named, answers the same, listing it. (c172, c170's text beside a rule
-/// pair, is refused by the load before the check: its rules' priority `-1` is a step krust does
-/// not compute.)
+/// ((3)) answers `nomodel("kk:t100-ctor-unit")` before any search, as each control's end states,
+/// recording the readings the derivation rests on (a8's ruling): c106 (the law, `plus` one way
+/// by a written sentence that is no erratum, and `x`, which has a value, apart from `.E`) rests
+/// on none, in either mode; c125 (`c` one way by kk:t396's constructors-for-sort, and valued, `r`
+/// and `x` apart and valued; `r` by kk:t400's reader's test alone, which rests on neither of its
+/// readings) and c170 (`c` and `e` apart by constructors-for-sort) rest on kk:t396's default,
+/// which a default run records and at which a strict run stops (`KK-KRUST-E2-OPEN-SET`). c125's
+/// second request, under constructors-for-sort named, answers nomodel in either mode, listing
+/// it. (c172, c170's text beside a rule pair, is refused by the load before the check: its
+/// rules' priority `-1` is a step krust does not compute.)
 #[test]
 fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
-    let nomodel = |control: &str, readings: &[&str]| {
-        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
-        let (text, start, module) = case_inputs(&document);
-        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-            let record =
-                direct_record_under(&text, &module, &start, BUDGET, mode, readings).unwrap();
-            match &record.answer {
-                DirectAnswer::NoModel { entry, cause } => {
-                    assert_eq!(*entry, "kk:t100-ctor-unit", "{control} {mode:?}: {cause}");
-                    assert!(cause.contains("no model"), "{control} {mode:?}: {cause}");
-                }
-                other => panic!("{control} {mode:?}: {other:?}"),
-            }
-            assert_eq!(record.readings, readings, "{control} {mode:?}");
-            let document = record.document().unwrap();
-            let json = serde_json::to_value(&document).unwrap();
-            assert_eq!(json["answer"], "nomodel", "{control} {mode:?}");
-            assert_eq!(
-                json["reason"]["value"], "kk:t100-ctor-unit",
-                "{control} {mode:?}"
-            );
-            assert_eq!(
-                RecordDocument::from_json(&json.to_string()).unwrap(),
-                document,
-                "{control} {mode:?}"
-            );
-        }
+    const T396: &str = "kk:t396-ctor-attribute-alone#constructors-for-sort";
+    let inputs = |control: &str| {
+        case_inputs(&catalogue().join(format!("native/controls/{control}/kore-k.toml")))
     };
+    let nomodel =
+        |control: &str, modes: &[ReadingModeArg], readings: &[&str], recorded: &[&str]| {
+            let (text, start, module) = inputs(control);
+            for &mode in modes {
+                let record =
+                    direct_record_under(&text, &module, &start, BUDGET, mode, readings).unwrap();
+                match &record.answer {
+                    DirectAnswer::NoModel { entry, cause } => {
+                        assert_eq!(*entry, "kk:t100-ctor-unit", "{control} {mode:?}: {cause}");
+                        assert!(cause.contains("no model"), "{control} {mode:?}: {cause}");
+                    }
+                    other => panic!("{control} {mode:?}: {other:?}"),
+                }
+                assert_eq!(record.readings, recorded, "{control} {mode:?}");
+                let document = record.document().unwrap();
+                let json = serde_json::to_value(&document).unwrap();
+                assert_eq!(json["answer"], "nomodel", "{control} {mode:?}");
+                assert_eq!(
+                    json["reason"]["value"], "kk:t100-ctor-unit",
+                    "{control} {mode:?}"
+                );
+                assert_eq!(
+                    RecordDocument::from_json(&json.to_string()).unwrap(),
+                    document,
+                    "{control} {mode:?}"
+                );
+            }
+        };
+    let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
+    nomodel("c106-kerr-t100-b-swapped", &both, &[], &[]);
     for control in [
-        "c106-kerr-t100-b-swapped",
         "c125-kdefaults-t396-unit-one-way",
         "c170-nomodel-t396-unit-ctor",
     ] {
-        nomodel(control, &[]);
+        nomodel(control, &[ReadingModeArg::Default], &[], &[T396]);
+        let (text, start, module) = inputs(control);
+        let record = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Strict).unwrap();
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains("constructor-attribute-meaning") && cause.contains(T396),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{control}: {:?}",
+            record.readings
+        );
     }
-    nomodel(
-        "c125-kdefaults-t396-unit-one-way",
-        &["kk:t396-ctor-attribute-alone#constructors-for-sort"],
-    );
+    nomodel("c125-kdefaults-t396-unit-one-way", &both, &[T396], &[T396]);
 }
 
 /// A theory with a symbol declared, unhooked, with `unit{}(e())` states its unit law

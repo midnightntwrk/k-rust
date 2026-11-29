@@ -17,7 +17,9 @@
 //! - `nomodel(<entry>)`, read from the theory before any search, at one place only: a unit law
 //!   (kk:t100-ctor-unit [ruling.kore] (2)) that meets the theory's facts in one of the ways
 //!   `kore::unit_law::unit_law_no_model` reads, each of which leaves the theory no model
-//!   ([`DirectAnswer::NoModel`]).
+//!   ([`DirectAnswer::NoModel`]). Where the meeting reads a fact of `constructor{}()`, the answer
+//!   rests on kk:t396's `constructors-for-sort` and records it; a strict run, which takes no
+//!   reading, stops there (`unit_law_answer`).
 //!
 //! It is never `open(..)`, and no other `nomodel(..)`: krust stops at the first open point a
 //! strict run meets, so it cannot tell whether the readings' ends differ, and a run that meets a
@@ -65,14 +67,14 @@ use crate::backend::{
     SearchResponse, SearchTypeArg, SmtFailureOutput, StopCause, picks_of_readings,
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
-use k_rust_backend::open_point::NamedReadings;
+use k_rust_backend::open_point::{NamedReadings, OpenPoint, ParameterReading};
 use k_rust_backend::rule::ClassifiedAxiom;
 use k_rust_backend::session::BackendSession;
 use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::end_form::{end_shape_violation, normalize_end};
 use k_rust_kore::kore::parser::parse_definition;
-use k_rust_kore::kore::unit_law::{UNIT_LAW_ENTRY, unit_law_no_model};
+use k_rust_kore::kore::unit_law::{UNIT_LAW_ENTRY, UnitNoModel, unit_law_no_model};
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 
 /// The tickets of krust's `unsupported` answers: whole names, compared by whole-value equality
@@ -223,7 +225,8 @@ pub enum DirectAnswer<K = Pattern> {
     /// `nomodel(<entry>)`: the theory has no model, so no start has a final configuration in a
     /// model of it; `entry` is the full id of the catalogue entry whose ruling the absence
     /// follows from, `cause` how. Decided from the theory before any search
-    /// (`kore::unit_law::unit_law_no_model`).
+    /// (`kore::unit_law::unit_law_no_model`); the record lists kk:t396's `constructors-for-sort`
+    /// where the derivation reads a fact of `constructor{}()` (`unit_law_answer`).
     NoModel {
         entry: &'static str,
         cause: String,
@@ -1348,14 +1351,9 @@ pub fn direct_record_under<S: AsRef<str>>(
     // A unit law that meets the theory's facts in a way that leaves the theory no model
     // (`kore::unit_law::unit_law_no_model`, kk:t100-ctor-unit [ruling.kore] (3)): no model is
     // the theory's, not the start's, so it is answered before the search, whatever the start
-    // holds. The facts it reads hold under every reading krust takes (kk:t396's
-    // constructors-for-sort, which the backend builds in and records nowhere, and kk:t400's
-    // existence, which both of its readings state), so the answer records none, in either mode.
+    // holds ([`unit_law_answer`]).
     if let Some(found) = unit_law_no_model(&definition, module_name) {
-        return before_search(Ok(DirectAnswer::NoModel {
-            entry: UNIT_LAW_ENTRY,
-            cause: format!("{found}: the theory has no model"),
-        }));
+        return unit_law_answer(&found, mode, &named, ids.clone());
     }
     // A theory that states a unit law krust does not read has no end krust can give
     // ([`unread_unit_law`]): refused before the search, whatever the start holds.
@@ -1450,6 +1448,78 @@ pub fn direct_record_under<S: AsRef<str>>(
             .into_iter()
             .filter(|pick| named.reading_of(&pick.row) != Some(pick.pick.as_str()))
             .collect(),
+    })
+}
+
+/// kk:t396-ctor-attribute-alone's decided default, `constructors-for-sort` of
+/// `constructor-attribute-meaning`, checked against the registry at compile time: the reading
+/// under which `constructor{}()` states its symbol's no confusion at a symbol that also carries
+/// `unit{}()` ([ruling.kore] (4) there), which that entry's `stated-laws-only` does not state.
+const CONSTRUCTORS_FOR_SORT: ParameterReading = ParameterReading::at(
+    OpenPoint::at("constructor-attribute-meaning"),
+    "constructors-for-sort",
+);
+
+/// The answer of a request whose theory `found` shows to have no model: `nomodel(<entry>)`,
+/// recording `ids`, the request's named readings, and the readings the derivation rests on.
+///
+/// The derivation reads the written sentences' facts, which rest on no reading; kk:t400's
+/// existence at a symbol its reader's test selects, which both of its readings state, so it
+/// rests on neither and records nothing; and, where no meeting of those alone is found
+/// ([`UnitNoModel::constructor_facts`]), a fact of `constructor{}()`, which rests on kk:t396's
+/// `constructors-for-sort` ([`CONSTRUCTORS_FOR_SORT`]). That reading is then recorded: a default
+/// run takes the decided default, as at every decided point, and a run under named readings
+/// that name it takes it in either mode. A strict run that names it not takes no reading, so it
+/// stops at the point, `unsupported` as at every strict stop ([`tickets::STRICT_STOP`]).
+fn unit_law_answer(
+    found: &UnitNoModel<'_>,
+    mode: ReadingModeArg,
+    named: &NamedReadings,
+    mut ids: Vec<String>,
+) -> Result<DirectRecord, DirectFailure> {
+    let cause = format!("{found}: the theory has no model");
+    if found.constructor_facts {
+        let parameter = CONSTRUCTORS_FOR_SORT.parameter;
+        let id = reading_id(parameter, CONSTRUCTORS_FOR_SORT.reading)?;
+        match named.reading_of(parameter) {
+            Some(reading) if reading == CONSTRUCTORS_FOR_SORT.reading => {}
+            // `NamedReadings::from_ids` refuses another reading of the point before the run (no
+            // code path takes it); a set that holds one anyway is not taken here either.
+            Some(reading) => {
+                return Ok(could_not_apply(
+                    parameter,
+                    format!(
+                        "krust cannot apply the hypothesis {}: {cause} only by {id}",
+                        reading_id(parameter, reading)?
+                    ),
+                ));
+            }
+            None if mode == ReadingModeArg::Strict => {
+                return Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported {
+                        ticket: tickets::STRICT_STOP,
+                        cause: format!(
+                            "a strict run stops at the open point {parameter}: {cause} only by \
+                             {id}, a reading a strict run does not take"
+                        ),
+                    },
+                    readings: ids,
+                    picks: Vec::new(),
+                });
+            }
+            None => {}
+        }
+        ids.push(id);
+        ids.sort();
+        ids.dedup();
+    }
+    Ok(DirectRecord {
+        answer: DirectAnswer::NoModel {
+            entry: UNIT_LAW_ENTRY,
+            cause,
+        },
+        readings: ids,
+        picks: Vec::new(),
     })
 }
 
