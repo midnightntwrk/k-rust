@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c1905-kdlistpat-t38-list-tail-beside-frame (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDLISTPAT); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries kk:t38-collection-patterns [ruling]'s List clause at the other end:
+# one frame variable beside one element pattern at the tail, at a list of two items, one successor.
+module = "C1905-KDLISTPAT-T38-LIST-TAIL-BESIDE-FRAME"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+the tool adds nothing).
+The text: as c1904-kdlistpat-t38-list-head-beside-frame's, but the rewrite axiom
+a(concat(F, elem(X))) => b(X, F), X an element variable of KItem and F of T, the library's List sort
+(kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c1904). The start is a(concat(elem(1), elem(2))),
+a(t) with t the list 1, 2 in that order (kk:t34-collection-values [ruling] and [ruling.kore] (2)(b)).
+The match. By a's no-confusion axiom, a(concat(F, elem(X))) denotes a(t) exactly where concat(F, elem(X))
+denotes t (kk:t38-collection-patterns [ruling] reason (2)). A list is a sequence in which the order counts
+and concat is the concatenation of sequences (kk:t34-collection-values [ruling], [ruling.kore] (2)(c) and
+(3)): F's items followed by X is t exactly where X is t's last item, 2, and F the list of the items before
+it, the one item 1. kk:t38-collection-patterns [ruling]: "the element patterns take the items at their
+positions and the frame the items between", with reason (4)'s reading of the order. One valuation; X = 1
+is none, since any list followed by 1 ends with 1.
+The step. a(t) has one successor, b(2, elem(1)), one element by b's one-value axiom, and no other
+(kk:t38-collection-patterns [ruling] reasons (2) and (5), kk:t02-step-successors [ruling.kore] (2) and
+(3)). No b-term is an a-term by the apart axiom, so it is final (kk:t06-final-configuration).
+The end: the final b(2, elem(1)), the one-item list written as its elem term (../SCHEMA.md 2.3's normal
+form of a library collection, a convention, not a ruling). No unsettled entry bears, as in c1904. The end
+is the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(\dv{SortKItem{}}("2"), Lblelem{}(\dv{SortKItem{}}("1")))''',
+]
