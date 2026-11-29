@@ -21,6 +21,8 @@ short	kk:t405	KcoreSpec/Hooks.lean
 # the 'measured sense decides / shared ground' rule, and a8's DECISIONS card 'Repairing the withdrawn rule'
 # says existing values stand with no sweep. These rows landed before that and are listed so they stand; each
 # goes from this list when its reason is re-argued from first principles. A new one fails.
+# Widened 2026-11-29: the match ignores case and also catches "the evaluating backend" in any wording;
+# seven rows that the narrower match missed are listed with the rest.
 reg-rule	kk:t184-find-negative-index	open-points.toml:find-negative-index.reason
 reg-rule	kk:t245-rfind-direction	open-points.toml:search-at-length.reason
 reg-rule	kk:t330-ovl-fun-ctor	open-points.toml:constructor-overloading-function.reason
@@ -46,3 +48,10 @@ reg-rule	kk:t785-replace-overlap	open-points.toml:string-replace-overlapping-occ
 reg-rule	kk:t790-hook-constant-recognition	open-points.toml:hook-constant-recognition.reason
 reg-rule	kk:t796-binder-middle-nonterminals	open-points.toml:binder-middle-capture.reason
 reg-rule	kk:t90-float-literal-forms	open-points.toml:float-literal-above-range.reason
+reg-rule	kk:t104-kseq-attributes	open-points.toml:k-sequence-freeness.reason
+reg-rule	kk:t140-float-ieee-references	open-points.toml:float-inexact-arithmetic-rounding.reason
+reg-rule	kk:t435-literal-rule-view	open-points.toml:literal-own-prec-in-rule-view.reason
+reg-rule	kk:t443-hookless-token-beyond-regex	open-points.toml:hookless-token-beyond-regex.reason
+reg-rule	kk:t469-rangemap-element-choice-writings	open-points.toml:rangemap-choice-empty.reason
+reg-rule	kk:t469-rangemap-element-choice-writings	open-points.toml:rangemap-element-injective.reason
+reg-rule	kk:t90-float-literal-forms	open-points.toml:float-literal-forms.reason
