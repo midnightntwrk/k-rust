@@ -933,10 +933,21 @@ fn blocking_entry<'t>(
                 | Refutation::Refuted
                 | Refutation::NotRefuted => None,
             };
-            return Ok(Some(BlockingEntry {
-                entry,
-                opened: crate::open_point::stopped_since(&mark).or(unread),
-            }));
+            let mut opened = crate::open_point::stopped_since(&mark).or(unread);
+            // A default-mode step never needs the emptiness to go on: under `applied-blocks`, the
+            // reading it takes, the entry's instances have no successor whether they are empty
+            // or not, so the step is the same either way. An emptiness left open only decides
+            // whether the point is reached: the entry counts as possibly non-empty, the step
+            // takes (and records) `applied-blocks` with what the work noted, and the stop the
+            // work met is no stop of the step's. A strict step stops at the opened point.
+            if opened.is_some()
+                && crate::open_point::current() == Some(crate::open_point::ReadingMode::Default)
+            {
+                crate::open_point::withdraw_stops(mark);
+                blocking.note_emptiness(&work);
+                opened = None;
+            }
+            return Ok(Some(BlockingEntry { entry, opened }));
         }
         // Shown empty: the work that stopped at a point read the stop as no information (an
         // application left as written), so the refutation rests on the rest of its work and
@@ -1173,8 +1184,8 @@ fn clashes_at_every_instance(
 /// `open_point::takes_readings`) and goes on as that reading gives, the open point naming the
 /// entry's rule otherwise, at which the step stops taking no reading (strict mode, or no
 /// reading scope). Where deciding the entry's emptiness stopped at a point
-/// (`BlockingEntry::opened`) the step stops there first: whether the step depends on
-/// `rule-blocks-with-undefined-result` at all rests on that point's reading.
+/// (`BlockingEntry::opened`, set only outside default mode) the step stops there first: whether
+/// the step depends on `rule-blocks-with-undefined-result` at all rests on that point's reading.
 fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     let rule_id = blocked.entry.rule_id.clone();
     if let Some(point) = blocked.opened {
