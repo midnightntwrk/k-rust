@@ -166,13 +166,21 @@ implemented = [
   "MINT.xor",
   "RANGEMAP.choice",
   "RANGEMAP.concat",
+  "RANGEMAP.difference",
   "RANGEMAP.elementRng",
   "RANGEMAP.find_range",
   "RANGEMAP.in_keys",
   "RANGEMAP.inclusion",
+  "RANGEMAP.keys",
+  "RANGEMAP.keys_list",
   "RANGEMAP.lookup",
   "RANGEMAP.lookupOrDefault",
+  "RANGEMAP.removeAll",
+  "RANGEMAP.removeRng",
   "RANGEMAP.size",
+  "RANGEMAP.updateAll",
+  "RANGEMAP.updateRng",
+  "RANGEMAP.values",
   "SET.choice",
   "SET.concat",
   "SET.difference",
@@ -332,18 +340,8 @@ hooks = [
 ]
 
 [[unsupported]]
-reason = "range-map values have no in-process backend term: .RangeMap is left unevaluated, and the hooks that build a range map, a Set or a List from one are not implemented"
-hooks = [
-  "RANGEMAP.difference",
-  "RANGEMAP.keys",
-  "RANGEMAP.keys_list",
-  "RANGEMAP.removeAll",
-  "RANGEMAP.removeRng",
-  "RANGEMAP.unit",
-  "RANGEMAP.updateAll",
-  "RANGEMAP.updateRng",
-  "RANGEMAP.values",
-]
+reason = "range-map values have no in-process backend term: .RangeMap is left unevaluated"
+hooks = ["RANGEMAP.unit"]
 
 [[unsupported]]
 reason = "Unicode properties, formatted floating conversion, and UUID generation are not implemented"
