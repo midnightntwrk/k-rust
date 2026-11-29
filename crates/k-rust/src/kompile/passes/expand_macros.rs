@@ -4122,6 +4122,11 @@ fn contains_macro_symbol(sentence: &Sentence, productions: &ProductionCatalog<'_
 /// priority. An `owise` rule applies only where no other rule of its head applies, whatever that
 /// rule's priority, so it ranks after every rank a priority can name; the derived order, which
 /// compares variants first, places [`MacroRank::Owise`] after every [`MacroRank::Ranked`].
+///
+/// A sign and digits naming a non-negative integer (`+5`, `-0`) are the registry row
+/// priority-not-a-numeral, whose pick `as-integer` would read them as their digits; expansion
+/// records no reading, so it does not take the pick and refuses the rule naming the row
+/// ([`macro_priority`]).
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum MacroRank {
     Ranked(i64),
@@ -4130,6 +4135,23 @@ enum MacroRank {
 
 fn macro_priority(attributes: &Attributes) -> Result<MacroRank, Diagnostic> {
     if let Some(value) = attributes.string(AttributeKey::Priority) {
+        // The digits are `value` itself exactly where it is a numeral of digits only; a signed
+        // one is read by the pick.
+        if k_rust_backend::open_point::priority_numeral_digits(value)
+            .is_some_and(|digits| digits.len() != value.len())
+        {
+            return Err(Diagnostic::error_at(
+                DiagnosticCode::InvalidMacroExpansion,
+                format!(
+                    "Invalid value for priority attribute: '{value}' is a sign and digits, which \
+                     the registry row {row}'s pick as-integer reads as its digits; macro \
+                     expansion records no reading, so it does not take the pick; write the \
+                     digits alone.",
+                    row = k_rust_backend::registry_rows::PRIORITY_NOT_A_NUMERAL,
+                ),
+                attributes,
+            ));
+        }
         value.parse().map(MacroRank::Ranked).map_err(|_| {
             Diagnostic::error_at(
                 DiagnosticCode::InvalidMacroExpansion,

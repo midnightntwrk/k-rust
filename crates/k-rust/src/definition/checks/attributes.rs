@@ -118,7 +118,10 @@ pub(super) fn check_attribute_semantics_with_overloads(
 /// The value is judged where it ranks emitted rules: on a rule, a context and a context alias
 /// (whose generated rules carry it), and on a strict production (whose strictness rules carry
 /// it). A macro or alias rule is exempt: its priority orders macro expansion, which compilation
-/// performs itself over any integer, and the rule is not among the rules the backend runs.
+/// performs itself over any integer (but a sign and digits naming a non-negative integer, the
+/// row's `as-integer`, `+5` or `-0`, is refused there, since expansion
+/// records no reading: `expand_macros`'s `macro_priority`), and the rule is not among the rules
+/// the backend runs.
 fn check_rule_ranks(
     sentence: &Sentence,
     productions: &ProductionCatalog<'_>,
