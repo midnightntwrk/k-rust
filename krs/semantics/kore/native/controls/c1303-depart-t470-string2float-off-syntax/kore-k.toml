@@ -27,8 +27,11 @@
 #   (kk:t10-fn-innermost (2)) and (1) gives go no successor. (2) has no requires and its right side d has
 #   a value, so go steps to d. kk:t03-applied-rule-blocks's question is whether a rule that applies with
 #   no result blocks a rule of a larger priority number; (1) and (2) are of one priority, so no rule is
-#   of a larger number and the question does not arise: under each of t03's readings (2) applies at go
-#   (kk:t02-step-successors). go has the successor d, so it is no final; d is a constructor no left side
+#   of a larger number and the question does not arise: under each of t03's readings (2) applies at go.
+#   kk:t02-step-successors (settled) makes go's successors the results of the rules that apply at the
+#   least priority number at which some rule applies, both where two of that number apply; (1)'s result
+#   has no value, so it gives no successor, a point every reading of t03 shares (its (2)), and the
+#   successors are (2)'s d alone. go has the successor d, so it is no final; d is a constructor no left side
 #   matches (both left sides are go), final (kk:t06-final-configuration). The strict end is {d}, the
 #   text's settled answer from which the registry row departs (CONTROL_DEPART_END).
 #   Why two rules and not c268's one. c268-strslice-findchar-neg's strict end is settled because the text

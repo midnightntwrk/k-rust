@@ -54,4 +54,4 @@ finals = ['Lblc{}(\dv{SortT{}}("b"))']
 
 [default_end]
 finals = ['Lblc{}(Lblrep{}(\dv{SortT{}}("a"), \dv{SortT{}}("a"), \dv{SortT{}}("b"), \dv{SortN{}}("18446744073709551616")))']
-defaults = { string-replace-large-count = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { string-replace-large-count = "rest" }

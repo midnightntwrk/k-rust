@@ -52,4 +52,4 @@ finals = ['Lblc{}(\dv{SortT{}}("ba"))']
 
 [default_end]
 finals = ['Lblc{}(Lblrep{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("aa"), \dv{SortT{}}("b"), \dv{SortN{}}("2")))']
-defaults = { string-replace-overlapping-occurrences = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { string-replace-overlapping-occurrences = "rest" }
