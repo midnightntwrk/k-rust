@@ -720,9 +720,11 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # adapter answers krust's open-set ticket. At a row whose choice gives `rest` it takes a value of
 # krust's own, which the answer states in `picks` (left out where there is none), which no
 # comparison reads either. A request whose READINGS names hypotheses (a control's
-# kore-k.<entry>.<reading>.toml) asks the end under those readings, which krust has no input to take:
-# the adapter answers it could-not-apply, class adapter-refused, before krust runs, never krust's
-# default answer. Its identity names krust's build by the binding's own
+# kore-k.<entry>.<reading>.toml) asks the end under those readings: the adapter answers it by the
+# default run iff every hypothesis is among the readings that run's record lists, and otherwise
+# could-not-apply, class adapter-refused (k-rust-a8's ruling, on e1's binding at 9bca8260cf, whose
+# record lists kk:t03-applied-rule-blocks#applied-blocks where a rule applies with an undefined
+# right-side instance; a strict run would answer no such request). Its identity names krust's build by the binding's own
 # bytes (k-rust-a8's ruling, 2026-11-28): `env` names KRUST_DIRECT_BINDING, and kink digests the file it
 # points to (an absolute path; unset, empty, relative or unreadable refuses the command at reason
 # `identity`), so a rebuilt binding is another build and its answers are asked again; the lock
