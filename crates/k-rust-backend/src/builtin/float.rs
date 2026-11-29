@@ -1738,6 +1738,26 @@ pub(super) fn binary64_of(term: &Term) -> Option<Option<f64>> {
     })
 }
 
+/// The value `term` names where it is a Float literal of an infinite or NaN value, of any format
+/// (FLOAT-SYNTAX's `[+-]?Infinity` and `NaN` tokens, whatever their precision suffix):
+/// `"Infinity"`, `"-Infinity"` or `"NaN"`. `None` at every other term, a finite literal above its
+/// format's range included: that one names a finite literal's rounding, not an infinite token.
+pub(super) fn non_finite_of(term: &Term) -> Option<&'static str> {
+    let text = float_text(term)?;
+    if !is_float_syntax(text) {
+        return None;
+    }
+    let (body, Some(_)) = split_token(text) else {
+        return None;
+    };
+    match body {
+        "Infinity" | "+Infinity" => Some("Infinity"),
+        "-Infinity" => Some("-Infinity"),
+        "NaN" => Some("NaN"),
+        _ => None,
+    }
+}
+
 /// The `Float` value of the hooks whose text `canonical` is canonical already (a `KFloat`'s
 /// token, or the canonicalizer's infinity of an above-range literal of any format), at
 /// `SortFloat` with the `Float` kind, as at [`float_term`].

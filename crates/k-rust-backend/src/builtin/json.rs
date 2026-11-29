@@ -18,10 +18,11 @@
 //!   krust's string ([`write`], class `json-text`): no whitespace, members and elements in the
 //!   term's order, a string escaping `"`, `\` and the control characters only, a binary64 Float
 //!   in its shortest round-trip decimal, written with a `.` or an exponent.
-//! - `JSON2String` at an infinite or NaN Float, or at an entry standing alone, is the open point
-//!   json2string-non-json-term (kk:t795-json2string-non-json-term), decided `converted`: one
-//!   string no sentence names, which krust writes as `Infinity`, `-Infinity`, `NaN`, or the
-//!   member `"k":v`.
+//! - `JSON2String` at an infinite or NaN Float of any format (`Infinityf` too), at an entry
+//!   standing alone, and at a term holding such a Float as a part (`[ Infinity ]`), is the open
+//!   point json2string-non-json-term (kk:t795-json2string-non-json-term (6)), decided
+//!   `converted`: one string no sentence names, which krust writes as its JSON text with each
+//!   such Float written `Infinity`, `-Infinity` or `NaN` and the entry as the member `"k":v`.
 //!
 //! Every value either hook gives is an implementation-chosen value (`ChosenClass::JsonTerm`,
 //! `ChosenClass::JsonText`, citing t475, no registry row): only a default-mode execution takes it.
@@ -32,9 +33,10 @@
 //! `symbol'Kywd'` attribute holds, and the list's terminator by its shape, the one nullary
 //! constructor of the list's sort. Where K's text, or the specifications it reads, rule nothing,
 //! the application is refused with a named ticket, its value not computed: a duplicate key, a
-//! lone surrogate escape, a number beyond binary64, a sort with constructors of its own, a
-//! Float of another format, `{ 1 }`, an entry where a value stands, a non-JSON term nested in
-//! another.
+//! lone surrogate escape, a number beyond binary64, a sort with constructors of its own, a sort
+//! a subsort production of the text's own extends (kk:t803-json-sort-subsort-only, whose row
+//! is not yet in the registry), a finite Float of another format than binary64, `{ 1 }`, an
+//! entry where a value stands.
 
 use std::sync::Arc;
 
@@ -71,9 +73,19 @@ pub(crate) const FLOAT_FORMAT: &str = "krust-json2string-float-format-pending-t4
 /// Ticket: an object holding a value that is no entry (`{ 1 }`), an array holding an entry
 /// (`[ "k" : true ]`), or an entry whose value is an entry (t795 (6) rules none).
 pub(crate) const MISPLACED_ENTRY: &str = "krust-json2string-misplaced-entry-pending-t795";
-/// Ticket: an infinite or NaN Float inside an object or an array (`[ Infinity ]`), where t795 (6)
-/// asks whether the whole's conversion is built from its parts'.
-pub(crate) const NESTED_NON_JSON: &str = "krust-json2string-nested-non-json-pending-t795";
+/// Ticket: a JSON sort that a subsort production of the text's own extends (`syntax JSON ::= Foo`,
+/// a sort below JSON that is none of `JSON-SYNTAX`'s `String`, `Int`, `Float` and `Bool`).
+/// Whether such a text is extended "with their own constructors" (json.md:35-36) is
+/// kk:t803-json-sort-subsort-only's point: its registry row json-subsort-extension, decided
+/// `own-sort-productions` (the text is unextended, and `JSON2String` at an injected term of the
+/// sort below is kk:t795-json2string-non-json-term's `converted`), is not yet in
+/// `kcore/open-points.toml`, so both hooks are refused in such a text until it is.
+pub(crate) const SUBSORT_EXTENSION: &str = "krust-json-subsort-extension-pending-t803";
+// (Moved: `[ Infinity ]`, an infinite or NaN Float inside an object or an array, was the ticket
+// `krust-json2string-nested-non-json-pending-t795`, and `Infinityf` the ticket
+// `krust-json2string-float-format-pending-t475`; t795 (6) reaches a Float of every infinite or
+// NaN value whatever its precision suffix, and a term holding one as a part, so each is that
+// point's `converted` case, kk:t795-json2string-non-json-term.)
 
 /// The deepest nesting either conversion follows; deeper texts and terms are refused as too
 /// large, not ruled on.
@@ -82,16 +94,33 @@ const MAX_DEPTH: usize = 512;
 /// kk:t795-json2string-non-json-term's readings other than `converted`.
 const SYNTAX: &str = "syntax";
 
-/// A JSON value as krust reads a valid JSON text.
+/// A JSON value as krust reads a valid JSON text, or a term of the JSON sort.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Node {
     Null,
     Bool(bool),
     Int(BigInt),
+    /// A finite binary64 value.
     Float(f64),
+    /// An infinite or NaN Float of any format, named `Infinity`, `-Infinity` or `NaN`: a part of a
+    /// term JSON's syntax has no string for (kk:t795-json2string-non-json-term (6)). Only a read of
+    /// a term gives one; [`parse`] never does, a JSON text having no such number.
+    NonFinite(&'static str),
     String(String),
     Array(Vec<Node>),
     Object(Vec<(String, Node)>),
+}
+
+impl Node {
+    /// Whether the node is or holds a [`Node::NonFinite`], so that its string is t795's.
+    fn holds_non_json(&self) -> bool {
+        match self {
+            Self::NonFinite(_) => true,
+            Self::Array(elements) => elements.iter().any(Self::holds_non_json),
+            Self::Object(members) => members.iter().any(|(_, value)| value.holds_non_json()),
+            _ => false,
+        }
+    }
 }
 
 /// Why a text has no term krust gives.
@@ -212,7 +241,8 @@ fn number(text: &str) -> Result<Node, Refusal> {
     }
 }
 
-/// krust's JSON text of `node` (class `json-text`).
+/// krust's JSON text of `node` (class `json-text`): at a node holding a [`Node::NonFinite`],
+/// t795's `converted` string, writing that part as its name (`[Infinity]`), no JSON text.
 pub(crate) fn write(node: &Node) -> String {
     let mut out = String::new();
     write_into(node, &mut out);
@@ -225,6 +255,7 @@ fn write_into(node: &Node, out: &mut String) {
         Node::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
         Node::Int(value) => out.push_str(&value.to_string()),
         Node::Float(value) => out.push_str(&binary64_text(*value)),
+        Node::NonFinite(name) => out.push_str(name),
         Node::String(value) => out.push_str(&string_text(value)),
         Node::Array(elements) => {
             out.push('[');
@@ -328,6 +359,37 @@ impl<'a> Symbols<'a> {
         }) {
             return Err(extended("the JSON sort has constructors of its own"));
         }
+        // JSON-SYNTAX's own subsort productions of the sort are `String`, `Int`, `Float` and
+        // `Bool` (json.md:24); every sort below JSON is one of them, or below one of them, unless
+        // a production of the text's own makes it a subsort (kk:t803-json-sort-subsort-only).
+        let graph = definition.sort_graph();
+        let library = [
+            BuiltinSort::String,
+            BuiltinSort::Int,
+            BuiltinSort::Float,
+            BuiltinSort::Bool,
+        ]
+        .map(Sort::builtin);
+        let below_json = graph
+            .closures()
+            .find(|(sort, _)| *sort.sort() == json)
+            .map(|(_, below)| below.iter().map(|sort| *sort.sort()).collect::<Vec<_>>())
+            .unwrap_or_default();
+        if let Some(own) = below_json.iter().find(|sort| {
+            **sort != json
+                && !library
+                    .iter()
+                    .any(|known| graph.check_subsort(sort, known) == Ok(true))
+        }) {
+            return Err(Refusal::Ticket(
+                SUBSORT_EXTENSION,
+                format!(
+                    "the JSON sort has the subsort {} of the text's own, which \
+                     kk:t803-json-sort-subsort-only rules on and no registry row reads yet",
+                    own.name()
+                ),
+            ));
+        }
         Ok(Self {
             null,
             entry,
@@ -363,6 +425,16 @@ impl<'a> Symbols<'a> {
             Node::Float(value) => {
                 Self::inject(BuiltinSort::Float, self.json, float::binary64_term(*value))
             }
+            // `parse` gives none; the binary64 value of the name, were one built.
+            Node::NonFinite(name) => Self::inject(
+                BuiltinSort::Float,
+                self.json,
+                float::binary64_term(match *name {
+                    "Infinity" => f64::INFINITY,
+                    "-Infinity" => f64::NEG_INFINITY,
+                    _ => f64::NAN,
+                }),
+            ),
             Node::String(value) => {
                 Self::inject(BuiltinSort::String, self.json, Term::string(value))
             }
@@ -458,7 +530,7 @@ impl Symbols<'_> {
                     Err(Unread::Symbolic)
                 }
             }
-            TermKind::Injection { term, .. } => self.literal(term, top),
+            TermKind::Injection { term, .. } => self.literal(term),
             _ => Err(Unread::Symbolic),
         }
     }
@@ -477,8 +549,11 @@ impl Symbols<'_> {
         Ok((key, self.read(&arguments[1], false, depth + 1)?))
     }
 
-    /// A literal of `String`, `Int`, `Bool` or `Float` injected into the JSON sort.
-    fn literal(&self, term: &Term, top: bool) -> Result<Node, Unread> {
+    /// A literal of `String`, `Int`, `Bool` or `Float` injected into the JSON sort. An infinite or
+    /// NaN Float of any format is a [`Node::NonFinite`], at the argument itself or inside it
+    /// (kk:t795-json2string-non-json-term (6)); a finite Float of a format other than binary64 is
+    /// refused.
+    fn literal(&self, term: &Term) -> Result<Node, Unread> {
         if let Some(value) = read_string(term) {
             return Ok(Node::String(value.to_owned()));
         }
@@ -488,22 +563,19 @@ impl Symbols<'_> {
         if let Some(value) = super::read_bool(term) {
             return Ok(Node::Bool(value));
         }
+        if let Some(name) = float::non_finite_of(term) {
+            return Ok(Node::NonFinite(name));
+        }
         match float::binary64_of(term) {
             Some(Some(value)) if value.is_finite() => Ok(Node::Float(value)),
-            Some(Some(value)) if top => Err(Unread::NonJson(
-                if value.is_nan() {
-                    "NaN"
-                } else if value > 0.0 {
-                    "Infinity"
-                } else {
-                    "-Infinity"
-                }
-                .to_owned(),
-            )),
-            Some(Some(_)) => Err(Unread::Refused(Refusal::Ticket(
-                NESTED_NON_JSON,
-                "an infinite or NaN Float inside an object or an array".to_owned(),
-            ))),
+            // `non_finite_of` reads every infinite or NaN token; a binary64 value read so is one.
+            Some(Some(value)) => Ok(Node::NonFinite(if value.is_nan() {
+                "NaN"
+            } else if value > 0.0 {
+                "Infinity"
+            } else {
+                "-Infinity"
+            })),
             Some(None) => Err(Unread::Refused(Refusal::Ticket(
                 FLOAT_FORMAT,
                 "a Float of a format other than binary64".to_owned(),
@@ -597,6 +669,9 @@ fn string2json(
     let node = match parse(text) {
         Ok(node) => node,
         Err(Refusal::Invalid) => {
+            // The row is a departure decided `rest` on main, and krust picks `no-value`, its
+            // text column. KCore's rel51 drops the row as settled at `no-value`; when it lands
+            // the record of the pick goes, and this arm gives `\bottom` with no point.
             let point = OpenPoint::STRING2JSON_INVALID_JSON;
             let own = chosen_or_picked(point, false, NO_VALUE);
             return at_open_point(point, &[own], &arguments[0], || match own? {
@@ -629,11 +704,19 @@ fn json2string(
         Ok(symbols) => symbols,
         Err(refusal) => return Ok(refused(HOOK, refusal)),
     };
-    match symbols.read(&arguments[0], true, 0) {
-        Ok(node) => Ok(BuiltinResult::Value(Term::string(write(&node)))),
-        Err(Unread::Symbolic) => Ok(BuiltinResult::NotApplicable),
-        Err(Unread::Refused(refusal)) => Ok(refused(HOOK, refusal)),
-        Err(Unread::NonJson(text)) => {
+    // The whole term is read before the point is: a ticket anywhere in it refuses the
+    // application, whatever non-JSON part it also holds.
+    let unread = match symbols.read(&arguments[0], true, 0) {
+        Ok(node) if !node.holds_non_json() => {
+            return Ok(BuiltinResult::Value(Term::string(write(&node))));
+        }
+        Ok(node) => Unread::NonJson(write(&node)),
+        Err(unread) => unread,
+    };
+    match unread {
+        Unread::Symbolic => Ok(BuiltinResult::NotApplicable),
+        Unread::Refused(refusal) => Ok(refused(HOOK, refusal)),
+        Unread::NonJson(text) => {
             let point = OpenPoint::JSON2STRING_NON_JSON_TERM;
             let reading = chosen_reading(point, false);
             at_open_point(point, &[reading], &arguments[0], || match reading? {
@@ -838,5 +921,19 @@ mod tests {
         assert_eq!(write(&parse(r#"{ "k" : true }"#).unwrap()), r#"{"k":true}"#);
         assert_eq!(write(&Node::Float(1.0)), "1.0");
         assert_eq!(write(&Node::Float(1e16)), "1e16");
+    }
+
+    /// A term holding an infinite or NaN Float as a part is t795's (6): its `converted` string
+    /// writes that part by name, and only such a term holds a non-JSON part.
+    #[test]
+    fn a_non_finite_part_is_written_by_name() {
+        let node = Node::Array(vec![
+            Node::NonFinite("Infinity"),
+            Node::Object(vec![("k".into(), Node::NonFinite("NaN"))]),
+            Node::NonFinite("-Infinity"),
+        ]);
+        assert!(node.holds_non_json());
+        assert_eq!(write(&node), r#"[Infinity,{"k":NaN},-Infinity]"#);
+        assert!(!parse(r#"[1.5,{"k":null}]"#).unwrap().holds_non_json());
     }
 }
