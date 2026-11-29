@@ -5164,7 +5164,9 @@ mod tests {
 
     /// A definition whose `Float`, `MInt{8}` and renamed-`Int` operations carry the `smt-hook`s
     /// `domains.md` gives them (and `fg.gt`, which names no SMT-LIB function): the solver
-    /// interprets none of these sorts.
+    /// interprets neither `Float` nor the renamed `Int`, and over `MInt{8}`, which it reads as
+    /// `(_ BitVec 8)`, it reads no `smt-hook` but `=` and `ite`, and these symbols carry no
+    /// `MINT` hook (`smt::mint_operation`).
     fn uninterpreted_sort_hook_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -5203,7 +5205,8 @@ mod tests {
         BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
     }
 
-    /// An atom over a sort the solver does not interpret is an opaque Boolean, so the `Int`
+    /// An atom the solver does not read (over a sort it does not interpret, or an `MInt{8}`
+    /// application whose symbol carries no `MINT` hook) is an opaque Boolean, so the `Int`
     /// facts beside it stay decidable: `X >Int 5 ∧ X <Int 3` is refuted whatever the atom says,
     /// and `X >Int 5` still implies `X >Int 4` beside it.
     #[test]
@@ -5252,8 +5255,8 @@ mod tests {
     }
 
     /// `MInt2Unsigned(Int2MInt(X)) <Int 0` holds of no 8-bit machine integer, but the solver
-    /// does not interpret `MInt`, so it reads the `MInt2Unsigned` value as an unconstrained
-    /// integer: the query is `Sat` of an approximate translation, which shows no K valuation, so
+    /// reads no conversion between `Int` and `MInt`, so it reads the `MInt2Unsigned` value as an
+    /// unconstrained integer: the query is `Sat` of an approximate translation, which shows no K valuation, so
     /// no model is returned for it.
     #[test]
     fn an_int_over_a_machine_integer_has_no_model_as_a_k_valuation() {

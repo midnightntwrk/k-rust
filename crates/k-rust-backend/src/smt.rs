@@ -492,9 +492,9 @@ pub struct TranslationState {
     /// The names of `predicate_mappings`, for a lookup that does not scan them.
     predicate_mapping_names: FxHashMap<Predicate, String>,
     /// The predicates of a query, each a known or checked predicate or a binding's equality,
-    /// that hold a term or binder of a sort named `SortInt` or `SortBool` that the query's
-    /// definition does not hook (`SmtPrelude::query`). `translate_predicate` abstracts each as
-    /// an opaque Boolean ([`Self::abstract_predicate`]) instead of translating it.
+    /// that hold a term or binder of a sort named `SortInt`, `SortBool` or `SortMInt` that the
+    /// query's definition does not hook (`SmtPrelude::query`). `translate_predicate` abstracts
+    /// each as an opaque Boolean ([`Self::abstract_predicate`]) instead of translating it.
     opaque_predicates: FxHashSet<Predicate>,
     /// Translate an atom as its reading alone, without its operands' domains: set by a reading
     /// that is related to another under those domains (the word plans' scalar fallback,
@@ -2023,8 +2023,9 @@ impl TranslationState {
     }
 
     /// The SMT-LIB sort that stands for `sort` in a query. `Int` and `Bool` denote the K sort's
-    /// values; every other sort is declared as an uninterpreted sort, whose models need not have
-    /// them, so naming it records `Approximate`. Every sort of a query is named here.
+    /// values; a bit-vector sort denotes them too but reads no model value back, and every other
+    /// sort is declared as an uninterpreted sort, whose models need not have them, so naming
+    /// either records `Approximate` (`SmtSort::exactness`). Every sort of a query is named here.
     fn smt_sort(&mut self, sort: &Sort) -> Result<String, TranslationError> {
         let sort = sort_denotation(sort)?;
         self.approximate(sort.exactness());
@@ -2876,16 +2877,12 @@ fn unhooked_builtin_sorts(definition: &BackendDefinition) -> UnhookedSorts {
     .filter(|(sort, kind)| !definition.reads_as(sort, *kind))
     .map(|(sort, _)| sort)
     .collect();
-    let mint_sort = k_rust_kore::names::MINT_SORT;
-    let word = Sort::application(mint_sort, vec![Sort::simple("Sort8")]);
+    // The declaration's hook and domain values, as `DomainKind::of_declared_sort` reads them
+    // for the machine integers; no width is read here.
     let mint = definition
         .sorts()
-        .keys()
-        .any(|name| name.as_ref() == mint_sort)
-        && !matches!(
-            definition.domain_kind(&word),
-            Some(crate::term::DomainKind::MInt(_))
-        );
+        .get(k_rust_kore::names::MINT_SORT)
+        .is_some_and(|info| !(info.has_domain_values && info.hook.as_deref() == Some("MINT.MInt")));
     UnhookedSorts { builtins, mint }
 }
 
@@ -3089,15 +3086,15 @@ impl SmtPrelude {
 
     /// The part of a query the translation reads, apart from the predicates it abstracts: each
     /// known or checked predicate, and each binding's equality `X = t`, that holds a term or
-    /// binder of a sort named `SortInt` or `SortBool` the definition does not hook
+    /// binder of a sort named `SortInt`, `SortBool` or `SortMInt` the definition does not hook
     /// ([`unhooked_builtin_sorts`]). `None` when no predicate of the query holds one, so that the
     /// whole query is read.
     ///
-    /// The translation reads those two names as SMT-LIB's `Int` and `Bool`, which is their
-    /// meaning only where the hook states it (kk:t405-hook-attribute D, [ruling.kore] (1)): a
-    /// sort of that name without the hook is a sort with domain values and no hook, whose values
-    /// need not be integers or just `true` and `false`. Such a predicate is therefore no
-    /// statement the solver can read, and it is posed as an opaque Boolean
+    /// The translation reads those names as SMT-LIB's `Int`, `Bool` and `(_ BitVec W)`, which is
+    /// their meaning only where the hook states it (kk:t405-hook-attribute D, [ruling.kore] (1)):
+    /// a sort of that name without the hook is a sort with domain values and no hook, whose
+    /// values need not be integers, just `true` and `false`, or bit patterns. Such a predicate
+    /// is therefore no statement the solver can read, and it is posed as an opaque Boolean
     /// (`TranslationState::abstract_predicate`), each distinct predicate as its own one. That
     /// keeps every answer resting on an unsatisfiable translation (`Valid`, `Refuted`, `Unsat`)
     /// an answer about the predicates, since every valuation of them gives the opaque Booleans a
@@ -3333,11 +3330,11 @@ pub fn translation_exactness(predicates: &[Predicate]) -> Exactness {
 }
 
 /// [`translation_exactness`] of `predicates` as a solver over `definition` poses them:
-/// `Approximate` where a predicate holds a term or binder of a sort named `SortInt` or
-/// `SortBool` that `definition` does not hook, which that solver poses as an opaque Boolean
-/// (`SmtPrelude::readable_part`), so that its `Sat` shows no valuation. The context-free
-/// [`translation_exactness`] reads those names as SMT-LIB's `Int` and `Bool` and may call such a
-/// translation `Exact`; a caller that concludes from a solver's `Sat` uses this one.
+/// `Approximate` where a predicate holds a term or binder of a sort named `SortInt`,
+/// `SortBool` or `SortMInt` that `definition` does not hook, which that solver poses as an
+/// opaque Boolean (`SmtPrelude::readable_part`), so that its `Sat` shows no valuation. The
+/// context-free [`translation_exactness`] reads those names as SMT-LIB's `Int` and `Bool` and may
+/// call such a translation `Exact`; a caller that concludes from a solver's `Sat` uses this one.
 #[must_use]
 pub fn translation_exactness_in(
     definition: &BackendDefinition,
@@ -3710,8 +3707,9 @@ fn translate_smt_lemma(
     let RuleRhs::Term(rhs) = &rule.rhs else {
         return Err(TranslationError::UnsupportedPredicate("ceil SMT lemma"));
     };
-    // A lemma over a sort named `SortInt` or `SortBool` that the definition does not hook would
-    // be stated over SMT-LIB's `Int` or `Bool`, which is no reading of that sort.
+    // A lemma over a sort named `SortInt`, `SortBool` or `SortMInt` that the definition does not
+    // hook would be stated over SMT-LIB's `Int`, `Bool` or a bit-vector sort, which is no reading
+    // of that sort.
     if let Some(sort) = holds_unhooked_builtin_sort(
         &unhooked_builtin_sorts(definition),
         rule.requires.iter(),
