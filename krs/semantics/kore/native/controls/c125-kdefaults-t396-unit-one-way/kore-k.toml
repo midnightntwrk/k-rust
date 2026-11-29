@@ -48,7 +48,8 @@
 #   S = {0, 1}, e = r = {0}, x = {1}, c(0, 0) = {0}, c(1, 0) = c(0, 1) = {1} (the law) and c(1, 1) = {0},
 #   c(r, x) is {1} and c(x, x) is {0}, which no rule's left side holds, final
 #   (kk:t06-final-configuration); with c(1, 1) = {1} instead, c(x, x) is c(r, x)'s element and steps
-#   (kk:t02-step-successors [ruling.kore] (1), (2)). So the theory fixes no list of ends there.
+#   (kk:t02-step-successors [ruling.kore] (1), (2)). Every term of both models is one element, so both
+#   are models under either reading of t400, and the theory fixes no list of ends there under either.
 #   The strict end. stated-laws-only gives no set of ends and the other two readings give no model, so
 #   t396's point bears and the strict end is open("kk:t396-ctor-attribute-alone"). In default mode the
 #   registry decides constructor-attribute-meaning as constructors-for-sort, and the end is
