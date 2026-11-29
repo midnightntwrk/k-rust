@@ -1,0 +1,62 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1822-kdinf-t90-infinity-sign-format-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by hand as c1821 is (no-confusion and no-junk axioms of SortS{}); the derivation below
+#   uses only the hand-written sentences, which the shaped text keeps. None of the added facts relates
+#   two elements of F, and s2f, not total, gains no one-value axiom.
+#   The text: sorts F and T declared with hook{}("FLOAT.Float") and hook{}("STRING.String"); s2f at
+#   (T) : F declared with hook{}("STRING.string2float"), function and not total, as K's text declares
+#   String2Float (domains.md:1815); constants go, e, f and g, and d of one argument, a constructor; the
+#   one-value axioms of go, e, f, g and every d-term; the apart axioms; and four rewrite axioms of one
+#   priority, go => d(s2f("1.0e400")), d(-1.0e401) => e, d(1.0e39f) => f and d(1.0e401) => g, each
+#   literal a \dv of its sort. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The value of s2f("1.0e400"). "1.0e400" is a string of Float's syntax under both readings of
+#   kk:t90-float-literal-forms: a mantissa with a point and an integer part, an exponent, no suffix (t90
+#   (1)), so binary64 (domains.md:1478-1490). String2Float of a literal is the Float it denotes
+#   (kk:t470-string2float-off-syntax (2): "The String will be represented in the syntax of the `Float`
+#   sort", 1799-1801), so s2f("1.0e400") is whatever the literal 1.0e400 names, in each interpretation.
+#   The literals. -1.0e401 is -10^401 and 1.0e401 is 10^401, in binary64, each magnitude above
+#   binary64's rounding threshold T = 2^1024 - 2^970 (about 1.8 * 10^308); 1.0e39f is 10^39 in binary32
+#   (the suffix f), above binary32's T = 2^128 - 2^103 (about 3.4 * 10^38): t90's point
+#   out-of-range-literal (3) at each, as at c1590 and c1591. Each is of the form both of t90's readings of
+#   literal-forms read alike.
+#   Under the reading overflow-to-infinity (ruled by a8, KDT90): each literal names the infinity of its
+#   format with its rational's sign. So s2f("1.0e400") is binary64's positive infinity and has a value:
+#   go steps to d of it, and go, having a successor, is no final. From d of that infinity an axiom applies
+#   where its d-term and that term are one element; d is a constructor, so where the two arguments are
+#   one datum. -1.0e401 names binary64's negative infinity, which signFloat, a function, tells from the
+#   positive one (1532-1536): the second axiom does not apply. 1.0e39f names binary32's positive
+#   infinity, of another format, which precisionFloat and exponentBitsFloat, functions, tell from any
+#   datum of binary64 (1511, 1519): the third does not apply. 1.0e401 names binary64's positive infinity
+#   (the reading's consequence: two such literals of one sign and format are one element, and each is
+#   ==K the Infinity literal of its sign and format), so the fourth applies. g is a constructor and no left
+#   side; the end is {g}.
+#   Under the reading rest: each literal names one datum of its format per interpretation, none named,
+#   and s2f("1.0e400") is the datum 1.0e400 names there, so it has a value and go steps to d of it. 1.0e39f
+#   names a datum of binary32, never one of binary64 (precisionFloat), so the third axiom applies in no
+#   interpretation; whether -1.0e401 or 1.0e401 names the datum 1.0e400 names varies by interpretation,
+#   so the finals are {g}, {e}, {e, g} or the d-term itself. The ends differ by model and the text fixes
+#   none.
+#   The readings give different ends, so the strict end is t90's open point. The registry decides
+#   overflow-to-infinity (parameter float-literal-above-range, KCore's rel51), the one reading the end
+#   rests on, so the end in default mode is overflow-to-infinity's {g}, the [default_end] below. The rule
+#   at go is the only one there and its right side has a value under each reading, so
+#   kk:t03-applied-rule-blocks's question does not arise and the end rests on no reading of it.
+#   What this control tells. The infinity String2Float gives past range, against past-range literals of
+#   other text: one of the same sign and format is that infinity, one of the other sign or of the other
+#   format is not. A kore.k that drops the sign there matches -1.0e401 too, {e, g}; one that drops the
+#   format matches 1.0e39f too, {f, g}; one that leaves the infinity against a past-range literal
+#   undecided answers a ticket; one that keeps a finite value outside the format (t90's
+#   finite-outside-format) tells 10^400 from 10^401 and ends at the d-term.
+
+[inputs]
+DEF = { "$file" = "c1822-kdinf-t90-infinity-sign-format-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1822-KDINF-T90-INFINITY-SIGN-FORMAT-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

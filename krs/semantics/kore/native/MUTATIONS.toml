@@ -2116,7 +2116,7 @@ id = "float-match-zero-sign-unread"
 misunderstanding = "Two Float literals are matched as one element by ==Float alone, so the two zeros of a format are one datum, against kk:t290-float-literal-neg-zero (4): the format has two data of value 0, which the text tells apart (a sign bit, signFloat, 1532-1536), and under the decided written-sign -0.0 and 0.0 name the two; literals of different data are apart (kk:t405-hook-attribute [ruling.kore] (3)). The edit is at fSame (kore.k, FLOATSLICE). native/controls/c511-floatslice-t290-written-sign kills it: d(-0.0, true) does not meet d(0.0, X) and the end is {d(-0.0p53x11, true)}; unread, it steps to e"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''andBool signFloat(A) ==Bool signFloat(B)'''
+  find = '''andBool (signFloat(A) ==Bool signFloat(B))'''
   replace = '''andBool true'''
 
 [[mutation]]
@@ -2207,9 +2207,19 @@ misunderstanding = "The registry row float-literal-above-range's column finite-o
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-out-of-range-match-infinity]: dvMatchBy(false, dvLitFloat(fOvf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2)))
-    => #if G1 ==Bool G2 andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]'''
+    => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]'''
   replace = '''rule [t90-out-of-range-match-infinity]: dvMatchBy(false, dvLitFloat(fOvf(_, _, _)), dvLitFloat(fOvf(_, _, _)))
     => apart [priority(40)]'''
+
+[[mutation]]
+id = "t90-out-of-range-match-token-unread"
+misunderstanding = "A probe, no reading: a token Infinity against a Float literal at or above its format's overflow threshold of other text is left undecided, the token's ticket KK-WAVE0-S2-FLOAT-INFINITY (as before KDINF), against kk:t90-float-literal-forms's out-of-range-literal as decided (registry parameter float-literal-above-range, overflow-to-infinity; KCore's rel51), whose consequence makes such a literal ==K the Infinity literal of its sign and format (entry.toml, the reading's consequence; domains.md:1496): the two are one element where sign and format agree, apart where either differs. The edit is at the rule t90-out-of-range-match-token (kore.k, FLOATSLICE, fInfOvf). Killed by krust krun of the mutant's own kcompile (KDINF): native/controls/c1821-s2f-t470-string2float-above-range, {e} under kore.k (String2Float's infinity, written as the token Infinityp53x11, one element with 1.0e401), unread KK-WAVE0-S2-FLOAT-INFINITY; c1822-kdinf-t90-infinity-sign-format-apart, {g}, unread the same"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-out-of-range-match-token]: fInfOvf(G1, N1, M1, G2, N2, M2)
+    => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi'''
+  replace = '''rule [t90-out-of-range-match-token]: fInfOvf(_, _, _, _, _, _)
+    => undecided(unsupported(ticketFloatInfinity()))'''
 
 [[mutation]]
 id = "t90-out-of-range-literal-rest-taken"

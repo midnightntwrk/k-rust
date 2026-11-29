@@ -10974,7 +10974,8 @@ module KORE-NATIVE
   // ticket it had (fInfMatchWhy, below), and only the one-value fact changes: kore.k does not
   // decide when a token and a literal of other text name one datum (two spellings of one token,
   // Infinity and +Infinity, or Infinityf and Infinityp24x8; a token against a number), which no
-  // registry row reads.
+  // registry row reads. A token against a past-range literal is t90's decided point instead
+  // (t90-out-of-range-match-token, below).
   rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => noWhy
   // A literal at or above its format's overflow threshold (fcRange, below; KDFLOAT8, KDT90):
   // kk:t90-float-literal-forms's point out-of-range-literal, ruled overflow-to-infinity (a8, KDT90;
@@ -10986,18 +10987,39 @@ module KORE-NATIVE
   rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fOvf(_, _, _))) => noWhy
   rule litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatRange()
   rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
-  // A match with a token Infinity or a past-range literal on either side: undecided, that literal's
-  // ticket against the other operand's (as before, when litWhy gave each its ticket). Apart from
-  // fVal's match by the pattern (neither is an fVal); a match of one \dv text is matched before
-  // (dvMatchBy(true, ..)). A past-range literal names a datum the text leaves open, so it is
-  // neither stated one with a number nor apart from it (the reading's consequence: no point that
-  // depends on which datum is stated).
+  // A match with a token Infinity or a past-range literal under the reading rest (fSome of
+  // ticketFloatRange) on either side: undecided, that literal's ticket against the other operand's (as
+  // before, when litWhy gave each its ticket). Apart from fVal's match by the pattern (neither is an
+  // fVal); a match of one \dv text is matched before (dvMatchBy(true, ..)). Under rest a past-range
+  // literal names a datum the text leaves open, so it is neither stated one with a number nor apart
+  // from it (the reading's consequence: no point that depends on which datum is stated). A token
+  // against a past-range literal under overflow-to-infinity (fOvf) is not this rule's: it is decided
+  // below (t90-out-of-range-match-token), so the side condition leaves that pair out, either order.
   syntax Why ::= fInfMatchWhy(FDat) [function, total, symbol(fInfMatchWhy)]
   rule fInfMatchWhy(fInf(_, _, _)) => why(unsupported(ticketFloatInfinity()))
   rule fInfMatchWhy(fSome(T)) => why(unsupported(T)) requires T ==String ticketFloatRange()
   rule fInfMatchWhy(D) => litWhy(dvLitFloat(D)) [owise]
   rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
-    requires isFInf(A) orBool isFInf(B) orBool isFRange(A) orBool isFRange(B) [priority(40)]
+    requires (isFInf(A) andBool notBool isFOvf(B)) orBool (isFInf(B) andBool notBool isFOvf(A)) orBool isFRange(A) orBool isFRange(B) [priority(40)]
+  // A token Infinity against a past-range literal of other text (KDINF, a8's ruling (a), 2026-11-29):
+  // kk:t90-float-literal-forms's out-of-range-literal, decided overflow-to-infinity (registry parameter
+  // float-literal-above-range; KCore's rel51), whose consequence is that such a literal "is ==K the
+  // Infinity literal of its sign and format (domains.md:1496)" (entry.toml, the reading's
+  // consequence): the literal names the infinity of its rational's sign and of its suffix's format,
+  // the datum the token Infinity of that sign and format names (the token being that infinity by
+  // kk:t144-float-comparisons's decided ends, as at fArg). So the two are one element where their
+  // signs and formats agree (Infinityp53x11 or Infinity against 1.0e401; Infinityf against 1.0e39f),
+  // and apart where either differs: signFloat, a function, tells the two infinities of a format
+  // apart (1532-1536), and precisionFloat or exponentBitsFloat two formats (1511, 1519). One rule per
+  // order of the pair, each handing the token's sign and format first to the one choice rule.
+  // Alternative: the probe t90-out-of-range-match-token-unread (the token's ticket kept, as before).
+  syntax Match ::= fInfOvf(Bool, Int, Int, Bool, Int, Int) [function, total, symbol(fInfOvf)]   // the token's sign and format, the literal's
+  rule dvMatchBy(false, dvLitFloat(fInf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
+  rule dvMatchBy(false, dvLitFloat(fOvf(G2, N2, M2)), dvLitFloat(fInf(G1, N1, M1))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
+  // (==Bool is parenthesised: BOOL's ==Bool is below andBool, so unbracketed it would compare G1 with
+  // the conjunction of the rest.)
+  rule [t90-out-of-range-match-token]: fInfOvf(G1, N1, M1, G2, N2, M2)
+    => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi
   // Two past-range literals of different texts (KDT90): each names the infinity of its format and
   // sign (t90's overflow-to-infinity), so they are one element where their signs and formats agree
   // (1.0e39f and 2.0e39f, binary32's positive infinity; 1.0e400 and 1.0e401 at binary64), and apart
@@ -11005,21 +11027,24 @@ module KORE-NATIVE
   // apart, 1532-1536; two formats: precisionFloat or exponentBitsFloat, 1511, 1519). Against a
   // number (fVal) a past-range literal is apart by the generic litMatch, the infinity being no
   // finite datum (isInfiniteFloat, a function, 1541); against a NaN literal likewise (isNaN); against
-  // a token, undecided by the token's ticket (the rule above), as two spellings of a token are.
+  // a token Infinity, one element or apart by sign and format (t90-out-of-range-match-token, above).
   // Alternatives: the reading rest (t90-out-of-range-literal-rest-taken, at fNum: which datum each
   // names is open, the match undecided by the unlabelled rule after this one), and LLVM's
   // finite value outside the format, the literal's rational at the format's precision, which tells
   // 1.0e39f from 2.0e39f (t90-out-of-range-finite-outside-format-taken: apart).
   rule [t90-out-of-range-match-infinity]: dvMatchBy(false, dvLitFloat(fOvf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2)))
-    => #if G1 ==Bool G2 andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
+    => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
   // Under the reading rest alone (reached only by t90-out-of-range-literal-rest-taken): two
   // past-range literals of different texts, which datum each names open per interpretation, so
   // whether they are one is open too.
   rule dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))
     requires A ==String ticketFloatRange() andBool B ==String ticketFloatRange() [priority(39)]
   syntax Bool ::= isFRange(FDat) [function, total, symbol(isFRange)]
+                | isFOvf(FDat)   [function, total, symbol(isFOvf)]
   rule isFRange(fSome(T)) => T ==String ticketFloatRange()
   rule isFRange(_) => false [owise]
+  rule isFOvf(fOvf(_, _, _)) => true
+  rule isFOvf(_) => false [owise]
   rule encodeH(R:KoreSort, hFloat(F)) => floatDv(R, F)
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
@@ -11037,7 +11062,7 @@ module KORE-NATIVE
   rule dvMatchBy(false, dvLitFloat(fVal(A)), dvLitFloat(fVal(B))) => #if fSame(A, B) #then matched(.Map) #else apart #fi [priority(40)]
   syntax Bool ::= fSame(Float, Float) [function, total, symbol(fSame)]
   rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
-                      andBool signFloat(A) ==Bool signFloat(B)
+                      andBool (signFloat(A) ==Bool signFloat(B))   // bracketed: BOOL's ==Bool is below andBool
 
   // The Float case of litOf and dvRead (as STRSLICE's String case, tried first). A sort whose hook
   // is FLOAT.Float carries no other hook (hookIs), so it is neither String's sort, nor Bytes's, nor a

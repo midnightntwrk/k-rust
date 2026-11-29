@@ -285,6 +285,8 @@ t144-infinity-sign-unread = ["defaults"]
 t144-floatformat-rest-taken = ["defaults"]
 t90-out-of-range-one-value-unread = ["defaults"]
 t90-out-of-range-finite-outside-format-taken = ["defaults"]
+# KDINF: a token Infinity against a past-range literal, decided by t90's overflow-to-infinity.
+t90-out-of-range-match-token-unread = ["defaults"]
 # KDT90: t90's out-of-range-literal as a8 ruled it, overflow-to-infinity (the registry row still
 # rest); the reading rest is the mutant. t90-out-of-range-match-unread is retired: with no fSome of
 # ticketFloatRange in kore.k its edit was a no-op.
