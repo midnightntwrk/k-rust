@@ -7646,6 +7646,7 @@ module KORE-NATIVE
   rule jsonLit(At, A:KoreSort, dvLitFloat(fVal(_))) => jIn requires domainSort(At, A, "FLOAT.Float")
   rule jsonLit(At, A:KoreSort, dvLitFloat(fInf(_, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
   rule jsonLit(At, A:KoreSort, dvLitFloat(fNaN(_, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
+  rule jsonLit(At, A:KoreSort, dvLitFloat(fOvf(_, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")   // an infinity (t90's overflow-to-infinity), as a token
   rule jsonLit(_, _, _) => jOut [owise]   // fSome, fMaybe, or no literal of the sort's domain
   // The argument read, and the value.
   syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
@@ -12123,13 +12124,29 @@ module KORE-NATIVE
                 | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
                 | fSome(String)  [symbol(fSome)]
                 | fMaybe(String) [symbol(fMaybe)]
+                | fOvf(Bool, Int, Int)  [symbol(fOvf)]   // a literal at or above its format's overflow threshold: negative, its format (t90's overflow-to-infinity)
   syntax HVal ::= hFl(FDat)          [symbol(hFl)]         // an argument, as read
                 | hFloat(Float)      [symbol(hFloat)]      // a result, the host's
                 | hPosZero(Int, Int) [symbol(hPosZero)]    // the positive zero of a format, written by kore.k
                 | "hUnnamed"         [symbol(hUnnamed)]    // one value the text states, of a datum it does not name (hookApp writes the application)
                 | hInf(Bool, Int, Int) [symbol(hInf)]      // the token Infinity of a format, negative, written by kore.k (t143's decided neg-infinity, abs-infinity)
   syntax DvLit ::= dvLitFloat(FDat) [symbol(dvLitFloat)]
-  rule litArg(dvLitFloat(D), hargs(L)) => hargs(ListItem(hFl(D)) L)
+  rule litArg(dvLitFloat(D), hargs(L)) => hargs(ListItem(hFl(fArg(D))) L)
+  // A hook's argument: a past-range literal (fOvf) is read there as the infinity of its format and
+  // sign, the datum kk:t90-float-literal-forms's overflow-to-infinity names directly (below, at
+  // fNum), and is held as fInf, so a hook at it is answered by fInf's rules. Their answers hold there
+  // by t90's reading and the representation alone (the infinity's sign bit, no NaN, its place in the
+  // order): kk:t144-float-comparisons bears only where an infinity is written as its token Infinity,
+  // and its decided ends is what those rules add at a token. Every other literal as read. One
+  // rule per constructor, so no two overlap. Alternative: the probe t90-out-of-range-hook-arg-unread
+  // (the literal's ticket kept at every hook, as before KDFLOAT9; KDT90B).
+  syntax FDat ::= fArg(FDat) [function, total, symbol(fArg)]
+  rule fArg(fVal(F)) => fVal(F)
+  rule fArg(fNaN(N, M)) => fNaN(N, M)
+  rule fArg(fInf(Neg, N, M)) => fInf(Neg, N, M)
+  rule fArg(fSome(T)) => fSome(T)
+  rule fArg(fMaybe(T)) => fMaybe(T)
+  rule fArg(fOvf(Neg, N, M)) => fInf(Neg, N, M)
   // A Float literal is one element where its value is stated (fVal); a literal kore.k does not
   // compute has no fact kore.k states: its ticket, never a match. A token and a NaN literal: below.
   rule litWhy(dvLitFloat(fVal(_))) => noWhy
@@ -12159,41 +12176,77 @@ module KORE-NATIVE
   // ticket it had (fInfMatchWhy, below), and only the one-value fact changes: kore.k does not
   // decide when a token and a literal of other text name one datum (two spellings of one token,
   // Infinity and +Infinity, or Infinityf and Infinityp24x8; a token against a number), which no
-  // registry row reads.
+  // registry row reads. A token against a past-range literal is t90's decided point instead
+  // (t90-out-of-range-match-token, below).
   rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => noWhy
-  // A literal at or above its format's overflow threshold (fcRange, below; KDFLOAT8):
-  // kk:t90-float-literal-forms's point out-of-range-literal, decided rest (registry parameter
-  // float-literal-above-range), whose value is some (the reading rest: "in each interpretation the
-  // literal names one datum of the format"). So the \dv is one element, as a token is, and stands
-  // in a term as written; which datum it names is open, so its match is undecided (below). The
-  // literal sentence (1478-1483) rounds it to a value of the format under every sense, so it has a
-  // value in each interpretation and no reading gives it none. Alternative: the probe
-  // t90-out-of-range-one-value-unread.
-  rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatRange()
+  // A literal at or above its format's overflow threshold (fcRange, below; KDFLOAT8, KDT90):
+  // kk:t90-float-literal-forms's point out-of-range-literal, ruled overflow-to-infinity (a8, KDT90;
+  // the registry row float-literal-above-range still says rest until its row moves): the literal
+  // names the infinity of its format with its sign (fOvf, at fNum). Under both of the point's
+  // readings its value is some: the literal sentence (1478-1483) rounds it to a value of its format,
+  // so it has one in each interpretation. So the \dv is one element, as a token is, and stands in a
+  // term as written. Alternative: the probe t90-out-of-range-one-value-unread.
+  rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fOvf(_, _, _))) => noWhy
+  rule litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatRange()
   rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
-  // A match with a token Infinity or a past-range literal on either side: undecided, that literal's
-  // ticket against the other operand's (as before, when litWhy gave each its ticket). Apart from
-  // fVal's match by the pattern (neither is an fVal); a match of one \dv text is matched before
-  // (dvMatchBy(true, ..)). A past-range literal names a datum the text leaves open, so it is
-  // neither stated one with a number nor apart from it (the reading's consequence: no point that
-  // depends on which datum is stated).
+  // A match with a token Infinity or a past-range literal under the reading rest (fSome of
+  // ticketFloatRange) on either side: undecided, that literal's ticket against the other operand's (as
+  // before, when litWhy gave each its ticket). Apart from fVal's match by the pattern (neither is an
+  // fVal); a match of one \dv text is matched before (dvMatchBy(true, ..)). Under rest a past-range
+  // literal names a datum the text leaves open, so it is neither stated one with a number nor apart
+  // from it (the reading's consequence: no point that depends on which datum is stated). A token
+  // against a past-range literal under overflow-to-infinity (fOvf) is not this rule's: it is decided
+  // below (t90-out-of-range-match-token), so the side condition leaves that pair out, either order.
   syntax Why ::= fInfMatchWhy(FDat) [function, total, symbol(fInfMatchWhy)]
   rule fInfMatchWhy(fInf(_, _, _)) => why(unsupported(ticketFloatInfinity()))
   rule fInfMatchWhy(fSome(T)) => why(unsupported(T)) requires T ==String ticketFloatRange()
   rule fInfMatchWhy(D) => litWhy(dvLitFloat(D)) [owise]
   rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
-    requires isFInf(A) orBool isFInf(B) orBool isFRange(A) orBool isFRange(B) [priority(40)]
-  // Two past-range literals of different texts: which datum each names is open per
-  // interpretation, so whether they are one is open too (t90's reading rest). The implementations
-  // part here (the registry row's columns): LLVM's finite value outside the format, the literal's
-  // rational at the format's precision (measured at 2^128), tells 1.0e39f from 2.0e39f (mutation
-  // t90-out-of-range-finite-outside-format-taken: apart), and krust's +Infinity makes them one
-  // (mutation t90-out-of-range-overflow-to-infinity-taken: matched). Before the rule above.
-  rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))
+    requires (isFInf(A) andBool notBool isFOvf(B)) orBool (isFInf(B) andBool notBool isFOvf(A)) orBool isFRange(A) orBool isFRange(B) [priority(40)]
+  // A token Infinity against a past-range literal of other text (KDINF, a8's ruling (a), 2026-11-29):
+  // kk:t90-float-literal-forms's out-of-range-literal, decided overflow-to-infinity (registry parameter
+  // float-literal-above-range; KCore's rel51), whose consequence is that such a literal "is ==K the
+  // Infinity literal of its sign and format (domains.md:1496)" (entry.toml, the reading's
+  // consequence): the literal names the infinity of its rational's sign and of its suffix's format,
+  // the datum the token Infinity of that sign and format names (the token being that infinity by
+  // kk:t144-float-comparisons's decided ends, as at fArg). So the two are one element where their
+  // signs and formats agree (Infinityp53x11 or Infinity against 1.0e401; Infinityf against 1.0e39f),
+  // and apart where either differs: signFloat, a function, tells the two infinities of a format
+  // apart (1532-1536), and precisionFloat or exponentBitsFloat two formats (1511, 1519). One rule per
+  // order of the pair, each handing the token's sign and format first to the one choice rule.
+  // Alternative: the probe t90-out-of-range-match-token-unread (the token's ticket kept, as before).
+  syntax Match ::= fInfOvf(Bool, Int, Int, Bool, Int, Int) [function, total, symbol(fInfOvf)]   // the token's sign and format, the literal's
+  rule dvMatchBy(false, dvLitFloat(fInf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
+  rule dvMatchBy(false, dvLitFloat(fOvf(G2, N2, M2)), dvLitFloat(fInf(G1, N1, M1))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
+  // (==Bool is parenthesised: BOOL's ==Bool is below andBool, so unbracketed it would compare G1 with
+  // the conjunction of the rest.)
+  rule [t90-out-of-range-match-token]: fInfOvf(G1, N1, M1, G2, N2, M2)
+    => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi
+  // Two past-range literals of different texts (KDT90): each names the infinity of its format and
+  // sign (t90's overflow-to-infinity), so they are one element where their signs and formats agree
+  // (1.0e39f and 2.0e39f, binary32's positive infinity; 1.0e400 and 1.0e401 at binary64), and apart
+  // where either differs (1.0e400 and -1.0e400: signFloat, a function, tells the two infinities
+  // apart, 1532-1536; two formats: precisionFloat or exponentBitsFloat, 1511, 1519). Against a
+  // number (fVal) a past-range literal is apart by the generic litMatch, the infinity being no
+  // finite datum (isInfiniteFloat, a function, 1541); against a NaN literal likewise (isNaN); against
+  // a token Infinity, one element or apart by sign and format (t90-out-of-range-match-token, above).
+  // Alternatives: the reading rest (t90-out-of-range-literal-rest-taken, at fNum: which datum each
+  // names is open, the match undecided by the unlabelled rule after this one), and LLVM's
+  // finite value outside the format, the literal's rational at the format's precision, which tells
+  // 1.0e39f from 2.0e39f (t90-out-of-range-finite-outside-format-taken: apart).
+  rule [t90-out-of-range-match-infinity]: dvMatchBy(false, dvLitFloat(fOvf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2)))
+    => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
+  // Under the reading rest alone (reached only by t90-out-of-range-literal-rest-taken): two
+  // past-range literals of different texts, which datum each names open per interpretation, so
+  // whether they are one is open too.
+  rule dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))
     requires A ==String ticketFloatRange() andBool B ==String ticketFloatRange() [priority(39)]
   syntax Bool ::= isFRange(FDat) [function, total, symbol(isFRange)]
+                | isFOvf(FDat)   [function, total, symbol(isFOvf)]
   rule isFRange(fSome(T)) => T ==String ticketFloatRange()
   rule isFRange(_) => false [owise]
+  rule isFOvf(fOvf(_, _, _)) => true
+  rule isFOvf(_) => false [owise]
   rule encodeH(R:KoreSort, hFloat(F)) => floatDv(R, F)
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
@@ -12243,6 +12296,7 @@ module KORE-NATIVE
   rule fTk(fInf(_, _, _)) => ticketFloatInfinity()
   rule fTk(fSome(T)) => T
   rule fTk(fMaybe(T)) => T
+  rule fTk(fOvf(_, _, _)) => ""
   syntax String ::= tLess(String, String) [function, total, symbol(tLess)]   // the lesser ticket, "" none
   rule tLess(T1, T2) => T2 requires T1 ==String ""
   rule tLess(T1, T2) => T1 requires T1 =/=String "" andBool (T2 ==String "" orBool notBool T2 <String T1)
@@ -12469,7 +12523,18 @@ module KORE-NATIVE
   rule fScale(F, U, N, M) => fScale(F *Float Int2Float(2 ^Int minInt(U, 64), N, M), U -Int minInt(U, 64), N, M) requires U >Int 0
   rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, 64), N, M), U +Int minInt(0 -Int U, 64), N, M) requires U <Int 0
   rule fNum(fcTie, _, _, _, _, _) => fSome(ticketFloatRound())
-  rule fNum(fcRange, _, _, _, _, _) => fSome(ticketFloatRange())
+  // At or above the rounding threshold T (fcRange): kk:t90-float-literal-forms's point
+  // out-of-range-literal, ruled overflow-to-infinity (a8, KDT90): the literal sentence's "rounded to
+  // the nearest possible value in a floating-point type represented like an IEEE754 floating-point
+  // type" (1481-1483) read as IEEE 754's rounding to nearest at the suffix's format, under which a
+  // magnitude at or above T overflows to the infinity of the rational's sign, a value of the format
+  // (1541; the second production names it, 1496). So the literal names that infinity: fOvf, its
+  // written sign and its format. fClass decides T in integers before any host call; no datum is
+  // built. 1.0e400 (binary64) names binary64's positive infinity, -1.0e400 its negative one, and
+  // 2^128 at p24x8 binary32's positive infinity. The registry row float-literal-above-range still
+  // decides rest until KCore's row moves. Alternative: the reading rest, one datum of the format per
+  // interpretation, none named (t90-out-of-range-literal-rest-taken: fSome(ticketFloatRange())).
+  rule [t90-out-of-range-overflow-to-infinity]: fNum(fcRange, Neg, _, _, N, M) => fOvf(Neg, N, M)
   // Nearer 0 than any datum (fClass): the value 0, so which zero is t290's point as at a zero
   // literal (fDecAt), read by the same rule.
   rule fNum(fcZero, Neg, _, _, N, M) => fZeroLit(Neg, N, M)
@@ -12676,7 +12741,9 @@ module KORE-NATIVE
   // that its sign puts -Infinity below and Infinity above, while t90 (3) reads Infinity with its sign
   // as naming that value of the suffix's format; the rule rests on the row, which decides ends, and
   // on the representation. Alternative: t144's rest, under which the token names some value of its
-  // format and the bit is stated by no sentence (t144-infinity-sign-rest-taken).
+  // format and the bit is stated by no sentence (t144-infinity-sign-rest-taken). At a past-range
+  // literal (fOvf, held as fInf by fArg) t144 does not bear, since no token is written: t90's
+  // overflow-to-infinity names the infinity, and the representation gives its bit.
   rule fSign(fVal(F)) => hBool(signFloat(F))
   rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(false)
   rule [t144-infinity-sign-ends]: fSign(fInf(Neg, _, _)) => hBool(Neg)
@@ -12689,22 +12756,25 @@ module KORE-NATIVE
   // the entry rules where no sentence and no prose states a value). So signFloat there has one
   // value and none is named: the unnamed application (hUnnamed, as at t145-mixed-formats-some-value),
   // which headGuard reads as one element. A tie (fSome of ticketFloatRound) is no such literal:
-  // which value it has is open, with no one-value fact, so it keeps its ticket. Alternatives: the
-  // probe t296-range-sign-unread (the ticket kept), and t296-range-total-some-unread (the value
-  // read as 'some or none', the reading t296 rejects).
+  // which value it has is open, with no one-value fact, so it keeps its ticket. Since KDT90 a
+  // past-range literal is fSome only under t90's reading rest (t90-out-of-range-literal-rest-taken):
+  // kore.k reads it at a hook as the infinity it names (fArg), so this rule and its kin at isNaN,
+  // --Float and absFloat are that mutant's, and their probes are retired (PREMISES, KDT90B).
   rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
   rule fSign(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fSign(fMaybe(T)) => hTicket(T)
   // isNaN: false at a number, true at a NaN literal, whichever NaN (1541); at a token,
   // kk:t144-float-comparisons's point, decided ends (registry parameter float-infinity-token-order):
   // the token names an infinite value of its format, no NaN, so false (the reading's consequence:
-  // "isNaN false"). Alternative: the text's rest, which states nothing there, t144-rest-taken.
+  // "isNaN false"). Alternative: the text's rest, which states nothing there, t144-rest-taken. At a
+  // past-range literal (fOvf, held as fInf by fArg) t144 does not bear, no token being written: the
+  // infinity t90's overflow-to-infinity names is no NaN (1541).
   rule fIsNaN(fVal(F)) => hBool(isNaN(F))
   rule fIsNaN(fNaN(_, _)) => hBool(true)
   rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hBool(false)
   // At a past-range literal: isNaN is declared total (1544), so by kk:t296-total-silent-hook it has
   // one value there, and no sentence states which datum the literal names (t90's rest): the unnamed
-  // application, as fSign's (alternatives t296-range-isnan-unread, t296-range-total-some-unread).
+  // application, as fSign's (under t90's rest only since KDT90, as fSign's note says).
   rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
   rule fIsNaN(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fIsNaN(fMaybe(T)) => hTicket(T)
@@ -12787,8 +12857,8 @@ module KORE-NATIVE
   rule [t143-neg-infinity-named]: fNeg(fInf(Neg, N, M)) => hInf(notBool Neg, N, M)
   // At a past-range literal: --Float is declared total (1562), so by kk:t296-total-silent-hook it
   // has one value there; the literal names one datum no sentence names (t90's rest), so neither is
-  // the value of its negation named: the unnamed application, as fSign's (alternatives
-  // t296-range-neg-unread, t296-range-total-some-unread). absFloat there likewise (fAbs's).
+  // the value of its negation named: the unnamed application, as fSign's (under t90's rest only
+  // since KDT90, as fSign's note says). absFloat there likewise (fAbs's).
   rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
   rule fNeg(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fNeg(fMaybe(T)) => hTicket(T)
@@ -12808,8 +12878,8 @@ module KORE-NATIVE
   // At a past-range literal (KDFLOAT10; a8's ruling of 2026-11-28): absFloat is declared total
   // (1608), so by kk:t296-total-silent-hook it has one value there; the literal names one datum no
   // sentence names (t90's rest), so neither is the value of its magnitude named: the unnamed
-  // application, as fSign's, decided with no host read (alternatives t296-range-abs-unread,
-  // t296-range-total-some-unread). A tie keeps its ticket, as at fSign.
+  // application, as fSign's, decided with no host read (under t90's rest only since KDT90, as
+  // fSign's note says). A tie keeps its ticket, as at fSign.
   rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
   rule fAbs(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fAbs(fMaybe(T)) => hTicket(T)
@@ -12841,7 +12911,9 @@ module KORE-NATIVE
   // are of one rank, of one format or of two: each is above (or below) every other value, so neither
   // is above the other, and the reading's own answer has Infinity ==Float Infinity. Alternative: the
   // text's rest, t144-rest-taken. A token against a literal kore.k does not compute: that literal's
-  // ticket (fCmpTk), the token's value being decided.
+  // ticket (fCmpTk), the token's value being decided. At a past-range literal (fOvf, held as fInf by
+  // fArg) t144 does not bear, no token being written: t90's overflow-to-infinity names the infinity,
+  // whose place in the order is the extended order's.
   rule [t144-infinity-token-order-ends]: fCmpBy(Op, A, B, T, false) => hBool(fRelRk(Op, fRk(A), fRk(B)))
     requires T ==String "" andBool fRankable(A) andBool fRankable(B) andBool (isFInf(A) orBool isFInf(B))
   rule fCmpBy(_, A, B, _, _) => hTicket(tLess(fCmpTk(A), fCmpTk(B))) [owise]
@@ -13127,7 +13199,7 @@ module KORE-NATIVE
   rule hookValue("FLOAT.atan2", ListItem(hFl(A)) ListItem(hFl(B))) => fAtan2(A, B)
   rule hookValue("STRING.float2string", ListItem(hFl(D))) => fF2s(D)
   rule hookValue("STRING.string2float", ListItem(hF2s(D))) => fS2fBack(D)
-  rule hookValue("STRING.string2float", ListItem(hStr(S))) => fS2fStr(fLit(S, fSufAt(S)) ==K dvLitNone)
+  rule hookValue("STRING.string2float", ListItem(hStr(S))) => fS2fStr(fLit(S, fSufAt(S)), S)
   // expFloat, cosFloat, sinFloat and atanFloat, each total (1613, 1615, 1616, 1620), by
   // kk:t725-float-exp-sin-cos-atan (settled), at binary64 alone (its (8)). At either zero exp and cos
   // are 1.0, the one datum of binary64 of value 1 (its (3); rule t725-exp-cos-zero-one), sin and atan
@@ -13192,7 +13264,8 @@ module KORE-NATIVE
   // compute keeps its ticket.
   syntax HVal ::= fF2s(FDat)        [function, total, symbol(fF2s)]
                 | fS2fBack(FDat)    [function, total, symbol(fS2fBack)]
-                | fS2fStr(Bool)     [function, total, symbol(fS2fStr)]   // the string no literal under either reading
+                | fS2fStr(DvLit, String) [function, total, symbol(fS2fStr)]   // the string read as a literal, the string
+                | fS2fDat(FDat)     [function, total, symbol(fS2fDat)]   // the literal's datum
   rule [t471-float2string-unnamed]: fF2s(fVal(F)) => hF2s(fVal(F))
   rule [t471-float2string-other-unnamed]: fF2s(fNaN(_, _)) => hUnnamed
   rule fF2s(fInf(_, _, _)) => hUnnamed
@@ -13203,11 +13276,29 @@ module KORE-NATIVE
   // its one spelling. At a string literal that is a string of Float's syntax under neither reading of
   // kk:t90-float-literal-forms (the decoder's dvLitNone, t90 (4)): no value
   // (kk:t470-string2float-off-syntax, settled; rule t470-string2float-off-syntax-none). At a string of
-  // Float's syntax, not read yet (ticketFloatPointUnread).
+  // Float's syntax (S2FHOST, 2026-11-29): the Float the literal denotes (t470 (2): "The String will be
+  // represented in the syntax of the `Float` sort", 1799-1801, so String2Float of a literal is its
+  // value), read by the decoder that reads a \dv (fLit), so which strings are literals and what each
+  // states are t90's and t290's as there, and a number's datum is the one that literal's \dv names,
+  // built by the same reader from the integers the decoder hands it (fBuild, exact integer
+  // arithmetic in K; rule t470-string2float-literal-value): String2Float of a literal and the literal
+  // are one value by construction, and no host string reader is asked. A string past its
+  // format's range (fOvf): the infinity of its sign and format, kk:t90-float-literal-forms's decided
+  // overflow-to-infinity, written as that token (hInf, as fArg reads it at a hook; rule
+  // t470-string2float-above-range-infinity), never the host's above-range term. The token Infinity:
+  // the token itself, hInf. A NaN literal, a tie, a field of 0 and a format the host does not compute
+  // keep their tickets (fTk).
   rule [t471-string2float-round-trip]: fS2fBack(fVal(F)) => hFloat(F)
   rule fS2fBack(D) => hTicket(fTk(D)) [owise]
-  rule [t470-string2float-off-syntax-none]: fS2fStr(true) => hNoValue
-  rule fS2fStr(false) => hTicket(ticketFloatPointUnread())
+  rule [t470-string2float-off-syntax-none]: fS2fStr(dvLitNone, _) => hNoValue
+  rule fS2fStr(dvLitFloat(D), _) => fS2fDat(D)
+  rule fS2fStr(_, _) => hTicket(ticketFloatPointUnread()) [owise]   // no other DvLit is fLit's
+  rule [t470-string2float-literal-value]: fS2fDat(fVal(F)) => hFloat(F)
+  rule [t470-string2float-above-range-infinity]: fS2fDat(fOvf(Neg, N, M)) => hInf(Neg, N, M)
+  rule fS2fDat(fInf(Neg, N, M)) => hInf(Neg, N, M)
+  rule fS2fDat(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fS2fDat(fSome(T)) => hTicket(T)
+  rule fS2fDat(fMaybe(T)) => hTicket(T)
 
   // FLOATHOST (2026-11-29): floorFloat, ceilFloat, truncFloat, maxFloat, minFloat and rootFloat, which
   // krust, kore.k's host, evaluates, are called inside the domain their entries rule, each guard

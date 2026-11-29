@@ -1,0 +1,25 @@
+[]
+module C1591-KDT90-OVERFLOW-P24X8
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // d is one way, by its constructor attribute
+  symbol Lbld{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go, e and every d-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortF{}))) [functional{}()]
+  // no two of go, e and a d-term share an element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lbld{}(X0:SortF{}))) []
+  // go steps to d of 2^128 at p24x8 (binary32); d of 10^39 at binary32 steps to e
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}(\dv{SortF{}}("340282366920938463463374607431768211456.0p24x8"))) []
+  axiom{} \rewrites{SortS{}} (Lbld{}(\dv{SortF{}}("1.0e39f")), Lble{}()) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lble{}(), Lbld{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbld{}(X0:SortF{}), Lbld{}(Y0:SortF{})), Lbld{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lble{}(), \exists{SortS{}}(X0:SortF{}, Lbld{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

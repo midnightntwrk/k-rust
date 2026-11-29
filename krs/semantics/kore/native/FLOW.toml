@@ -117,9 +117,9 @@ kind = "accepts"
 # kill trusts"): kore.k's design of record never rests on a host's free choice (HOOK-PLAN: outside
 # the ruled domain it gives the decided answer, never silently the host's choice), so a mutant whose
 # run reads a value the host chooses where kore.k's reads none is a real defect. The slot,
-# `determinacy`, follows every other. KDFLOAT10: float-literal-range-host-read, which builds a
-# past-range Float literal on the host and reads its overflow value, is killed at c324 by it, where
-# kore.k answers the unnamed application with no host read (rule t296-range-abs-unnamed).
+# `determinacy`, follows every other. KDFLOAT10's float-literal-range-host-read, killed at c324 by
+# it, is retired (KDT90B): since KDT90 a past-range literal names the decided infinity, which is the
+# host's overflow value too, so its host read is no free choice.
 [run]
 determinacy = true
 
@@ -670,6 +670,10 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t475-json-string-conversions"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t475 settles no value at String2JSON(\"NaN\"), so go's rule (1) gives no successor and the end is {d} (end.toml's argument); kore.k reads no JSON.string2json and answers the gate's hook ticket"
+
+# c1821's waiver (KDS2F2, KK-WAVE0-S2-FLOAT-INFINITY) is gone since KDINF: kore.k's matcher decides a
+# token Infinity against a past-range literal by t90's overflow-to-infinity (rule
+# t90-out-of-range-match-token) and reaches the default end {e}, measured by krust krun.
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell

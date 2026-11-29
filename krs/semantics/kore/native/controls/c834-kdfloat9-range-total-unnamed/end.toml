@@ -13,21 +13,34 @@ axiom; and the one rewrite axiom go => c(sign(1.0e39f), isNaN(-1.0e309), neg(1.0
 (3)).
 The literals. 1.0e39f is 10^39 in binary32 and -1.0e309 is -10^309 in binary64 (domains.md:1478-1490;
 kk:t90-float-literal-forms (2)), each above its format's overflow threshold T: t90's point
-out-of-range-literal (3), which the registry decides rest (parameter float-literal-above-range), whose
-value is some: in each interpretation the literal names one datum of its format, and the text names
-none. Each \dv is one element (rule t90-out-of-range-one-value).
-The applications. kk:t296-total-silent-hook, settled: a hooked symbol declared total has exactly one
-value at every argument of its sorts, also where no sentence and no prose states which. Each of sign,
-isNaN and neg is declared total, and no sentence states which datum the literal names, so none states
-its sign bit, whether it is a NaN, or its negation. So each application has exactly one value and none
-is named: the unnamed application, written as itself (rules t296-range-sign-unnamed,
-t296-range-isnan-unnamed, t296-range-neg-unnamed), one element in every model (kore.k section 12, "the
-decided row's one value"). c's one-value axiom gives the c-term one value and nothing applies to
-c-terms, so the end is {c(sign(1.0e39f), isNaN(-1.0e309), neg(1.0e39f))}.
-What this control tells. A reader that keeps the literal's ticket at a total hook (the probes
-t296-range-sign-unread, t296-range-isnan-unread, t296-range-neg-unread, each the state before KDFLOAT9
-at one hook) answers KK-WAVE0-S2-FLOAT-RANGE.
+out-of-range-literal (3), whose readings both have the value some: in each interpretation the literal
+names one datum of its format. Each \dv is one element.
+Under the reading rest the text names neither datum. By kk:t296-total-silent-hook, settled, each of
+sign, isNaN and neg, declared total, has exactly one value there, and no sentence states the
+literal's sign bit, whether it is a NaN, or its negation: each is the unnamed application, the end
+{c(sign(1.0e39f), isNaN(-1.0e309), neg(1.0e39f))}.
+Under the reading overflow-to-infinity 1.0e39f names binary32's positive infinity and -1.0e309
+binary64's negative infinity, each with its rational's sign, and each the datum the Infinity token of
+its sign and format writes (the reading's consequence). An infinity is no NaN and the positive one's
+sign bit is clear (domains.md:1532-1544), values the reading names itself, whichever value
+kk:t144-float-comparisons's readings give the tokens: sign(1.0e39f) is false and isNaN(-1.0e309)
+false. neg(1.0e39f) is kk:t143-float-special-operands's point neg-infinity: under its reading
+neg-infinity, the datum the token of the other sign of the operand's format writes, -Infinityf, in
+its one spelling -Infinityp24x8; under t143's rest one datum no sentence names, the unnamed
+application. c's one-value axiom gives the c-term one value and nothing applies to c-terms.
+The ends differ by reading at both points, so the strict end is open on t143 and t90. The registry
+decides overflow-to-infinity (parameter float-literal-above-range, KCore's rel51) and neg-infinity
+(parameter float-neg-infinity), the two readings the end rests on: in default mode the end is
+{c(false, false, -Infinityp24x8)}, the [default_end] below.
+What this control tells. The reading rest at t90 (mutation t90-out-of-range-literal-rest-taken)
+gives the three unnamed applications; rest at neg-infinity (t143-neg-infinity-rest-taken) an unnamed
+neg; a hook that does not read the literal as the infinity it names keeps its ticket,
+KK-WAVE0-S2-FLOAT-RANGE.
 '''
 
 [[end]]
-finals = ['Lblc{}(Lblsign{}(\dv{SortF{}}("1.0e39f")), LblisNaN{}(\dv{SortF{}}("-1.0e309")), Lblneg{}(\dv{SortF{}}("1.0e39f")))']
+open = ["kk:t143-float-special-operands", "kk:t90-float-literal-forms"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortB{}}("false"), \dv{SortB{}}("false"), \dv{SortF{}}("-Infinityp24x8"))']
+defaults = { float-literal-above-range = "overflow-to-infinity", float-neg-infinity = "neg-infinity" }

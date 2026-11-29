@@ -17,32 +17,52 @@ of every c-term; the apart axiom; and the one rewrite axiom go => c(sign(abs(1.0
 \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)). In K:
 signFloat(absFloat(1.0e39f)).
 The literal. 1.0e39f is 10^39 in binary32, above its format's rounding threshold T = 2^128 - 2^103:
-kk:t90-float-literal-forms's point out-of-range-literal, decided rest (parameter
-float-literal-above-range): "in each interpretation the literal names one datum of the format, the
-text holding of it only what holds under every choice", one element. The reading names no datum and
+kk:t90-float-literal-forms's point out-of-range-literal, whose readings both have the value some, one
+element.
+Under the reading overflow-to-infinity (the registry's decided default, parameter
+float-literal-above-range, KCore's rel51) the literal names binary32's positive infinity, the datum
+the token Infinityf writes. abs there is kk:t143-float-special-operands's point abs-infinity: under
+its reading abs-infinity the datum the token Infinity of the operand's format writes, binary32's
+positive infinity, whose sign bit is clear (a value the reading names itself), so
+sign(abs(1.0e39f)) is false, the end {c(false)}; under t143's rest abs's value is one datum no
+sentence names and its sign the unnamed application.
+Under the reading rest: "in each interpretation the literal names one datum of the format, the
+text holding of it only what holds under every choice". The reading names no datum and
 excludes none: a NaN of binary32 is a datum of the format (t90 (3): NaN with a format's suffix names
 that value of the format; kk:t141-float-thin-formats (2)), and so is a NaN of either sign (t143's
 neg-nan: a NaN with its sign flipped is a NaN of the operand's format).
-abs(1.0e39f), datum by datum. At a finite nonzero datum x, absFloat states |x| (domains.md:1578), a
+abs(1.0e39f) under rest, datum by datum. At a finite nonzero datum x, absFloat states |x| (domains.md:1578), a
 positive value, whose datum's sign bit is clear. At either zero, kk:t143-float-special-operands's
 abs-zero, decided abs-positive-zero: the positive zero of binary32. At either infinity, abs-infinity,
-decided abs-infinity: the datum the token Infinityf writes, whose sign bit is clear under t144's
-decided ends (registry float-infinity-token-order) and the representation. At a NaN, abs-nan, decided
+decided abs-infinity: binary32's positive infinity (the datum the token Infinityf writes), whose sign
+bit is clear in the representation (a value the reading names itself). kk:t144-float-comparisons
+does not bear here: it bears only where an infinity is written as its token, and the datum here is
+one the literal may name under t90's reading, not a token. At a NaN, abs-nan, decided
 abs-nan: "a NaN of the operand's format ... which NaN datum is not said". Its two forms part there at a
 NaN whose sign is set (the datum without its sign clears it; the NaN itself, a NaN being not below 0,
 keeps it), and the reading takes neither.
 sign(abs(1.0e39f)). kk:t296-total-silent-hook (1): sign is declared total and has one value. At
 every datum but a NaN that value is false, as above; at a NaN datum it is the sign bit of a NaN abs-nan
 does not name, true or false. Since out-of-range-literal's rest admits a NaN datum, the value is not
-the same under every choice, and no sentence names it (t296 (5)): the unnamed application, written as
-itself (rules t296-range-abs-unnamed, then t296-hook-arg-unnamed), one element. c's one-value axiom
-gives the c-term one value and nothing applies to c-terms, so the end is {c(sign(abs(1.0e39f)))}.
-What this control tells. a8's input (2026-11-29): whether abs's entries settle the sign here. They do
-at every datum the literal may name but a NaN, and t90's rest does not exclude a NaN, the same reading
-under which isNaN(1.0e39f) is the unnamed application (rule t296-range-isnan-unnamed). So the text
-settles no more than kore.k answers, and no waiver stands. Were out-of-range-literal narrowed to the
-data that are no NaN, the end would be {c(false)} and isNaN(1.0e39f) false.
+the same under every choice, and no sentence names it (t296 (5)): the unnamed application, one
+element. c's one-value axiom gives the c-term one value and nothing applies to c-terms, so under rest
+the end is {c(sign(abs(1.0e39f)))}.
+The ends differ by reading at both points, so the strict end is open on t143 and t90. The registry
+decides overflow-to-infinity (parameter float-literal-above-range) and abs-infinity (parameter
+float-abs-infinity), the two readings the end rests on: in default mode the end is {c(false)}, the
+[default_end] below.
+What this control tells. a8's input (2026-11-29): whether abs's entries settle the sign here. Under
+t90's rest they do at every datum the literal may name but a NaN, and rest does not exclude a NaN,
+so the text settled no more than {c(sign(abs(1.0e39f)))}; overflow-to-infinity narrows the literal
+to the positive infinity, and the end is {c(false)}. The reading rest at t90 (mutation
+t90-out-of-range-literal-rest-taken) gives that unnamed application again; rest at abs-infinity
+(t143-abs-infinity-rest-taken) an unnamed sign; a hook that does not read the literal as the
+infinity it names keeps its ticket, KK-WAVE0-S2-FLOAT-RANGE.
 '''
 
 [[end]]
-finals = ['Lblc{}(Lblsign{}(Lblabs{}(\dv{SortF{}}("1.0e39f"))))']
+open = ["kk:t143-float-special-operands", "kk:t90-float-literal-forms"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortB{}}("false"))']
+defaults = { float-literal-above-range = "overflow-to-infinity", float-abs-infinity = "abs-infinity" }

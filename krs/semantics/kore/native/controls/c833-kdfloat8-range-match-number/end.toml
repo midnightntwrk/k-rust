@@ -15,17 +15,25 @@ axioms, go => d(1.0e39f) and d(1.0f) => e, each literal a \dv of F. No name is r
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 The literals. 1.0f is 1 in binary32, a value the text states (domains.md:1478-1490). 1.0e39f is 10^39
 in binary32, above binary32's overflow threshold T = 2^128 - 2^103: kk:t90-float-literal-forms's
-point out-of-range-literal, decided rest (parameter float-literal-above-range), whose value is some:
-one datum of binary32 in each interpretation, which the text does not name (rule
-t90-out-of-range-one-value). go steps to d(1.0e39f); the second axiom applies there where 1.0e39f and
-1.0f are one datum (d a constructor). The reading's consequence states no point that depends on which
-datum the literal names, and whether it is 1 is such a point: the match is undecided, and the run
-answers the point's ticket, KK-WAVE0-S2-FLOAT-RANGE. A literal of stated value is no ground to call
-the two apart, for the text does not say which datum 1.0e39f names.
-What this control tells. A reader that keeps the past-range literal out of the undecided match (the
-probe t90-out-of-range-match-unread) compares the two literals as stated values of different texts,
-apart, and ends {d(1.0e39f)}.
+point out-of-range-literal, whose readings both have the value some: one datum of binary32 in each
+interpretation, so the \dv is one element. go steps to d(1.0e39f); the second axiom applies there
+where 1.0e39f and 1.0f are one datum (d a constructor).
+Under the reading rest the text does not name 1.0e39f's datum, and its consequence states no point
+that depends on which; whether it is 1 is such a point, so the ends differ by model ({e} or
+{d(1.0e39f)}).
+Under the reading overflow-to-infinity 1.0e39f names binary32's positive infinity, of which
+isInfiniteFloat, a function (1541), is true, and it is false at the finite 1: the two are apart, no
+step leaves d(1.0e39f), and the end is {d(1.0e39f)}, d a constructor and d(1.0e39f) no left side.
+The readings give different ends, so the strict end is t90's open point. The registry decides
+overflow-to-infinity (parameter float-literal-above-range, KCore's rel51), the one reading the end
+rests on: in default mode the end is {d(1.0e39f)}, the [default_end] below.
+What this control tells. The reading rest (mutation t90-out-of-range-literal-rest-taken) leaves the
+match undecided, KK-WAVE0-S2-FLOAT-RANGE, where the default end has d(1.0e39f).
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FLOAT-RANGE"
+open = "kk:t90-float-literal-forms"
+
+[default_end]
+finals = ['Lbld{}(\dv{SortF{}}("1.0e39f"))']
+defaults = { float-literal-above-range = "overflow-to-infinity" }
