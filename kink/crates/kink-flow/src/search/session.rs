@@ -445,13 +445,17 @@ pub(crate) fn run_session(
     let only = crate::grammar_set::selected_ids(&options.only, &expansions);
     let expanded = crate::grammar_set::expanded_list(list, &expansions);
     let mut resolution_mismatches = BTreeMap::new();
-    let mut resolutions = list
+    // On the calling thread first: a mutation a front end refused, and one whose memo record
+    // tier 1 decides with no call, is settled here as before (the memo read and
+    // `Search::decided` read the search's state, which stays on this thread). Every other
+    // mutation is resolved live, and so is every refused one, whose resolution gives
+    // `refused_targets` its rules and nothing else (no memo record, no row).
+    let settled = list
         .mutations
         .iter()
-        .enumerate()
-        .map(|(index, mutation)| {
+        .map(|mutation| {
             if let Some(refusal) = front.refused.get(&mutation.id) {
-                return Resolution::Live(Err(refusal.clone()));
+                return Settled::Refused(refusal);
             }
             let memo = consult.map(|build| {
                 (
@@ -467,9 +471,64 @@ pub(crate) fn run_session(
                     .as_ref()
                     .filter(|facts| search.decided(mutation, facts))
             {
-                return Resolution::Memo(facts.clone());
+                return Settled::Memo(facts.clone());
             }
-            let live = resolve(manifest, &spec.loaded, mutation);
+            Settled::Live { memo, stored }
+        })
+        .collect::<Vec<_>>();
+    // Then every live resolution, on the command's jobs where `--jobs` gives them
+    // ([`resolve_live`]); each is a function of the manifest, the admitted load and its
+    // mutation alone, so it is the same whichever thread made it.
+    let mut live = {
+        let live = list
+            .mutations
+            .iter()
+            .zip(&settled)
+            .filter(|(_, settled)| !matches!(settled, Settled::Memo(_)))
+            .map(|(mutation, _)| mutation)
+            .collect::<Vec<_>>();
+        let from_memo = list.mutations.len() - live.len();
+        if let Some(progress) = front.progress
+            && from_memo > 0
+        {
+            progress(&format!(
+                "run: {from_memo} of {} settled from the resolution memo",
+                plural(list.mutations.len(), "mutation")
+            ));
+        }
+        resolve_live(
+            manifest,
+            &spec.loaded,
+            &live,
+            search.jobs.as_deref(),
+            front.progress,
+        )
+        .into_iter()
+    };
+    // Last, on the calling thread in list order, each live resolution's generation, facts, memo
+    // record and `--verify` comparison, exactly as when it was resolved here.
+    let mut refused_resolved = Vec::with_capacity(list.mutations.len());
+    let mut resolutions = list
+        .mutations
+        .iter()
+        .zip(settled)
+        .enumerate()
+        .map(|(index, (mutation, settled))| {
+            let (memo, stored) = match settled {
+                Settled::Refused(refusal) => {
+                    refused_resolved.push(live.next());
+                    return Resolution::Live(Err(refusal.clone()));
+                }
+                Settled::Memo(facts) => {
+                    refused_resolved.push(None);
+                    return Resolution::Memo(facts);
+                }
+                Settled::Live { memo, stored } => {
+                    refused_resolved.push(None);
+                    (memo, stored)
+                }
+            };
+            let live = live.next().expect("every live mutation was resolved");
             if let Some((key, path)) = &memo {
                 let facts = live.as_ref().ok().and_then(|resolved| {
                     let generation = resolved.generation(spec.validator.baseline()).ok()?;
@@ -517,11 +576,20 @@ pub(crate) fn run_session(
         .iter()
         .filter(|mutation| only.is_empty() || only.contains(&mutation.id))
         .count();
+    // A written mutation keeps its index in the expanded list, so a refused one takes the
+    // resolution made above; a generated row refused by its id is resolved here.
     let refused_targets = list
         .mutations
         .iter()
-        .filter(|mutation| front.refused.contains_key(&mutation.id))
-        .filter_map(|mutation| resolve(manifest, &spec.loaded, mutation).ok())
+        .enumerate()
+        .filter(|(_, mutation)| front.refused.contains_key(&mutation.id))
+        .filter_map(|(index, mutation)| {
+            refused_resolved
+                .get_mut(index)
+                .and_then(Option::take)
+                .unwrap_or_else(|| resolve(manifest, &spec.loaded, mutation))
+                .ok()
+        })
         .flat_map(|resolved| resolved.rules.into_iter().map(|rule| rule.at))
         .collect::<Vec<_>>();
     let untargeted = Value::Array(untargeted_rules(
@@ -1319,6 +1387,77 @@ fn candidates<'r>(manifest: &'r FlowManifest, rows: &'r [ProgramRow]) -> Vec<Can
         .enumerate()
         .filter_map(|(index, (program, row))| candidate(index, &program.id, row))
         .collect()
+}
+
+/// How `run` settles a written mutation of its list on the calling thread before any live
+/// resolution: refused by its front end, decided from its resolution memo record, or resolved
+/// live, with its memo key and path (where the memo is consulted) and the record stored there.
+enum Settled<'a> {
+    Refused(&'a InvalidMutation),
+    Memo(Facts),
+    Live {
+        memo: Option<(Value, std::path::PathBuf)>,
+        stored: Option<Facts>,
+    },
+}
+
+/// The live resolution of each of `mutations` over `loaded`, at its place. With `admission`
+/// (`run --jobs`) each is a job of the command's admission ([`crate::jobs::run_admitted`]),
+/// charged the declared peak of one job as every job of the command is; without it the calling
+/// thread resolves them one after another.
+///
+/// A resolution reads only `manifest`, `loaded` and its mutation, so where k-rust promises that
+/// a load is a function of its request (k-rust `docs/compatibility.md`, "Determinism and
+/// concurrency") its answer is the same on any thread. A load stopped for lack of stack is
+/// outside that promise, and kink-flow does not tell a stack stop from the other failures of a
+/// resolution (a load may report one among its errors, a refused segment as k-rust's
+/// `TermTooDeep`; `host-stack-refused` is one); so every resolution a worker made that failed is
+/// made again on the calling thread once the pool has drained, as the serial run makes it
+/// ([`crate::jobs`]). A failed resolution is rare, and a successful one is a load that completed.
+///
+/// `progress` gets `run: resolved n of N` as each resolution is made, n counted under one lock,
+/// so the lines are `1 of N` to `N of N` in order whatever thread made each: they depend on the
+/// list and the cache (which mutations the memo settled), never on time. No output reads them.
+fn resolve_live(
+    manifest: &FlowManifest,
+    loaded: &kink_corpus::LoadedSource,
+    mutations: &[&Mutation],
+    admission: Option<&crate::jobs::Admission>,
+    progress: Option<&(dyn Fn(&str) + Sync)>,
+) -> Vec<Result<ResolvedMutation, InvalidMutation>> {
+    let total = mutations.len();
+    // The resolutions made.
+    let made = std::sync::Mutex::new(0usize);
+    let work = |mutation: &Mutation| {
+        let resolved = resolve(manifest, loaded, mutation);
+        if let Some(progress) = progress {
+            let mut made = made
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *made += 1;
+            progress(&format!("run: resolved {made} of {total}"));
+        }
+        resolved
+    };
+    let Some(admission) = admission.filter(|_| total > 1) else {
+        return mutations.iter().map(|mutation| work(mutation)).collect();
+    };
+    let mut answers = crate::jobs::run_admitted(admission, mutations.to_vec(), &work);
+    let again = answers.iter().filter(|answer| answer.is_err()).count();
+    if again > 0
+        && let Some(progress) = progress
+    {
+        progress(&format!(
+            "run: resolving {} again on the calling thread (a failed load may be a stack stop)",
+            plural(again, "failed mutation")
+        ));
+    }
+    for (answer, mutation) in answers.iter_mut().zip(mutations) {
+        if answer.is_err() {
+            *answer = resolve(manifest, loaded, mutation);
+        }
+    }
+    answers
 }
 
 /// `count` and `noun`, plural when `count` is not 1 (`1 mutation`, `3 programs`).
