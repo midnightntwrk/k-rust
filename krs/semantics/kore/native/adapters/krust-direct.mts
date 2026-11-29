@@ -17,8 +17,9 @@
 // command: exit 2, with no answer.
 //
 // kink-implementation/6, `given = "inputs"`: the request's `inputs` are DEF (the KORE text), PGM
-// (the start pattern) and MODULE (the name of the module whose theory is read), each
-// `{"$text": ..}`. The adapter hands the three texts to the binding's krustDirectAnswerNative
+// (the start pattern), MODULE (the name of the module whose theory is read) and READINGS (the
+// hypotheses the end is asked under, kore.k section 14), each `{"$text": ..}`. The adapter hands
+// the first three texts to the binding's krustDirectAnswerNative
 // (crates/k-rust-napi/src/direct_answer.rs, over k_rust::direct_answer): krust parses the text,
 // checks its validity, loads the module, and runs a `final` search in MODE from the start, bounded
 // at DEPTH steps of a path and BREADTH states of its frontier, with the backend's default solver
@@ -35,6 +36,9 @@
 //                        open point MODE takes no reading of (krust answers no open(S) yet), or
 //                        a mark the run carries;
 //   exhausted            {"end": "exhausted", "reason": ..}, krust's depth or breadth budget spent.
+// A request krust cannot be given (below, "Hypotheses") is answered by the adapter, not by krust:
+//   could-not-apply      {"end": "could-not-apply", "reason": "adapter-refused: ..",
+//                        "class": "adapter-refused", "readings": []}.
 // A refused or unsupported answer carries krust's diagnostic as `message`, which kink never
 // compares. Each reason is the K String token the binding builds, as K text.
 //
@@ -45,6 +49,21 @@
 // binding refuses a strict record that lists one), so its list is empty; a default run lists the
 // decided readings it took. `unavailable`, where nothing ran, states `[]`. A record from the
 // binding without the list is refused (exit 1).
+//
+// Hypotheses (READINGS): the request's READINGS, read by the binding (parseKoreNative) as
+// `readings{}(S1, .., Sn)`, each Si a KORE string literal whose value is one reading id; any other
+// form, or an id named twice, is a malformed request (exit 2), read before any run. `readings{}()`
+// asks the end under no hypothesis, which the run above answers. A request naming hypotheses asks
+// the end under exactly those readings, and krust has no input that takes a named reading: its
+// reading modes, `default` and `strict` (the binding's readingMode, k_rust::backend::ReadingModeArg),
+// read every open point by the registry or by none, never by a reading the request names. An end
+// krust gives in either mode is an end under the readings it took, which the request did not
+// choose, so it is no answer to the request. Nor can the record show that a run happened to take
+// the request's readings: on c75-dd-t03-applied-blocks the default run lists no reading although
+// its step is at kk:t03-applied-rule-blocks's point (2026-11-29, binding 0f1e262260), so the record
+// does not attest which reading a run took there. Such a request is answered could-not-apply,
+// `class` adapter-refused, before krust runs, listing `readings: []` (none was taken); its reason
+// names the hypotheses and is a function of the request alone.
 //
 // Picks (kink-flow README, "The protocol": an answer's optional `picks`): at a registry row whose
 // choice gives `rest` the definition names no value, so a default run that steps there takes a
@@ -88,7 +107,12 @@ const DEFAULT_DEPTH = 100000;
 const MAX_DEPTH = 0xffffffff;
 const BREADTH = 1000;
 const PROTOCOL = "kink-implementation/6";
-const VARIABLES = ["DEF", "PGM", "MODULE"] as const;
+const VARIABLES = ["DEF", "PGM", "MODULE", "READINGS"] as const;
+const READINGS_SYMBOL = "readings"; // the head of READINGS's pattern (kore.k section 14)
+// The prefix of a could-not-apply reason this adapter writes, and its word, the answer's `class`
+// (kink's could-not-apply class): the adapter's own refusal of the request, before krust runs.
+const ADAPTER_REFUSED = "adapter-refused:";
+const ADAPTER_REFUSED_CLASS = "adapter-refused";
 const MODES = ["default", "strict"] as const;
 type Mode = (typeof MODES)[number];
 
@@ -144,6 +168,27 @@ function readRequest(stdin: string): Map<string, string> {
   return inputs;
 }
 
+// The ids of READINGS (header, "Hypotheses"): its pattern read by the binding, each argument a
+// KORE string literal, sorted; any other form, or an id named twice, is a malformed request.
+function hypotheses(binding: Binding, text: string): string[] {
+  let term: { tag?: unknown; name?: unknown; sorts?: unknown; args?: unknown };
+  try {
+    term = JSON.parse(binding.parseKoreNative(text).json).term;
+  } catch (e) {
+    fail(2, `the request's READINGS is no KORE pattern: ${e}`);
+  }
+  const args = term.args;
+  if (term.tag !== "App" || term.name !== READINGS_SYMBOL || !Array.isArray(term.sorts) || term.sorts.length !== 0 || !Array.isArray(args)) {
+    fail(2, `the request's READINGS is not ${READINGS_SYMBOL}{}(..)`);
+  }
+  const ids = args.map((arg: { tag?: unknown; value?: unknown }, i: number) => {
+    if (arg?.tag !== "String" || typeof arg.value !== "string") fail(2, `the request's READINGS argument ${i} is no string literal`);
+    return arg.value;
+  });
+  if (new Set(ids).size !== ids.length) fail(2, "the request's READINGS names a hypothesis twice");
+  return ids.sort();
+}
+
 function setup(): { binding: Binding; krust: string } {
   const bindingPath = process.env.KRUST_DIRECT_BINDING;
   const krust = process.env.KORE_K_KRUST_DEFINITION;
@@ -178,6 +223,15 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
   } catch (e) {
     if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
     throw e;
+  }
+  const requested = hypotheses(s.binding, inputs.get("READINGS")!);
+  if (requested.length > 0) {
+    return {
+      end: "could-not-apply",
+      reason: `${ADAPTER_REFUSED} the request asks the end under the hypotheses ${requested.join(", ")}, and krust takes no named reading (its reading modes are default and strict)`,
+      class: ADAPTER_REFUSED_CLASS,
+      readings: [],
+    };
   }
   let answer: Answer;
   try {
