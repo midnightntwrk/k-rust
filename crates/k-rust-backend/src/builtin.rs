@@ -2039,7 +2039,9 @@ fn ffi_free(
     result_sort: Option<&Sort>,
     facts: Option<&dyn DeclarationFacts<Sort = Sort>>,
 ) -> HookResult<BuiltinResult> {
-    expect_arity("FFI.free", arguments, 1)?;
+    // Without a declared result sort (the context-free dispatch) nothing is known of the sort,
+    // and the hook stays one the dispatch does not evaluate (`evaluated::NOT_EVALUATED`): only
+    // a declaration's result sort decides the site.
     let k = Sort::simple("SortK");
     let holds_k = result_sort.is_none_or(|sort| {
         *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort))
@@ -2049,6 +2051,7 @@ fn ffi_free(
             UnsupportedHookReason::NotImplemented,
         ));
     }
+    expect_arity("FFI.free", arguments, 1)?;
     let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
     let reading = crate::open_point::chosen_reading(point, false);
     at_open_point(point, &[reading], &arguments[0], || match reading? {

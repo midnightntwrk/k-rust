@@ -242,6 +242,11 @@ mod tests {
         // `MINT.MInt`. The evaluation entry's record of the hook's constructions leaves the
         // application unevaluated where the definition gives that sort another kind.
         ("builtin/mint.rs", 1, 0),
+        // The evaluation entry's placement of a builtin value at the application's declared
+        // sort (`at_declared_domain`): the value's own kind, which `domain_kind` gives the
+        // declared sort, through `domain_value_of_canonical` (the text is already that kind's
+        // canonical one).
+        ("builtin.rs", 1, 0),
         // KVar renaming: `domain_kind` of the token's sort, read with the definition's KVar
         // sorts (`KVarSorts`).
         ("builtin/substitution.rs", 1, 0),
