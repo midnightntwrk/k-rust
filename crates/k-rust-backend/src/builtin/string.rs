@@ -1159,6 +1159,7 @@ mod tests {
         for (arguments, expected) in [
             (replace_all("aaa", "aa", "b"), "ba"),
             (replace_all("aaaa", "aa", "b"), "bb"),
+            (replace_all("abababa", "aba", "X"), "XbX"),
             (replace_all("xababay", "aba", ""), "xbay"),
             (replace_all("🦀🦀🦀", "🦀🦀", "c"), "c🦀"),
             (replace_all("abab", "ab", "x"), "xx"),
