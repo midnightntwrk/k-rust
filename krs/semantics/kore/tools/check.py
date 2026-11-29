@@ -190,7 +190,9 @@ reference tool runs.
 One line per entry: its status and, per implementation, `=` (the ruling), `reading:<name>`,
 `coincides:<name>`, `refused:<reason>` (kore.k, at an unsettled case whose interpreter is
 "refused"), `unsupported:<ticket>` (kore.k, at an unsettled case whose interpreter is "unsupported":
-kore.k is neither run nor compared there), or `differs`. The summary counts the entries, settled and unsettled, and per
+kore.k is neither run nor compared there), `not-run` (kore.k, at an unsettled case whose interpreter
+is "not-run": kore.k has not been run on the case, so it is neither run nor compared there either), or
+`differs`. The summary counts the entries, settled and unsettled, and per
 implementation the recorded differences, kore.k's apart. Exit 0 when no entry fails, 1 otherwise, 2 when
 kore.k is to be run and no krust executable is found.
 
@@ -243,6 +245,12 @@ REFUSED = 'refused'
 # the interpreter of an unsettled case whose text holds a construct kore.k does not cover: kore.k's
 # result, if any, is no evidence on the case's point; ruling.unsupported_ticket names the ticket
 UNSUPPORTED = 'unsupported'
+# the interpreter of an unsettled case on which kore.k has not been run (KRS, 2026-11-29; SCHEMA.md
+# 2.2): it names no reading and claims nothing of what kore.k would compute; a [[note]] of
+# implementation kore.k says why the run was not made, and no disposition names kore.k
+NOT_RUN = 'not-run'
+# the interpreters at which kore.k's result is neither computed nor compared
+UNCOMPARED = (UNSUPPORTED, NOT_RUN)
 
 TOP_KEYS = {'id', 'kind', 'family', 'subject', 'retro', 'rests_on', 'holds_under', 'origin', 'text',
             'ruling', 'reading', 'default', 'disposition', 'observe', 'note', 'rules'}
@@ -671,9 +679,9 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
             out += value_form_faults(entry, i, r)
         if kind == 'case':
             interp = ruling.get('interpreter')
-            if interp not in ('outside', REFUSED, UNSUPPORTED) and interp not in names:
-                out.append('an unsettled case needs interpreter: a reading\'s name, "outside", "refused" '
-                           'or "unsupported"')
+            if interp not in ('outside', REFUSED, UNSUPPORTED, NOT_RUN) and interp not in names:
+                out.append('an unsettled case needs interpreter: a reading\'s name, "outside", "refused", '
+                           '"unsupported" or "not-run"')
             elif interp == UNSUPPORTED and not is_text(ruling.get('unsupported_ticket')):
                 out.append('interpreter = "unsupported" needs unsupported_ticket, the ticket that covers the '
                            'construct')
@@ -687,6 +695,11 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
                            'only interpreter = "outside" has one')
             if interp != UNSUPPORTED and 'unsupported_ticket' in ruling:
                 out.append('ruling.unsupported_ticket belongs to interpreter = "unsupported"')
+            # its own test, beside the chain above, so that a disposition naming kore.k still faults
+            if interp == NOT_RUN and not any(isinstance(n, dict) and n.get('implementation') == INTERPRETER
+                                             for n in entry.get('note', [])):
+                out.append(f'interpreter = "not-run" needs a [[note]] of implementation {INTERPRETER} '
+                           'saying why the run was not made')
             if 'separates' in ruling:
                 known = mutation_ids(os.path.dirname(os.path.dirname(directory)))
                 if not is_texts(ruling['separates']):
@@ -3946,6 +3959,11 @@ def compare(entry, ev, live):
     if unsupported:
         live = None
         marks.append(f'{INTERPRETER}:unsupported:{entry["ruling"]["unsupported_ticket"]}')
+    elif status != 'settled' and entry['ruling'].get('interpreter') == NOT_RUN:
+        # nothing kore.k computes is recorded: a result passed or stored is not compared
+        live = None
+        results.pop(INTERPRETER, None)
+        marks.append(f'{INTERPRETER}:{NOT_RUN}')
     if live is not None:
         results[INTERPRETER] = live
     for impl in sorted(set(dispositions) - set(results)):
@@ -4065,10 +4083,12 @@ def check_entry(directory, index, live=None, open_points=None, parameters=None, 
 
 
 def is_unsupported(directory):
-    """Whether the entry's interpreter is "unsupported": kore.k is not run on it."""
+    """Whether the entry's interpreter is "unsupported" or "not-run": kore.k is not run on it. At
+    "not-run" the field states that no run is recorded, and the first run of kore.k replaces it with
+    what that run computes (SCHEMA.md 2.2), a change of the entry this script does not make."""
     entry, _ = load(directory)
     ruling = (entry or {}).get('ruling')
-    return isinstance(ruling, dict) and ruling.get('interpreter') == UNSUPPORTED
+    return isinstance(ruling, dict) and ruling.get('interpreter') in UNCOMPARED
 
 
 def entries_of(package):
