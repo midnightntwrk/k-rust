@@ -60,9 +60,13 @@
 //      read as acceptance (kink's bisection: matching exits 0 on texts codegen then refuses).
 //      A codegen that fails with one of the signatures CODEGEN_REFUSALS names (each observed in the
 //      bisection: an uncaught C++ exception, an abort, a segmentation fault of the compiler on the
-//      text it was given, deterministic in the text) is could-not-apply, `backend-refused:
-//      llvm-kompile: <its log, scrubbed>`, where the matching step exited 0 and the log names no
-//      std::bad_alloc (codegenRefused). Any other failure gives no answer (exit 1).
+//      text it was given, deterministic in the text; and the linker's report of an undefined hook
+//      function, c751-c758: the text declares a symbol with a hook, e.g. BYTES.decodeBytes, whose
+//      function the backend's runtime library does not define, so no interpreter of the text can
+//      be linked) is could-not-apply, `backend-refused: llvm-kompile: <its log, scrubbed>`, where
+//      the matching step exited 0 and the log names no std::bad_alloc (codegenRefused). A matching
+//      step that exits nonzero is no refusal here (it gives no answer), whatever its log. Any other
+//      failure gives no answer (exit 1).
 //   3. The run: the interpreter on the start (PGM as the binding prints it) at depth -1, which the
 //      search reads as no bound (llvm-backend runtime/util/search.cpp take_search_steps: a finite
 //      depth counts states taken from the queue and drops the queue silently where it reaches 0,
@@ -72,8 +76,26 @@
 //      so nothing is cut from it. A run that does not end is kink's time_ms (LIFETIME_S here kills
 //      the process), never an answer. An interpreter that dies with the C++ runtime's report of an
 //      uncaught exception that is no std::bad_alloc (runCrashed) is could-not-apply,
-//      `backend-internal-error: <its exit and log>`; a death that leaves only an exit status gives
-//      no answer (exit 1).
+//      `backend-internal-error: <its exit and log>`. An interpreter that codegen built and that
+//      dies on the start by SIGABRT or SIGSEGV (exit 134 or 139) is could-not-apply,
+//      `backend-internal-error: <the signal and exit>` (runSignalled), only where the run's limits
+//      are the adapter's own, fixed and recorded, and no host's: the run had the systemd scope's
+//      guard (no RLIMIT_AS, so no allocation refused by an address-space limit that varies with the
+//      host; a kill at MemoryMax is SIGKILL and memory.events fails the run before this is read)
+//      and the stack limit RUN_STACK_KIB, 1 GiB (`ulimit -s` before the interpreter starts, the
+//      limit it then had recorded as `stack`). A finite stack can itself give SIGSEGV, to a
+//      recursion deeper than 1 GiB holds; so the claim is not that no limit could cause the
+//      signal, but that under one fixed limit, the same on every host, the death is determined by
+//      the text, the build and that limit, and is the interpreter's on its input: a backend that
+//      needs more than 1 GiB of stack for one start has failed on it. The interpreter also runs
+//      with the core-size limit 0: no core is ever read, and with the stack limit lifted the host's
+//      core handler took about three minutes per death (c35, c266) against two seconds without a
+//      core. c266 aborts and c35 faults on the same start at every run: under the host's 8 MiB
+//      default, with the limit lifted, and under 1 GiB (2026-11-29, at least twice each), so neither
+//      death is a stack overflow that 1 GiB brings on. Elsewhere (the RLIMIT_AS fallback, or a
+//      stack limit the hard limit does not allow) such a death gives no answer (exit 1). The reason
+//      omits the log: around a signal it holds only `timeout`'s line about a core dump, which
+//      depends on the host's core settings.
 //   4. The end, read by the binding (normalizeLlvmEndKoreSpellingNative over the text run; a8's
 //      ruling (d)): the finals it denotes, each once, each Float domain value at a FLOAT.Float-
 //      hooked sort written in kore.k's spelling of its value, a NaN or an infinity kept as written.
@@ -82,12 +104,25 @@
 //      is the evidence line's `float_spelling_refused` (with `floats` and the raw end); then finals-answer.mts
 //      reads each against MODULE at the start's sort, takes the end's normal form and builds
 //      `done(..)`. A search with no bound always ends with at least one final, so an end with none
-//      is no answer (exit 1), as is a final that does not read.
+//      is no answer (exit 1), as is a final that does not read, with two exceptions, each an
+//      adapter-refused could-not-apply:
+//        - the end is a KORE pattern (parseKoreNative reads it) and both readers refuse it: the
+//          binding cannot write it as kore.k's answer, e.g. a Float \dv with no canonical text
+//          (c460 `0.100000000e1p24x1`, no format of exponent width 1; c464 `..p24x0`); the reason
+//          is the binding's, which names the value. An end that is no KORE pattern at all stays no
+//          answer (exit 1): that is the end reader's gap, not a fact of the text;
+//        - a final does not read against MODULE (FinalUnread) and DEF itself is no valid KORE text
+//          by the binding (validity(), not null): the backend ran a text the binding refuses
+//          (t412-ill-sorted-application), so the adapter writes no end of it; the reason names
+//          the binding's violation of DEF and the final's. The adapter cannot tell from this
+//          whether the backend's final follows from the ill-sorted text or is ill-sorted of its own;
+//          on a valid DEF an unread final stays no answer (exit 1).
 //
 // The answer:
 //   final            {"end": "final", "cells": {"answer": done(..)}, "readings": [..], "metrics"}
 //   could-not-apply  the reason starts with exactly one prefix of REASON_PREFIXES: `adapter-refused:`
-//                    DEF or PGM that does not read, or a form step the binding refuses (0a, 0b);
+//                    DEF or PGM that does not read, a form step the binding refuses (0a, 0b), an
+//                    end the binding cannot write, or an unread final of an invalid DEF (4);
 //                    `backend-refused:` codegen's refusal (2); `backend-internal-error:` the
 //                    interpreter's crash on the start (3); after it the reason as given, kept raw.
 // `assumes`: ["free-constructors"] on every answer but `unavailable` (header, "The hypothesis").
@@ -101,8 +136,9 @@
 // canonical one); no view compares them. Every other answer's reason ends with the form counts.
 //
 // A run that gives no answer exits 1 with its reason on stderr: a codegen failure of no known
-// signature, a run that exits nonzero or outlives LIFETIME_S, a kill at the scope's MemoryMax, an
-// end the binding cannot read, an end with no final, a final that does not read. A malformed
+// signature, a run that exits nonzero (but as step 3 answers) or outlives LIFETIME_S, a kill at the
+// scope's MemoryMax, an end that is no KORE pattern, an end with no final, a final that does not
+// read on a valid DEF. A malformed
 // request exits 2, and so does a tool that is not the pin's.
 //
 // Memory and time, as reference-k-direct.mts bounds a reference process: each process in its own
@@ -151,8 +187,9 @@ export const START_READING = "kk:t439-kompiled-start#initializer-value";
 
 // Codegen failures read as the backend's refusal of the text (step 2): each signature was observed
 // in kink's bisection on c320's text (v1, v3, v4-noK: an uncaught std::out_of_range; v2: an abort;
-// v3: a segmentation fault), reported by llvm-kompile's own wrapper.
-export const CODEGEN_REFUSALS = ["terminate called after throwing an instance of", "Aborted", "Segmentation fault"];
+// v3: a segmentation fault), reported by llvm-kompile's own wrapper; and the linker's report of a
+// hook function the runtime library does not define (ld.lld, c751-c758: hook_BYTES_decodeBytes).
+export const CODEGEN_REFUSALS = ["terminate called after throwing an instance of", "Aborted", "Segmentation fault", "undefined symbol: hook_"];
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -163,6 +200,7 @@ export interface ObjectDefinition {
   patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
   normalizeEnd(sortJson: string, finalsJson: string[]): string[];
   toJson(pretty?: boolean): string;
+  validity(): string | null; // the first validity violation of the text, as JSON, or null
 }
 
 export interface Binding extends FinalsBinding {
@@ -288,7 +326,9 @@ function recordForm(a: Answer, form: Form | undefined): Answer {
 // One process's outcome: its exit status and its log (stdout then stderr), scrubbed.
 export type Step = { exit: number; log: string };
 export type BuildReply = { matching: Step; codegen: Step; built: boolean };
-export type RunReply = { exit: number; output: string | null; log: string };
+// `guard` and `stack`: the run's memory guard and the stack limit the interpreter had (step 3,
+// runSignalled); absent from transcripts recorded before they were kept.
+export type RunReply = { exit: number; output: string | null; log: string; guard?: "systemd-scope" | "rlimit-as"; stack?: string };
 
 export interface Backend {
   build(): Promise<BuildReply>;
@@ -318,8 +358,11 @@ export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 //   backend-refused:        codegen refuses the text (step 2, codegenRefused);
 //   backend-internal-error: the built interpreter dies on the start with the C++ runtime's report
 //                           of an uncaught exception other than an allocation failure (step 3,
-//                           runCrashed);
-//   adapter-refused:        DEF or PGM that does not read, or a form step the binding refuses (0a, 0b).
+//                           runCrashed), or by SIGABRT or SIGSEGV under the adapter's fixed
+//                           limits: the guard scope and the 1 GiB stack (step 3, runSignalled);
+//   adapter-refused:        DEF or PGM that does not read, a form step the binding refuses (0a,
+//                           0b), an end the binding cannot write, or an unread final of an invalid
+//                           DEF (step 4).
 export const BACKEND_REFUSED = "backend-refused:";
 export const BACKEND_INTERNAL_ERROR = "backend-internal-error:";
 export const ADAPTER_REFUSED = "adapter-refused:";
@@ -348,13 +391,26 @@ export function codegenRefused(b: BuildReply): boolean {
 // The interpreter's death on the start (step 3), read as the backend's internal error on the text:
 // it exited nonzero with the C++ runtime's report of an uncaught exception (RUNTIME_CRASHES), and
 // the log names no allocation failure (std::bad_alloc is a fact of the host's memory under the
-// RLIMIT_AS fallback, never of the text: that run gives no answer). It reads no exit status alone:
-// a segmentation fault or a kill leaves only a status, which a host's stack or memory limit gives
-// as well, so such a run gives no answer (exit 1). A kill at the scope's MemoryMax and a stop at
+// RLIMIT_AS fallback, never of the text: that run gives no answer). It reads no exit status alone;
+// a death that leaves only a status is runSignalled's. A kill at the scope's MemoryMax and a stop at
 // LIFETIME_S have already failed the run (guarded). This keeps codegenRefused's logic for the run.
 export const RUNTIME_CRASHES = ["terminate called after throwing an instance of"];
 export function runCrashed(r: RunReply): boolean {
   return r.exit !== 0 && !r.log.includes("bad_alloc") && RUNTIME_CRASHES.some((s) => r.log.includes(s));
+}
+
+// The built interpreter's death on the start by a signal, read as the backend's internal error on
+// the text (step 3): SIGABRT or SIGSEGV (`timeout` exits 128 + the signal), under the adapter's
+// fixed limits: the systemd scope's guard (no RLIMIT_AS; a kill at MemoryMax is SIGKILL, and
+// memory.events has already failed the run) and the stack limit RUN_STACK_KIB (`stack`, recorded
+// inside the guard just before the interpreter starts), and the log names no allocation failure.
+// A status alone under any other limits (the host's) is no fact of the text: that run gives no
+// answer (exit 1).
+export const RUN_SIGNALS: Record<number, string> = { 134: "SIGABRT", 139: "SIGSEGV" };
+// The interpreter's stack limit (step 3): 1 GiB, as `ulimit -s` sets and prints it, in KiB.
+export const RUN_STACK_KIB = "1048576";
+export function runSignalled(r: RunReply): boolean {
+  return r.exit in RUN_SIGNALS && r.guard === "systemd-scope" && r.stack === RUN_STACK_KIB && !r.log.includes("bad_alloc");
 }
 
 export interface Run {
@@ -409,11 +465,19 @@ async function runOnForm(r: Run): Promise<Answer> {
   // Step 3: the search from the start, no bound.
   const ran = await r.backend.run(r.binding.printKoreNative(init.json));
   if (runCrashed(ran)) return couldNotApply(`${BACKEND_INTERNAL_ERROR} the search interpreter exited ${ran.exit}: ${ran.log.slice(-4000)}`, [...HYPOTHESIS, START_READING]);
+  if (runSignalled(ran)) {
+    return couldNotApply(
+      `${BACKEND_INTERNAL_ERROR} the search interpreter, built by codegen, died on the start by ${RUN_SIGNALS[ran.exit]} (exit ${ran.exit}), with a stack limit of 1 GiB and no memory bound reached`,
+      [...HYPOTHESIS, START_READING],
+    );
+  }
   if (ran.exit !== 0 || ran.output === null) fail(1, `the search interpreter exited ${ran.exit}: ${ran.log.slice(-4000)}`);
 
   // Step 4: the end, through the binding, each Float in kore.k's spelling, then done(..). Where the
   // binding refuses to respell a Float (above range or unreadable), the end is read by the plain
   // reader, that Float kept as the backend wrote it, and the refusal goes to the evidence line.
+  // Where the plain reader refuses too, an end that is a KORE pattern is one the binding cannot
+  // write as kore.k's answer (adapter-refused, its reason); an end that is none gives no answer.
   let end: { finals: string[]; floats: FloatSpelled[] };
   let spellingRefused: string | null = null;
   try {
@@ -423,7 +487,12 @@ async function runOnForm(r: Run): Promise<Answer> {
     try {
       end = JSON.parse(r.binding.normalizeLlvmEndNative(r.form.text, ran.output));
     } catch (e2) {
-      fail(1, `the interpreter's end does not read: ${message(e2)}`);
+      try {
+        r.binding.parseKoreNative(ran.output);
+      } catch (e3) {
+        fail(1, `the interpreter's end does not read: ${message(e2)}`);
+      }
+      return couldNotApply(`${ADAPTER_REFUSED} the interpreter's end cannot be written as kore.k's answer: ${message(e2)}`, [...HYPOTHESIS, START_READING]);
     }
   }
   r.floats?.(end.floats, spellingRefused, ran.output);
@@ -435,8 +504,11 @@ async function runOnForm(r: Run): Promise<Answer> {
       metrics: { "llvm-floats-canonicalised": end.floats.length }, assumes: [...ASSUMES],
     };
   } catch (e) {
-    if (e instanceof FinalUnread) fail(1, e.message);
-    throw e;
+    if (!(e instanceof FinalUnread)) throw e;
+    // A final of a text the binding finds invalid: the backend ran a text the binding refuses.
+    const violation = r.object.validity();
+    if (violation !== null) return couldNotApply(`${ADAPTER_REFUSED} DEF is no valid KORE text (${violation}), and ${e.message}`, [...HYPOTHESIS, START_READING]);
+    fail(1, e.message);
   }
 }
 
@@ -474,10 +546,11 @@ export function tools(): Tools {
   return found;
 }
 
-// A process's log made the same at every run and free of a host path: this run's scratch directory
-// and the pid llvm-kompile's wrapper prints beside a signal are replaced; the rest is kept.
+// A process's log made the same at every run and free of a host path: this run's scratch directory,
+// the pid llvm-kompile's wrapper prints beside a signal, and the name of the object file it makes
+// with mktemp (`tmp.XXXXXXXXXX.o`, which the linker names in its report) are replaced; the rest is kept.
 export function scrubLog(log: string, dir: string): string {
-  return log.split(dir).join("<workdir>").replace(/(utils\.sh: line \d+: )\d+ /g, "$1<pid> ");
+  return log.split(dir).join("<workdir>").replace(/(utils\.sh: line \d+: )\d+ /g, "$1<pid> ").replace(/\btmp\.[A-Za-z0-9]{10}\.o\b/g, "tmp.<random>.o");
 }
 
 const body = (name: string) =>
@@ -524,8 +597,13 @@ export class LiveBackend implements Backend {
 
   async run(startKore: string): Promise<RunReply> {
     fs.writeFileSync(path.join(this.dir, "start.kore"), startKore);
-    const step = await guarded(this.dir, "run", [path.join(this.dir, "search"), "start.kore", SEARCH_DEPTH, "end.kore"]);
-    return { exit: step.exit, output: readIn(this.dir, "end.kore"), log: step.log };
+    // The stack limit set to RUN_STACK_KIB (where the hard limit allows) and the limit then in force
+    // recorded, inside the guard, just before the interpreter replaces the shell (runSignalled).
+    const step = await guarded(this.dir, "run", [
+      "bash", "-c", `ulimit -s ${RUN_STACK_KIB} 2>/dev/null; ulimit -c 0; ulimit -s > run.stack; exec "$@"`, "_",
+      path.join(this.dir, "search"), "start.kore", SEARCH_DEPTH, "end.kore",
+    ]);
+    return { exit: step.exit, output: readIn(this.dir, "end.kore"), log: step.log, guard: guard(), stack: readIn(this.dir, "run.stack")?.trim() };
   }
 }
 

@@ -1437,10 +1437,7 @@ fn load_readings(
     };
     let mut readings = Vec::new();
     if value_productions.iter().any(owes_definedness) {
-        readings.push(crate::open_point::ParameterReading::of(
-            crate::open_point::OpenPoint::ANYWHERE_PRODUCTION_VALUE,
-            crate::open_point::IS_VALUE,
-        ));
+        readings.push(crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE);
     }
     if totals.iter().any(owes_definedness) {
         readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);

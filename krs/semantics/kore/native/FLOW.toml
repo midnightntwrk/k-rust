@@ -339,15 +339,13 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # KK-WAVE0-S2-ASSOC; a claim sentence KK-WAVE0-S2-CLAIM; a string literal written as a pattern
 # KK-WAVE0-S2-STRING. Each `reaches` is kore.k's answer by krust krun on the control's text and start
 # (READINGS readings{}()), of kore.k at kdbatch1 over main b6d4e10fba (2026-11-29), read with
-# answer.ts. Each waiver goes when the slice that reads its construct lands.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1000-float-transcendental-at-zero/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t725 and t531 (settled) give expFloat and cosFloat 1.0 at a zero and sin, atan, log, tan, asin and acos a zero at their listed instances, which ==Float parts from no zero (t144 (1), (2)): the end is c(1.0, 1.0, true x6); kore.k reads no FLOAT hook but the literal and answers the hook ticket"
-
+# answer.ts. Each waiver goes when the slice that reads its construct lands. FLOATREST (2026-11-29)
+# read FLOAT.exponent, FLOAT.float2int at a NaN and STRING.floatFormat at "%Rb": c1004, c1005 and
+# c1007 equal their ends (krust krun of kore.k at kdfloatrest, answer.ts), and their waivers are gone.
+# FLOATZERO (2026-11-29) read exp, cos, sin, atan, log, tan, asin, acos and atan2 at their ruled
+# points, a zero whose sign is unnamed read back by the comparisons, and Float2String and
+# String2Float: c1000, c1003 and c1006 equal their ends (krust krun of kore.k at kdfloatzero,
+# answer.ts --expect), and their waivers are gone.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1001-float-integral-max-min-root/kore-k.toml"
@@ -363,46 +361,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t535-float-pow-exact"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k reads none of FLOAT.pow, FLOAT.rem or FLOAT.rat2float and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1003-float-atan2-order/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t532-float-atan2"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "the end is open on t532's argument order, and {c(true)} under its decided default ordinate-first (atan2Float(0.0, 1.0) a zero); kore.k reads no FLOAT.atan2 and answers the hook ticket, so no kore.k mutant takes abscissa-first yet (the end-defaults fault check.py reports, left for the FLOAT slice)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1004-float-exponent-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t728-float-exponent"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "the end is open on t728's point, and {c(0, -1, 0)} under its decided default exponent; kore.k reads no FLOAT.exponent and answers the hook ticket, so no kore.k mutant takes field yet (the end-defaults fault check.py reports, left for the FLOAT slice)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1005-float-float2int-nan/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t143-float-special-operands"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t143's point float2int-non-finite has the one reading rest, by t296 (settled): Float2Int(NaN) is one integer none names, so the end is the unnamed c(f2i(NaN)); kore.k reads no FLOAT.float2int and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1006-string-float2string-string2float/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t471-float2string-spelling"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t471 (settled) makes String2Float of Float2String(F) F itself, format kept, and t470 (settled) gives String2Float no value at \"abc\": the end is c1(1.5, 1.0f); kore.k reads neither STRING.float2string nor STRING.string2float and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1007-string-floatformat-binary/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t797-floatformat-hex-binary"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t797 (2) and (7), under every reading of its open point: Float2String(1.0, \"%Rb\") is one string no sentence names, so the end is the unnamed c(ff(1.0, \"%Rb\")); kore.k reads no STRING.floatFormat and answers the hook ticket"
 
 [[waiver]]
 check = "expectation"
@@ -475,9 +433,9 @@ reason = "t772, t778 and t782: Stream's and FFIType's constructors are apart and
 # Both projections are required: the answer cell, and acceptance. time_ms is 600000: reference K
 # running a kompiled catalogue case under kore.k takes 1.5 to 4.5 minutes, and a run stopped by the
 # clock is never cached and compares nothing. An implementation's run is an outside command, which
-# [budget] baseline_max_work does not bound; only its own time_ms stops it. memory_mb (here and on
-# reference-k-direct) is 16384, the MemoryMax of the reference memory guard's scope
-# (scripts/reference-memory-guard.sh), so `compare --jobs` admits a run only where that fits.
+# [budget] baseline_max_work does not bound; only its own time_ms stops it. memory_mb here is 16384,
+# the MemoryMax of the reference memory guard's scope (scripts/reference-memory-guard.sh), so
+# `compare --jobs` admits a run only where that fits.
 [[implementation]]
 name = "reference-k-kore-k"
 command = ["bun", "adapters/reference-k-kore-k.mts"]
@@ -509,12 +467,16 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # minutes. It is given the inputs as every implementation here is: DEF is the text the
 # case document's `$file` names (tools/expect.ts), which the adapter writes to its own temporary
 # directory. Its pair claim with reference-k-kore-k is the [[check]] l2-agrees-with-l1 below.
+# memory_mb is 2048, about twice the peak kink measured over 36 fill jobs of this leg and
+# llvm-direct (whole process trees, kore-rpc and clang included: mostly 120-250 MB, peak 787 MB,
+# 2026-11-29). It only admits a run under `compare --jobs` and is in no key, so changing it re-keys
+# nothing; the adapter's own guard scope (MemoryMax 16 GiB) still caps an outlier.
 [[implementation]]
 name = "reference-k-direct"
 command = ["bun", "adapters/reference-k-direct.mts"]
 given = "inputs"
 time_ms = 300000
-memory_mb = 16384
+memory_mb = 2048
 identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
 answers = "answers-l2/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
@@ -547,8 +509,10 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # The memory bound: the command is adapters/krust-direct-capped.sh, which runs the adapter in a user
 # systemd scope of MemoryMax=8G (no swap), so a run of krust that keeps growing is killed alone and
 # reported a failed run, instead of starving the host (2026-11-28: two runs reached 43G and 48G at
-# a looping `\equals` branch); where no scope can be made it fails closed. memory_mb is that bound.
-# The identity names the wrapper, since the bound is part of what the leg runs.
+# a looping `\equals` branch); where no scope can be made it fails closed. memory_mb is 1024, about
+# six times the peak kink measured over all 509 requests of this leg (175 MB, 2026-11-29; a8's
+# ruling): it only admits a run under `compare --jobs` and is in no key, and the scope's MemoryMax=8G
+# still bounds an outlier. The identity names the wrapper, since the bound is part of what the leg runs.
 # DEPTH, the command's second argument, is krust's step bound for the search, 100 here rather than
 # the adapter's default 100000. Measured 2026-11-28 by capped `compare --only krust-direct` runs of
 # the whole corpus (269 rows) at several bounds: with the binding at 56d858ba62, every row's end,
@@ -561,7 +525,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "krust-direct"
 command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
-memory_mb = 8192
+memory_mb = 1024
 given = "inputs"
 identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KRUST_DIRECT_BINDING"] }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
@@ -590,20 +554,25 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # name agreed with kink; no catalogue reading states it, so `readings` do not; a final's metric
 # llvm-stated-facts-skipped counts the facts its run left out. Acceptance is codegen's (the
 # interpreter is built) and the run's (it ends and its end reads), never the matching step's exit
-# status; codegen's own crash on a text (the signatures the bisection observed) is could-not-apply
-# backend-refused, and the interpreter's death with the C++ runtime's report of an uncaught
-# exception other than bad_alloc is could-not-apply backend-internal-error. Its identity is the two adapter files,
+# status; codegen's own crash on a text (the signatures the bisection observed) and a link refusal
+# after matching (an undefined hook_ symbol, c751-c758) are could-not-apply backend-refused; the
+# interpreter's death with the C++ runtime's report of an uncaught exception other than bad_alloc,
+# or by SIGABRT or SIGSEGV under the guard scope with the adapter's fixed 1 GiB stack limit (c266, c35), is could-not-apply
+# backend-internal-error; an end the binding cannot write in kore.k's spelling (a Float with no
+# canonical text, c460, c464) and an unread final on a DEF the binding finds invalid (t412) are
+# could-not-apply adapter-refused (ADAPT4, adapters/llvm-direct.mts's header). A matching step that
+# exits 1 still gives no answer. Its identity is the two adapter files,
 # the pin, kore-syntax.k (as L2's), and `env` LLVM_DIRECT_BINDING, this leg's own variable naming
 # the binding's .node file (a pinned copy of the build at main 26bfc65106), apart from KORE_K_BINDING
 # and KRUST_DIRECT_BINDING so that the L2 and L3 identities
 # do not move. Its answers are committed records (answers-llvm/). Measured 2026-11-29: a control
-# answers in about 3 s (codegen included). memory_mb is the guard scope's MemoryMax, as on L2.
+# answers in about 3 s (codegen included). memory_mb is 2048, from the same measurement as L2's.
 [[implementation]]
 name = "llvm-direct"
 command = ["bun", "adapters/llvm-direct.mts"]
 given = "inputs"
 time_ms = 600000
-memory_mb = 16384
+memory_mb = 2048
 identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"], env = ["LLVM_DIRECT_BINDING"] }
 answers = "answers-llvm/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]

@@ -4978,6 +4978,15 @@ module KORE-NATIVE
   rule ticketFnLhs()     => "KK-WAVE0-S2-FN-LHS"
   rule ticketHook()      => "KK-WAVE0-S2-HOOK"
   rule ticketParam()     => "KK-WAVE0-S2-PARAM"
+  // FFI.free where section 11's KKWORLD does not read it (worldDecl): at a signature other than K's
+  // (SortKItem{}) : SortK{}, or in a text that declares no dotk{}() : SortK{}. K's text states #free's
+  // value, .K, at K's sorts only (kk:t778-ffi-hooks-ffitype (2)); what a hook is at other sorts is
+  // kk:t207-hook-result-sort's point, which kore.k does not read for FFI.free: its ticket, named
+  // under t207 (hookTicket, given to the gate's symGate where it names a hooked symbol).
+  syntax String ::= ticketFreeSig()             [function, total, symbol(ticketFreeSig)]
+                  | hookTicket(Map, KoreSymbolId) [function, total, symbol(hookTicket)]
+  rule ticketFreeSig() => "KK-T207-FFI-FREE-SIG"
+  rule hookTicket(At, F:KoreSymbolId) => #if hookIs(At, F, "FFI.free") #then ticketFreeSig() #else ticketHook() #fi
   rule ticketSide()      => "KK-WAVE0-S2-SIDE"
   rule ticketRhsVar()    => "KK-WAVE0-S2-RHS-VAR"
   rule ticketNonGround() => "KK-WAVE0-S2-NONGROUND"
@@ -5078,7 +5087,7 @@ module KORE-NATIVE
   // Another symbol, an H1 hook at a failing signature among them, is named by its declaration
   // (symGate). (H0's argument not written as a \dv, ticketAddArg here, is evaluated since H1.)
   rule addGate(true, _, _, _) => notRead(ticketAddSig())
-  rule addGate(false, Sy, At, F:KoreSymbolId) => symGate(Sy, At, F, ticketHook(), ticketParam())
+  rule addGate(false, Sy, At, F:KoreSymbolId) => symGate(Sy, At, F, hookTicket(At, F), ticketParam())
 
   // A symbol the gate does not read, by its declaration and attributes, the first that holds:
   // hooked (the hooked-symbol keyword, or a hook attribute), H; carrying function, Fn; declared
@@ -5671,7 +5680,8 @@ module KORE-NATIVE
   // place; MInt2Bytes off width 256 is one unnamed Bytes, below). No sentence describes signExtendMInt
   // or Bytes2MInt (domains.md:3057-3067 describe roundMInt alone; kk:t473-mint-bytes-conversion (3),
   // kk:t563-mint-sext (3)): they are read as HOOK-UNDESCRIBED's (section 11, after the unnamed values),
-  // with no host call; the library's own {Width} declarations stay the gate's ticketParam.
+  // with no host call, at the library's own {Width1, Width2} and {Width} declarations too (section 16,
+  // KDPARAM), since their value is the same at every instance.
   rule hookValue("MINT.bitwidth", ListItem(hMInt(N, U))) => mint1("MINT.bitwidth", N, U)
   rule hookValue("MINT.uvalue", ListItem(hMInt(N, U))) => mint1("MINT.uvalue", N, U)
   rule hookValue("MINT.svalue", ListItem(hMInt(N, U))) => mint1("MINT.svalue", N, U)
@@ -5928,7 +5938,7 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, argsOf(At, Vs)) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
@@ -6023,6 +6033,47 @@ module KORE-NATIVE
   rule keqUnnBy(true, noWhy, undecided(A:Answer)) => hargsUnnKeq(A) requires unnLeafAnswer(A)
   rule keqUnnBy(_, W, M) => keqBy(W, M) [owise]
   rule unnLeafAnswer(A:Answer) => A ==K unsupported(ticketDvMatch()) orBool A ==K silentAnswer()
+  //   An unnamed value read back as an argument (FLOATZERO, section 15): where the text states of an
+  // unnamed value what a hook H's value at it depends on, H reads that and not the unnamed value
+  // (unnReads, before unnArgs). The fact is read from the argument's head's value as hookApp computes
+  // it (headHVal: its hook at its own arguments, read as hookArgs reads them), never from its
+  // spelling, so a mutation of that value changes the reading at once, as hookUnnamedAt's fact does
+  // (section 12). unnReadAs(H, V) is the argument H reads for the head's value V, hNoRead where H
+  // reads none (every hook and value but those section 15 names); readsUnn(H) the hooks that read
+  // some. An argument not read so keeps argsOf's reading.
+  syntax HVal ::= "hNoRead" [symbol(hNoRead)]
+                | unnReadAs(String, HVal)                       [function, total, symbol(unnReadAs)]
+                | headHVal(Facts, KorePattern)                  [function, total, symbol(headHVal)]
+                | headHValAt(Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(headHValAt)]
+                | hookHValBy(String, HArgs)                     [function, total, symbol(hookHValBy)]
+  syntax Bool ::= readsUnn(String)  [function, total, symbol(readsUnn)]
+                | isUnnHVal(HVal)   [function, total, symbol(isUnnHVal)]   // a value hookApp writes as the unnamed application
+  syntax HArgs ::= unnReads(Facts, String, KorePatterns, HArgs) [function, total, symbol(unnReads)]
+                 | unnReadAll(Facts, String, KorePatterns)      [function, total, symbol(unnReadAll)]
+                 | unnReadBy(HVal, HArgs, HArgs)                [function, total, symbol(unnReadBy)]   // H's reading, argsOf's, the rest's
+  rule unnReadAs(_, _) => hNoRead [owise]
+  rule readsUnn(_) => false [owise]
+  rule isUnnHVal(hUnnamed) => true
+  rule isUnnHVal(_) => false [owise]
+  rule unnReads(Fa, H, Vs:KorePatterns, hargsNoDv) => unnReadAll(Fa, H, Vs) requires readsUnn(H)
+  rule unnReads(_, _, _, A) => A [owise]
+  rule unnReadAll(_, _, .KorePatterns) => hargs(.List)
+  rule unnReadAll(facts(Fu, Di, In, At, Sy), H, `kore'Patterns`(V:KorePattern, Vs:KorePatterns))
+    => unnReadBy(unnReadAs(H, headHVal(facts(Fu, Di, In, At, Sy), V)),
+                 argOf(At, V, unnReadAll(facts(Fu, Di, In, At, Sy), H, Vs)),
+                 unnReadAll(facts(Fu, Di, In, At, Sy), H, Vs))
+  rule unnReadBy(hNoRead, A, _) => A
+  rule unnReadBy(V, _, hargs(L)) => hargs(ListItem(V) L) requires V =/=K hNoRead
+  rule unnReadBy(_, A, _) => A [owise]
+  rule headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => headHValAt(h1Sym(Sy, At, G), facts(Fu, Di, In, At, Sy), G, Ps)
+  rule headHVal(_, _) => hNoRead [owise]
+  rule headHValAt(true, facts(Fu, Di, In, At, Sy), G:KoreSymbolId, Ps:KorePatterns)
+    => hookHValBy(hookOf(At, G), unnTotal(oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy, hookArgs(facts(Fu, Di, In, At, Sy), hookOf(At, G), Ps)))
+  rule headHValAt(false, _, _, _) => hNoRead
+  rule hookHValBy(H, hargs(L)) => hookValue(H, L)
+  rule hookHValBy(H, hargsUnnamed) => unnValue(H)
+  rule hookHValBy(_, _) => hNoRead [owise]
 
   // ---------------------------------------------------------------- HOOK-UNDESCRIBED: hooks K's text describes nowhere
   //
@@ -6059,8 +6110,9 @@ module KORE-NATIVE
   // gate's KK-WAVE0-S2-HOOK; control c994), and so does a hook string that names no hook of K's
   // library, t405 (14)'s other case: kore.k holds no list of the library's hooks to tell it by
   // (KK-HOOK-UNDESCRIBED, native/TICKETS.toml). A declaration with sort parameters (the library's own
-  // {Width} declarations of signExtendMInt and Bytes2MInt) stays the gate's ticketParam (undDecl), and
-  // one without function{}() keeps the gate's ticket: t468's point is of a function (undSym).
+  // {Width1, Width2} and {Width} declarations of signExtendMInt and Bytes2MInt) is read at each
+  // instance by section 16's KDPARAM (silentParamApp), by these rules, and one without function{}()
+  // keeps the gate's ticket: t468's point is of a function (undSym).
   syntax UndClass ::= "undKrefl" [symbol(undKrefl)]   // kk:t792-kreflection-sort-getsymbol's hooks
                     | "undStrCat" [symbol(undStrCat)] // kk:t793-string-category-results's hooks
                     | "undMInt"   [symbol(undMInt)]   // MINT.sext and MINT.bytes2MInt (t563 (3), t473 (3))
@@ -6137,15 +6189,19 @@ module KORE-NATIVE
   //     STRING.uuid (t468 itself), the IO hooks but remove (kk:t787-io-world-results (4)), KREFLECTION's
   //     argv, configuration, fresh, getenv and kompiledDir (kk:t775-kreflection-world (8)), FFI's
   //     address, alloc, bytes_address, call, call_variadic, read and write (kk:t788-ffi-world-results
-  //     (4)), TIMER's two (kk:t781-timer-world (5)), UNIFICATION's seven (kk:t789-unification-world-results
-  //     (5)), and IO.remove declared without its one-value fact (t771 (13)).
+  //     (4)), TIMER's two (kk:t781-timer-world (5)), and IO.remove declared without its one-value fact
+  //     (t771 (13)); UNIFICATION's seven (kk:t789-unification-world-results (5)) the same, by a rule of
+  //     their own (rule [t789-unification-rest]).
   // Signatures. Except FFI.free, no signature is tested: K's text states no value of these hooks at
   // any argument, so at the sorts where it states them the symbol convention adds nothing
   // (kk:t405-hook-attribute [ruling.kore] (2), its last sentence), as it adds nothing at any other
   // sort; only the declaration's own attributes and sentences constrain the application, the same
   // answer either way. A declaration with sort parameters (the library's own {Sort} declarations of
-  // UNIFICATION.rename and UNIFICATION.freezeVariables) stays the gate's ticketParam (undDecl), and one
-  // without function{}() keeps the gate's ticket: t468's point is of a function.
+  // UNIFICATION.rename and UNIFICATION.freezeVariables) is read at each instance by section 16's
+  // KDPARAM (silentParamApp), by these rules; one without function{}() keeps the gate's ticket:
+  // t468's point is of a function. FFI.free at another signature, or where the text declares no
+  // dotk{}() : SortK{}, is kk:t207-hook-result-sort's point (a hook at sorts where K's text does not
+  // state it) and answers its ticket, KK-T207-FFI-FREE-SIG (hookTicket, section 10).
   //   Which hooks are world-dependent is a fact of the catalogue, not of kore.k's rules: worldClass is
   // its explicit set, the 42 hooks N1.json's hook rows class W (n1/N1.json rows[].detail.class), each
   // under the entry N1's row names; native/tools/undescribed.ts --check compares this set with N1's by
@@ -6244,7 +6300,11 @@ module KORE-NATIVE
   rule worldOne(wFree) => worldRest(wFree)   // the stated value, whether or not a one-value fact is written
   rule worldOne(wNone) => hNone
   rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK
-  rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone
+  rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone andBool W =/=K wUnif
+  // UNIFICATION's seven, at a declaration with or without sort parameters (KDPARAM, section 16):
+  // kk:t789-unification-world-results (5) takes t468's point with t468's readings, decided rest by
+  // t468's registry row; a rule of its own so that each of t789's readings has its own edit.
+  rule [t789-unification-rest]: worldRest(wUnif) => hRest
   rule worldRest(wNone) => hNone   // no hook of the set: hookArgs gives hargsWorld at none
 
   // A \dv in a left side (lhsGate, section 10): of a domain read, as ctorTerm reads it; else its ticket.
@@ -6698,7 +6758,7 @@ module KORE-NATIVE
   //     index. The registry row departs from it to rest (row rfind-below-zero, kind depart;
   //     native/DEFAULTS.toml), which asserts no value and so contradicts no reading: one rule for
   //     both hooks ([t494-below-zero-rest], rfindBelowZero), the application stays a residual. Its
-  //     alternatives, taken: t494-below-zero-below-zero-not-found-taken (-1),
+  //     alternatives, taken: t494-below-zero-bound-at-or-before-taken (-1),
   //     t494-below-zero-below-zero-no-value-taken (no value) and
   //     t494-below-zero-bound-at-or-after-taken (the last occurrence in S).
   syntax HDom ::= rfindBelowZero() [function, total, symbol(rfindBelowZero)]
@@ -8068,7 +8128,7 @@ module KORE-NATIVE
   rule hookUnnamedAt(true, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
     => hookUnnamedBy(hookOf(At, F), unnTotal(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookArgs(facts(Fu, Di, In, At, Sy), hookOf(At, F), Ps)))
   rule hookUnnamedAt(false, _, _, _) => false
-  rule hookUnnamedBy(H, hargs(L)) => hookValue(H, L) ==K hUnnamed
+  rule hookUnnamedBy(H, hargs(L)) => isUnnHVal(hookValue(H, L))   // hUnnamed, or FLOATZERO's hZeroAny and hF2s (section 15)
   rule hookUnnamedBy(H, hargsUnnamed) => unnValue(H) ==K hUnnamed   // at an unnamed argument (KDUNNAMED, section 11)
   rule hookUnnamedBy(_, _) => false [owise]
   rule guardBy(_, kApart) => noWhy
@@ -9681,6 +9741,8 @@ module KORE-NATIVE
   // (which value it names is kk:t144-float-comparisons's point, ends or rest); fSome(T) a literal
   // that has a value of its format which kore.k does not compute (its ticket T); fMaybe(T) a literal
   // of which the readings part on whether it has a value (its ticket T).
+  // FLOATREST (2026-11-29) reads exponentFloat, Float2Int at a non-finite operand and floatFormat at
+  // "%Rb", after the arithmetic below (HOOK-PLAN 6.2 (a), "FLOATREST").
   syntax FDat ::= fVal(Float)           [symbol(fVal)]
                 | fNaN(Int, Int)        [symbol(fNaN)]   // its format, N and M
                 | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
@@ -10550,6 +10612,213 @@ module KORE-NATIVE
   rule fClassFq(fq(Z, D, E), N, M) => fClassQ(absInt(Z) *Int (2 ^Int E), D, N, M) requires E >=Int 0
   rule fClassFq(fq(Z, D, E), N, M) => fClassQ(absInt(Z), D *Int (2 ^Int (0 -Int E)), N, M) requires E <Int 0
 
+  // FLOATREST (2026-11-29): exponentFloat, Float2Int at a non-finite operand, and floatFormat at the
+  // conversion b. None is evaluated by krust, kore.k's host, but Float2Int (exponentFloat,
+  // floatFormat: e1's E4 inventory), so no host hook is called below but the reader's.
+  rule hookSig("FLOAT.exponent")    => hsig(ListItem("FLOAT.Float"), "INT.Int")
+  rule hookSig("FLOAT.float2int")   => hsig(ListItem("FLOAT.Float"), "INT.Int")
+  rule hookSig("STRING.floatFormat") => hsig(ListItem("FLOAT.Float") ListItem("STRING.String"), "STRING.String")
+  rule hookValue("FLOAT.exponent", ListItem(hFl(D)))  => fExpo(D)
+  rule hookValue("FLOAT.float2int", ListItem(hFl(D))) => fF2i(D)
+  rule hookValue("STRING.floatFormat", ListItem(hFl(D)) ListItem(hStr(S))) => fFmtStr(D, S)
+  syntax String ::= ticketFloatPointUnread() [function, total, symbol(ticketFloatPointUnread)]   // a point of a hook read elsewhere
+  rule ticketFloatPointUnread() => "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+  // exponentFloat (1524-1527): kk:t728-float-exponent's open point, whether the value is the biased
+  // exponent field or the exponent e of the datum's value (+ or -) 1.f x 2^e, which the registry
+  // decides exponent (parameter float-exponent-value). The entry's dispute is inside the function, so
+  // kore.k computes it in K (HOOK-PLAN 6.2 (a), INT.powmod's pattern), and krust does not evaluate
+  // FLOAT.exponent besides. At a normal datum (e >= 2 - 2^(M-1), not below the format's normal range,
+  // t728 (2)) e is the greatest K with 2^K <= |F|, which fE2 finds by exact comparisons with powers of
+  // two, the writer's own step: rule t728-float-exponent-exponent. At a zero the reading names no e,
+  // and exponentFloat is total, so its value is one integer the text does not name (t728 (3), (4)(b);
+  // kk:t296-total-silent-hook): the unnamed application, rule t728-exponent-zero-unnamed. Alternative:
+  // the reading field, e + 2^(M-1) - 1 at a normal datum and 0 at a zero (t728-field-taken, both
+  // rules). A subnormal datum, a NaN and the infinities are not ruled (t728 (6)): a NaN literal and a
+  // token keep their own tickets, a subnormal datum ticketFloatPointUnread, a past-range literal its
+  // ticket as at every hook but the four t296 rules name.
+  syntax HVal ::= fExpo(FDat)              [function, total, symbol(fExpo)]
+                | fExpoBy(Bool, Float)     [function, total, symbol(fExpoBy)]    // zero
+                | fExpoAt(Bool, Int, Int)  [function, total, symbol(fExpoAt)]    // normal, e, M
+  rule fExpo(fVal(F)) => fExpoBy(F ==Float 0.0, F)
+  rule fExpo(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fExpo(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fExpo(fSome(T)) => hTicket(T)
+  rule fExpo(fMaybe(T)) => hTicket(T)
+  rule [t728-exponent-zero-unnamed]: fExpoBy(true, _) => hUnnamed
+  rule fExpoBy(false, F)
+    => fExpoAt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F))
+                 >=Int 2 -Int 2 ^Int (exponentBitsFloat(F) -Int 1),
+               fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)),
+               exponentBitsFloat(F))
+  rule [t728-float-exponent-exponent]: fExpoAt(true, E, _) => hInt(E)
+  rule fExpoAt(false, _, _) => hTicket(ticketFloatPointUnread())
+  // Float2Int (1653-1655, 1662) at a NaN literal and at a token Infinity:
+  // kk:t143-float-special-operands's point float2int-non-finite, whose one reading is rest (registry
+  // parameter float-to-int-non-finite): the sentence names the nearest integer, and no integer is
+  // nearest a NaN, nor an infinity under t144's ends, while under t144's rest the token's value is
+  // the interpretation's; Float2Int is total, so its value is one integer the text does not name
+  // (kk:t296-total-silent-hook, whose own instance Float2Int(NaN) is): the unnamed application. A
+  // reading with no value there contradicts total (t296 (4)) and is none. At a number, the rounding
+  // to the nearest integer and its ties, not read yet (ticketFloatPointUnread).
+  syntax HVal ::= fF2i(FDat) [function, total, symbol(fF2i)]
+  rule [t143-float2int-non-finite-rest]: fF2i(fNaN(_, _)) => hUnnamed
+  rule [t143-float2int-infinity-rest]: fF2i(fInf(_, _, _)) => hUnnamed
+  rule fF2i(fVal(_)) => hTicket(ticketFloatPointUnread())
+  rule fF2i(fSome(T)) => hTicket(T)
+  rule fF2i(fMaybe(T)) => hTicket(T)
+  // Float2String(Float, format) (1806-1808, 1814) at a number and the format "%Rb", MPFR's conversion
+  // b of type R: kk:t797-floatformat-hex-binary (2) and (7), under every reading of its open point
+  // (the leading digit of a and A, which b does not reach): the manual gives each Float a string, so
+  // the application has exactly one value, and its layout is MPFR's alone to state, which no sentence
+  // names: the unnamed application. Any other format, and a literal that is no number, not read yet.
+  syntax HVal ::= fFmtStr(FDat, String) [function, total, symbol(fFmtStr)]
+  rule [t797-floatformat-binary-unnamed]: fFmtStr(fVal(_), S) => hUnnamed requires S ==String "%Rb"
+  rule fFmtStr(fVal(_), S) => hTicket(ticketFloatPointUnread()) requires S =/=String "%Rb"
+  rule fFmtStr(fNaN(_, _), _) => hTicket(ticketFloatNaN())
+  rule fFmtStr(fInf(_, _, _), _) => hTicket(ticketFloatInfinity())
+  rule fFmtStr(fSome(T), _) => hTicket(T)
+  rule fFmtStr(fMaybe(T), _) => hTicket(T)
+
+  // FLOATZERO (2026-11-29): the transcendental hooks, atan2, Float2String and String2Float, at the
+  // points their entries rule. krust evaluates none of exp, cos, sin, atan, log, tan, asin, acos and
+  // atan2 (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), and at each point read
+  // below the text states the value itself (1.0, a zero of the format, an unnamed value, none), so no
+  // host hook is called but the reader's and the comparisons'.
+  //   A zero of the format whose sign is unnamed (hZeroAny(N, M)): a result the text states to have
+  // the value 0, a datum of the operand's format, and names neither zero of (kk:t247-float-round-integral
+  // (4)'s form, which kk:t725-float-exp-sin-cos-atan (3), kk:t531-float-log-tan-asin-acos (3) and
+  // kk:t532-float-atan2's ordinate-first answer take). The operation is a function and the text
+  // states a value, so the application is one element, and which datum is named by no sentence: it
+  // is written as the unnamed application (encodeH, evHookUnnamed), as hUnnamed is, and read as one
+  // element where hookUnnamedBy (section 12) reads its head's value (isUnnHVal). What the text does
+  // state of it, its value 0 and its format, is read back where it suffices (unnReads, section 11):
+  // by ==Float, <=Float, <Float, >=Float and >Float, whose value is the comparison of the two values
+  // (kk:t144-float-comparisons (1)) and so the same at both zeros (0.0 ==Float -0.0 is true, its
+  // (2)), so the argument is read as the zero of its format built by Int2Float, which neither of them
+  // tells from the other. Every other hook keeps the unnamed argument as before (signFloat, --Float
+  // and /Float at it tell the zeros apart).
+  //   Float2String's unnamed string (hF2s(D)): the one string Float2String gives the number D, which
+  // the text names none of (kk:t471-float2string-spelling), written as the unnamed application too;
+  // what t471 states of it, that String2Float of it is D itself, the same element, its format kept,
+  // is read back by STRING.string2float alone.
+  syntax HVal ::= hZeroAny(Int, Int) [symbol(hZeroAny)]   // a zero of the format N, M, its sign unnamed
+                | hF2s(FDat)         [symbol(hF2s)]       // Float2String's one string at D, unnamed
+  rule encodeH(_, hZeroAny(_, _)) => evHookUnnamed
+  rule encodeH(_, hF2s(_)) => evHookUnnamed
+  rule isUnnHVal(hZeroAny(_, _)) => true
+  rule isUnnHVal(hF2s(_)) => true
+  rule unnReadAs(H, hZeroAny(N, M)) => hFl(fVal(Int2Float(0, N, M))) requires fCmpHook(H)
+  rule unnReadAs(H, hF2s(D)) => hF2s(D) requires H ==String "STRING.string2float"
+  rule readsUnn(H) => fCmpHook(H) orBool H ==String "STRING.string2float"
+  syntax Bool ::= fCmpHook(String) [function, total, symbol(fCmpHook)]
+                | fB64(Float)      [function, total, symbol(fB64)]   // a datum of binary64
+  rule fCmpHook(H) => H ==String "FLOAT.eq" orBool H ==String "FLOAT.le" orBool H ==String "FLOAT.lt"
+                      orBool H ==String "FLOAT.ge" orBool H ==String "FLOAT.gt"
+  rule fB64(F) => precisionFloat(F) ==Int 53 andBool exponentBitsFloat(F) ==Int 11
+  rule hookSig("FLOAT.exp")  => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.cos")  => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.sin")  => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.atan") => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.log")  => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.tan")  => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.asin") => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.acos") => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.atan2") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("STRING.float2string") => hsig(ListItem("FLOAT.Float"), "STRING.String")
+  rule hookSig("STRING.string2float") => hsig(ListItem("STRING.String"), "FLOAT.Float")
+  rule hookValue("FLOAT.exp", ListItem(hFl(D)))  => fTot(true, D)
+  rule hookValue("FLOAT.cos", ListItem(hFl(D)))  => fTot(true, D)
+  rule hookValue("FLOAT.sin", ListItem(hFl(D)))  => fTot(false, D)
+  rule hookValue("FLOAT.atan", ListItem(hFl(D))) => fTot(false, D)
+  rule hookValue("FLOAT.log", ListItem(hFl(D)))  => fPart(1.0, D)
+  rule hookValue("FLOAT.acos", ListItem(hFl(D))) => fPart(1.0, D)
+  rule hookValue("FLOAT.tan", ListItem(hFl(D)))  => fPart(0.0, D)
+  rule hookValue("FLOAT.asin", ListItem(hFl(D))) => fPart(0.0, D)
+  rule hookValue("FLOAT.atan2", ListItem(hFl(A)) ListItem(hFl(B))) => fAtan2(A, B)
+  rule hookValue("STRING.float2string", ListItem(hFl(D))) => fF2s(D)
+  rule hookValue("STRING.string2float", ListItem(hF2s(D))) => fS2fBack(D)
+  rule hookValue("STRING.string2float", ListItem(hStr(S))) => fS2fStr(fLit(S, fSufAt(S)) ==K dvLitNone)
+  // expFloat, cosFloat, sinFloat and atanFloat, each total (1613, 1615, 1616, 1620), by
+  // kk:t725-float-exp-sin-cos-atan (settled), at binary64 alone (its (8)). At either zero exp and cos
+  // are 1.0, the one datum of binary64 of value 1 (its (3); rule t725-exp-cos-zero-one), sin and atan
+  // a zero of binary64 whose sign no sentence names (t725-sin-atan-zero-sign-unnamed). At a finite
+  // nonzero datum (every fVal is finite) and at a NaN the value is no datum and no rounding is named,
+  // and the operation, total, has one value the text names none of (its (4), (5);
+  // kk:t296-total-silent-hook): the unnamed application (t725-total-unnamed, t725-nan-unnamed). A
+  // token is not ruled (which value it names is t144's point): its ticket; another format,
+  // ticketFloatPointUnread; a literal kore.k does not compute, its ticket.
+  syntax HVal ::= fTot(Bool, FDat)           [function, total, symbol(fTot)]     // exp or cos, the operand
+                | fTotAt(Bool, Bool, Bool)   [function, total, symbol(fTotAt)]   // binary64, a zero, exp or cos
+  rule fTot(One, fVal(F)) => fTotAt(fB64(F), F ==Float 0.0, One)
+  rule [t725-exp-cos-zero-one]: fTotAt(true, true, true) => hFloat(1.0)
+  rule [t725-sin-atan-zero-sign-unnamed]: fTotAt(true, true, false) => hZeroAny(53, 11)
+  rule [t725-total-unnamed]: fTotAt(true, false, _) => hUnnamed
+  rule fTotAt(false, _, _) => hTicket(ticketFloatPointUnread())
+  rule [t725-nan-unnamed]: fTot(_, fNaN(N, M)) => hUnnamed requires N ==Int 53 andBool M ==Int 11
+  rule fTot(_, fNaN(N, M)) => hTicket(ticketFloatPointUnread()) requires notBool (N ==Int 53 andBool M ==Int 11)
+  rule fTot(_, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fTot(_, fSome(T)) => hTicket(T)
+  rule fTot(_, fMaybe(T)) => hTicket(T)
+  // logFloat, tanFloat, asinFloat and acosFloat, not total (1614, 1617-1619), by
+  // kk:t531-float-log-tan-asin-acos (settled): where the real value is 0, log and acos at 1.0, tan and
+  // asin at a zero (the real 0, which both zeros have: the entry's 0.0 names a zero of value 0 under
+  // every reading of kk:t290-float-literal-neg-zero), a zero of binary64 whose sign no sentence names
+  // (its (3); rule t531-zero-sign-unnamed). Its other points are silences at listed arguments or not
+  // ruled (its (4), (6)), not read yet: ticketFloatPointUnread, or the literal's own ticket.
+  syntax HVal ::= fPart(Float, FDat) [function, total, symbol(fPart)]   // the operand of value 0's image, the operand
+  rule [t531-zero-sign-unnamed]: fPart(A, fVal(F)) => hZeroAny(53, 11) requires fB64(F) andBool F ==Float A
+  rule fPart(A, fVal(F)) => hTicket(ticketFloatPointUnread()) requires notBool (fB64(F) andBool F ==Float A)
+  rule fPart(_, fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fPart(_, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fPart(_, fSome(T)) => hTicket(T)
+  rule fPart(_, fMaybe(T)) => hTicket(T)
+  // atan2Float, not total (1621): kk:t532-float-atan2's open point, which float is the ordinate,
+  // decided ordinate-first (registry parameter atan2-argument-order): atan2Float(Y, X) is the angle of
+  // the point (X, Y), at operands not negative (rule t532-ordinate-first; fAtan2Pt takes the ordinate
+  // first). At binary64 operands (the reading's consequence): at the positive zero and a positive X the
+  // angle is the real 0, a zero of binary64 whose sign no sentence names (t532-angle-zero-sign-unnamed);
+  // at a positive ordinate and the positive zero it is pi/2, irrational, no datum, no rounding stated,
+  // and the operation is not total, so its value is the reading's some-or-none: the application stays,
+  // a residual (t532-quarter-turn-rest). Elsewhere (a negative or a negative zero operand, the origin,
+  // (1.0, 1.0)'s irrational angle, other formats, two formats; t532 (3), (6)) not read yet.
+  // Alternative: abscissa-first, t532-abscissa-first-taken (the ordinate second).
+  syntax HVal ::= fAtan2(FDat, FDat)       [function, total, symbol(fAtan2)]
+                | fAtan2Pt(Float, Float)   [function, total, symbol(fAtan2Pt)]   // the ordinate, the abscissa
+  rule [t532-ordinate-first]: fAtan2(fVal(Y), fVal(X)) => fAtan2Pt(Y, X)
+  rule fAtan2(A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  // Dispatched by Bool (fAtan2By: the angle zero, the angle pi/2), so its cases are apart by their
+  // patterns; every operand of the two tests is defined at two fVal data.
+  syntax HVal ::= fAtan2By(Bool, Bool) [function, total, symbol(fAtan2By)]
+  rule fAtan2Pt(O, A)
+    => fAtan2By(fB64(O) andBool fB64(A) andBool O ==Float 0.0 andBool notBool signFloat(O) andBool A >Float 0.0,
+                fB64(O) andBool fB64(A) andBool A ==Float 0.0 andBool notBool signFloat(A) andBool O >Float 0.0)
+  rule [t532-angle-zero-sign-unnamed]: fAtan2By(true, _) => hZeroAny(53, 11)
+  rule [t532-quarter-turn-rest]: fAtan2By(false, true) => hRest
+  rule fAtan2By(false, false) => hTicket(ticketFloatPointUnread())
+  // Float2String (1806-1808, 1813), total: kk:t471-float2string-spelling (settled), exactly one
+  // string at every Float, which the text names none of. At a number the unnamed string hF2s(D), whose
+  // String2Float is D (rule t471-float2string-unnamed); at a NaN literal and a token one string too,
+  // the unnamed application (t471-float2string-other-unnamed), not read back. A literal kore.k does not
+  // compute keeps its ticket.
+  syntax HVal ::= fF2s(FDat)        [function, total, symbol(fF2s)]
+                | fS2fBack(FDat)    [function, total, symbol(fS2fBack)]
+                | fS2fStr(Bool)     [function, total, symbol(fS2fStr)]   // the string no literal under either reading
+  rule [t471-float2string-unnamed]: fF2s(fVal(F)) => hF2s(fVal(F))
+  rule [t471-float2string-other-unnamed]: fF2s(fNaN(_, _)) => hUnnamed
+  rule fF2s(fInf(_, _, _)) => hUnnamed
+  rule fF2s(fSome(T)) => hTicket(T)
+  rule fF2s(fMaybe(T)) => hTicket(T)
+  // String2Float (1806-1808, 1815), not total. At Float2String's string of a number D: D itself, the
+  // same element, its format kept (t471's statement; rule t471-string2float-round-trip), written in
+  // its one spelling. At a string literal that is a string of Float's syntax under neither reading of
+  // kk:t90-float-literal-forms (the decoder's dvLitNone, t90 (4)): no value
+  // (kk:t470-string2float-off-syntax, settled; rule t470-string2float-off-syntax-none). At a string of
+  // Float's syntax, not read yet (ticketFloatPointUnread).
+  rule [t471-string2float-round-trip]: fS2fBack(fVal(F)) => hFloat(F)
+  rule fS2fBack(D) => hTicket(fTk(D)) [owise]
+  rule [t470-string2float-off-syntax-none]: fS2fStr(true) => hNoValue
+  rule fS2fStr(false) => hTicket(ticketFloatPointUnread())
+
   // ================================================================ 16. injections (PARAM)
   //
   // An injection is a symbol declared with two different sort parameters, one argument of the
@@ -10617,6 +10886,8 @@ module KORE-NATIVE
   rule fnOther(Sy, At, P:KorePattern, B) => fnTerm(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
   rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
     requires notBool injApp(Sy, At, P) andBool iteApp(Sy, At, P)   // KEQSLICE: KEQUAL.ite at a passing instance
+  rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool silentParamApp(Sy, At, P)   // KDPARAM: a silent hook at an instance
   rule fnOther(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]
   syntax Gate ::= lhsParamGate(Map, Map, KorePattern)       [function, total, symbol(lhsParamGate)]
                 | rhsParamGate(Map, Map, KorePattern, Bool) [function, total, symbol(rhsParamGate)]
@@ -10625,6 +10896,8 @@ module KORE-NATIVE
   rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGate(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
   rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
     requires notBool injApp(Sy, At, P) andBool iteApp(Sy, At, P)   // KEQSLICE: KEQUAL.ite at a passing instance
+  rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool silentParamApp(Sy, At, P)   // KDPARAM: a silent hook at an instance
   rule rhsParamGate(_, _, _, _) => notRead(ticketParam()) [owise]
 
   // ---------------------------------------------------------------- KEQSLICE: KEQUAL.ite at an instance
@@ -10695,6 +10968,59 @@ module KORE-NATIVE
   rule iteVal(hargsNoDv, _, _) => evStop(unsupported(argTicket("KEQUAL.ite")))
   rule iteVal(hargsNoLit, _, _) => evStop(unsupported(litTicket("KEQUAL.ite")))
   rule iteVal(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a condition of Bool's sort, by the signature
+
+  // ---------------------------------------------------------------- KDPARAM: a silent hook at an instance
+  //
+  // kk:t454-sort-parametric-hook-signature (1): a declaration with sort parameters is one symbol per
+  // instance, and its hook gives each instance what K's text states of the hook at that instance's
+  // sorts. Section 11 reads two classes of hooks at which K's text states no value at any argument and
+  // so the symbol convention adds nothing at any sort (kk:t405-hook-attribute [ruling.kore] (2), its
+  // last sentence; HOOK-UNDESCRIBED's undClass, t405 reason (14), and KKWORLD's worldClass, FFI.free
+  // apart): the answer there is the same at every signature, so it is the same at every instance, and
+  // no instance's sorts are tested against the library's. The library declares four such hooks with
+  // sort parameters: UNIFICATION.rename and UNIFICATION.freezeVariables at {Sort} (unification.k:14,
+  // 16; kk:t789-unification-world-results (2): at each sort their result is of their first argument's
+  // sort), MINT.sext at {Width1, Width2} and MINT.bytes2MInt at {Width} (domains.md:3067, 2933;
+  // kk:t563-mint-sext (3), kk:t473-mint-bytes-conversion (3)). Such a symbol F{V1, ..., Vk}, carrying
+  // function{}(), applied at k sorts S1, ..., Sk in a right side, the start, or an equation's premise
+  // or right side, is read as section 11 reads it at a declaration without sort parameters (undSym,
+  // worldSym), by the same rules and the same decisions: its arguments each one element (undArgs,
+  // worldArgs), then the unnamed application where a one-value fact is written (t296-undescribed-unnamed,
+  // t296-world-unnamed), else a residual of unknown definedness (t468-undescribed-rest,
+  // t789-unification-rest, t468-world-rest; t468's point, decided rest). The application kore.k writes
+  // keeps its sort arguments, F{S1, ..., Sk}(V1, ..., Vn): the instance is the symbol (t454 (1)), and
+  // F at other sorts is another symbol. A residual's mark (pResid, section 8) is that term, read back
+  // before the hook is asked again (silentAt), as hookAtBy reads it. Not read: FFI.free declared with
+  // sort parameters (its value is stated at K's signature only; worldDecl), a declaration without
+  // function{}() (t468's point is of a function), a number of sort arguments other than the
+  // declaration's (instOf's paramCount), and the symbol in a left side: each keeps the gate's ticket.
+  syntax Bool ::= silentParamApp(Map, Map, KorePattern) [function, total, symbol(silentParamApp)]
+                | silentParamHook(String)                [function, total, symbol(silentParamHook)]
+                | silentParamDecl(SymDecl, KoreSorts)    [function, total, symbol(silentParamDecl)]
+                | silentInst(Inst)                       [function, total, symbol(silentInst)]
+  rule silentParamApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns))
+    => silentParamHook(hookOf(At, F)) andBool silentParamDecl({Sy:Map [ F ]}:>SymDecl, Ss) andBool symHas(At, F, #token("function", "KoreId"))
+    requires F in_keys(Sy)
+  rule silentParamApp(_, _, _) => false [owise]
+  rule silentParamHook(H) => undescribedHook(H) orBool (worldHook(H) andBool worldClass(H) =/=K wFree)
+  rule silentParamDecl(sym(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), _, _, _), Ss:KoreSorts) => silentInst(instOf(`kore'SortVars`(V, Vs), Ss, .Map))
+  rule silentParamDecl(_, _) => false [owise]   // no sort parameters (section 11 reads it), or an alias
+  rule silentInst(theta(_)) => true
+  rule silentInst(_) => false [owise]
+  syntax EvRes ::= silentAt(Ctx, Map, KorePattern, EvArgs) [function, total, symbol(silentAt)]
+                 | silentBy(KorePattern, EvRes)           [function, total, symbol(silentBy)]
+  rule silentAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
+    requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
+  rule silentAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
+    => silentBy(`kore'App`(F, Ss, Vs), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
+              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))))
+    requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
+  rule silentAt(_, _, _, argNone) => vals(.List)
+  rule silentAt(_, _, _, argStop(E)) => E
+  rule silentAt(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: silentParamApp admits none
+  rule silentBy(P:KorePattern, evHookRest) => evNeeds(pResid(P), ListItem(resUnknown))   // as residual (section 7)
+  rule silentBy(P:KorePattern, evHookUnnamed) => vals(ListItem(P))                      // as unnamedValue (section 7)
+  rule silentBy(_, E) => E [owise]
 
   // One value at sort arguments: the one-value sentence (section 3) of a symbol applied at sorts,
   // either side of the equality.
@@ -10866,6 +11192,9 @@ module KORE-NATIVE
   // INTB2 (t405-hook-anywhere).
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => iteAt(Cx, Sg, Stk, Th, P)
     requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool iteApp(cxSy(Cx), cxAt(Cx), P)
+  // KDPARAM: a silent hook at an instance (below), wherever it stands, as section 11 reads it.
+  rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => silentAt(Cx, Sg, P, evArgs(Cx, Sg, Stk, Th, iteArgs(P)))
+    requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), P) andBool silentParamApp(cxSy(Cx), cxAt(Cx), P)
   // kk:t405-hook-attribute (D), [ruling.kore] (3): a literal of a domain is one element wherever it
   // stands, so a \dv is read in an equation's premise and right side as at the start (INTB2;
   // before, only where Stk was empty, else KK-EQ-S1).

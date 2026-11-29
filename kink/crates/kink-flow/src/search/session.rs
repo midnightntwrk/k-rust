@@ -379,6 +379,7 @@ pub(crate) fn run_session(
         schedule: options.schedule,
         jobs: jobs.map(|jobs| std::sync::Arc::new(crate::jobs::Admission::new(jobs))),
         lead: None,
+        mutant_ran: false,
         within: None,
         within_case: None,
         selection: chosen,
@@ -1137,6 +1138,7 @@ pub(crate) fn search_derived(
         projected: None,
         jobs: None,
         lead: None,
+        mutant_ran: false,
         finished: Finished::new(vocabulary, manifest),
         // A derived search judges under no projection, so every request is cut at its first
         // decided difference, as without projections.
