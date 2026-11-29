@@ -839,6 +839,43 @@ impl<'t> SameApplication<'t> {
             right: right_arguments,
         })
     }
+
+    /// Two applications of one symbol, with equal sort arguments and arity, whose one way rests
+    /// on `injective{}()` alone (`super::SymbolAttributes::one_way_rests_on_injective_attribute`):
+    /// the no confusion of the symbol with itself that kk:t493's default
+    /// `injectivity-unless-equated` states where no equation of the theory has the symbol's
+    /// application as its left side, the pattern of form F3 ([`Self::of_stated_one_way`]), so
+    /// they are apart wherever a pair of their arguments is. The test is of the shape and the
+    /// symbol only and asks nothing: a caller that concludes from the pair asks the reading
+    /// (`open_point::rests_on_injectivity_unless_equated`).
+    #[must_use]
+    pub(crate) fn of_injective_attribute(left: &'t Term, right: &'t Term) -> Option<Self> {
+        let (
+            TermKind::Application {
+                symbol: left_symbol,
+                sort_arguments: left_sorts,
+                arguments: left_arguments,
+            },
+            TermKind::Application {
+                symbol: right_symbol,
+                sort_arguments: right_sorts,
+                arguments: right_arguments,
+            },
+        ) = (left.kind(), right.kind())
+        else {
+            return None;
+        };
+        (left_symbol
+            .attributes
+            .one_way_rests_on_injective_attribute()
+            && left_symbol.name == right_symbol.name
+            && sort_list_relation(left_sorts, right_sorts) == SortRelation::Equal
+            && left_arguments.len() == right_arguments.len())
+        .then_some(Self {
+            left: left_arguments,
+            right: right_arguments,
+        })
+    }
 }
 
 /// Two terms whose roots differ, so that no value of one is a value of the other.

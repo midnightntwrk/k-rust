@@ -497,6 +497,13 @@ pub struct SymbolAttributes {
     /// step that uses it records both ([`Self::one_value_rests_on_constructor_reading`]). Read
     /// from the definition's sentences as `functional_axiom_alone` is, false until then.
     pub(crate) functional_constructor: bool,
+    /// The symbol carries `injective{}()` in the scope of the registry row
+    /// `injective-attribute-meaning` ([`Self::injective_in_attribute_row_scope`]) and heads the
+    /// left side of no `\equals` in any axiom of the theory (`definition::equation_left_heads`).
+    /// Read by [`Self::one_way_rests_on_injective_attribute`]. Not part of the declaration: it
+    /// is read from the definition's axioms once every symbol is known, so it is false until
+    /// then.
+    pub(crate) injective_unequated: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -566,6 +573,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
+            injective_unequated: false,
         }
     }
 }
@@ -598,6 +606,7 @@ impl SymbolAttributes {
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
+            injective_unequated: false,
         }
     }
 
@@ -698,14 +707,55 @@ impl SymbolAttributes {
     /// `function{}()`, or written with `anywhere{}()` (the constructor-like and anywhere symbols;
     /// ruling a8, 2026-11-28). The key is the attributes as written, never where an attribute
     /// came from, so `functional{}()`, a macro or an alias does not count as `function{}()`
-    /// here. There the row's default unique-output states exactly one value at every argument.
-    /// At a symbol written with `function{}()` and without `anywhere{}()` unique-output would
-    /// add totality to a function the text declares partial, so the row does not reach it, and
-    /// what the attribute states there is that symbol's own catalogue entry's; krust reads
+    /// here. There the row's default `injectivity-unless-equated` states the symbol's no
+    /// confusion with itself, unless a sentence of the theory equates its terms
+    /// ([`Self::one_way_rests_on_injective_attribute`]); it states no value count. At a symbol
+    /// written with `function{}()` and without `anywhere{}()` the row does not reach the
+    /// attribute: what it states there is that symbol's own catalogue entry's, krust reads
     /// nothing from it there, and nothing of this row is recorded for it.
     #[must_use]
     pub(crate) fn injective_in_attribute_row_scope(&self) -> bool {
         self.injective && (!self.declared_function || self.anywhere)
+    }
+
+    /// Applications of the symbol are equal only at equal arguments by the registry row
+    /// `injective-attribute-meaning`'s default `injectivity-unless-equated`
+    /// (kk:t493-injective-attribute-alone) and by nothing else krust reads: the symbol carries
+    /// `injective{}()` in the row's scope ([`Self::injective_in_attribute_row_scope`]) and the
+    /// theory equates none of its terms, so the attribute states the no confusion of the symbol
+    /// with itself, `f(x̄) ∧ f(ȳ) → f(x̄ ∧ ȳ)` (introduction-to-matching-logic.tex:1017-1027).
+    /// Two applications at arguments of which some pair shares no element then share none, and
+    /// where one of them denotes an element, `f(s̄) = f(t̄)` is `s̄ = t̄`. A step that concludes
+    /// so asks the reading (`open_point::rests_on_injectivity_unless_equated`): a default-mode
+    /// run records it, a strict run stops there, and work that must hold in every reading
+    /// withholds.
+    ///
+    /// krust's test of "the theory equates none of its terms" is syntactic, and the row's own
+    /// (ruling a8, 2026-11-29): no `\equals`, at any depth of any axiom that is no claim, has an
+    /// application of the symbol as its left side (`definition::equation_left_heads`). Every
+    /// equation counts, whatever its attribute: a function or anywhere rule's, an overload
+    /// axiom's (`greater(inj(x̄)) = inj(lesser(x̄))` narrows `greater`), a simplification's, an
+    /// algebraic law's. So t330's `plusExp(inj(I1), inj(I2)) = inj(I1 +Int I2)` and t491's
+    /// `idx(E, .Exps) = E` narrow their symbols, as does an equation that identifies no two
+    /// arguments. Counting simplifications is conservative where they are read as claims that
+    /// equate nothing: a narrowed symbol is one krust reads nothing from. A written functional
+    /// sentence `∃V. V = f(x̄)` has `f` on its right side and narrows nothing. Left out too,
+    /// conservatively, so that only the written axioms' test decides: a symbol that a
+    /// convention keyed on its attributes gives further laws (algebraic axioms, a hook, a
+    /// collection), an overloaded production, a macro or alias; and those whose one way already
+    /// rests on something else, a free constructor (kk:t396) and a symbol a written sentence
+    /// states one way ([`StatedSymbolFacts::one_way`]).
+    #[must_use]
+    pub(crate) fn one_way_rests_on_injective_attribute(&self) -> bool {
+        self.injective_unequated
+            && self.injective_in_attribute_row_scope()
+            && self.algebraic.is_empty()
+            && self.hook.is_none()
+            && self.collection.is_none()
+            && self.overload_family.is_none()
+            && !self.macro_or_alias
+            && !self.stated.one_way()
+            && self.head_role() != HeadRole::FreeConstructor
     }
 
     /// An application may denote no element where its arguments are defined, so its
@@ -1025,6 +1075,8 @@ impl SymbolAttributes {
             functional_axiom_alone: _,
             // Read from the definition's sentences, not declared by this symbol.
             functional_constructor: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            injective_unequated: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -3935,6 +3987,7 @@ fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplicatio
         return same;
     }
     head::SameApplication::of_stated_one_way(left, right)
+        .or_else(|| head::SameApplication::of_injective_attribute(left, right))
         .expect("an application pair without fixed roots has one symbol stated one way")
 }
 
@@ -3969,6 +4022,13 @@ fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
     if let Some(same) = head::SameApplication::of_stated_one_way(left, right) {
         return ApartStep::Arguments(same);
     }
+    // The same where the one way rests on `injective{}()` alone, kk:t493's default, asked here
+    // once the pair is of the shape (`open_point::rests_on_injectivity_unless_equated`).
+    if let Some(same) = head::SameApplication::of_injective_attribute(left, right)
+        && crate::open_point::rests_on_injectivity_unless_equated()
+    {
+        return ApartStep::Arguments(same);
+    }
     with_one_side_defined(left, right, || {
         head::Apart::of_stated_symbols(left, right)
             .or_else(|| head::Apart::of_convention_injection(left, right))
@@ -3988,7 +4048,7 @@ fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
 /// default run takes and records it, a strict run halts, and work that must hold in every
 /// reading withholds.
 #[inline]
-fn with_one_side_defined<T>(
+pub(crate) fn with_one_side_defined<T>(
     left: &Term,
     right: &Term,
     decide: impl FnOnce() -> Option<T>,

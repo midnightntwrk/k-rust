@@ -1371,33 +1371,21 @@ pub struct DischargeCounts {
 /// This reads the signature, not whether the discharge ever fired: the route answers at run time
 /// too (`definedness::apply_ceil_equation`), so every run over such a definition may rest on it.
 ///
-/// Beside it, two readings weaker than their rows' defaults, which krust takes wherever the
+/// Beside it, a reading weaker than its row's default, which krust takes wherever the
 /// attribute is read alone (`symbol_attributes`), recorded where the signature has such a symbol
-/// whose answers they could change:
+/// whose answers it could change: `kk:t464-total-attribute-alone#states-nothing` where some
+/// symbol of `totals` (declared `total{}()`) owes definedness. With `function{}()`,
+/// `functional{}()` or `constructor{}()` beside it the symbol has exactly one value at every
+/// argument, and a written sentence that states one value states its definedness too, so
+/// neither rests on what `total{}()` alone means.
 ///
-/// - `kk:t464-total-attribute-alone#states-nothing` where some symbol of `totals` (declared
-///   `total{}()`) owes definedness: with `function{}()`, `functional{}()` or `constructor{}()`
-///   beside it the symbol has exactly one value at every argument, and a written sentence that
-///   states one value states its definedness too, so neither rests on what `total{}()` alone
-///   means.
-/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol carries
-///   `injective{}()` in the row's scope, written without `function{}()` or with `anywhere{}()`
-///   (`term::SymbolAttributes::injective_in_attribute_row_scope`, ruling a8 2026-11-28), and is
-///   not known to have exactly one value at every argument
-///   (`term::SymbolAttributes::exactly_one_value`). The default `unique-output` reads
-///   `injective{}()` there as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
-///   argument; krust's attribute-only states nothing. Exactly one value is known of a
-///   constructor (the built-in one-value reading of kk:t400-ctor-functional), of a symbol
-///   declared `functional{}()` or `function{}()` beside `total{}()`, and of a plain symbol a
-///   written sentence states one of (F1); for those the default adds nothing, so no answer
-///   depends on the reading. Every other injective symbol in the scope records it: a plain
-///   symbol with no such sentence, and a partial function written with `anywhere{}()`, whose
-///   role gives at most one value but no definedness, which the default would state and
-///   attribute-only does not. At a symbol written with `function{}()` and without
-///   `anywhere{}()` the row does not reach the attribute, krust reads nothing from it, and
-///   nothing of the row is recorded. krust reads `injective{}()` as injectivity nowhere
-///   (`term::SymbolAttributes::head_role`), so the row's `injectivity-axiom` reading is taken
-///   nowhere.
+/// Nothing of kk:t493-injective-attribute-alone is listed here. Its default
+/// `injectivity-unless-equated` states no value count, so krust's reading no one value from
+/// `injective{}()` is the default's; and the one way it states at an injective symbol of its
+/// scope whose terms no sentence equates
+/// (`term::SymbolAttributes::one_way_rests_on_injective_attribute`) is asked where a step uses
+/// it (`open_point::rests_on_injectivity_unless_equated`), as kk:t400's `one-value` is, and the
+/// load's own work, which no run encloses, withholds there.
 ///
 /// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
 /// and no run stops at it.
@@ -1442,13 +1430,6 @@ fn load_readings(
     if totals.iter().any(owes_definedness) {
         readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);
     }
-    if symbols.values().any(|symbol| {
-        symbol.attributes.injective_in_attribute_row_scope()
-            && !symbol.attributes.exactly_one_value()
-            && !symbol.attributes.one_value_rests_on_functional_axiom()
-    }) {
-        readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
-    }
     let covered_constructor_overload = overloads.greater_than.iter().any(|(greater, lessers)| {
         symbols.get(greater).is_some_and(|greater| {
             lessers
@@ -1465,6 +1446,36 @@ fn load_readings(
     }
     readings.sort();
     readings
+}
+
+/// Add to `heads` the symbol of every application that is the left side of an `\equals` at any
+/// depth of `pattern`, an axiom's pattern: kk:t493's syntactic test of a sentence that equates
+/// the symbol's terms (`term::SymbolAttributes::one_way_rests_on_injective_attribute`). A
+/// conjunction on the left counts each of its operands, so that no spelling of a left side
+/// escapes the test; a variable, a domain value or any other connective there heads nothing.
+/// Equations below `\implies`, `\and`, `\forall` or any other connective count as much as one
+/// at the top: a rule's equation is written under its requires clause, and an equation of a
+/// requires clause counts too, which only narrows more.
+fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
+    fn left_heads(left: &kore::Pattern, heads: &mut BTreeSet<Name>) {
+        match left {
+            kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. } => {
+                heads.insert(Name::from(symbol.name.as_str()));
+            }
+            kore::Pattern::And { arguments, .. } => {
+                for argument in arguments {
+                    left_heads(argument, heads);
+                }
+            }
+            _ => {}
+        }
+    }
+    k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+        if let kore::Pattern::Equals { left, .. } = node {
+            left_heads(left, heads);
+        }
+    });
 }
 
 /// Whether `symbol`, declared `functional{}()` (and `total{}()` too where `declared_total`), has
@@ -4045,6 +4056,29 @@ impl BackendDefinition {
         // (`SymbolAttributes::one_value_rests_on_functional_axiom`). A constructor declared
         // `functional{}()` too gives a step that uses its at most one value both rows' readings
         // to record (`SymbolAttributes::one_value_rests_on_constructor_reading`).
+        // Before any term is built from these symbols, as above: an injective symbol of
+        // kk:t493's scope that heads the left side of no equation of the theory is one way by
+        // the row's default `injectivity-unless-equated`
+        // (`SymbolAttributes::one_way_rests_on_injective_attribute`). Every axiom of the theory
+        // counts but the errata left out of it and the sentences read as stated facts, whose
+        // forms (`k_rust_kore::kore::stated_facts`) equate no two applications of a symbol.
+        let mut equated = BTreeSet::new();
+        for module in ordered {
+            for (index, sentence) in module.sentences.iter().enumerate() {
+                let position: SentenceKey = (Name::from(module.name.as_str()), index);
+                if left_out.contains(&position) || stated_sentences.contains(&position) {
+                    continue;
+                }
+                if let kore::Sentence::Axiom { pattern, .. } = sentence {
+                    equation_left_heads(pattern, &mut equated);
+                }
+            }
+        }
+        for (name, symbol) in &mut symbols {
+            if symbol.attributes.injective_in_attribute_row_scope() && !equated.contains(name) {
+                Arc::make_mut(symbol).attributes.injective_unequated = true;
+            }
+        }
         for name in declared_with(KoreAttribute::Functional) {
             if let Some(symbol) = symbols.get_mut(&name) {
                 if functional_attribute_alone(symbol, totals.contains(&name)) {

@@ -30,12 +30,13 @@
 //! constructor, by no-confusion, which rests on no count of its values, or an equation head
 //! whose two applications are both instance-normal). A binding `X := t` reads `t` as one
 //! element, which at a constructor no written sentence states one value of is
-//! kk:t400-ctor-functional's `one-value`, asked there (`Unifier::bind`). A function declared
-//! `injective{}()` is not decomposed: at a function written without `anywhere{}()` the row
-//! kk:t493 does not reach the attribute and krust reads nothing from it; beside `anywhere{}()`
-//! the row's decided unique-output states one value per application; and that equal values
-//! have equal arguments is the alternative injectivity-axiom reading, which krust does not
-//! take. An equation head's equations
+//! kk:t400-ctor-functional's `one-value`, asked there (`Unifier::bind`). A symbol declared
+//! `injective{}()` is decomposed only where kk:t493's default `injectivity-unless-equated`
+//! states its injectivity, at a symbol of the row's scope that heads the left side of no
+//! equation of the theory, and one side is defined (`injective_decomposition`); at a function
+//! written without `anywhere{}()` the row does not reach the attribute and krust reads nothing
+//! from it, and at a symbol some equation heads the attribute states nothing beyond the
+//! equations. An equation head's equations
 //! may identify applications with different arguments (`wrap(s(z)) = wrap(z)` makes
 //! `wrap(s(X)) = wrap(z)` true for `X = z`), so decomposing such a pair could turn a
 //! satisfiable equation into a false clash; it stays a residual equation instead. The
@@ -164,11 +165,12 @@ pub enum UnificationFailure {
 /// Bindings are symmetric: variables from either side may be solved. An equal-name application
 /// pair is replaced by its argument pairs when its head is a free constructor (kk:t396
 /// constructors-for-sort, kk:t400 one-value) or an equation head whose two applications are
-/// normal on every instance (derived from the definition's equations). The `injective`
-/// attribute is never read: at a function written without `anywhere` the row kk:t493 does not
-/// reach it and krust reads nothing from it, and beside `anywhere` the row's unique-output
-/// states one value per application, so two applications of a function declared `injective`
-/// keep their equation. Sort injections are also decomposed (injection injectivity,
+/// normal on every instance (derived from the definition's equations), or a symbol whose one way
+/// rests on `injective{}()` under kk:t493's default `injectivity-unless-equated` with one side
+/// defined (`injective_decomposition`). Every other application of a symbol declared
+/// `injective` keeps its equation: at a function written without `anywhere` the row does not
+/// reach the attribute, and at a symbol some equation heads the attribute states nothing beyond
+/// the equations. Sort injections are also decomposed (injection injectivity,
 /// `docs/compatibility.md`). Only distinct free-constructor, domain-value
 /// and injection roots clash; other equations are retained as constraints. AC collections are
 /// returned as unsupported so their dedicated multi-solution solvers can run.
@@ -407,7 +409,11 @@ impl Unifier<'_> {
                         Ok(())
                     }
                     UnifierStep::Keep => {
-                        self.equations.push((left, right));
+                        if let Some(same) = injective_decomposition(&left, &right) {
+                            self.decompose(Decomposition::SameApplication(same));
+                        } else {
+                            self.equations.push((left, right));
+                        }
                         Ok(())
                     }
                 }
@@ -529,6 +535,27 @@ enum UnifierStep<'t> {
     Keep,
 }
 
+/// The argument pairs of `left = right` where both are applications of one symbol whose one way
+/// rests on `injective{}()` alone (`SymbolAttributes::one_way_rests_on_injective_attribute`,
+/// kk:t493's default `injectivity-unless-equated`, where no equation of the theory has the
+/// symbol's application as its left side) and one side denotes an element on every valuation.
+///
+/// The attribute states `f(x̄) ∧ f(ȳ) → f(x̄ ∧ ȳ)`. Where `f(s̄)` denotes an element `e`,
+/// `f(s̄) = f(t̄)` puts `e` in both, so in `f(s̄ ∧ t̄)`, which is empty unless every `si` and `ti`
+/// share an element: the equation gives `s̄ = t̄`, read as the unifier reads every argument
+/// pair, as the values the terms denote; and `s̄ = t̄` gives it back. Without a defined side
+/// both applications may be empty at different arguments, so the equation is kept. The
+/// definedness is asked as [`crate::term::with_one_side_defined`] asks it (kk:t397's reading
+/// where it rests on `functional{}()` alone), and then the injectivity reading
+/// (`open_point::rests_on_injectivity_unless_equated`): a default-mode run records both, a
+/// strict run stops at the first it needs, and work that must hold in every reading keeps the
+/// equation.
+fn injective_decomposition<'t>(left: &'t Term, right: &'t Term) -> Option<SameApplication<'t>> {
+    let same = SameApplication::of_injective_attribute(left, right)?;
+    crate::term::with_one_side_defined(left, right, || Some(same))
+        .filter(|_| crate::open_point::rests_on_injectivity_unless_equated())
+}
+
 /// Why an equation between two applications of one symbol may be replaced by the equations
 /// between their arguments ([`Unifier::decompose`]).
 #[derive(Clone, Copy, Debug)]
@@ -586,15 +613,15 @@ fn unification_root_policy<'t>(left: Head<'t>, right: Head<'t>) -> UnifierStep<'
             Head::Open(_) | Head::Residual => UnifierStep::Keep,
         },
         // A function application keeps its equation against every root, its own symbol's
-        // included: krust reads no injectivity from a declared `injective{}()`, so
+        // included: the policy reads no injectivity from a declared `injective{}()`, so
         // `f(a) = f(b)` is no `a = b`, and `f(a)` against `f(b, c)` is no ill-formed pair either.
         // The registry row `injective-attribute-meaning` (kcore/open-points.toml, entry
-        // kk:t493-injective-attribute-alone, default `unique-output`) does not reach the
-        // attribute at a function written without `anywhere{}()` (its scope, ruling a8
-        // 2026-11-28), and krust reads nothing from it there; beside `anywhere{}()` the row's
-        // default states one value per application, not that equal values have equal
-        // arguments. Neither says anything of the values at two distinct arguments, so
-        // `state("l") = state("x")` with
+        // kk:t493-injective-attribute-alone, default `injectivity-unless-equated`) does not
+        // reach the attribute at a function written without `anywhere{}()` (its scope, ruling
+        // a8 2026-11-28), and krust reads nothing from it there; at a symbol of its scope that
+        // heads the left side of no equation, `Unifier::unify_one` decomposes a kept pair
+        // (`injective_decomposition`), and elsewhere the equations alone say which
+        // applications share a value. So `state("l") = state("x")` with
         // `"l"` and `"x"` distinct has models: those where `state` takes one value at both. The
         // equation is then neither refuted nor decomposed, and a rule whose left side is
         // `state("l")` applies to `state("x")` under it as a path condition, which is exact
