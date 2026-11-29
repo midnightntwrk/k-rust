@@ -681,7 +681,136 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
 /// kk:t493 scope (k-rust 06c6cc63b5): 725e9a9a -> 73df16fb, `PinnedByInjectiveTotal`'s doc comment
 /// only: krust reads no injectivity from `injective` anywhere (the row reaches no function written
 /// without `anywhere`). No code changes, so no pair, verdict or count kink reads changes.
-const CONFLUENCE_RS: &str = "73df16fbfe71bc47a8f4d9630996284aeb157a12ebf5cf5de358225d93400ad9";
+///
+/// Converted (pins are no evidence, owner, 2026-11-28: a digest of k-rust text is a change
+/// trigger, never evidence, and is never bumped; when a pin moves, its meaning is re-derived and
+/// the digest is replaced by a probe through krust of the behaviour kink relies on). The digest
+/// moved (73df16fb -> 50b6d3b4) at kk:t493's and kk:t801's default `injectivity-unless-equated`
+/// and kk:t396's `constructors-unless-equated` (branch `krust-t493-injective`). In this file the
+/// precondition check now also reports an executable equation headed by a constructor that some
+/// equation heads (no free constructor under that default) as `ConstructorHeaded`, as it
+/// reported one headed by a free constructor; the rest is comments. Beside it the symbol table
+/// (`symbols.rs`) stops collapsing a total symbol whose `injective{}()` states its injectivity,
+/// one no equation heads. Re-derived: what kink relies on of the check is that kink may count
+/// kills through its verdict. `data_ends` admits ends only where the check leaves no finding,
+/// and then distinct admitted ends differ in a model of the definition. kink's data judgement
+/// records no reading of kk:t493, so that model must be one in every reading of the attribute
+/// (a8, 2026-11-29: the load and confluence hold in every reading of kk:t493). A collapse of an
+/// injective symbol no equation heads is a model under `attribute-only` and `unique-output` and
+/// none under the injectivity readings, so the check may conclude nothing through one: where
+/// nothing else can interpret the symbol on new arguments (its result sort a builtin carrier,
+/// whose elements are fixed) a finding is left and no end is data, and elsewhere the attribute
+/// may take data away but never adds any. Where an equation heads the symbol the attribute
+/// states nothing beyond the equations, and the verdict is the one without it. These three are
+/// probed by [`an_injective_attribute_gains_no_data_through_the_check`], and the entry is
+/// dropped. The `ConstructorHeaded` widening only adds a decided finding, so it can take data
+/// away and never add any; the load refuses a hand-written executable equation at a
+/// constructor, and the route that reaches it (an overload axiom at a constructor) is left to
+/// the overload tests.
+///
+/// The probe's KORE is hand-written because kompile decides `injective{}()` itself.
+#[test]
+fn an_injective_attribute_gains_no_data_through_the_check() {
+    use k_rust_backend::definition::BackendDefinition;
+    use kink_native::data::{DataEnds, data_ends};
+    // A definition where `g` is a data head (`anywhere`, `function`, `value-production`, one
+    // executable equation `g(c) = d`), so an `E` can hold an application of it, and
+    // `f : E -> result` is a total function, declared `injective` or not, beside the sentences
+    // `axioms`.
+    fn load(result: &str, injective: bool, axioms: &[String]) -> BackendDefinition {
+        let attributes = if injective {
+            "function{}(), total{}(), injective{}()"
+        } else {
+            "function{}(), total{}()"
+        };
+        let text = format!(
+            r#"[]
+            module MAIN
+              hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+              sort SortE{{}} []
+              symbol c{{}}() : SortE{{}} [constructor{{}}(), functional{{}}()]
+              symbol d{{}}() : SortE{{}} [constructor{{}}(), functional{{}}()]
+              symbol g{{}}(SortE{{}}) : SortE{{}} [anywhere{{}}(), function{{}}(), value-production{{}}()]
+              symbol f{{}}(SortE{{}}) : {result} [{attributes}]
+              {g}
+              {axioms}
+            endmodule []"#,
+            g = equation("g", "SortE{}", "c{}()", "d{}()", "gc", true),
+            axioms = axioms.join("\n"),
+        );
+        BackendDefinition::internalize(
+            &k_rust::kore::parser::parse_definition(&text).unwrap(),
+            "MAIN",
+        )
+        .unwrap()
+    }
+    // The data heads kink admits ends at in [`load`]'s definition; `None`: no end is data.
+    fn data(result: &str, injective: bool, axioms: &[String]) -> Option<Vec<String>> {
+        let facts = DataFacts::of(&load(result, injective, axioms), &[]);
+        match data_ends(&facts) {
+            DataEnds::Admitted(heads) => Some(heads.names().map(ToString::to_string).collect()),
+            DataEnds::None => None,
+        }
+    }
+    // `head(X0) = right` where `X0` is `pattern` of sort `E`, labelled `id`: an `anywhere` rule's
+    // equation or a function's.
+    fn equation(
+        head: &str,
+        result: &str,
+        pattern: &str,
+        right: &str,
+        id: &str,
+        anywhere: bool,
+    ) -> String {
+        let anywhere = if anywhere { ", anywhere{}()" } else { "" };
+        format!(
+            r#"axiom{{R}} \implies{{R}}(
+                \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortE{{}}, R}}(X0:SortE{{}}, {pattern}), \top{{R}}())),
+                \equals{{{result}, R}}({head}{{}}(X0:SortE{{}}), \and{{{result}}}({right}, \top{{{result}}}())))
+                [label{{}}("{id}"){anywhere}]"#
+        )
+    }
+    on_a_big_stack(|| {
+        let g = Some(vec!["g".to_owned()]);
+        // An injective `f` into the builtin `Int` that no equation heads: in the injectivity
+        // readings an `E` holding a new `g` application needs a value of `f` no other argument
+        // has, and the check builds no such model (nor may it collapse `f` onto one integer), so
+        // a finding is left and no end is data. Without the attribute `f` may collapse and `g` is
+        // a data head: the control that keeps the first answer from being vacuous.
+        assert_eq!(data("SortInt{}", false, &[]), g, "the control has data");
+        assert_eq!(
+            data("SortInt{}", true, &[]),
+            None,
+            "an unequated injective symbol into a builtin carrier leaves no end data"
+        );
+        // Into a sort the model can extend (`E` itself) the attribute may take data away, never
+        // add any.
+        assert_eq!(data("SortE{}", false, &[]), g, "the control has data");
+        let injective = data("SortE{}", true, &[]);
+        assert!(
+            injective
+                .as_ref()
+                .is_none_or(|heads| heads.iter().all(|head| g.as_ref().unwrap().contains(head))),
+            "{injective:?}"
+        );
+        // Equated: `f(c)` and `f(d)` are one element, kk:t493's own case. The attribute states
+        // nothing beyond `f`'s equations, so the verdict is the one without it.
+        for (result, value) in [
+            ("SortInt{}", r#"\dv{SortInt{}}("0")"#),
+            ("SortE{}", "c{}()"),
+        ] {
+            let axioms = [
+                equation("f", result, "c{}()", value, "fc", false),
+                equation("f", result, "d{}()", value, "fd", false),
+            ];
+            assert_eq!(
+                data(result, true, &axioms),
+                data(result, false, &axioms),
+                "an equated `f` into {result}"
+            );
+        }
+    });
+}
 
 /// The taint closure (`confluence/closure.rs`): `taintable`, which with `certified_root` decides
 /// the early return the probe head turns off (an equation head is taintable), by digest (re-pin
@@ -708,8 +837,17 @@ const CONFLUENCE_RS: &str = "73df16fbfe71bc47a8f4d9630996284aeb157a12ebf5cf5de35
 /// check reads come from `on_new_arguments` as before, and its verdicts are unchanged here.
 /// kk:t493 scope (k-rust 06c6cc63b5): bdf8589e -> 02cf3307, the test-only `revision_two_reading`'s
 /// doc comment only, saying krust reads `injective` as injectivity nowhere. No code changes.
-const CLOSURE_RS: &str = "02cf3307d67a7c487be1cc04bce5af0082210e5c868ce2eda23d808c08da9734";
-
+///
+/// Converted (pins are no evidence, the standing decision above): the closure's digest moved
+/// (02cf3307 -> b570e264) on the same branch, the test-only `revision_two_reading`'s doc comment
+/// only; `taintable` and the sort reach are unchanged. Re-derived: what kink relies on of the
+/// closure is that an equation head is taintable, so that kink's probe head turns the early
+/// return off and the check classifies every pair, which
+/// [`the_probe_head_makes_k_rust_check_every_pair`] and
+/// [`the_probe_head_makes_k_rust_classify_self_pairs`] probe, and that a symbol the model can
+/// neither collapse nor extend leaves a finding, which
+/// [`an_injective_attribute_gains_no_data_through_the_check`] probes. The entry is dropped.
+///
 /// A re-pin that changes the premise text or the check's driver needs the consistency check
 /// (and its probe head) read again against it.
 #[test]
@@ -724,10 +862,6 @@ fn the_premise_k_rust_documents_is_pinned() {
     );
     let k_rust = backend.join("../..");
     passage::assert_pinned(&k_rust, &PREMISE_PASSAGES);
-    let source = std::fs::read(backend.join("src/confluence.rs")).unwrap();
-    assert_eq!(kink_patch::sha256(&source).to_string(), CONFLUENCE_RS);
-    let closure = std::fs::read(backend.join("src/confluence/closure.rs")).unwrap();
-    assert_eq!(kink_patch::sha256(&closure).to_string(), CLOSURE_RS);
 }
 
 /// Re-pin R0c-fix-4 (R0c-fix-3 review minor 4): the probe head makes k-rust classify a
