@@ -96,6 +96,13 @@ const PRELUDE: &str = r#"
     [function{}(), total{}(), hook{}("RANGEMAP.difference")]
   hooked-symbol rangeUpdateAll{}(SortRangeMap{}, SortRangeMap{}) : SortRangeMap{}
     [function{}(), total{}(), hook{}("RANGEMAP.updateAll")]
+  hooked-symbol rangeKeys{}(SortRangeMap{}) : SortRangeSet{}
+    [function{}(), total{}(), hook{}("RANGEMAP.keys")]
+  hooked-symbol rangeKeysList{}(SortRangeMap{}) : SortList{}
+    [function{}(), hook{}("RANGEMAP.keys_list")]
+  hooked-symbol rangeValues{}(SortRangeMap{}) : SortList{}
+    [function{}(), hook{}("RANGEMAP.values")]
+  symbol doneT{}(SortRangeSet{}) : SortC{} [constructor{}()]
   axiom{R} \exists{R}(Value:SortKItem{},
       \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortRange{}, SortKItem{}}(From:SortRange{})))
       [subsort{SortRange{}, SortKItem{}}()]
@@ -648,6 +655,173 @@ fn range_map_split_writing_reads_merged() {
     );
 }
 
+/// The range `[low, high)` as a `KItem`, an element of a `Set` or a `List` of the library's.
+fn range_item(low: i64, high: i64) -> String {
+    format!("inj{{SortRange{{}}, SortKItem{{}}}}({})", range(low, high))
+}
+
+/// The set of the ranges `ranges`.
+fn range_set(ranges: &[(i64, i64)]) -> String {
+    ranges
+        .iter()
+        .map(|(low, high)| format!("rangeSetItem{{}}({})", range_item(*low, *high)))
+        .reduce(|left, right| format!("rangeSetConcat{{}}({left}, {right})"))
+        .unwrap_or_else(|| "rangeSetUnit{}()".into())
+}
+
+/// The list of the `KItem`s `entries`, in order.
+fn item_list(entries: &[String]) -> String {
+    entries
+        .iter()
+        .map(|entry| format!("LblListItem{{}}({entry})"))
+        .reduce(|left, right| format!("Lbl'Unds'List'Unds'{{}}({left}, {right})"))
+        .unwrap_or_else(|| "Lbl'Stop'List{}()".into())
+}
+
+/// kk:t736-rangemap-keys-size and domains.md:621-625: `keys(M)` is the `Set` of the ranges of `M`,
+/// determined at every map (a set has no order), in both modes with no reading. Of a split
+/// writing of one value, `([0, 1) r|-> 1) ([1, 2) r|-> 1)`, it rests on
+/// rangemap-contiguous-split-writing as `size` does, whose `merged` gives `SetItem([0, 2))`.
+#[test]
+fn range_map_keys_is_the_set_of_its_ranges() {
+    let keys = |map: &str| format!("rangeKeys{{}}({map})");
+    for (pieces, ranges) in [
+        (vec![], vec![]),
+        (vec![(3, 4, 1)], vec![(3, 4)]),
+        (vec![(5, 7, 2), (0, 2, 1)], vec![(0, 2), (5, 7)]),
+        // Contiguous ranges of different values are two ranges.
+        (vec![(0, 1, 1), (1, 2, 2)], vec![(0, 1), (1, 2)]),
+    ] {
+        assert_range_value("doneT", &keys(&range_map(&pieces)), &range_set(&ranges));
+    }
+    let split = range_concat(&range_element(0, 1, 1), &range_element(1, 2, 1));
+    assert_reads(
+        "doneT",
+        &keys(&split),
+        OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING,
+        "merged",
+        Pick::Value(range_set(&[(0, 2)])),
+    );
+}
+
+/// kk:t566-rangemap-keys-list-values: at zero or one pair, and at pairs whose values are all one
+/// value, `keys_list(M)` and `values(M)` are determined, in both modes and in an execution with
+/// no reading and no mark: `.List`, `ListItem([0, 2))` and `ListItem(1)`, and `values` of
+/// `([0, 1) r|-> 5) ([3, 4) r|-> 5)` `ListItem(5) ListItem(5)` (t566 (4)).
+#[test]
+fn range_map_keys_list_and_values_at_one_pair_are_determined() {
+    let one = range_map(&[(0, 2, 1)]);
+    let same = range_map(&[(3, 4, 5), (0, 1, 5)]);
+    for (application, value) in [
+        (format!("rangeKeysList{{}}({RANGE_UNIT})"), item_list(&[])),
+        (format!("rangeValues{{}}({RANGE_UNIT})"), item_list(&[])),
+        (
+            format!("rangeKeysList{{}}({one})"),
+            item_list(&[range_item(0, 2)]),
+        ),
+        (format!("rangeValues{{}}({one})"), item_list(&[item(1)])),
+        (
+            format!("rangeValues{{}}({same})"),
+            item_list(&[item(5), item(5)]),
+        ),
+    ] {
+        assert_range_value("doneL", &application, &value);
+        let definition = definition(&go("go{}()", "doneL", &application));
+        let end = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneL{{}}({value})"))
+        );
+        for mode in MODES {
+            let result = execution(&definition, "go{}()", mode);
+            assert_eq!(
+                leaves(&result),
+                [(end.clone(), vec![], None)],
+                "{application}: {mode:?}"
+            );
+            assert!(
+                result.implementation_chosen_values.is_empty(),
+                "{application}: {mode:?}"
+            );
+        }
+    }
+}
+
+/// kk:t566-rangemap-keys-list-values (3): at two or more pairs the order of `keys_list(M)` and
+/// `values(M)` is not stated, and it is no registry point. A default-mode execution takes krust's
+/// order, ascending by lower bound whatever the writing, records no reading, and marks the class
+/// `rangemap-order`, which names no registry row and cites t566. A strict execution takes no
+/// order: the application is left unevaluated, with no reading and no mark, as outside an
+/// execution.
+#[test]
+fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
+    use k_rust_backend::builtin::ChosenClass;
+    use k_rust_backend::diagnostic::BackendDiagnostic;
+    let map = range_map(&[(5, 7, 2), (0, 2, 1), (10, 11, 3)]);
+    for (hook, application, value) in [
+        (
+            "RANGEMAP.keys_list",
+            format!("rangeKeysList{{}}({map})"),
+            item_list(&[range_item(0, 2), range_item(5, 7), range_item(10, 11)]),
+        ),
+        (
+            "RANGEMAP.values",
+            format!("rangeValues{{}}({map})"),
+            item_list(&[item(1), item(2), item(3)]),
+        ),
+    ] {
+        let definition = definition(&go("go{}()", "doneL", &application));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let default = execution(&definition, "go{}()", ReadingMode::Default);
+        assert_eq!(
+            leaves(&default),
+            [(printed(&format!("doneL{{}}({value})")), vec![], None)],
+            "{application}: default"
+        );
+        let [chosen] = default.implementation_chosen_values.as_slice() else {
+            panic!(
+                "{application}: default: {:?}",
+                default.implementation_chosen_values
+            );
+        };
+        assert_eq!(
+            (&*chosen.hook, chosen.class),
+            (hook, ChosenClass::RangeMapOrder)
+        );
+        assert_eq!(chosen.class.name(), "rangemap-order");
+        assert_eq!(
+            chosen.class.ruling(),
+            Some("kk:t566-rangemap-keys-list-values")
+        );
+        assert_eq!(
+            k_rust_backend::registry_rows::chosen_row(hook, chosen.class),
+            None
+        );
+        assert!(
+            default.leaves[0].diagnostics.iter().any(|diagnostic| matches!(
+                diagnostic,
+                BackendDiagnostic::ImplementationChosenValue { hook: marked, class }
+                    if &**marked == hook && *class == ChosenClass::RangeMapOrder
+            )),
+            "{application}: {:?}",
+            default.leaves[0].diagnostics
+        );
+        let strict = execution(&definition, "go{}()", ReadingMode::Strict);
+        let [leaf] = strict.leaves.as_slice() else {
+            panic!("{application}: strict: {:#?}", strict.leaves);
+        };
+        assert_eq!(
+            leaf.pattern.term,
+            internal_term(&definition, &format!("doneL{{}}({application})")),
+            "{application}: strict: {leaf:#?}"
+        );
+        assert!(leaf.readings().is_empty(), "{application}: strict");
+        assert!(
+            strict.implementation_chosen_values.is_empty(),
+            "{application}: strict"
+        );
+    }
+}
+
 /// Outside an execution no reading is taken: the applications at the rows' points are left
 /// unevaluated.
 #[test]
@@ -660,6 +834,11 @@ fn range_map_points_withhold_outside_an_execution() {
         format!("rangeChoice{{}}({RANGE_UNIT})"),
         // The least key, krust's pick at rangemap-choice-which-key, is withheld (class `item`).
         format!("rangeChoice{{}}({})", range_element(0, 2, 1)),
+        // The order of two pairs (class `rangemap-order`, kk:t566) is withheld, and so is keys
+        // of a split writing, which rests on rangemap-contiguous-split-writing.
+        format!("rangeKeysList{{}}({})", range_map(&[(0, 2, 1), (5, 7, 2)])),
+        format!("rangeValues{{}}({})", range_map(&[(0, 2, 1), (5, 7, 2)])),
+        format!("rangeKeys{{}}({split})"),
         range_element(3, 3, 1),
     ] {
         let term = internal_term(&definition, &source);

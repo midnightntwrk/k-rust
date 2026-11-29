@@ -76,12 +76,9 @@ const NOT_EVALUATED: &[&str] = &[
     "MINT.smin",
     "MINT.umax",
     "MINT.umin",
-    // A range map has no term of its own: `.RangeMap` is left as the range map it is, and the
-    // hooks that build a `Set` or a `List` from one have no evaluator yet (`rangemap`).
-    "RANGEMAP.keys",
-    "RANGEMAP.keys_list",
+    // A range map has no term of its own: `.RangeMap` is left as the range map it is
+    // (`rangemap`).
     "RANGEMAP.unit",
-    "RANGEMAP.values",
     "STRING.category",
     "STRING.directionality",
     "STRING.findChar",

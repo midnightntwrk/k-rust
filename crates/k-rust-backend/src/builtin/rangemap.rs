@@ -13,7 +13,8 @@
 //! leaves the application unevaluated (`NotApplicable`), as a symbolic argument does.
 //!
 //! The hooks a run may read a value from here are the observers whose result is no range map:
-//! `lookup`, `lookupOrDefault`, `in_keys`, `find_range`, `size`, `inclusion` and `choice`. The
+//! `lookup`, `lookupOrDefault`, `in_keys`, `find_range`, `size`, `inclusion`, `choice`, `keys`,
+//! `keys_list` and `values`. The
 //! range map's own constructors are evaluated only where the text's decided readings give them
 //! no value: `elementRng` at a range that holds no key, and the concatenation of two maps whose
 //! ranges overlap. At their other ground arguments the application is the range map, defined,
@@ -28,8 +29,15 @@
 //! `R r|-> V`, concatenated from the lowest up, `.RangeMap` for none. A bound of a result range
 //! is a bound written in an argument, so nothing is spelled that the arguments do not spell.
 //! Without such a sort (no definition, or a result sort hooked otherwise) they are left
-//! unevaluated. `keys`, `keys_list` and `values` have no evaluator yet
-//! (`evaluated::NOT_EVALUATED`).
+//! unevaluated.
+//!
+//! `keys`, `keys_list` and `values` read the range/value pairs `size` counts ([`pairs`]) and
+//! build their `Set` or `List` in the declared result sort (`super::ResultCollection`). `keys` is
+//! determined. `keys_list` and `values` are determined at zero or one pair, and at two or more
+//! list the pairs in an order K's text does not state (kk:t566-rangemap-keys-list-values (3)),
+//! which is no registry point: krust lists them by ascending lower bound, the class
+//! `rangemap-order` of `super::chosen_value`, marked in a default-mode execution and withheld
+//! everywhere else ([`listed`]).
 //!
 //! The decided readings each answer rests on (kcore/open-points.toml):
 //!
@@ -67,8 +75,9 @@
 use num_bigint::BigInt;
 
 use super::{
-    BuiltinResult, HookResult, Stated, Undefinedness, UnsupportedHookReason, absent_at_open_point,
-    at_open_point, at_open_points, bool_term, evaluate_equality, expect_arity, int_term, read_int,
+    BuiltinResult, HookResult, ResultCollection, Stated, Undefinedness, UnsupportedHookReason,
+    absent_at_open_point, at_open_point, at_open_points, bool_term, evaluate_equality,
+    expect_arity, int_term, read_int,
 };
 use crate::{
     definition::RangeMapSymbols,
@@ -102,6 +111,7 @@ pub(super) fn evaluate(
     arguments: &[Term],
     sorts: Option<&SortGraph>,
     symbols: Option<RangeMapSymbols>,
+    result: ResultCollection<'_>,
 ) -> HookResult<BuiltinResult> {
     type Build = fn(&[Term], Option<&SortGraph>, &RangeMapSymbols) -> HookResult<BuiltinResult>;
     let built = |build: Build| match &symbols {
@@ -123,6 +133,9 @@ pub(super) fn evaluate(
         "RANGEMAP.size" => size(arguments, sorts),
         "RANGEMAP.inclusion" => inclusion(arguments, sorts),
         "RANGEMAP.choice" => choice(arguments),
+        "RANGEMAP.keys" => keys(arguments, sorts, result),
+        "RANGEMAP.keys_list" => listed(hook, arguments, sorts, result, Piece::range_term),
+        "RANGEMAP.values" => listed(hook, arguments, sorts, result, |piece| piece.value.clone()),
         _ => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
@@ -247,10 +260,7 @@ fn sorted(term: &Term) -> Result<Option<Vec<Piece>>, ()> {
         return Ok(None);
     }
     pieces.sort_by(|left, right| left.low.cmp(&right.low));
-    if pieces
-        .windows(2)
-        .any(|pair| pair[0].high > pair[1].low)
-    {
+    if pieces.windows(2).any(|pair| pair[0].high > pair[1].low) {
         return Err(());
     }
     Ok(Some(pieces))
@@ -356,9 +366,10 @@ fn lookup_or_default(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some((pieces, key)) = map_and_key(&arguments[0], &arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    Ok(BuiltinResult::Value(
-        holding(&pieces, &key).map_or_else(|| arguments[2].clone(), |piece| piece.value.clone()),
-    ))
+    Ok(BuiltinResult::Value(holding(&pieces, &key).map_or_else(
+        || arguments[2].clone(),
+        |piece| piece.value.clone(),
+    )))
 }
 
 /// `K in_keys(M)`: whether `M` binds `K`.
@@ -426,6 +437,127 @@ fn size(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResu
     split_writing(&arguments[0], count, int_term(BigInt::from(pieces.len())))
 }
 
+/// The range/value pairs of a ground range map argument as [`size`] counts them: its written
+/// pieces, sorted by their lower bounds, and its ranges ([`merged`]), each with whether it fuses
+/// written pieces. `None` where the argument is not read here or two contiguous values' equality
+/// is not decided.
+fn pairs(map: &Term, sorts: Option<&SortGraph>) -> Option<(Vec<Piece>, Vec<(Piece, bool)>)> {
+    let pieces = read(map)?;
+    let ranges = merged(&pieces, sorts)?;
+    Some((pieces, ranges))
+}
+
+/// An answer over the pairs of `map`, `of` the pairs it is given: where two written pieces fuse,
+/// it rests on rangemap-contiguous-split-writing, whose `merged` gives `of` the fused ranges and
+/// `as-written` `of` the written ones, so that the answer describes the partition [`size`]
+/// counts. `of` gives `None` where the result sort holds no such value.
+fn over_pairs(
+    map: &Term,
+    sorts: Option<&SortGraph>,
+    of: impl Fn(&[&Piece]) -> Option<Term>,
+) -> HookResult<BuiltinResult> {
+    let Some((pieces, ranges)) = pairs(map, sorts) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let fused: Vec<&Piece> = ranges.iter().map(|(range, _)| range).collect();
+    let Some(merged) = of(&fused) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    if ranges.iter().all(|(_, fused)| !fused) {
+        return Ok(BuiltinResult::Value(merged));
+    }
+    let Some(as_written) = of(&pieces.iter().collect::<Vec<_>>()) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    split_writing(map, merged, as_written)
+}
+
+/// `keys(M)` (domains.md:621-625): the `Set` of the ranges of `M`, one element per range/value
+/// pair, each range as its constructor writes it (as an element of the result's element sort,
+/// injected where that sort is a strict supersort of the range's). A set has no order, so the
+/// value is determined at every map; where `M` writes contiguous ranges of one value apart the
+/// ranges rest on rangemap-contiguous-split-writing, as `size`'s count does.
+fn keys(
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    result: ResultCollection<'_>,
+) -> HookResult<BuiltinResult> {
+    expect_arity("RANGEMAP.keys", arguments, 1)?;
+    over_pairs(&arguments[0], sorts, |pairs| {
+        let into = result.set(None)?;
+        let elements = pairs
+            .iter()
+            .map(|piece| into.element(piece.range_term()))
+            .collect::<Option<Vec<_>>>()?;
+        into.build(elements, None)
+    })
+}
+
+/// `keys_list(M)` and `values(M)` (kk:t566-rangemap-keys-list-values): a `List` of one entry per
+/// range/value pair of `M`, its range (`of` is [`Piece::range_term`]) or its value. At zero or one
+/// pair the list is determined. At two or more K's text states no order (t566 (3)): each order is
+/// a value some model gives, and none is a registry reading. krust lists the pairs in ascending
+/// order of their lower bounds, the order [`read`] sorts them in; the order is the class
+/// `rangemap-order` of `super::chosen_value`, which `super::evaluate_composed` withholds outside a
+/// default-mode execution and marks within one. Where `M` writes contiguous ranges of one value
+/// apart the pairs rest on rangemap-contiguous-split-writing, as `size`'s count does.
+fn listed(
+    hook: &str,
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    result: ResultCollection<'_>,
+    of: fn(&Piece) -> Term,
+) -> HookResult<BuiltinResult> {
+    expect_arity(hook, arguments, 1)?;
+    over_pairs(&arguments[0], sorts, |pairs| {
+        let into = result.list(None)?;
+        let elements = pairs
+            .iter()
+            .map(|piece| into.element(of(piece)))
+            .collect::<Option<Vec<_>>>()?;
+        into.build(elements, None)
+    })
+}
+
+/// Whether `keys_list` or `values` of `arguments`, whose evaluator listed `listed` (when it is
+/// known), lists two or more entries that are not all one term: the class `rangemap-order` of
+/// `super::chosen_value`, whose order the text does not state (kk:t566-rangemap-keys-list-values
+/// (3)). A listing whose entries are all one term is the same in every order (t566 (4): two pairs
+/// of one value give `ListItem(5) ListItem(5)`). Without the listing it is read on the written
+/// pieces of the argument, which count at least the pairs `size` counts. The classification
+/// decides no equality of values, so it reads no open point: entries that are distinct terms
+/// count as distinct, an over-approximation where two of them denote one value.
+pub(super) fn lists_in_an_unstated_order(
+    hook: &str,
+    arguments: &[Term],
+    listed: Option<&Term>,
+) -> bool {
+    let several =
+        |entries: &[&Term]| entries.len() >= 2 && entries.iter().any(|entry| *entry != entries[0]);
+    if let Some(listed) = listed {
+        return match listed.kind() {
+            TermKind::List {
+                heads, rest: None, ..
+            } => several(&heads.iter().collect::<Vec<_>>()),
+            _ => true,
+        };
+    }
+    let [map] = arguments else {
+        return false;
+    };
+    let Some(pieces) = read(map) else {
+        return false;
+    };
+    let entries: Vec<Term> = pieces
+        .iter()
+        .map(|piece| match hook {
+            "RANGEMAP.keys_list" => piece.range_term(),
+            _ => piece.value.clone(),
+        })
+        .collect();
+    several(&entries.iter().collect::<Vec<_>>())
+}
+
 /// `M1 <=RangeMap M2` (kk:t467-rangemap-inclusion): every key of `M1` is a key of `M2` bound to
 /// the same value. The written pieces of `M2` that meet a piece of `M1` must cover it without a
 /// gap, each binding the piece's value.
@@ -485,12 +617,12 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     }
     at_open_point(point, &[reading], &arguments[0], || {
         match (reading?, single) {
-            (CHOICE_KEY, Some(piece)) => Some(Stated::Answer(BuiltinResult::Value(
-                piece.low_term.clone(),
-            ))),
-            (CHOICE_RANGE, Some(piece)) => Some(Stated::Answer(BuiltinResult::Value(
-                piece.range_term(),
-            ))),
+            (CHOICE_KEY, Some(piece)) => {
+                Some(Stated::Answer(BuiltinResult::Value(piece.low_term.clone())))
+            }
+            (CHOICE_RANGE, Some(piece)) => {
+                Some(Stated::Answer(BuiltinResult::Value(piece.range_term())))
+            }
             _ => None,
         }
     })
@@ -722,9 +854,7 @@ fn update(
         let point = OpenPoint::RANGEMAP_UPDATE_IMPROPER_RANGE;
         let reading = chosen_reading(point, false);
         return at_open_point(point, &[reading], &arguments[0], || match reading? {
-            UPDATE_NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(
-                Undefinedness::Stated,
-            ))),
+            UPDATE_NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
             UPDATE_UNCHANGED => Some(Stated::Answer(BuiltinResult::Value(arguments[0].clone()))),
             REST => Some(Stated::Nothing),
             _ => None,
@@ -767,9 +897,7 @@ fn removed_at_improper_range(at: &Term, unchanged: BuiltinResult) -> HookResult<
     let reading = chosen_or_picked(point, false, REMOVE_UNCHANGED);
     at_open_point(point, &[reading], at, || match reading? {
         REMOVE_UNCHANGED => Some(Stated::Answer(unchanged)),
-        REMOVE_NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(
-            Undefinedness::Stated,
-        ))),
+        REMOVE_NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
         REST => Some(Stated::Nothing),
         _ => None,
     })

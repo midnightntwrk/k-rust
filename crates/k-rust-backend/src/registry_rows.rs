@@ -184,9 +184,12 @@ pub fn is_frontend_row(name: &str) -> bool {
 /// names its own row, except `order` and `item` (collection-member-order; `item` at
 /// `RANGEMAP.choice` rangemap-choice-which-key) and `outside-domain`, whose row is the hook's.
 /// `None` for an `outside-domain` value of a hook the shared set has no row for: a hook a
-/// definition's own table serves outside krust's default table.
+/// definition's own table serves outside krust's default table; and for `rangemap-order`, whose
+/// value K's text leaves open with no point (kk:t566-rangemap-keys-list-values, which
+/// `ChosenClass::ruling` names): no row reads it.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
+        ChosenClass::RangeMapOrder => return None,
         ChosenClass::Item if hook == "RANGEMAP.choice" => "rangemap-choice-which-key",
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
@@ -221,8 +224,8 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// of that namespace. No `RANGEMAP` refusal names a row: every `RANGEMAP` row's point
 /// (rangemap-off-domain, rangemap-empty-range-element, rangemap-update-improper-range at
 /// `updateRng`, rangemap-remove-improper-range at `removeRng` and `removeAll`) is read by an
-/// evaluator (`builtin::rangemap`), and the hooks still without one (`.RangeMap`, `keys`,
-/// `keys_list`, `values`) have no row of their own.
+/// evaluator (`builtin::rangemap`), and the one hook still without one (`.RangeMap`) has no row
+/// of its own.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
     (
@@ -326,7 +329,7 @@ mod tests {
     }
 
     #[test]
-    fn every_class_but_outside_domain_names_a_known_row_whatever_the_hook() {
+    fn every_class_but_outside_domain_and_rangemap_order_names_a_known_row_whatever_the_hook() {
         for class in [
             ChosenClass::Order,
             ChosenClass::Item,
@@ -353,6 +356,17 @@ mod tests {
             chosen_row("SET.choice", ChosenClass::Item),
             Some("collection-member-order")
         );
+        // The order of a range map's keys_list and values at two or more pairs is no point
+        // (kk:t566-rangemap-keys-list-values): no row, the class citing its ruling instead; and
+        // it is not collection-member-order.
+        for hook in ["RANGEMAP.keys_list", "RANGEMAP.values", "ANY.hook"] {
+            assert_eq!(chosen_row(hook, ChosenClass::RangeMapOrder), None, "{hook}");
+        }
+        assert_eq!(
+            ChosenClass::RangeMapOrder.ruling(),
+            Some("kk:t566-rangemap-keys-list-values")
+        );
+        assert!(!is_known_row(ChosenClass::RangeMapOrder.name()));
     }
 
     /// Every hook `builtin::chosen_value` classifies outside-domain names its row; a hook no

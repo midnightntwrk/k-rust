@@ -6029,6 +6029,7 @@ mod tests {
             ChosenClass::FreshAssociation,
             ChosenClass::FloatRounding,
             ChosenClass::OutsideDomain,
+            ChosenClass::RangeMapOrder,
         ]
         .map(|class| class.name().to_owned())
         .into_iter()
