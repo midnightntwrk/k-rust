@@ -3003,8 +3003,7 @@ pub fn name_left_side_tops(text: &str) -> Result<Rewritten<IdentityApplied>, For
                 return Err(unfaithful("the copied definition has another sentence"));
             };
             for path in &rewrites {
-                let (_, [left_range, _]) = rewrite_sides(pattern, path, &tokens, start)?;
-                let left_head = tokens.partition_point(|token| token.offset < left_range.start);
+                let (_, [(left_head, _), _]) = rewrite_sides(pattern, path, &tokens, start)?;
                 let Pattern::Rewrites { left, .. } = node_mut(expected_pattern, path)? else {
                     return Err(unfaithful("the path does not end at a rewrite"));
                 };
