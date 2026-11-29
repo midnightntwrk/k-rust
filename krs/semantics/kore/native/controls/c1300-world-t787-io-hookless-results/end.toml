@@ -75,12 +75,17 @@ has no final. So in every model the c-term of the six applications denotes exact
 definedness condition absorbed, each residual under an application only (../SCHEMA.md 2.3, CONDNF).
 The end is that one final, unconditioned.
 What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
-successor, {}; that is not the residual. A reader that does not pass a hooked symbol at SortIOInt{},
-SortIOString{} or SortIOFile{} (t798 not read, t405 [ruling.kore] (2)'s list taken to its letter)
-leaves the six outside the hook convention, at signatures K's text does not state their hooks at
-(kk:t207-hook-result-sort (7)'s point), and does not give this end by the hook convention. A reader
-that evaluates IO.getc or IO.read to what a run reads from a descriptor names a value no sentence
-states, and departs from this end too.
+successor, {}; that is not the residual. Under t03's undefined-rhs-does-not-block go is final where
+an application has none, an end conditioned on the applications' definedness, so the end rests on
+t03's decided default applied-blocks as well as on t468's rest. A reader that does not pass a hooked
+symbol at SortIOInt{}, SortIOString{} or SortIOFile{} (t798 not read, t405 [ruling.kore] (2)'s list
+taken to its letter) puts the six at signatures K's text does not state their hooks at, which is
+kk:t207-hook-result-sort (7)'s point. Under t207's decided default hook-carries the hooked symbol
+there is the library operation at the declared signature, the same operation t798's convention gives,
+and K's text states no value of it here either; under t207's rest each application is an element the
+interpretation gives or none. Either way each application is a value no sentence names or none, so
+such a reader is not told apart by this control. A reader that evaluates IO.getc or IO.read to what a
+run reads from a descriptor names a value no sentence states, and departs from this end.
 '''
 
 [[end]]
@@ -88,4 +93,4 @@ open = "kk:t787-io-world-results"
 
 [default_end]
 finals = ['''Lblc{}(Lblop{}(\dv{SortString{}}("f"), \dv{SortString{}}("r")), Lbltl{}(\dv{SortInt{}}("3")), Lblgc{}(\dv{SortInt{}}("3")), Lblrd{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("4")), Lblac{}(\dv{SortInt{}}("3")), Lblmk{}(\dv{SortString{}}("kXXXXXX")))''']
-defaults = { random-and-uuid-results = "rest" }
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
