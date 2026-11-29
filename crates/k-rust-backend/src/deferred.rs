@@ -465,6 +465,9 @@ fn console_domain(definition: &BackendDefinition, application: &Term) -> Option<
         return None;
     };
     let hook = symbol.attributes.hook.as_deref()?;
+    // The console hooks read a descriptor, a length and a code point at every sort the
+    // definition gives the integers (`builtin::reads_as_builtin`), and the text `#write` writes
+    // only at `SortString`: the domain stated here is the one they compute on.
     let int = |term: &Term| match term.kind() {
         TermKind::DomainValue { sort, value } if definition.has_domain(sort, DomainKind::Int) => {
             value.as_utf8().ok()?.parse::<i128>().ok()
@@ -472,9 +475,7 @@ fn console_domain(definition: &BackendDefinition, application: &Term) -> Option<
         _ => None,
     };
     let string = |term: &Term| match term.kind() {
-        TermKind::DomainValue { sort, value }
-            if definition.has_domain(sort, DomainKind::String) =>
-        {
+        TermKind::DomainValue { sort, value } if definition.reads_as(sort, DomainKind::String) => {
             value.as_utf8().ok().map(str::to_owned)
         }
         _ => None,
