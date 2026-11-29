@@ -387,11 +387,16 @@ impl<'a> Search<'a, '_> {
             ScheduleMode::Full => None,
         }
         .unwrap_or_else(|| {
-            order
+            let live = order
                 .iter()
                 .copied()
                 .filter(|c| !known.contains(c))
-                .collect()
+                .collect::<Vec<_>>();
+            // Under `--full` the first call is the first slice of L ([`Search::full_slices`]).
+            match self.schedule {
+                ScheduleMode::FirstKill => live,
+                ScheduleMode::Full => self.full_slices(&live).swap_remove(0),
+            }
         });
         if call.is_empty() {
             return None;

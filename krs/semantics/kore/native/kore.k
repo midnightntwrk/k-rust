@@ -7566,7 +7566,9 @@ module KORE-NATIVE
   //   - M[K] is the value M pairs with K where K is a key of M, and has none where K is no key of M
   //     (kk:t37-map-lookup-missing).
   // The LIST hooks are read below (COLLSLICE), choice in section 12b (NDHOOKS), and since lane KKCOLLQ the
-  // total MAP and SET operations of kk:t501, t455, t502, t503, t205 and t504 in section 12 (c).
+  // total MAP and SET operations of kk:t501, t455, t502, t503, t205 and t504 in section 12 (c), and
+  // since lane KDCOLLQ2 SET.set2list, MAP.keys_list and MAP.values (kk:t451) in section 12b, through
+  // section 12 (c)'s route (queryAt).
   //
   // The signature, kk:t405-hook-attribute [ruling.kore] (2)'s test (cSigOf, c1Sym): no sort parameter;
   // a Map or Set place is a sort with no sort parameter declared with hook{}("MAP.Map") or
@@ -7656,6 +7658,10 @@ module KORE-NATIVE
   rule cSigOf("SET.intersection") => csig(ListItem(collSet) ListItem(collSet), collSet)
   rule cSigOf("SET.inclusion")    => csig(ListItem(collSet) ListItem(collSet), collBool)
   rule cSigOf("SET.list2set")     => csig(ListItem(collList), collSet)
+  // KDCOLLQ2 (section 12b): the listings of kk:t451, at (Set) : List and (Map) : List (domains.md:349, 365, 1069).
+  rule cSigOf("SET.set2list")     => csig(ListItem(collSet), collList)
+  rule cSigOf("MAP.keys_list")    => csig(ListItem(collMap), collList)
+  rule cSigOf("MAP.values")       => csig(ListItem(collMap), collList)
   rule cSigOf(_) => noCSig [owise]
   syntax Bool ::= c1Hook(String) [function, total, symbol(c1Hook)]
   rule c1Hook(H) => cSigOf(H) =/=K noCSig
@@ -8419,6 +8425,7 @@ module KORE-NATIVE
   rule queryOp(H) => H ==String "MAP.difference" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.keys"
                      orBool H ==String "MAP.inclusion" orBool H ==String "MAP.updateAll" orBool H ==String "SET.difference"
                      orBool H ==String "SET.intersection" orBool H ==String "SET.inclusion" orBool H ==String "SET.list2set"
+                     orBool H ==String "SET.set2list" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"   // section 12b, KDCOLLQ2
   syntax List ::= csigArgs(CollSig)                                  [function, total, symbol(csigArgs)]
                 | decsOf(List, Ctx, Map, List, Map, KorePatterns)    [function, total, symbol(decsOf)]
                 | decsResids(Map, List)                              [function, total, symbol(decsResids)]
@@ -8588,48 +8595,25 @@ module KORE-NATIVE
   //     (parameter collection-order-and-choice; native/DEFAULTS.toml): no value, rule
   //     [t206-choice-empty-no-value];
   //   - two or more: kk:t451-collection-member-order (2), the registry's decided default value-order
-  //     (parameter collection-member-order; native/DEFAULTS.toml), rule [t451-choice-value-order]:
-  //     choice gives the least member (key) under one total order on KItem, which the reading leaves
-  //     to the consumer to name. The order kore.k names: ../SCHEMA.md 2.3's order of patterns
-  //     (patOrder, section 13) on the named values below. An Int is the numeral of its one spelling,
-  //     so 10 comes before 9 (the numerals' code points), and not the integers' order: least-first is
-  //     an instance of value-order this order is not.
-  // A named value is a \dv of a sort hooked INT.Int or BOOL.Bool (a literal: ev wrote it in its one
-  // spelling, section 11, evOther) or STRING.String (the order reads its decoded string, ordText), or
-  // an application of a symbol with no sort parameter that carries constructor{}(), whose result sort
-  // carries no hook (kk:t103-ctor-hooked-sort's question kept out), at named values. An order of
-  // patterns is an order of elements where two named values that are two patterns are two elements:
-  // two literals of different values are apart (kk:t405-hook-attribute (D), [ruling.kore] (3)); two
-  // applications of different constructors of one sort are apart, and one constructor is one way
-  // (kk:t396-ctor-attribute-alone's decided default constructors-for-sort, section 3), each term one
-  // element (kk:t400-ctor-functional's one-value); two spellings of one string compare equal, and
-  // denote one element. So the order holds across every collection of a run, as value-order asks
-  // (one order fixed for every collection).
-  // Since COREB reads injections (sections 16 and 18), an injection is a named value too (lane
-  // KDCOLL4), inj{A,B}(V) where: A < B in the closed subsort relation (subBelow), so the injection
-  // has one value at V's one element (kk:t399-inj-coherence-convention [ruling.kore] (3), (5)); no
-  // sort lies below A in that relation (sortHasBelow, section 18); B carries no hook; and V is a named
-  // value whose own sort is A (a \dv{A} literal or a constructor term of result sort A), so no
-  // injection. Such patterns are an order of elements with the others:
-  //   - two of one source A at two named values are two elements: each injection is one-to-one at
-  //     each pair of the relation (t399 [ruling.kore] (3); rule t399-closure-facts);
-  //   - two of different sources A, D share no element: a sort at or below both is A and D at once,
-  //     since neither has a sort below it, so none is, and kk:t401-inj-ctor-distinct (2) states them
-  //     apart (rule t401-inj-inj-apart);
-  //   - one and a constructor term c(..) at B are apart: a named constructor term at a sort with a
-  //     sort below it is one t401's scope test selects (t401Selected, section 18), and t401 (1) states
-  //     c(..) apart from every injection into B from a sort strictly below it (rule t401-inj-ctor-apart).
-  //     A constructor term at a sort below which no sort lies meets no injection, and is named as
-  //     before.
-  // So choice of integers, inj{SortInt{}, SortKItem{}} of Int literals, is read: 10 before 9 as above.
-  // A member that is no named value (an unnamed value, a residual, a collection term, an injection
-  // from a sort with a sort below it, or into a hooked sort) is not placed: choice answers
-  // KK-NDHOOKS-CHOICE-UNNAMED at a collection of two or more holding one (native/TICKETS.toml).
+  //     (parameter collection-member-order; native/DEFAULTS.toml): choice gives the least member (key)
+  //     under one total order on KItem, which the reading takes and names none of. Its interpretations
+  //     are the total orders, and dec has decided the members pairwise apart, so at two members e and
+  //     d one order gives e and another d: no member is the one every interpretation gives. The run
+  //     is refused naming the entry, rule [t451-choice-order-refused] (../SCHEMA.md 2.3, the refused
+  //     row's last case; k-rust-a8's ruling, 2026-11-29, option (a)), as the listings below are.
+  //     Whether a member is a named value plays no part: the refusal orders nothing.
+  // Before that ruling (lanes NDHOOKS, KDCOLL4, KDCOLLQ2) kore.k gave the least member under
+  // ../SCHEMA.md 2.3's order of patterns on named values (patOrder), an order kore.k named and KCore
+  // did not decide, and answered KK-NDHOOKS-CHOICE-UNNAMED at a member that is no named value; both
+  // are gone (the ticket retired, native/TICKETS.toml; its function stays, total, for that row), and
+  // with them the test of a named value (nvIs, nvInj), which only that order needed.
   // A sentence of the text that applies the symbol is KK-WAVE0-S2-HOOK-EQ's, as at section 12's hooks.
   //
-  // Where the readings agree, nothing is chosen: a collection of one, as above; a choice read only
-  // for its membership in the collection it was chosen from is a member under every reading. Set2List,
-  // keys_list and values (t451's order and values' multiplicity) are not read yet (the gate's ticket).
+  // Where the readings agree, nothing is chosen: a collection of one, as above. A choice read only for
+  // its membership in the collection it was chosen from is a member under every interpretation, but
+  // the refusal is made at the choice, whatever reads it next, so such a run is refused too (the known
+  // limitation, native/TICKETS.toml KK-NDHOOKS-ORDER-FREE). Set2List, keys_list and values (t451's
+  // order and values' multiplicity) are read below since lane KDCOLLQ2.
 
   syntax String ::= ticketChoiceUnnamed() [function, total, symbol(ticketChoiceUnnamed)]   // choice at two or more members, one no named value
   rule ticketChoiceUnnamed() => "KK-NDHOOKS-CHOICE-UNNAMED"
@@ -8641,9 +8625,7 @@ module KORE-NATIVE
   rule choiceKind(H) => collSet requires H =/=String "MAP.choice"
   syntax EvRes ::= choiceAt(String, Bool, Ctx, Map, List, Map, KorePatterns) [function, total, symbol(choiceAt)]
                  | choiceBy(Ctx, CollSort, Dec)                              [function, total, symbol(choiceBy)]
-                 | choiceOf(Ctx, List)                                       [function, total, symbol(choiceOf)]
-                 | choiceLeast(Bool, List)                                   [function, total, symbol(choiceLeast)]
-  rule choiceAt(H, false, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+                 | choiceOf(Ctx, List)                                       [function, total, symbol(choiceOf)]  rule choiceAt(H, false, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
   rule choiceAt(H, true, Cx, Sg, Stk, Th, `kore'Patterns`(C:KorePattern, .KorePatterns))
     => choiceDec(Sg, Cx, choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
   rule choiceAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
@@ -8656,74 +8638,60 @@ module KORE-NATIVE
   rule choiceBy(Cx, K, decItems(L)) => choiceOf(Cx, keysOf(K, L))
   rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)
   rule choiceOf(_, ListItem(M:KorePattern)) => vals(ListItem(M))
-  rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
-    => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), cxFuOf(cxFa(Cx)), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)
+  rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))
   rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns: none reaches it
-  rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))
-  rule choiceLeast(true, ListItem(M:KorePattern) Ms) => choiceOut(choiceFold(M, Ms))
-  rule choiceLeast(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]
 
-  // The least of the members under patOrder: the first member, and each next one taken where it is less.
-  syntax ChoiceV ::= chosen(KorePattern) [symbol(chosen)]
-                   | chStop(String)      [symbol(chStop)]
-  syntax ChoiceV ::= choiceFold(KorePattern, List)               [function, total, symbol(choiceFold)]
-                   | choicePick(KorePattern, KorePattern, List, Ord) [function, total, symbol(choicePick)]
-  syntax EvRes ::= choiceOut(ChoiceV) [function, total, symbol(choiceOut)]
-  rule choiceFold(M:KorePattern, .List) => chosen(M)
-  rule choiceFold(M:KorePattern, ListItem(N:KorePattern) Ms) => choicePick(M, N, Ms, patOrder(N, M))
-  rule choiceFold(_, _) => chStop(ticketUnbuilt()) [owise]
-  rule choicePick(_, N:KorePattern, Ms, ordLt) => choiceFold(N, Ms)
-  rule choicePick(M:KorePattern, _, Ms, ordGt) => choiceFold(M, Ms)
-  rule choicePick(M:KorePattern, _, Ms, ordEq) => choiceFold(M, Ms)
-  rule choicePick(_, _, _, ordStop(T)) => chStop(T)
-  rule choiceOut(chosen(M:KorePattern)) => vals(ListItem(M))
-  rule choiceOut(chStop(T)) => evStop(unsupported(T))
-
-  // A named value (above), by its declaration and attributes, never by a name.
-  // The Set is the facts' items (cxFuOf), which hold the closed relation (section 18).
-  syntax Bool ::= nvIs(Map, Map, Set, KorePattern)           [function, total, symbol(nvIs)]
-                | nvAll(Map, Map, Set, List)               [function, total, symbol(nvAll)]
-                | nvArgs(Map, Map, Set, KorePatterns)      [function, total, symbol(nvArgs)]
-                | nvLit(DvLit)                             [function, total, symbol(nvLit)]
-                | nvCtor(Map, Map, Set, KoreSymbolId)      [function, total, symbol(nvCtor)]
-                | nvCtorSort(Map, SymDecl)                 [function, total, symbol(nvCtorSort)]
-                | nvCtorMeets(Map, Map, Set, KoreSymbolId, KoreSort)        [function, total, symbol(nvCtorMeets)]
-                | nvInj(Map, Map, Set, KoreSort, KoreSort, KorePattern)     [function, total, symbol(nvInj)]
-                | nvUnhooked(Map, KoreSort)                [function, total, symbol(nvUnhooked)]
-                | nvSortIs(Map, KorePattern, KoreSort)     [function, total, symbol(nvSortIs)]
-  rule nvIs(_, At, _, \dv { S:KoreSort } ( L:KoreString )) => nvLit(litOf(At, S, L)) orBool domainSort(At, S, "STRING.String")
-  rule nvIs(Sy, At, Fu, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => nvCtor(Sy, At, Fu, F) andBool nvArgs(Sy, At, Fu, Ps)
-  rule nvIs(Sy, At, Fu, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
-    => nvInj(Sy, At, Fu, A, B, V)
-    requires injSym(Sy, At, I)
-  rule nvIs(_, _, _, _) => false [owise]
-  rule nvAll(_, _, _, .List) => true
-  rule nvAll(Sy, At, Fu, ListItem(P:KorePattern) Ps) => nvIs(Sy, At, Fu, P) andBool nvAll(Sy, At, Fu, Ps)
-  rule nvAll(_, _, _, _) => false [owise]
-  rule nvArgs(_, _, _, .KorePatterns) => true
-  rule nvArgs(Sy, At, Fu, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => nvIs(Sy, At, Fu, P) andBool nvArgs(Sy, At, Fu, Ps)
-  rule nvLit(dvLitInt(_)) => true
-  rule nvLit(dvLitBool(_)) => true
-  rule nvLit(_) => false [owise]
-  rule nvCtor(Sy, At, Fu, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId")) andBool nvCtorSort(At, {Sy:Map [ F ]}:>SymDecl)
-                                             andBool nvCtorMeets(Sy, At, Fu, F, resultOf({Sy:Map [ F ]}:>SymDecl))
-    requires F in_keys(Sy)
-  rule nvCtor(_, _, _, _) => false [owise]
-  rule nvCtorSort(At, sym(.KoreSortVars, _, `kore'Sort'App`(N:KoreId, .KoreSorts), _)) => hookOf(At, N) ==String ""
-  rule nvCtorSort(_, _) => false [owise]
-  // A constructor term at a sort with a sort below it is named only where t401 (1) states it apart
-  // from the injections into that sort.
-  rule nvCtorMeets(Sy, At, Fu, F:KoreSymbolId, B:KoreSort) => notBool sortHasBelow(B) in Fu orBool t401Selected(Sy, At, Fu, F, B)
-  // An injection inj{A,B}(V) (above).
-  rule nvInj(Sy, At, Fu, A:KoreSort, B:KoreSort, V:KorePattern)
-    => subBelow(A, B) in Fu andBool notBool sortHasBelow(A) in Fu andBool nvUnhooked(At, B)
-       andBool nvSortIs(Sy, V, A) andBool nvIs(Sy, At, Fu, V)
-  rule nvUnhooked(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => hookOf(At, N) ==String ""
-  rule nvUnhooked(_, _) => false [owise]
-  rule nvSortIs(_, \dv { S:KoreSort } ( _:KoreString ), A:KoreSort) => S ==K A
-  rule nvSortIs(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), A:KoreSort) => resultOf({Sy:Map [ F ]}:>SymDecl) ==K A
-    requires F in_keys(Sy)
-  rule nvSortIs(_, _, _) => false [owise]
+  // Lane KDCOLLQ2: SET.set2list, MAP.keys_list and MAP.values, by their own hook attribute (hookOf) at
+  // t405 [ruling.kore] (2)'s signature, (Set) : List and (Map) : List (cSigOf, section 12; domains.md:
+  // 349, 365, 1069), read through section 12 (c)'s route (queryAt: each argument read by dec, keptOf,
+  // a sentence applying the symbol KK-WAVE0-S2-HOOK-EQ's). The value is a List written in the result
+  // sort's own unit, element and concatenation symbols (collOut at collList; KK-WAVE0-S2-LIST-UNWRITTEN
+  // where the sort names none). What every reading of kk:t451-collection-member-order states:
+  //   - Set2List(S) lists each member of S once, so its set is S, and has a value at every set (t451
+  //     (1), domains.md:1051-1053, 1069); keys_list(M) lists each key of M once and values(M) the value
+  //     of each binding, once per key, so a value two keys share twice (t451 (3), every reading);
+  //   - at none or one member (key) no order is reached: .List, or the one item (t451 (1)); and values
+  //     at bindings whose values are pairwise one element is the same list under every order (t451 (3):
+  //     values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5)), so no order is chosen there either.
+  // The order, at two or more members (keys), and at values where two bindings' values are apart:
+  // kk:t451-collection-member-order (2), the registry's decided default value-order (parameter
+  // collection-member-order; native/DEFAULTS.toml) takes one total order on KItem and names none, so its
+  // interpretations are the total orders, and each lists by its own. dec has decided the members (keys)
+  // pairwise apart, so at two of them, e and d, one order lists e first and another d first: no listing
+  // is the same under every interpretation. The request then has no end that is the same in every
+  // model of the default, and the run is refused naming the entry, rule [t451-list-order-refused]
+  // (../SCHEMA.md 2.3, the refused row's last case; k-rust-a8's ruling, 2026-11-29, option (a), as at
+  // kk:t409-priority-not-numeral's classes, section 5's orderEnds). It is answered where the listing is
+  // made, evStop(refused(..)) in place of a value, and so reaches the answer cell as refused(Id) (endOfEv,
+  // outAnswer). values at keys whose values are pairwise one element is one list under every order and
+  // is computed (kSame); where a pair of values is undecided, the facts' own answer (kUndec), as section
+  // 12 (c)'s tests answer. Known limitation (native/TICKETS.toml, KK-NDHOOKS-ORDER-FREE): the refusal is
+  // made at the listing, whatever the run does with it next, so a run whose end reads only what every
+  // order agrees on (the listing's size, its set) is refused too.
+  rule [t451-set2list]: queryVal("SET.set2list", Cx, _, R:KoreSort, ListItem(S:List)) => listOut("SET.set2list", Cx, R, S)
+  rule [t451-map-keys-list]: queryVal("MAP.keys_list", Cx, _, R:KoreSort, ListItem(M:List)) => listOut("MAP.keys_list", Cx, R, keysOf(collMap, M))
+  rule [t451-map-values]: queryVal("MAP.values", Cx, Fa, R:KoreSort, ListItem(M:List)) => valuesOut(Cx, R, sameAll(Fa, valsOf(M)), valsOf(M))
+  syntax String ::= memberOrder() [function, total, symbol(memberOrder)]
+  rule memberOrder() => "kk:t451-collection-member-order"
+  syntax EvRes ::= listOut(String, Ctx, KoreSort, List)   [function, total, symbol(listOut)]
+                 | valuesOut(Ctx, KoreSort, KeyV, List)   [function, total, symbol(valuesOut)]
+  syntax List ::= valsOf(List)                            [function, total, symbol(valsOf)]   // the values of pairs, in order
+  syntax KeyV ::= sameAll(Facts, List)                    [function, total, symbol(sameAll)]
+  rule listOut(_, Cx, R:KoreSort, .List) => collOut(Cx, collList, R, .List)
+  rule listOut(_, Cx, R:KoreSort, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))
+  rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))
+  rule valsOf(.List) => .List
+  rule valsOf(ListItem(pr(_, V:KorePattern)) L) => ListItem(V) valsOf(L)
+  rule valsOf(ListItem(_) L) => valsOf(L) [owise]
+  // values: every value one element with the first (kSame), one list under every order; a value apart
+  // from the first, two lists (the keys' two orders); an undecided pair, its answer.
+  rule sameAll(_, .List) => kSame
+  rule sameAll(Fa, ListItem(V:KorePattern) Vs) => qAll(Fa, qItemIn, Vs, ListItem(V))
+  rule sameAll(_, _) => kNoItems [owise]   // valsOf's items are patterns: none reaches it
+  rule valuesOut(Cx, R:KoreSort, kSame, Vs) => collOut(Cx, collList, R, Vs)
+  rule valuesOut(Cx, R:KoreSort, kApart, Vs) => listOut("MAP.values", Cx, R, Vs)
+  rule valuesOut(_, _, kUndec(why(A:Answer)), _) => evStop(A)
+  rule valuesOut(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // qAll's answers above, kUndec of a why: none reaches it
 
   // ================================================================ 13. canonical order of comm collections in ends (D1)
   //
@@ -9568,6 +9536,8 @@ module KORE-NATIVE
   // (which value it names is kk:t144-float-comparisons's point, ends or rest); fSome(T) a literal
   // that has a value of its format which kore.k does not compute (its ticket T); fMaybe(T) a literal
   // of which the readings part on whether it has a value (its ticket T).
+  // FLOATREST (2026-11-29) reads exponentFloat, Float2Int at a non-finite operand and floatFormat at
+  // "%Rb", after the arithmetic below (HOOK-PLAN 6.2 (a), "FLOATREST").
   syntax FDat ::= fVal(Float)           [symbol(fVal)]
                 | fNaN(Int, Int)        [symbol(fNaN)]   // its format, N and M
                 | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
@@ -10436,6 +10406,73 @@ module KORE-NATIVE
   syntax FCls ::= fClassFq(FQ, Int, Int) [function, total, symbol(fClassFq)]   // a nonzero q, N, M
   rule fClassFq(fq(Z, D, E), N, M) => fClassQ(absInt(Z) *Int (2 ^Int E), D, N, M) requires E >=Int 0
   rule fClassFq(fq(Z, D, E), N, M) => fClassQ(absInt(Z), D *Int (2 ^Int (0 -Int E)), N, M) requires E <Int 0
+
+  // FLOATREST (2026-11-29): exponentFloat, Float2Int at a non-finite operand, and floatFormat at the
+  // conversion b. None is evaluated by krust, kore.k's host, but Float2Int (exponentFloat,
+  // floatFormat: e1's E4 inventory), so no host hook is called below but the reader's.
+  rule hookSig("FLOAT.exponent")    => hsig(ListItem("FLOAT.Float"), "INT.Int")
+  rule hookSig("FLOAT.float2int")   => hsig(ListItem("FLOAT.Float"), "INT.Int")
+  rule hookSig("STRING.floatFormat") => hsig(ListItem("FLOAT.Float") ListItem("STRING.String"), "STRING.String")
+  rule hookValue("FLOAT.exponent", ListItem(hFl(D)))  => fExpo(D)
+  rule hookValue("FLOAT.float2int", ListItem(hFl(D))) => fF2i(D)
+  rule hookValue("STRING.floatFormat", ListItem(hFl(D)) ListItem(hStr(S))) => fFmtStr(D, S)
+  syntax String ::= ticketFloatPointUnread() [function, total, symbol(ticketFloatPointUnread)]   // a point of a hook read elsewhere
+  rule ticketFloatPointUnread() => "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+  // exponentFloat (1524-1527): kk:t728-float-exponent's open point, whether the value is the biased
+  // exponent field or the exponent e of the datum's value (+ or -) 1.f x 2^e, which the registry
+  // decides exponent (parameter float-exponent-value). The entry's dispute is inside the function, so
+  // kore.k computes it in K (HOOK-PLAN 6.2 (a), INT.powmod's pattern), and krust does not evaluate
+  // FLOAT.exponent besides. At a normal datum (e >= 2 - 2^(M-1), not below the format's normal range,
+  // t728 (2)) e is the greatest K with 2^K <= |F|, which fE2 finds by exact comparisons with powers of
+  // two, the writer's own step: rule t728-float-exponent-exponent. At a zero the reading names no e,
+  // and exponentFloat is total, so its value is one integer the text does not name (t728 (3), (4)(b);
+  // kk:t296-total-silent-hook): the unnamed application, rule t728-exponent-zero-unnamed. Alternative:
+  // the reading field, e + 2^(M-1) - 1 at a normal datum and 0 at a zero (t728-field-taken, both
+  // rules). A subnormal datum, a NaN and the infinities are not ruled (t728 (6)): a NaN literal and a
+  // token keep their own tickets, a subnormal datum ticketFloatPointUnread, a past-range literal its
+  // ticket as at every hook but the four t296 rules name.
+  syntax HVal ::= fExpo(FDat)              [function, total, symbol(fExpo)]
+                | fExpoBy(Bool, Float)     [function, total, symbol(fExpoBy)]    // zero
+                | fExpoAt(Bool, Int, Int)  [function, total, symbol(fExpoAt)]    // normal, e, M
+  rule fExpo(fVal(F)) => fExpoBy(F ==Float 0.0, F)
+  rule fExpo(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fExpo(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fExpo(fSome(T)) => hTicket(T)
+  rule fExpo(fMaybe(T)) => hTicket(T)
+  rule [t728-exponent-zero-unnamed]: fExpoBy(true, _) => hUnnamed
+  rule fExpoBy(false, F)
+    => fExpoAt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F))
+                 >=Int 2 -Int 2 ^Int (exponentBitsFloat(F) -Int 1),
+               fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)),
+               exponentBitsFloat(F))
+  rule [t728-float-exponent-exponent]: fExpoAt(true, E, _) => hInt(E)
+  rule fExpoAt(false, _, _) => hTicket(ticketFloatPointUnread())
+  // Float2Int (1653-1655, 1662) at a NaN literal and at a token Infinity:
+  // kk:t143-float-special-operands's point float2int-non-finite, whose one reading is rest (registry
+  // parameter float-to-int-non-finite): the sentence names the nearest integer, and no integer is
+  // nearest a NaN, nor an infinity under t144's ends, while under t144's rest the token's value is
+  // the interpretation's; Float2Int is total, so its value is one integer the text does not name
+  // (kk:t296-total-silent-hook, whose own instance Float2Int(NaN) is): the unnamed application. A
+  // reading with no value there contradicts total (t296 (4)) and is none. At a number, the rounding
+  // to the nearest integer and its ties, not read yet (ticketFloatPointUnread).
+  syntax HVal ::= fF2i(FDat) [function, total, symbol(fF2i)]
+  rule [t143-float2int-non-finite-rest]: fF2i(fNaN(_, _)) => hUnnamed
+  rule [t143-float2int-infinity-rest]: fF2i(fInf(_, _, _)) => hUnnamed
+  rule fF2i(fVal(_)) => hTicket(ticketFloatPointUnread())
+  rule fF2i(fSome(T)) => hTicket(T)
+  rule fF2i(fMaybe(T)) => hTicket(T)
+  // Float2String(Float, format) (1806-1808, 1814) at a number and the format "%Rb", MPFR's conversion
+  // b of type R: kk:t797-floatformat-hex-binary (2) and (7), under every reading of its open point
+  // (the leading digit of a and A, which b does not reach): the manual gives each Float a string, so
+  // the application has exactly one value, and its layout is MPFR's alone to state, which no sentence
+  // names: the unnamed application. Any other format, and a literal that is no number, not read yet.
+  syntax HVal ::= fFmtStr(FDat, String) [function, total, symbol(fFmtStr)]
+  rule [t797-floatformat-binary-unnamed]: fFmtStr(fVal(_), S) => hUnnamed requires S ==String "%Rb"
+  rule fFmtStr(fVal(_), S) => hTicket(ticketFloatPointUnread()) requires S =/=String "%Rb"
+  rule fFmtStr(fNaN(_, _), _) => hTicket(ticketFloatNaN())
+  rule fFmtStr(fInf(_, _, _), _) => hTicket(ticketFloatInfinity())
+  rule fFmtStr(fSome(T), _) => hTicket(T)
+  rule fFmtStr(fMaybe(T), _) => hTicket(T)
 
   // ================================================================ 16. injections (PARAM)
   //

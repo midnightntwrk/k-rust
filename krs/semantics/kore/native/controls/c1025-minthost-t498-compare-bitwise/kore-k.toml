@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1025-minthost-t498-compare-bitwise.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Case plan group mint-host-read-compare-bitwise (n1/CASEPLAN.toml): nine MINT comparisons and |MInt
+#   and xorMInt at operands whose top bit is 0.
+#   The text: a sort M{W} declared with hook{}("MINT.MInt"), a sort Eight with no attribute and B with
+#   hook{}("BOOL.Bool"); go and c (13 arguments) are constructors, K-shaped (one value each, injective,
+#   apart, no junk); one symbol per hook at the one instance M{Eight}, each function{}() and total{}():
+#   ult, ule, ugt, uge, sle, sgt, sge, eq, ne (MINT.ult .. MINT.ne) at (M{Eight}, M{Eight}) : B, and or,
+#   xor (MINT.or, MINT.xor) at (M{Eight}, M{Eight}) : M{Eight}; one rewrite axiom
+#   go => c(ult(3p8, 5p8), ule(5p8, 3p8), ugt(5p8, 3p8), uge(3p8, 5p8), sle(5p8, 5p8), sgt(3p8, 5p8),
+#   sge(5p8, 5p8), eq(5p8, 5p8), eq(5p8, 3p8), ne(5p8, 5p8), ne(5p8, 3p8), or(5p8, 3p8), xor(5p8, 3p8)).
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The signatures. K's text states each MINT hook at every width its declaration ranges over
+#   (kk:t454-sort-parametric-hook-signature, settled); the comparisons at (MInt{W}, MInt{W}) : Bool and
+#   |MInt, xorMInt at (MInt{W}, MInt{W}) : MInt{W} (domains.md:2906-3041). Each place written MInt{W} is
+#   here the one sort M{Eight}, each other place a sort of the hook's domain, so all eleven pass t405
+#   [ruling.kore] (2)'s test. Which width Eight writes is not ruled (t454); no width is read from it.
+#   The literals. 3p8 and 5p8 have width 8 and 0 <= v < 2^7 (kk:t427-mint-literal-width (2)): under
+#   every reading of t427's point each is the machine integer of 8 bits whose unsigned and signed values
+#   are both v, top bit 0. So t427's default is not leaned on, and every signed reading here equals the
+#   unsigned one.
+#   The values:
+#   - kk:t498-mint-comparisons (settled): the signed comparisons compare s(m), s(n), the unsigned ones
+#     u(m), u(n); ==MInt is true exactly where m and n are one machine integer, =/=MInt its negation.
+#     3 <u 5 true; 5 <=u 3 false; 5 >u 3 true; 3 >=u 5 false; 5 <=s 5 true; 3 >s 5 false; 5 >=s 5 true;
+#     5 == 5 true; 5 == 3 false; 5 =/= 5 false; 5 =/= 3 true (t498 points 1 and 4).
+#   - kk:t497-mint-bitwise (settled): |MInt and xorMInt are bitwise at every bit; 00000101 | 00000011 is
+#     00000111, 7p8, and 00000101 xor 00000011 is 00000110, 6p8 (t497 point 4).
+#   Each hook gives the operation's value, one element (kk:t405-hook-attribute (A)). Each MInt value is
+#   written in its one spelling "<unsigned>p<width>", each Bool as true or false.
+#   The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
+#   steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
+#   by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+#   It kills a mutant that swaps a comparison's direction or strictness, or swaps or and xor.
+
+[inputs]
+DEF = { "$file" = "c1025-minthost-t498-compare-bitwise.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1025-MINTHOST-T498-COMPARE-BITWISE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"7p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"6p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))))))))))))" } }]

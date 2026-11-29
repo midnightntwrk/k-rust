@@ -1788,6 +1788,18 @@ misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at 
   replace = '''rule [t143-abs-positive-zero]: fAbsBy(true, _) => hUnnamed'''
 
 [[mutation]]
+id = "t728-field-taken"
+misunderstanding = "kk:t728-float-exponent's reading field is taken: exponentFloat is the integer the exponent bits of the datum's representation spell, the biased field e + 2^(M-1) - 1 at a normal datum and 0 at either zero, against the registry's decided default exponent (parameter float-exponent-value). The edits are at the rules t728-float-exponent-exponent and t728-exponent-zero-unnamed (kore.k, FLOATSLICE, FLOATREST). native/controls/c1004-float-exponent-value kills it: {c(0, -1, 0)} under the default; taken, c(1023, 1022, 127) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t728-float-exponent-exponent]: fExpoAt(true, E, _) => hInt(E)'''
+  replace = '''rule [t728-float-exponent-exponent]: fExpoAt(true, E, M) => hInt(E +Int 2 ^Int (M -Int 1) -Int 1)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t728-exponent-zero-unnamed]: fExpoBy(true, _) => hUnnamed'''
+  replace = '''rule [t728-exponent-zero-unnamed]: fExpoBy(true, _) => hInt(0)'''
+
+[[mutation]]
 id = "float-literal-exponent-unread"
 misunderstanding = "A Float literal's exponent is not read: the value is the mantissa alone, against domains.md:1478-1483 (the mantissa times 10 to the exponent). The edit is at fPointInt's rule for a mantissa with an integer part (kore.k, FLOATSLICE), whose exponent text X is then unread. native/controls/c320-floatslice-values kills it: 1.5E+3 is 1500 in binary64, written 1500.0p53x11; unread, 1.5p53x11"
   [[mutation.edit]]
@@ -2211,105 +2223,119 @@ misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (
 
 [[mutation]]
 id = "t451-rest-taken"
-misunderstanding = "kk:t451-collection-member-order's reading rest is taken at (2): K's text names no member choice gives at a Set or Map of two or more, each interpretation giving its own, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order: the least member under the order kore.k names). The edit is at choiceOf's rule for two or more members (rule t451-choice-value-order, kore.k section 12b). native/controls/c422-nd-t451-choice-numerals kills it (choice of k(9), k(10) is k(10) under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c423-nd-t451-choice-written-order and c424-nd-t451-map-choice"
+misunderstanding = "kk:t451-collection-member-order's reading rest is taken at (2): K's text names no member choice gives at a Set or Map of two or more, each interpretation giving its own, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order, whose interpretations, the total orders on KItem, give two members apart two ends, so the default-mode end is refused naming the entry, ../SCHEMA.md 2.3's refused row; k-rust-a8's ruling, 2026-11-29). The edit is at choiceOf's rule for two or more members (rule t451-choice-order-refused, kore.k section 12b). native/controls/c422-nd-t451-choice-numerals kills it (refused(kk:t451-collection-member-order) under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c423, c424, c425, c780 and c781"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
-    => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), cxFuOf(cxFa(Cx)), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)'''
-  replace = '''rule [t451-choice-value-order]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _)
-    => evStop(unsupported(ticketHook()))'''
+  find = '''rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))'''
+  replace = '''rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(unsupported(ticketHook()))'''
 
 [[mutation]]
-id = "nd-choice-greatest-in-kore-order"
-misunderstanding = "A probe, no reading: choice at a Set or Map of two or more members gives the greatest member under the order kore.k names (../SCHEMA.md 2.3's order of patterns on named values, k(10) before k(9) and k(1) before k(2)), against the registry's decided default value-order of kk:t451-collection-member-order, the least member under that order. It is not t451's reading greatest-first, which speaks of a collection of integers and their numeric order and leaves other members as rest leaves them: the controls choose among constructor terms k(n), whose order here is that of their arguments' strings, not of integers, and integer members, which reach choice under an injection, are not read yet. The edits are at choicePick's rules for a next member less and greater than the one held (kore.k section 12b): the greater is taken in place of the less. native/controls/c423-nd-t451-choice-written-order kills it (choice of k(2), k(1) is k(1) under the default; taken, k(2)), and so do c422-nd-t451-choice-numerals (k(9)) and c424-nd-t451-map-choice (k(2))"
+id = "nd-choice-least-in-kore-order"
+misunderstanding = "A probe, no reading: choice at a Set or Map of two or more members gives the least member under an order kore.k names, ../SCHEMA.md 2.3's order of patterns (k(10) before k(9), k(1) before k(2)), whatever the members are, as kore.k did before k-rust-a8's ruling of 2026-11-29. value-order, the registry's decided default of kk:t451-collection-member-order, takes one total order on KItem and names none; its interpretations are the total orders, and at two members apart some order gives each, so the default-mode end is refused naming the entry (../SCHEMA.md 2.3's refused row): the order of patterns gives one interpretation's end as the default's. The edit is choiceOf's rule for two or more members (rule t451-choice-order-refused, kore.k section 12b), kept one rule: it drops the greater of the first two members under patOrder and chooses again, so the fold ends at choiceOf's rule for one member. native/controls/c422-nd-t451-choice-numerals kills it (refused under the default; taken, r(k(10))), and so do c423 and c424 (r(k(1))), c780 (r(inj(10))), and c425 and c781, whose members include values that are no named values"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule choicePick(_, N:KorePattern, Ms, ordLt) => choiceFold(N, Ms)'''
-  replace = '''rule choicePick(_, N:KorePattern, Ms, ordGt) => choiceFold(N, Ms)'''
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule choicePick(M:KorePattern, _, Ms, ordGt) => choiceFold(M, Ms)'''
-  replace = '''rule choicePick(M:KorePattern, _, Ms, ordLt) => choiceFold(M, Ms)'''
+  find = '''rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))'''
+  replace = '''rule [t451-choice-order-refused]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms) => choiceOf(Cx, #if patOrder(N, M) ==K ordLt #then ListItem(N) #else ListItem(M) #fi Ms)'''
 
 [[mutation]]
 id = "nd-choice-first-written"
-misunderstanding = "choice at a Set or Map of two or more members gives the member (key) written first, as if a collection's written order were an order of its members. A Set's or a Map's members have no order of their own: two terms of the same items denote one collection (kk:t34-collection-values), and choice gives the same member for the same collection (domains.md:388-390, 799-801), so a choice by written order gives one collection two members. The edit is at choiceOf's rule for two or more members (rule t451-choice-value-order, kore.k section 12b). native/controls/c423-nd-t451-choice-written-order kills it (k(1) under the default; taken, k(2)), and so do c422-nd-t451-choice-numerals (k(9)) and c424-nd-t451-map-choice (k(2))"
+misunderstanding = "choice at a Set or Map of two or more members gives the member (key) written first, as if a collection's written order were an order of its members. A Set's or a Map's members have no order of their own: two terms of the same items denote one collection (kk:t34-collection-values), and choice gives the same member for the same collection (domains.md:388-390, 799-801), so a choice by written order gives one collection two members; and under the registry's decided default value-order the default-mode end at two members apart is refused, naming kk:t451-collection-member-order (k-rust-a8's ruling, 2026-11-29). The edit is at choiceOf's rule for two or more members (rule t451-choice-order-refused, kore.k section 12b). native/controls/c423-nd-t451-choice-written-order kills it (refused under the default; taken, r(k(2))), and so do c422-nd-t451-choice-numerals (r(k(9))) and c424-nd-t451-map-choice (r(k(2)))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
-    => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), cxFuOf(cxFa(Cx)), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)'''
-  replace = '''rule [t451-choice-value-order]: choiceOf(_, ListItem(M:KorePattern) ListItem(_:KorePattern) _)
-    => vals(ListItem(M))'''
-
-[[mutation]]
-id = "nd-choice-unnamed-ordered"
-misunderstanding = "choice at two or more members orders a member that is no named value by its pattern, as if ../SCHEMA.md 2.3's order of patterns were an order of elements there. A member such as j(f()), f a function with no equation, may denote the element another pattern denotes, so ordering by the pattern can order one element two ways across collections, which value-order's one order on KItem forbids. The edit is at choiceLeast's rule for members not all named (kore.k section 12b). native/controls/c425-nd-choice-unnamed kills it: unsupported(KK-NDHOOKS-CHOICE-UNNAMED) as due; taken, a final r(..) of the pattern-least member"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))'''
-  replace = '''rule choiceLeast(false, ListItem(M:KorePattern) Ms) => choiceOut(choiceFold(M, Ms))'''
+  find = '''rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))'''
+  replace = '''rule [t451-choice-order-refused]: choiceOf(_, ListItem(M:KorePattern) ListItem(_:KorePattern) _) => vals(ListItem(M))'''
 
 [[mutation]]
 id = "t451-least-first-taken"
-misunderstanding = "kk:t451-collection-member-order's reading least-first is taken at (2): choice of a collection of integers gives its least member by the integers' order, and at members not all integers the point is as rest leaves it, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order: the least member under the order kore.k names, ../SCHEMA.md 2.3's order of patterns on named values, under which 10 comes before 9). An integer member is an injection of an Int literal of its own sort that is a named value (section 12b, lane KDCOLL4: one value at its one element). The edits are three rules of kore.k section 12b, each kept one rule (the labelled rule t451-choice-value-order is unchanged): nvAll's rule for a next member holds only where the member is a named value that is an injection of a \\dv of a sort hooked INT.Int, so the members are all integers or choiceLeast's false case is reached; that case answers the hook ticket, as rest does, in place of KK-NDHOOKS-CHOICE-UNNAMED; and choiceFold's rule for a next member orders the two injections' Int literals by the integers' order (ordInt of String2Int of each literal's text, which ev wrote in its one spelling, section 11) in place of patOrder, so the least integer is taken. native/controls/c780-nd-t451-choice-int-injections kills it (choice of 9, 10, 11 is 10 under the default; taken, 9)"
+misunderstanding = "kk:t451-collection-member-order's reading least-first is taken at (2): choice of a collection of integers gives its least member by the integers' order, and at members not all integers the point is as rest leaves it, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order, whose interpretations, the total orders on KItem, give two members apart two ends, so the default-mode end is refused naming the entry; least-first's listing is one instance of value-order among them). An integer member is an application with sort arguments (an injection) of one argument, a \\dv of a sort hooked INT.Int. The edits are two rules of kore.k section 12b, each kept one rule: choiceOf's rule for two or more members (rule t451-choice-order-refused), where the first two members are integers, drops the greater of the two by the integers' order (String2Int of each literal's text, which ev wrote in its one spelling, section 11) and chooses again, so the fold ends at choiceOf's rule for one member; and choiceOf's [owise] rule, reached at two or more members not both integers, answers the hook ticket, as rest does. native/controls/c780-nd-t451-choice-int-injections kills it (refused under the default; taken, r(inj(9)))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule nvAll(Sy, At, Fu, ListItem(P:KorePattern) Ps) => nvIs(Sy, At, Fu, P) andBool nvAll(Sy, At, Fu, Ps)'''
-  replace = '''rule nvAll(Sy, At, Fu, ListItem(`kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns))) Ps)
-    => nvIs(Sy, At, Fu, `kore'App`(I, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)), `kore'Patterns`(\dv { S } ( L ), .KorePatterns)))
-       andBool domainSort(At, S, "INT.Int") andBool nvAll(Sy, At, Fu, Ps)'''
+  find = '''rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))'''
+  replace = '''rule [t451-choice-order-refused]: choiceOf(Cx, ListItem(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
+                                                 ListItem(`kore'App`(J:KoreSymbolId, Ts:KoreSorts, `kore'Patterns`(\dv { T:KoreSort } ( L2:KoreString ), .KorePatterns))) Ms)
+    => choiceOf(Cx, #if String2Int(unquote(kstring(L2))) <Int String2Int(unquote(kstring(L)))
+                    #then ListItem(`kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns)))
+                    #else ListItem(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns))) #fi Ms)
+    requires Ss =/=K .KoreSorts andBool Ts =/=K .KoreSorts andBool domainSort(cxAt(Cx), S, "INT.Int") andBool domainSort(cxAt(Cx), T, "INT.Int")'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))'''
-  replace = '''rule choiceLeast(false, _) => evStop(unsupported(ticketHook()))'''
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule choiceFold(M:KorePattern, ListItem(N:KorePattern) Ms) => choicePick(M, N, Ms, patOrder(N, M))'''
-  replace = '''rule choiceFold(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)),
-                   ListItem(`kore'App`(J:KoreSymbolId, Ts:KoreSorts, `kore'Patterns`(\dv { T:KoreSort } ( L2:KoreString ), .KorePatterns))) Ms)
-    => choicePick(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns)), `kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns)), Ms,
-                  ordInt(String2Int(unquote(kstring(L2))), String2Int(unquote(kstring(L)))))'''
+  find = '''rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]'''
+  replace = '''rule choiceOf(_, _) => evStop(unsupported(ticketHook())) [owise]'''
 
 [[mutation]]
 id = "t451-greatest-first-taken"
-misunderstanding = "kk:t451-collection-member-order's reading greatest-first is taken at (2): choice of a collection of integers gives its greatest member by the integers' order, and at members not all integers the point is as rest leaves it, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order: the least member under the order kore.k names). An integer member is an injection of an Int literal of its own sort that is a named value (section 12b, lane KDCOLL4: one value at its one element). The edits are three rules of kore.k section 12b, each kept one rule (the labelled rule t451-choice-value-order is unchanged): nvAll's rule for a next member holds only where the member is a named value that is an injection of a \\dv of a sort hooked INT.Int, so the members are all integers or choiceLeast's false case is reached; that case answers the hook ticket, as rest does, in place of KK-NDHOOKS-CHOICE-UNNAMED; and choiceFold's rule for a next member orders the two injections' Int literals by the reverse of the integers' order (ordInt of String2Int of each literal's text, which ev wrote in its one spelling, section 11, the held member's first) in place of patOrder, so the greatest integer is taken. native/controls/c780-nd-t451-choice-int-injections kills it (choice of 9, 10, 11 is 10 under the default; taken, 11)"
+misunderstanding = "kk:t451-collection-member-order's reading greatest-first is taken at (2): choice of a collection of integers gives its greatest member by the integers' order, and at members not all integers the point is as rest leaves it, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order, whose interpretations, the total orders on KItem, give two members apart two ends, so the default-mode end is refused naming the entry; greatest-first's listing is one instance of value-order among them). An integer member is an application with sort arguments (an injection) of one argument, a \\dv of a sort hooked INT.Int. The edits are two rules of kore.k section 12b, each kept one rule: choiceOf's rule for two or more members (rule t451-choice-order-refused), where the first two members are integers, drops the lesser of the two by the integers' order (String2Int of each literal's text) and chooses again, so the fold ends at choiceOf's rule for one member; and choiceOf's [owise] rule, reached at two or more members not both integers, answers the hook ticket, as rest does. native/controls/c780-nd-t451-choice-int-injections kills it (refused under the default; taken, r(inj(11)))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule nvAll(Sy, At, Fu, ListItem(P:KorePattern) Ps) => nvIs(Sy, At, Fu, P) andBool nvAll(Sy, At, Fu, Ps)'''
-  replace = '''rule nvAll(Sy, At, Fu, ListItem(`kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns))) Ps)
-    => nvIs(Sy, At, Fu, `kore'App`(I, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)), `kore'Patterns`(\dv { S } ( L ), .KorePatterns)))
-       andBool domainSort(At, S, "INT.Int") andBool nvAll(Sy, At, Fu, Ps)'''
+  find = '''rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))'''
+  replace = '''rule [t451-choice-order-refused]: choiceOf(Cx, ListItem(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
+                                                 ListItem(`kore'App`(J:KoreSymbolId, Ts:KoreSorts, `kore'Patterns`(\dv { T:KoreSort } ( L2:KoreString ), .KorePatterns))) Ms)
+    => choiceOf(Cx, #if String2Int(unquote(kstring(L2))) >Int String2Int(unquote(kstring(L)))
+                    #then ListItem(`kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns)))
+                    #else ListItem(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns))) #fi Ms)
+    requires Ss =/=K .KoreSorts andBool Ts =/=K .KoreSorts andBool domainSort(cxAt(Cx), S, "INT.Int") andBool domainSort(cxAt(Cx), T, "INT.Int")'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))'''
-  replace = '''rule choiceLeast(false, _) => evStop(unsupported(ticketHook()))'''
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule choiceFold(M:KorePattern, ListItem(N:KorePattern) Ms) => choicePick(M, N, Ms, patOrder(N, M))'''
-  replace = '''rule choiceFold(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)),
-                   ListItem(`kore'App`(J:KoreSymbolId, Ts:KoreSorts, `kore'Patterns`(\dv { T:KoreSort } ( L2:KoreString ), .KorePatterns))) Ms)
-    => choicePick(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns)), `kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns)), Ms,
-                  ordInt(String2Int(unquote(kstring(L))), String2Int(unquote(kstring(L2)))))'''
+  find = '''rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]'''
+  replace = '''rule choiceOf(_, _) => evStop(unsupported(ticketHook())) [owise]'''
 
 [[mutation]]
-id = "nd-choice-injection-unread"
-misunderstanding = "choice at two or more members places no injection, as before lane KDCOLL4: an injection inj{A,B}(V) of a named value V of sort A is taken to be no named value even where A < B in the closed subsort relation, no sort lies below A and B carries no hook. There two such patterns are two elements exactly where they differ (kk:t399-inj-coherence-convention [ruling.kore] (3), kk:t401-inj-ctor-distinct (2)) and each is apart from a named constructor term at B (t401 (1)), so the order of patterns is an order of elements on them, and value-order computes the least. The edit is nvIs's rule for an injection (kore.k section 12b), which answers false. native/controls/c780-nd-t451-choice-int-injections kills it (10 under the default; taken, unsupported(KK-NDHOOKS-CHOICE-UNNAMED))"
+id = "t451-rest-taken-lists"
+misunderstanding = "kk:t451-collection-member-order's reading rest is taken at (2) for the listings: K's text names no order of Set2List, keys_list or values at a Set or Map of two or more members (keys), each interpretation giving its own, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order, whose interpretations, the total orders on KItem, list two members apart two ways, so the default-mode end is refused naming the entry; k-rust-a8's ruling, 2026-11-29). Where the readings agree it still gives the value: at one member or none, and values at bindings whose values are pairwise one element (t451 (3)), which reach no order. The edit is at listOut's rule for two or more entries (rule t451-list-order-refused, kore.k section 12b). native/controls/c1132-kdcollq2b-t451-keys-list-two-keys kills it (refused under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c1131-kdcollq2-t451-set2list-integers and c1133-kdcollq2b-t451-values-apart"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule nvIs(Sy, At, Fu, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
-    => nvInj(Sy, At, Fu, A, B, V)
-    requires injSym(Sy, At, I)'''
-  replace = '''rule nvIs(Sy, At, _, `kore'App`(I:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)))
-    => false
-    requires injSym(Sy, At, I)'''
+  find = '''rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))'''
+  replace = '''rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(unsupported(ticketHook()))'''
 
 [[mutation]]
-id = "nd-choice-inj-source-below"
-misunderstanding = "choice at two or more members places an injection inj{A,B}(V) from a sort A with a sort below it in the closed subsort relation by its pattern, as if two such injections from different sources were two elements. Where a sort lies below two sources A and D, kk:t401-inj-ctor-distinct [ruling] (3) says nothing of whether inj{A,B}(x) and inj{D,B}(y) share an element, so in some models two patterns denote one element and the order of patterns orders it two ways across collections, which value-order's one order on KItem forbids. The edit is nvInj's test (kore.k section 12b), which drops the condition that no sort lies below A. native/controls/c781-nd-choice-inj-source-below kills it: unsupported(KK-NDHOOKS-CHOICE-UNNAMED) as due; taken, r2(inj{A, KItem}(a()), inj{N, KItem}(1)), an end under which a() and z() injected, one element in some model, would be both below and above 1"
+id = "t451-least-first-taken-lists"
+misunderstanding = "kk:t451-collection-member-order's reading least-first is taken at (2) for the listings: Set2List of a set of integers lists them in increasing order by the integers' order, and keys_list, values and Set2List at members not all integers are as rest leaves them, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order, whose interpretations, the total orders on KItem, list two members apart two ways, so the default-mode end is refused naming the entry; least-first's listing is one instance among them). An integer member is an application with sort arguments (an injection) of one argument, a \\dv of a sort hooked INT.Int. The edits are two rules of kore.k section 12b, each kept one rule: listOut's rule for two or more entries (rule t451-list-order-refused), at SET.set2list where the first two members are integers, lists with those two in the integers' order (String2Int of each literal's text) and the rest as dec read them, which is least-first's listing at two members and at the control's three; and listOut's rule for one entry, made the [owise] rule of every non-empty list, answers the hook ticket, as rest does, at two or more entries otherwise. native/controls/c1131-kdcollq2-t451-set2list-integers kills it (refused under the default; taken, ListItem(9) ListItem(10) ListItem(11)), and so do c1132-kdcollq2b-t451-keys-list-two-keys and c1133-kdcollq2b-t451-values-apart (taken, unsupported(KK-WAVE0-S2-HOOK))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => subBelow(A, B) in Fu andBool notBool sortHasBelow(A) in Fu andBool nvUnhooked(At, B)'''
-  replace = '''    => subBelow(A, B) in Fu andBool nvUnhooked(At, B)'''
+  find = '''rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))'''
+  replace = '''rule [t451-list-order-refused]: listOut(H, Cx, R:KoreSort, ListItem(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
+                                                ListItem(`kore'App`(J:KoreSymbolId, Ts:KoreSorts, `kore'Patterns`(\dv { T:KoreSort } ( L2:KoreString ), .KorePatterns))) Is)
+    => collOut(Cx, collList, R, #if String2Int(unquote(kstring(L2))) <Int String2Int(unquote(kstring(L)))
+                                #then ListItem(`kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns))) ListItem(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns)))
+                                #else ListItem(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns))) ListItem(`kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns))) #fi Is)
+    requires H ==String "SET.set2list" andBool Ss =/=K .KoreSorts andBool Ts =/=K .KoreSorts andBool domainSort(cxAt(Cx), S, "INT.Int") andBool domainSort(cxAt(Cx), T, "INT.Int")'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule listOut(_, Cx, R:KoreSort, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))'''
+  replace = '''rule listOut(_, Cx, R:KoreSort, ListItem(I) Is) => #if Is ==K .List #then collOut(Cx, collList, R, ListItem(I)) #else evStop(unsupported(ticketHook())) #fi [owise]'''
+
+[[mutation]]
+id = "t451-greatest-first-taken-lists"
+misunderstanding = "kk:t451-collection-member-order's reading greatest-first is taken at (2) for the listings: Set2List of a set of integers lists them in decreasing order by the integers' order, and keys_list, values and Set2List at members not all integers are as rest leaves them, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order, whose interpretations, the total orders on KItem, list two members apart two ways, so the default-mode end is refused naming the entry; greatest-first's listing is one instance among them). An integer member is an application with sort arguments (an injection) of one argument, a \\dv of a sort hooked INT.Int. The edits are two rules of kore.k section 12b, each kept one rule: listOut's rule for two or more entries (rule t451-list-order-refused), at SET.set2list where the first two members are integers, lists with those two in the reverse of the integers' order and the rest as dec read them, which is greatest-first's listing at two members (at three, only the first two places are so ordered: one rule writes no sort); and listOut's rule for one entry, made the [owise] rule of every non-empty list, answers the hook ticket, as rest does, at two or more entries otherwise. native/controls/c1131-kdcollq2-t451-set2list-integers kills it (refused under the default; taken, ListItem(10) ListItem(9) ListItem(11)), and so do c1132-kdcollq2b-t451-keys-list-two-keys and c1133-kdcollq2b-t451-values-apart (taken, unsupported(KK-WAVE0-S2-HOOK))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))'''
+  replace = '''rule [t451-list-order-refused]: listOut(H, Cx, R:KoreSort, ListItem(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
+                                                ListItem(`kore'App`(J:KoreSymbolId, Ts:KoreSorts, `kore'Patterns`(\dv { T:KoreSort } ( L2:KoreString ), .KorePatterns))) Is)
+    => collOut(Cx, collList, R, #if String2Int(unquote(kstring(L2))) >Int String2Int(unquote(kstring(L)))
+                                #then ListItem(`kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns))) ListItem(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns)))
+                                #else ListItem(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns))) ListItem(`kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns))) #fi Is)
+    requires H ==String "SET.set2list" andBool Ss =/=K .KoreSorts andBool Ts =/=K .KoreSorts andBool domainSort(cxAt(Cx), S, "INT.Int") andBool domainSort(cxAt(Cx), T, "INT.Int")'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule listOut(_, Cx, R:KoreSort, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))'''
+  replace = '''rule listOut(_, Cx, R:KoreSort, ListItem(I) Is) => #if Is ==K .List #then collOut(Cx, collList, R, ListItem(I)) #else evStop(unsupported(ticketHook())) #fi [owise]'''
+
+[[mutation]]
+id = "t451-lists-in-kore-order"
+misunderstanding = "A probe, no reading: Set2List, keys_list and values at two or more entries list by an order kore.k names, ../SCHEMA.md 2.3's order of patterns (k(1) before k(2), 10 before 9), as kore.k did before k-rust-a8's ruling of 2026-11-29. value-order, the registry's decided default of kk:t451-collection-member-order, takes one total order on KItem and names none; its interpretations are the total orders, and two entries apart are listed both ways among them, so the default-mode end is refused naming the entry (../SCHEMA.md 2.3's refused row): the order of patterns gives one interpretation's end as the default's. The edit is listOut's rule for two or more entries (rule t451-list-order-refused, kore.k section 12b), kept one rule: it lists with the first two entries in the order of patterns and the rest as dec read them (at two entries, the listing by that order; values are ordered by themselves, not by their keys). native/controls/c1132-kdcollq2b-t451-keys-list-two-keys kills it (refused under the default; taken, r(ListItem(k(1)) ListItem(k(2)))), and so do c1133-kdcollq2b-t451-values-apart (r(ListItem(k(0)) ListItem(k(9)))) and c1131-kdcollq2-t451-set2list-integers (ListItem(10) ListItem(9) ListItem(11))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))'''
+  replace = '''rule [t451-list-order-refused]: listOut(_, Cx, R:KoreSort, ListItem(I:KorePattern) ListItem(J:KorePattern) Is) => collOut(Cx, collList, R, #if patOrder(J, I) ==K ordLt #then ListItem(J) ListItem(I) #else ListItem(I) ListItem(J) #fi Is)'''
+
+[[mutation]]
+id = "t451-values-refuses-when-one-value"
+misunderstanding = "values at a map refuses naming kk:t451-collection-member-order whatever its values are, as if every listing of two or more entries were one the order fixes. Where every binding's value is one element with the first, the listing is the same under every order of the keys: values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5) under every reading and every interpretation (t451 (3)), so the end is that list, and refusing it would refuse an end every model shares (../SCHEMA.md 2.3's refused row asks that the interpretations give different ends). The edit is valuesOut's rule for values pairwise one element (kore.k section 12b), which refuses. native/controls/c1130-kdcollq2-t451-lists-value-order kills it (r(.., ListItem(k(5)) ListItem(k(5)), ..) as due; taken, refused(kk:t451-collection-member-order))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule valuesOut(Cx, R:KoreSort, kSame, Vs) => collOut(Cx, collList, R, Vs)'''
+  replace = '''rule valuesOut(_, _, kSame, _) => evStop(refused(memberOrder()))'''
 
 [[mutation]]
 id = "t197-distinct-taken"
