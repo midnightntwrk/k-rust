@@ -15684,8 +15684,8 @@ endmodule
 /// A definition whose main module sees no `Int` with domain values has no counter cell, and its
 /// claims take no reading (kompile_passes.rs's
 /// `only_a_claim_leaving_the_counter_to_the_path_is_marked_with_its_reading`). The spec modules
-/// of this file's claim-reading fixtures see one, `PATH-SPEC`, whose definition imports no module
-/// of K's prelude, included (its unmarked claim lists `counter-any` too,
+/// of this file's claim-reading fixtures see one, `PATH-SPEC`, whose source imports only `PATH`,
+/// which imports nothing, included (its unmarked claim lists `counter-any` too,
 /// [`kprove_grants_both_frontend_readings_of_a_claim_stating_neither`]).
 #[test]
 fn kprove_records_the_counter_reading_of_a_claim_not_mentioning_the_counter() {

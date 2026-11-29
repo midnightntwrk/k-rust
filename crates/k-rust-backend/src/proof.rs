@@ -455,8 +455,9 @@ pub fn prove_claim_under(
     // First, the readings the frontend took in writing the claim's KORE
     // (`ReachabilityClaim::frontend_readings`): the claim is what its K text states under them
     // only, so every answer of the proof rests on them. A default-mode proof takes each and
-    // records it; a strict one stops at the claim's left-hand side naming the first one's
-    // parameter, without a step (`open_point::unread_start_reading`).
+    // records it; a strict one takes those its named readings name and stops at the claim's
+    // left-hand side naming the parameter of the first one they do not, without a step
+    // (`open_point::unread_start_reading`).
     let open_start =
         if let Some(point) = crate::open_point::unread_start_reading(&claim.frontend_readings) {
             Some(crate::simplify::SimplificationError::OpenPoint {
