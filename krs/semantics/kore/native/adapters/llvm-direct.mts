@@ -13,6 +13,22 @@
 // the LLVM backend's code generator takes a hand-written text only after four changes of its form,
 // each needed (the bisection removed each in turn and codegen then failed). The first three keep
 // what the text means; the fourth makes the leg's answers hold under a named hypothesis.
+//   0i. Before them, the named identities (a8, 2026-11-29, "LLVM wrap: named identities only"):
+//       the binding rewrites a text into a shape the backend takes only by a named matching-logic
+//       identity, each argued in k-rust-kore's form_rewrites::Identity, in this order:
+//       nameLeftSideTopsNative (`c(\top{S}())` on a rule's left side ≡ `c(V:S)`, V fresh,
+//       top-argument-fresh-variable, kk:t124; `\and(\top, a)` ≡ `a` at an argument,
+//       and-top-left-unit / and-top-right-unit; c705, c706), terminateEquationArgumentsNative
+//       (`φ` ≡ `\and(φ, \top)` at the bare \in ending an equation's argument conjunction; c10),
+//       bindMembershipVariablesNative (`\in(X, P)` ≡ `\in(X, \and(P, X))`, X an element variable
+//       named on the equation's right or in its requires; c24, c840) and
+//       dropUnappliedAliasesNative (an alias holding \mu, \nu or \next that no pattern of DEF or
+//       of PGM applies is dropped; c95). None changes a model, so 0i keeps what DEF means; each
+//       place one applied is listed in `identities` (by the identity's name, the sentence's
+//       position in DEF) and counted in the metric form-identities-applied. The first three add
+//       and remove no sentence, and the alias step runs last, so every position named is DEF's.
+//       Each later step's positions are read from the text it was given. A rewrite the binding
+//       refuses is could-not-apply, adapter-refused, with its reason.
 //   0a. hasDomainValues{}() on each sort declaration that carries hook{}(..), and each side φ of
 //       each rewrite axiom written \and{S}(\top{S}(), φ), but a left side \and{S}(L, Q) holding a
 //       requires clause Q written \and{S}(Q, L) (the binding's addHasDomainValuesNative and
@@ -35,9 +51,11 @@
 //       compiles (llvm-backend lib/ast/AST.cpp, kore_axiom_declaration::is_required), and it does
 //       not compile stated facts at all otherwise (kink's bisection: codegen aborts on them).
 //       An axiom with no recognised fact (a function's equation, an erratum, a named silence, a
-//       simplification, the prelude's inj axiom) is NOT marked: an equation gives a function its
+//       simplification, the prelude's inj axiom, a sort's no-junk axiom: K-shaped texts such as c7's
+//       and c320's write one, \or of the sort's constructor terms, with constructor{}(), which
+//       is_required leaves out by that attribute) is NOT marked: an equation gives a function its
 //       value, which the backend must compile, and dropping it would rest the answer on more than
-//       the hypothesis below. Such an axiom the backend cannot compile is its own refusal (below).
+//       the hypothesis below. Such an axiom the backend cannot compile is its own answer (step 2).
 //       The decision's words are "the case's own non-rule axioms"; this adapter marks the subset
 //       that states facts of symbols, for the reason just given (reported to the owner).
 //   The hypothesis. With its stated facts skipped, the backend reads every symbol declared without
@@ -58,14 +76,26 @@
 //      decision trees), then llvm-kompile of the text and those trees as object type `search`, the
 //      interpreter that collects every final. Acceptance is codegen's: the interpreter is built
 //      (llvm-kompile exits 0 and wrote it). The matching step's exit status is recorded and never
-//      read as acceptance (kink's bisection: matching exits 0 on texts codegen then refuses).
-//      A codegen that fails with one of the signatures CODEGEN_REFUSALS names (each observed in the
-//      bisection: an uncaught C++ exception, an abort, a segmentation fault of the compiler on the
-//      text it was given, deterministic in the text; and the linker's report of an undefined hook
-//      function, c751-c758: the text declares a symbol with a hook, e.g. BYTES.decodeBytes, whose
-//      function the backend's runtime library does not define, so no interpreter of the text can
-//      be linked) is could-not-apply, `backend-refused: llvm-kompile: <its log, scrubbed>`, where
-//      the matching step exited 0 and the log names no std::bad_alloc (codegenRefused). A matching
+//      read as acceptance (kink's bisection: matching exits 0 on texts codegen then fails on).
+//      A refusal is the backend's own report that it does not take the text, given as an ordinary
+//      exit status (1 to 127); a death by a signal is no refusal (a8's ruling, 2026-11-29, on
+//      c712). A codegen that exits with an ordinary status and one of the signatures
+//      CODEGEN_REFUSALS names (the linker's report of an undefined hook function, c751-c758: the
+//      text declares a symbol with a hook, e.g. BYTES.decodeBytes, whose function the backend's
+//      runtime library does not define, so no interpreter of the text can be linked) is
+//      could-not-apply, `backend-refused: llvm-kompile: <its log, scrubbed>`, where the matching
+//      step exited 0 and the log names no std::bad_alloc (codegenRefused). A codegen that dies by
+//      SIGABRT or SIGSEGV (llvm-kompile's wrapper passes on its child's death as 128 + the signal,
+//      134 or 139, and its log names the death, CODEGEN_DEATHS: kink's bisection on c320's text
+//      with its facts unmarked, an uncaught std::out_of_range, an abort, a segmentation fault;
+//      c712, recorded, a segmentation fault) where the matching step exited 0 and the log names no
+//      std::bad_alloc is could-not-apply, `backend-internal-error: <the signal and exit>`
+//      (codegenSignalled): the compiler failed on the text it was given, as the interpreter's
+//      death on the start is the interpreter's (3). The reason keeps the log only where it holds
+//      the C++ runtime's report of an uncaught exception, which names the failure; a bare signal's
+//      log holds only the wrapper's line, which depends on the host's core settings. Unlike the run's, the build's limits are not
+//      recorded: codegen runs under the host's stack limit, so a compiler recursion deeper than
+//      that limit would be read as the text's (reported, not settled). A matching
 //      step that exits 1 is the backend's refusal only by a signature of MATCHING_REFUSALS (a8's
 //      ruling, 2026-11-29): its log's abort site (the exception's class and the first frame in the
 //      backend's code) is an arm's, and DEF as written holds that arm's shape, a construct outside
@@ -136,18 +166,19 @@
 // The answer:
 //   final            {"end": "final", "cells": {"answer": done(..)}, "readings": [..], "metrics"}
 //   could-not-apply  the reason starts with exactly one prefix of REASON_PREFIXES: `adapter-refused:`
-//                    DEF or PGM that does not read, a form step the binding refuses (0a, 0b), an
+//                    DEF or PGM that does not read, a form step the binding refuses (0i, 0a, 0b), an
 //                    end the binding cannot write, or an unread final of an invalid DEF (4);
 //                    `backend-refused:` codegen's refusal, or the matching step's refusal by
-//                    signature (2); `backend-internal-error:` the
-//                    interpreter's crash on the start (3); after it the reason as given, kept raw.
+//                    signature (2); `backend-internal-error:` codegen's death by a signal (2),
+//                    or the interpreter's crash on the start (3); after it the reason as given, kept raw.
 // `assumes`: ["free-constructors"] on every answer but `unavailable` (header, "The hypothesis").
 // `readings`: HYPOTHESIS on every answer from step 0c on, and START_READING
 // (`kk:t439-kompiled-start#initializer-value`, as reference-k-direct lists it) on every answer
 // that rests on the start (the run's).
-// `metrics` of a final: the form counts (form-has-domain-values-added, form-rewrite-sides-wrapped,
-// form-rewrite-sides-already-wrapped, form-rewrite-requires-moved-first, form-rewrite-requires-first,
-// llvm-prelude-sentences-added, llvm-prelude-sentences-reused, llvm-stated-facts-skipped)
+// `metrics` of a final: the form counts (form-identities-applied, form-has-domain-values-added,
+// form-rewrite-sides-wrapped, form-rewrite-sides-already-wrapped, form-rewrite-requires-moved-first,
+// form-rewrite-requires-first, llvm-prelude-sentences-added, llvm-prelude-sentences-reused,
+// llvm-stated-facts-skipped)
 // and llvm-floats-canonicalised (Float domain values the backend wrote in another text than the
 // canonical one); no view compares them. Every other answer's reason ends with the form counts.
 //
@@ -170,7 +201,7 @@
 // {"end": "unavailable"}.
 //
 // Evidence: with LLVM_DIRECT_EVIDENCE=FILE one JSON line per run is appended: DEF's sha256, the run
-// text's sha256, the form reports (domain values, sides, prelude sentences, the skipped axioms
+// text's sha256, the form reports (identities, domain values, sides, prelude sentences, the skipped axioms
 // each with its fact, the unmarked non-rule axioms each with its fact, erratum and silence), the
 // floats, the guard and the end. With LLVM_DIRECT_RECORD=FILE the backend's replies (codegen's and
 // the run's, logs scrubbed) are written to FILE: the fixtures of llvm-direct.test.mts are such files.
@@ -201,11 +232,22 @@ export const SKIP_ATTRIBUTE = "non-executable";
 export const HYPOTHESIS: readonly string[] = [];
 export const START_READING = "kk:t439-kompiled-start#initializer-value";
 
-// Codegen failures read as the backend's refusal of the text (step 2): each signature was observed
-// in kink's bisection on c320's text (v1, v3, v4-noK: an uncaught std::out_of_range; v2: an abort;
-// v3: a segmentation fault), reported by llvm-kompile's own wrapper; and the linker's report of a
-// hook function the runtime library does not define (ld.lld, c751-c758: hook_BYTES_decodeBytes).
-export const CODEGEN_REFUSALS = ["terminate called after throwing an instance of", "Aborted", "Segmentation fault", "undefined symbol: hook_"];
+// Codegen failures read as the backend's refusal of the text (step 2), each with an ordinary exit
+// status: the linker's report of a hook function the runtime library does not define (ld.lld,
+// c751-c758: hook_BYTES_decodeBytes).
+export const CODEGEN_REFUSALS = ["undefined symbol: hook_"];
+// Codegen's deaths by a signal (step 2), read as the backend's internal error on the text: the
+// status llvm-kompile's wrapper passes on (128 + the signal) and the reports of that death its log
+// holds, each observed: kink's bisection on c320's text (v1, v3, v4-noK: an uncaught
+// std::out_of_range, then the wrapper's `Aborted`; v2: an abort; v3: a segmentation fault) and
+// c712 (the wrapper's `Segmentation fault`, llvm-direct.fixtures/c712.transcript.json).
+export const CODEGEN_DEATHS: Record<number, { signal: string; reports: readonly string[] }> = {
+  134: { signal: "SIGABRT", reports: ["terminate called after throwing an instance of", "Aborted"] },
+  139: { signal: "SIGSEGV", reports: ["Segmentation fault"] },
+};
+// An ordinary exit status: a process that ended by itself, with a failure; 128 and above is
+// a shell's report of a death by a signal (128 + the signal).
+export const ordinaryFailure = (exit: number) => exit > 0 && exit < 128;
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -224,6 +266,10 @@ export interface Binding extends FinalsBinding {
   openRunnableDefinitionNative(directory: string): KoreKDefinition;
   addHasDomainValuesNative(text: string): string;
   wrapRewriteSidesNative(text: string): string;
+  nameLeftSideTopsNative(text: string): string;
+  terminateEquationArgumentsNative(text: string): string;
+  bindMembershipVariablesNative(text: string): string;
+  dropUnappliedAliasesNative(text: string, also: string[]): string;
   addKPreludeNative(text: string): string;
   statedFactAxiomsNative(text: string): string;
   replaceKoreAttributesNative(text: string, edits: { module?: string; index?: number; attributes: string }[]): string;
@@ -238,11 +284,14 @@ const REQUIRED = [
   "parseKoreNative", "printKoreNative", "parseKoreDefinitionNative", "openRunnableDefinitionNative",
   "addHasDomainValuesNative", "wrapRewriteSidesNative", "addKPreludeNative", "statedFactAxiomsNative",
   "replaceKoreAttributesNative", "normalizeLlvmEndNative", "normalizeLlvmEndKoreSpellingNative",
+  "nameLeftSideTopsNative", "terminateEquationArgumentsNative", "bindMembershipVariablesNative", "dropUnappliedAliasesNative",
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
 // Step 0: the text's form.
 
+// One place step 0i applied a named identity: `sentence` is its position in DEF.
+export type IdentityApplied = { module: string; sentence: number; identity: string; statement: string; sort: string; name: string | null };
 // `left` is requires-moved-first or requires-first where the left side holds a requires clause
 // (written first, or first already: reference-k-direct.mts step 0).
 export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped" | "requires-moved-first" | "requires-first"; right: "wrapped" | "already-wrapped" };
@@ -255,6 +304,7 @@ export type Skipped = { module: string; sentence: number; fact: Fact; already: b
 
 export interface Form {
   text: string; // the text the backend compiles
+  identities: IdentityApplied[];
   domainValues: DomainValuesAdded[];
   sides: SideWrap[];
   prelude: SentenceAdded[];
@@ -265,6 +315,7 @@ export interface Form {
 export function formMetrics(form: Form): Record<string, number> {
   const sides = form.sides.flatMap((s) => [s.left, s.right]);
   return {
+    "form-identities-applied": form.identities.length,
     "form-has-domain-values-added": form.domainValues.length,
     "form-rewrite-sides-wrapped": sides.filter((s) => s === "wrapped").length,
     "form-rewrite-sides-already-wrapped": sides.filter((s) => s === "already-wrapped").length,
@@ -278,11 +329,37 @@ export function formMetrics(form: Form): Record<string, number> {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-// Steps 0a to 0c, or the could-not-apply answer where the binding refuses one.
-export function formRewrites(binding: Binding, defText: string): Form | Answer {
+// Step 0i: the named identities, in the header's order, over DEF; `starts` are the pattern texts
+// read with it (PGM), which an alias must not be applied in to be dropped.
+export function identityRewrites(binding: Binding, defText: string, starts: string[]): { text: string; applied: IdentityApplied[] } | Answer {
+  const steps: [string, (text: string) => string][] = [
+    ["the \\top arguments of its rules' left sides could not be named", (t) => binding.nameLeftSideTopsNative(t)],
+    ["its equations' argument conjunctions could not be ended by \\top", (t) => binding.terminateEquationArgumentsNative(t)],
+    ["its equations' membership variables could not be bound", (t) => binding.bindMembershipVariablesNative(t)],
+    ["its unapplied aliases could not be dropped", (t) => binding.dropUnappliedAliasesNative(t, starts)],
+  ];
+  let text = defText;
+  const applied: IdentityApplied[] = [];
+  for (const [what, rewrite] of steps) {
+    try {
+      const result = JSON.parse(rewrite(text)) as { text: string; applied: IdentityApplied[] };
+      text = result.text;
+      applied.push(...result.applied);
+    } catch (e) {
+      return couldNotApply(`${ADAPTER_REFUSED} DEF's form: ${what}: ${message(e)}`, []);
+    }
+  }
+  return { text, applied };
+}
+
+// Steps 0i to 0c, or the could-not-apply answer where the binding refuses one. `starts`: as for
+// identityRewrites.
+export function formRewrites(binding: Binding, defText: string, starts: string[]): Form | Answer {
+  const identities = identityRewrites(binding, defText, starts);
+  if ("end" in identities) return identities;
   let added: { text: string; applied: DomainValuesAdded[] };
   try {
-    added = JSON.parse(binding.addHasDomainValuesNative(defText));
+    added = JSON.parse(binding.addHasDomainValuesNative(identities.text));
   } catch (e) {
     return couldNotApply(`${ADAPTER_REFUSED} DEF's form: hasDomainValues at its hooked sorts could not be added: ${message(e)}`, []);
   }
@@ -299,7 +376,7 @@ export function formRewrites(binding: Binding, defText: string): Form | Answer {
     return couldNotApply(`${ADAPTER_REFUSED} DEF's form: the prelude's SortK, SortKItem and inj could not be added: ${message(e)}`, []);
   }
   const marked = markSkips(binding, prelude.text, prelude.applied);
-  return { text: marked.text, domainValues: added.applied, sides: wrapped.applied, prelude: prelude.applied, skipped: marked.skipped, unmarked: marked.unmarked };
+  return { text: marked.text, identities: identities.applied, domainValues: added.applied, sides: wrapped.applied, prelude: prelude.applied, skipped: marked.skipped, unmarked: marked.unmarked };
 }
 
 // Step 0c: the skip attribute on each stated fact of the case (positions read from `text`, the
@@ -378,7 +455,8 @@ export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 //   backend-refused:        codegen refuses the text (step 2, codegenRefused), or the matching
 //                           step aborts with a signature of MATCHING_REFUSALS (step 2,
 //                           matchingRefused);
-//   backend-internal-error: the built interpreter dies on the start with the C++ runtime's report
+//   backend-internal-error: codegen dies by SIGABRT or SIGSEGV on the text (step 2,
+//                           codegenSignalled), or the built interpreter dies on the start with the C++ runtime's report
 //                           of an uncaught exception other than an allocation failure (step 3,
 //                           runCrashed), or by SIGABRT or SIGSEGV under the adapter's fixed
 //                           limits: the guard scope and the 1 GiB stack (step 3, runSignalled);
@@ -401,13 +479,24 @@ export function reasonClass(reason: string): string {
 const couldNotApply = (reason: string, readings: readonly string[]): Answer => ({ end: "could-not-apply", reason, readings: [...readings], assumes: [...ASSUMES], class: reasonClass(reason) });
 const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 
-// Codegen's refusal of the text: it failed with a CODEGEN_REFUSALS signature after the matching
-// step ran to its end (exit 0; this reads no acceptance from it, only that codegen had its trees),
-// and the log names no allocation failure (std::bad_alloc is a fact of the host's memory under the
-// RLIMIT_AS fallback, never of the text: that run gives no answer).
+// Codegen's refusal of the text: it exited with an ordinary failure status (never a signal's) and a
+// CODEGEN_REFUSALS signature after the matching step ran to its end (exit 0; this reads no
+// acceptance from it, only that codegen had its trees), and the log names no allocation failure
+// (std::bad_alloc is a fact of the host's memory under the RLIMIT_AS fallback, never of the text:
+// that run gives no answer).
 export function codegenRefused(b: BuildReply): boolean {
-  return !b.built && b.matching.exit === 0 && b.codegen.exit !== 0 && !b.codegen.log.includes("bad_alloc")
+  return !b.built && b.matching.exit === 0 && ordinaryFailure(b.codegen.exit) && !b.codegen.log.includes("bad_alloc")
     && CODEGEN_REFUSALS.some((s) => b.codegen.log.includes(s));
+}
+
+// Codegen's death by a signal on the text (step 2), read as the backend's internal error: after the
+// matching step exited 0, llvm-kompile's status is a CODEGEN_DEATHS signal's and its log holds a
+// report of that death, and the log names no allocation failure (as codegenRefused). A status alone,
+// with no report of the death, gives no answer.
+export function codegenSignalled(b: BuildReply): boolean {
+  const death = CODEGEN_DEATHS[b.codegen.exit];
+  return !b.built && b.matching.exit === 0 && death !== undefined && !b.codegen.log.includes("bad_alloc")
+    && death.reports.some((s) => b.codegen.log.includes(s));
 }
 
 // The interpreter's death on the start (step 3), read as the backend's internal error on the text:
@@ -415,7 +504,7 @@ export function codegenRefused(b: BuildReply): boolean {
 // the log names no allocation failure (std::bad_alloc is a fact of the host's memory under the
 // RLIMIT_AS fallback, never of the text: that run gives no answer). It reads no exit status alone;
 // a death that leaves only a status is runSignalled's. A kill at the scope's MemoryMax and a stop at
-// LIFETIME_S have already failed the run (guarded). This keeps codegenRefused's logic for the run.
+// LIFETIME_S have already failed the run (guarded). This keeps codegenSignalled's logic for the run.
 export const RUNTIME_CRASHES = ["terminate called after throwing an instance of"];
 export function runCrashed(r: RunReply): boolean {
   return r.exit !== 0 && !r.log.includes("bad_alloc") && RUNTIME_CRASHES.some((s) => r.log.includes(s));
@@ -678,6 +767,13 @@ async function runOnForm(r: Run): Promise<Answer> {
   if (!built.built) {
     const logs = `llvm-kompile-matching exited ${built.matching.exit}${built.matching.log ? `: ${built.matching.log}` : ""}; llvm-kompile exited ${built.codegen.exit}: ${built.codegen.log}`;
     if (codegenRefused(built)) return couldNotApply(`${BACKEND_REFUSED} llvm-kompile: ${logs}`, HYPOTHESIS);
+    if (codegenSignalled(built)) {
+      // The C++ runtime's report of an uncaught exception names the failure and no host fact, so
+      // it is kept (as runCrashed's reason keeps it); a bare signal's log holds only the wrapper's
+      // line, which depends on the host's core settings, so it is left out.
+      const report = RUNTIME_CRASHES.some((s) => built.codegen.log.includes(s)) ? `: ${built.codegen.log.slice(-4000)}` : "";
+      return couldNotApply(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by ${CODEGEN_DEATHS[built.codegen.exit].signal} (exit ${built.codegen.exit}) after the matching step exited 0${report}`, HYPOTHESIS);
+    }
     const arm = matchingRefused(r.binding, r.object, built);
     if (arm !== null) return couldNotApply(`${BACKEND_REFUSED} llvm-kompile-matching, signature ${arm.name} (${arm.exception} at ${arm.frame}): ${logs}`, HYPOTHESIS);
     fail(1, `codegen failed with no known refusal: ${logs}`);
@@ -903,7 +999,18 @@ async function respond(stdin: string): Promise<Answer> {
     } catch (e) {
       return couldNotApply(`${ADAPTER_REFUSED} DEF does not read as a KORE definition: ${message(e)}`, []);
     }
-    const rewritten = formRewrites(binding, defText);
+    // PGM is given to the alias step where it reads; one that does not read fails step 1 before
+    // the backend runs, so the form then compiles nothing.
+    const pgm = inputs.get("PGM")!;
+    const starts = (() => {
+      try {
+        binding.parseKoreNative(pgm);
+        return [pgm];
+      } catch {
+        return [];
+      }
+    })();
+    const rewritten = formRewrites(binding, defText, starts);
     if ("end" in rewritten) return rewritten;
     form = rewritten;
     found = tools();
@@ -933,7 +1040,7 @@ async function respond(stdin: string): Promise<Answer> {
       const line = {
         definition_sha256: sha256(Buffer.from(defText, "utf8")), module: inputs.get("MODULE"),
         run_definition_sha256: sha256(Buffer.from(form.text, "utf8")),
-        form: { domain_values: form.domainValues, sides: form.sides, prelude: form.prelude, skipped: form.skipped, unmarked: form.unmarked },
+        form: { identities: form.identities, domain_values: form.domainValues, sides: form.sides, prelude: form.prelude, skipped: form.skipped, unmarked: form.unmarked },
         floats, float_spelling_refused: spellingRefused, raw_end: rawEnd, guard: guardKind, end: answer?.end ?? "failed",
       };
       fs.appendFileSync(evidence, JSON.stringify(line) + "\n");

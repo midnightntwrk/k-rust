@@ -128,7 +128,11 @@ const GRAMMAR_PASSAGES: [passage::Passage; 4] = [
 /// is kink's own code, held by kink-flow's drop-left test (`tests/check.rs`), not pinned here.
 /// Last, that a disagreement of the checked inference's two engines
 /// (`ParseError::InferenceEngineDisagreement`) is kept apart from a rejection, which kink-corpus
-/// reads as `InputError::InferenceDisagreement`, never `InputError::Parse` (FX2).
+/// reads as `InputError::InferenceDisagreement`, never `InputError::Parse` (FX2). And that a
+/// halt of lexing (`ParseError::LexingHalt`, the program text's or an item attempt's; a variable's
+/// `ConfigurationError::LexingHalt`) is no failure to parse and no judgement that the text is
+/// invalid, which kink-corpus reads as `InputError::LexingHalt`, never `InputError::Parse`
+/// (kink-corpus `a_lexing_halt_is_no_parse_rejection` tests that mapping).
 /// Re-anchor (k-rust f4e574e67, `kast --output kore`): `program_file`'s parse moved, unchanged,
 /// into `expanded_program`, which `program_file` calls and which keeps the syntax module's
 /// parser with the configuration values' parsers; the two passages' lines and digests are as before.
@@ -136,7 +140,7 @@ const GRAMMAR_PASSAGES: [passage::Passage; 4] = [
 /// hands its result to `parsed`, which maps every parse failure through `parse_error` into the
 /// `ProgramParseError` it returns, and attaches the readings the parse rests on. So every parse
 /// failure is still a `ProgramParseError`, and the pin follows the mapping into `fn parsed(`.
-const PARSER_PASSAGES: [passage::Passage; 12] = [
+const PARSER_PASSAGES: [passage::Passage; 15] = [
     passage::Passage {
         file: "crates/k-rust/src/inner/parser.rs",
         anchor: "pub enum ParseError {",
@@ -220,6 +224,27 @@ const PARSER_PASSAGES: [passage::Passage; 12] = [
         opening: "/// Checked inference only (`KRUST_TYPE_INFERENCE_MODE=checked`): the portable and Z3",
         lines: 9,
         digest: "ffa3fb55801bdfbb4480a28cc45e8b4223b9eb92df865dc86cda9e3f08c5739f",
+    },
+    passage::Passage {
+        file: "crates/k-rust/src/inner/parser.rs",
+        anchor: "pub enum ParseError {",
+        opening: "/// Lexing the parsed text met a token whose lexing may depend on an open point of K's text,",
+        lines: 6,
+        digest: "9906c9e130696c32a560631ac96aff4c70e437bd7861e67dacf90b534dced412",
+    },
+    passage::Passage {
+        file: "crates/k-rust/src/inner/programs.rs",
+        anchor: "impl fmt::Display for ProgramParseError {",
+        opening: "// A halt of lexing is no failure to parse: krust takes no reading of the token.",
+        lines: 1,
+        digest: "18e3286619cf7878127f69dfb701ccc502d65bb01f7cea32a0bf2dbadb6dd071",
+    },
+    passage::Passage {
+        file: "crates/k-rust/src/kompile/initial_configuration.rs",
+        anchor: "pub enum ConfigurationError {",
+        opening: "/// Lexing a configuration value with one of the grammars that read it stopped at a token",
+        lines: 5,
+        digest: "716122fb0c5545bcc0a0de66e4bee0c2e45b089ecbcc715b176e073aeb5f35b7",
     },
 ];
 

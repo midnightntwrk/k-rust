@@ -10,13 +10,29 @@ native/DEFAULTS.toml).
 The text: as c1408's, with rem at (R, Range) : R (RANGEMAP.removeRng, not total) in place of upd. Write
 n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and [a, b) for LblRangeMap'Coln'Range{}(a, b).
 The start is r(([0, 5) r|-> 1) [ [4, 2) <- undef ]): [4, 2) holds no key (t717 (1)).
-The value. Under rest the removal is the map unchanged or has no value, as each interpretation gives
-(the text's M and the measured abort have no common outcome): a residual of unknown definedness. kore.k
-does not build that residual on section 12's path (the rerun's residual mark is read by H1's hookAtBy
-only), so the answer is the ticket KK-WAVE0-S2-RANGE-REST (native/TICKETS.toml).
-The end: that ticket. It kills t717-remove-improper-range-remove-unchanged-taken (the one final
-r([0, 5) r|-> 1)) and t717-remove-improper-range-remove-no-value-taken (done of the empty set).
+The strict end. t717 (2) reads 574-576 as giving M at such a range (remove-unchanged), and the entry
+names a second reading at the point remove-improper-range, remove-no-value, on an implementation's
+measured behaviour; under remove-unchanged the end is the one final r([0, 5) r|-> 1), under
+remove-no-value the start denotes nothing and the end is done of the empty set. Two readings of the
+unsettled entry part the end at that point (../SCHEMA.md 2.3, "Which end"): open on
+kk:t717-rangemap-update-improper-range.
+The end under the registry's decided default rest (parameter rangemap-remove-improper-range, a
+departure, kcore/open-points.toml): in each interpretation the removal is M or has no value (the
+text's M and the measured no-value have no common outcome). So the application rem(M, [4, 2)) denotes
+M in some interpretations and nothing in others, and no value it names; the end holds the application
+itself, as at a decided rest elsewhere (kk:t13-fn-no-equation's rest; the world controls c995 and
+c1125): r(rem(M, [4, 2))) denotes r(M) where the removal is M and nothing where it has none, so the one
+final, the start, denotes the end in every model. Its arguments are written as they are; no rewrite
+axiom is written, so the start is final (kk:t06-final-configuration) and no kk:t03-applied-rule-blocks
+default is leaned on.
+The end: the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]). It kills
+t717-remove-improper-range-remove-unchanged-taken (the one final r([0, 5) r|-> 1)) and
+t717-remove-improper-range-remove-no-value-taken (done of the empty set).
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-RANGE-REST"
+open = "kk:t717-rangemap-update-improper-range"
+
+[default_end]
+finals =['''Lblr{}(Lblrem{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("4")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")))))''']
+defaults = { rangemap-remove-improper-range = "rest" }

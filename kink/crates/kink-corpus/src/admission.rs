@@ -605,13 +605,16 @@ pub fn program_input(
 /// failure and for a grammar that gives no parser (`InputError::Grammar`), `stream-mode` for a binding of `$IO` on a definition with stream cells,
 /// `stray-program` for a program text given to a definition without `$PGM`,
 /// `inference-disagreement` for a parse k-rust's checked inference did not decide
-/// (`InputError::InferenceDisagreement`), `assemble` for any other failure.
+/// (`InputError::InferenceDisagreement`), `lexing-halt` for a parse whose lexing k-rust stopped
+/// at a token that may depend on an open point of K's text (`InputError::LexingHalt`), `assemble`
+/// for any other failure. Neither undecided parse is reason `parse`.
 pub fn input_refusal(e: crate::InputError) -> AdmissionRefusal {
     let reason = match e {
         crate::InputError::Parse(_) | crate::InputError::Grammar(_) => "parse",
         crate::InputError::StreamMode(_) => "stream-mode",
         crate::InputError::StrayProgram(_) => "stray-program",
         crate::InputError::InferenceDisagreement(_) => "inference-disagreement",
+        crate::InputError::LexingHalt(_) => "lexing-halt",
         _ => "assemble",
     };
     AdmissionRefusal::new("inputs", reason, e)

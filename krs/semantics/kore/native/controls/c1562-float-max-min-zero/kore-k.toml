@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1562-float-max-min-zero.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); max at (F, F) : F declared with
+#   hook{}("FLOAT.max"), function and not total, as K's text declares maxFloat (domains.md:1622);
+#   constructors go and c of one argument, K-shaped; and the one rewrite axiom go => c(max(-0.0, 0.0)),
+#   each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   -0.0 and 0.0 are the two zeros of binary64, two data of one value (0.0 ==Float -0.0 is true, 1638).
+#   kk:t523-float-max-min (settled) states maxFloat at two finite data of one format, neither a zero, and
+#   at one datum twice; two floats of one value that are two data, where the sentences name no one of
+#   the two, are not ruled there (t523 (5)), and no other entry rules them. So the catalogue gives no
+#   value of max(-0.0, 0.0) to compute, and kore.k does not ask its host for one: the host's choice of a
+#   zero would be a sign no sentence states. The application answers ticketFloatPointUnread
+#   (fMaxMinBy), open work of kore.k's, never coverage; it moves when an entry rules the point.
+#   What this control tells. A reader that drops the zero guard of maxFloat and minFloat (mutation
+#   t523-zero-called) writes the host's zero in the c-term in place of the ticket.
+
+[inputs]
+DEF = { "$file" = "c1562-float-max-min-zero.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1562-FLOAT-MAX-MIN-ZERO"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }]
