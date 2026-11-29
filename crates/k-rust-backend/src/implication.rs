@@ -982,6 +982,7 @@ impl ImplicationError {
             | UndecidedReason::OpenSorts(..)
             | UndecidedReason::HooklessLiteral
             | UndecidedReason::ReadingPair(_)
+            | UndecidedReason::RangeMapWriting(..)
             | UndecidedReason::UnstatedFact(_)) => Self::UndecidedMatch(reason),
         }
     }

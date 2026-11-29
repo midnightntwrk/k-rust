@@ -137,10 +137,11 @@ def roundRatio (p e : Nat) (sg : Sign) (N D : Nat) (even : Bool) : Option Unpack
         else tnRound p e sg N D even
     | _ => some (.infinity sg)
 
-/-- The magnitude of a decimal literal, with no prescribed datum on overflow. -/
-def literalDecimal? (p e m : Nat) (x : Int) : Option UnpackedFloat := do
-  let u ← roundRatio p e .positive (m * 10 ^ x.toNat) (10 ^ (-x).toNat) false
-  if isInf u then none else some u
+/-- A Float is represented like an IEEE 754 type (domains.md:1481-1483), so a decimal magnitude that overflows under round-to-nearest denotes infinity.
+`roundRatio` compares the magnitude with the midpoint on the grid at MAX's binade, including at thin formats (kk:t525-float-bounds-no-positive-datum (5), (8)).
+The literal reader applies the written sign to the rounded magnitude. -/
+def literalDecimal? (p e m : Nat) (x : Int) : Option UnpackedFloat :=
+  roundRatio p e .positive (m * 10 ^ x.toNat) (10 ^ (-x).toNat) false
 
 /-- The sign of a nonzero Int. -/
 def tnSign (a : Int) : Sign := if a < 0 then .negative else .positive

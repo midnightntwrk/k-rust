@@ -4,18 +4,19 @@
 //! Each hook is a few operations of the persistent positional tree that holds the list's items
 //! (card `backend.term.chunked`), so for a list argument of `n` items:
 //!
-//! - `size`: `O(1)`, the root summary's count; `element`, `unit`: `O(1)`.
-//! - `get`: one descent by position, `O(log n)` where a vector read in `O(1)`; measured on a
-//!   rewrite loop reading every item of lists of 2,000 to 16,000 items, a read costs about the
-//!   same (177 K instructions, the rewrite step) with either, so the descent is not visible.
+//! - `size` and `sizeMInt`: `O(1)`, the root summary's count; `element`, `unit`: `O(1)`.
+//! - `get` and `getMInt`: one descent by position, `O(log n)` where a vector read in `O(1)`;
+//!   measured on a rewrite loop reading every item of lists of 2,000 to 16,000 items, a read
+//!   costs about the same (177 K instructions, the rewrite step) with either, so the descent is
+//!   not visible.
 //! - `concat`: one join, `O(log n)` for `n` the longer operand's items.
-//! - `update`: one path copy, `O(log n)`; `range`: two splits, `O(log n)`; `updateAll`: two
-//!   splits and two joins, `O(log n)` for `n` the longer operand's items.
+//! - `update` and `updateMInt`: one path copy, `O(log n)`; `range`: two splits, `O(log n)`;
+//!   `updateAll`: two splits and two joins, `O(log n)` for `n` the longer operand's items.
 //! - `make`: a bulk load of the `n` copies, `O(n)`; `in`: a scan, `O(n)` (no summary orders the
 //!   items of a list by value).
 
 use super::{Stated, Undefinedness};
-use num_bigint::{BigInt, Sign};
+use num_bigint::{BigInt, BigUint, Sign};
 use num_traits::ToPrimitive;
 
 use k_rust_kore::names::BuiltinSort;
@@ -23,12 +24,16 @@ use k_rust_kore::names::BuiltinSort;
 use super::{
     BuiltinResult, HookResult, ResultCollection, UnsupportedHookReason, bool_term,
     collection_item::{self, Operand},
-    describe_int, expect_arity, expect_sort, int_term, read_int, values_differ,
+    describe_int, expect_arity, expect_sort, int_term,
+    mint::{no_width, read_mint, width_zero, word_term},
+    read_int,
+    result_collection::ListResult,
+    values_differ,
 };
 use crate::{
     matching::SortGraph,
     open_point::{self, OpenPoint},
-    term::{Items, Sort, Term, TermKind},
+    term::{Items, MIntWidth, Sort, Term, TermKind, mint_width},
 };
 
 /// An application of a `LIST` operation off the indices or counts its prose describes, the open
@@ -86,11 +91,40 @@ fn from_end_start(size: usize, index: &BigInt, replaced: usize) -> Option<usize>
     (back <= size && replaced <= back).then(|| size - back)
 }
 
+/// An application of `LIST.getMInt`, `LIST.updateMInt` or `LIST.sizeMInt` off what their prose
+/// describes, the open point list-mint-variants-off-range (kk:t456-list-mint-variants-off-range
+/// (6)-(8)): an index whose unsigned value is off the list, an update index whose top bit is 1,
+/// a size beyond the width's unsigned bound. `at` is the argument holding the index or the list.
+/// `stated` is whether the instance is an update whose top-bit-1 index lies in the list, the one
+/// instance at which `unsigned-index` states a value, the list `update` gives (`None` where the
+/// list cannot be written in the result sort); everywhere else `unsigned-index` is as `rest`
+/// leaves the point ([`Stated::Nothing`]). `no-value` gives none at every instance. The policy
+/// `unsigned-index-else-none` takes `unsigned-index` where `stated` and `no-value` elsewhere, and
+/// the reading is taken as `super::at_open_point` says (a default-mode run takes and records it,
+/// a strict run stops, work that holds in every reading leaves the application unevaluated).
+fn mint_off_range(
+    at: &Term,
+    stated: bool,
+    update: impl FnOnce() -> Option<Term>,
+) -> HookResult<BuiltinResult> {
+    let point = OpenPoint::LIST_MINT_VARIANTS_OFF_RANGE;
+    let reading = open_point::chosen_reading(point, stated);
+    super::at_open_point(point, &[reading], at, || match reading? {
+        open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
+        open_point::UNSIGNED_INDEX if stated => {
+            update().map(|list| Stated::Answer(BuiltinResult::Value(list)))
+        }
+        open_point::UNSIGNED_INDEX => Some(Stated::Nothing),
+        _ => None,
+    })
+}
+
 pub(super) fn evaluate(
     hook: &str,
     arguments: &[Term],
     sorts: Option<&SortGraph>,
     result: ResultCollection<'_>,
+    result_sort: Option<&Sort>,
 ) -> HookResult<BuiltinResult> {
     let result = match hook {
         "LIST.concat" => concat(arguments, result),
@@ -103,6 +137,9 @@ pub(super) fn evaluate(
         "LIST.range" => return range(arguments, result),
         "LIST.update" => return update(arguments, result),
         "LIST.updateAll" => return update_all(arguments, result),
+        "LIST.getMInt" => return get_mint(arguments),
+        "LIST.updateMInt" => return update_mint(arguments, result),
+        "LIST.sizeMInt" => return size_mint(arguments, result_sort),
         _ => {
             return Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::NotImplemented,
@@ -552,6 +589,138 @@ fn update(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
     Ok(replaced(index, false).into())
 }
 
+/// `L[m]` (kk:t456-list-mint-variants-off-range (2)): "The indice can also be `MInt`, which is
+/// interprested as an unsigned integer" (`domains.md`:963-965), so the element of `L` at the
+/// offset `u`, the unsigned value of `m`, counted from the front, whatever `m`'s top bit. An
+/// offset no element of a closed list holds is the open point list-mint-variants-off-range
+/// ([`mint_off_range`]); on an open list, one its known heads do not hold may be held by its
+/// middle, and the application is left unevaluated. An index of width 0 is refused
+/// ([`width_zero`]).
+fn get_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("LIST.getMInt", arguments, 2)?;
+    let [list, index] = arguments else {
+        unreachable!()
+    };
+    let TermKind::List { heads, rest, .. } = list.kind() else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let Some(word) = read_mint(index) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    if word.width == Some(0) {
+        return Ok(width_zero(
+            "L[m] at an index of width 0",
+            super::declared_total(),
+        ));
+    }
+    match word.residue.to_usize().and_then(|at| heads.get(at)) {
+        Some(element) => Ok(BuiltinResult::Value(element.clone())),
+        None if rest.is_none() => mint_off_range(index, false, || None),
+        None => Ok(BuiltinResult::NotApplicable),
+    }
+}
+
+/// `L[m <- v]` (kk:t456-list-mint-variants-off-range (3)): where `m`'s top bit is 0 its signed
+/// and unsigned values are one integer `u`, and where `u` lies in `L` the update is `L` with `v`
+/// at offset `u`, the path to it copied. The sentence names no reading of the index (974-975), so
+/// at a top bit of 1, and at an offset no element of a closed list holds, the application is the
+/// open point list-mint-variants-off-range ([`mint_off_range`]), whose `unsigned-index` sets the
+/// offset `u` where it lies in the list. On an open list an offset its known heads do not hold
+/// is left unevaluated. An index of width 0 is refused ([`width_zero`]).
+fn update_mint(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<BuiltinResult> {
+    expect_arity("LIST.updateMInt", arguments, 3)?;
+    let [list, index, value] = arguments else {
+        unreachable!()
+    };
+    let TermKind::List {
+        definition,
+        heads,
+        rest,
+    } = list.kind()
+    else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let Some(word) = read_mint(index) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    if word.width == Some(0) {
+        return Ok(width_zero(
+            "L[m <- v] at an index of width 0",
+            super::declared_total(),
+        ));
+    }
+    let Some(into) = result.list(Some(definition)) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let Some(at) = word.residue.to_usize().filter(|at| *at < heads.len()) else {
+        return if rest.is_none() {
+            mint_off_range(index, false, || None)
+        } else {
+            Ok(BuiltinResult::NotApplicable)
+        };
+    };
+    let from = &definition.element_sort;
+    let replaced = || replace_head(into, from, heads, rest.as_ref(), at, value);
+    // The top bit is set exactly where the signed reading is negative.
+    if word.signed().sign() == Sign::Minus {
+        return mint_off_range(index, true, replaced);
+    }
+    Ok(replaced().into())
+}
+
+/// The list of `heads` with `value` at `at`, and of `rest` unchanged, written in the result sort
+/// `into`; `from` is the argument's element sort.
+fn replace_head(
+    into: ListResult<'_>,
+    from: &Sort,
+    heads: &Items<Term>,
+    rest: Option<&(Term, Items<Term>)>,
+    at: usize,
+    value: &Term,
+) -> Option<Term> {
+    let value = into.element(value.clone())?;
+    let heads = into.items(heads, from)?.replace_at(at, value);
+    let rest = match rest {
+        Some((middle, tails)) => Some((middle.clone(), into.items(tails, from)?)),
+        None => None,
+    };
+    into.build_items(heads, rest)
+}
+
+/// `size(L)` at `MInt{W}`, the application's sort (kk:t456-list-mint-variants-off-range (4)):
+/// "the size is interpreted as an unsigned integer" (`domains.md`:1034), so the machine integer
+/// of `W` bits whose unsigned value is the number of elements of a closed list, where that is at
+/// most `2^W - 1`. Beyond the bound no machine integer of `W` bits has the size as its value,
+/// the open point list-mint-variants-off-range ([`mint_off_range`], (8)). An open list's size is
+/// unknown, and a sort that names no width gives no value ([`no_width`]); a width of 0 is refused
+/// ([`width_zero`]).
+fn size_mint(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<BuiltinResult> {
+    expect_arity("LIST.sizeMInt", arguments, 1)?;
+    let Some(sort) = result_sort else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let width = match mint_width(sort) {
+        None => return Ok(BuiltinResult::NotApplicable),
+        Some(MIntWidth::NoWidth) => return Ok(no_width("size(L)", super::declared_total())),
+        Some(MIntWidth::Bits(0)) => {
+            return Ok(width_zero("size(L) at width 0", super::declared_total()));
+        }
+        Some(MIntWidth::Bits(width)) => Some(width),
+        Some(MIntWidth::Unrepresentable) => None,
+    };
+    let TermKind::List {
+        heads, rest: None, ..
+    } = arguments[0].kind()
+    else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let size = BigUint::from(heads.len());
+    if width.is_some_and(|width| size.bits() > width) {
+        return mint_off_range(&arguments[0], false, || None);
+    }
+    Ok(BuiltinResult::Value(word_term(sort, &size)))
+}
+
 /// `updateList(dest, index, src)`: `dest` cut before `index` and after the `m` items `src`
 /// replaces, and the three trees joined, `O(log n)` nodes whatever `m` is: `src`'s tree is
 /// shared, not copied.
@@ -953,7 +1122,7 @@ mod tests {
         for (name, arguments, edits, expected) in cases {
             let mut result = None;
             let summaries = crate::term::items::element_summaries_during(|| {
-                result = Some(evaluate(name, &arguments, None, into(&items())));
+                result = Some(evaluate(name, &arguments, None, into(&items()), None));
             });
             let result = match result {
                 Some(Ok(BuiltinResult::Value(result))) => result,
@@ -995,6 +1164,142 @@ mod tests {
         );
 
         assert_eq!(concat(&[left, right], into(&items())), Ok(None));
+    }
+
+    /// The machine-integer literal `text` of width `width`.
+    fn word(width: u32, text: &str) -> Term {
+        Term::raw_domain_value(mint_sort(width), text)
+    }
+
+    fn mint_sort(width: u32) -> Sort {
+        Sort::application(
+            k_rust_kore::names::MINT_SORT,
+            vec![Sort::simple(format!("Sort{width}"))],
+        )
+    }
+
+    fn closed(values: &[&str]) -> Term {
+        Term::list(
+            definition(),
+            values.iter().map(|value| item(value)).collect(),
+            None,
+        )
+    }
+
+    /// `evaluation` in a strict scope: a value no reading is taken for.
+    fn assert_determined(expected: &Term, evaluation: impl Fn() -> HookResult<BuiltinResult>) {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(evaluation(), Ok(BuiltinResult::Value(expected.clone())));
+        assert_eq!(scope.readings(), []);
+        assert_eq!(scope.opened(), None);
+    }
+
+    /// kk:t456-list-mint-variants-off-range's stated values, at `L = a b c`: `L[m]` at the
+    /// unsigned value of `m` whatever its top bit (`L[1p8] = b`, and `L[2p2] = c`, `2p2` signed
+    /// -2), `L[m <- v]` at a top bit of 0 in the list (`L[1p8 <- x] = a x c`), and `size(L)` at
+    /// `MInt{W}` within `2^W - 1` (`3p8`, and `3p2` at the bound of width 2). Each is determined:
+    /// a strict run takes no reading. On an open list an offset past its known heads is left
+    /// unevaluated, as is a size.
+    #[test]
+    fn mint_variants_read_the_unsigned_index_and_size() {
+        let list = closed(&["a", "b", "c"]);
+        assert_determined(&item("b"), || get_mint(&[list.clone(), word(8, "1p8")]));
+        assert_determined(&item("c"), || get_mint(&[list.clone(), word(2, "2p2")]));
+        assert_determined(&closed(&["a", "x", "c"]), || {
+            update_mint(&[list.clone(), word(8, "1p8"), item("x")], into(&items()))
+        });
+        assert_determined(&word(8, "3p8"), || {
+            size_mint(std::slice::from_ref(&list), Some(&mint_sort(8)))
+        });
+        assert_determined(&word(2, "3p2"), || {
+            size_mint(std::slice::from_ref(&list), Some(&mint_sort(2)))
+        });
+        let open = Term::list(
+            definition(),
+            vec![item("a")],
+            Some((
+                Term::variable(Variable::new("M", Sort::simple("SortItems"))),
+                vec![item("z")],
+            )),
+        );
+        assert_eq!(
+            get_mint(&[open.clone(), word(8, "1p8")]),
+            Ok(BuiltinResult::NotApplicable)
+        );
+        assert_eq!(
+            update_mint(&[open.clone(), word(8, "1p8"), item("x")], into(&items())),
+            Ok(BuiltinResult::NotApplicable)
+        );
+        assert_eq!(
+            size_mint(&[open], Some(&mint_sort(8))),
+            Ok(BuiltinResult::NotApplicable)
+        );
+    }
+
+    /// kk:t456-list-mint-variants-off-range's open points, each the point
+    /// list-mint-variants-off-range: a strict run stops there, and a default-mode run takes the
+    /// policy `unsigned-index-else-none`'s pick and records it. At `L = a b c`: `unsigned-index`
+    /// at an update whose top-bit-1 index lies in the list, `L[2p2 <- x] = a b x`; `no-value` off
+    /// the list (`L[3p8]`, `L[255p8]`, `.List[0p8]`, `L[3p8 <- x]`, and `L[3p2 <- x]`, whose top
+    /// bit is 1 too) and at a size beyond the width's bound (`size(a b c d)` at `MInt{2}`).
+    #[test]
+    fn mint_variants_off_their_prose_are_the_point_list_mint_variants_off_range() {
+        use crate::builtin::open_point_scopes::assert_reads;
+        use open_point::{NO_VALUE, UNSIGNED_INDEX};
+        let point = OpenPoint::LIST_MINT_VARIANTS_OFF_RANGE;
+        let list = closed(&["a", "b", "c"]);
+        assert_reads(
+            point,
+            UNSIGNED_INDEX,
+            &BuiltinResult::Value(closed(&["a", "b", "x"])),
+            || update_mint(&[list.clone(), word(2, "2p2"), item("x")], into(&items())),
+        );
+        let none = BuiltinResult::Bottom(Undefinedness::Stated);
+        for (index, list) in [
+            (word(8, "3p8"), list.clone()),
+            (word(8, "255p8"), list.clone()),
+            (word(8, "0p8"), closed(&[])),
+        ] {
+            assert_reads(point, NO_VALUE, &none, || {
+                get_mint(&[list.clone(), index.clone()])
+            });
+        }
+        for index in [word(8, "3p8"), word(2, "3p2")] {
+            assert_reads(point, NO_VALUE, &none, || {
+                update_mint(&[list.clone(), index.clone(), item("x")], into(&items()))
+            });
+        }
+        let four = closed(&["a", "b", "c", "d"]);
+        assert_reads(point, NO_VALUE, &none, || {
+            size_mint(std::slice::from_ref(&four), Some(&mint_sort(2)))
+        });
+    }
+
+    /// A width of 0 is refused under the ticket MINTLIST-WIDTH-ZERO, at an index (`L[0p0]`,
+    /// `L[0p0 <- x]`) and at `size(L)`'s sort: no entry rules it (kk:t800-mint-kore-width (8)).
+    /// The three are not declared `total`, so the application is left unevaluated, its
+    /// definedness unknown.
+    #[test]
+    fn mint_variants_refuse_width_zero() {
+        let list = closed(&["a"]);
+        let refused = |result: HookResult<BuiltinResult>| {
+            matches!(
+                &result,
+                Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: false,
+                    detail,
+                    point: None,
+                    ..
+                })) if detail.contains("MINTLIST-WIDTH-ZERO")
+            )
+        };
+        assert!(refused(get_mint(&[list.clone(), word(0, "0p0")])));
+        assert!(refused(update_mint(
+            &[list.clone(), word(0, "0p0"), item("x")],
+            into(&items())
+        )));
+        assert!(refused(size_mint(&[list], Some(&mint_sort(0)))));
     }
 
     /// `L[I]` past the end and `makeList` of a negative length are `\bottom` in every model;

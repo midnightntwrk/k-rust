@@ -481,7 +481,7 @@ pub struct SortInfo {
     collection: Option<CollectionSort>,
     /// At a sort hooked `RANGEMAP.RangeMap`, the unit, element and concatenation symbols its
     /// `unit`, `element` and `concat` attributes name ([`BackendDefinition::range_map_symbols`]).
-    /// A range map has no term of its own: it is written with these symbols.
+    /// A range map has no other term: it is written with these symbols, its normal form.
     range_map: Option<CollectionSymbols>,
     /// At a cell collection's sort, its instance sort and how one instance is held
     /// ([`CellCollection`]).
@@ -539,8 +539,8 @@ pub(crate) struct KeyProjection {
 }
 
 /// The unit, element and concatenation symbols of a `RANGEMAP.RangeMap` sort
-/// ([`BackendDefinition::range_map_symbols`]): a range map has no term of its own, and a value
-/// of the sort is written with these.
+/// ([`BackendDefinition::range_map_symbols`]): a range map has no other term, and a value of the
+/// sort is written with these, which stand as its normal form (`builtin::rangemap`).
 #[derive(Clone, Debug)]
 pub(crate) struct RangeMapSymbols {
     pub(crate) unit: Arc<Symbol>,

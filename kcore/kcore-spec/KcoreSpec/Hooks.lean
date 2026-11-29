@@ -946,8 +946,8 @@ Line numbers are domains.md's (K 7.1.337).
   non-empty needle the two equations give the count, and `hook` has it. `replaceAll` is `replace` at
   that count (1917), also at the empty needle.
 - `memsetBytes`: "This will throw an exception" (2158-2164), of a run, where the text writes `#False`
-  for no value (227-228). The decided bounds give no value at a negative count, a nonempty run
-  starting below zero, or an empty run off range with an acceptable byte.
+  for no value (227-228). The decided bounds give no value at a negative count or a nonempty run
+  starting below zero. With count zero and an acceptable byte, the hook returns the destination at every index.
 - `replaceAtBytes` at an empty replacement outside the closed bounds (replaceat-empty-off-range).
 - `Bytes2Int`, `Int2Bytes`: declared `total` (2082, 2083); a negative length, or an Endianness or
   Signedness that is no constructor of BYTES, is not described.
@@ -1005,9 +1005,7 @@ def silentTable : List (Sym × (List GroundTerm → Bool)) :=
    (bytesReplaceAt, fun vs => match vs with | [_, _, s] => (asBytes s).any List.isEmpty | _ => false),
    (bytesMemset, fun vs => match vs with
      | [d, i, n, v] => match asBytes d, asInt i, asInt n, asInt v with
-       | some bs, some i, some n, some v =>
-         decide (0 ≤ n ∧ (0 < n → 0 ≤ i) ∧
-           (n = 0 → -128 ≤ v → v ≤ 127 → 0 ≤ i ∧ i ≤ bs.length))
+       | some _, some i, some n, some _ => decide (0 ≤ n ∧ (0 < n → 0 ≤ i))
        | _, _, _, _ => false
      | _ => false), (bytes2Int, fun _ => true), (int2Bytes, fun _ => true),
    (floatSqrt, fun _ => true),

@@ -5086,6 +5086,49 @@ fn has_equations(definition: &BackendDefinition, term: &Term) -> bool {
         || definition.simplification_theory().contains_key(&index)
 }
 
+/// Whether a hook reads `argument` as a value: a constructor-like term, or a ground range map's
+/// standing writing (`builtin::ground_range_map`), directly or under an injection. A range map
+/// has no other term, so its writing is the value an observer hook reads, though it is never
+/// constructor-like (two writings may denote one map). An application whose hook meets such
+/// arguments and gives no value is uncomputed there, as on constructor-like arguments.
+fn read_as_value(argument: &Term) -> bool {
+    argument.attributes().constructor_like || standing_range_map(argument)
+}
+
+/// A ground range map's standing writing, directly or under an injection.
+fn standing_range_map(term: &Term) -> bool {
+    match term.kind() {
+        TermKind::Injection { term, .. } => crate::builtin::ground_range_map(term),
+        _ => crate::builtin::ground_range_map(term),
+    }
+}
+
+/// Whether `term` is concrete for [`uncomputed_refusal`]: concrete after normalization, or
+/// ground and built of such terms and range maps' standing writings through free constructors
+/// and injections (a range map inside a `K` sequence that `KEQUAL.eq` compares). Each part
+/// denotes one element in a model, so the term does too.
+fn read_as_concrete(term: &Term) -> bool {
+    if term.attributes().concrete_after_normalization {
+        return true;
+    }
+    if !term.attributes().variables.is_empty() {
+        return false;
+    }
+    if standing_range_map(term) {
+        return true;
+    }
+    match term.kind() {
+        TermKind::Injection { term, .. } => read_as_concrete(term),
+        TermKind::Application {
+            symbol, arguments, ..
+        } => {
+            symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
+                && arguments.iter().all(read_as_concrete)
+        }
+        _ => false,
+    }
+}
+
 /// The reason to refuse `term`, a hooked application on concrete arguments that term
 /// simplification left unevaluated because the backend does not compute it: a result above a
 /// size bound, or an uncomputed application the backend defers ([`defers_uncomputed`]). `None`
@@ -5117,21 +5160,20 @@ fn uncomputed_refusal(
     let Some(hook) = symbol.attributes.hook.as_deref() else {
         return Ok(None);
     };
-    if !arguments
-        .iter()
-        .all(|argument| argument.attributes().concrete_after_normalization)
-    {
+    if !arguments.iter().all(read_as_concrete) {
         return Ok(None);
     }
-    let constructor_like = arguments
-        .iter()
-        .all(|argument| argument.attributes().constructor_like);
+    let constructor_like = arguments.iter().all(read_as_value);
     let outcome =
         match evaluate_builtin(term, definition)?.map_err(SimplificationError::of_builtin)? {
             BuiltinResult::NotApplicable => None,
             BuiltinResult::Unsupported(_) if !constructor_like => return Ok(None),
             BuiltinResult::Unsupported(reason) => Some(reason),
-            BuiltinResult::Value(_) | BuiltinResult::Bottom(_) | BuiltinResult::Effect(_) => {
+            // The application is the normal form that denotes its value: nothing uncomputed.
+            BuiltinResult::Value(_)
+            | BuiltinResult::Bottom(_)
+            | BuiltinResult::Effect(_)
+            | BuiltinResult::Stands => {
                 return Ok(None);
             }
         };
@@ -6601,6 +6643,7 @@ fn match_predicate(
             | UndecidedReason::OpenSorts(..)
             | UndecidedReason::HooklessLiteral
             | UndecidedReason::ReadingPair(_)
+            | UndecidedReason::RangeMapWriting(..)
             | UndecidedReason::UnstatedFact(_),
         )
         | MatchResult::Indeterminate { .. } => PredicateMatch::Indeterminate,
@@ -9638,7 +9681,7 @@ fn simplify_root(
     retry: Option<Box<UnspecifiedRetry>>,
 ) -> SimplifyResult<RootResult> {
     let known_predicates = assumptions.predicates;
-    let unsupported = match root_builtin(
+    let (unsupported, stands) = match root_builtin(
         definition,
         term,
         before_children,
@@ -9646,7 +9689,7 @@ fn simplify_root(
         execution.as_deref_mut(),
     )? {
         ControlFlow::Break(result) => return Ok(result),
-        ControlFlow::Continue(unsupported) => unsupported,
+        ControlFlow::Continue(left) => left,
     };
     // The diagnostics of the indeterminate equation attempts of either theory, committed only if
     // neither theory rewrites the term.
@@ -9725,6 +9768,7 @@ fn simplify_root(
         definition,
         term,
         unsupported,
+        stands,
         unspecified,
         cut,
         contingent,
@@ -9735,7 +9779,11 @@ fn simplify_root(
 }
 
 /// The builtin step of [`simplify_root`]: a repeated collection's `\bottom`, or a hook's
-/// evaluation (`Break`), else why the hook gave no value, if it has one (`Continue`). Out of
+/// evaluation (`Break`), else why the hook gave no value, if it has one, and whether the
+/// application stands as the normal form that denotes its value ([`BuiltinResult::Stands`])
+/// (`Continue`). An application that stands is still handed to the theories' scans, as one
+/// whose hook gives no value is: an equation of the definition at its symbol is an axiom about
+/// the value it denotes, and rewrites it where it applies. Out of
 /// line, as the other parts of `simplify_root` that do not call the theories are: a recursion
 /// through an equation's `requires` passes through `simplify_root` once per level, so only what
 /// is live across the theories' scans is part of every frame of it (`tests::recursion_stack`).
@@ -9746,7 +9794,7 @@ fn root_builtin(
     before_children: Option<&Term>,
     known_predicates: &[Predicate],
     execution: Option<&mut ExecutionEvaluationContext>,
-) -> SimplifyResult<ControlFlow<RootResult, Option<UnsupportedHookReason>>> {
+) -> SimplifyResult<ControlFlow<RootResult, (Option<UnsupportedHookReason>, bool)>> {
     // A set holding an element twice, or a map binding a key twice (with the same value or
     // not), is `\bottom`: concatenation of sets and of maps is defined only on disjoint
     // elements and keys, and syntactically equal terms denote the same element on every
@@ -9778,7 +9826,7 @@ fn root_builtin(
             let read = crate::open_point::answer_readings(point, &[reading])
                 == crate::open_point::Answer::Read;
             if read && reading == Some(crate::open_point::REST) {
-                return Ok(ControlFlow::Continue(None));
+                return Ok(ControlFlow::Continue((None, false)));
             }
             let carries = reading == Some(crate::open_point::HOOK_CARRIES);
             if !(read && carries) {
@@ -9802,7 +9850,9 @@ fn root_builtin(
                     }
                     .into());
                 }
-                crate::open_point::Answer::Withhold => return Ok(ControlFlow::Continue(None)),
+                crate::open_point::Answer::Withhold => {
+                    return Ok(ControlFlow::Continue((None, false)));
+                }
             }
         }
         // So does one holding a constructor no written sentence states one value of, only under
@@ -9817,7 +9867,9 @@ fn root_builtin(
                     }
                     .into());
                 }
-                crate::open_point::Answer::Withhold => return Ok(ControlFlow::Continue(None)),
+                crate::open_point::Answer::Withhold => {
+                    return Ok(ControlFlow::Continue((None, false)));
+                }
             }
         }
         return Ok(ControlFlow::Break((
@@ -9851,9 +9903,10 @@ fn root_builtin(
     // Outside an execution the entry leaves a value the definition leaves to the
     // implementation unevaluated, as `Unsupported`, so that no normal-form certificate is
     // recorded for it below (`builtin::evaluate_declared`).
-    let unsupported = match builtin {
-        BuiltinResult::NotApplicable => None,
-        BuiltinResult::Unsupported(reason) => Some(reason),
+    let left = match builtin {
+        BuiltinResult::NotApplicable => (None, false),
+        BuiltinResult::Stands => (None, true),
+        BuiltinResult::Unsupported(reason) => (Some(reason), false),
         builtin => {
             measure::bump(Counter::SimplifyBuiltinEvaluations);
             let TermKind::Application { symbol, .. } = term.kind() else {
@@ -9865,7 +9918,9 @@ fn root_builtin(
                 BuiltinResult::Effect(effect) => {
                     HookOutcome::Effect(builtin_effect_result(definition, term, &effect)?, effect)
                 }
-                BuiltinResult::NotApplicable | BuiltinResult::Unsupported(_) => unreachable!(),
+                BuiltinResult::NotApplicable
+                | BuiltinResult::Stands
+                | BuiltinResult::Unsupported(_) => unreachable!(),
             };
             let hook = symbol
                 .attributes
@@ -9888,7 +9943,7 @@ fn root_builtin(
             )));
         }
     };
-    Ok(ControlFlow::Continue(unsupported))
+    Ok(ControlFlow::Continue(left))
 }
 
 /// The function-theory scan of [`simplify_root`] on an `Unspecified` application, each equation
@@ -10069,12 +10124,18 @@ fn unspecified_function_scan(
 /// The end of [`simplify_root`] when neither theory rewrote `term`: the indeterminate attempts
 /// committed, an uncomputed hook reported, and the term kept, with its fixed point recorded where
 /// both scans are `NotApplicable`.
+///
+/// An application that `stands` ([`BuiltinResult::Stands`]) is the normal form that denotes its
+/// value, defined: kept with no report, since nothing is left uncomputed. Its fixed point is not
+/// recorded: the mark would certify the writing as a value distinct from every other normal form
+/// (`TermAttributes::value_claimed`), and two writings may denote one value.
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn root_unrewritten(
     definition: &BackendDefinition,
     term: &Term,
     unsupported: Option<UnsupportedHookReason>,
+    stands: bool,
     unspecified: bool,
     cut: bool,
     contingent: Option<usize>,
@@ -10095,7 +10156,7 @@ fn root_unrewritten(
         symbol, arguments, ..
     } = term.kind()
     else {
-        debug_assert!(unsupported.is_none());
+        debug_assert!(unsupported.is_none() && !stands);
         return Ok((
             Simplification::irreducible(term.clone()),
             RootStep::Other,
@@ -10103,12 +10164,21 @@ fn root_unrewritten(
             None,
         ));
     };
+    if stands {
+        debug_assert!(unsupported.is_none());
+        return Ok((
+            Simplification::irreducible(term.clone()),
+            RootStep::Other,
+            None,
+            None,
+        ));
+    }
     let mut builtin_supported = unsupported.is_none();
     if let Some(hook) = symbol.attributes.hook.as_deref() {
-        if arguments
-            .iter()
-            .all(|argument| argument.attributes().constructor_like)
-        {
+        // A range map's standing writing is read as a value here, as a constructor-like
+        // argument is (`read_as_value`): an observer that meets one and gives no value is
+        // uncomputed, not a symbolic description.
+        if arguments.iter().all(read_as_value) {
             let has_equations = has_equations(definition, term);
             // The backend does not compute the application, which stays as that unevaluated
             // application, with a warning: a value the definition leaves open (no implementation
