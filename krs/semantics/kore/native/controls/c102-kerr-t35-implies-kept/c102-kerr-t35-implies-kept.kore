@@ -4,26 +4,20 @@ module C102-KERR-T35-IMPLIES-KEPT
   sort SortKItem{} []
   // C is a Set sort by its sort hook, its element el at KItem
   hooked-sort SortC{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
-  symbol Lblr{}(SortC{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lblb{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortC{}) : SortS{} []
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
   // the collection symbols by their hooks; their names say nothing
   hooked-symbol Lblcat{}(SortC{}, SortC{}) : SortC{} [function{}(), hook{}("SET.concat"), idem{}()]
   hooked-symbol Lblel{}(SortKItem{}) : SortC{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
   hooked-symbol Lblnil{}() : SortC{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
   // every r-term, a and b denote exactly one element; a and b are apart
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortC{}))) [functional{}()]
-  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) [functional{}()]
-  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) [functional{}()]
-  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortC{}))) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lbla{}(), Lblb{}())) []
   // kk:t35-set-concat-overlap [ruling.kore] (4)'s equality under \implies{R}(\top{R}(), ..): not
   // unconditional, so not the form; it stays in the theory
   axiom{R} \implies{R} (\top{R}(), \equals{SortC{}, R} (Lblcat{}(K:SortC{}, K:SortC{}), K:SortC{})) [idem{}()]
-  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortC{}), Lblr{}(Y0:SortC{})), Lblr{}(\and{SortC{}}(X0:SortC{}, Y0:SortC{}))) [constructor{}()]
-  axiom{R} \equals{SortC{}, R}(Lblcat{}(K:SortC{}, K:SortC{}), K:SortC{}) [idem{}()]
-  axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
-  axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, Lblnil{}())) [functional{}()]
-  axiom{} \or{SortKItem{}}(Lbla{}(), Lblb{}(), \bottom{SortKItem{}}()) [constructor{}()]
-  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortC{}, Lblr{}(X0:SortC{})), \bottom{SortS{}}()) [constructor{}()]
   // no rewrite axiom: the start is r(cat(el(a), el(b)))
 endmodule []

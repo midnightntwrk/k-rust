@@ -102,7 +102,14 @@ function classify(id: string): { row: Row; text?: string } {
   if ((end.end ?? []).length !== 1) return { row: { id, status: "multi-block" } };
   const added: Record<string, number> = {};
   for (const a of conv.applied) added[a.added] = (added[a.added] ?? 0) + 1;
-  return { row: { id, status: "candidate", added, skipped: conv.skipped }, text: conv.text };
+  // A total function given its functional mark and axiom, and a function given the law its assoc,
+  // idem or unit mark states: facts about functions, not constructors, which a control may have left
+  // unwritten on purpose (KK-EQ-TOTAL-ATTR's controls), so plan lists them for the argument's check.
+  const ctors = new Set(conv.applied.filter((a: any) => a.added === "constructor-mark").map((a: any) => a.symbol));
+  const functionFacts = [...new Set(conv.applied
+    .filter((a: any) => (a.added === "functional-axiom" && !ctors.has(a.symbol)) || /^(assoc|idem|unit)-axiom$/.test(a.added))
+    .map((a: any) => `${a.symbol}:${a.added}`))];
+  return { row: { id, status: "candidate", added, functionFacts, skipped: conv.skipped }, text: conv.text };
 }
 
 function answerItems(rd: any, file: string): any[] {
