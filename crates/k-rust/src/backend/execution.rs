@@ -1777,6 +1777,7 @@ fn run_backend_in_execution(
                 // and diagnostics, and an incomplete entry's description; none reads a trace.
                 retain_trace: false,
                 reading_mode: options.reading_mode,
+                named_readings: k_rust_backend::open_point::NamedReadings::default(),
             },
             solver,
         );

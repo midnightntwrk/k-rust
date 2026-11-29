@@ -509,6 +509,15 @@ pub struct SearchRequest {
     /// How the search reads the parameters of KCore's registry ([`ReadingModeArg`]).
     #[serde(default)]
     pub reading_mode: ReadingModeArg,
+    /// The named readings the search runs under, each a reading id
+    /// `kk:<entry>[/<point>]#<reading>` (`k_rust_backend::open_point::NamedReadings`): at a
+    /// point they name the search takes their reading, in either mode, and every state records
+    /// them; elsewhere it reads as `reading_mode` says. Absent or empty, none. An id that names
+    /// no reading, two readings of one point, or a reading krust has no path for is refused
+    /// before the search runs (`BackendErrorKind::InvalidReadings`,
+    /// `BackendErrorKind::ReadingNotApplied`).
+    #[serde(default)]
+    pub readings: Vec<String>,
     #[serde(default = "super::default_backend_schema_version")]
     pub schema_version: u32,
 }
@@ -525,6 +534,7 @@ impl SearchRequest {
             max_results: None,
             max_simplification_iterations: DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
             reading_mode: ReadingModeArg::Default,
+            readings: Vec::new(),
             schema_version: BACKEND_SCHEMA_VERSION,
         }
     }
@@ -3289,6 +3299,26 @@ mod tests {
     use k_rust_backend::stop::Stoppable;
 
     use super::*;
+
+    /// A search request's `readings` are read into named readings before the search: absent,
+    /// none; an id naming no reading, a malformed request; a reading krust has no path for, a
+    /// could-not-apply, each its own kind.
+    #[test]
+    fn a_search_requests_named_readings_are_refused_by_kind() {
+        use crate::backend::{BackendErrorKind, named_readings};
+        assert!(named_readings(&[]).unwrap().is_empty());
+        let kind = |id: &str| named_readings(&[id.to_owned()]).unwrap_err().kind();
+        assert_eq!(
+            kind("kk:t03-applied-rule-blocks#no-such-reading"),
+            Some(BackendErrorKind::InvalidReadings)
+        );
+        assert_eq!(
+            kind("kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"),
+            Some(BackendErrorKind::ReadingNotApplied)
+        );
+        let named = named_readings(&["kk:t538-bytes-mint-signedness#signed".to_owned()]).unwrap();
+        assert_eq!(named.readings().len(), 1);
+    }
 
     thread_local! {
         /// Leaves `execution_response` converted on this thread.
