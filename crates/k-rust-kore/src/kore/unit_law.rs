@@ -1,0 +1,1050 @@
+//! The unit law a symbol declaration states with `unit{}(e())`, and a sufficient condition for a
+//! theory holding that law to have no model.
+//!
+//! At a symbol `c : S, S -> S` declared with exactly one `unit{}(e())`, `e` a symbol of no
+//! argument and result sort `S`, the theory holds `c(K:S, e()) = K:S` and `c(e(), K:S) = K:S`
+//! (kk:t100-ctor-unit [ruling.kore] (2)). Beside facts of the theory's symbols the law can leave
+//! the theory no model ((3)); [`unit_law_no_model`] reads four such meetings, each derived below
+//! from the law, the facts and matching logic's semantics alone. It is a sufficient condition:
+//! a theory it finds nothing in may still have no model.
+//!
+//! The facts are read from the written text and from what the catalogue rules attributes to state
+//! under every reading krust takes, nothing else:
+//!
+//! - the written sentences' facts ([`super::stated_facts`]: one value, apart, one way; compiler
+//!   errata and named silences state none);
+//! - `constructor{}()` at a symbol without `anywhere{}()`: its no confusion with itself (one way)
+//!   and with the other symbols of its result sort that carry it (apart), kk:t396-ctor-attribute-
+//!   alone's decided default `constructors-for-sort`; [ruling.kore] (4) there: the reading
+//!   reaches a symbol that also carries `unit{}()`. That entry's `stated-laws-only` states
+//!   neither fact at a symbol with `unit{}()`, so a meeting that reads one rests on the reading:
+//!   [`UnitNoModel::constructor_facts`] says so, and its caller records the reading;
+//! - existence: a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3))
+//!   has a value at every argument under both of that entry's readings (`one-value` and
+//!   `at-least-one` share the lower bound), so it rests on no reading.
+//!
+//! `total{}()`, `injective{}()` and `functional{}()` are not read, and neither is t400's
+//! at-most-one value, which is a reading's alone: the check is weaker for it, never stronger.
+//!
+//! One more fact rests on a reading: `e` one element at a symbol t400's reader's test selects,
+//! which its `one-value` reading states and `at-least-one` does not. Meeting (c) reads it where no
+//! written sentence states it ([`UnitNoModel::one_value_reading`]).
+//!
+//! The check is taken on growing sets of facts ([`unit_law_no_model`]): first the written facts
+//! and existence alone, then with t400's `one-value`, then with `constructor{}()`'s facts, then with
+//! both. Each meeting asks only that some facts hold, so a meeting found in a pass and missed by
+//! the passes before it rests on the facts that pass adds, and one the first pass finds rests on
+//! none.
+//!
+//! Where the check finds no meeting, [`unit_law_fragment`] says whether the theory lies in a
+//! fragment where that absence shows a model ([`UnitFragment`]); outside both, nothing is known.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use super::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort, VariableKind};
+use super::errata::{Declarations, matching_in};
+use super::query::attribute;
+use super::silence::Silence;
+use super::stated_facts::{StatedFacts, passed_silence, stated_fact, stated_facts};
+
+/// The entry that rules the unit law, the id of a no model it gives.
+pub const UNIT_LAW_ENTRY: &str = "kk:t100-ctor-unit";
+
+/// The attributes that take a symbol out of kk:t400-ctor-functional's reader's test
+/// ([ruling.kore] (3)); `alias` is written `alias'Kywd'`, `alias` being a keyword of KORE.
+const T400_EXCLUDED: [&str; 7] = [
+    "function",
+    "sortInjection",
+    "anywhere",
+    "macro",
+    "macro-rec",
+    "alias'Kywd'",
+    "alias-rec",
+];
+
+/// A unit law the theory holds: `symbol(K, unit()) = K` and `symbol(unit(), K) = K` at `sort`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnitLaw<'a> {
+    pub symbol: &'a str,
+    pub unit: &'a str,
+    pub sort: &'a Sort,
+}
+
+/// Which meeting of the law with the facts leaves the theory no model; `c` is the law's symbol,
+/// `e` its unit, `S` their sort.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum NoModelCase<'a> {
+    /// (a) `c` apart from `other`, which is `e` or a symbol of `S` with a value at every argument.
+    /// Every element `a` of `S` is in `c(a, e())`, so `e()` is not empty (a symbol applied to the
+    /// empty set is empty); `other`'s element, and an element `u` of `e()` (in `c(u, u1)` for
+    /// some `u1` of `e()`), is an element of a `c`-term.
+    Apart { other: &'a str },
+    /// (b) `c` one way, and `other`, a symbol of `S` with a value at every argument, apart from
+    /// `e`. Every element `a` is in `c(a, u1)` and in `c(u2, a)` for some `u1`, `u2` of `e()`, so
+    /// one way puts it in `c(a and u2, u1 and a)`, empty unless `a` is `u2`: `e()` is all of `S`,
+    /// and `other`'s element is `e()`'s.
+    OneWayUnitApart { other: &'a str },
+    /// (c) `c` one way, `e` one element (a written sentence, or kk:t400's `one-value` at a symbol
+    /// its reader's test selects), and `first` and `second` apart, each with a value: `S` is
+    /// `e()` (as in (b)), one element, which both denote.
+    OneWayOneUnit { first: &'a str, second: &'a str },
+    /// (d) `c` one way with a value at every argument, and `first` and `second` apart, each with
+    /// a value: with `a` of `first` and `b` of `second`, both in `e()` (as in (b)), an element of
+    /// `c(a, b)` is in `c(a, e()) = {a}` and in `c(e(), b) = {b}`, so `a` is `b`.
+    OneWayValued { first: &'a str, second: &'a str },
+}
+
+/// A unit law and the meeting that leaves the theory with no model.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnitNoModel<'a> {
+    pub law: UnitLaw<'a>,
+    pub case: NoModelCase<'a>,
+    /// Whether the meeting reads a fact of `constructor{}()` (one way or apart), so that it
+    /// rests on kk:t396-ctor-attribute-alone's `constructors-for-sort`: no meeting of the
+    /// written facts and existence alone is found (the module's header).
+    pub constructor_facts: bool,
+    /// Whether the meeting reads `e` one element by kk:t400-ctor-functional's `one-value` alone
+    /// (meeting (c), no written sentence stating it), so that it rests on that reading.
+    pub one_value_reading: bool,
+}
+
+impl std::fmt::Display for UnitNoModel<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let UnitLaw { symbol, unit, .. } = self.law;
+        write!(
+            formatter,
+            "the unit law of {symbol} with {unit} ({UNIT_LAW_ENTRY}) meets "
+        )?;
+        match self.case {
+            NoModelCase::Apart { other } => write!(formatter, "{symbol} apart from {other}"),
+            NoModelCase::OneWayUnitApart { other } => {
+                write!(formatter, "{symbol} one way and {other} apart from {unit}")
+            }
+            NoModelCase::OneWayOneUnit { first, second } => write!(
+                formatter,
+                "{symbol} one way, {unit} one element, and {first} apart from {second}"
+            ),
+            NoModelCase::OneWayValued { first, second } => write!(
+                formatter,
+                "{symbol} one way with a value, and {first} apart from {second}"
+            ),
+        }
+    }
+}
+
+/// A symbol declaration of the theory, declared once, without sort parameters.
+struct Declared<'a> {
+    hooked: bool,
+    argument_sorts: &'a [Sort],
+    result_sort: &'a Sort,
+    attributes: &'a Attributes,
+}
+
+/// The modules of `definition` that `module` imports, directly or not, `module` among them.
+fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a Module> {
+    let modules: BTreeMap<&str, &Module> = definition
+        .modules
+        .iter()
+        .map(|module| (module.name.as_str(), module))
+        .collect();
+    let mut reached = BTreeSet::new();
+    let mut pending = vec![module];
+    let mut found = Vec::new();
+    while let Some(name) = pending.pop() {
+        let Some(&module) = modules.get(name) else {
+            continue;
+        };
+        if !reached.insert(name) {
+            continue;
+        }
+        found.push(module);
+        pending.extend(
+            module
+                .sentences
+                .iter()
+                .filter_map(|sentence| match sentence {
+                    Sentence::Import { module, .. } => Some(module.as_str()),
+                    _ => None,
+                }),
+        );
+    }
+    found
+}
+
+/// The symbols the modules of `modules` declare exactly once, without sort parameters.
+fn declared<'a>(modules: &[&'a Module]) -> BTreeMap<&'a str, Declared<'a>> {
+    let mut once: BTreeMap<&str, Option<Declared<'a>>> = BTreeMap::new();
+    for sentence in modules.iter().flat_map(|module| &module.sentences) {
+        if let Sentence::SymbolDeclaration {
+            hooked,
+            symbol,
+            argument_sorts,
+            result_sort,
+            attributes,
+        } = sentence
+        {
+            let declaration = symbol.sort_parameters.is_empty().then_some(Declared {
+                hooked: *hooked,
+                argument_sorts,
+                result_sort,
+                attributes,
+            });
+            once.entry(symbol.name.as_str())
+                .and_modify(|seen| *seen = None)
+                .or_insert(declaration);
+        }
+    }
+    once.into_iter()
+        .filter_map(|(name, declaration)| Some((name, declaration?)))
+        .collect()
+}
+
+/// The unit laws of the theory of `module`: each symbol declared by a symbol sentence (not
+/// hooked: a hooked collection's unit is the backend's) as `c : S, S -> S`, without sort
+/// parameters, with exactly one `unit{}(..)`, whose argument is `e()`, `e` applied with no sort
+/// arguments and declared once without sort parameters at no argument and result sort `S`. At a
+/// declaration of another shape K's text states no form of the law (kk:t100-ctor-unit
+/// [ruling.kore] (2)), and none is read.
+#[must_use]
+pub fn unit_laws<'a>(definition: &'a Definition, module: &str) -> Vec<UnitLaw<'a>> {
+    let declarations = declared(&closure(definition, module));
+    unit_laws_of(&declarations)
+}
+
+fn unit_laws_of<'a>(declarations: &BTreeMap<&'a str, Declared<'a>>) -> Vec<UnitLaw<'a>> {
+    declarations
+        .iter()
+        .filter_map(|(&symbol, declaration)| {
+            let sort = declaration.result_sort;
+            if declaration.hooked
+                || declaration.argument_sorts != [sort.clone(), sort.clone()].as_slice()
+            {
+                return None;
+            }
+            let mut units = declaration.attributes.0.iter().filter(
+                |attribute| matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "unit"),
+            );
+            let (Some(Pattern::Application { arguments, .. }), None) = (units.next(), units.next())
+            else {
+                return None;
+            };
+            let [Pattern::Application { symbol: e, arguments: unit_arguments }] =
+                arguments.as_slice()
+            else {
+                return None;
+            };
+            let unit = declarations.get(e.name.as_str())?;
+            (e.sort_parameters.is_empty()
+                && unit_arguments.is_empty()
+                && unit.argument_sorts.is_empty()
+                && unit.result_sort == sort)
+                .then_some(UnitLaw {
+                    symbol,
+                    unit: e.name.as_str(),
+                    sort,
+                })
+        })
+        .collect()
+}
+
+/// The facts the check reads (the module's header): the written ones, t400's existence, and,
+/// where `constructor_facts` holds, t396's `constructors-for-sort`.
+struct Facts<'d, 'a> {
+    written: &'d StatedFacts,
+    declarations: &'d BTreeMap<&'a str, Declared<'a>>,
+    constructor_facts: bool,
+    one_value_reading: bool,
+}
+
+impl Facts<'_, '_> {
+    fn carries(&self, symbol: &str, key: &str) -> bool {
+        self.declarations
+            .get(symbol)
+            .is_some_and(|declaration| attribute(declaration.attributes, key).is_some())
+    }
+
+    /// `constructor{}()` read by kk:t396's `constructors-for-sort`, where the pass reads it: an
+    /// unhooked symbol sentence carrying it, without `anywhere{}()`.
+    fn constructor(&self, symbol: &str) -> bool {
+        self.constructor_facts
+            && self
+                .declarations
+                .get(symbol)
+                .is_some_and(|declaration| !declaration.hooked)
+            && self.carries(symbol, "constructor")
+            && !self.carries(symbol, "anywhere")
+    }
+
+    fn one_way(&self, symbol: &str) -> bool {
+        self.written.one_way(symbol) || self.constructor(symbol)
+    }
+
+    fn apart(&self, f: &str, g: &str) -> bool {
+        f != g
+            && (self.written.apart(f, g)
+                || (self.constructor(f)
+                    && self.constructor(g)
+                    && self.declarations[f].result_sort == self.declarations[g].result_sort))
+    }
+
+    /// A value at every argument: a written one-value sentence, or kk:t400's reader's test.
+    fn valued(&self, symbol: &str) -> bool {
+        self.written.one_value(symbol) || self.t400_selected(symbol)
+    }
+
+    /// One element at every argument: a written one-value sentence, or, where the pass reads it,
+    /// kk:t400's `one-value` at a symbol its reader's test selects.
+    fn one_element(&self, symbol: &str) -> bool {
+        self.written.one_value(symbol) || (self.one_value_reading && self.t400_selected(symbol))
+    }
+
+    /// Whether kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects `symbol`.
+    fn t400_selected(&self, symbol: &str) -> bool {
+        self.declarations.get(symbol).is_some_and(|declaration| {
+            !declaration.hooked
+                && !matches!(
+                    declaration.result_sort,
+                    Sort::Application { name, arguments } if name == "SortK" && arguments.is_empty()
+                )
+                && T400_EXCLUDED
+                    .iter()
+                    .all(|key| attribute(declaration.attributes, key).is_none())
+        })
+    }
+}
+
+/// Whether a sentence of `modules` carries `overload{}(..)` or `symbol-overload{}(..)`: the
+/// theory holds an overload family, whose members are apart by no fact at covered arguments
+/// (kk:t407-overload-uncovered, kk:t197-overload-ctor: the written no confusion is false there,
+/// and kk:t396's apart gives way), so the check reads no apartness in such a theory at all.
+fn holds_overload(modules: &[&Module]) -> bool {
+    modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .any(|sentence| match sentence {
+            Sentence::Axiom { attributes, .. } => ["overload", "symbol-overload"]
+                .iter()
+                .any(|key| attribute(attributes, key).is_some()),
+            _ => false,
+        })
+}
+
+/// The first unit law of the theory of `module` (in symbol order) that meets the facts in one of
+/// [`NoModelCase`]'s four ways, leaving the theory no model; `None` where none does, which says
+/// nothing of whether the theory has a model. A theory that holds an overload family is not read
+/// ([`holds_overload`]). The meeting is sought first without `constructor{}()`'s facts, then with
+/// them ([`UnitNoModel::constructor_facts`], the module's header).
+#[must_use]
+pub fn unit_law_no_model<'a>(definition: &'a Definition, module: &str) -> Option<UnitNoModel<'a>> {
+    let modules = closure(definition, module);
+    let declarations = declared(&modules);
+    let laws = unit_laws_of(&declarations);
+    if laws.is_empty() || holds_overload(&modules) {
+        return None;
+    }
+    let written = stated_facts(definition, module);
+    [(false, false), (false, true), (true, false), (true, true)]
+        .into_iter()
+        .find_map(|(constructor_facts, one_value_reading)| {
+            let facts = Facts {
+                written: &written,
+                declarations: &declarations,
+                constructor_facts,
+                one_value_reading,
+            };
+            laws.iter().find_map(|law| {
+                meeting(law, &facts, &declarations).map(|case| UnitNoModel {
+                    law: law.clone(),
+                    case,
+                    constructor_facts,
+                    one_value_reading,
+                })
+            })
+        })
+}
+
+/// The first of [`NoModelCase`]'s meetings of `law` with `facts`, in its order.
+fn meeting<'a>(
+    law: &UnitLaw<'a>,
+    facts: &Facts<'_, 'a>,
+    declarations: &BTreeMap<&'a str, Declared<'a>>,
+) -> Option<NoModelCase<'a>> {
+    let of_sort: Vec<&str> = declarations
+        .iter()
+        .filter(|(_, declaration)| declaration.result_sort == law.sort)
+        .map(|(&name, _)| name)
+        .collect();
+    let (c, e) = (law.symbol, law.unit);
+    let apart_pair = || {
+        of_sort.iter().find_map(|&first| {
+            of_sort
+                .iter()
+                .find(|&&second| {
+                    first < second
+                        && facts.apart(first, second)
+                        && facts.valued(first)
+                        && facts.valued(second)
+                })
+                .map(|&second| (first, second))
+        })
+    };
+    if facts.apart(c, e) {
+        Some(NoModelCase::Apart { other: e })
+    } else if let Some(&other) = of_sort
+        .iter()
+        .find(|&&other| facts.apart(c, other) && facts.valued(other))
+    {
+        Some(NoModelCase::Apart { other })
+    } else if !facts.one_way(c) {
+        None
+    } else if let Some(&other) = of_sort
+        .iter()
+        .find(|&&other| facts.apart(other, e) && facts.valued(other))
+    {
+        Some(NoModelCase::OneWayUnitApart { other })
+    } else if facts.one_element(e)
+        && let Some((first, second)) = apart_pair()
+    {
+        Some(NoModelCase::OneWayOneUnit { first, second })
+    } else if facts.valued(c)
+        && let Some((first, second)) = apart_pair()
+    {
+        Some(NoModelCase::OneWayValued { first, second })
+    } else {
+        None
+    }
+}
+
+/// A fragment of theories with unit laws in which the theory has a model that krust names, so
+/// that [`unit_law_no_model`] finding no meeting is not merely an absence of evidence. Each holds
+/// under every reading of kk:t396-ctor-attribute-alone and kk:t400-ctor-functional, since its
+/// conditions are taken on the most facts any of them states ([`unit_law_fragment`]).
+///
+/// Both read a theory whose every sentence is of a kind [`unit_law_fragment`] lists: declarations
+/// of unhooked sorts and symbols without sort parameters, carrying only `constructor{}()`,
+/// `functional{}()`, `injective{}()`, `total{}()`, `anywhere{}()` and a unit law's `unit{}(..)`;
+/// written facts (one value, apart, one way); compiler errata (out of the theory); no-junk
+/// sentences `\or{S}(.., \exists X̄. f(X̄), .., \bottom)` naming every symbol of `S`; and rewrite
+/// axioms whose right side is a term (symbols applied to terms and element variables, beside
+/// `\top`). A rewrite axiom `φ => ψ` is `φ → •ψ`: with the step relation relating every two
+/// elements, `•ψ` is all of the sort wherever `ψ` has an element, which a term has in both models
+/// below (each symbol a function there), so every rewrite axiom holds.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum UnitFragment {
+    /// FREE-MODULO-UNIT-LAWS: no unit-law symbol `c` is one way (by a written sentence, by
+    /// `constructor{}()` under t396's `constructors-for-sort`, or by `injective{}()`), and none is
+    /// apart from a symbol of its sort; where `c` has a value at every argument, or a rewrite
+    /// axiom stands, `e` has one.
+    ///
+    /// The model: the ground terms modulo the laws. Rewriting `c(t, e()) → t` and `c(e(), t) → t`
+    /// shortens a term, and its one critical pair, `c(e(), e())`, gives `e()` both ways, so each
+    /// term has one normal form; an element is a normal form, and a symbol maps normal forms to
+    /// the normal form of its application. Every sort is inhabited (checked), every symbol has one
+    /// value at every argument (one value, existence and `functional{}()`/`total{}()` hold), two
+    /// symbols that are no unit-law symbol give normal forms with different heads (apart holds),
+    /// and such a symbol's normal form keeps its arguments (one way holds). A no-junk sentence
+    /// naming every symbol of its sort holds, a normal form being headed by one of them.
+    ///
+    /// The same construction leaves the rest of a model alone: given a model of the theory without
+    /// the laws, setting `c(a, u) = a` and `c(u, a) = a` at the one element `u` of `e()` (one
+    /// element where `c` has a value, by `c(u1, u2) ⊆ {u1} ∩ {u2}`, and `e` has a value then)
+    /// keeps every fact, none speaking of `c` but its value and the no-junk sentences, whose
+    /// images only grow, where no rewrite axiom applies `c` (the run's own check, krust's
+    /// `direct_answer`). So the laws decide nothing about patterns that apply no unit-law symbol
+    /// beyond `e()` being not empty (every `a` is in `c(a, e())`), and one element where `c` has a
+    /// value. The first is what `e`'s value states, which the fragment asks for wherever a rewrite
+    /// axiom stands, so a step cannot turn on it unstated; the second a written one-value sentence
+    /// and t400's `one-value` state anyway, and under `at-least-one` it narrows `e()`, a fact the
+    /// run does not miss unless it asks how many elements `e()` has.
+    FreeModuloUnitLaws,
+    /// ONE-ELEMENT-UNIT-SORT: the theory states no rewrite axiom, and each unit law outside the
+    /// first fragment's conditions is at a sort `S` no two of whose symbols are apart (by a
+    /// written sentence or by t396). The model: `S` one element, which every symbol of `S`
+    /// denotes, every other sort as in the first fragment; every fact and law at `S` holds there,
+    /// and a symbol into another sort is one way at its arguments of `S`, all equal. Without a
+    /// rewrite axiom the run takes no step, so no step can turn on what `S` being one element
+    /// decides.
+    OneElementUnitSort,
+}
+
+impl fmt::Display for UnitFragment {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::FreeModuloUnitLaws => "FREE-MODULO-UNIT-LAWS",
+            Self::OneElementUnitSort => "ONE-ELEMENT-UNIT-SORT",
+        })
+    }
+}
+
+/// A theory in one of [`UnitFragment`]'s fragments: its unit laws and the fragment.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InFragment<'a> {
+    pub laws: Vec<UnitLaw<'a>>,
+    pub fragment: UnitFragment,
+}
+
+/// Why a theory that carries `unit{}(..)` lies outside [`UnitFragment`]'s fragments.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Outside {
+    /// A declaration carries `unit{}(e())` where `e` is declared nowhere in the theory: the
+    /// attribute names no symbol, so it states no law (kk:t100-ctor-unit [ruling.kore] (2)), and
+    /// what it states is the catalogue's open ticket.
+    UndeclaredUnit { symbol: String, unit: String },
+    /// A sentence at a named silence: the theory's statement there is given by no ruling.
+    Silence(Silence),
+    /// Any other sentence or meeting the fragments do not read, described.
+    Other(String),
+}
+
+impl fmt::Display for Outside {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UndeclaredUnit { symbol, unit } => write!(
+                formatter,
+                "the symbol {symbol} carries unit{{}}({unit}{{}}()), and {unit} is declared nowhere \
+                 in the theory"
+            ),
+            Self::Silence(silence) => {
+                write!(formatter, "a sentence stands at the silence {silence}")
+            }
+            Self::Other(what) => formatter.write_str(what),
+        }
+    }
+}
+
+/// The attributes a symbol declaration of a fragment may carry ([`UnitFragment`]).
+const FRAGMENT_ATTRIBUTES: [&str; 6] = [
+    "constructor",
+    "functional",
+    "injective",
+    "total",
+    "anywhere",
+    "unit",
+];
+
+/// Whether the theory of `module` lies in one of [`UnitFragment`]'s fragments, and which: the
+/// first fragment where it does, else the second, else why neither reads it. A theory whose
+/// modules carry no unhooked `unit{}(..)` states no unit law, and is in the first with no law.
+///
+/// The fragment's conditions are taken on the written facts, `constructor{}()`'s under
+/// `constructors-for-sort` (which states more than `stated-laws-only`), `injective{}()` as one
+/// way, and a value at every symbol: the most facts any reading states, so a theory in a fragment
+/// is in it under every reading, and the answer rests on none.
+///
+/// # Errors
+/// [`Outside`], where the theory lies in neither fragment.
+pub fn unit_law_fragment<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Result<InFragment<'a>, Outside> {
+    let modules = closure(definition, module);
+    let carries_unit = |attributes: &Attributes| attribute(attributes, "unit").is_some();
+    if !modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .any(|sentence| {
+            matches!(sentence, Sentence::SymbolDeclaration { hooked: false, attributes, .. }
+                if carries_unit(attributes))
+        })
+    {
+        return Ok(InFragment {
+            laws: Vec::new(),
+            fragment: UnitFragment::FreeModuloUnitLaws,
+        });
+    }
+    let declarations = declared(&modules);
+    let laws = unit_laws_of(&declarations);
+    let law_symbols: BTreeSet<&str> = laws.iter().map(|law| law.symbol).collect();
+    let all_symbols: BTreeSet<&str> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration { symbol, .. } => Some(symbol.name.as_str()),
+            _ => None,
+        })
+        .collect();
+    let index = Declarations::indexed(definition);
+    let other = |what: String| -> Result<InFragment<'a>, Outside> { Err(Outside::Other(what)) };
+    let mut sorts: BTreeSet<&str> = BTreeSet::new();
+    let mut no_junk: Vec<(&Sort, BTreeSet<&str>)> = Vec::new();
+    let mut rewrites = false;
+    for sentence in modules.iter().flat_map(|module| &module.sentences) {
+        match sentence {
+            Sentence::Import { .. } | Sentence::Claim { .. } => {}
+            Sentence::SortDeclaration {
+                hooked,
+                name,
+                parameters,
+                ..
+            } => {
+                if *hooked || !parameters.is_empty() {
+                    return other(format!("the sort {name} is hooked or has sort parameters"));
+                }
+                sorts.insert(name);
+            }
+            Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } => {
+                let name = symbol.name.as_str();
+                if !declarations
+                    .get(name)
+                    .is_some_and(|declared| !declared.hooked)
+                {
+                    return other(format!(
+                        "the symbol {name} is hooked, has sort parameters or is declared twice"
+                    ));
+                }
+                for attribute in &attributes.0 {
+                    let Pattern::Application {
+                        symbol: key,
+                        arguments,
+                    } = attribute
+                    else {
+                        return other(format!("the symbol {name} carries an attribute of no key"));
+                    };
+                    if key.name == "unit" && !law_symbols.contains(name) {
+                        return match arguments.as_slice() {
+                            [Pattern::Application { symbol: unit, .. }]
+                                if !all_symbols.contains(unit.name.as_str()) =>
+                            {
+                                Err(Outside::UndeclaredUnit {
+                                    symbol: name.to_owned(),
+                                    unit: unit.name.clone(),
+                                })
+                            }
+                            _ => other(format!(
+                                "the symbol {name} carries unit{{}}(..) in no law's shape"
+                            )),
+                        };
+                    }
+                    if !FRAGMENT_ATTRIBUTES.contains(&key.name.as_str()) {
+                        return other(format!(
+                            "the symbol {name} carries {}{{}}(..), which the fragments do not read",
+                            key.name
+                        ));
+                    }
+                }
+            }
+            Sentence::AliasDeclaration { alias, .. } => {
+                return other(format!("the alias {} is declared", alias.name));
+            }
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } => {
+                if attribute(attributes, "simplification").is_some() {
+                    return other("a simplification axiom stands".to_owned());
+                }
+                if let Some(silence) = passed_silence(&index, sentence) {
+                    return Err(Outside::Silence(silence));
+                }
+                if matching_in(&index, sentence).is_some()
+                    || stated_fact(&index, sentence).is_some()
+                {
+                    continue;
+                }
+                if let Some(listed) = no_junk_sentence(pattern) {
+                    no_junk.push(listed);
+                    continue;
+                }
+                if let Pattern::Rewrites { right, .. } = pattern.as_ref()
+                    && is_term(right)
+                {
+                    rewrites = true;
+                    continue;
+                }
+                return other(format!(
+                    "the axiom {} is of no form the fragments read",
+                    super::printer::Printer::compact().print_pattern(pattern)
+                ));
+            }
+        }
+    }
+    let of_sort = |sort: &Sort| -> Vec<&str> {
+        declarations
+            .iter()
+            .filter(|(_, declaration)| declaration.result_sort == sort)
+            .map(|(&name, _)| name)
+            .collect()
+    };
+    for (sort, listed) in &no_junk {
+        if let Some(missing) = of_sort(sort)
+            .into_iter()
+            .find(|name| !listed.contains(name))
+        {
+            return other(format!(
+                "a no-junk sentence of {sort} does not name {missing}"
+            ));
+        }
+    }
+    // Every sort is inhabited by a ground term, so the term model's carriers are not empty.
+    let mut inhabited: BTreeSet<&Sort> = BTreeSet::new();
+    loop {
+        let before = inhabited.len();
+        for declaration in declarations.values() {
+            if declaration
+                .argument_sorts
+                .iter()
+                .all(|sort| inhabited.contains(sort))
+            {
+                inhabited.insert(declaration.result_sort);
+            }
+        }
+        if inhabited.len() == before {
+            break;
+        }
+    }
+    if let Some(empty) = sorts.iter().find(|name| {
+        !inhabited.iter().any(|sort| {
+            matches!(sort, Sort::Application { name: found, arguments } if found == *name && arguments.is_empty())
+        })
+    }) {
+        return other(format!("the sort {empty} has no ground term"));
+    }
+    let written = stated_facts(definition, module);
+    let facts = Facts {
+        written: &written,
+        declarations: &declarations,
+        constructor_facts: true,
+        one_value_reading: true,
+    };
+    let free = |law: &UnitLaw<'_>| {
+        !(facts.one_way(law.symbol) || facts.carries(law.symbol, "injective"))
+            && of_sort(law.sort)
+                .iter()
+                .all(|&other| !facts.apart(law.symbol, other))
+            && (!(facts.valued(law.symbol) || rewrites) || facts.valued(law.unit))
+    };
+    if laws.iter().all(free) {
+        return Ok(InFragment {
+            laws,
+            fragment: UnitFragment::FreeModuloUnitLaws,
+        });
+    }
+    let collapsible = |sort: &Sort| {
+        let symbols = of_sort(sort);
+        symbols
+            .iter()
+            .all(|&first| symbols.iter().all(|&second| !facts.apart(first, second)))
+    };
+    let failing = laws.iter().find(|law| !free(law)).map(|law| law.symbol);
+    if !rewrites && laws.iter().all(|law| free(law) || collapsible(law.sort)) {
+        return Ok(InFragment {
+            laws,
+            fragment: UnitFragment::OneElementUnitSort,
+        });
+    }
+    other(format!(
+        "the unit law of {} meets a fact that keeps its sort's ground terms modulo the laws from \
+         being a model ({}), and {}",
+        failing.unwrap_or_default(),
+        UnitFragment::FreeModuloUnitLaws,
+        if rewrites {
+            "a rewrite axiom stands"
+        } else {
+            "two symbols of its sort are apart"
+        }
+    ))
+}
+
+/// The sort and the symbols a no-junk sentence names: `\or{S}(d1, .., dn)`, nested or not, each
+/// `di` `\bottom{S}()` or `\exists X1. .. \exists Xk. f(X1, .., Xk)`, the `Xi` pairwise different
+/// element variables, `f` applied with no sort arguments. It states that every element of `S` is
+/// in the image of a named symbol.
+fn no_junk_sentence(pattern: &Pattern) -> Option<(&Sort, BTreeSet<&str>)> {
+    let Pattern::Or { sort, .. } = pattern else {
+        return None;
+    };
+    let mut listed = BTreeSet::new();
+    let mut pending = vec![pattern];
+    while let Some(pattern) = pending.pop() {
+        match pattern {
+            Pattern::Or {
+                sort: inner,
+                arguments,
+            } if inner == sort => pending.extend(arguments),
+            Pattern::Bottom { .. } => {}
+            generator => {
+                listed.insert(generated(generator)?);
+            }
+        }
+    }
+    Some((sort, listed))
+}
+
+/// The symbol `\exists X1. .. \exists Xk. f(X1, .., Xk)` applies, its bound variables pairwise
+/// different element variables, exactly its arguments.
+fn generated(pattern: &Pattern) -> Option<&str> {
+    let mut bound = Vec::new();
+    let mut body = pattern;
+    while let Pattern::Exists {
+        variable,
+        body: inner,
+        ..
+    } = body
+    {
+        if variable.kind != VariableKind::Element {
+            return None;
+        }
+        bound.push(variable.name.as_str());
+        body = inner;
+    }
+    let Pattern::Application { symbol, arguments } = body else {
+        return None;
+    };
+    let names: Vec<&str> = arguments
+        .iter()
+        .map(|argument| match argument {
+            Pattern::Variable(variable) if variable.kind == VariableKind::Element => {
+                Some(variable.name.as_str())
+            }
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    let mut sorted_bound = bound.clone();
+    sorted_bound.sort_unstable();
+    sorted_bound.dedup();
+    let mut sorted_names = names.clone();
+    sorted_names.sort_unstable();
+    sorted_names.dedup();
+    (symbol.sort_parameters.is_empty()
+        && sorted_bound.len() == bound.len()
+        && sorted_names.len() == names.len()
+        && sorted_bound == sorted_names)
+        .then_some(symbol.name.as_str())
+}
+
+/// Whether `pattern` is a term: an element variable, or a symbol applied to terms, or the
+/// conjunction of a term with `\top`.
+fn is_term(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Variable(variable) => variable.kind == VariableKind::Element,
+        Pattern::Application { arguments, .. } => arguments.iter().all(is_term),
+        Pattern::And { arguments, .. } => {
+            let mut terms = arguments
+                .iter()
+                .filter(|argument| !matches!(argument, Pattern::Top { .. }));
+            matches!((terms.next(), terms.next()), (Some(term), None) if is_term(term))
+        }
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kore::parser::parse_definition;
+
+    fn no_model(text: &str) -> Option<String> {
+        let definition = parse_definition(text).unwrap();
+        unit_law_no_model(&definition, "M").map(|found| found.to_string())
+    }
+
+    fn module(body: &str) -> String {
+        format!("[]\nmodule M\n  sort SortS{{}} []\n{body}\nendmodule []\n")
+    }
+
+    const C_UNIT_E: &str =
+        "symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]";
+
+    #[test]
+    fn a_constructor_unit_apart_from_a_constructor_has_no_model() {
+        let text = module(&format!(
+            "  symbol Lble{{}}() : SortS{{}} [constructor{{}}()]\n  {C_UNIT_E}"
+        ));
+        assert_eq!(
+            no_model(&text).as_deref(),
+            Some("the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc apart from Lble")
+        );
+        // Beside an overload axiom no apartness is read: a family's members are apart by no fact
+        // at covered arguments (kk:t407-overload-uncovered).
+        let overloaded = module(&format!(
+            "  symbol Lble{{}}() : SortS{{}} [constructor{{}}()]\n  {C_UNIT_E}\n  \
+             symbol Lblf{{}}(SortS{{}}) : SortS{{}} [constructor{{}}()]\n  \
+             symbol Lblg{{}}(SortS{{}}) : SortS{{}} [constructor{{}}()]\n  \
+             axiom{{R}} \\equals{{SortS{{}}, R}} (Lblf{{}}(X:SortS{{}}), Lblg{{}}(X:SortS{{}})) \
+             [symbol-overload{{}}(Lblf{{}}(), Lblg{{}}())]"
+        ));
+        assert_eq!(no_model(&overloaded), None);
+    }
+
+    fn constructor_facts(text: &str) -> Option<bool> {
+        let definition = parse_definition(text).unwrap();
+        unit_law_no_model(&definition, "M").map(|found| found.constructor_facts)
+    }
+
+    /// A meeting rests on kk:t396's `constructors-for-sort` only where no meeting of the written
+    /// facts alone is found: c106's (b), `c` one way by a written sentence and `x` apart from `e`,
+    /// rests on none though `c` also carries `constructor{}()`; without the written sentence the
+    /// one way is the attribute's, and the meeting rests on it, as c170's apart `c` and `e` do.
+    #[test]
+    fn a_meeting_rests_on_the_constructor_reading_only_where_the_written_facts_miss_it() {
+        // c106's sentence: (4)(b)'s form with both inner pairs exchanged, no erratum.
+        let written_one_way = "  axiom{} \\implies{SortS{}} (\\and{SortS{}} \
+             (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), \
+             Lblc{}(\\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \\and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []";
+        let body = format!(
+            "  symbol Lble{{}}() : SortS{{}} []\n  symbol Lblx{{}}() : SortS{{}} []\n  {C_UNIT_E}\n  \
+             axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lblx{{}}(), Lble{{}}())) []"
+        );
+        let with_written = module(&format!("{body}\n{written_one_way}"));
+        assert_eq!(
+            no_model(&with_written).as_deref(),
+            Some(
+                "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc one way and Lblx apart from Lble"
+            )
+        );
+        assert_eq!(constructor_facts(&with_written), Some(false));
+        assert_eq!(constructor_facts(&module(&body)), Some(true));
+        let apart = module(&format!(
+            "  symbol Lble{{}}() : SortS{{}} [constructor{{}}()]\n  {C_UNIT_E}"
+        ));
+        assert_eq!(constructor_facts(&apart), Some(true));
+    }
+
+    #[test]
+    fn one_way_alone_beside_a_plain_unit_leaves_a_model() {
+        // c171: one way makes e() all of S, which has a model where S is one element.
+        let text = module(&format!("  symbol Lble{{}}() : SortS{{}} []\n  {C_UNIT_E}"));
+        assert_eq!(no_model(&text), None);
+    }
+
+    #[test]
+    fn two_apart_valued_symbols_beside_a_valued_one_way_unit_symbol_have_no_model() {
+        // c125's (d), with r valued by kk:t400's test alone.
+        let text = module(&format!(
+            "  symbol Lble{{}}() : SortS{{}} []\n  symbol Lblx{{}}() : SortS{{}} []\n  \
+             symbol Lblr{{}}() : SortS{{}} []\n  {C_UNIT_E}\n  \
+             axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lblr{{}}(), Lblx{{}}())) []"
+        ));
+        assert_eq!(
+            no_model(&text).as_deref(),
+            Some(
+                "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc one way with a \
+                 value, and Lblr apart from Lblx"
+            )
+        );
+        // The same with c carrying anywhere{}() beside constructor{}() (c173): t400's test and
+        // t396's default leave it, so neither one way nor a value is read.
+        let anywhere = text.replace(
+            "[constructor{}(), unit",
+            "[anywhere{}(), constructor{}(), unit",
+        );
+        assert_eq!(no_model(&anywhere), None);
+    }
+
+    #[test]
+    fn an_undeclared_or_ill_shaped_unit_states_no_law() {
+        // c104: the unit names no declared symbol.
+        let undeclared = module(
+            "  symbol Lblx{}() : SortS{} [constructor{}()]\n  \
+             symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lbly{}())]",
+        );
+        assert_eq!(no_model(&undeclared), None);
+        // Two unit attributes: no form of the law.
+        let twice = module(
+            "  symbol Lble{}() : SortS{} [constructor{}()]\n  \
+             symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}()), unit{}(Lble{}())]",
+        );
+        assert_eq!(no_model(&twice), None);
+        // A hooked declaration is the backend's collection.
+        let hooked = module(
+            "  symbol Lble{}() : SortS{} [constructor{}()]\n  \
+             hooked-symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]",
+        );
+        assert_eq!(no_model(&hooked), None);
+    }
+
+    /// Meeting (c) with `e` one element by kk:t400's `one-value` alone: `c` one way by a written
+    /// sentence and with no value (`anywhere{}()` leaves it out of t400's test), `e` unmarked,
+    /// `x` and `r` apart. Under `at-least-one` `e()` may be all of a two-element `S`, so the no
+    /// model rests on `one-value`.
+    #[test]
+    fn one_way_beside_a_unit_one_element_by_t400_alone_rests_on_one_value() {
+        let one_way = "  axiom{} \\implies{SortS{}} (\\and{SortS{}} \
+             (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), \
+             Lblc{}(\\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \\and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []";
+        let text = module(&format!(
+            "  symbol Lble{{}}() : SortS{{}} []\n  symbol Lblx{{}}() : SortS{{}} []\n  \
+             symbol Lblr{{}}() : SortS{{}} []\n  \
+             symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [anywhere{{}}(), unit{{}}(Lble{{}}())]\n  \
+             axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lblr{{}}(), Lblx{{}}())) []\n{one_way}"
+        ));
+        let definition = parse_definition(&text).unwrap();
+        let found = unit_law_no_model(&definition, "M").unwrap();
+        assert_eq!(
+            found.to_string(),
+            "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc one way, Lble one \
+             element, and Lblr apart from Lblx"
+        );
+        assert!(found.one_value_reading && !found.constructor_facts);
+    }
+
+    fn fragment(text: &str) -> Result<UnitFragment, String> {
+        let definition = parse_definition(text).unwrap();
+        unit_law_fragment(&definition, "M")
+            .map(|found| found.fragment)
+            .map_err(|outside| outside.to_string())
+    }
+
+    /// c97's shape: the law beside one-value facts, an apart fact of `e` and `x`, a no-junk
+    /// sentence naming every symbol and a rewrite axiom: the ground terms modulo the law are a
+    /// model. `c` one way by `constructor{}()` leaves that fragment; with no rewrite axiom and no
+    /// apart pair at `S` (c171) a one-element `S` is a model; beside `x` apart from `e` and a
+    /// rewrite axiom, neither.
+    #[test]
+    fn the_fragments_read_the_free_and_the_one_element_models() {
+        let declarations = "  symbol Lble{}() : SortS{} []\n  symbol Lblx{}() : SortS{} []\n  \
+             symbol Lblc{}(SortS{}, SortS{}) : SortS{} [unit{}(Lble{}())]\n";
+        let facts = "  axiom{R} \\exists{R} (V:SortS{}, \\equals{SortS{}, R} (V:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) []\n  \
+             axiom{} \\not{SortS{}} (\\and{SortS{}} (Lble{}(), Lblx{}())) []\n  \
+             axiom{} \\or{SortS{}} (Lble{}(), \\exists{SortS{}} (X0:SortS{}, \\exists{SortS{}} (X1:SortS{}, \
+             Lblc{}(X0:SortS{}, X1:SortS{}))), Lblx{}(), \\bottom{SortS{}}()) []\n  \
+             axiom{} \\rewrites{SortS{}} (Lblx{}(), Lble{}()) []";
+        assert_eq!(
+            fragment(&module(&format!("{declarations}{facts}"))),
+            Ok(UnitFragment::FreeModuloUnitLaws)
+        );
+        let one_way = declarations.replace("[unit", "[constructor{}(), unit");
+        assert!(fragment(&module(&format!("{one_way}{facts}"))).is_err());
+        assert_eq!(
+            fragment(&module(&format!(
+                "  symbol Lble{{}}() : SortS{{}} []\n  {C_UNIT_E}"
+            ))),
+            Ok(UnitFragment::OneElementUnitSort)
+        );
+        // A no-junk sentence that leaves a symbol out is not read.
+        let partial = facts.replace("Lblx{}(), \\bottom", "\\bottom");
+        assert!(
+            fragment(&module(&format!("{declarations}{partial}")))
+                .unwrap_err()
+                .contains("does not name Lblx")
+        );
+    }
+
+    #[test]
+    fn a_unit_declared_nowhere_is_outside_by_its_own_cause() {
+        let text = module(
+            "  symbol Lblx{}() : SortS{} []\n  \
+             symbol Lblc{}(SortS{}, SortS{}) : SortS{} [unit{}(Lbly{}())]",
+        );
+        let definition = parse_definition(&text).unwrap();
+        assert_eq!(
+            unit_law_fragment(&definition, "M"),
+            Err(Outside::UndeclaredUnit {
+                symbol: "Lblc".to_owned(),
+                unit: "Lbly".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn a_law_outside_the_requested_module_is_not_read() {
+        let text = "[]\nmodule M\n  sort SortS{} []\nendmodule []\nmodule N\n  sort SortT{} []\n  \
+             symbol Lble{}() : SortT{} [constructor{}()]\n  \
+             symbol Lblc{}(SortT{}, SortT{}) : SortT{} [constructor{}(), unit{}(Lble{}())]\nendmodule []\n";
+        assert_eq!(no_model(text), None);
+    }
+}

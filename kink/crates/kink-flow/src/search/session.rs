@@ -684,12 +684,13 @@ pub(crate) fn run_session(
                 {
                     let stats = admission.ahead_stats();
                     progress(&format!(
-                        "run: ahead so far: {} admitted (at most {} at once), {} adopted; \
-                         held back {} for a call's job, {} by the runs budget, {} by the \
-                         ceiling, {} by the memory",
+                        "run: ahead so far: {} admitted (at most {} at once), {} adopted, \
+                         {} cancelled past a kill; held back {} for a call's job, {} by the \
+                         runs budget, {} by the ceiling, {} by the memory",
                         plural(stats.admitted as usize, "job"),
                         stats.most,
                         plural(stats.adopted as usize, "run"),
+                        plural(stats.cancelled as usize, "job"),
                         stats.call_first,
                         stats.budget,
                         stats.ceiling,
@@ -766,6 +767,8 @@ pub(crate) fn run_session(
     #[cfg(test)]
     if let Some(admission) = &search.jobs {
         crate::results::HELD_LEAD_RUNS.with(|held| held.set(admission.lead_runs_most()));
+        crate::results::CANCELLED_PAST_KILL
+            .with(|cancelled| cancelled.set(admission.ahead_stats().cancelled));
     }
     drop(ahead);
     // Re-pin L1-4 fix 1 (review D5): `--verify` resolved every mutation of the list, so a memo

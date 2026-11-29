@@ -1994,6 +1994,10 @@ pub enum ExecutionAdapterFailure {
     /// could not give the run its condition. The stop criterion is not defined on this run, so it
     /// has no result.
     StopCondition(String),
+    /// The run was stopped from outside it ([`CancelHandle::cancel`]): it ended at a point
+    /// another thread chose, not at one its request or its time budget names, so it is no answer
+    /// of the request, and never a time limit, whatever its watchdog did. Its caller drops it.
+    Cancelled,
 }
 
 /// The bounded request of one run. Strategy `all` is what makes the leaves the whole path set (or,
@@ -3551,6 +3555,108 @@ impl Clock {
 thread_local! {
     /// The clock of the watchdog of the run this thread executes, if any.
     static CLOCK: RefCell<Option<Arc<Clock>>> = const { RefCell::new(None) };
+    /// The handle that stops, from outside, every run this thread makes ([`cancelling`]), if any.
+    static CANCEL: RefCell<Option<CancelHandle>> = const { RefCell::new(None) };
+}
+
+/// A stop, from outside, of the runs made inside [`cancelling`] with it (kink-flow `run --jobs`:
+/// a worker's job placed after a kill its call found, whose runs that call never takes).
+///
+/// Each run keeps its own request token, which its watchdog cancels at its time budget
+/// ([`execute_with_watchdog`]); the handle never shares it, since a token once cancelled stays
+/// cancelled and a time limit of one request must not stop the next. The handle instead holds the
+/// tokens of the runs in flight under it: [`Self::cancel`] cancels each, and a run that starts
+/// after it has its token cancelled before it begins, so k-rust stops it at its next poll. A
+/// run the handle was cancelled during, or before, is [`ExecutionAdapterFailure::Cancelled`],
+/// never a time limit and never an answer: where it ended is another thread's choice, not a
+/// function of its request. A handle that is never cancelled changes no run: the token it holds
+/// is the run's own, cancelled by its watchdog alone, and the run settles as without a handle.
+#[derive(Clone, Default)]
+pub struct CancelHandle(Arc<Mutex<Cancels>>);
+
+/// The state of a [`CancelHandle`]: whether it was cancelled, and the request tokens of the runs
+/// in flight under it, by the order they were linked.
+#[derive(Default)]
+struct Cancels {
+    cancelled: bool,
+    next: u64,
+    live: BTreeMap<u64, CancellationToken>,
+}
+
+impl std::fmt::Debug for CancelHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CancelHandle")
+            .field("cancelled", &self.is_cancelled())
+            .finish_non_exhaustive()
+    }
+}
+
+/// A run's token linked to a [`CancelHandle`]: dropped, the handle no longer holds it.
+struct Linked<'h> {
+    handle: &'h CancelHandle,
+    id: u64,
+}
+
+impl Drop for Linked<'_> {
+    fn drop(&mut self) {
+        self.handle.lock().live.remove(&self.id);
+    }
+}
+
+impl CancelHandle {
+    /// A handle not cancelled, holding no run.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Cancels> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Stops every run in flight under the handle, and every one that starts under it later;
+    /// whether this call cancelled it (`false` when it was cancelled already).
+    pub fn cancel(&self) -> bool {
+        let mut cancels = self.lock();
+        let first = !cancels.cancelled;
+        cancels.cancelled = true;
+        for token in cancels.live.values() {
+            token.cancel();
+        }
+        first
+    }
+
+    /// Whether [`Self::cancel`] was called.
+    #[must_use]
+    pub fn is_cancelled(&self) -> bool {
+        self.lock().cancelled
+    }
+
+    /// Links `token`, a run's own request token: cancelled now when the handle is, else held until
+    /// the guard is dropped, so that [`Self::cancel`] cancels it.
+    fn link(&self, token: &CancellationToken) -> Linked<'_> {
+        let mut cancels = self.lock();
+        if cancels.cancelled {
+            token.cancel();
+        }
+        let id = cancels.next;
+        cancels.next += 1;
+        cancels.live.insert(id, token.clone());
+        Linked { handle: self, id }
+    }
+}
+
+/// `work`, every run this thread makes in it stopped from outside once `handle` is cancelled
+/// ([`CancelHandle`]); the handle installed before is restored afterwards, also on unwind.
+pub fn cancelling<R>(handle: &CancelHandle, work: impl FnOnce() -> R) -> R {
+    struct Restore(Option<CancelHandle>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            CANCEL.with(|current| *current.borrow_mut() = self.0.take());
+        }
+    }
+    let _restore = Restore(CANCEL.with(|current| current.replace(Some(handle.clone()))));
+    work()
 }
 
 /// `work`, with the time it takes not counted against the time bound of the run this thread
@@ -3615,6 +3721,10 @@ fn execute_with_watchdog(
         fired.store(true, Ordering::Release);
         token.cancel();
     }
+    // The outside stop of this thread's runs, if any ([`cancelling`]): it holds the run's token
+    // while the run is in flight.
+    let outside = CANCEL.with(|current| current.borrow().clone());
+    let linked = outside.as_ref().map(|handle| handle.link(&token));
     let clock = Arc::new(Clock::default());
     let watchdog = {
         let token = token.clone();
@@ -3646,6 +3756,12 @@ fn execute_with_watchdog(
     // Stop the watchdog, then read whether it fired before the run ended.
     drop(watched);
     watchdog.join().expect("watchdog thread does not panic");
+    // A run stopped from outside, or one the handle was cancelled during, is no answer, and no
+    // time limit even where the watchdog fired too ([`ExecutionAdapterFailure::Cancelled`]).
+    drop(linked);
+    if outside.as_ref().is_some_and(CancelHandle::is_cancelled) {
+        return Err(ExecutionAdapterFailure::Cancelled);
+    }
     let modality = requested.run.modality;
     let (mut result, timed_out) = settle(outcome, fired.load(Ordering::Acquire), modality)?;
     assert_eq!(result.modality, modality.output());
@@ -4349,6 +4465,90 @@ mod tests {
             unobserved.leaves.len(),
             0,
             "a cancellation at entry returns the error in both profiles"
+        );
+    }
+
+    /// A handle holds the token of each run linked to it while the run is in flight: cancelling
+    /// it cancels each, a token linked after it is cancelled at once, and a token unlinked is
+    /// cancelled no more.
+    #[test]
+    fn a_cancel_handle_cancels_the_runs_in_flight_under_it_and_those_after() {
+        let handle = CancelHandle::new();
+        let (before, during, unlinked) = (
+            CancellationToken::new(),
+            CancellationToken::new(),
+            CancellationToken::new(),
+        );
+        drop(handle.link(&unlinked));
+        let held = handle.link(&during);
+        assert!(!during.is_cancelled() && !handle.is_cancelled());
+        assert!(handle.cancel(), "the first cancel cancels it");
+        assert!(!handle.cancel(), "a second finds it cancelled");
+        assert!(during.is_cancelled(), "the run in flight is stopped");
+        assert!(!unlinked.is_cancelled(), "a run no longer linked is not");
+        drop(held);
+        let _after = handle.link(&before);
+        assert!(
+            before.is_cancelled(),
+            "a run starting after the cancel is stopped at its start"
+        );
+        assert_eq!(handle.lock().live.len(), 1);
+    }
+
+    /// A run stopped from outside ([`cancelling`] with a cancelled [`CancelHandle`]) is
+    /// [`ExecutionAdapterFailure::Cancelled`], never a timeout, even where its own budget has
+    /// expired too; a handle never cancelled changes no run, and outside [`cancelling`] a zero
+    /// budget is still a timeout.
+    #[test]
+    fn a_run_cancelled_from_outside_is_cancelled_never_a_timeout() {
+        use k_rust::backend::BackendOptions;
+        let mut backend = Backend::new(
+            r"[]
+            module MAIN
+                sort SortS{} []
+                symbol Lbla{}() : SortS{} [constructor{}()]
+            endmodule []",
+            "MAIN",
+            BackendOptions::default(),
+        )
+        .expect("backend");
+        let state = Pattern::Application {
+            symbol: Symbol {
+                name: "Lbla".to_owned(),
+                sort_parameters: Vec::new(),
+            },
+            arguments: Vec::new(),
+        };
+        let budget = |time| ExecutionBudget {
+            time,
+            max_simplification_iterations: 10,
+            max_depth: None,
+            max_breadth: None,
+        };
+        let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD);
+        let mut run = |time| adapter.execute_unobserved(&mut backend, &state, budget(time));
+        let plain = run(Duration::from_secs(10)).expect("a complete run");
+        assert!(!plain.timed_out);
+        let live = CancelHandle::new();
+        let unstopped = cancelling(&live, || run(Duration::from_secs(10)));
+        assert_eq!(
+            unstopped,
+            Ok(plain),
+            "a handle never cancelled changes no run"
+        );
+        let cancelled = CancelHandle::new();
+        cancelled.cancel();
+        for time in [Duration::from_secs(10), Duration::ZERO] {
+            assert_eq!(
+                cancelling(&cancelled, || run(time)),
+                Err(ExecutionAdapterFailure::Cancelled),
+                "{time:?}"
+            );
+        }
+        let timeout = run(Duration::ZERO).expect("a timeout is not an adapter failure");
+        assert!(
+            timeout.timed_out,
+            "outside the handle's scope the run is its own"
         );
     }
 

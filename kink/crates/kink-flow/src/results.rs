@@ -3076,6 +3076,15 @@ thread_local! {
     /// The holds of rest jobs made ahead ([`AheadHook`]), read once per command.
     pub(crate) static AHEAD_HOOKS: std::cell::RefCell<Vec<AheadHook>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// The last `run --jobs` command's count of jobs stopped in flight past a kill their call
+    /// found (`jobs::AheadStats::cancelled`).
+    pub(crate) static CANCELLED_PAST_KILL: std::cell::Cell<u64> =
+        const { std::cell::Cell::new(0) };
+    /// The rest jobs made ahead (by turn and program) read as killing although their run does
+    /// not: a worker's kill that does not hold at the turn, as one whose run is outside k-rust's
+    /// promise does not, read where the job lands (`search::ahead::Leads`).
+    pub(crate) static FALSE_AHEAD_KILLS: std::cell::RefCell<Vec<(usize, String)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     /// Per turn, how the calling thread waits for what is made ahead before it takes it.
     pub(crate) static SETTLE_BEFORE_TAKE: std::cell::RefCell<BTreeMap<usize, Settle>> =
         const { std::cell::RefCell::new(BTreeMap::new()) };
@@ -3098,6 +3107,8 @@ pub(crate) struct AheadHook {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Wait {
     Start,
+    /// Once started past its check for a kill before it, just before its run: in flight.
+    Run,
     Land,
 }
 
@@ -3107,6 +3118,8 @@ pub(crate) enum Wait {
 #[derive(Clone, Debug)]
 pub(crate) enum After {
     Made(usize, String),
+    /// The rest job of a program at a turn reached its [`Wait::Run`] point: in flight.
+    Started(usize, String),
     Taken,
 }
 

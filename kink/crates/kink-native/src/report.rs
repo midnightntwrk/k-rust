@@ -32,6 +32,7 @@ impl ReportError {
             ExecutionAdapterFailure::ContractViolation(_) => "ContractViolation",
             ExecutionAdapterFailure::UninhabitedVariable(_) => "UninhabitedVariable",
             ExecutionAdapterFailure::StopCondition(_) => "StopCondition",
+            ExecutionAdapterFailure::Cancelled => "Cancelled",
         };
         Self {
             stage: "adapter",
