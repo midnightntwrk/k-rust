@@ -27,7 +27,7 @@
   standard", 1464-1466) names no operation and is taken to state no value, and an `smt-hook`
   attribute (1565-1570) is how a solver query encodes the production and states no value either
   (kk:t140-float-ieee-references, settled as its reading `scoped`).
-  Finite arithmetic and conversions use nearest-even rounding under the decided t140 and t142 rows.
+  Finite arithmetic and conversions use nearest-even rounding under the decided rows of kk:t804-float-inexact-arithmetic and kk:t142-float-inexact-rounding.
   The measured readings of
   kk:t143-float-special-operands also give the signs of zero sums and differences, division at a
   signed zero divisor, floor at either infinity, and negation and absolute value at infinity and NaN.
