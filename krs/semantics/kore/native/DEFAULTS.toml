@@ -184,7 +184,7 @@ labels = ["KORE-NATIVE.t464-at-least-one"]
 entry = "kk:t493-injective-attribute-alone"
 parameter = "injective-attribute-meaning"
 reading = "kk:t493-injective-attribute-alone#injectivity-unless-equated"
-labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise"]
+labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall"]
 
 # kore.k section 3, injFunctionOneWay, with t493's criterion equatedOf (KCore's rel53, k-rust-a8's
 # ruling of 2026-11-29; the ticket KK-T801-INJECTIVE-FUNCTION is answered). Alternatives:

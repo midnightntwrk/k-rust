@@ -125,6 +125,7 @@ t493-injectivity-axiom-taken = ["defaults"]
 t493-criterion-unit-law-unread = ["defaults"]
 t493-criterion-premise-unread = ["defaults"]
 t493-criterion-and-unread = ["defaults"]
+t493-criterion-forall-unread = ["defaults"]
 t396-constructors-for-sort-taken = ["defaults"]
 t801-injective-word-taken = ["defaults"]
 # kk:t396-ctor-attribute-alone's no-confusion has no mutation and so no entry: no in-place edit of

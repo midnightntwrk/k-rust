@@ -2462,7 +2462,10 @@ module KORE-NATIVE
   //     "errata") that carries no simplification attribute (a claim, kk:t217-simp-ens), of the form
   //     \equals{S, R}(A, B), or \implies{R}(P, \equals{S, R}(A, B)) (an equation under a premise,
   //     the form kompile writes for an anywhere rule, t491's kore.txt:462-479, and for a function's
-  //     equations, section 6): F heads A, the left side, the term whose value the sentence gives
+  //     equations, section 6), either under a top-level \forall prefix \forall{R}(X, ..) (rule
+  //     [t493-unless-equated-forall]: an axiom's free variables are universally quantified, so the
+  //     prefix changes no value the sentence gives; only the prefix of the axiom's body is read, so a
+  //     \forall under \or or \not, or inside the \equals, marks nothing): F heads A, the left side, the term whose value the sentence gives
   //     (\equals is symmetric, so the side is the text's convention: KORE's equations, overload
   //     axioms and the conventions' sentences write the defined term on the left, as t493's own
   //     :15-16 do). Both operands are of S, so B is a pattern of F's sort. A symbol heading only B
@@ -2477,8 +2480,8 @@ module KORE-NATIVE
   //     marked: no answer rests on an injectivity that sentence may deny (its terms then answer the
   //     missing fact's, as at a symbol no attribute speaks of). An undeclared unit (unitUndeclared)
   //     names nothing, and no sentence is added.
-  // Not read (a gap, on the unsound side): an \equals under another connective (\forall, a
-  // top-level \and, \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
+  // Not read (a gap, on the unsound side): an \equals under another connective (a \forall below
+  // the top-level prefix, a top-level \and, \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
   // relation is the step's, not equality; section "axiom kinds"). The functional axiom
   // \exists{R}(V, \equals(V, f(X1, .., Xn))) is no equation of f's terms with another pattern: the
   // \equals stands under \exists, so the sentence states that each f(X1, .., Xn) has some one
@@ -2500,6 +2503,8 @@ module KORE-NATIVE
     => equatedHead(A)
   rule [t493-unless-equated-premise]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ) ))
     => equatedHead(A)
+  rule [t493-unless-equated-forall]: equatedBy(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern ))
+    => equatedBy(P)
   rule equatedBy(_) => .Set [owise]
   rule equatedHead(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(equatedSym(F))
   rule equatedHead(\and { _:KoreSort } ( Ps:KorePatterns )) => equatedHeads(Ps)
@@ -2524,8 +2529,9 @@ module KORE-NATIVE
   // value from it). Its symbols: injective{}() and function{}(), no anywhere{}() (t493's row's), and
   // no hook. r|-> is t469's; at every hooked symbol, _|->_ and SetItem among them, the hook
   // convention (kk:t405-hook-attribute [ruling.kore] (2)) adds the equations that give its values,
-  // so the symbol heads an equation and the attribute states nothing. equatedOf reads no hook
-  // convention's sentences, so the hook is tested here; at _|->_ and SetItem K's text makes them
+  // so the symbol heads an equation and the attribute states nothing. So a hooked symbol is excluded
+  // because the hook convention's equations head it (t405 [ruling.kore] (2)), and a convention's
+  // equations count (the reading's statement); the rule tests the hook itself. At _|->_ and SetItem K's text makes them
   // injective under every reading (t801 reason (6)), which kore.k does not read from the hook, and
   // they keep the unstated fact's answer. The one-way fact holds exactly at such a symbol that heads
   // no no-claim equation (rule t801-unless-equated-one-way). The alternatives: injective-word
