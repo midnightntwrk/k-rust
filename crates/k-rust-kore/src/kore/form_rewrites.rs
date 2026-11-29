@@ -768,6 +768,42 @@ pub struct NoJunkSkipped {
     pub reason: &'static str,
 }
 
+/// Two axioms of the control [`kompile_shape`] wrote that contradict each other wherever the sorts
+/// they quantify over are inhabited, reported so that the control is not taken as consistent
+/// before it is ruled on.
+///
+/// The one kind, `overload-vs-no-confusion`: the text keeps the overload equation
+/// `f(K0, inj(K1), …) = g(K0, K1, …)` of an anywhere symbol `f` and its overload `g`, and `g` is a
+/// constructor of `f`'s sort, so the control also holds the no-confusion axiom
+/// `\not(\and(f(X0, …), g(Y0, …)))` between them (written, or already stated by the text: the
+/// declaration-order run writes it for every pair of constructors of one sort, whichever is
+/// declared first). Instantiating the no-confusion axiom at `X = (K0, inj(K1), …)` and
+/// `Y = (K0, K1, …)` denies the equation at every value of the `Ki`, so the two contradict as
+/// soon as each of `g`'s argument sorts has an element; with no argument they contradict
+/// outright. The report over-approximates: inhabitation is not tested. Where `g`'s sort differs
+/// from `f`'s, no no-confusion axiom is written between them and nothing is reported (overload
+/// OVERLOAD's commaExps and commaIds).
+///
+/// It is reported on every run, the run on the function's own output included: the
+/// contradiction is a property of the control, not of what the run added, so it is not among
+/// `applied`, which a run on its own output leaves empty.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ShapeContradiction {
+    pub module: String,
+    /// The overload equation's position among the module's sentences, the same in the input and
+    /// in the text written: marks go inside existing attribute lists and new axioms after the
+    /// last sentence.
+    pub sentence: usize,
+    /// `f`, the anywhere symbol.
+    pub symbol: String,
+    /// `g`, its overload, a constructor of `f`'s sort.
+    pub other: String,
+    /// `f`'s sort as KORE writes it (`SortE{}`), as in [`ShapeAdded`].
+    pub sort: String,
+    /// `overload-vs-no-confusion`.
+    pub kind: &'static str,
+}
+
 /// What [`kompile_shape`] wrote and added.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct KompileShaped {
@@ -778,6 +814,10 @@ pub struct KompileShaped {
     pub applied: Vec<ShapeAdded>,
     /// Each sort with constructors or subsorts left without a no-junk axiom, in sort-name order.
     pub skipped: Vec<NoJunkSkipped>,
+    /// Each pair of axioms of the control written that contradict each other where the sorts
+    /// they quantify over are inhabited, in sentence order; reported on every run, whatever was
+    /// added (see [`ShapeContradiction`]).
+    pub contradictions: Vec<ShapeContradiction>,
 }
 
 const FUNCTIONAL: &str = "functional";
@@ -882,9 +922,12 @@ const ASSOC: &str = "assoc";
 /// overload `g` of it, `f(K0, inj(K1), …) = g(K0, K1, …)` (t197 264, OVERLOAD 3022, 3023), whose
 /// attribute `symbol-overload{}(f(), g())` is the text's only record of the overload; an axiom
 /// carrying it is that equation or is refused, and it is not refused as an equation of
-/// constructor applications. This is kompile's shape, not a consequence of the marks: where the
-/// arguments' sorts are inhabited, the overload equation equates applications of `f` and `g`
-/// that their no-confusion axiom states disjoint, and kompile writes both.
+/// constructor applications. This is kompile's shape, not a consequence of the marks: where `g`
+/// is a constructor of `f`'s sort and its argument sorts are inhabited, the overload equation
+/// equates applications of `f` and `g` that their no-confusion axiom states disjoint, and kompile
+/// writes both (t197 248 and 264). Each such pair is reported in `contradictions`, on every run,
+/// without testing inhabitation (see [`ShapeContradiction`]); a downstream conversion must not
+/// take such a control as consistent before it is ruled on.
 ///
 /// This is a conversion, not a meaning-preserving rewrite: the text written is a new control that
 /// states these marks and axioms itself, whether or not the input did. Every one it adds is
@@ -892,7 +935,8 @@ const ASSOC: &str = "assoc";
 /// pattern, whatever its attributes and spacing) is not written again; it is given the attribute
 /// kompile writes on it, `functional{}()`, `constructor{}()` or `simplification{}()`, where it
 /// lacks it. A text already in this shape, as the function's own output is, is returned unchanged
-/// with nothing applied.
+/// with nothing applied, and with the same `contradictions`: they are the control's, not the
+/// run's.
 ///
 /// # Errors
 ///
@@ -1153,7 +1197,30 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
     let overloads = overload_equations(module, &constructors, &anywhere_symbols)?;
     let exempt: Vec<(&str, usize)> = overloads
         .iter()
-        .map(|index| (module.name.as_str(), *index))
+        .map(|(index, _, _)| (module.name.as_str(), *index))
+        .collect();
+    // Each kept overload equation whose overload is a constructor of the anywhere symbol's sort:
+    // the declaration-order run below writes their no-confusion axiom, which denies the equation
+    // wherever the overload's argument sorts are inhabited.
+    let sort_of = |name: &str| {
+        constructors
+            .iter()
+            .find(|(_, constructor, _, _)| *constructor == name)
+            .map(|(_, _, _, sort)| *sort)
+    };
+    let contradictions: Vec<ShapeContradiction> = overloads
+        .iter()
+        .filter_map(|&(index, overloading, overloaded)| {
+            let sort = sort_of(overloading)?;
+            (sort_of(overloaded)? == sort).then(|| ShapeContradiction {
+                module: module.name.clone(),
+                sentence: index,
+                symbol: overloading.to_owned(),
+                other: overloaded.to_owned(),
+                sort: sort.to_string(),
+                kind: "overload-vs-no-confusion",
+            })
+        })
         .collect();
     let marked: Vec<(&str, usize, &str)> = constructors
         .iter()
@@ -1395,6 +1462,7 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         text,
         applied,
         skipped,
+        contradictions,
     })
 }
 
@@ -2132,9 +2200,10 @@ fn overload_equation(
     ))
 }
 
-/// The positions of `module`'s overload equations: the axioms whose `symbol-overload{}(f(), g())`
-/// attribute names an anywhere symbol of `anywhere` as `f`, the overloading symbol, each the
-/// equation [`overload_equation`] gives for `f` and `g`. Kompile writes that equation beside the
+/// `module`'s overload equations, each as its position, `f` and `g`: the axioms whose
+/// `symbol-overload{}(f(), g())` attribute names an anywhere symbol of `anywhere` as `f`, the
+/// overloading symbol, each the equation [`overload_equation`] gives for `f` and `g`, in sentence
+/// order. Kompile writes that equation beside the
 /// constructor axioms of `f` (t197-overload-ctor sentences 246-248 and 264), so it is not refused
 /// as an equation of constructor applications.
 ///
@@ -2144,11 +2213,11 @@ fn overload_equation(
 /// the axiom is not that equation; or where it names a constructor of `constructors` not marked
 /// anywhere as `f`: the overload equates `f`'s applications at arguments of subsorts with `g`'s,
 /// so `f` is evaluated (kompile marks it `anywhere`), and the text is not kompile's.
-fn overload_equations(
-    module: &Module,
+fn overload_equations<'a>(
+    module: &'a Module,
     constructors: &[(usize, &str, &[Sort], &Sort)],
     anywhere: &[&str],
-) -> Result<Vec<usize>, FormRewriteError> {
+) -> Result<Vec<(usize, &'a str, &'a str)>, FormRewriteError> {
     let mut equations = Vec::new();
     for (index, sentence) in module.sentences.iter().enumerate() {
         let Sentence::Axiom {
@@ -2167,17 +2236,17 @@ fn overload_equations(
             continue;
         };
         if anywhere.contains(&symbol.name.as_str()) {
-            let expected = match arguments.get(1) {
+            let overloaded = match arguments.get(1) {
                 Some(Pattern::Application {
                     symbol: overloaded, ..
-                }) => overload_equation(module, &symbol.name, &overloaded.name),
+                }) => Some(overloaded.name.as_str()),
                 _ => None,
             };
-            if expected
-                .as_ref()
-                .is_some_and(|(p, q)| p == parameters && q == &**pattern)
+            if let Some(overloaded) = overloaded
+                && overload_equation(module, &symbol.name, overloaded)
+                    .is_some_and(|(p, q)| &p == parameters && q == **pattern)
             {
-                equations.push(index);
+                equations.push((index, symbol.name.as_str(), overloaded));
                 continue;
             }
             return Err(FormRewriteError::Refused {
@@ -3647,6 +3716,18 @@ endmodule []
         let again = shaped(&result.text);
         assert_eq!(again.text, result.text);
         assert!(again.applied.is_empty(), "{:?}", again.applied);
+        // The overloads are of another sort than the anywhere symbols (`Ids` below `Exps`), so no
+        // no-confusion axiom is written between a pair and nothing contradicts.
+        assert!(
+            result.contradictions.is_empty(),
+            "{:?}",
+            result.contradictions
+        );
+        assert!(
+            again.contradictions.is_empty(),
+            "{:?}",
+            again.contradictions
+        );
     }
 
     /// The t197-overload-ctor family as c380-ovl-covered-lower writes it: `sumEE` anywhere,
@@ -3688,7 +3769,23 @@ endmodule []
 ",
         );
         assert_eq!(run, expected);
-        assert_eq!(shaped(&result.text).text, result.text);
+        // The overload equation (sentence 7) and the no-confusion axiom between `sumEE` and
+        // `sumEI` (the third axiom above) contradict where `SortE` and `SortV` are inhabited
+        // (`Lblv` inhabits `SortV`): reported, and reported again on the output, which adds
+        // nothing.
+        let contradiction = ShapeContradiction {
+            module: "M".to_owned(),
+            sentence: 7,
+            symbol: "LblsumEE".to_owned(),
+            other: "LblsumEI".to_owned(),
+            sort: "SortE{}".to_owned(),
+            kind: "overload-vs-no-confusion",
+        };
+        assert_eq!(result.contradictions, std::slice::from_ref(&contradiction));
+        let again = shaped(&result.text);
+        assert_eq!(again.text, result.text);
+        assert!(again.applied.is_empty(), "{:?}", again.applied);
+        assert_eq!(again.contradictions, [contradiction]);
     }
 
     #[test]

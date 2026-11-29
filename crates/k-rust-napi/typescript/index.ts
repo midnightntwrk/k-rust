@@ -4098,11 +4098,38 @@ export interface KoreNoJunkSkipped {
   reason: 'domain-values' | 'dv-in-text' | 'not-declared'
 }
 
+/**
+ * Two axioms of the control `kompileShape` wrote that deny each other wherever the sorts they
+ * quantify over are inhabited. `overload-vs-no-confusion`: the text's overload equation
+ * `f(K0, inj(K1), …) = g(K0, K1, …)` of an anywhere symbol `f`, where its overload `g` is a
+ * constructor of `f`'s sort, so the control also holds their no-confusion axiom, which denies the
+ * equation as soon as each of `g`'s argument sorts has an element. Inhabitation is not tested, so
+ * the report over-approximates.
+ */
+export interface KoreShapeContradiction {
+  module: string
+  /** The overload equation's index among the module's sentences, the same in input and output. */
+  sentence: number
+  /** `f`, the anywhere symbol. */
+  symbol: string
+  /** `g`, its overload, a constructor of `f`'s sort. */
+  other: string
+  /** `f`'s sort as KORE writes it. */
+  sort: string
+  kind: 'overload-vs-no-confusion'
+}
+
 /** What `kompileShape` wrote: a new control, and every mark and axiom it states beyond the input. */
 export interface KoreShapeConversion {
   text: string
   applied: KoreShapeAdded[]
   skipped: KoreNoJunkSkipped[]
+  /**
+   * The control's contradicting axiom pairs, reported on every run, a run on `kompileShape`'s own
+   * output included (where `applied` is empty): a consumer must not take the control as consistent
+   * before they are ruled on.
+   */
+  contradictions: KoreShapeContradiction[]
 }
 
 /**
@@ -4131,7 +4158,8 @@ export interface KoreShapeConversion {
  * applications in an axiom's `\equals` (which the added axioms would contradict), writes a
  * `subsort` attribute on another axiom than kompile's subsort axiom, states a subsort cycle,
  * applies `inj` at a pair outside the closure, or names a constructor as the overloading symbol of
- * a `symbol-overload`. Run it before `addKPrelude`.
+ * a `symbol-overload`. Each kept overload equation whose overload is a constructor of the anywhere
+ * symbol's sort is listed in `contradictions`. Run it before `addKPrelude`.
  */
 export function kompileShape(definitionText: string): KoreShapeConversion {
   return JSON.parse(kompileShapeNative(definitionText)) as KoreShapeConversion

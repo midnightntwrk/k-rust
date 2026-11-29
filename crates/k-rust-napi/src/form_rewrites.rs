@@ -16,7 +16,7 @@
 //! - `kompileShape`: a conversion, not a rewrite: it writes the control kompile writes for the
 //!   same declarations as far as their constructors go (marks, functional, injectivity,
 //!   no-confusion and no-junk axioms), which states them itself and takes no hypothesis
-//!   (`{ text, applied, skipped }`).
+//!   (`{ text, applied, skipped, contradictions }`).
 //!
 //! Every byte outside the change is kept, and the text written is parsed again and checked.
 //!
@@ -25,7 +25,7 @@
 
 use k_rust::kore::form_rewrites::{
     self, ConstructorMarked, DomainValuesAdded, NoJunkSkipped, RewriteWrap, SentenceAdded,
-    ShapeAdded, SymbolLeft,
+    ShapeAdded, ShapeContradiction, SymbolLeft,
 };
 use serde_json::{Value, json};
 
@@ -130,7 +130,14 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 ///   `idem-attribute` / `unit-attribute` for an axiom the text already stated, given kompile's
 ///   attribute;
 /// - `skipped`: one object per sort with constructors or subsorts given no no-junk axiom:
-///   `module`, `sort`, and `reason` (`domain-values`, `dv-in-text` or `not-declared`).
+///   `module`, `sort`, and `reason` (`domain-values`, `dv-in-text` or `not-declared`);
+/// - `contradictions`: one object per pair of axioms of the control written that deny each other
+///   where the sorts they quantify over are inhabited, in sentence order: `module`, `sentence`
+///   (the overload equation's index, the same in input and output), `symbol` (`f`, the anywhere
+///   symbol), `other` (`g`, its overload), `sort` (`f`'s, as KORE writes it), and `kind`
+///   (`overload-vs-no-confusion`: `g` is a constructor of `f`'s sort, so the control holds both
+///   their overload equation and their no-confusion axiom). Inhabitation is not tested. Reported
+///   on every run, a run on the function's own output included, where `applied` is empty.
 ///
 /// # Errors
 ///
@@ -148,7 +155,29 @@ pub fn kompile_shape(text: &str) -> Result<String, String> {
     let shaped = form_rewrites::kompile_shape(text).map_err(|error| error.to_string())?;
     let applied: Vec<Value> = shaped.applied.iter().map(shape_json).collect();
     let skipped: Vec<Value> = shaped.skipped.iter().map(skipped_json).collect();
-    Ok(json!({ "text": shaped.text, "applied": applied, "skipped": skipped }).to_string())
+    let contradictions: Vec<Value> = shaped
+        .contradictions
+        .iter()
+        .map(contradiction_json)
+        .collect();
+    Ok(json!({
+        "text": shaped.text,
+        "applied": applied,
+        "skipped": skipped,
+        "contradictions": contradictions,
+    })
+    .to_string())
+}
+
+fn contradiction_json(contradiction: &ShapeContradiction) -> Value {
+    json!({
+        "module": contradiction.module,
+        "sentence": contradiction.sentence,
+        "symbol": contradiction.symbol,
+        "other": contradiction.other,
+        "sort": contradiction.sort,
+        "kind": contradiction.kind,
+    })
 }
 
 fn shape_json(added: &ShapeAdded) -> Value {
