@@ -407,8 +407,10 @@ fn the_pending_rows_file_is_exactly_pending_rows() {
 ///   entry takes that reading's class; any other is an implementation's outcome, which the
 ///   registry gives no class, so it is read by the registry's spellings of a sense with no value
 ///   (the reserved `rest`, `no-value`, no value, `\bottom`, an abort, a throw or a refusal), none of
-///   which it may take; krust's own column names its pick at the row, which the backend computes
-///   as an infinity (the `FLOAT` hooks' and the term layer's tests).
+///   which it may take; krust's own column either names its pick at a row that gives `rest`, or,
+///   since KCore's rel51 decided the default `overflow-to-infinity`, names none and agrees with
+///   that default, which the backend computes as an infinity and records as no pick (the `FLOAT`
+///   hooks' and the term layer's tests).
 #[test]
 fn every_sense_of_float_literal_above_range_is_a_value() {
     const ROW: &str = "float-literal-above-range";
@@ -510,14 +512,28 @@ fn every_sense_of_float_literal_above_range_is_a_value() {
             None => {}
         }
         if source == "krust" {
-            let mutant = string(column, "mutant");
-            let pick = mutant.is_some_and(|mutant| {
-                Parameter::named(ROW).is_some_and(|parameter| parameter.krust_pick(mutant))
-            });
-            if !pick {
-                problems.push(format!(
-                    "{ROW}: krust's column ({mutant:?}) is no pick the backend takes there"
-                ));
+            let parameter = Parameter::named(ROW).expect("a registry row");
+            match string(column, "mutant") {
+                // A column naming a mutant names krust's pick at a row that gives `rest`.
+                Some(mutant) => {
+                    if !parameter.krust_pick(mutant) {
+                        problems.push(format!(
+                            "{ROW}: krust's column ({mutant}) is no pick the backend takes there"
+                        ));
+                    }
+                }
+                // A column naming none agrees with the decided default (KCore's rel51): krust
+                // computes the default's value, which is no pick of its own.
+                None => {
+                    let agrees = string(column, "relation") == Some("agrees");
+                    let default = string(row, "default");
+                    if !agrees || default.is_some_and(|default| parameter.krust_pick(default)) {
+                        problems.push(format!(
+                            "{ROW}: krust's column names no pick, so it must agree with the \
+                             decided default {default:?}, which krust computes as no pick"
+                        ));
+                    }
+                }
             }
         }
     }
