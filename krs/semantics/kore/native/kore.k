@@ -9646,6 +9646,23 @@ module KORE-NATIVE
   //     [ruling.kore] (3) rules two frames at Map only, so a Set pattern of two frames is no
   //     collection pattern here and answers the gate's ticket, KK-WAVE0-S2-HOOK-LHS, as before
   //     (rule t38-set-two-frames-unread).
+  // List (lane KDLISTPAT). kk:t38-collection-patterns [ruling]: "for a List the element patterns
+  // take the items at their positions and the frame the items between", and reason (4): ListItem(X) L
+  // denotes ListItem(1) ListItem(2) exactly at X = 1, L = ListItem(2), a list being a sequence in
+  // which the order counts and _List_ the concatenation of sequences (kk:t34-collection-values
+  // [ruling], [ruling.kore] (2)(c) and (3)). So at the library's List sort a pattern
+  // E1 .. Ei L Ei+1 .. En denotes a list T exactly where T has at least n items, E1 .. Ei denote its
+  // first i items in order, Ei+1 .. En its last n - i in order, and L is the list of the items
+  // between (.List where none are, t34 [ruling.kore] (2)(b), the unit); with no frame, by t38 reason
+  // (2) said of any left side and t34 [ruling.kore] (2)(c), T is exactly the list of E1 .. En's
+  // values, same items, same order. One valuation at most, not an assignment of element patterns to
+  // any items as at Map and Set: the matcher reads a List pattern positionally (collMatchAt, rule
+  // t38-list-positions, below), at two bounds:
+  //   - the library's List sort only (libSig, rule t38-list-library-only): a List cell collection's
+  //     sort is kk:t207-hook-result-sort (6)'s open point, and cellSym admits no collList;
+  //   - at most one frame (rule t38-list-two-frames-unread): t38's statement names one frame variable
+  //     and its [ruling.kore] (3) rules two frames at Map only, so a List pattern of two frames answers
+  //     the gate's ticket, KK-WAVE0-S2-HOOK-LHS, as before.
   // A Set cell collection's pattern (lane KDCELLSETDEF). By kk:t405-hook-attribute A and D (t207
   // [ruling] (3), every reading's): a collection is a finite set of instances, given by its
   // instances; its element symbol gives the collection of one instance, and its concatenation at two
@@ -9664,8 +9681,6 @@ module KORE-NATIVE
   // t207-dedup-taken-cellset (a frame and a second element pattern may also hold a taken instance,
   // the union), and rest, t207-rest-taken-cellset (the concatenation's value unstated there, so the
   // pattern is left on the gate's ticket).
-  // A List pattern is not read (its items keep their order, t38 reason (4); collKindOf's collList
-  // has no rule here).
   syntax CollRole ::= lhsRole(Map, Map, KoreSymbolId)     [function, total, symbol(lhsRole)]
                     | lhsRoleBy(CollSort, Bool, String)   [function, total, symbol(lhsRoleBy)]
   syntax Bool ::= libSig(Map, Map, KoreSymbolId)          [function, total, symbol(libSig)]
@@ -9674,10 +9689,12 @@ module KORE-NATIVE
   rule lhsRoleBy(collMap, _, H:String) => collRole(collMap, H)
   rule [t38-set-library-only]: lhsRoleBy(collSet, true, H:String) => collRole(collSet, H)
   rule [t207-hook-at-declared-sort-cell-set-pattern]: lhsRoleBy(collSet, false, H:String) => collRole(collSet, H)
+  rule [t38-list-library-only]: lhsRoleBy(collList, true, H:String) => collRole(collList, H)
   rule lhsRoleBy(_, _, _) => roleOther [owise]
   rule libSig(Sy, At, G:KoreSymbolId) => c1Sig(Sy, At, {Sy:Map [ G ]}:>SymDecl, cSigOf(hookOf(At, G))) requires G in_keys(Sy)
   rule libSig(_, _, _) => false [owise]
   rule [t38-set-two-frames-unread]: framesRuled(collSet, pp(_, Fs:List, _)) => size(Fs) <=Int 1
+  rule [t38-list-two-frames-unread]: framesRuled(collList, pp(_, Fs:List, _)) => size(Fs) <=Int 1
   rule framesRuled(_, _) => true [owise]
   // The parts of a collection pattern: its element patterns, its frames, and whether every part is
   // one of those (a part of another form, a function's application or a constructor at the sort,
@@ -9764,13 +9781,20 @@ module KORE-NATIVE
   rule collUnitIn(ListItem(_) L, E) => collUnitIn(L, E) [owise]
 
   syntax Match ::= collMatch(Facts, KorePattern, KorePattern)               [function, total, symbol(collMatch)]
+                 | collMatchAt(CollSort, Facts, RestB, Why, KorePattern, ItemsOf) [function, total, symbol(collMatchAt)]
+                 | listMatchBy(Facts, RestB, Why, ItemsOf, ItemsOf)         [function, total, symbol(listMatchBy)]
                  | collMatchBy(Facts, RestB, Why, PatParts, ItemsOf)        [function, total, symbol(collMatchBy)]
                  | collDone(Why, Acc)                                       [function, total, symbol(collDone)]
                  | frameMatch(KorePattern, RestB, List)                     [function, total, symbol(frameMatch)]
   rule collMatch(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), T:KorePattern)
-    => collMatchBy(Fa, restB(cxSyOf(Fa), cxAtOf(Fa), G), oneWayIn(Fa, `kore'App`(G, .KoreSorts, Ps)),
-                   patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(G, .KoreSorts, Ps)), termPairs(cxSyOf(Fa), cxAtOf(Fa), T))
+    => collMatchAt(collKindOf(hookOf(cxAtOf(Fa), G)), Fa, restB(cxSyOf(Fa), cxAtOf(Fa), G), oneWayIn(Fa, `kore'App`(G, .KoreSorts, Ps)),
+                   `kore'App`(G, .KoreSorts, Ps), termPairs(cxSyOf(Fa), cxAtOf(Fa), T))
   rule collMatch(_, _, _) => undecided(unsupported(ticketHookLhs())) [owise]   // collPat reads an application: none reaches it
+  // A List pattern by its parts in written order (kk:t38-collection-patterns [ruling], reason (4));
+  // a Map or Set pattern by its element patterns and frames, whatever their order.
+  rule [t38-list-positions]: collMatchAt(collList, Fa, RB, OW, P:KorePattern, Ts:ItemsOf)
+    => listMatchBy(Fa, RB, OW, listParts(cxSyOf(Fa), cxAtOf(Fa), P), Ts)
+  rule collMatchAt(_, Fa, RB, OW, P:KorePattern, Ts:ItemsOf) => collMatchBy(Fa, RB, OW, patParts(cxSyOf(Fa), cxAtOf(Fa), P), Ts) [owise]
   rule collMatchBy(Fa, RB, OW, pp(Es, Fs, true), itemsOk(Ts)) => mDone(assign(Fa, RB, OW, Es, Ts, Fs, acc(.Map, false, false, noWhy), mAcc(.List, noWhy)))
   rule collMatchBy(_, _, _, pp(_, _, true), itemsNone) => undecided(unsupported(ticketCollArg()))
   rule collMatchBy(_, _, _, _, _) => undecided(unsupported(ticketHookLhs())) [owise]   // a part of another form: the gate does not read it (collHide), none reaches it
@@ -9806,6 +9830,52 @@ module KORE-NATIVE
   rule restOf(_, X:KorePattern, .List) => X
   rule restOf(G:KoreSymbolId, X:KorePattern, ListItem(Y:KorePattern) Ys) => `kore'App`(G, .KoreSorts, `kore'Patterns`(X, `kore'Patterns`(restOf(G, Y, Ys), .KorePatterns)))
   rule restOf(_, X:KorePattern, _) => X [owise]
+  // A List pattern (lane KDLISTPAT; see lhsRole). Its parts in written order (element patterns and
+  // the frame), read through its unit, element and concatenation as termPairs reads T's items.
+  syntax ItemsOf ::= listParts(Map, Map, KorePattern)             [function, total, symbol(listParts)]
+                   | listPartsBy(CollRole, Map, Map, KorePattern) [function, total, symbol(listPartsBy)]
+  rule listParts(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => listPartsBy(lhsRole(Sy, At, G), Sy, At, `kore'App`(G, .KoreSorts, Ps))
+    requires c1Sym(Sy, At, G)
+  rule listParts(_, _, `kore'ElemVar`(X:KoreId, S:KoreSort)) => itemsOk(ListItem(`kore'ElemVar`(X, S)))
+  rule listParts(_, _, _) => itemsNone [owise]
+  rule listPartsBy(roleUnit, _, _, `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns)) => itemsOk(.List)
+  rule listPartsBy(roleElem, _, _, P:KorePattern) => itemsOk(ListItem(P))
+  rule listPartsBy(roleConcat, Sy, At, `kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
+    => itemsJoin(listParts(Sy, At, A), listParts(Sy, At, B))
+  rule listPartsBy(_, _, _, _) => itemsNone [owise]
+  // The walk, from the front: each element pattern before the frame takes the next item (pairAcc);
+  // at the frame, the element patterns after it take the last items in order and the frame the items
+  // between; the one alternative's verdict is the Map matcher's (frames, frameMatch, collDone).
+  rule listMatchBy(Fa, RB, OW, itemsOk(Ps), itemsOk(Ts)) => mDone(listWalk(Fa, RB, OW, Ps, Ts, acc(.Map, false, false, noWhy), mAcc(.List, noWhy)))
+  rule listMatchBy(_, _, _, itemsOk(_), itemsNone) => undecided(unsupported(ticketCollArg()))
+  rule listMatchBy(_, _, _, _, _) => undecided(unsupported(ticketHookLhs())) [owise]   // a part of another form: the gate does not read it (collHide), none reaches it
+  syntax MAcc ::= listWalk(Facts, RestB, Why, List, List, Acc, MAcc)                       [function, total, symbol(listWalk)]     // .., parts left, items left, ..
+                | listFrame(Facts, RestB, Why, KorePattern, List, List, Acc, MAcc)         [function, total, symbol(listFrame)]    // .., the frame, parts after it, items left, ..
+                | listSuffix(Facts, RestB, Why, KorePattern, List, List, List, Acc, MAcc)  [function, total, symbol(listSuffix)]   // .., the frame, its items, parts after it, items left, ..
+  rule listWalk(Fa, RB, OW, ListItem(`kore'App`(G:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns)) Ps, ListItem(X) Ts, A, M)
+    => listWalk(Fa, RB, OW, Ps, Ts, pairAcc(Fa, A, `kore'App`(G, Ss, Xs), X), M)
+  rule listWalk(_, _, _, ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) _, .List, _, M) => M   // fewer items than element patterns: no valuation
+  // No frame: the element patterns take every item, same items in the same order (t38 reason (2),
+  // t34 [ruling.kore] (2)(c)); an item left over: no valuation (frames, t38-no-frame-exact-size).
+  rule [t38-list-no-frame-same-order]: listWalk(Fa, RB, OW, .List, Ts, A, M) => frames(Fa, RB, OW, .List, Ts, A, M)
+  rule listWalk(Fa, RB, OW, ListItem(`kore'ElemVar`(X:KoreId, S:KoreSort)) Ps, Ts, A, M) => listFrame(Fa, RB, OW, `kore'ElemVar`(X, S), Ps, Ts, A, M)
+  rule listWalk(_, _, _, _, _, _, M) => mAdd(M, undecided(unsupported(ticketUnbuilt()))) [owise]   // listParts holds element patterns and frames only: none reaches it
+  // The frame: the n element patterns after it take the last n items, the frame the items between
+  // (t38 [ruling] "the frame the items between", reason (4)); fewer items than those: no valuation.
+  rule [t38-list-frame-between]: listFrame(Fa, RB, OW, F:KorePattern, Ps, Ts, A, M)
+    => listSuffix(Fa, RB, OW, F, takeL(size(Ts) -Int size(Ps), Ts), Ps, dropL(size(Ts) -Int size(Ps), Ts), A, M)
+    requires size(Ps) <=Int size(Ts)
+  rule listFrame(_, _, _, _, _, _, _, M) => M [owise]
+  rule listSuffix(Fa, RB, OW, F:KorePattern, Mid, ListItem(`kore'App`(G:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns)) Ps, ListItem(X) Ts, A, M)
+    => listSuffix(Fa, RB, OW, F, Mid, Ps, Ts, pairAcc(Fa, A, `kore'App`(G, Ss, Xs), X), M)
+  rule listSuffix(Fa, RB, OW, F:KorePattern, Mid, .List, .List, A, M) => frames(Fa, RB, OW, ListItem(F), Mid, A, M)
+  rule listSuffix(_, _, _, _, _, _, _, _, M) => mAdd(M, undecided(unsupported(ticketHookLhs()))) [owise]   // a second frame: framesRuled keeps it out of collPat (t38-list-two-frames-unread), none reaches it
+  syntax List ::= takeL(Int, List) [function, total, symbol(takeL)]
+                | dropL(Int, List) [function, total, symbol(dropL)]
+  rule takeL(N:Int, ListItem(X) L) => ListItem(X) takeL(N -Int 1, L) requires N >Int 0
+  rule takeL(_, _) => .List [owise]
+  rule dropL(N:Int, ListItem(_) L) => dropL(N -Int 1, L) requires N >Int 0
+  rule dropL(_, L) => L [owise]
   // An alternative's verdict: an element pattern's argument apart from its pair's, no valuation
   // (the pair is not that one, t34 (2)(c)); two occurrences of a variable at apart subterms, apart
   // where the symbols on their paths are one way (oneWayIn, rule t38-pairs-one-way); else as an
