@@ -63,7 +63,6 @@ reg-rule	kk:t712-chrchar-surrogate	open-points.toml:chrchar-surrogate-number.rea
 reg-rule	kk:t713-string-code-point-above-255	open-points.toml:string-code-point-above-255.reason
 reg-rule	kk:t716-rangemap-choice-which-key	open-points.toml:rangemap-choice-which-key.reason
 reg-rule	kk:t717-rangemap-update-improper-range	open-points.toml:rangemap-remove-improper-range.reason
-reg-rule	kk:t717-rangemap-update-improper-range	open-points.toml:rangemap-update-improper-range.reason
 reg-rule	kk:t728-float-exponent	open-points.toml:float-exponent-value.reason
 reg-rule	kk:t766-token-sort-only-tokens	open-points.toml:hookless-token-sort-inhabitants.reason
 reg-rule	kk:t770-io-result-error-sorts	open-points.toml:io-result-sort-membership.reason
