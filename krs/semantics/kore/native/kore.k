@@ -2201,7 +2201,9 @@ module KORE-NATIVE
   // default overload-equal: the restriction holds at covered arguments), and t407's picks rest on
   // it. A constructor overloading a function (kk:t330-ovl-fun-ctor, row
   // constructor-overloading-function, default overload-equal) is not read in increment 1, and
-  // kk:t332-ovl-fun-lhs-int's row overloading-constructor-in-left-side is undecided.
+  // kk:t332-ovl-fun-lhs-int's row overloading-constructor-in-left-side, decided terms-only (rel51:
+  // under constructor-terms-finite's generated every element of Exp is an injected integer), is not
+  // read either: its family has a function production, which section 3b does not read.
   // The matcher reads the restriction (section 4, rules [t197-overload-equal] and
   // [t197-overload-equal-down]): a Q-pattern against a P-term matches as against the Q-term
   // the restriction makes it, each covered argument t written inj{S_pi, S_qi}(t) (ovlUp); a
