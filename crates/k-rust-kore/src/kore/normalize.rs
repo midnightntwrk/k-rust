@@ -7,7 +7,9 @@ use super::ast::{Associativity, Pattern};
 /// An empty conjunction becomes its unit `\top` and an empty disjunction its
 /// unit `\bottom`; a unary one becomes its argument, which it denotes. Associative
 /// wrappers become binary application trees, nested to the left or to the right
-/// as the wrapper says, and keep the symbol's sort parameters.
+/// as the wrapper says, and keep the symbol's sort parameters. A wrapper with no
+/// operand stands for no pattern (kk:t691-assoc-chain (1)(f)) and is left as
+/// written, for the consumer to refuse.
 pub fn for_kast(pattern: &Pattern) -> Pattern {
     use Pattern::*;
     super::walk::rebuild(pattern, |pattern, arguments| match pattern {
@@ -33,6 +35,9 @@ pub fn for_kast(pattern: &Pattern) -> Pattern {
                 arguments,
             },
         },
+        AssociativeApplication { .. } if arguments.is_empty() => {
+            super::walk::clone_node(pattern, arguments)
+        }
         AssociativeApplication {
             associativity,
             symbol,
