@@ -671,7 +671,7 @@ fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookRes
     Ok(BuiltinResult::Value(word_term(sort, &residue)))
 }
 
-/// The number of bytes `MInt2Bytes` writes at the one width whose value is stated, 256 bits.
+/// The one width, in bits, at which `MInt2Bytes`'s value is stated: 256, written as 32 bytes.
 const MINT2BYTES_WIDTH: u64 = 256;
 
 /// `MInt2Bytes` (kk:t473-mint-bytes-conversion): at width 256, the 32 bytes of the operand's

@@ -1214,7 +1214,18 @@ fn round_agrees_with_native_casts_and_names_no_value_at_one_width() {
     for (target, source) in [(0, 8), (8, 0)] {
         let argument = mint_term(source, &format!("0p{source}"));
         let result = evaluated(&round_mint(target, source, argument));
-        assert_eq!(unspecified(&result), Some(true), "{source} to {target}");
+        assert!(
+            matches!(
+                &result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: true,
+                    detail,
+                    point: None,
+                    ..
+                }) if detail.contains("MINTLIST-ROUND-WIDTH-ZERO")
+            ),
+            "{source} to {target}: {result:?}"
+        );
     }
 }
 
