@@ -5,6 +5,10 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): the added facts are the one values of q, k, cat, el, nil, size and push, q
+#   and k one-to-one, and the no-junk axioms of SortKItem{} and SortS{}; rng is not total and gains
+#   nothing, so the sentence still describes no list at fromFront = -1, and q's one value, over
+#   elements, gives q at rng's none no value.
 #   Node COLLSLICE, lane COLL3: LIST.range at a negative count, kk:t356-list-off-range's point
 #   range(L, -1, 0) at L = k(1), k(2), at the registry's decided default no-value (parameter
 #   list-off-range; native/DEFAULTS.toml).

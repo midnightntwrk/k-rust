@@ -7,6 +7,8 @@ module = "C851-CASES1-T715-INT-MIN-MAX-ABS"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and the one
+values of lo, hi and mag, which the stated values are; none names another value.
 The text: a sort N declared with hook{}("INT.Int"); symbols lo and hi declared with hook{}("INT.min")
 and hook{}("INT.max") at (N, N) : N, and mag declared with hook{}("INT.abs") at (N) : N; constants go
 and c of ten arguments at N; the one-value axioms of go and of every c-term; the apart axiom

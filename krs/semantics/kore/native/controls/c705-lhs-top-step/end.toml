@@ -6,6 +6,9 @@ module = "C705-LHS-TOP-STEP"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Carrier read (KSHAPE3): the added facts are the no-junk axioms of SortExp{} (a and b) and SortS{}
+(r and the c-terms); \top{Exp} is then a's and b's elements, b's among them, so c(\top) still holds
+c(b), and the term algebra is a model.
 The text: at sort Exp the constants a and b, at sort S c of one argument and the constant r; a, b,
 r and every c-term stated to denote exactly one element, a and b apart, c-terms and r apart, c one
 way. One rewrite axiom at S: r1 = c(\top{Exp}) => r, kk:t124-rule-lhs-top's rule. The start is c(b).

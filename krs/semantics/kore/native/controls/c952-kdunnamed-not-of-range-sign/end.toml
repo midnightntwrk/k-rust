@@ -6,6 +6,9 @@ module = "C952-KDUNNAMED-NOT-OF-RANGE-SIGN"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone, so none names the literal's datum or the sign bit (not's and sign's one values are
+written by hand).
 The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); not and sign
 declared with hook{}("BOOL.not") and hook{}("FLOAT.sign"), each a function and total, at the sorts
 K's text declares notBool and signFloat (domains.md:1120, 1536), with the functional axioms kompile

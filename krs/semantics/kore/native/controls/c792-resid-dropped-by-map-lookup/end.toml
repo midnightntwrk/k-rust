@@ -6,6 +6,11 @@ module = "C792-RESID-DROPPED-BY-MAP-LOOKUP"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Open definedness read (KSHAPE3): the added facts are the one values of go, q, a, b, c, mel and mnil,
+go apart from q, a, b and c pairwise apart, q one-to-one, and the no-junk axioms of SortKItem{} (a,
+b, c) and SortS{}; f is not total and gains nothing, and c apart from a only sets f's equation
+aside at f(c), so f(c) is still none or one of a, b, c per interpretation, and the end stays
+conditioned.
 The text: a sort M declared with hook{}("MAP.Map"), its element{}() mel, and mcat, mel, mnil and look
 declared with hook{}("MAP.concat"), ("MAP.element"), ("MAP.unit") and ("MAP.lookup") at t405
 [ruling.kore] (2)'s signature; go and q of one KItem argument, constructors of S; a, b and c,

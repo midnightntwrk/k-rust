@@ -9,6 +9,8 @@ derivation below uses only the hand-written sentences, which the shaped text kee
 An end under a decided default of an open point (KSHAPE2): the shaped text adds no no-confusion,
 injectivity or one-value axiom here (each constructor's facts are written by hand); beside the marks
 only the no-junk axiom of the constructors' sort is new.
+It applies a and b only, not loop, and a's one value is written by hand, so under least-fixpoint the
+readings part as below (KSHAPE3).
 The text: at the one sort SortS{}, constants a and b, the one-value axiom of each, the apart axiom
 \not(\and(a, b)), the alias loop{}(X:SortS{}) := loop{}(X:SortS{}), whose right side applies loop
 itself, and the rewrite axiom a => loop(b). The text is valid: loop's left side is one variable of

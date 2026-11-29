@@ -6,6 +6,9 @@ module = "C563-STRSLICE-T186-REPLACE-EMPTY-REST"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone; rpl is not total and gains nothing, so rest still fixes no value and no absence at
+either application.
 The text: c562-strslice-t186-replace-empty-description's, with the rewrite axiom
 go => c(rpl("ab", "", "x", 3), rpl("", "", "x", 1)). rpl is STRING.replace at a signature that passes
 kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c562.

@@ -67,6 +67,7 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c102-kerr-t35-implies-kept": "the added idem law is t35's unconditional form, which c102 is written not to hold",
   "c20-ends-undecided": "the added no-confusion axiom states that b and c are apart, the fact c20's end rests on missing",
   "c100-kerr-t100-no-unit": "the argument says no symbol carries constructor{}(); c98's near miss, shaped by hand with c98",
+  "c60-c1-map-lookup-present": "the argument says no sentence of the text applies unit, elem, concat or lookup; the added one-value axioms of unit and elem apply them",
   "c61-c1-map-lookup-missing": "the argument says the text has no axiom",
   "c62-c1-map-concat-shared": "the argument says the text has no axiom",
   "c932-kdnank-nan-spelling-map": "the argument says the text has no axiom",

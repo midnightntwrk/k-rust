@@ -6,6 +6,9 @@ module = "C990-KDUNDESC-T792-SORT-REST"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts are go apart from c, c one-to-one and the no-junk axioms of
+SortK{} (a alone) and SortS{}; srt and gk are not total and gain no one-value axiom, so neither
+application is given a value or denied one.
 The text: c820-kddefcite-t712-chrchar-surrogate's shape, with a sort K and a constant a of it, srt
 declared with hook{}("KREFLECTION.sort") at (K) : T, function{}() and no total{}(), as K's text
 declares #sort (domains.md:2381); gk declared with hook{}("KREFLECTION.getKLabel") at (K) : I,

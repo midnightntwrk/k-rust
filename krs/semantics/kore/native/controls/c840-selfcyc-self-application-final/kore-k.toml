@@ -5,6 +5,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): the one added axiom is SortS{}'s no-junk (a and b); f is not total and gains
+#   no one-value axiom, so whether f(a) has a value, and which, no sentence decides.
 #   Lane SELFCYC, beside c24-self-equation: c24's self-equation with no rewrite axiom, so the residual
 #   stands in the final configuration and no left side meets it.
 #   The text: at the one sort SortS{}, f a function symbol with function{}() alone (no functional{}(),

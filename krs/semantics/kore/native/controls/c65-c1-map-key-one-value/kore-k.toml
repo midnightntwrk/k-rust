@@ -5,6 +5,9 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Read (KSHAPE3): "c60's text" is c60's hand-written text (c60 stays unmarked); the added facts are go
+#   apart from c, c one-to-one, SortS{}'s no-junk and the one values of unit and elem, which their hooks'
+#   maps have; none separates the literals "07" and "7".
 #   A lookup where the key and the map's key are two literals of one value, "07" and "7".
 #   The text: c60-c1-map-lookup-present's, with the rewrite axiom
 #   go => c(lookup(elem(\dv{KItem}("07"), \dv{KItem}("5")), \dv{KItem}("7"))).

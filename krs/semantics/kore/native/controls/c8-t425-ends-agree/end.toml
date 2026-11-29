@@ -6,6 +6,8 @@ module = "C8-T425-ENDS-AGREE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Read (KSHAPE3): the one added axiom is SortS{}'s no-junk over the constants; f is no constructor, so
+f(a) may still be b or c by the candidate, and each reading keeps a model.
 The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
 owise{}() and priority{}("40"); e2, f(X0) = c where X0 is a, with priority{}("50"); the rewrite
 axioms d => f(a), b => e and c => e. Each constant denotes one element, and no two share one.
