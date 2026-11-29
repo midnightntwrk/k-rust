@@ -7871,7 +7871,7 @@ module KORE-NATIVE
                 | jsonExtSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonExtSym)]
                 | jsonAtSort(SymDecl)                [function, total, symbol(jsonAtSort)]
                 | jsonExtSubs(Map, Map, Set, List)   [function, total, symbol(jsonExtSubs)]   // the symbols, the attributes, the facts, the declared names
-                | jsonSubBad(Map, Map, Set, KoreSort, KoreSort) [function, total, symbol(jsonSubBad)]
+                | jsonSubBad(Map, Map, Set, KoreSort, JSort) [function, total, symbol(jsonSubBad)]
                 | jsonSubAt(Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAt)]
                 | jsonDomain(Map, KoreSort)          [function, total, symbol(jsonDomain)]    // one of the four domains' sorts
   rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(Sy, At, Fu, keys_list(At))
@@ -7886,17 +7886,20 @@ module KORE-NATIVE
   rule jsonAtSort(_) => false [owise]
   // Each declared name N (a sort's, among the attribute map's keys) as the sort N{}: below one of the
   // three sorts in the closed relation (subBelow) where it is no sort that sort admits below it.
+  // What each sort admits below it is stated by one rule per sort (jsonSubBad by the JSort), so the
+  // test at one sort is never an operand a conditional discards at another: JSON's test reads the
+  // facts (jsonOwnSort), and a discarded operand holding them leaves their definedness an open
+  // condition of the run, which a backend that skips that operand never reads.
   rule jsonExtSubs(_, _, _, .List) => false
   rule jsonExtSubs(Sy, At, Fu, ListItem(N:KoreId) L) => jsonSubAt(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)) orBool jsonExtSubs(Sy, At, Fu, L)
   rule jsonExtSubs(Sy, At, Fu, ListItem(_) L) => jsonExtSubs(Sy, At, Fu, L) [owise]
   rule jsonSubAt(Sy, At, Fu, A:KoreSort)
-    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJ)))
-       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJk)))
+    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsJ))
+       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsJk))
        orBool subBelow(A, jsonSort(jsJs)) in Fu
-  rule jsonSubBad(Sy, At, Fu, A:KoreSort, B:KoreSort)
-    => #if B ==K jsonSort(jsJ)
-       #then notBool (jsonDomain(At, A) orBool jsonOwnSort(Sy, At, Fu, A))
-       #else #if B ==K jsonSort(jsJk) #then notBool domainSort(At, A, "STRING.String") #else B ==K jsonSort(jsJs) #fi #fi
+  rule jsonSubBad(Sy, At, Fu, A:KoreSort, jsJ) => notBool (jsonDomain(At, A) orBool jsonOwnSort(Sy, At, Fu, A))
+  rule jsonSubBad(_, At, _, A:KoreSort, jsJk) => notBool domainSort(At, A, "STRING.String")
+  rule jsonSubBad(_, _, _, _, jsJs) => true
   rule jsonDomain(At, A:KoreSort)
     => domainSort(At, A, "STRING.String") orBool domainSort(At, A, "INT.Int") orBool domainSort(At, A, "FLOAT.Float") orBool domainSort(At, A, "BOOL.Bool")
   // t803's sorts (kk:t803-json-sort-subsort-only (1), (2)): a sort A below SortJSON{} with a
@@ -10314,7 +10317,10 @@ module KORE-NATIVE
     requires W =/=K noWhy
   rule headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
     => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
-    requires W =/=K noWhy
+    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F)
+  rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
+    => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))
+    requires W =/=K noWhy andBool rmGuarded(Fa, F)   // the range map's guarded fact, below
   rule headGuard(W, _, _, _, _) => W [owise]
   rule unnamedBy(_, true) => noWhy
   rule unnamedBy(W, false) => W
@@ -10327,6 +10333,52 @@ module KORE-NATIVE
   rule guardBy(_, kApart) => noWhy
   rule guardBy(_, kUndec(W:Why)) => W
   rule guardBy(W, _) => W [owise]   // the guard not shown, kNoItems among them; no shared item reaches here (dec refuses it)
+  // The range map's guarded fact (lane RMGUARD, k-rust-a8's ruling of 2026-11-30). A term F(R, V), F
+  // hooked RANGEMAP.elementRng, or F(A, B), F hooked RANGEMAP.concat, at t405 [ruling.kore] (2)'s
+  // signature (c1Sym; rmGuarded), has one value exactly where section 12 (d) computes one range map
+  // from it (rmBounds and rmCross give decItems). R r|-> V at a proper Int range [I, J), I < J, is the
+  // range map binding each key of [I, J) to V (kk:t469-rangemap-element-choice-writings (1); the hook
+  // gives r|-> that operation, one element, kk:t405-hook-attribute [ruling.kore] (2)), and A B at range
+  // maps no range of which meets one of the other is the one range map of their pairs
+  // (kk:t355-rangemap-off-domain (1)). As at the concatenation's guard above, it is no written
+  // sentence: at an empty or reversed range r|-> has no value ([t469-empty-range-no-value]) and at
+  // meeting ranges the concatenation none ([t355-concat-overlap-no-value]), so the fact holds only
+  // under its guard, and headGuard asks it only where oneValueWhy states no one value. The guard is
+  // read by the rules the evaluation reads the term by, so every reading taken there (t790's range
+  // constructor, rangeMark; t469's empty range; t355's overlap) moves the guard with it: the term is
+  // read through its unit, element and concatenation heads at c1Sym (rmShown), an element by rmRange,
+  // a concatenation by rmCat. rmRange reads only the attributes and symbols of the facts (rangeMark,
+  // rmKey), so the context it is given holds the facts and no sentence (rmFactsCx); a sentence that
+  // applies F is not tested here, as at the concatenation's guard (rmDecHead answers its ticket before
+  // any such term stands). Any other outcome (an operand no range map term the hooks read, such as a
+  // variable or a value of another head; a bound no Int literal; an empty range; meeting ranges) leaves
+  // the head's Why oneValueWhy's (KK-WAVE0-L3-UNSTATED where F has no functional attribute, as r|->
+  // and the concatenation are declared); dec refuses the last two before such a term stands, so none
+  // of them reaches here in a run. The operands' own one value is valuesInAll's, beside. Without this
+  // case a step whose source or successor holds such a term answered KK-WAVE0-L3-UNSTATED (lane
+  // FOLLOWD's diagnosis). A RANGEMAP hook answers no hUnnamed (hookValue has no RANGEMAP row; unnValue
+  // gives its ticket), so headGuard's rule for an H1 hook gave such an F its W, and the two rules are
+  // apart by rmGuarded.
+  syntax Bool ::= rmGuarded(Facts, KoreSymbolId)               [function, total, symbol(rmGuarded)]
+  syntax Why  ::= rmGuardBy(Why, Dec)                          [function, total, symbol(rmGuardBy)]
+  syntax Dec  ::= rmShown(Why, Facts, KorePattern)             [function, total, symbol(rmShown)]
+                | rmShownBy(Why, Facts, CollRole, KorePatterns) [function, total, symbol(rmShownBy)]
+  syntax Ctx  ::= rmFactsCx(Facts)                             [function, total, symbol(rmFactsCx)]
+  rule rmGuarded(facts(_, _, _, At, Sy), F:KoreSymbolId)
+    => c1Sym(Sy, At, F) andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool hookOf(At, F) ==String "RANGEMAP.concat")
+  rule rmGuardBy(_, decItems(_)) => noWhy
+  rule rmGuardBy(W, _) => W [owise]   // no value, or the guard not shown (a decStop)
+  rule rmShown(W, facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => rmShownBy(W, facts(Fu, Di, In, At, Sy), collRole(collRMap, hookOf(At, G)), Ps)
+    requires c1Sym(Sy, At, G)
+  rule rmShown(W, _, _) => decStop(evStop(whyAnswer(W))) [owise]   // no range map term the hooks read: the guard not shown, the head's own answer
+  rule rmShownBy(_, _, roleUnit, .KorePatterns) => decItems(.List)
+  rule [t469-element-proper-range-one-value]: rmShownBy(_, Fa, roleElem, `kore'Patterns`(R:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => rmRange(rmFactsCx(Fa), R, V)
+  rule [t355-concat-disjoint-one-value]: rmShownBy(W, Fa, roleConcat, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => rmCat(rmShown(W, Fa, A), rmShown(W, Fa, B))
+  rule rmShownBy(W, _, _, _) => decStop(evStop(whyAnswer(W))) [owise]
+  rule rmFactsCx(Fa) => ectx(Fa, .Map, .Map, .Set)
   // The items of a collection term (the keys of a map's pairs), read by the hooks of its unit,
   // element and concatenation symbols at c1Sym's signature; itemsNone at any other pattern (a
   // variable, an unnamed value, a symbol of another hook), where no item is known.

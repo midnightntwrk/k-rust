@@ -434,6 +434,14 @@ misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken
   replace = "rule [t409-unstated-rule]: orderNums(_) => ListItem(50)"
 
 [[mutation]]
+id = "t409-as-integer-taken-rule"
+misunderstanding = "kk:t409-priority-not-numeral's reading as-integer is taken at a rewrite axiom beside another at the start's sort: a priority attribute whose argument is a minus sign and digits gives the rule that integer, below 0 (\"-1\" is -1, tried before 0; the reading's own example), against the registry's policy nonnegative-numeral-else-unstated, parameter priority-not-a-numeral, which picks unstated there: a rank is a natural number, and the rule has one no sentence names, fixed by each interpretation, whose classes against the other rules' numbers are each run (KDRULESITE, k-rust-a8's ruling). The edit is rule [t409-unstated-rule], whose classes become one number below every other. A minus sign and digits naming a negative integer is the one integer form that reaches the rule (a non-negative signed form is nums, section 1's [t409-nonnegative-numeral-as-integer]), the other rules' numbers at the sort are natural numbers (badCount: one t409 rule there at most), and the step reads a rule's number only through numLess (<Int) and equality, so every negative integer is one class against them, below them all, and -1 stands for each. Where the attribute names no integer (\"\", \"x1\", a lone \"+\", no argument) as-integer leaves the form open too; and where owise{}() or a second priority attribute stands beside a negative numeral, as-integer makes the marks state two numbers, the point t424's or t410's form rules. rulesAt keeps only badNum for every such axiom (numOfMarks of a bad mark is badNum), so no edit of this rule tells them from a lone negative numeral, and the mutant gives them the bottom class as well: it is as-integer exactly at a lone priority attribute whose argument is a negative numeral, and stronger elsewhere. native/controls/c185-t409-rule-orders-differ kills it (r = a => b with priority{}(\"-1\") beside q = a => c at 50: unstated's classes end {b}, {b, c} and {c}, refused naming kk:t409; taken, r's -1 is below q's 50, r guards q at a, and the end is {b}); c186-t409-rule-orders-agree does not (every class, and -1, ends {b})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t409-unstated-rule]: orderNums(Rs) => allInts(classes(sortInts(fixedNums(Rs), .List)) ListItem(0), .List)"
+  replace = "rule [t409-unstated-rule]: orderNums(_) => ListItem(0 -Int 1)"
+
+[[mutation]]
 id = "t409-rule-refuses-when-agree"
 misunderstanding = "at a rewrite axiom of kk:t409-priority-not-numeral's form beside another at the start's sort, where the registry's policy for parameter priority-not-a-numeral picks unstated (at \"-1\"), the request is refused naming kk:t409 whenever every class of the rule's number reaches finals, whether or not their ends agree: the run's classes are taken as an open point's readings, so that the number's varying alone leaves the end without an answer. Against it, the classes are one reading's interpretations, and where every class ends alike that end is the same in every model and is the end (orderEnds; KDRULESITE, k-rust-a8's ruling; ../SCHEMA.md 2.3, refused). The edit is orderBy's cmpSame rule, given the cmpDiffer rule's refusal, so that \"the classes' ends differ\" is no longer the condition of refused: the sufficiency check of that condition (k-rust-a8), which c185-t409-rule-orders-differ, refused under both, cannot make. native/controls/c186-t409-rule-orders-agree kills it (r = a => b with priority{}(\"-1\") beside q = a => c and s = c => b at 50: every class ends {b}, and the end is {b}; mutated, refused naming kk:t409)"
   [[mutation.edit]]
@@ -2328,6 +2336,14 @@ misunderstanding = "kk:t143-float-special-operands's point zero-divisor is taken
   replace = '''rule [t143-zero-divisor-nan-dividend]: fArith(fDiv, fNaN(N, M), fVal(Y)) => hRest'''
 
 [[mutation]]
+id = "t143-zero-divisor-signed-limits-taken-nandividend"
+misunderstanding = "kk:t143-float-special-operands's pick signed-limits is taken also at a NaN dividend of its point zero-divisor: NaN /Float 0.0 is the infinity of the quotient's sign, as at a nonzero dividend (the reading's statement: a zero divisor gives the infinity of the quotient's sign), against the registry's decided per-case policy (parameter float-zero-divisor, measured: at a zero or NaN dividend a NaN, nan-and-negative-zero's pick there, the quotient having no sign). The quotient's sign taken is the dividend's sign xor the zero divisor's, as at a nonzero dividend: the NaN literal is one positive NaN (t90's decided default, kore.k rule t90-nan-literal-sign-positive, signFloat false), so the sign is the divisor's, Infinity at 0.0 and -Infinity at -0.0 of the literal's format. The edit is at the rule t143-zero-divisor-nan-dividend (kore.k, FLOATSLICE, fArith), the one site the joint t143-zero-divisor-rest-taken edited alone. native/controls/c1767-kdfollowb-t143-zero-divisor-picks kills it: c(-Infinityp53x11, false, false) under the default, eq(div(NaN, 0.0), div(NaN, 0.0)) false at a NaN (kk:t144-float-comparisons (2)); taken, div(NaN, 0.0) is Infinity, equal to itself (t144's decided ends), c(-Infinityp53x11, false, true). The kill does not rest on the sign: an infinity of either sign equals itself"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-divisor-nan-dividend]: fArith(fDiv, fNaN(N, M), fVal(Y)) => hNaNAny(N, M)'''
+  replace = '''rule [t143-zero-divisor-nan-dividend]: fArith(fDiv, fNaN(N, M), fVal(Y)) => hInf(signFloat(Y), N, M)'''
+
+[[mutation]]
 id = "t143-abs-nan-rest-taken"
 misunderstanding = "kk:t143-float-special-operands's point abs-nan is taken at its reading rest: absFloat at a NaN is the value an interpretation gives, one Float (absFloat is total, domains.md:1608) that no sentence names and none states to be a NaN, the unnamed application of which nothing is read back (hUnnamed), against the registry's decided default abs-nan (parameter float-abs-nan, measured: a NaN of the operand's format, its datum unnamed). The edit is at the rule t143-abs-nan-of-format (kore.k, FLOATSLICE, fAbs). native/controls/c1766-kdfollowb-t143-abs-nan kills it: {c(false)} under the default, ==Float being false at every NaN (kk:t144-float-comparisons (2)); taken, eq at the unnamed argument keeps the ticket KK-WAVE0-S2-HOOK-ARG"
   [[mutation.edit]]
@@ -3459,6 +3475,20 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading injective
        andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
        andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool (hookOf(At, F) ==String "" andBool notBool equatedSym(F) in Fu))'''
 
+# RMGUARD: the range map's guarded fact (k-rust-a8's ruling of 2026-11-30, A). An element at a
+# proper Int range and a concatenation of range maps whose ranges meet nowhere each have one value
+# (kk:t469-rangemap-element-choice-writings (1), kk:t355-rangemap-off-domain (1), the hook convention
+# kk:t405-hook-attribute [ruling.kore] (2)); kore.k reads it where a step checks its terms' one value.
+[[mutation]]
+id = "rangemap-guarded-fact-unread"
+misunderstanding = "The range map's guarded fact is not read, against k-rust-a8's ruling of 2026-11-30: R r|-> V (RANGEMAP.elementRng) at a proper Int range has one value, the range map binding each key of R to V (kk:t469-rangemap-element-choice-writings (1), the hook giving r|-> that operation, kk:t405-hook-attribute [ruling.kore] (2)), and the concatenation (RANGEMAP.concat) of range maps whose ranges meet nowhere has one value, the range map of their pairs (kk:t355-rangemap-off-domain (1)), so where a step checks that its source and successors denote one element each, such terms pass. The edit is at the labelled rule t469-rangemap-guarded-fact (kore.k section 12, headGuard), which then keeps oneValueWhy's answer, KK-WAVE0-L3-UNSTATED at r|-> and the concatenation, each declared function{}() alone. native/controls/c1787-kdrmguard-t469-rangemap-step tells it apart: go => r(rcat([5, 7) r|-> 2, [0, 2) r|-> 1)) ends {r(rcat([5, 7) r|-> 2, [0, 2) r|-> 1))} under kore.k; unread, the step's successor check answers unsupported(KK-WAVE0-L3-UNSTATED) (measured by krust krun of the mutant's own kcompile and answer.ts, RMGUARD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
+    => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))'''
+  replace = '''rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, _:KorePatterns)
+    => W'''
+
 [[mutation]]
 id = "t469-empty-range-element-empty-range-unit-taken"
 misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-range-unit is taken at empty-range-element: [a, b) r|-> v at b <= a is .RangeMap, the map binding no key (against the registry's decided default empty-range-no-value, parameter rangemap-empty-range-element: no value). The edit is at rmBounds's rule for an empty or reversed range (rule t469-empty-range-no-value, kore.k section 12 (d)). native/controls/c1403-rangebuf-t469-empty-range-element kills it: under the default r(lod([3, 3) r|-> 1, 0, 9)) has no value, done of the empty set; taken, lod gives the default 9 and the run ends r(9)"
@@ -3690,6 +3720,22 @@ misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken
   file = "kore.k"
   find = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, U, V))))'''
   replace = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t456-rest-taken-get"
+misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken at getMInt's point alone: K's text states no value of LIST.getMInt at an MInt index whose unsigned value is off the list, each interpretation giving its own value or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided policy unsigned-index-else-none, parameter list-mint-variants-off-range, which picks no-value off the list: nothing to read). The per-site part of t456-rest-taken: the edit is the labelled rule t456-get-off-range alone (kore.k section 12, mGetAt). The reading unsigned-index leaves this point as rest leaves it (its statement: \"The points off the list ... are as rest leaves them\"), so it takes the same edit here, and this mutant stands for both. native/controls/c1242-kdlist-t456-get-off-list kills it (L[2p64] at a list of two: done of the empty set under the policy; taken, unsupported(KK-WAVE0-S2-HOOK))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => vals(.List)'''
+  replace = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t456-rest-taken-update"
+misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken at updateMInt's off-list point alone: K's text states no value of LIST.updateMInt at an MInt index whose unsigned value is off the list, each interpretation giving its own value or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided policy unsigned-index-else-none, parameter list-mint-variants-off-range, which picks no-value off the list: no item to replace). The per-site part of t456-rest-taken: the edit is the labelled rule t456-update-off-range alone (kore.k section 12, mUpdAt). The reading unsigned-index leaves this point as rest leaves it (its statement: \"The points off the list ... are as rest leaves them\"; read unsigned, the index is still off the list), so it takes the same edit here, and this mutant stands for both. native/controls/c1243-kdlist-t456-update-off-list kills it (updateMInt at 2p64 in a list of two: done of the empty set under the policy; taken, unsupported(KK-WAVE0-S2-HOOK))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
 
 [[mutation]]
 id = "t456-update-top-bit-no-value"
