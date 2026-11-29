@@ -1386,8 +1386,8 @@ module KORE-NATIVE
   // t425's form) and beside a second priority attribute (t410's) alike. At every other form that is
   // not digits only ("-1", "", a lone "+", "x1", "+-5") the policy picks unstated: badNum, below, and
   // [t409-unstated] and [t409-unstated-rule] where it bears. The alternatives, taken (MUTATIONS.toml):
-  // t409-nonnegative-numeral-unread-taken (every signed form badNum, unstated, the default before
-  // rel64) and t409-minus-zero-unstated-taken (a "+" form alone read, "-0" unstated).
+  // t409-unstated-taken-signed (every signed form badNum, unstated, the default before
+  // rel64) and t409-unstated-taken-minuszero (a "+" form alone read, "-0" unstated).
   rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => priorityEsc(false, substrString(S, 1, lengthString(S)))
     requires notBool digitsOnly(S) andBool signedNonneg(S)
   rule priorityEsc(false, S) => badNum requires notBool digitsOnly(S) andBool notBool signedNonneg(S)
@@ -2019,7 +2019,7 @@ module KORE-NATIVE
   // comment), so the class's number stands for the class. Two or more t409 rules at S have
   // numbers no sentence names whose order against each other varies too, a joint order this does
   // not enumerate: KK-T409-RULES. The alternatives are edits of rule [t409-unstated-rule]:
-  // unread-is-50 (the rule has 50; t409-rule-unread-is-50-taken).
+  // unread-is-50 (the rule has 50; t409-unread-is-50-taken-rule).
   syntax Prep ::= orders(List)                [symbol(orders)]   // ready(..) items, one per class
                 | ruleOrders(List)            [function, total, symbol(ruleOrders)]
   syntax List ::= orderNums(List)             [function, total, symbol(orderNums)]
@@ -2421,14 +2421,35 @@ module KORE-NATIVE
   // that of P(y) too, and M below P covers only what P covers, so P would cover x. That is t407's
   // reading overload-equal (its statement: P(x) and Q(y) share no element unless P is Q, each at
   // arguments no more specific overload covers). Under overload-equal-covered-only, the pick for a
-  // family that is not meet-closed, nothing is stated of Q(x) there, and the answer stays the
-  // ticket; so does a family whose meet closure kore.k cannot decide (ovlMeetClosed false).
+  // family that is not meet-closed, nothing is stated of Q(x) there (rule
+  // [t407-overload-equal-covered-only-uncovered], below). A family whose meet closure kore.k cannot
+  // decide (ovlMeetClosed and ovlMeetOpen both false) keeps the ticket: which pick the policy takes
+  // there is not known.
   // Alternatives, each an edit of rule [t407-overload-equal-uncovered]: overload-equal-covered-only
-  // taken at every family (the ticket, t407-overload-equal-covered-only-taken), as-written (no
-  // model, t407-as-written-taken); the test dropped, t407-meet-test-dropped.
+  // taken at every family (t407-overload-equal-covered-only-taken), as-written (no model,
+  // t407-as-written-taken); the test dropped, t407-meet-test-dropped.
   syntax Match ::= ovlUncoveredMatch(Bool) [function, total, symbol(ovlUncoveredMatch)]
   rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => apart
   rule ovlUncoveredMatch(false) => undecided(unsupported(ticketOvlUncovered()))
+  // overload-equal-covered-only at a family that is not meet-closed (ovlMeetOpen: every member
+  // read, every two members' meet decided, and some meet with no member), the policy
+  // meet-closed-family's pick there (registry row overload-uncovered-arguments; kk:t407-overload-
+  // uncovered#overload-equal-covered-only): the restriction holds at covered arguments and nothing
+  // more is stated of the family's terms. Q(x), at arguments P does not cover (ovlUncovered, as
+  // above), is P(y) only if some sentence other than the restriction makes it so, and the theory
+  // under that pick has none and none against it: models of the written sentences have Q(x) one of
+  // P's terms, and others have it none (c640-ovl-not-meet-closed's argument). So whether P's pattern
+  // holds of Q(x) is a fact the decided theory does not state, of kk:t423-unstated-fact-conditional-
+  // end's kind (its reason (6) (ii)): the end is conditioned on it, written by the text's own
+  // symbols, and kore.k gives that end's interim, the missing fact's ticket, as apartWhy does at an
+  // unstated pair (section 3). The first argument is the meet-closed reading's verdict, undecided
+  // wherever the family is not read as meet-closed; at a meet-closed family ovlMeetOpen is false
+  // and that verdict stands.
+  // Alternative, an edit of this rule: overload-equal taken here (its distinctness at uncovered
+  // arguments, apart; t407-overload-equal-taken-unclosed).
+  syntax Match ::= ovlCoveredOnly(Match, Bool) [function, total, symbol(ovlCoveredOnly)]
+  rule [t407-overload-equal-covered-only-uncovered]: ovlCoveredOnly(undecided(_), true) => undecided(unsupported(ticketUnstated()))
+  rule ovlCoveredOnly(M:Match, _) => M [owise]
   // Some covered position (P's and Q's argument sorts differ) whose argument is apart from every
   // injected element of P's argument sort there.
   syntax Bool ::= ovlUncovered(Facts, MaybeSym, KoreSorts, KoreSorts, KorePatterns) [function, total, symbol(ovlUncovered)]
@@ -2467,6 +2488,26 @@ module KORE-NATIVE
        andBool ovlAllRead(Fa, keys_list(cxSyOf(Fa)))
     requires Q =/=K P
   rule ovlMeetClosed(_, _, _) => false [owise]
+  // The family decided not meet-closed: every member read, every two members' meet decided (no
+  // position whose sorts are neither one sort nor one below the other), and not every meet a
+  // member's sorts. False wherever ovlMeetClosed holds, and where the closure is not decided.
+  syntax Bool ::= ovlMeetOpen(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlMeetOpen)]
+                | ovlAllDecided(Facts, List)                       [function, total, symbol(ovlAllDecided)]
+                | ovlDecidedWith(Facts, KoreSymbolId, List)        [function, total, symbol(ovlDecidedWith)]
+  rule ovlMeetOpen(Fa, Q:KoreSymbolId, P:KoreSymbolId)
+    => ovlAllRead(Fa, keys_list(cxSyOf(Fa)))
+       andBool ovlAllDecided(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)))
+       andBool notBool ovlAllMeet(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)),
+                                      ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)))
+    requires Q =/=K P
+  rule ovlMeetOpen(_, _, _) => false [owise]
+  rule ovlAllDecided(_, .List) => true
+  rule ovlAllDecided(Fa, ListItem(A:KoreSymbolId) L) => ovlDecidedWith(Fa, A, L) andBool ovlAllDecided(Fa, L)
+  rule ovlAllDecided(_, _) => false [owise]
+  rule ovlDecidedWith(_, _, .List) => true
+  rule ovlDecidedWith(Fa, A:KoreSymbolId, ListItem(B:KoreSymbolId) L)
+    => ovlMeet(cxFuOf(Fa), ovlSorts(cxSyOf(Fa), A), ovlSorts(cxSyOf(Fa), B)) =/=K noSorts andBool ovlDecidedWith(Fa, A, L)
+  rule ovlDecidedWith(_, _, _) => false [owise]
   // A family's members are every argument of a symbol-overload{}() attribute (t407 [ruling.kore]
   // (2)), whatever its axiom's form; ovlFamily sees only those section 3b's axioms link. So the
   // test holds only where every symbol an overload attribute names is such a member: a member whose
@@ -3081,7 +3122,8 @@ module KORE-NATIVE
   rule ovlUpMatch(_, _, _, noSym, _, _, _) => undecided(unsupported(ticketOvlUncovered()))
   rule ovlDownMatch(Fa, L:KorePattern, P:KoreSymbolId, _:KoreSymbolId, _:KorePatterns, ovlArgsOf(Us:KorePatterns)) => match(Fa, L, `kore'App`(P, .KoreSorts, Us))
   rule ovlDownMatch(Fa, _, P:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, noOvlArgs)
-    => ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts))
+    => ovlCoveredOnly(ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts)),
+                      ovlMeetOpen(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts))
   rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns))   // one symbol at the same sorts
     => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
     requires notBool unitOpen(Fa, `kore'App`(F, Ss, Ps))
@@ -10160,7 +10202,10 @@ module KORE-NATIVE
     requires W =/=K noWhy
   rule headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
     => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
-    requires W =/=K noWhy
+    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F)
+  rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
+    => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))
+    requires W =/=K noWhy andBool rmGuarded(Fa, F)   // the range map's guarded fact, below
   rule headGuard(W, _, _, _, _) => W [owise]
   rule unnamedBy(_, true) => noWhy
   rule unnamedBy(W, false) => W
@@ -10173,6 +10218,52 @@ module KORE-NATIVE
   rule guardBy(_, kApart) => noWhy
   rule guardBy(_, kUndec(W:Why)) => W
   rule guardBy(W, _) => W [owise]   // the guard not shown, kNoItems among them; no shared item reaches here (dec refuses it)
+  // The range map's guarded fact (lane RMGUARD, k-rust-a8's ruling of 2026-11-30). A term F(R, V), F
+  // hooked RANGEMAP.elementRng, or F(A, B), F hooked RANGEMAP.concat, at t405 [ruling.kore] (2)'s
+  // signature (c1Sym; rmGuarded), has one value exactly where section 12 (d) computes one range map
+  // from it (rmBounds and rmCross give decItems). R r|-> V at a proper Int range [I, J), I < J, is the
+  // range map binding each key of [I, J) to V (kk:t469-rangemap-element-choice-writings (1); the hook
+  // gives r|-> that operation, one element, kk:t405-hook-attribute [ruling.kore] (2)), and A B at range
+  // maps no range of which meets one of the other is the one range map of their pairs
+  // (kk:t355-rangemap-off-domain (1)). As at the concatenation's guard above, it is no written
+  // sentence: at an empty or reversed range r|-> has no value ([t469-empty-range-no-value]) and at
+  // meeting ranges the concatenation none ([t355-concat-overlap-no-value]), so the fact holds only
+  // under its guard, and headGuard asks it only where oneValueWhy states no one value. The guard is
+  // read by the rules the evaluation reads the term by, so every reading taken there (t790's range
+  // constructor, rangeMark; t469's empty range; t355's overlap) moves the guard with it: the term is
+  // read through its unit, element and concatenation heads at c1Sym (rmShown), an element by rmRange,
+  // a concatenation by rmCat. rmRange reads only the attributes and symbols of the facts (rangeMark,
+  // rmKey), so the context it is given holds the facts and no sentence (rmFactsCx); a sentence that
+  // applies F is not tested here, as at the concatenation's guard (rmDecHead answers its ticket before
+  // any such term stands). Any other outcome (an operand no range map term the hooks read, such as a
+  // variable or a value of another head; a bound no Int literal; an empty range; meeting ranges) leaves
+  // the head's Why oneValueWhy's (KK-WAVE0-L3-UNSTATED where F has no functional attribute, as r|->
+  // and the concatenation are declared); dec refuses the last two before such a term stands, so none
+  // of them reaches here in a run. The operands' own one value is valuesInAll's, beside. Without this
+  // case a step whose source or successor holds such a term answered KK-WAVE0-L3-UNSTATED (lane
+  // FOLLOWD's diagnosis). A RANGEMAP hook answers no hUnnamed (hookValue has no RANGEMAP row; unnValue
+  // gives its ticket), so headGuard's rule for an H1 hook gave such an F its W, and the two rules are
+  // apart by rmGuarded.
+  syntax Bool ::= rmGuarded(Facts, KoreSymbolId)               [function, total, symbol(rmGuarded)]
+  syntax Why  ::= rmGuardBy(Why, Dec)                          [function, total, symbol(rmGuardBy)]
+  syntax Dec  ::= rmShown(Why, Facts, KorePattern)             [function, total, symbol(rmShown)]
+                | rmShownBy(Why, Facts, CollRole, KorePatterns) [function, total, symbol(rmShownBy)]
+  syntax Ctx  ::= rmFactsCx(Facts)                             [function, total, symbol(rmFactsCx)]
+  rule rmGuarded(facts(_, _, _, At, Sy), F:KoreSymbolId)
+    => c1Sym(Sy, At, F) andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool hookOf(At, F) ==String "RANGEMAP.concat")
+  rule rmGuardBy(_, decItems(_)) => noWhy
+  rule rmGuardBy(W, _) => W [owise]   // no value, or the guard not shown (a decStop)
+  rule rmShown(W, facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => rmShownBy(W, facts(Fu, Di, In, At, Sy), collRole(collRMap, hookOf(At, G)), Ps)
+    requires c1Sym(Sy, At, G)
+  rule rmShown(W, _, _) => decStop(evStop(whyAnswer(W))) [owise]   // no range map term the hooks read: the guard not shown, the head's own answer
+  rule rmShownBy(_, _, roleUnit, .KorePatterns) => decItems(.List)
+  rule [t469-element-proper-range-one-value]: rmShownBy(_, Fa, roleElem, `kore'Patterns`(R:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => rmRange(rmFactsCx(Fa), R, V)
+  rule [t355-concat-disjoint-one-value]: rmShownBy(W, Fa, roleConcat, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => rmCat(rmShown(W, Fa, A), rmShown(W, Fa, B))
+  rule rmShownBy(W, _, _, _) => decStop(evStop(whyAnswer(W))) [owise]
+  rule rmFactsCx(Fa) => ectx(Fa, .Map, .Map, .Set)
   // The items of a collection term (the keys of a map's pairs), read by the hooks of its unit,
   // element and concatenation symbols at c1Sym's signature; itemsNone at any other pattern (a
   // variable, an unnamed value, a symbol of another hook), where no item is known.

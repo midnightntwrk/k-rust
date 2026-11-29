@@ -397,7 +397,7 @@ misunderstanding = "kk:t424-rewrite-owise-beside-another-priority's reading prio
 
 [[mutation]]
 id = "t424-priority-owise-taken"
-misunderstanding = "kk:t424-rewrite-owise-beside-another-priority's reading priority-owise is taken where the registry's policy picks priority-attribute: owise{}() beside a priority attribute of a number n below 200 gives the axiom 200 (against the policy least-candidate, parameter rule-owise-beside-priority: the least of n and 200, here n). Above 200 the two agree. Renamed from owise-pair-has-200 (KD-PRIO), whose edit at numOfMarks took priority-owise at every n and reached equations too; this one is ruleNum's n < 200 rule. native/controls/c38-t424-ends-differ kills it (r of owise and 40 beside 100: the policy gives r 40 and the end {b}; taken, r has 200 and the end is {c}). texts/t424-rewrite-owise-beside-another-priority changes too (owise and 40 beside 50: {b}, taken {c}), but its document states the entry's open [ruling.kore.end], which the strict run no longer reaches, so it is no killer until that expectation is settled"
+misunderstanding = "kk:t424-rewrite-owise-beside-another-priority's reading priority-owise is taken where the registry's policy picks priority-attribute: owise{}() beside a priority attribute of a number n below 200 gives the axiom 200 (against the policy least-candidate, parameter rule-owise-beside-priority: the least of n and 200, here n). Above 200 the two agree. Renamed from owise-pair-has-200 (KD-PRIO), whose edit at numOfMarks took priority-owise at every n and reached equations too; this one is ruleNum's n < 200 rule. native/controls/c38-t424-ends-differ kills it (r of owise and 40 beside 100: the policy gives r 40 and the end {b}; taken, r has 200 and the end is {c}). texts/t424-rewrite-owise-beside-another-priority changes too (owise and 40 beside 50: {b}, taken {c}), and its document now states the entry's [ruling.kore.default_end] finals {b} (expect.ts's rule DEFAULT_MODE_DOCUMENT; LIGHT1, POLCOND), no longer the open [ruling.kore.end], so it is a candidate killer, unmeasured"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t424-priority-default-attribute]: ruleNum(withOwise(_, Sp)) => leastOf(Sp) requires numLess(leastOf(Sp), 200)"
@@ -426,8 +426,8 @@ misunderstanding = "an axiom of kk:t409-priority-not-numeral's form leaves the c
   replace = "rule prepareAt(Sy, At, Rs) => stopWith(open(SetItem(priorityNotNumeral())))"
 
 [[mutation]]
-id = "t409-rule-unread-is-50-taken"
-misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at a rewrite axiom beside another at the start's sort: a priority attribute that states no natural number indicates no priority, and the rule has 50 (against the registry's policy for parameter priority-not-a-numeral, which picks unstated at \"-1\": the rule has a natural number no sentence names, fixed by each interpretation, whose classes against the other rules' numbers are each run; KDRULESITE, k-rust-a8's ruling). The edit is rule [t409-unstated-rule], whose classes become unread-is-50's one number. native/controls/c185-t409-rule-orders-differ kills it (r = a => b with priority{}(\"-1\") beside q = a => c at 50: unstated's classes end {b}, {b, c} and {c}, refused naming kk:t409; taken, r and q tie at 50 and the end is {b, c})"
+id = "t409-unread-is-50-taken-rule"
+misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at a rewrite axiom beside another at the start's sort: a priority attribute that states no natural number indicates no priority, and the rule has 50 (against the registry's policy for parameter priority-not-a-numeral, which picks unstated at \"-1\": the rule has a natural number no sentence names, fixed by each interpretation, whose classes against the other rules' numbers are each run; KDRULESITE, k-rust-a8's ruling). The edit is rule [t409-unstated-rule], whose classes become unread-is-50's one number. native/controls/c185-t409-rule-orders-differ kills it (r = a => b with priority{}(\"-1\") beside q = a => c at 50: unstated's classes end {b}, {b, c} and {c}, refused naming kk:t409; taken, r and q tie at 50 and the end is {b, c}). Renamed from t409-rule-unread-is-50-taken (PAIRFIX): the name rule's form for unread-is-50 with the site word rule, so that check.py reads it as a taker of that reading"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t409-unstated-rule]: orderNums(Rs) => allInts(classes(sortInts(fixedNums(Rs), .List)) ListItem(0), .List)"
@@ -502,16 +502,16 @@ rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:Kore
     => #if asIntOf(As) =/=K .List #then asIntOf(As) #else allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List) #fi'''
 
 [[mutation]]
-id = "t409-nonnegative-numeral-unread-taken"
-misunderstanding = "kk:t409-priority-not-numeral's reading unstated is taken at every signed form: a priority attribute whose argument is a sign followed by digits states no number, whatever integer they name, so priority{}(\"+5\") and priority{}(\"-0\") give their axiom a natural number no sentence names, as \"-1\" does (the decided default before rel64; against the registry's policy nonnegative-numeral-else-unstated, row priority-not-a-numeral, which picks as-integer where the sign and digits name a non-negative integer: priorities start at 0 and go up, a priority being any non-negative integer, so \"+5\" names the place \"5\" names and \"-0\" the place \"0\" names). The edit is section 1's rule [t409-nonnegative-numeral-as-integer], whose right side becomes badNum. native/controls/c1731-kdv4-t409-plus-numeral kills it (r = a => b with priority{}(\"+5\") beside q = a => c at 50: the end {b}; taken, r's classes end {b}, {b, c} and {c}, refused naming kk:t409), as does native/controls/c1732-kdv4-t409-minus-zero (priority{}(\"-0\"): the end {b}; taken, refused)"
+id = "t409-unstated-taken-signed"
+misunderstanding = "kk:t409-priority-not-numeral's reading unstated is taken at every signed form: a priority attribute whose argument is a sign followed by digits states no number, whatever integer they name, so priority{}(\"+5\") and priority{}(\"-0\") give their axiom a natural number no sentence names, as \"-1\" does (the decided default before rel64; against the registry's policy nonnegative-numeral-else-unstated, row priority-not-a-numeral, which picks as-integer where the sign and digits name a non-negative integer: priorities start at 0 and go up, a priority being any non-negative integer, so \"+5\" names the place \"5\" names and \"-0\" the place \"0\" names). The edit is section 1's rule [t409-nonnegative-numeral-as-integer], whose right side becomes badNum. native/controls/c1731-kdv4-t409-plus-numeral kills it (r = a => b with priority{}(\"+5\") beside q = a => c at 50: the end {b}; taken, r's classes end {b}, {b, c} and {c}, refused naming kk:t409), as does native/controls/c1732-kdv4-t409-minus-zero (priority{}(\"-0\"): the end {b}; taken, refused). Renamed from t409-nonnegative-numeral-unread-taken (PAIRFIX): the name rule's form for unstated with the site word signed, so that check.py reads it as a taker of that reading and pairs it with the as-integer controls"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => priorityEsc(false, substrString(S, 1, lengthString(S)))'''
   replace = '''rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => badNum'''
 
 [[mutation]]
-id = "t409-minus-zero-unstated-taken"
-misunderstanding = "kk:t409-priority-not-numeral's policy picks as-integer at a plus sign and digits alone, and unstated at a minus sign and digits whatever integer they name: priority{}(\"-0\") states no number (the policy KCore first wrote, plus-numeral-else-unstated, RELEASE.md's open question 2; against a8's answer of 2026-11-30 and the registry's policy nonnegative-numeral-else-unstated: the test is the integer the string names and that it is non-negative, not the sign, and \"-0\" names 0, a place in the order). The edit is signedRest's rule, which [t409-nonnegative-numeral-as-integer] reads, its minus case dropped. native/controls/c1732-kdv4-t409-minus-zero kills it (r = a => b with priority{}(\"-0\") beside q = a => c at 50: the end {b}; taken, r's classes end {b}, {b, c} and {c}, refused naming kk:t409); native/controls/c1731-kdv4-t409-plus-numeral does not (\"+5\" is 5 under both)"
+id = "t409-unstated-taken-minuszero"
+misunderstanding = "kk:t409-priority-not-numeral's policy picks as-integer at a plus sign and digits alone, and unstated at a minus sign and digits whatever integer they name: priority{}(\"-0\") states no number (the policy KCore first wrote, plus-numeral-else-unstated, RELEASE.md's open question 2; against a8's answer of 2026-11-30 and the registry's policy nonnegative-numeral-else-unstated: the test is the integer the string names and that it is non-negative, not the sign, and \"-0\" names 0, a place in the order). The edit is signedRest's rule, which [t409-nonnegative-numeral-as-integer] reads, its minus case dropped. native/controls/c1732-kdv4-t409-minus-zero kills it (r = a => b with priority{}(\"-0\") beside q = a => c at 50: the end {b}; taken, r's classes end {b}, {b, c} and {c}, refused naming kk:t409); native/controls/c1731-kdv4-t409-plus-numeral does not (\"+5\" is 5 under both). Renamed from t409-minus-zero-unstated-taken (PAIRFIX): the name rule's form for unstated (taken at \"-0\") with the site word minuszero, so that check.py reads it as a taker of that reading"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule signedRest(G, D) => (G ==String "+" andBool digitsOnly(D)) orBool (G ==String "-" andBool zerosOnly(D))'''
@@ -2705,11 +2705,11 @@ replace = "=> undecided(noModelAnswer())"
 
 [[mutation]]
 id = "t407-overload-equal-covered-only-taken"
-misunderstanding = "kk:t407-overload-uncovered's reading overload-equal-covered-only is taken at every family: the tutorial's distinctness and the projection do not reach overloaded productions at all, so nothing is stated of a general production's term at arguments its more specific overload does not cover, and kore.k answers the ticket KK-OVL-UNCOVERED there (against the registry's decided policy meet-closed-family, parameter overload-uncovered-arguments, which picks overload-equal for a family closed under meets: the term shares no element with the specific production's terms). The edit is rule [t407-overload-equal-uncovered]'s right side. native/controls/c381-ovl-uncovered-ticket kills it: the start sumEE(a, a), a a constructor of SortE and no injected element of SortV, against r = sumEI(E, I) => c; the family is meet-closed, so under the default the start is apart from every sumEI term and the end is {sumEE(a, a)}; taken, unsupported(\"KK-OVL-UNCOVERED\"), kore.k's answer before OVLSLICE's increment 2"
+misunderstanding = "kk:t407-overload-uncovered's reading overload-equal-covered-only is taken at every family: the tutorial's distinctness and the projection do not reach overloaded productions at all, so nothing is stated of a general production's term at arguments its more specific overload does not cover, and whether the specific production's pattern holds of it is a fact the theory does not state, whose interim kore.k answers as the missing fact's ticket KK-WAVE0-L3-UNSTATED, as rule [t407-overload-equal-covered-only-uncovered] does at a family that is not meet-closed (against the registry's decided policy meet-closed-family, parameter overload-uncovered-arguments, which picks overload-equal for a family closed under meets: the term shares no element with the specific production's terms). The edit is rule [t407-overload-equal-uncovered]'s right side. native/controls/c381-ovl-uncovered-ticket kills it: the start sumEE(a, a), a a constructor of SortE and no injected element of SortV, against r = sumEI(E, I) => c; the family is meet-closed, so under the default the start is apart from every sumEI term and the end is {sumEE(a, a)}; taken, unsupported(\"KK-WAVE0-L3-UNSTATED\") (before OVLCOV the edit answered unsupported(\"KK-OVL-UNCOVERED\"), kore.k's answer before OVLSLICE's increment 2)"
 [[mutation.edit]]
 file = "kore.k"
 find = "rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => apart"
-replace = "rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => undecided(unsupported(ticketOvlUncovered()))"
+replace = "rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => undecided(unsupported(ticketUnstated()))"
 
 [[mutation]]
 id = "t407-as-written-taken"
@@ -2733,11 +2733,19 @@ replace = "ovlArgsOf(Us:KorePatterns)) => apart"
 
 [[mutation]]
 id = "t407-meet-test-dropped"
-misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is read without its test: overload-equal is picked at every family, closed under meets or not, so a general production's term at arguments a more specific overload does not cover is apart from that overload's terms (against the policy's reason: without a member at the meet of two productions whose argument sorts share a lower bound, overload-equal has no model there, and the pick is overload-equal-covered-only, which states nothing of such a term). The edit makes the meet test true. native/controls/c640-ovl-not-meet-closed kills it: Q at (SortE, SortE), L at (SortV, SortE), R at (SortE, SortV), no member at (SortV, SortV), r = L(X, Y) => c, the start Q(a, a); under the default nothing is stated of Q(a, a) against L's terms and kore.k answers unsupported(\"KK-OVL-UNCOVERED\"); taken, the start is apart from every L-term and the end is {Q(a, a)}"
+misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is read without its test: overload-equal is picked at every family, closed under meets or not, so a general production's term at arguments a more specific overload does not cover is apart from that overload's terms (against the policy's reason: without a member at the meet of two productions whose argument sorts share a lower bound, overload-equal has no model there, and the pick is overload-equal-covered-only, which states nothing of such a term). The edit makes the meet test true. native/controls/c640-ovl-not-meet-closed kills it: Q at (SortE, SortE), L at (SortV, SortE), R at (SortE, SortV), no member at (SortV, SortV), r = L(X, Y) => c, the start Q(a, a); under the default nothing is stated of Q(a, a) against L's terms and kore.k answers the missing fact's ticket unsupported(\"KK-WAVE0-L3-UNSTATED\") (rule [t407-overload-equal-covered-only-uncovered]; unsupported(\"KK-OVL-UNCOVERED\") before OVLCOV); taken, the start is apart from every L-term and the end is {Q(a, a)}. The edit is in ovlDownMatch's rule, the meet-closed reading's verdict, which then is apart before the covered-only rule is asked"
 [[mutation.edit]]
 file = "kore.k"
-find = "=> ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool"
-replace = "=> ovlUncoveredMatch(true andBool"
+find = "ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool"
+replace = "ovlUncoveredMatch(true andBool"
+
+[[mutation]]
+id = "t407-overload-equal-taken-unclosed"
+misunderstanding = "kk:t407-overload-uncovered's reading overload-equal is taken at a family that is not meet-closed: a general production's term at arguments a more specific overload does not cover shares no element with that overload's terms, whether or not the family has a member at every meet (against the registry's decided policy meet-closed-family, parameter overload-uncovered-arguments, which there picks overload-equal-covered-only: nothing is stated of such a term, since overload-equal's distinctness of two members whose argument sorts share a lower bound no member stands at contradicts the restriction through the general one, and under it such a theory has no model, which kore.k does not test). The edit is rule [t407-overload-equal-covered-only-uncovered]'s right side, apart. native/controls/c640-ovl-not-meet-closed kills it: Q at (SortE, SortE), L at (SortV, SortE), R at (SortE, SortV), no member at (SortV, SortV), r = L(X, Y) => c, the start Q(a, a); under the default whether Q(a, a) is some L-term is not stated and kore.k answers unsupported(\"KK-WAVE0-L3-UNSTATED\"); taken, the start is apart from every L-term and the end is {Q(a, a)}"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t407-overload-equal-covered-only-uncovered]: ovlCoveredOnly(undecided(_), true) => undecided(unsupported(ticketUnstated()))"
+replace = "rule [t407-overload-equal-covered-only-uncovered]: ovlCoveredOnly(undecided(_), true) => apart"
 
 [[mutation]]
 id = "t330-distinct-taken"
@@ -3418,6 +3426,20 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading injective
     => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
        andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
        andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool (hookOf(At, F) ==String "" andBool notBool equatedSym(F) in Fu))'''
+
+# RMGUARD: the range map's guarded fact (k-rust-a8's ruling of 2026-11-30, A). An element at a
+# proper Int range and a concatenation of range maps whose ranges meet nowhere each have one value
+# (kk:t469-rangemap-element-choice-writings (1), kk:t355-rangemap-off-domain (1), the hook convention
+# kk:t405-hook-attribute [ruling.kore] (2)); kore.k reads it where a step checks its terms' one value.
+[[mutation]]
+id = "rangemap-guarded-fact-unread"
+misunderstanding = "The range map's guarded fact is not read, against k-rust-a8's ruling of 2026-11-30: R r|-> V (RANGEMAP.elementRng) at a proper Int range has one value, the range map binding each key of R to V (kk:t469-rangemap-element-choice-writings (1), the hook giving r|-> that operation, kk:t405-hook-attribute [ruling.kore] (2)), and the concatenation (RANGEMAP.concat) of range maps whose ranges meet nowhere has one value, the range map of their pairs (kk:t355-rangemap-off-domain (1)), so where a step checks that its source and successors denote one element each, such terms pass. The edit is at the labelled rule t469-rangemap-guarded-fact (kore.k section 12, headGuard), which then keeps oneValueWhy's answer, KK-WAVE0-L3-UNSTATED at r|-> and the concatenation, each declared function{}() alone. native/controls/c1787-kdrmguard-t469-rangemap-step tells it apart: go => r(rcat([5, 7) r|-> 2, [0, 2) r|-> 1)) ends {r(rcat([5, 7) r|-> 2, [0, 2) r|-> 1))} under kore.k; unread, the step's successor check answers unsupported(KK-WAVE0-L3-UNSTATED) (measured by krust krun of the mutant's own kcompile and answer.ts, RMGUARD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
+    => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))'''
+  replace = '''rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, _:KorePatterns)
+    => W'''
 
 [[mutation]]
 id = "t469-empty-range-element-empty-range-unit-taken"

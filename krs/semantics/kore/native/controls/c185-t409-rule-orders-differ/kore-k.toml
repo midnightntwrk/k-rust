@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c185-t409-rule-orders-differ.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: at the one sort SortS{}, the constants a, b and c, each stated to denote exactly one
@@ -27,8 +28,13 @@
 #   of the classes' successors would be unsound: no model has both b and c final except at n = 50.
 #   Before KDRULESITE kore.k answered open("kk:t409-priority-not-numeral"), the strict end.
 #   The alternatives part from it: under unread-is-50 r has 50, the tie, the end {b, c} (mutation
-#   t409-rule-unread-is-50-taken); left open, open("kk:t409-priority-not-numeral") (mutation
+#   t409-unread-is-50-taken-rule); left open, open("kk:t409-priority-not-numeral") (mutation
 #   opens-wherever-the-form-stands).
+#   The strict end. t409's readings part the end (unread-is-50 gives the tie and {b, c}, unstated the
+#   refusal above), and a refusal naming the unsettled entry stands in default mode only (../SCHEMA.md 2.3, the refused row's last case), so the
+#   strict end is open on kk:t409-priority-not-numeral, and the refusal is the default end, under the
+#   policy's pick unstated at "-1" (row priority-not-a-numeral, kcore/open-points.toml), as
+#   c1132-kdcollq2b-t451-keys-list-two-keys states t451's.
 
 [inputs]
 DEF = { "$file" = "c185-t409-rule-orders-differ.kore" }

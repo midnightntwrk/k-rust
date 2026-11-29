@@ -16,7 +16,9 @@
 //!
 //! The listing order and the item (classes `order` and `item`) are no mark in an execution: they
 //! are the open point collection-member-order (kk:t451-collection-member-order), which a strict
-//! run stops at, seed or none, and whose reading `value-order` an unseeded default-mode run
+//! run stops at, seed or none, where krust's order is one (a closed collection of
+//! constructor-like `KItem` members; elsewhere no answer rests on it and nothing stops), and
+//! whose reading `value-order` an unseeded default-mode run
 //! records. A sampled listing or item permutes the stored items by their count and the seed,
 //! which follows no one total order on values, so it is no `value-order`: a seeded default-mode
 //! run takes it recording no reading (`crate::builtin`'s `member_order`);

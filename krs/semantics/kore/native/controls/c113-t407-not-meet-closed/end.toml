@@ -38,7 +38,20 @@ In default mode, overload-uncovered-arguments' policy meet-closed-family picks
 overload-equal-covered-only here, since the family is not meet-closed, and the end is {c}; were
 the policy to pick overload-equal regardless of meets, the theory would have no model. The
 read-table (READINGS.toml) holds no t407 hypothesis, so that block is not stated here.
+The default end. The strict end stays open on t407, and the default end {c} is the end under the
+registry's decided policy at its one instance here, the pick overload-equal-covered-only (row
+overload-uncovered-arguments, meet-closed-family, kcore/open-points.toml), as
+c381-ovl-uncovered-ticket states the pick overload-equal at a meet-closed family. kore.k reaches it
+without reading the family: r's left side is the start itself, one symbol at the same sorts, so
+no overload rule is asked, and c is apart from every Q-term by the written sentence. So no mutant
+of t407's point moves this end except one that makes the theory have no model, which kore.k does
+not test; t407's alternatives at a family that is not meet-closed are killed by
+c640-ovl-not-meet-closed.
 '''
 
 [[end]]
 open = "kk:t407-overload-uncovered"
+
+[default_end]
+finals = ["Lblc{}()"]
+defaults = { overload-uncovered-arguments = "overload-equal-covered-only" }
