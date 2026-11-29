@@ -4,17 +4,20 @@ module C990-KDUNDESC-T792-SORT-REST
   sort SortK{} []
   // T is String's domain, by its sort hook; its name says nothing
   hooked-sort SortT{} [hook{}("STRING.String")]
+  sort SortI{} []
   symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortT{}) : SortS{} []
+  symbol Lblc{}(SortT{}, SortI{}) : SortS{} []
   symbol Lbla{}() : SortK{} []
   // srt is KREFLECTION.sort, by its hook: function, not total, as K's text declares #sort (domains.md:2381)
   hooked-symbol Lblsrt{}(SortK{}) : SortT{} [function{}(), hook{}("KREFLECTION.sort")]
+  // gk is KREFLECTION.getKLabel, by its hook: function, not total, as K's text declares getsymbol (domains.md:2383)
+  hooked-symbol Lblgk{}(SortK{}) : SortI{} [function{}(), hook{}("KREFLECTION.getKLabel")]
   // go, a and every c-term denote exactly one element
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
   axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lbla{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortI{}))) []
   // no element is both go and a c-term
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
-  // go steps to c of srt at a
-  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsrt{}(Lbla{}()))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortI{}))) []
+  // go steps to c of srt and gk at a
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsrt{}(Lbla{}()), Lblgk{}(Lbla{}()))) []
 endmodule []
