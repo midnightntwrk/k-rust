@@ -2970,6 +2970,24 @@ misunderstanding = "A probe of kk:t740-io-logtofile-trace-unit (settled), no rea
   find = '''rule [t740-log-trace-unit]: unitValue(H) => hDotK requires unitHook(H)'''
   replace = '''rule [t740-log-trace-unit]: unitValue(H) => #if H ==String "IO.traceTerm" #then hUnnamed #else hDotK #fi requires unitHook(H)'''
 
+# --- JSONK (kore.k section 11): kk:t795-json2string-non-json-term's readings off the registry's decided
+# default converted (parameter json2string-non-json-term).
+[[mutation]]
+id = "t795-syntax-taken"
+misunderstanding = "kk:t795-json2string-non-json-term's reading syntax is taken: json.md:8-12 holds at the terms of the unextended JSON sort JSON's syntax has no string for (an infinite or NaN Float, alone or as a part, and an entry standing alone), so JSON2String has no value there, json.md:35-37 notwithstanding (against the registry's decided default converted, kcore/open-points.toml json2string-non-json-term: one string no sentence names). The edit is at the labelled rule t795-json2string-converted (kore.k section 11, JSONK, jsonValue). native/controls/c1531-jsonk-t795-converted kills it: under converted the end is {c(j2s(\"k\" : true), j2s(-Infinity))}, the unnamed applications; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed'''
+  replace = '''rule [t795-json2string-converted]: jsonValue(jNon) => hNoValue'''
+
+[[mutation]]
+id = "t795-rest-taken"
+misunderstanding = "kk:t795-json2string-non-json-term's reading rest is taken: the text does not choose between json.md:35-37 and json.md:8-12 at the terms JSON's syntax has no string for, so JSON2String there is a string or none in each interpretation, a residual of unknown definedness (against the registry's decided default converted, kcore/open-points.toml json2string-non-json-term: one string no sentence names). The edit is at the labelled rule t795-json2string-converted (kore.k section 11, JSONK, jsonValue). native/controls/c1531-jsonk-t795-converted kills it: under converted the end is {c(j2s(\"k\" : true), j2s(-Infinity))}, the unnamed applications, one element each; taken, each application is a residual, whose definedness the end does not have"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed'''
+  replace = '''rule [t795-json2string-converted]: jsonValue(jNon) => hRest'''
+
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
 # decided defaults (variable-last, uncovered-rest), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.

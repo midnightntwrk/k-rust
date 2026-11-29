@@ -453,7 +453,10 @@ reason = "t745 and t746 (settled): the \\floor of a double-negation \\iff and th
 # no row of kore.k reads. HOOKS5 (2026-11-29) read IO.log and IO.traceTerm, whose value t740 states
 # (.K), by a route of their own beside KKWORLD's (kore.k section 11, IOUNIT; worldClass is N1's class
 # W, and these hooks are class P): c1302 equals its end (krust krun of kore.k at kdhooks5, answer.ts
-# --expect), and its waiver is gone.
+# --expect), and its waiver is gone. JSONK (2026-11-29) reads JSON.json2string (kore.k section 11): the
+# three waivers' `reaches` re-measured at kdjson (krust krun, answer.ts) are unchanged, c1320 and c1322
+# still at their \ceil guards and c1321 at s2j's hook ticket; c1530 and c1531 state JSON2String's ends
+# with no guard.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1320-sort-json-conversions/kore-k.toml"
@@ -468,7 +471,7 @@ program = "native/controls/c1321-json-string-conversions/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
 cites = "kk:t475-json-string-conversions"
 ticket = "KK-WAVE0-S2-HOOK"
-reason = "t475 points 1-2 (settled): JSON2String(null) and String2JSON(\"null\") are each one value no sentence names, so the end is {c(j2s(null), s2j(\"null\"))}, the unnamed applications; kore.k reads neither JSON hook and answers the hook ticket"
+reason = "t475 points 1-2 (settled): JSON2String(null) and String2JSON(\"null\") are each one value no sentence names, so the end is {c(j2s(null), s2j(\"null\"))}, the unnamed applications; since JSONK kore.k reads JSON.json2string (j2s(null) is the unnamed application, rule t475-json2string-unnamed, control c1530), but no row reads JSON.string2json: whether a string is written in valid JSON needs a JSON validator the host does not have, and deciding it otherwise would be a stand-in, so s2j(\"null\") answers the hook ticket"
 
 [[waiver]]
 check = "expectation"

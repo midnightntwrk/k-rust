@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1531-jsonk-t795-converted.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1530-jsonk-t475-json2string-unnamed's declarations, with c at (String, String). One rewrite
+#   axiom, with no guard: go => c(j2s("k" : true), j2s(-Infinity)), the entry standing alone (its key "k"
+#   injected into JSONKey, its value true from Bool) and the Float literal -Infinity injected from Float.
+#   The sorts and symbols read, as at c1530: SortJSON{} by its whole name
+#   (kk:t798-hookless-library-sort-recognition [ruling.kore] (2)), LblJSONEntry as JSON-SYNTAX's entry
+#   under every reading of kk:t790-hook-constant-recognition, the text's JSON the unextended sort.
+#   -Infinity is a Float literal (domains.md:1496), so inj of it is a term of the sort, and so is
+#   "k" : true; JSON's syntax has a string for neither (JSON excludes Infinity as a number, an entry alone
+#   is no kind of value: kk:t475-json-string-conversions (4)), so both are
+#   kk:t795-json2string-non-json-term's terms, which its subject names, not t475's.
+#   Whether j2s has a value there is t795's open point:
+#   - converted: json.md:35-37 holds there, and each application is one string no sentence names. So c's
+#     arguments each have one value, c of them is one element, final (kk:t06-final-configuration):
+#     {c(j2s("k" : true), j2s(-Infinity))}.
+#   - syntax: json.md:8-12 holds there, and each application denotes nothing. go's rule applies with a
+#     right side that has no value: kk:t03-applied-rule-blocks's question, decided applied-blocks, {}.
+#   - rest: each interpretation gives a string or none at each, so the end differs between models.
+#   The readings give different ends, so the strict end is t795's open point,
+#   open("kk:t795-json2string-non-json-term") (../SCHEMA.md 2.3, `open`). No other entry bears at the
+#   default end: t798 and t475 are settled, and t790's readings agree at a symbol whose two marks name one
+#   production. In default mode the registry's json2string-non-json-term is decided converted, and the end
+#   is {c(j2s("k" : true), j2s(-Infinity))}, the [default_end] below.
+#   What this control tells. Unlike c1322 it holds no \ceil guard, so kore.k reads it. The text-reading
+#   mutant t795-syntax-taken (JSON2String with no value at a term JSON's syntax has no string for) gives
+#   {}; t795-rest-taken a residual at each application; a reader that does not recognise the entry alone or
+#   the infinite Float as t795's class gives the ticket KK-WAVE0-S2-JSON-ARG.
+
+[inputs]
+DEF = { "$file" = "c1531-jsonk-t795-converted.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1531-JSONK-T795-CONVERTED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblj2s\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblJSONEntry\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortJSONKey\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"k\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortBool\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortJSON\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortBool\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblj2s\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortFloat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortJSON\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortFloat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinity\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
