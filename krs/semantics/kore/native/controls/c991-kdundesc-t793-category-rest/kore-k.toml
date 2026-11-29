@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c991-kdundesc-t793-category-rest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -21,6 +22,11 @@
 #   [t793-string-category-rest]). As at c820, go's one successor is c(cat("A")) where cat("A") has a value
 #   and go has no final where it has none, so the end is that one final, unconditioned (../SCHEMA.md 2.3,
 #   CONDNF).
+#   The strict end. The text does not decide t793's point: under closure-none cat("A") has no value and go
+#   has no final, {}; under any-member and rest the final holds a value no sentence names. No one end
+#   follows from the text, so the strict end is open on kk:t793-string-category-results. The end above is
+#   the [default_end], under the registry's decided default rest (parameter random-and-uuid-results,
+#   kk:t468-rand-uuid-results's row, which t793 takes over).
 #   What this control tells. t793-closure-none-taken (no value at any argument) gives go no successor under
 #   applied-blocks, {}; that is not the residual. Before KKUNDESC kore.k answered KK-WAVE0-S2-HOOK here.
 

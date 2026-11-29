@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c1491-kdsubst-t476-capture (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1491-KDSUBST-T476-CAPTURE"
+argument = '''
+The text: c1490's sorts, injections and binder lambda(KVar, Exp) : Val (substitution.md:70), the
+constructors go and c(Exp) with their one-value axioms and the apart axiom of go and c, subst{Sort}
+hooked SUBSTITUTION.substOne at the library's signature (substitution.md:95), and the one rewrite
+axiom go => c((lambda y . x)[y / x]).
+The value. Under kk:t476-substitution-capture-aware's decided variable-last (registry parameter
+substitution-variable-position) x is the KVar replaced and y the KItem put in its place (kk:t742: x
+and y two KVars). x is free in lambda y . x, and the y put in its place would be bound by lambda's y:
+the operation prevents that capture (t476 (2)), and the value is one term no sentence names (t476
+(3), kk:t14-total-no-equation's shape), the unnamed application, one element. c's one-value axiom
+gives the c-term one value; nothing applies to c-terms, so the end is that c-term, final.
+What this control tells. Under the misreading that does not prevent the capture (probe
+t476-capture-not-prevented) the value is lambda y . y; under variable-first
+(t476-variable-first-taken) y is the KVar, bound in lambda y . x, and the value is lambda y . x.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblsubst{SortExp{}}(inj{SortVal{}, SortExp{}}(Lbllambda{}(\dv{SortKVar{}}("y"), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("x")))), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("y")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("x"))))']

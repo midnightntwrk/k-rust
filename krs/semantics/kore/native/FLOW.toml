@@ -316,6 +316,79 @@ cites = "kk:t477-bytes2hex-letter-case"
 ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
 reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digits, the more significant first, so bh(i2b(2, 4660, BE)) is \"1234\" and the end is c(\"1234\"); kore.k answers the host ticket of BYTES.bytes2hex, which its host krust does not evaluate"
 
+# Batch 2 (e5's n1 case plan: c1080, c1100 to c1105, c1120 to c1126; reviewed in kdbatch2, which split
+# c1430 off c1122): 8 controls whose end the entries' rulings state, or whose open end has a
+# [default_end] under the registry's defaults, and kore.k does not reach yet. A hook no row of
+# kore.k's table reads (MAP.keys_list, MAP.values, SET.set2list, the MINT operations without a
+# signature row, IO.logString) answers KK-WAVE0-S2-HOOK; a MINT hook krust does not evaluate answers
+# its host ticket KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<OP> (mintGap); an end holding a Bytes value
+# answers KK-WAVE0-S2-BYTES-END. Each `reaches` is kore.k's answer by krust krun on the control's
+# text and start (READINGS readings{}()), of kore.k at kdbatch2 over e5-batch2 8c01eff152
+# (2026-11-29), read with answer.ts. Each waiver goes when the slice that reads its construct lands.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1080-maplists-t451-one-entry-per-key/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t451-collection-member-order"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "every reading of t451 and t206 states keys_list a list of each key once, values a list of each key's value once and Set2List an ordering of the set's members, and no point here has two items that differ: the end is r(li(k(1)), lnil, lcat(li(k(5)), li(k(5))), lnil, li(k(1)), lnil) under every reading; kore.k reads none of MAP.keys_list, MAP.values or SET.set2list and answers the hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1100-minthost-t499-wrap-shift-not/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t499-mint-result-outside-width"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t497, t499 and t500 (settled) give ~MInt, the wrapping +MInt, -MInt, *MInt, --MInt, <<MInt and both right shifts their values at width 8; the end is open on t427's spelling of the half-range results as \\dv literals, and c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8) under its decided default residue; kore.k has no signature row of these MINT hooks and answers the hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1101-minthost-t561-pow/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW\\\"\",\"String\"))" } }] }
+cites = "kk:t561-mint-pow"
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW"
+reason = "t561 (settled) makes m ^MInt n the low N bits of u(m) to the power u(n): the end is c(8p8, 0p8); kore.k answers the host ticket of MINT.pow, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1102-minthost-t560-smin/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN\\\"\",\"String\"))" } }] }
+cites = "kk:t560-mint-min-max"
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN"
+reason = "t560 (settled) makes sMinMInt the operand of the lesser signed value: the end is c(3p8, 5p8); kore.k answers the host ticket of MINT.smin, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1103-minthost-t560-umax/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX\\\"\",\"String\"))" } }] }
+cites = "kk:t560-mint-min-max"
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX"
+reason = "t560 (settled) makes uMaxMInt the operand of the greater unsigned value, in either order: the end is c(5p8, 5p8); kore.k answers the host ticket of MINT.umax, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1104-minthost-t560-umin/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN\\\"\",\"String\"))" } }] }
+cites = "kk:t560-mint-min-max"
+ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN"
+reason = "t560 (settled) makes uMinMInt the operand of the lesser unsigned value, in either order: the end is c(3p8, 3p8); kore.k answers the host ticket of MINT.umin, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1121-world-t524-log-remove-unnamed/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t524-io-log-string"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t524 (settled) states no value of #log, which is declared total, and t771 (11) gives #remove .K or an IOError, which one the world's; each application, total with its one-value fact written, is one element no sentence names (t296), so the end is the unnamed c(lg(\"hello\"), rm(\"f\"), rm(\"\")); kore.k reads IO.remove but not IO.logString and answers the hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1430-world-t788-ffi-bytes-rest/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
+cites = "kk:t788-ffi-world-results"
+ticket = "KK-WAVE0-S2-BYTES-END"
+reason = "the end is open on t788, and c(ad(emp()), nr(0, emp()), nw(0, emp())), the residuals, under t468's decided default rest and t03's applied-blocks; each residual's argument is .Bytes, a Bytes value, which kore.k carries in its internal spelling and does not write in an end (gap G10), so it answers the Bytes-end ticket; the end's emp() is the text's own pattern for that value, pending G10's written form"
+
 # An unnamed value whose data the text bounds (KDWEAKER; k-rust-a8's ruling of 2026-11-29): where
 # the text settles a value through which data an unnamed value can be, the control states the text's
 # end, and kore.k's unnamed application there is a waiver under KK-UNNAMED-DATA (TICKETS.toml), never
@@ -366,19 +439,51 @@ reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1008-kvar-token-sort/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
-cites = "kk:t742-kvar-sort"
-ticket = "KK-WAVE0-S2-DV"
-reason = "t742 (settled): each KVar token is one element given by its text, _5 and _ two, so d(_5) matches no d(_) and the end is {d(_5)}; kore.k does not read a \\dv of a sort hooked KVAR.KVar and answers the \\dv ticket"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c1040-gram-iff-forall-floor/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
 cites = "kk:t746-definedness-equality-membership"
 ticket = "KK-WAVE0-S2-SIDE"
 reason = "t745 and t746 (settled): the \\floor of a double-negation \\iff and the \\forall of a \\ceil hold everywhere and \\floor{T,S}(a) nowhere, so by t234 only the first rule applies and the end is {c1}; kore.k does not read a left side's predicate conjunct of these connectives and answers the side ticket"
+
+# REVIEW3 (e5's batch 3, 2026-11-29): four controls whose end the entries state and kore.k does not
+# reach yet. Each `reaches` is kore.k's answer by krust krun on the control's text and start
+# (READINGS readings{}()), of kore.k at kdreview3, read with answer.ts. c1320 and c1322 guard a rule
+# by \ceil of an application, a left side's predicate conjunct kore.k does not read (KK-WAVE0-S2-SIDE,
+# also at a constructor under the \ceil); c1321 applies JSON.json2string and JSON.string2json, which
+# no row of kore.k reads; c1302 applies IO.log and IO.traceTerm, whose value t740 states (.K) and
+# which kore.k does not read yet: its rule is a route of its own beside KKWORLD's (worldClass is N1's
+# class W, and these hooks are class P), left to the IO slice.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1302-io-t740-log-trace-unit/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t740-io-logtofile-trace-unit"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t740 (settled): #logToFile, #trace and #traceK are .K at every argument, so the end is c(dotk() x5); kore.k reads neither IO.log nor IO.traceTerm and answers the hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1320-sort-json-conversions/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
+cites = "kk:t475-json-string-conversions"
+ticket = "KK-WAVE0-S2-SIDE"
+reason = "t475 points 1-2 and t798 (settled): JSON2String({ \"k\" : true }) and String2JSON(\"null\") each have one value, so both \\ceil guards hold and the end is {d, e}; kore.k does not read a left side's \\ceil conjunct and answers the side ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1321-json-string-conversions/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t475-json-string-conversions"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t475 points 1-2 (settled): JSON2String(null) and String2JSON(\"null\") are each one value no sentence names, so the end is {c(j2s(null), s2j(\"null\"))}, the unnamed applications; kore.k reads neither JSON hook and answers the hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1322-json2string-entry-alone/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
+cites = "kk:t795-json2string-non-json-term"
+ticket = "KK-WAVE0-S2-SIDE"
+reason = "t795 decided converted (json2string-non-json-term): JSON2String(\"k\" : true) is one string no sentence names, so the \\ceil guard holds and the end is {d}; kore.k does not read a left side's \\ceil conjunct and answers the side ticket"
 
 [[waiver]]
 check = "expectation"
@@ -403,14 +508,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-S
 cites = "kk:t751-string-literal-pattern"
 ticket = "KK-WAVE0-S2-STRING"
 reason = "t751 (3) and (7), refuses = true: an axiom whose pattern is a string literal alone leaves the module no theory, so a run asked of it is refused naming t751; kore.k answers the ticket of a string literal written as a pattern"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1062-sort-id-kvar-token/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
-cites = "kk:t742-kvar-sort"
-ticket = "KK-WAVE0-S2-DV"
-reason = "t742 (settled): the KVars x, _ and _5 are three elements, and the written apart sentence of t401 (2) parts the injected KVar x from every injected Id, so neither bad rule matches and the end is c(inj(x), _5); kore.k does not read a \\dv of a sort hooked KVAR.KVar and answers the \\dv ticket"
 
 [[waiver]]
 check = "expectation"

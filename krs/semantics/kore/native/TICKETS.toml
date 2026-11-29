@@ -192,6 +192,13 @@ function = "ticketDvMatch"
 prose = "A match that reads a \\dv against an application, or two \\dv of different sorts: a left side's or an equation's argument pattern against a \\dv value, an application at a hooked sort there being kk:t103-ctor-hooked-sort's question, or since H3 a left side's or argument pattern's \\dv against an application value; or two values compared one of which is no \\dv (match, dvMatch). Since H1 two \\dv of one sort are decided by the literal facts, a left side's since H3."
 
 [[ticket]]
+ticket = "KK-WAVE0-S2-SUBST-UNREAD"
+family = "KK-WAVE0-S2"
+construct = "SUBSTITUTION argument not read"
+function = "ticketSubstUnread"
+prose = "SUBSTSLICE (kore.k section 16): SUBSTITUTION.substOne or substMany at a passing instance whose argument holds a value the substitution walk does not read (an unnamed or residual application, a collection term, a binder of other than two arguments, kk:t796-binder-middle-nonterminals, or one whose first argument is no KVar \\dv), a KVar \\dv with no literal, or a KVar place or map key the facts do not decide (no KVar sort declared, not exactly one injection symbol, a match against an injected KVar not apart). Where the walk also meets an argument kk:t476-substitution-capture-aware (7) names uncovered, that point's decided rest answers instead."
+
+[[ticket]]
 ticket = "KK-WAVE0-S2-HOOK-LIT"
 family = "KK-WAVE0-S2"
 construct = "H1 hook at a text no literal"

@@ -148,6 +148,8 @@ t183-rest-taken = ["defaults"]
 t176-description-taken = ["defaults"]
 t176-below-length-taken = ["defaults"]
 t176-1898-holds-taken = ["defaults"]
+t733-every-index-taken = ["defaults"]
+t733-left-to-right-taken = ["defaults"]
 t186-rest-taken = ["defaults"]
 t186-equation-taken = ["defaults"]
 t186-description-past-length-taken = ["defaults"]
@@ -271,6 +273,8 @@ t144-infinity-token-one-value-unread = ["defaults"]
 # as readings; the -unread mutants probes).
 t144-infinity-sign-rest-taken = ["defaults"]
 t144-infinity-sign-unread = ["defaults"]
+# REVIEW3: floatFormat at a token under a one-letter conversion by t144's decided ends and t472 (4)(d).
+t144-floatformat-rest-taken = ["defaults"]
 t90-out-of-range-one-value-unread = ["defaults"]
 t90-out-of-range-finite-outside-format-taken = ["defaults"]
 t90-out-of-range-overflow-to-infinity-taken = ["defaults"]
@@ -287,6 +291,7 @@ t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
 t206-rest-taken = ["defaults"]
+t206-empty-some-value-taken = ["defaults"]
 t451-rest-taken = ["defaults"]
 nd-choice-least-in-kore-order = ["defaults"]
 nd-choice-first-written = ["collections"]
@@ -358,13 +363,15 @@ t296-undescribed-none-unread = ["hooks"]
 t792-closure-none-taken = ["defaults"]
 t793-closure-none-taken = ["defaults"]
 t793-any-member-taken = ["defaults"]
-t468-undescribed-closure-none-taken = ["defaults"]
+t468-closure-none-taken-undescribed = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
-# decided rest (t468-world-closure-none-taken is t468's reading). A written one-value fact: the unnamed
+# decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
+# readings). A written one-value fact: the unnamed
 # application by the settled kk:t771-io-world-hooks (11) at IO.remove and kk:t296-total-silent-hook
 # elsewhere (probes of the reading t296 rejects, no reading claimed). FFI.free's stated .K by the
 # settled kk:t778-ffi-hooks-ffitype (2) (t778-free-rest-unread, a departure, no reading claimed).
-t468-world-closure-none-taken = ["defaults"]
+t468-closure-none-taken-world = ["defaults"]
+t468-any-member-taken-world = ["defaults"]
 # KDPARAM: UNIFICATION's seven take t468's point in kk:t789-unification-world-results (5), with its
 # readings, decided rest by t468's row, at a rule of their own (t789-unification-rest), at declarations
 # with and without sort parameters.
@@ -386,6 +393,11 @@ t717-update-improper-range-update-unchanged-taken = ["defaults"]
 t717-update-improper-range-rest-taken = ["defaults"]
 t717-remove-improper-range-remove-unchanged-taken = ["defaults"]
 t717-remove-improper-range-remove-no-value-taken = ["defaults"]
+t476-variable-first-taken = ["defaults"]
+t476-position-rest-taken = ["defaults"]
+t476-uncovered-no-value-taken = ["defaults"]
+t476-capture-not-prevented = ["hooks"]
+t476-bound-replaced = ["hooks"]
 t770-exhaustive-taken = ["defaults"]
 # Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
 # from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at

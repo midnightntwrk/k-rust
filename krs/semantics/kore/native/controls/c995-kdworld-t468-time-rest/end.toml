@@ -25,10 +25,20 @@ c(v) is go's one successor, final (kk:t06-final-configuration); where it is none
 (kk:t10-fn-innermost (2)) and go has no final. So in every model c(tm()) denotes exactly the finals, its
 definedness condition absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
 CONDNF), as at c993. The end is that one final, unconditioned.
-What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
+The strict end. The text does not decide t787's point at IO.time: under closure-none tm() has no value
+and go has no final, {}; under any-member and rest the final holds a value no sentence names. No one
+end follows from the text, so the strict end is open on kk:t787-io-world-results. The end above is the
+[default_end], under the registry's decided defaults it rests on: rest (parameter
+random-and-uuid-results, kk:t468-rand-uuid-results's row, which t787 (4) takes at the IO hooks) and
+t03's applied-blocks (parameter rule-blocks-with-undefined-result), as at c1120.
+What this control tells. t468-closure-none-taken-world (no value at any argument) gives go no
 successor under applied-blocks, {}; that is not the residual. Before KKWORLD kore.k answered
 KK-WAVE0-S2-HOOK here.
 '''
 
 [[end]]
+open = "kk:t787-io-world-results"
+
+[default_end]
 finals = ['Lblc{}(Lbltm{}())']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

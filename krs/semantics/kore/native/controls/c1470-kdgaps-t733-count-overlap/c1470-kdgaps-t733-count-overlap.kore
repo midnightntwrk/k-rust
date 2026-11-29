@@ -1,0 +1,18 @@
+[]
+module C1470-KDGAPS-T733-COUNT-OVERLAP
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}) : SortS{} []
+  // cnt is STRING.countAllOccurrences, by its hook: function and total, as K's text declares it (domains.md:1855)
+  hooked-symbol Lblcnt{}(SortT{}, SortT{}) : SortN{} [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}))) []
+  // go steps to c of the count of "aa" in "aaa", whose two occurrences overlap, and in "aabaa", whose two do not
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblcnt{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("aa")), Lblcnt{}(\dv{SortT{}}("aabaa"), \dv{SortT{}}("aa")))) []
+endmodule []

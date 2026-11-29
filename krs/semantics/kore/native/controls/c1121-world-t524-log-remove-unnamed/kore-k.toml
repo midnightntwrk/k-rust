@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1121-world-t524-log-remove-unnamed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Case plan group io-total-unnamed (n1/CASEPLAN.toml): IO.logString and IO.remove, total and with no
+#   stated value.
+#   The text: K declared by that name, with no constructor; String declared with hook{}("STRING.String");
+#   constructors go and c(K, K, K), K-shaped (one value each, injective, no confusion, no junk); lg and rm
+#   declared with hook{}("IO.logString") and hook{}("IO.remove") at (String) : K, K's signatures for #log
+#   and #remove (domains.md:2678, 2657), each function{}() and total{}() with the functional axiom
+#   kompile writes for a symbol declared total; and the one rewrite axiom go => c(lg("hello"), rm("f"),
+#   rm("")), each string a \dv of String. No name is read but SortK{} (kk:t453-k-kitem-sort-hooks).
+#   The signatures. SortK{} by name and String by its sort hook are sorts at which K's text states both
+#   hooks (kk:t405-hook-attribute [ruling.kore] (2)). K's text states no value of either at any
+#   argument, so the symbol convention adds no sentence at them. Each string is one element of String
+#   (t405 [ruling.kore] (3)).
+#   The value of lg("hello"). #log is total: at every string it has exactly one value, an element of K,
+#   and no sentence names it; .K is stated of #logToFile and of #trace, not of #log
+#   (kk:t524-io-log-string). The written one-value fact states exactly one value, so lg("hello") is one
+#   K no sentence names: the unnamed application, which stands as itself
+#   (kk:t296-total-silent-hook (1), (3)).
+#   The values of rm("f") and rm(""). #remove gives .K or an IOError, and which one is the world's
+#   (kk:t771-io-world-hooks (1), (11)); it is declared total and the one-value fact is written, so each
+#   application is one element no sentence names (t771 (11); kk:t296-total-silent-hook (1), (3)): the
+#   unnamed application, as at c996. rm("f") and rm("") are applications at two different strings, and no
+#   sentence states them equal or apart; each is written as itself.
+#   No constructor of K is declared, so no sentence of the text bounds K's elements, and no axiom matches
+#   on any of the three applications. t468's point (whether an application has a value) does not arise:
+#   each hook carries a written one-value fact (kk:t468-rand-uuid-results (5)).
+#   The step. go's one rewrite axiom has no requires and no competitor, so it applies at go. Its right
+#   side c(lg("hello"), rm("f"), rm("")) is one element, c being a constructor at three arguments each
+#   one element; it is go's one successor, and no axiom rewrites it: final (kk:t06-final-configuration).
+#   No unsettled entry bears: the end is that one final in every model.
+#   What this control tells. A reading of #log's returnsUnit as stating .K (the step t524 rejects) gives
+#   c of .K at the first argument; the reading "no value where none is stated", which t296 rejects, gives
+#   go no successor, {}. Kept apart from IO.log and IO.traceTerm, where .K is stated.
+
+[inputs]
+DEF = { "$file" = "c1121-world-t524-log-remove-unnamed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1121-WORLD-T524-LOG-REMOVE-UNNAMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbllg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"hello\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"f\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
