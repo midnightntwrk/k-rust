@@ -2426,6 +2426,7 @@ mod tests {
             by_signature: BTreeMap::from([((Label::new("f"), vec![int]), vec![0])]),
             failure: None,
             generated: BTreeMap::new(),
+            premise_rules: Vec::new(),
         };
         let attributes = KAttributes::default();
         let equation = equation_info(&left, &attributes, &catalog)
@@ -2524,6 +2525,7 @@ mod tests {
                 by_signature: BTreeMap::from([((Label::new("f"), vec![int.clone()]), vec![0])]),
                 failure: None,
                 generated: BTreeMap::new(),
+                premise_rules: Vec::new(),
             };
             let left = Term::apply("f", vec![variable("X")]);
             let attributes = KAttributes::default();
@@ -2621,6 +2623,7 @@ mod tests {
             by_signature: BTreeMap::from([((Label::new("f"), vec![pair.clone()]), vec![0])]),
             failure: None,
             generated: BTreeMap::new(),
+            premise_rules: Vec::new(),
         };
         let x = Term::Variable {
             name: "X".into(),
@@ -2996,6 +2999,7 @@ mod tests {
             by_signature: BTreeMap::from([((Label::new("f"), vec![int]), vec![0])]),
             failure: None,
             generated: BTreeMap::new(),
+            premise_rules: Vec::new(),
         };
         let attributes = KAttributes::default();
         let equation = equation_info(&left, &attributes, &catalog)
