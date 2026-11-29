@@ -104,6 +104,9 @@
 //      (a `\dv`'s sort: c80; an injection's target: c440, c442, c443, c701, c702). Every final of
 //      a search from a start at sort S is at S (each `\rewrites{S}` relates two patterns of S), so
 //      the binding reads that `(null)` as S; a `(null)` anywhere else it refuses, naming the final.
+//      S is the sort of the start as the interpreter is given it, which here is PGM itself (step
+//      3 wraps nothing); an adapter that wraps the start must pass the wrapped start's sort and
+//      unwrap only after the fill.
 //      Where the binding refuses to respell one (above range, unreadable), the end is read by
 //      normalizeLlvmEndNative instead, keeping that Float as the backend wrote it, and the refusal
 //      is the evidence line's `float_spelling_refused` (with `floats` and the raw end); then finals-answer.mts
