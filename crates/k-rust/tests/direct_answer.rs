@@ -1158,14 +1158,11 @@ fn a_record_without_readings_does_not_read() {
     let error = RecordDocument::from_json(&without.to_string()).unwrap_err();
     assert!(error.to_string().contains("readings"), "{error}");
     let picked = json!({"answer": "exhausted", "cause": "the depth bound", "readings": [],
-        "picks": [{"row": "string-count-overlapping-occurrences", "pick": "left-to-right"}]});
+        "picks": [{"row": "rangemap-choice-which-key", "pick": "least-first"}]});
     let document = RecordDocument::from_json(&picked.to_string()).unwrap();
     assert_eq!(
         document.picks,
-        [pick(
-            "string-count-overlapping-occurrences",
-            "left-to-right"
-        )]
+        [pick("rangemap-choice-which-key", "least-first")]
     );
 }
 

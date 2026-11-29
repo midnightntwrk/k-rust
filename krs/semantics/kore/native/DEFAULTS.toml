@@ -11,8 +11,8 @@
 #                                      the KORE `label` attribute of each choice rule, as kore.k's
 #                                      `rule [<label>]: ...` compiles in module KORE-NATIVE
 #
-# A policy default (a8, graph v79; registry rows of `policy` and `picks`: t424, t425, t202, t208
-# today) mirrors the registry, `policy` and `picks` in place of `reading`, with a table of
+# A policy default (a8, graph v79; registry rows of `policy` and `picks`: t424, t425, t202, t208,
+# t409 today) mirrors the registry, `policy` and `picks` in place of `reading`, with a table of
 # the controls that exercise each pick:
 #
 #   [[default]]
@@ -338,15 +338,27 @@ parameter = "function-application-without-equation"
 reading = "kk:t13-fn-no-equation#rest"
 labels = ["KORE-NATIVE.t13-rest"]
 
-# KDROWS3: t409's unstated, at an equation axiom's number (numReadings's classes and their ends'
-# combination). KDRULESITE: at a rewrite axiom beside another at the start's sort (prepareAt,
-# badBears), the classes of the rule's number, each run from the start (ruleOrders's rule
-# [t409-unstated-rule]), their ends combined by orderEnds (refused naming t409 where two differ).
+# rel64: t409's policy nonnegative-numeral-else-unstated. as-integer where the argument is a sign
+# followed by digits naming a non-negative integer ("+5" is 5, "-0" is 0): section 1's classifier,
+# [t409-nonnegative-numeral-as-integer], makes the mark nums, as the digits alone are, so it reaches
+# rules and equations alike. unstated at every other form: KDROWS3, at an equation axiom's number
+# (numReadings's classes and their ends' combination, [t409-unstated], [t409-unstated-ends]);
+# KDRULESITE, at a rewrite axiom beside another at the start's sort (prepareAt, badBears), the
+# classes of the rule's number, each run from the start (ruleOrders's rule [t409-unstated-rule]),
+# their ends combined by orderEnds (refused naming t409 where two differ). Alternatives:
+# t409-nonnegative-numeral-unread-taken (every signed form unstated; c1731, c1732),
+# t409-minus-zero-unstated-taken ("-0" unstated; c1732), as-integer at a negative integer,
+# t409-as-integer-taken (c21); unread-is-50, which the policy never picks, t409-unread-is-50-taken
+# (c21) and t409-rule-unread-is-50-taken (c185).
 [[default]]
 entry = "kk:t409-priority-not-numeral"
 parameter = "priority-not-a-numeral"
-reading = "kk:t409-priority-not-numeral#unstated"
-labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends", "KORE-NATIVE.t409-unstated-rule"]
+policy = "nonnegative-numeral-else-unstated"
+picks = ["as-integer", "unstated"]
+labels = ["KORE-NATIVE.t409-nonnegative-numeral-as-integer", "KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends", "KORE-NATIVE.t409-unstated-rule"]
+[default.controls]
+as-integer = ["c1731-kdv4-t409-plus-numeral", "c1732-kdv4-t409-minus-zero"]
+unstated = ["c21-t409-equation", "c185-t409-rule-orders-differ"]
 
 # SETVARSLICE (kore.k section 2a): a rewrite axiom with a free set variable is a rule of the step,
 # an instance at some valuation, set variables included; where the set variable only passes beside
@@ -409,8 +421,9 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 
 # t468's point at further hooks (rel32, 2026-11-29): each family entry has a registry row of its own,
 # decided rest as t468's random-and-uuid-results is, and a row here citing the rule that answers it.
-# kk:t741-kreflection-unparsekore's unparsekore-results has none: kore.k answers no rule at printKORE
-# yet (READINGS-BASELINE.toml, NDHOOKS).
+# kk:t741-kreflection-unparsekore's unparsekore-results is decided any-member (rel64), and has no row:
+# kore.k answers no rule at printKORE yet (the gate's KK-WAVE0-S2-HOOK; READINGS-BASELINE.toml,
+# NDHOOKS; owed, DEFAULTS-EXEMPT.toml).
 # KKUNDESC, section 11 HOOK-UNDESCRIBED, undRest: a hook K's text describes nowhere, declared a
 # function with no one-value fact (kk:t405-hook-attribute reason (14)), takes t468's point; the
 # application stays a residual (the gate's KK-WAVE0-S2-HOOK it answered before). At MINT.sext and
@@ -962,20 +975,19 @@ parameter = "count-empty-needle"
 reading = "kk:t176-count-empty-needle#description"
 labels = ["KORE-NATIVE.t176-count-empty-description"]
 
-# countDom (KDGAPS): countAllOccurrences(S, T) at a non-empty T two of whose occurrences in S overlap
-# (overlapIn, decided on the host strings), decided rest (the registry row departs from both readings,
-# the prose's every index and the equations' left to right), the application staying a residual.
-# Where no two overlap both readings give one count, kk:t732-string-count-replace-ordinary's (h2In).
-# replaceAll does not pass through the rule (t733 (6) does not rule it). The entry writes no
-# [[reading]] rest; its alternatives are its readings, each one edit of the rule: every-index,
-# t733-every-index-taken (countEach); left-to-right, t733-left-to-right-taken (countN). Control:
-#   c1470-kdgaps-t733-count-overlap: cnt("aaa", "aa"), the residual, and cnt("aabaa", "aa"), 2 (the
-#                                    needle overlaps itself, its occurrences here do not), which kills both.
+# countDom (KDGAPS; rel64): countAllOccurrences(S, T) at a non-empty T two of whose occurrences in S
+# overlap (overlapIn, decided on the host strings), decided left-to-right: the equations' count
+# (countN). Where no two overlap both readings give one count, kk:t732-string-count-replace-ordinary's
+# (h2In). replaceAll does not pass through the rule; its value is kk:t785-replace-overlap's, settled.
+# Alternatives, each one edit of the rule: every-index, t733-every-index-taken (countEach); rest,
+# the decision rel64 replaces, t733-rest-taken (h2Rest). Control:
+#   c1470-kdgaps-t733-count-overlap: cnt("aaa", "aa"), 1, and cnt("aabaa", "aa"), 2 (the needle
+#                                    overlaps itself, its occurrences here do not), which kills both.
 [[default]]
 entry = "kk:t733-string-count-overlap"
 parameter = "string-count-overlapping-occurrences"
-reading = "kk:t733-string-count-overlap#rest"
-labels = ["KORE-NATIVE.t733-count-overlap-rest"]
+reading = "kk:t733-string-count-overlap#left-to-right"
+labels = ["KORE-NATIVE.t733-count-overlap-left-to-right"]
 
 # replaceEmptyPick (KDSTR4; R51A, rel51): replace(S, "", R, k) at k > 0, S of length n, decided
 # description at every k (R before each of the first min(k, n + 1) indices), one rule. Alternatives:
