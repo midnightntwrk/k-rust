@@ -511,6 +511,14 @@ reason = "t751 (3) and (7), refuses = true: an axiom whose pattern is a string l
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c1415-range5-t716-choice-rest/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-REST\\\"\",\"String\"))" } }] }
+cites = "kk:t716-rangemap-choice-which-key"
+ticket = "KK-WAVE0-S2-RANGE-REST"
+reason = "t716's decided rest at a map binding two keys: the end is the start's choice application t(ch(M)) (RANGEREV, derived from the entries); kore.k builds no defined residual over the bound keys there and answers the ticket"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c1063-sort-library-constructor-sorts/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
 cites = "kk:t782-unification-world"
