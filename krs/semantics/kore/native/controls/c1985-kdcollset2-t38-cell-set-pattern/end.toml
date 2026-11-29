@@ -46,9 +46,16 @@ also a valuation beside each C, four finals (mutation t207-dedup-taken-cellset);
 concatenation there is not stated, so the valuations cannot all be computed and the pattern stays on
 the gate's ticket KK-WAVE0-S2-HOOK-LHS (mutation t207-rest-taken-cellset).
 The end: the two finals r(x(1), xitem(x(2))) and r(x(2), xitem(x(1))).
+The strict end. Since the other readings at (5) move the end, it is open on
+kk:t207-hook-result-sort, and the default end above follows from the registry's decided reading (row
+hook-at-declared-sort, hook-carries, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t207-hook-result-sort"
+
+[default_end]
+defaults = { hook-at-declared-sort = "hook-carries" }
 finals = [
   '''Lblr{}(Lblx{}(\dv{SortI{}}("1")), Lblxitem{}(Lblx{}(\dv{SortI{}}("2"))))''',
   '''Lblr{}(Lblx{}(\dv{SortI{}}("2")), Lblxitem{}(Lblx{}(\dv{SortI{}}("1"))))''',

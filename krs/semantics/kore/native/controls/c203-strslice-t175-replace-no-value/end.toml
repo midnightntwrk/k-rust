@@ -30,7 +30,16 @@ So the rule applies at go and gives it no successor, go is no final configuratio
 What this control tells. Under t175's reading some-value the application is a string no sentence
 names (KK-WAVE0-S2-STR-UNNAMED); under rest the run cannot be run to an end under every
 interpretation (KK-WAVE0-S2-REPLACE-NEG). Neither is {}.
+The strict end. Both points move the end (under some-value go steps to a c-term; under
+undefined-rhs-does-not-block go is final, {go}), so the strict end is open on kk:t03-applied-rule-blocks
+and kk:t175-replace-negative-count. The default end {} follows from the registry's decided readings
+(rows replace-negative-count, no-value, and rule-blocks-with-undefined-result, applied-blocks,
+kcore/open-points.toml).
 '''
 
 [[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t175-replace-negative-count"]
+
+[default_end]
 finals = []
+defaults = { replace-negative-count = "no-value", rule-blocks-with-undefined-result = "applied-blocks" }

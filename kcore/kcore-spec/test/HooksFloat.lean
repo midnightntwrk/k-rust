@@ -100,7 +100,7 @@
   1. Thin formats have the same operations over the data of their format. At p1x1, admission
      constrains the maximum to one of its two zero encodings.
   2. The t140 and t142 rows require nearest-even finite arithmetic and conversions. The t90
-     reader also accepts the finite band above MAX and tiny values rounding to signed zero.
+     reader rounds the finite band above MAX to MAX, overflow to signed infinity, and tiny values to signed zero.
   3. Special data. The measured readings of kk:t143-float-special-operands supply the zero-result
      signs of addition and subtraction, division at a zero divisor, floor at an infinity, and abs
      and negation at NaN or infinity. Absolute value maps both zeros to +0. Floor at NaN and ceil and trunc
@@ -1174,6 +1174,7 @@ def lits : List (String × GroundTerm) :=
   [("1e-46f", z), ("0.0f", z), ("-0.0f", nz), ("1.0f", one), ("-1.0f", mone), ("0.5f", half), ("1.5f", oneHalf),
    ("2.0f", two), ("2.5f", twoHalf), ("-2.5f", mtwoHalf), ("3.0f", three), ("5.0f", five), ("6.0f", six),
    ("1.0p24x8", one), ("1.5e0f", oneHalf), ("Infinityf", inf), ("-Infinityf", minf), ("NaNf", nan),
+   ("1e39f", inf), ("-1e39f", minf),
    ("0.0", z64), ("0.0d", z64), ("0.0p53x11", z64), ("-0.0", nz64), ("1.0", one64), ("1.5", oneHalf64),
    ("-2.0", mtwo64), ("NaN", nan64)]
 
@@ -1181,11 +1182,9 @@ def lits : List (String × GroundTerm) :=
 theorem lits_read : lits.all (fun l => (Parse.floatLit? l.1).map (GroundTerm.dv Srt.float) == some l.2) = true := by
   decide +kernel
 
-/-- Literals whose datum the prose does not state (finding 2): `16777217.0f`, 2^24 + 1, halfway
-between 2^24 and 2^24 + 2, the data of binary32 there; `1e39f`, above its largest finite datum
-(about 3.4 × 10^38); `1e-46f`, nonzero and nearer to zero than to its smallest positive datum
-2^-149 (about 1.4 × 10^-45). -/
-def litsRefused : List String := ["16777217.0f", "1e39f", "-1e39f"]
+/-- `16777217.0f` is halfway between two binary32 data, 2^24 and 2^24 + 2.
+The literal reading leaves this interior tie open. -/
+def litsRefused : List String := ["16777217.0f"]
 
 /-- **The reader refuses each.** -/
 theorem lits_refused : litsRefused.all (fun l => (Parse.floatLit? l).isNone) = true := by

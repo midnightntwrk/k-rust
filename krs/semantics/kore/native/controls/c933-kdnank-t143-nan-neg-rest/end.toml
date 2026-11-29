@@ -27,6 +27,10 @@ one element, so the application has one value in each interpretation, a datum no
 the application stands unnamed in the c-term (rule t143-nan-sign-after-negation-rest), which denotes
 one element, and c's one-value axiom gives the c-term one value; nothing applies to c-terms, so the
 end is {c(neg(NaN))}.
+neg-nan's decided reading does not settle the end: under its other reading, rest, --Float NaN is
+likewise one datum of the format no sentence names, the same unnamed application in the c-term. That
+the literal is one element rests on nan-literal-identity's one reading, one-positive-nan, whose
+alternatives are probes, not readings (t90 (3)).
 What this control tells. Under the probe alternative sign-kept (--Float of the literal is the
 literal's element; mutation t143-nan-sign-after-negation-sign-kept-taken) the value is written as that
 element, {c(NaNp53x11)}. Before KDNANK kore.k answered KK-WAVE0-S2-FLOAT-NAN here. PROBE14's cases

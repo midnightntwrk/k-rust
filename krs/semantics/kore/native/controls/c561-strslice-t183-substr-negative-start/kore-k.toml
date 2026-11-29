@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c561-strslice-t183-substr-negative-start.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -27,6 +28,9 @@
 #   {c("ab", "", "abc")} (kk:t06-final-configuration).
 #   What this control tells. t183-rest-taken answers KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value
 #   no sentence names; that is not {c("ab", "", "abc")}.
+#   The strict end. Under rest the three values are strings no sentence names, so the strict end is
+#   open on kk:t183-substr-negative-start, and the default end above follows from the registry's decided
+#   reading (row substr-negative-start, characters-in-range, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c561-strslice-t183-substr-negative-start.kore" }
