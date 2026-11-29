@@ -153,11 +153,14 @@ impl Drop for Held {
 }
 
 /// What a command's work ahead (`run --jobs`: the leads and the rests made ahead, kink-flow
-/// `search::ahead`) was admitted and refused, for the run's progress lines. A refusal counts each
-/// time a job ahead asked and was not admitted, by the first condition that held it back: a
-/// call's own job waiting (`call_first`), the leads' runs budget (`budget`), the ceiling of jobs
-/// running (`ceiling`), or the memory (`memory`). No row, record, document or lock reads it: it
-/// depends on the schedule.
+/// `search::ahead`) was admitted and refused, for the run's progress lines. A refusal counts a
+/// job ahead held back once for each reason it was held back by, the first condition that held
+/// it: a call's own job waiting (`call_first`), the leads' runs budget (`budget`), the ceiling of
+/// jobs running (`ceiling`), or the memory (`memory`). A job asked again after a wake-up and held
+/// for the same reason is not counted again; held for another, it counts once under that one.
+/// So `call_first` counts the jobs ahead that gave way to a call's job, which itself waits for
+/// the memory or the ceiling. No row, record, document or lock reads it: it depends on the
+/// schedule.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct AheadStats {
     /// Jobs ahead admitted.
@@ -174,6 +177,15 @@ pub struct AheadStats {
     pub budget: u64,
     pub ceiling: u64,
     pub memory: u64,
+}
+
+/// The first condition that held a job ahead back ([`AheadStats`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum HeldBack {
+    CallFirst,
+    Budget,
+    Ceiling,
+    Memory,
 }
 
 /// The mutant runs the leads made ahead may hold (`run --jobs`, kink-flow `search::ahead`): each
@@ -390,6 +402,8 @@ impl Admission {
             .unwrap_or_else(PoisonError::into_inner);
         // Whether this job of a call's own pool is counted waiting.
         let mut waits = false;
+        // The reason this job ahead was last counted held back, if any ([`AheadStats`]).
+        let mut held_by = None;
         loop {
             // A lead starts only once no call job waits and the budget has a run left; neither
             // has an idle escape, since a lead not made is only dropped at its turn.
@@ -440,19 +454,30 @@ impl Admission {
                     });
             if !admitted && ahead.is_some() {
                 let call_first = in_flight.waiting > 0;
-                let stats = &mut in_flight.stats;
                 let reason = if !ahead_free {
                     if call_first {
-                        &mut stats.call_first
+                        HeldBack::CallFirst
                     } else {
-                        &mut stats.budget
+                        HeldBack::Budget
                     }
                 } else if ceiling_full {
-                    &mut stats.ceiling
+                    HeldBack::Ceiling
                 } else {
-                    &mut stats.memory
+                    HeldBack::Memory
                 };
-                *reason += 1;
+                // Counted once per job and reason: a job woken by an unrelated event and held
+                // back again for the same reason is still the one hold (record32 counted 8888
+                // wake-ups "for a call's job" over 13 jobs admitted).
+                if held_by != Some(reason) {
+                    held_by = Some(reason);
+                    let stats = &mut in_flight.stats;
+                    *match reason {
+                        HeldBack::CallFirst => &mut stats.call_first,
+                        HeldBack::Budget => &mut stats.budget,
+                        HeldBack::Ceiling => &mut stats.ceiling,
+                        HeldBack::Memory => &mut stats.memory,
+                    } += 1;
+                }
             }
             if admitted {
                 if waits {
@@ -815,14 +840,15 @@ mod tests {
                 std::thread::yield_now();
             }
             assert_eq!(admission.ahead_stats().admitted, 0);
-            // Nothing running and nothing held: the lead's idle escape lets it start.
+            // Ending the call's job wakes the lead, which a job running still holds back by the
+            // memory: the same hold, not counted again. Nothing running and nothing held: the
+            // lead's idle escape lets it start.
             drop(call);
             drop(running);
             lead.join().unwrap();
         });
         let stats = admission.ahead_stats();
-        assert_eq!((stats.admitted, stats.ceiling), (1, 0));
-        assert!(stats.memory >= 1, "{stats:?}");
+        assert_eq!((stats.admitted, stats.ceiling, stats.memory), (1, 0, 1), "{stats:?}");
         // 5 MiB: twice the reserve and more, so work ahead starts beside a running job.
         crate::compare::jobs::TEST_MEMORY.with(|memory| {
             memory.set(Some(|| {
