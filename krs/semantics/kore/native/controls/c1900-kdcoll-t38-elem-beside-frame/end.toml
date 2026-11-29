@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c1900-kdcoll-t38-elem-beside-frame (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDCOLL); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries kk:t38-collection-patterns [ruling]'s Map instance: one element
+# pattern beside one frame variable, at a map of two pairs, a successor for each pair.
+module = "C1900-KDCOLL-T38-ELEM-BESIDE-FRAME"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (S's no-junk axiom
+is the tool's, which names no successor).
+The text: KItem declared with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element symbol elem
+declared at (KItem, KItem); unit, elem and concat by their MAP hooks at the library's signature, as in
+c278-n16-map-two-frames; a of one argument at M and b of two, at (KItem, M), both of sort S; the
+one-value axioms of every a-term, b-term, unit-term and elem-term; a's and b's no-confusion axioms
+(a(X) /\ a(Y) -> a(X /\ Y), and b's argument by argument); the apart axiom \not(\and(a(X0), b(Y0, Y1)));
+S's no-junk axiom (a- and b-terms); and the rewrite axiom a(concat(elem(K, V), M)) => b(K, M), K and V
+element variables of KItem and M of M. The start is a(concat(elem(1, 2), elem(3, 4))).
+The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c278; \dv{KItem}("1") to
+("4") are the integers 1 to 4, one element each, pairwise apart (kk:t405-hook-attribute [ruling.kore]
+(3)).
+The start. elem(1, 2) and elem(3, 4) are the maps of the pairs 1 |-> 2 and 3 |-> 4
+(kk:t34-collection-values); their keys 1 and 3 are apart, so concat gives m, the map of both pairs
+(kk:t36-map-concat [ruling.kore] (3)), and the start is a(m), one element by a's one-value axiom.
+The match. The rewrite axiom holds at every valuation of K, V and M, and at each it gives every element
+its left side denotes a successor among those its right side denotes (kk:t38-collection-patterns
+[ruling] reason (2)). By a's no-confusion axiom, a(concat(elem(K, V), M)) denotes a(m) exactly where
+concat(elem(K, V), M) denotes m. By kk:t38-collection-patterns [ruling.kore] (2), which rests on
+kk:t36-map-concat [ruling.kore] (2) and (3) and kk:t34-collection-values [ruling.kore] (3), that is
+exactly where K |-> V is a pair of m and M is the map of m's other pairs: two valuations, K = 1, V = 2,
+M = 3 |-> 4, and K = 3, V = 4, M = 1 |-> 2. Elsewhere (K |-> V no pair of m, or M not the rest) the
+left side denotes another map or nothing, and the axiom states nothing at a(m).
+The step. a(m) has a successor at each valuation, b(1, 3 |-> 4) and b(3, 1 |-> 2), each one element by
+b's one-value axiom, and no other (kk:t38-collection-patterns [ruling] reason (5),
+kk:t02-step-successors [ruling.kore] (2) and (3)); [ruling]'s own instance, a((1 |-> 2) (3 |-> 4)) with
+the successors k(1) and k(3), is this one with the rest carried along. The two are two elements: b's
+first arguments 1 and 3 are apart, by b's no-confusion axiom, though no sentence needs it, an end being a
+list of patterns compared by meaning. No b-term is an a-term by the apart axiom, so no rule applies to
+either, and each is final (kk:t06-final-configuration).
+The end: the finals b(1, elem(3, 4)) and b(3, elem(1, 2)), each one-pair map written as its elem term
+(../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled
+entry bears: unit and elem are one element each by their hooks (kk:t405-hook-attribute [ruling] (A))
+and by their written sentences, a and b by their written sentences, and every right side has a value,
+so kk:t03-applied-rule-blocks's point is not met. The end is the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(\dv{SortKItem{}}("1"), Lblelem{}(\dv{SortKItem{}}("3"), \dv{SortKItem{}}("4")))''',
+  '''Lblb{}(\dv{SortKItem{}}("3"), Lblelem{}(\dv{SortKItem{}}("1"), \dv{SortKItem{}}("2")))''',
+]

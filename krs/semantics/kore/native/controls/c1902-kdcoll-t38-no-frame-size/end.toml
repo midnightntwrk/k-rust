@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c1902-kdcoll-t38-no-frame-size (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDCOLL); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries a Map pattern of one element pattern and no frame at a map of
+# two pairs: no valuation, so the rule gives no successor.
+module = "C1902-KDCOLL-T38-NO-FRAME-SIZE"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (S's no-junk axiom
+is the tool's; it states S's elements are a- and b-terms, which the absence of a successor below does
+not rest on).
+The text: KItem declared with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element symbol elem
+declared at (KItem, KItem); unit, elem and concat by their MAP hooks at the library's signature, as in
+c278-n16-map-two-frames; a of one argument at M and b of one at KItem, both of sort S; the one-value
+axioms of every a-term, b-term, unit-term and elem-term; a's and b's no-confusion axioms; the apart
+axiom \not(\and(a(X0), b(Y0))); S's no-junk axiom; and the rewrite axiom a(elem(K, V)) => b(K), K and
+V element variables of KItem. The start is a(concat(elem(1, 2), elem(3, 4))).
+The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c278; \dv{KItem}("1") to
+("4") are the integers 1 to 4, one element each, pairwise apart (kk:t405-hook-attribute [ruling.kore]
+(3)).
+The start. elem(1, 2) and elem(3, 4) are the maps of the pairs 1 |-> 2 and 3 |-> 4
+(kk:t34-collection-values); their keys 1 and 3 are apart, so concat gives m, the map of both pairs
+(kk:t36-map-concat [ruling.kore] (3)), and the start is a(m), one element by a's one-value axiom.
+The match. The left side a(elem(K, V)) denotes, at a valuation, a of the map of the one pair K |-> V
+(kk:t34-collection-values, elem's value). By a's no-confusion axiom it denotes a(m) only where that map
+is m. A map is given by its pairs (kk:t34-collection-values [ruling.kore] (3)), and a map of one pair is
+not m, which has two: so at no valuation does the left side denote a(m). With no frame no part of m
+can be left over: kk:t38-collection-patterns [ruling] reason (2), said of any left side, gives a pattern
+of n element patterns and no frame the maps of exactly n pairs.
+The step. The rewrite axiom states a successor only of an element its left side denotes ([ruling] reason
+(2)), and it denotes a(m) at no valuation, so it gives a(m) no successor; the text has no other rewrite
+axiom, so a(m) has none (kk:t02-step-successors [ruling.kore] (2) and (3)) and is final
+(kk:t06-final-configuration).
+The end: the final a(m), m written as concat(elem(1, 2), elem(3, 4)), its operands in the order of
+their first difference, the code points of the keys' \dv strings, "1" before "3" (../SCHEMA.md 2.3's
+normal form of a library collection, a convention, not a ruling). No unsettled entry bears: unit and elem
+are one element each by their hooks (kk:t405-hook-attribute [ruling] (A)) and by their written
+sentences, a and b by their written sentences, and no rule applies, so kk:t03-applied-rule-blocks's
+point is not met. The end is the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lbla{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1"), \dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3"), \dv{SortKItem{}}("4"))))''',
+]

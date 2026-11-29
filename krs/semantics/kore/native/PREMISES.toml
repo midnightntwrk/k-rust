@@ -508,3 +508,8 @@ t538-signed-taken-length = ["defaults"]
 # variables (kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-bool-unchecked = ["hooks"]
 hook-eq-bool-ticket-kept = ["hooks"]
+# KDCOLL: misreadings of kk:t38-collection-patterns (settled, no readings) at the Map matcher (kore.k
+# section 12) and the step (section 5): one successor only, a frame of one pair, no empty frame.
+t38-one-substitution-taken = ["collections"]
+t38-frame-one-pair-taken = ["collections"]
+t38-empty-frame-apart-taken = ["collections"]
