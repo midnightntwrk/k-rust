@@ -377,8 +377,9 @@ fn k_rust_backend() -> PathBuf {
 /// takes the decided default `no-value` and records it, so a step that depends on the
 /// application has no successor (an empty replacement off the bytes, `N = 0` with `I < 0` or
 /// `I > L`, is the point `replaceat-empty-off-range`, `kk:t448-replaceat-empty-off-range`, read
-/// alike by a strict run and outside a run; a default-mode run, since DECIDE4, records its
-/// default `rest`, which names no value, and leaves the application unevaluated with its
+/// alike by a strict run and outside a run; a default-mode run, since k-rust rel44a, takes its
+/// default `description`, records it and gives the original bytes, where from DECIDE4 it
+/// recorded `rest`, which names no value, and left the application unevaluated with its
 /// definedness unknown: compatibility.md, the point's bullet); and undefined, determined, where
 /// the end is the length (`#False`, no sentence naming a value: `\bottom` in
 /// every model, no mark needed). Its end bound from a nonnegative index,
