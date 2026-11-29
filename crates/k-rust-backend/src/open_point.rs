@@ -184,6 +184,19 @@ open_points! {
     /// (`builtin::rangemap`), decided `rest`.
     pub const RANGEMAP_CHOICE_WHICH_KEY: Self = Self::at("rangemap-choice-which-key");
 
+    /// kk:t717-rangemap-update-improper-range: `M [ R <- V ]` at a range `R` that holds no key,
+    /// empty or reversed (`builtin::rangemap`), decided `update-no-value`.
+    pub const RANGEMAP_UPDATE_IMPROPER_RANGE: Self = Self::at("rangemap-update-improper-range");
+
+    /// kk:t717-rangemap-update-improper-range: `M [ R <- undef ]` and `removeAll(M, S)` at a
+    /// range `R` (an element of `S`) that holds no key (`builtin::rangemap`), decided `rest`.
+    pub const RANGEMAP_REMOVE_IMPROPER_RANGE: Self = Self::at("rangemap-remove-improper-range");
+
+    /// kk:t736-rangemap-keys-size: whether a range an update inserts and a contiguous range of
+    /// the map it updates, of one value, are one range of the result (`builtin::rangemap`'s
+    /// `updateRng` and `updateAll`), decided `merged`.
+    pub const RANGEMAP_ADJACENT_KEYS_AND_SIZE: Self = Self::at("rangemap-adjacent-keys-and-size");
+
     /// kk:t733-string-count-overlap: `countAllOccurrences(S, N)` where the occurrences of `N` at
     /// every index of `S` outnumber those found left to right, each search resuming after the
     /// previous match (`builtin::string`), decided `rest`.
