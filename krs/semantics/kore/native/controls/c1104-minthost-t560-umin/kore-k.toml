@@ -12,11 +12,12 @@
 #   No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
 #   The signature. un's declaration is an instance of uMinMInt's, (MInt{W}, MInt{W}) : MInt{W}
 #   (kk:t454-sort-parametric-hook-signature, settled): each place written MInt{W} is here the one sort
-#   M{Eight}, so it passes t405 [ruling.kore] (2)'s test. Which width Eight writes is not ruled (t454);
-#   no width is read from it, only from the literals' suffix.
+#   M{Eight}, so it passes t405 [ruling.kore] (2)'s test. The literals at M{Eight} all have width 8
+#   (below), so Eight writes 8: a literal marks its sort's width (t454 (6), t427 (4)); nothing is read
+#   from the name, only from the literals' suffix.
 #   The literals. Each operand has width 8 and 0 <= v < 2^7 (kk:t427-mint-literal-width (2)): under every
 #   reading it is the machine integer of 8 bits whose unsigned and signed values are both v, top bit 0.
-#   One width at the one sort, so t427 (4)'s point is not met, and t427's default is not leaned on.
+#   One width at the one sort, so no case t427 (4) leaves unruled is met, and t427's default is not leaned on.
 #   The values. kk:t560-mint-min-max (settled): uMinMInt(m, n) is the one of m and n whose unsigned
 #   value is the lesser. un(3p8, 5p8) = un(5p8, 3p8) = 3p8 (t560 point 1
 #   states (3p8, 5p8); (5p8, 3p8) follows from its statement, the result being the operand of the lesser
