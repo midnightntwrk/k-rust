@@ -1383,7 +1383,9 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   its source: the prose's sentence, or the representation the prose names (IEEE 754's encoding of
   a format's data, recalled without the standard's text, to confirm); the prose's general reference
   to IEEE 754, and an `smt-hook` attribute, are taken to state no value
-  (kk:t140-float-ieee-references), so the text names no operation a rounding. The reader takes the prose's literals to the encodings written by
+  (kk:t140-float-ieee-references); the four arithmetic operations, `roundFloat` and `Int2Float`
+  round to nearest, ties to even, by the literal sentence (1481-1483) and what they are for
+  (kk:t804-float-inexact-arithmetic, kk:t142-float-inexact-rounding). The reader takes the prose's literals to the encodings written by
   hand. Decimal overflow gives signed infinity, the band between MAX and the overflow midpoint gives MAX,
   and tiny magnitudes round to signed zero. An interior literal tie remains open.
   `hook` gives each value, the result and Γ's statement under
