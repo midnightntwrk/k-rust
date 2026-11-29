@@ -3402,9 +3402,11 @@ fn assert_json_refused(
 /// - At a string written in valid JSON a default-mode run gives the round trip's JSON text and
 ///   marks both values, `json-term` and `json-text` (kk:t475-json-string-conversions, no
 ///   registry row). A strict run takes neither: `String2JSON` alone stays unevaluated, defined,
-///   marking nothing (its leaf is stuck, its `<k>` cell holding no JSON term's string); and
-///   `JSON2String` over that unevaluated application, whose definedness the strict run cannot
-///   read off a term it did not build, stops at rule-blocks-with-undefined-result.
+///   marking nothing (its leaf is stuck, its `<k>` cell holding only the argument's string). The
+///   run's result names t475 nowhere: the withheld application's detail does not reach it.
+///   Pinned gap, not the intended outcome: `JSON2String` over that unevaluated application stops
+///   at rule-blocks-with-undefined-result. By t475 the composite is defined at a valid text, but
+///   the strict run cannot read that off a term it did not build.
 /// - At `""` and `"NaN"`, not written in valid JSON, the default run takes the departure row
 ///   string2json-invalid-json's pick `no-value` and the rule applies with no value
 ///   (`applied-blocks`); a strict run stops at the row.
