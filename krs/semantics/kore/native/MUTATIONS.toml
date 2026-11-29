@@ -1788,6 +1788,18 @@ misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at 
   replace = '''rule [t143-abs-positive-zero]: fAbsBy(true, _) => hUnnamed'''
 
 [[mutation]]
+id = "t728-field-taken"
+misunderstanding = "kk:t728-float-exponent's reading field is taken: exponentFloat is the integer the exponent bits of the datum's representation spell, the biased field e + 2^(M-1) - 1 at a normal datum and 0 at either zero, against the registry's decided default exponent (parameter float-exponent-value). The edits are at the rules t728-float-exponent-exponent and t728-exponent-zero-unnamed (kore.k, FLOATSLICE, FLOATREST). native/controls/c1004-float-exponent-value kills it: {c(0, -1, 0)} under the default; taken, c(1023, 1022, 127) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t728-float-exponent-exponent]: fExpoAt(true, E, _) => hInt(E)'''
+  replace = '''rule [t728-float-exponent-exponent]: fExpoAt(true, E, M) => hInt(E +Int 2 ^Int (M -Int 1) -Int 1)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t728-exponent-zero-unnamed]: fExpoBy(true, _) => hUnnamed'''
+  replace = '''rule [t728-exponent-zero-unnamed]: fExpoBy(true, _) => hInt(0)'''
+
+[[mutation]]
 id = "float-literal-exponent-unread"
 misunderstanding = "A Float literal's exponent is not read: the value is the mantissa alone, against domains.md:1478-1483 (the mantissa times 10 to the exponent). The edit is at fPointInt's rule for a mantissa with an integer part (kore.k, FLOATSLICE), whose exponent text X is then unread. native/controls/c320-floatslice-values kills it: 1.5E+3 is 1500 in binary64, written 1500.0p53x11; unread, 1.5p53x11"
   [[mutation.edit]]

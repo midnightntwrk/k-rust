@@ -339,7 +339,9 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # KK-WAVE0-S2-ASSOC; a claim sentence KK-WAVE0-S2-CLAIM; a string literal written as a pattern
 # KK-WAVE0-S2-STRING. Each `reaches` is kore.k's answer by krust krun on the control's text and start
 # (READINGS readings{}()), of kore.k at kdbatch1 over main b6d4e10fba (2026-11-29), read with
-# answer.ts. Each waiver goes when the slice that reads its construct lands.
+# answer.ts. Each waiver goes when the slice that reads its construct lands. FLOATREST (2026-11-29)
+# read FLOAT.exponent, FLOAT.float2int at a NaN and STRING.floatFormat at "%Rb": c1004, c1005 and
+# c1007 equal their ends (krust krun of kore.k at kdfloatrest, answer.ts), and their waivers are gone.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1000-float-transcendental-at-zero/kore-k.toml"
@@ -374,35 +376,11 @@ reason = "the end is open on t532's argument order, and {c(true)} under its deci
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1004-float-exponent-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t728-float-exponent"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "the end is open on t728's point, and {c(0, -1, 0)} under its decided default exponent; kore.k reads no FLOAT.exponent and answers the hook ticket, so no kore.k mutant takes field yet (the end-defaults fault check.py reports, left for the FLOAT slice)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1005-float-float2int-nan/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t143-float-special-operands"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t143's point float2int-non-finite has the one reading rest, by t296 (settled): Float2Int(NaN) is one integer none names, so the end is the unnamed c(f2i(NaN)); kore.k reads no FLOAT.float2int and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c1006-string-float2string-string2float/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
 cites = "kk:t471-float2string-spelling"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t471 (settled) makes String2Float of Float2String(F) F itself, format kept, and t470 (settled) gives String2Float no value at \"abc\": the end is c1(1.5, 1.0f); kore.k reads neither STRING.float2string nor STRING.string2float and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1007-string-floatformat-binary/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t797-floatformat-hex-binary"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t797 (2) and (7), under every reading of its open point: Float2String(1.0, \"%Rb\") is one string no sentence names, so the end is the unnamed c(ff(1.0, \"%Rb\")); kore.k reads no STRING.floatFormat and answers the hook ticket"
 
 [[waiver]]
 check = "expectation"

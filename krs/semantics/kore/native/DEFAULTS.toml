@@ -497,6 +497,16 @@ point = "neg-zero"
 reading = "kk:t143-float-special-operands/neg-zero#neg-flip-zero"
 labels = ["KORE-NATIVE.t143-neg-flip-zero"]
 
+# FLOATREST (kore.k, FLOATSLICE, fExpoAt and fExpoBy): exponentFloat is the exponent e of a normal
+# datum's value (+ or -) 1.f x 2^e, and at a zero one integer the text does not name. Alternative:
+# field, t728-field-taken (the biased field, and 0 at a zero), killed by
+# native/controls/c1004-float-exponent-value ({c(0, -1, 0)} against c(1023, 1022, 127)).
+[[default]]
+entry = "kk:t728-float-exponent"
+parameter = "float-exponent-value"
+reading = "kk:t728-float-exponent#exponent"
+labels = ["KORE-NATIVE.t728-float-exponent-exponent", "KORE-NATIVE.t728-exponent-zero-unnamed"]
+
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
 # host's, nearest with ties to even, a departure on an implementation's alternative (the entry holds
 # it as a [[note]]). Alternative: the text's rest, t142-rest-taken (the residual), killed by
