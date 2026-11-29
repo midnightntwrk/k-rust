@@ -1,7 +1,7 @@
 {
  "implementations": {},
  "inputs": {
-  "answer": "480f0048c8d340227f69fea5194c404b4afb13c97c579aa6ca60ec3465e9cf42",
+  "answer": "29d693deb423d3ddaf079a536e8f09fc7435448dd5bcfadac00bb654d150e407",
   "def.k": "3241962e7922c298a23f9948eb365d0a55d4658683141054b360a97a6536b896",
   "pgm": "ea927a53b88b3049c9817790f9f44a6259aa115c9ca4a517e0feae2e000c415f"
  },
@@ -14,9 +14,6 @@
  },
  "ruling_canonical": {
   "readings": {
-   "maps": [
-    "inj{SortBool,SortKItem}(true)"
-   ],
    "representations": [
     "inj{SortBool,SortKItem}(false)"
    ]

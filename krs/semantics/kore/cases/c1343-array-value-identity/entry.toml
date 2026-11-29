@@ -65,7 +65,9 @@ readings = { array-value-identity = "rest", functional-attribute-meaning = "func
 [[reading]]
 name = "maps"
 same_as = "kk:t764-array-sort#maps"
-finals = ["true"]
+
+[reading.kore.end]
+nomodel = "kk:t764-array-sort"
 
 [[reading]]
 name = "representations"
@@ -75,7 +77,3 @@ finals = ["false"]
 [[note]]
 implementation = "kore.k"
 text = "interpreter = \"not-run\" (SCHEMA.md 2.2): kore.k was not run on this case, since the case's definition is over 128 KiB and the integration krust that runs kore.k has no --config-file to take it from. Read in kore.k, not run: ==K's arguments are matched by the matcher's facts (keqArgs, section 11 H3), and at arr(.List, 2, 0) against arr(ListItem(0), 2, 0) the heads .List and ListItem, both hooked, carry no written apart pair and no constructor{}(), so apartWhy gives KK-WAVE0-L3-UNSTATED; if the run gets there it would answer unsupported(\"KK-WAVE0-L3-UNSTATED\"), no reading. The links not read (the gate, the LIST hooks inside ensureOffsetList, matchOther) may answer first. The first run of kore.k on this case replaces the field with what it computes."
-
-[[note]]
-implementation = "kore.k"
-text = "The maps alias holds finals [\"true\"], the value of ==K at the pair under maps's claim (kk:t764-array-sort's maps answer), for want of a form: under maps the text, which imports ARRAY, has no model (kk:t764-array-sort [ruling.kore] (4)), so the alias's end is no model, which a case alias cannot state yet. When the schema lets a case alias state nomodel naming kk:t764-array-sort, the alias states that instead of these finals."
