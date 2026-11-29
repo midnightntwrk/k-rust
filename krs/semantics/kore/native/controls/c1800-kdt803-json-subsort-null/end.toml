@@ -1,0 +1,57 @@
+# The end the native kore.k must give the control c1800-kdt803-json-subsort-null (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1800-KDT803-JSON-SUBSORT-NULL"
+argument = '''
+The text: c1530-jsonk-t475-json2string-unnamed's declarations (String, Int, Float and Bool by their
+sort hooks; SortJSON{}, SortJSONs{} and SortJSONKey{} with no attribute; every production of
+JSON-SYNTAX, json.md:21-27, with its KORE name and its symbol'Kywd' naming one production; their
+subsort axioms; j2s with hook{}("JSON.json2string") at (JSON) : String, function and not total, as
+K's text declares JSON2String, json.md:43), and beside them a sort Foo of the text's own with one
+constructor foo() (syntax Foo ::= foo()) and one subsort axiom Foo < JSON (syntax JSON ::= Foo), the
+text's only addition to the JSON sorts; inj{Foo, JSON} is in JSON's no-junk axiom. Constants go and
+d and the unary c at String, with their one-value axioms, the apart axioms of go, c and d, and the
+no-junk axioms of SortS and SortFoo. Two rewrite axioms: go => c(j2s(null)) and c(X) => d. The start
+is go. foo() is applied nowhere.
+The sorts and symbols read, as at c1530: SortJSON{} by its whole name
+(kk:t798-hookless-library-sort-recognition [ruling.kore] (2)), LblJSONnull as JSON-SYNTAX's null
+under every reading of kk:t790-hook-constant-recognition, both its marks naming it.
+Whether the text is extended is kk:t803-json-sort-subsort-only's point: its one production of result
+sort JSON beyond json.md:21-27 is a subsort production from a sort with a constructor of its own
+(t803 (1), (2)), exactly t803's text.
+- own-sort-productions: a subsort production is no constructor production, so the text is unextended
+  and json.md:35-37 holds of its terms (t803 (5)); at null, a term of JSON-SYNTAX's sort with a string
+  in JSON's syntax, kk:t475-json-string-conversions point 1 (settled) gives one string no sentence
+  names. So j2s(null) is one element, c of it one element (c's one-value axiom), go's one successor;
+  c(X) => d holds it at X that element, d is one element, so d is c's one successor and drops no
+  residual; d is apart from go and every c-term, so no left side holds it, and it is final
+  (kk:t06-final-configuration). The end is {d}.
+- inherited-constructors: the assumption of json.md:35-37 fails for the text, and no sentence states
+  JSON2String's value at any term of it, null included (t803 (5)): kk:t13-fn-no-equation's point at
+  j2s(null), which the registry decides rest (function-application-without-equation): in each
+  interpretation one element or none. Where it is none, go's right side has none, and under
+  kk:t03-applied-rule-blocks's decided applied-blocks go has no successor and there is no final;
+  where it is one element, the end is {d}. So the end differs between models, conditioned on j2s(null)
+  having a value.
+- rest: each interpretation gives one of the two.
+The readings give different ends, so the strict end is t803's open point,
+open("kk:t803-json-sort-subsort-only") (../SCHEMA.md 2.3, `open`). In default mode the registry's
+json-subsort-extension is decided own-sort-productions (kcore rel55), and the end is {d}, the
+[default_end] below. It rests on no other decided reading: at own-sort-productions every application
+has one value, so neither t13's nor t03's point is met, and foo() is applied nowhere, so
+kk:t795-json2string-non-json-term's point is not met either.
+What this control tells. A reader that treats a subsort production as an extension of the sort
+(mutation t803-inherited-constructors-taken: JSON2String a residual at every term of such a text) has
+c(X) => d drop a residual of unknown definedness, a conditioned end (KK-EQ-SILENT), not {d}. A reader
+that does not read Foo < JSON as t803's text answers the ticket KK-WAVE0-S2-JSON-ARG. The go step
+alone, as at c1530, would not tell them apart: the residual written as the application ends as the
+unnamed value does where nothing inspects it (c1531's measurement), hence the second rule.
+'''
+
+[[end]]
+open = "kk:t803-json-sort-subsort-only"
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { json-subsort-extension = "own-sort-productions" }

@@ -1,0 +1,27 @@
+[]
+module C1841-HOOKEQB-T193-BOOL-EQ-TRUE
+  sort SortS{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // or, not, eq and ne are BOOL.or, BOOL.not, BOOL.eq and BOOL.ne by their hooks, at the library's signatures
+  hooked-symbol Lblor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.or"), functional{}()]
+  hooked-symbol Lblnot{}(SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.not"), functional{}()]
+  hooked-symbol Lbleq{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.eq"), functional{}()]
+  hooked-symbol Lblne{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.ne"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}))) []
+  // sentences of the text's own that apply or, in kompile's form of BOOL's four equations of _orBool_
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, \dv{SortB{}}("true")), \and{R} (\in{SortB{}, R} (X1:SortB{}, Var'Unds'Gen0:SortB{}), \top{R}()))), \equals{SortB{}, R} (Lblor{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (\dv{SortB{}}("true"), \top{SortB{}}()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, Var'Unds'Gen0:SortB{}), \and{R} (\in{SortB{}, R} (X1:SortB{}, \dv{SortB{}}("true")), \top{R}()))), \equals{SortB{}, R} (Lblor{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (\dv{SortB{}}("true"), \top{SortB{}}()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, \dv{SortB{}}("false")), \and{R} (\in{SortB{}, R} (X1:SortB{}, VarB:SortB{}), \top{R}()))), \equals{SortB{}, R} (Lblor{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (VarB:SortB{}, \top{SortB{}}()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, VarB:SortB{}), \and{R} (\in{SortB{}, R} (X1:SortB{}, \dv{SortB{}}("false")), \top{R}()))), \equals{SortB{}, R} (Lblor{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (VarB:SortB{}, \top{SortB{}}()))) []
+  // a sentence that applies ne, its right side applying not and eq: B1 =/=Bool B2 => notBool (B1 ==Bool B2)
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, VarB1:SortB{}), \and{R} (\in{SortB{}, R} (X1:SortB{}, VarB2:SortB{}), \top{R}()))), \equals{SortB{}, R} (Lblne{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (Lblnot{}(Lbleq{}(VarB1:SortB{}, VarB2:SortB{})), \top{SortB{}}()))) []
+  // go steps to c(false orBool true, true =/=Bool false)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblor{}(\dv{SortB{}}("false"), \dv{SortB{}}("true")), Lblne{}(\dv{SortB{}}("true"), \dv{SortB{}}("false")))) []
+endmodule []

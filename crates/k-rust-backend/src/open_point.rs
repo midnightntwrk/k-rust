@@ -184,6 +184,19 @@ open_points! {
     /// (`builtin::rangemap`), decided `rest`.
     pub const RANGEMAP_CHOICE_WHICH_KEY: Self = Self::at("rangemap-choice-which-key");
 
+    /// kk:t717-rangemap-update-improper-range: `M [ R <- V ]` at a range `R` that holds no key,
+    /// empty or reversed (`builtin::rangemap`), decided `update-no-value`.
+    pub const RANGEMAP_UPDATE_IMPROPER_RANGE: Self = Self::at("rangemap-update-improper-range");
+
+    /// kk:t717-rangemap-update-improper-range: `M [ R <- undef ]` and `removeAll(M, S)` at a
+    /// range `R` (an element of `S`) that holds no key (`builtin::rangemap`), decided `rest`.
+    pub const RANGEMAP_REMOVE_IMPROPER_RANGE: Self = Self::at("rangemap-remove-improper-range");
+
+    /// kk:t736-rangemap-keys-size: whether a range an update inserts and a contiguous range of
+    /// the map it updates, of one value, are one range of the result (`builtin::rangemap`'s
+    /// `updateRng` and `updateAll`), decided `merged`.
+    pub const RANGEMAP_ADJACENT_KEYS_AND_SIZE: Self = Self::at("rangemap-adjacent-keys-and-size");
+
     /// kk:t733-string-count-overlap: `countAllOccurrences(S, N)` where the occurrences of `N` at
     /// every index of `S` outnumber those found left to right, each search resuming after the
     /// previous match (`builtin::string`), decided `rest`.
@@ -249,6 +262,12 @@ open_points! {
     /// `INDEX + N` the length of `DEST` (`N` that of `SRC`) (`builtin::bytes`).
     pub const REPLACEAT_END_BOUND: Self = Self::at("replaceat-end-bound");
 
+    /// kk:t181-pad-at-least: how many bytes `padLeftBytes(B, LEN, VAL)` and `padRightBytes` add,
+    /// at `0 <= LEN` and `0 <= VAL < 256`, where every reading gives a padding of `B` with `VAL`
+    /// to at least `LEN` bytes and only `fewest` fixes its length, `B` itself where `B` already
+    /// has `LEN` bytes (`builtin::bytes`, and the `MInt` pads through it).
+    pub const BYTES_PAD_ADDED_LENGTH: Self = Self::at("bytes-pad-added-length");
+
     /// kk:t447-replaceat-memset-negative-start: `replaceAtBytes(DEST, INDEX, SRC)` at `N >= 1`
     /// with `INDEX < 0` and `0 <= INDEX + N < L` (`N` the length of `SRC`, `L` that of `DEST`)
     /// (`builtin::bytes`), where a default-mode run takes `no-value` and records it. The entry's
@@ -257,9 +276,9 @@ open_points! {
 
     /// kk:t448-replaceat-empty-off-range: `replaceAtBytes(DEST, INDEX, SRC)` at an empty `SRC`
     /// with `INDEX < 0` or `INDEX > L` (`L` the length of `DEST`) (`builtin::bytes`). Its default
-    /// `rest` names no value, so no run computes one there: a default-mode run takes `rest`,
-    /// records it, and leaves the application unevaluated, its definedness unknown, which holds
-    /// under every interpretation; a strict run stops.
+    /// `description` reads the `#False` sentence of the replaced positions, of which an empty
+    /// `SRC` has none: a default-mode run takes it, records it, and gives `DEST`; a strict run
+    /// stops.
     pub const REPLACEAT_EMPTY_OFF_RANGE: Self = Self::at("replaceat-empty-off-range");
 
     /// kk:t440-hookless-token-dv: what a domain value of a sort declared with
@@ -898,8 +917,8 @@ pub(crate) const NO_VALUE: &str = "no-value";
 /// kk:t214-eq-nonexec-owise's reading `in-order`: a non-executable equation counts among the
 /// equations an `owise` one waits on, so where it may apply the `owise` equation states nothing.
 pub(crate) const IN_ORDER: &str = "in-order";
-/// The reading `rest` of an entry (kk:t13-fn-no-equation, kk:t448-replaceat-empty-off-range,
-/// kk:t170-substr-invalid-indices, among others): the text does not choose, each interpretation
+/// The reading `rest` of an entry (kk:t13-fn-no-equation, kk:t170-substr-invalid-indices,
+/// among others): the text does not choose, each interpretation
 /// gives its own value or none, and only what holds under every choice is a consequence. It names
 /// no value, so no step computes one from it; an application a hook's evaluator leaves
 /// unevaluated under it, its definedness unknown, is its answer. On a departure row it is also the
@@ -909,9 +928,8 @@ pub(crate) const REST: &str = "rest";
 /// krust computes no value the declaration gives (owner ruling, relayed by a8, 2026-11-28): the
 /// application left unevaluated, defined at defined arguments, a value no reading names. It is
 /// no reading of the row's entry ([`Parameter::records`]), and no registry choice admits it: a krust pick ([`Parameter::krust_pick`]), recorded by this
-/// name so that an explanation names the row. replaceat-empty-off-range and
-/// chrchar-surrogate-number at a `total` symbol (`builtin::at_open_points`), and
-/// float-to-int-non-finite (`builtin::float`).
+/// name so that an explanation names the row. chrchar-surrogate-number at a `total` symbol
+/// (`builtin::at_open_points`), and float-to-int-non-finite (`builtin::float`).
 pub(crate) const UNSPECIFIED: &str = "unspecified";
 /// krust's own pick at float-nan-sign-after-negation (kk:t143-float-special-operands, point
 /// nan-sign-after-negation), whose choice is `rest`: krust computes one NaN per format, so
@@ -2372,8 +2390,7 @@ pub(crate) enum Answer {
 /// the run was not asked for, so the point is never read there: a run stops at it, and work that
 /// takes no reading withholds ([`answer_in`]).
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
-    let decided = (point.parameter().choice != Choice::Undecided
-        || named_reading(point).is_some())
+    let decided = (point.parameter().choice != Choice::Undecided || named_reading(point).is_some())
         && readings.iter().all(|reading| {
             Parameter::named(reading.parameter).is_some_and(|parameter| {
                 parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
@@ -2553,11 +2570,18 @@ pub(crate) fn holds_in_every_reading() {
 /// (`krs/semantics/kore/texts/<entry>/entry.toml`) and the sentence that makes each valued.
 ///
 /// The list is kept by hand. Its replacement is the catalogue's closed `value` field on each
-/// reading at a hook's point (node READVALUE), one of `some`, `none`, `some-or-none` and
-/// `not-a-value`, stating the reading's own claim (a written `total` is not folded in). A mirror
-/// test will then check this list against that field for each krust [`OpenPoint`]: a point
-/// belongs here exactly where none of its parameter's readings is `none` or `some-or-none`; a
-/// parameter whose readings are all `not-a-value` is outside the rule.
+/// reading at a hook's point (node READVALUE), one of `some`, `none`, `some-or-none`,
+/// `not-a-value` and `nomodel` (`krs/semantics/kore/SCHEMA.md`, section 2.4: under the reading
+/// the text has no model), stating the reading's own claim (a written `total` is not folded in).
+/// A mirror test will then check this list against that field for each krust [`OpenPoint`]: a
+/// point belongs here exactly where none of its parameter's readings is `none`, `some-or-none`
+/// or `nomodel`; a parameter whose readings are all `not-a-value` is outside the rule. A
+/// `nomodel` reading does not count as valued (owner ruling, relayed by a8 2026-11-29): the list
+/// exists so that where every reading agrees the application has a value, a run need record
+/// nothing, and under a `nomodel` reading the end is `nomodel`, not a value, so the readings do
+/// not agree on the end. Vacuous truth in an empty class of models does not make the reading
+/// valued, since what the readings are compared by is the end. A point with a `nomodel` reading
+/// is recorded like any point whose readings part.
 const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // t451-collection-member-order/entry.toml: `value-order` (:60-62) gives the least member
     // and the increasing listing; `least-first` and `greatest-first` (:66-68, :72-74) name a
@@ -2610,6 +2634,12 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // t461-bytes-string-char-map/entry.toml: `latin1` names the value, and `rest` says
     // Bytes2String and String2Bytes are "some total maps"; both readings' `value` is `some`.
     OpenPoint::BYTES_STRING_CHAR_MAP,
+    // t181-pad-at-least/entry.toml: `fewest` (:36-41) gives the padding of max(length, the
+    // input's length) bytes, `at-least` (:43-48) "any padding that reaches at least the
+    // length", and `rest` (:50-55) "some length of at least length"; each reading's `value` is
+    // `some`. The point lies inside the stated domain (`0 <= LEN`, `0 <= VAL < 256`), where every
+    // reading gives a padding.
+    OpenPoint::BYTES_PAD_ADDED_LENGTH,
 ];
 
 /// Whether some reading of `point`'s entry leaves the application at the point with no value:
@@ -3153,8 +3183,9 @@ mod tests {
     /// A point where the step names no reading (`None`, a reading no choice gives) is open in
     /// both modes and records nothing: the stop that strict mode and hypothesis runs rely on.
     /// The contrast is the parameter's default read as a reading, as `builtin::bytes` gives it at
-    /// replaceat-empty-off-range, where a default-mode run records `rest` (moved: `builtin::bytes`
-    /// gave `None` there, so a default-mode run stopped; rest: recorded).
+    /// replaceat-empty-off-range, where a default-mode run records the default (moved:
+    /// `builtin::bytes` gave `None` there, so a default-mode run stopped; then `rest` was
+    /// recorded; since rel44a the default is `description`, which is recorded).
     #[test]
     fn a_point_read_by_no_reading_is_open_in_both_modes() {
         let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
@@ -3164,8 +3195,8 @@ mod tests {
             assert_eq!(scope.readings(), [], "{mode:?}");
         }
         let scope = ReadingScope::enter(ReadingMode::Default);
-        assert_eq!(answer_readings(point, &[Some(REST)]), Answer::Read);
-        assert_eq!(scope.readings(), [ParameterReading::of(point, REST)]);
+        assert_eq!(answer_readings(point, &[Some(DESCRIPTION)]), Answer::Read);
+        assert_eq!(scope.readings(), [ParameterReading::of(point, DESCRIPTION)]);
     }
 
     /// Withdrawn stops (work whose outcome holds in every reading) leave no trace: no stop for
@@ -3436,7 +3467,6 @@ mod tests {
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),
             ("count-empty-needle", DESCRIPTION),
-            ("replaceat-empty-off-range", "letter"),
             ("chrchar-surrogate-number", NO_VALUE),
             ("replace-empty-needle", "description-past-length"),
             // The mutant id of the row's krust column, recordable at a row decided `rest`.
@@ -3450,11 +3480,7 @@ mod tests {
         }
         // krust's value at a `total` symbol, recorded by name: a pick, but no reading of the
         // entry.
-        for parameter in [
-            "replaceat-empty-off-range",
-            "chrchar-surrogate-number",
-            "float-to-int-non-finite",
-        ] {
+        for parameter in ["chrchar-surrogate-number", "float-to-int-non-finite"] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(row.krust_pick(UNSPECIFIED), "{parameter}");
             assert!(!row.records(UNSPECIFIED), "{parameter}");
@@ -3477,6 +3503,12 @@ mod tests {
         assert!(!decided.krust_pick("at-or-after"));
         let policy = Parameter::named("replace-empty-needle").expect("a registry row");
         assert!(!policy.krust_pick(DESCRIPTION));
+        // replaceat-empty-off-range, decided `description` (rel44a; it was `rest`, where krust
+        // picked `letter`, and `unspecified` at a `total` symbol): no pick is left there.
+        let replaced = Parameter::named("replaceat-empty-off-range").expect("a registry row");
+        for reading in ["letter", UNSPECIFIED, DESCRIPTION, REST] {
+            assert!(!replaced.krust_pick(reading), "{reading}");
+        }
     }
 
     /// A readings report marks a recorded reading as a pick exactly where a default-mode scope
@@ -3491,7 +3523,6 @@ mod tests {
             reading("chrchar-surrogate-number", NO_VALUE),
             reading("chrchar-surrogate-number", UNSPECIFIED),
             reading("float-to-int-non-finite", UNSPECIFIED),
-            reading("replaceat-empty-off-range", "letter"),
         ] {
             let ParameterReading { parameter, reading } = pick;
             assert!(
@@ -3505,7 +3536,9 @@ mod tests {
         }
         for decided in [
             reading("int-pow-negative", NO_VALUE),
-            reading("replaceat-empty-off-range", REST),
+            reading("replaceat-empty-off-range", DESCRIPTION),
+            // krust's pick there while the row was decided `rest`, no pick since rel44a.
+            reading("replaceat-empty-off-range", "letter"),
             reading("chrchar-surrogate-number", REST),
             reading("mint-literal-out-of-range", "residue"),
             TOTAL_ALONE_STATES_NOTHING,
@@ -3549,8 +3582,14 @@ mod tests {
     #[test]
     fn named_readings_refuse_unknown_ambiguous_doubled_and_pathless_ids() {
         let refused = |ids: &[&str]| NamedReadings::from_ids(ids).unwrap_err();
-        assert!(matches!(refused(&["t03#applied-blocks"]), NamedReadingError::Malformed { .. }));
-        assert!(matches!(refused(&["kk:t03-applied-rule-blocks"]), NamedReadingError::Malformed { .. }));
+        assert!(matches!(
+            refused(&["t03#applied-blocks"]),
+            NamedReadingError::Malformed { .. }
+        ));
+        assert!(matches!(
+            refused(&["kk:t03-applied-rule-blocks"]),
+            NamedReadingError::Malformed { .. }
+        ));
         assert!(matches!(
             refused(&["kk:t0-no-such-entry#x"]),
             NamedReadingError::UnknownPoint { .. }
@@ -3622,7 +3661,10 @@ mod tests {
             {
                 let mut expected = vec![
                     parameter_reading!(OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, SIGNED),
-                    parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS),
+                    parameter_reading!(
+                        OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+                        APPLIED_BLOCKS
+                    ),
                     TOTAL_ALONE_STATES_NOTHING,
                 ];
                 expected.sort();
@@ -3667,12 +3709,17 @@ mod tests {
                 assert_eq!(inner.readings(), [signed], "{mode:?}");
             }
             let (answered, readings) = read_apart(mode, || answer(point, &[signed]));
-            assert_eq!((answered, readings), (Answer::Read, vec![signed]), "{mode:?}");
+            assert_eq!(
+                (answered, readings),
+                (Answer::Read, vec![signed]),
+                "{mode:?}"
+            );
         }
         // A strict run under named readings stops at a point they do not name.
         let run = ReadingScope::enter_named(ReadingMode::Strict, named);
         let other = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
-        let applied = parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS);
+        let applied =
+            parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS);
         assert_eq!(answer(other, &[applied]), Answer::Open);
         assert_eq!(run.readings(), Vec::new());
     }
@@ -3682,7 +3729,8 @@ mod tests {
     /// goes on regardless takes neither and stops at the point.
     #[test]
     fn a_load_reading_contradicts_another_named_reading_of_its_parameter() {
-        let named = NamedReadings::from_ids(&["kk:t464-total-attribute-alone#at-least-one"]).unwrap();
+        let named =
+            NamedReadings::from_ids(&["kk:t464-total-attribute-alone#at-least-one"]).unwrap();
         let at_least_one = named.readings()[0];
         assert_eq!(
             named.load_conflict(&[TOTAL_ALONE_STATES_NOTHING]),
@@ -3690,7 +3738,10 @@ mod tests {
         );
         assert_eq!(named.load_conflict(&[]), None);
         let run = ReadingScope::enter_named(ReadingMode::Default, named);
-        assert_eq!(take_load_readings(&[TOTAL_ALONE_STATES_NOTHING]), [at_least_one]);
+        assert_eq!(
+            take_load_readings(&[TOTAL_ALONE_STATES_NOTHING]),
+            [at_least_one]
+        );
         assert_eq!(run.opened(), Some(OpenPoint::at(at_least_one.parameter)));
         let agreeing =
             NamedReadings::from_ids(&["kk:t464-total-attribute-alone#states-nothing"]).unwrap();

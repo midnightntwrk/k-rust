@@ -212,10 +212,11 @@ fn get(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(index) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    Ok(byte_at(bytes, &index).map_or(
-        BuiltinResult::Bottom(Undefinedness::Stated),
-        |value| BuiltinResult::Value(int_term(BigInt::from(value))),
-    ))
+    Ok(
+        byte_at(bytes, &index).map_or(BuiltinResult::Bottom(Undefinedness::Stated), |value| {
+            BuiltinResult::Value(int_term(BigInt::from(value)))
+        }),
+    )
 }
 
 /// `B[INDEX]` at the integer `index` ([`get`]): the byte there, or none where `index` is no
@@ -268,7 +269,7 @@ enum Replacement {
     /// (kk:t447-replaceat-memset-negative-start), default `no-value`.
     NegativeStart,
     /// `N = 0` and `INDEX < 0` or `INDEX > L`: the open point replaceat-empty-off-range
-    /// (kk:t448-replaceat-empty-off-range), default `rest`.
+    /// (kk:t448-replaceat-empty-off-range), default `description`.
     EmptyOffRange,
 }
 
@@ -307,12 +308,12 @@ impl Replacement {
 ///   point bytes-negative-start (kk:t447-replaceat-memset-negative-start, unsettled between
 ///   `no-value` and `rest`), whose default `no-value` a default-mode run takes and records: the
 ///   application has no value ([`negative_start`]).
-/// - At `N = 0`, `INDEX < 0` or `INDEX > L`: the `#False` sentence gives no value, and the
-///   description, where it names `DEST`, gives `DEST`. That is the open point
-///   replaceat-empty-off-range (kk:t448-replaceat-empty-off-range, unsettled between `letter`,
-///   `description` and `rest`), whose default `rest` names no value: a default-mode run takes
-///   it, records it, and leaves the application unevaluated, its definedness unknown, computing
-///   nothing ([`empty_off_range`]); a strict run stops at a step that depends on it.
+/// - At `N = 0`, `INDEX < 0` or `INDEX > L`: the open point replaceat-empty-off-range
+///   (kk:t448-replaceat-empty-off-range, unsettled between `letter`, `description` and `rest`).
+///   Its default `description` reads the `#False` sentence of the replaced positions: an empty
+///   `SRC` replaces none, so none lies outside `DEST`, and the result is `DEST`. A default-mode
+///   run takes it, records it, and gives `DEST` ([`empty_off_range`]); a strict run stops at a
+///   step that depends on it.
 fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.replaceAt", arguments, 3)?;
     let Some(bytes) = bytes_value(&arguments[0]) else {
@@ -346,7 +347,9 @@ fn replaced_at(
         Replacement::EndBound(start) => end_bound(at, || replaced(start)),
         Replacement::NoValue => Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
         Replacement::NegativeStart => negative_start(at),
-        Replacement::EmptyOffRange => empty_off_range(at),
+        Replacement::EmptyOffRange => {
+            empty_off_range(at, || BuiltinResult::Value(bytes_term(bytes)))
+        }
     }
 }
 
@@ -383,28 +386,23 @@ fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<
 }
 
 /// `replaceAtBytes` at an empty `SRC` with `INDEX < 0` or `INDEX > L` (`at` the index): the open
-/// point replaceat-empty-off-range (kk:t448-replaceat-empty-off-range), whose default is `rest`.
-/// Two sentences conflict there (the `#False` gives no value, the description gives `DEST`), so
-/// the text states nothing and each interpretation gives its own value or none. `rest` names no
-/// value, and krust picks the entry's reading `letter`, no value: a default-mode run takes it,
-/// records it (`kk:t448-replaceat-empty-off-range#letter`) and gives `\bottom`, which every
-/// model of that reading gives, the recorded reading naming the choice (`Undefinedness::Stated`,
-/// as a `no-value` reading's at `super::absent_at_open_point`: an undescribed `\bottom` is the
-/// chosen-value class `outside-domain`'s, `super::chosen_value`); a strict run stops; work no
-/// run answers with leaves the application unevaluated, taking no reading
-/// (`super::at_open_point`). At a symbol a definition declares `total` the declaration excludes
-/// `letter`, and gives the application a value no reading krust computes names: the
-/// application is left unevaluated, defined where its arguments are and naming the point, with
-/// no reading recorded, `rest` included, and no stop in default mode (`super::at_open_points`'s
-/// total rule); a strict run there still takes the row's `rest` and stops.
-fn empty_off_range(at: &Term) -> HookResult<BuiltinResult> {
-    use crate::open_point::{OpenPoint, chosen_or_picked, is_krust_pick};
-    let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
-    let reading = chosen_or_picked(point, false, "letter");
+/// point replaceat-empty-off-range (kk:t448-replaceat-empty-off-range), whose default is
+/// `description`. "Equal to `dest` except the `N` elements starting at `index` are replaced"
+/// replaces no element at `N = 0`, and the `#False` sentence is read of the replaced positions
+/// (as at replaceat-end-bound): there are none, so none is outside `DEST`, and the value is
+/// `DEST` itself (`unchanged`), at every integer index. The reading the parameter's default takes
+/// is read as `super::at_open_point` says: a default-mode run takes it and records it
+/// (`kk:t448-replaceat-empty-off-range#description`), a strict run stops, and work no run answers
+/// with leaves the application unevaluated, taking no reading. `letter` states that the
+/// application has no value and `rest` names no value; krust computes neither here (`None`).
+fn empty_off_range(
+    at: &Term,
+    unchanged: impl FnOnce() -> BuiltinResult,
+) -> HookResult<BuiltinResult> {
+    let point = crate::open_point::OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
+    let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || {
-        is_krust_pick(point, reading).then_some(super::Stated::Answer(BuiltinResult::Bottom(
-            Undefinedness::Stated,
-        )))
+        (reading? == crate::open_point::DESCRIPTION).then(|| super::Stated::Answer(unchanged()))
     })
 }
 
@@ -431,12 +429,35 @@ fn pad(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult<Buil
     let Some((length, value)) = read_int(&arguments[1]).zip(read_int(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    padded(hook, &arguments[0], &length, &value, left, allowance)
+    padded(
+        hook,
+        &arguments[0],
+        &length,
+        &value,
+        left,
+        allowance,
+        &arguments[1],
+    )
 }
+
+/// [`OpenPoint::BYTES_PAD_ADDED_LENGTH`]'s reading `fewest`, the one krust computes.
+const FEWEST: crate::open_point::ParameterReading =
+    crate::open_point::parameter_reading!(OpenPoint::BYTES_PAD_ADDED_LENGTH, "fewest");
 
 /// `padRightBytes` (`left` false) or `padLeftBytes` (`left` true) of the `Bytes` value `input`
 /// at the integers `length` and `value`, under the cap that `allowance` sets; `hook` names the
-/// application's hook in a refusal ([`pad`]).
+/// application's hook in a refusal ([`pad`]), and `at` is the argument that holds the length.
+///
+/// Outside `0 <= length` and `0 <= value < 256` the text states `#False`, under every reading.
+/// Inside, every reading of bytes-pad-added-length (kk:t181-pad-at-least) gives a padding of
+/// the input with `value` to at least `length` bytes, and they part on how many bytes it adds:
+/// `fewest` adds `length` minus the input's length, none where the input already has `length`
+/// bytes, while `at-least` and `rest` admit a longer padding there too. krust computes
+/// `fewest`'s: a default-mode run takes the registry's choice, records it and, where it is
+/// `fewest`, gives its padding; a strict run stops; work no run answers with leaves the
+/// application unevaluated, defined (every reading gives a value,
+/// `open_point::VALUED_IN_EVERY_READING`) (`super::at_open_point`). A refusal of the cap comes
+/// first: it gives no value, so it reads no row.
 fn padded(
     hook: &str,
     input: &Term,
@@ -444,36 +465,46 @@ fn padded(
     value: &BigInt,
     left: bool,
     allowance: &Allowance,
+    at: &Term,
 ) -> HookResult<BuiltinResult> {
     let bytes = bytes_value(input).expect("the caller read a Bytes value");
     let Some(value) = value.to_u8().filter(|_| length.sign() != Sign::Minus) else {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
-    // Padding to a length the input already reaches leaves it as it is: the result is the
-    // argument, which the run already holds, so the application allocates nothing and no cap
-    // applies to it.
+    let point = OpenPoint::BYTES_PAD_ADDED_LENGTH;
+    let reading = chosen_reading(point, false);
+    // Padding to a length the input already reaches adds no byte under `fewest`: the result is
+    // the argument, which the run already holds, so the application allocates nothing and no
+    // cap applies to it.
     if length
         .to_usize()
         .is_some_and(|length| length <= bytes.len())
     {
-        return Ok(BuiltinResult::Value(input.clone()));
+        return super::at_open_point(point, &[reading], at, || {
+            (reading? == FEWEST.reading)
+                .then(|| super::Stated::Answer(BuiltinResult::Value(input.clone())))
+        });
     }
     let input = bytes;
     let length = match bounded_length(hook, length, &bytes_result_cap(allowance)) {
         Ok(length) => length,
         Err(reason) => return Ok(BuiltinResult::Unsupported(reason)),
     };
-    // One buffer of exactly the result's length, filled in order: growing a shorter one may
-    // reserve more than the result, or hold the old and the new buffer at once.
-    let mut padded = Vec::with_capacity(length);
-    if left {
-        padded.resize(length - input.len(), value);
-        padded.extend_from_slice(input);
-    } else {
-        padded.extend_from_slice(input);
-        padded.resize(length, value);
-    }
-    Ok(BuiltinResult::Value(bytes_term(&padded)))
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == FEWEST.reading).then(|| {
+            // One buffer of exactly the result's length, filled in order: growing a shorter
+            // one may reserve more than the result, or hold the old and the new buffer at once.
+            let mut padded = Vec::with_capacity(length);
+            if left {
+                padded.resize(length - input.len(), value);
+                padded.extend_from_slice(input);
+            } else {
+                padded.extend_from_slice(input);
+                padded.resize(length, value);
+            }
+            super::Stated::Answer(BuiltinResult::Value(bytes_term(&padded)))
+        })
+    })
 }
 
 /// The integers that the `MInt` arguments `words` of one of the six `BYTES` `MInt` variants
@@ -694,6 +725,7 @@ fn pad_mint(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult
             &integers[1],
             left,
             allowance,
+            &arguments[1],
         ),
         Err(answer) => Ok(answer),
     }
@@ -1100,7 +1132,12 @@ mod tests {
             let m = |value: u32| word(width, value);
             let n = |value: i64| integer(value);
             let same: Vec<(&str, Vec<Term>, &str, Vec<Term>)> = vec![
-                ("BYTES.getMInt", vec![abc(), m(3)], "BYTES.get", vec![abc(), n(3)]),
+                (
+                    "BYTES.getMInt",
+                    vec![abc(), m(3)],
+                    "BYTES.get",
+                    vec![abc(), n(3)],
+                ),
                 (
                     "BYTES.updateMInt",
                     vec![abc(), m(1), m(90)],
@@ -1171,7 +1208,10 @@ mod tests {
             for (mint_hook, mint_arguments, int_hook, int_arguments) in same {
                 let int = in_mode(ReadingMode::Default, || evaluate(int_hook, &int_arguments));
                 assert_eq!(
-                    in_mode(ReadingMode::Default, || evaluate(mint_hook, &mint_arguments)),
+                    in_mode(ReadingMode::Default, || evaluate(
+                        mint_hook,
+                        &mint_arguments
+                    )),
                     int,
                     "{mint_hook} at width {width}"
                 );
@@ -1326,7 +1366,7 @@ mod tests {
     #[test]
     fn mint_arguments_at_width_8_are_read_by_the_point() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
-        use crate::open_point::ReadingMode;
+        use crate::open_point::{ParameterReading, ReadingMode};
         let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
         let m = |value: u32| word(8, value);
         let mut updated = vec![0; 200];
@@ -1369,14 +1409,32 @@ mod tests {
                 vec![zeros(200), m(150), bytes_term(b"ab")],
                 BuiltinResult::Value(bytes_term(&replaced)),
             ),
-            (
-                "BYTES.padLeftMInt",
-                vec![bytes_term(b"ab"), m(4), m(200)],
-                BuiltinResult::Value(bytes_term(&[200, 200, b'a', b'b'])),
-            ),
         ];
         for (hook, arguments, unsigned) in cases {
             assert_reads(point, UNSIGNED, &unsigned, || evaluate(hook, &arguments));
+        }
+        // A pad at integers inside its domain is also at bytes-pad-added-length
+        // (kk:t181-pad-at-least): a strict run stops at the signedness, the first point the
+        // application meets, and a default-mode run records `fewest` beside `unsigned`.
+        let mut left = vec![0; 198];
+        left.extend_from_slice(b"ab");
+        for (arguments, unsigned) in [
+            (
+                vec![bytes_term(b"ab"), m(4), m(200)],
+                bytes_term(&[200, 200, b'a', b'b']),
+            ),
+            (vec![bytes_term(b"ab"), m(200), m(0)], bytes_term(&left)),
+        ] {
+            let pad = || evaluate("BYTES.padLeftMInt", &arguments);
+            assert_eq!(in_mode(ReadingMode::Strict, pad), Err(point), "strict");
+            assert_eq!(
+                in_mode(ReadingMode::Default, pad),
+                Ok((
+                    BuiltinResult::Value(unsigned),
+                    vec![ParameterReading::of(point, UNSIGNED), super::FEWEST,]
+                )),
+                "default"
+            );
         }
         for (hook, arguments) in [
             ("BYTES.getMInt", vec![zeros(200), m(255)]),
@@ -1393,11 +1451,6 @@ mod tests {
                 );
             }
         }
-        let mut left = vec![0; 198];
-        left.extend_from_slice(b"ab");
-        assert_reads(point, UNSIGNED, &BuiltinResult::Value(bytes_term(&left)), || {
-            evaluate("BYTES.padLeftMInt", &[bytes_term(b"ab"), m(200), m(0)])
-        });
         assert!(matches!(
             in_mode(ReadingMode::Default, || evaluate(
                 "BYTES.getMInt",
@@ -1413,11 +1466,13 @@ mod tests {
         ));
         assert!(matches!(
             super::evaluate("BYTES.lengthMInt", &[zeros(300)], Some(&mint_sort(8)), true),
-            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                defined_at_defined_arguments: true,
-                point: None,
-                ..
-            }))
+            Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::Unspecified {
+                    defined_at_defined_arguments: true,
+                    point: None,
+                    ..
+                }
+            ))
         ));
     }
 
@@ -1558,20 +1613,22 @@ mod tests {
     /// stopped in default mode too, taking no reading, after DECIDE4 first landed; rest:
     /// recorded). Outside a scope either application is left unevaluated, its definedness
     /// unknown. Moved: at replaceat-empty-off-range a default-mode run took `rest` and left the
-    /// application unevaluated; it takes krust's pick `letter` and gives `\bottom`, undescribed
+    /// application unevaluated; it took krust's pick `letter` and gave `\bottom`, undescribed
     /// (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a
-    /// `rest` row in default mode).
+    /// `rest` row in default mode). Moved again: KCore decided the row `description` (rel44a,
+    /// a8's value change of 2026-11-29), so a default-mode run takes `description`, records it,
+    /// and gives `abc`, an empty `SRC` replacing no position.
     #[test]
     fn replace_at_answers_by_region() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{NO_VALUE, OpenPoint, ParameterReading, ReadingMode};
+        use crate::open_point::{DESCRIPTION, NO_VALUE, OpenPoint, ParameterReading, ReadingMode};
         let replace = |index: i64, source: &[u8]| {
             replace_at(&[bytes_term(b"abc"), integer(index), bytes_term(source)])
         };
         let stated = || Some(BuiltinResult::Bottom(Undefinedness::Stated));
         let value = |bytes: &[u8]| Some(BuiltinResult::Value(bytes_term(bytes)));
         let negative_start = || Err((OpenPoint::BYTES_NEGATIVE_START, NO_VALUE));
-        let empty_off_range = || Err((OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, "letter"));
+        let empty_off_range = || Err((OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, DESCRIPTION));
         type Expected = Result<Option<BuiltinResult>, (OpenPoint, &'static str)>;
         let cases: [(i64, &[u8], Expected); 14] = [
             (1, b"", Ok(value(b"abc"))),
@@ -1609,24 +1666,12 @@ mod tests {
                         [ParameterReading::of(point, reading)],
                         "{case} default"
                     );
-                    if reading == NO_VALUE || reading == "letter" {
-                        assert_eq!(
-                            result,
-                            BuiltinResult::Bottom(Undefinedness::Stated),
-                            "{case} default"
-                        );
+                    let given = if reading == NO_VALUE {
+                        BuiltinResult::Bottom(Undefinedness::Stated)
                     } else {
-                        assert!(
-                            matches!(
-                                result,
-                                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                                    defined: false,
-                                    ..
-                                })
-                            ),
-                            "{case} default: {result:?}"
-                        );
-                    }
+                        BuiltinResult::Value(bytes_term(b"abc"))
+                    };
+                    assert_eq!(result, given, "{case} default");
                     // Withheld, the application names the point it is left at, which keeps it
                     // off the run's unsupported hooks (`path_facts::note_unevaluated_hook`).
                     assert!(
@@ -1686,7 +1731,55 @@ mod tests {
     static ALLOWANCE: Allowance = Allowance::given(16 << 30);
 
     fn pad(arguments: &[Term], left: bool) -> HookResult<BuiltinResult> {
-        super::pad(arguments, left, &ALLOWANCE)
+        pad_under(arguments, left, &ALLOWANCE)
+    }
+
+    /// `super::pad` under `allowance` in a default-mode run, which takes bytes-pad-added-length's
+    /// `fewest` (kk:t181-pad-at-least) inside the pad's domain and gives its padding.
+    fn pad_under(
+        arguments: &[Term],
+        left: bool,
+        allowance: &Allowance,
+    ) -> HookResult<BuiltinResult> {
+        let _run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        super::pad(arguments, left, allowance)
+    }
+
+    /// `padLeftBytes(ab, 2, 0)` and `padRightBytes(ab, 4, 0)`: the readings of
+    /// bytes-pad-added-length (kk:t181-pad-at-least) part on how many bytes the padding adds,
+    /// at an input that already has the length too (`at-least` admits a longer padding there).
+    /// A strict run stops at the point; a default-mode run takes `fewest`, records it, and gives
+    /// `ab` and `ab\0\0`. At a value outside a byte the text states `#False` under every
+    /// reading: no row is read in either mode.
+    #[test]
+    fn a_pad_inside_its_domain_records_fewest() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::ReadingMode;
+        let point = OpenPoint::BYTES_PAD_ADDED_LENGTH;
+        let bytes = bytes_term(b"ab");
+        assert_reads(
+            point,
+            "fewest",
+            &BuiltinResult::Value(bytes.clone()),
+            || super::pad(&[bytes.clone(), integer(2), integer(0)], true, &ALLOWANCE),
+        );
+        assert_reads(
+            point,
+            "fewest",
+            &BuiltinResult::Value(bytes_term(b"ab\0\0")),
+            || super::pad(&[bytes.clone(), integer(4), integer(0)], false, &ALLOWANCE),
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_mode(mode, || super::pad(
+                    &[bytes.clone(), integer(4), integer(256)],
+                    true,
+                    &ALLOWANCE
+                )),
+                Ok((BuiltinResult::Bottom(Undefinedness::Stated), vec![])),
+                "{mode:?}"
+            );
+        }
     }
 
     fn int_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -1748,7 +1841,7 @@ mod tests {
         let at_cap = vec![7; usize::try_from(cap).unwrap()];
         for left in [false, true] {
             assert!(
-                super::pad(
+                pad_under(
                     &[bytes_term(b""), int_term(cap.into()), integer(7)],
                     left,
                     &small
@@ -1815,7 +1908,7 @@ mod tests {
         let length = L / BYTES_RESULT_PEAK_FACTOR;
         let little = constructor("LbllittleEndianBytes", "SortEndianness");
         let pad_right = |allowance: &Allowance| {
-            super::pad(
+            pad_under(
                 &[bytes_term(b"abc"), int_term(length.into()), integer(7)],
                 false,
                 allowance,
@@ -1869,7 +1962,7 @@ mod tests {
         for left in [false, true] {
             for length in [1_u64, 550 << 10, 600 << 10] {
                 assert!(
-                    super::pad(
+                    pad_under(
                         &[input.clone(), int_term(length.into()), integer(1)],
                         left,
                         &small

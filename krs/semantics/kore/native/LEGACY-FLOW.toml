@@ -1,0 +1,143 @@
+# kink-flow corpus of the legacy cases for the native kore.k (a8's ruling, on kink's advice,
+# 2026-11-29): the cases/ programs, moved out of FLOW.toml into a flow of their own, so that the
+# main flow's bounds and lock stay those of its texts, malformed programs and controls, and a
+# legacy case's run, an order of magnitude longer, is paid only by a command on this manifest.
+# Every table but [budget] and [[program]] is FLOW.toml's, key for key; the comments there argue
+# them and are not repeated here.
+#
+# The corpus record of this flow is native/kink-legacy.lock: kink-flow has no default lock path and
+# no manifest key for one, so a command names it (`run`, `coverage`, `compare`, `query`:
+# `--lock kink-legacy.lock` from native/), and FLOW.toml's kink.lock is never this flow's. The two
+# manifests share their directory's cache, native/.kink-flow/, whose entries are keyed by content
+# (kink-flow's README, "The corpus root" and "Several flows").
+[spec]
+entry = "kore.k"
+main_module = "KORE-NATIVE"
+syntax_module = "KORE-NATIVE-SYNTAX"
+
+[corpus]
+root = ".."
+
+[[end]]
+class = "finished"
+function = "answerFinished"
+
+[[end]]
+class = "refused"
+function = "answerRefused"
+reason = "answerReason"
+
+[[end]]
+class = "refused"
+function = "answerUnsupported"
+reason = "answerReason"
+incomplete = true
+
+# The bounds of a legacy case's run (FLOW.toml's [budget] argues each key; memory_mb, max_depth,
+# baseline_max_work and work_factor are its values). Measured 2026-11-29 (kink, relayed by a8): the
+# 8 legacy cases that ran past the main flow's baseline_max_polls of 1500000 took 1.6M to 6.3M
+# polls each, 132 to 1613 s run solo (c36-cell-key-twice the longest), at a peak RSS of 0.6 to
+# 1.1 GiB.
+# - memory_mb = 2048: FLOW.toml's, argued in the comment above its [budget] from that same peak
+#   (about 1.4 GiB with a mutant's definition loaded, plus headroom).
+# - baseline_max_polls = 8000000: above the largest of them (6.3M) by about 27%, so each completes,
+#   while a run that hangs inside a step still ends as a cached unknown naming the bound.
+# - time_ms = 3600000: over twice c36's 1613 s solo, a margin for a loaded host, so that the
+#   clock, which is never cached, does not cut a run the poll bound would let finish.
+[budget]
+memory_mb = 2048
+time_ms = 3600000
+max_depth = 100000
+baseline_max_work = 1000
+baseline_max_polls = 8000000
+work_factor = 4
+
+[[projection]]
+name = "answer"
+kind = "end"
+compare = ["answer"]
+
+[[projection]]
+name = "kore-text"
+kind = "accepts"
+
+[run]
+determinacy = true
+
+# The legacy cases (RETIRE-CASES.toml; tools/expect.ts, CASE_TEXTS): DEF a case's kompiled haskell
+# text as krs-gate kore-canonicalize writes it (../SCHEMA.md 1), PGM its start.kore, kk:t439's ground
+# start of that text built by k-rust's start builder through the binding (tools/start.ts, a8's Q1),
+# MODULE its ../kompiled.toml row's --main-module, READINGS readings{}(). A case's llvm document,
+# kore-k-llvm.toml, gets its own [[program]] once a case has an llvm text. No waiver of FLOW.toml
+# names a program under cases/, so none is carried here.
+[[program]]
+cases = "cases/*/kore-k.toml"
+
+[citations]
+form = "kk"
+
+# The implementations and the checks between them, FLOW.toml's (its comments argue each), since the
+# legs' pair claims bear on a case's kompiled text above all. Their answers directories are FLOW.toml's
+# too: a record is keyed by its request, which names the program by its id, so the two flows' records
+# do not collide. krust-direct's time_ms is stated here: in FLOW.toml it defaults to [budget]
+# time_ms, 600000, and this flow's [budget] time_ms would otherwise give it an hour.
+[[implementation]]
+name = "reference-k-kore-k"
+command = ["bun", "adapters/reference-k-kore-k.mts"]
+given = "inputs"
+time_ms = 600000
+memory_mb = 16384
+identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kore.k", "kore-syntax.k"] }
+answers = "answers/"
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
+[[implementation]]
+name = "reference-k-direct"
+command = ["bun", "adapters/reference-k-direct.mts"]
+given = "inputs"
+time_ms = 300000
+memory_mb = 2048
+identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
+answers = "answers-l2/"
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
+[[implementation]]
+name = "krust-direct"
+command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
+time_ms = 600000
+memory_mb = 1024
+given = "inputs"
+identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KRUST_DIRECT_BINDING"] }
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
+[[implementation]]
+name = "llvm-direct"
+command = ["bun", "adapters/llvm-direct.mts"]
+given = "inputs"
+time_ms = 600000
+memory_mb = 2048
+identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"], env = ["LLVM_DIRECT_BINDING"] }
+answers = "answers-llvm/"
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
+[[implementation]]
+name = "kcore"
+command = ["bun", "../tools/kcore.mts"]
+given = "inputs"
+time_ms = 60000
+views = [{ projection = "kore-text", required = true }]
+
+[[check]]
+name = "l2-agrees-with-l1"
+projection = "answer"
+subjects = ["reference-k-kore-k", "reference-k-direct"]
+
+[[check]]
+name = "l3-agrees-with-l1"
+projection = "answer"
+subjects = ["reference-k-kore-k", "krust-direct"]
+
+[[check]]
+name = "llvm-agrees-with-l2"
+projection = "answer"
+subjects = ["reference-k-direct", "llvm-direct"]

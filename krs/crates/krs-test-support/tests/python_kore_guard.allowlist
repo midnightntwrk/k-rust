@@ -57,7 +57,7 @@ kcore/kcore-spec/test/constructs/kfix.py PY.port-kcore-constructs d4c1832413c057
 kcore/kcore-spec/test/constructs/rest.py PY.port-kcore-constructs 5ac6ddc71d8832c43b2c56b0ebd7915790a18ef8
 kcore/kcore-spec/test/constructs/tiegen.py PY.port-kcore-constructs ce5b9005aa657229eb58786e6b0ae098ca8dec15
 kcore/kcore-spec/test/place/flipnorm.py kcore cd6155a9721bc0b7ed5cc8ea362382a32ffce167
-krs/semantics/kore/tools/case.py PY.port-kk 61ce35baf0b15dbaff3b04d1cb6a7af7eb27b810
+krs/semantics/kore/tools/case.py PY.port-kk b9e26c93f4983c4c5cb61ded7d14f0923e6e1886
 krs/semantics/kore/tools/expect.py PY.port-kk 3c1d53d4646287f312f02fde3a65de6ba6b88205
 krs/semantics/kore/tools/korek.py PY.port-kk fbc764c54b82704d5f439f6135626b1d792b2dd6
 krs/semantics/kore/tools/test_case.py PY.port-kk 46fb8043af0ebe5559ad06be1ccd3003bf900ee3
