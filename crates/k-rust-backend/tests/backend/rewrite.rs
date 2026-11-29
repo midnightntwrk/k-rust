@@ -151,6 +151,10 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // a Float domain value whose identity rests on a reading (a zero token or
                         // an above-range literal); these pins' definitions have no Float value.
                         | "reading_float: false,"
+                        // `SymbolAttributes::parted_constant_keywords`, added later (kk:t790's
+                        // `by-id`): the keywords a BYTES constant's two marks part on. Its unset
+                        // line is left out: these pins' definitions declare no BYTES constant.
+                        | "parted_constant_keywords: None,"
                 )
         })
         .collect::<Vec<_>>()
