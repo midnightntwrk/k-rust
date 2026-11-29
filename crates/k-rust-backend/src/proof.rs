@@ -494,7 +494,9 @@ pub fn prove_claim_under(
             stopped: None,
             settled: true,
             provided_hooks: read_provided_hooks(definition, &provided_hooks),
-            readings: Vec::new(),
+            // What the scope took before the claim's start: the named readings, whole, and in
+            // default mode the load's, as every other result of the proof lists them.
+            readings: readings.readings(),
         });
     }
     // A claim whose meaning cannot be stated is no assumption either, trusted or not; one

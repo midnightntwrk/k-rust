@@ -15804,6 +15804,74 @@ endmodule
     }
 }
 
+/// A claim stating neither its modality nor its generated counter is what its K text states
+/// under both frontend readings, `claim-all-path` and `counter-any` (kk:t230-claim-reading,
+/// points claim-modality and unmentioned-counter), so a strict proof goes on only where the run
+/// grants both: so granted it takes them at its start, lists both and proves the claim; granted
+/// one, it stops at its start naming the other's parameter, listing the one it was granted.
+/// `counter-any` is the point's default, a reading krust's code takes wherever the run meets it,
+/// so the grant accepts it as it accepts `claim-all-path`.
+#[test]
+fn kprove_grants_both_frontend_readings_of_a_claim_stating_neither() {
+    const MODALITY: &str = "kk:t230-claim-reading/claim-modality#claim-all-path";
+    const COUNTER: &str = "kk:t230-claim-reading/unmentioned-counter#counter-any";
+    let source = r#"
+module PATH
+  syntax Pgm ::= "a" | "b"
+  configuration <k> $PGM:Pgm </k>
+  rule <k> a => b </k>
+endmodule
+
+module PATH-SPEC
+  imports PATH
+  claim [go]: <k> a => b </k>
+endmodule
+"#;
+    let (verdicts, output, readings) = claim_verdicts_and_readings(
+        source,
+        "PATH",
+        "PATH-SPEC",
+        &[
+            "--strict-readings",
+            "--reading",
+            MODALITY,
+            "--reading",
+            COUNTER,
+        ],
+    );
+    assert_eq!(claim_verdict(&verdicts, "go", &output), "proven");
+    assert_eq!(
+        readings,
+        [
+            "claim-unmentioned-counter=counter-any",
+            "claim-without-path-attribute=claim-all-path"
+        ],
+        "{output}"
+    );
+    for (granted, open, listed) in [
+        (
+            MODALITY,
+            "open(claim-unmentioned-counter)",
+            "claim-without-path-attribute=claim-all-path",
+        ),
+        (
+            COUNTER,
+            "open(claim-without-path-attribute)",
+            "claim-unmentioned-counter=counter-any",
+        ),
+    ] {
+        let (verdicts, output, readings) = claim_verdicts_and_readings(
+            source,
+            "PATH",
+            "PATH-SPEC",
+            &["--strict-readings", "--reading", granted],
+        );
+        assert_undecided(&verdicts, "go", &output);
+        assert!(output.contains(open), "{granted}: {output}");
+        assert_eq!(readings, [listed], "{granted}: {output}");
+    }
+}
+
 /// domains.md leaves the order of `keys_list` open, so neither order of the three keys is a
 /// consequence of the definition: no claim about it is proven, and none is disproved.
 #[test]
