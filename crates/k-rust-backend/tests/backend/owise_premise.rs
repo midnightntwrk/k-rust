@@ -933,6 +933,72 @@ fn an_owise_equation_beside_another_number_reads_nothing_where_the_readings_agre
     }
 }
 
+/// f(X0) = b where X0 is a, marked `first`, and f(X0) = c where X0 is `second_at`, marked
+/// `second`; d => f(a).
+fn two_equations(first: &str, second_at: &str, second: &str) -> BackendDefinition {
+    definition(
+        1,
+        "Lblf{}(Lbla{}())",
+        &[
+            equation(
+                None,
+                &["Lbla{}()"],
+                "Lblb{}()",
+                &format!(r#"label{{}}("e1"), {first}"#),
+            ),
+            equation(
+                None,
+                &[second_at],
+                "Lblc{}()",
+                &format!(r#"label{{}}("e2"), {second}"#),
+            ),
+        ],
+    )
+}
+
+const AS_INTEGER: (&str, &str) = ("priority-not-a-numeral", "as-integer");
+const FIFTY: &str = r#"priority{}("50")"#;
+
+/// priority-not-a-numeral, policy nonnegative-numeral-else-unstated: e1's `"+5"` is 5 by the
+/// pick `as-integer`, and any natural under `unstated`, so where e1 and e2 (of 50)
+/// both apply at f(a), its value rests on the pick: a default-mode run takes e1 (5 before 50),
+/// d steps to b and the leaf records `as-integer`; a strict run stops there, naming the point.
+/// Where e2 does not apply at f(a) (e2 at b), no step's order rests on the pick and a strict run
+/// steps to b; the load's coarse record (an equation of f so read beside another,
+/// `definition::load_readings`) still lists the reading on a default-mode run's leaf.
+#[test]
+fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as_integer() {
+    let definition = two_equations(r#"priority{}("+5")"#, "Lbla{}()", FIFTY);
+    let b = printed(&definition, "Lblb{}()");
+    assert_eq!(
+        run_with_readings(&definition, ReadingMode::Default),
+        [(b.clone(), vec![AS_INTEGER], None)]
+    );
+    let strict = run_with_readings(&definition, ReadingMode::Strict);
+    assert_eq!(strict.len(), 1, "{strict:?}");
+    assert_eq!(
+        (&strict[0].1, strict[0].2),
+        (&vec![], Some(OpenPoint::PRIORITY_NOT_A_NUMERAL))
+    );
+    assert_eq!(
+        simplified(&definition, "Lblf{}(Lbla{}())", ReadingMode::Strict),
+        Err(SimplificationError::OpenPoint {
+            point: OpenPoint::PRIORITY_NOT_A_NUMERAL,
+            term: internal_term(&definition, "Lblf{}(Lbla{}())"),
+        })
+    );
+    let apart = two_equations(r#"priority{}("+5")"#, "Lblb{}()", FIFTY);
+    let b = printed(&apart, "Lblb{}()");
+    assert_eq!(
+        run_with_readings(&apart, ReadingMode::Strict),
+        [(b.clone(), vec![], None)]
+    );
+    assert_eq!(
+        run_with_readings(&apart, ReadingMode::Default),
+        [(b, vec![AS_INTEGER], None)]
+    );
+}
+
 /// c59's shape: the owise equation of 40 has kompile's premise, which negates its sibling of 50,
 /// so the load discharges it by trying the equation after every sibling group, and the two never
 /// both apply: f(a) = c by the sibling, f(b) = b by the owise equation, in both modes and with no

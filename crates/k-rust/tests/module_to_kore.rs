@@ -4339,6 +4339,11 @@ readable_priorities_and_macro_priorities_compile_and_load! {
     rank_past_a_byte: "a => b [priority(300)]",
     highest_rank_the_wire_carries: "a => b [priority(9007199254740991)]",
     leading_zeros_on_a_function_rule: "f(X) => X [priority(007)]",
+    // A sign and digits naming a non-negative integer state it: priority-not-a-numeral's
+    // policy picks as-integer there (KCore's rel64).
+    plus_signed_rank: "a => b [priority(+5)]",
+    plus_signed_zero_rank: "a => b [priority(+0)]",
+    minus_signed_zero_rank_on_a_function_rule: "f(X) => X [priority(-0)]",
     function_rank_past_a_byte: "f(X) => X [priority(256)]",
     simplification_without_a_rank: "f(a) => b [simplification]",
     simplification_rank: "f(a) => b [simplification(255)]",

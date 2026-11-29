@@ -319,6 +319,67 @@ fn two_axioms_of_two_numbers_that_meet_load_and_run() {
     );
 }
 
+const PLUS_FIVE: &str = r#"priority{}("+5")"#;
+
+/// priority-not-a-numeral (kk:t409-priority-not-numeral), policy
+/// `nonnegative-numeral-else-unstated`: `"+5"` is 5 by the pick `as-integer`, and under the
+/// row's other pick, `unstated`, any natural, so its order against the unstated 50 beside it
+/// rests on the pick. A strict run stops at the step from the sort, naming the point and taking
+/// no reading; a default-mode run steps a to b (5 before 50) and its leaf records `as-integer`.
+#[test]
+fn a_plus_signed_priority_whose_order_bears_stops_strict_and_records_as_integer() {
+    let b = printed((PLUS_FIVE, Some("")), "Lblb");
+    let a = printed((PLUS_FIVE, Some("")), "Lbla");
+    assert_eq!(
+        run(PLUS_FIVE, Some(""), ReadingMode::Strict),
+        [(a, vec![], Some(OpenPoint::PRIORITY_NOT_A_NUMERAL))]
+    );
+    assert_eq!(
+        run(PLUS_FIVE, Some(""), ReadingMode::Default),
+        [(
+            b.clone(),
+            vec![("priority-not-a-numeral", "as-integer")],
+            None
+        )]
+    );
+    // The load records it too, where some order rests on the pick.
+    assert_eq!(
+        load(PLUS_FIVE, Some(""))
+            .expect("the text loads")
+            .load_readings(),
+        [ParameterReading {
+            parameter: "priority-not-a-numeral",
+            reading: "as-integer",
+        }]
+    );
+    // Beside an axiom of the same number, the pick still decides the order (a tie under it).
+    assert_eq!(
+        step(PLUS_FIVE, Some(r#"priority{}("5")"#)),
+        Ok(OpenPoint::PRIORITY_NOT_A_NUMERAL)
+    );
+}
+
+/// An axiom whose number `as-integer` read alone at its sort is ordered against nothing, so no
+/// order rests on its number: it runs in both modes and nothing records the pick, the load
+/// included. A numeral of digits only is no point of the row.
+#[test]
+fn a_plus_signed_priority_alone_or_a_digits_numeral_reads_nothing() {
+    let b = printed((PLUS_FIVE, None), "Lblb");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(run(PLUS_FIVE, None, mode), [(b.clone(), vec![], None)]);
+        assert_eq!(
+            run(r#"priority{}("5")"#, Some(""), mode),
+            [(b.clone(), vec![], None)]
+        );
+    }
+    assert!(
+        load(PLUS_FIVE, None)
+            .expect("the text loads")
+            .load_readings()
+            .is_empty()
+    );
+}
+
 /// Valid KORE the backend does not run is refused as unsupported, naming its ticket.
 #[test]
 fn unranked_numbers_are_unsupported() {
