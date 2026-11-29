@@ -414,46 +414,6 @@ reason = "t742 (settled): each KVar token is one element given by its text, _5 a
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1020-listoff-t356-make/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t356-list-off-range"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "the end is open on t356, and {} under its decided default no-value (makeList at a negative length has no value, so the start denotes nothing); kore.k reads no LIST.make and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1021-listoff-t356-updateall/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t356-list-off-range"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "the end is open on t356, and {} under its decided default no-value (updateList past the end has no value, so the start denotes nothing); kore.k reads no LIST.updateAll and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1022-listoff-t356-fill/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t356-list-off-range"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "the end is open on t356, and {} under its decided default no-value (fillList past the end has no value, so the start denotes nothing); kore.k reads no LIST.fill and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1023-listmint-t456-in-range/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t456-list-mint-variants-off-range"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t456, under every reading at an in-range index with top bit 0: getMInt(L12, 1p64) is k(2) and updateMInt(L12, 0p64, k(9)) the sequence k(9), k(2), so the end is that q; kore.k reads neither LIST.getMInt nor LIST.updateMInt and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1024-listin-t504-values/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t504-list-membership-list2set"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t504 (settled): E in L is true exactly where E is an item of L, so the end is q(true, true, false, false); kore.k reads no LIST.in and answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c1040-gram-iff-forall-floor/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
 cites = "kk:t746-definedness-equality-membership"

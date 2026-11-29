@@ -363,3 +363,15 @@ t468-world-closure-none-taken = ["defaults"]
 t771-remove-none-unread = ["hooks"]
 t296-world-none-unread = ["hooks"]
 t778-free-rest-unread = ["hooks"]
+# Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
+# from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at
+# kk:t456-list-mint-variants-off-range's (rest; a probe of the policy's other pick at a top-bit-1
+# index), and a probe of LIST.in at the empty list (kk:t504-list-membership-list2set, settled).
+t356-make-rest-taken = ["defaults"]
+t356-update-all-rest-taken = ["defaults"]
+t356-fill-rest-taken = ["defaults"]
+t356-update-all-from-back-taken = ["defaults"]
+t356-fill-from-back-taken = ["defaults"]
+t456-rest-taken = ["defaults"]
+t456-update-top-bit-no-value = ["defaults"]
+c1-list-in-empty-true = ["collections"]

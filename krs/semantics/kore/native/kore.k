@@ -7625,6 +7625,7 @@ module KORE-NATIVE
                     | "collList"  [symbol(collList)]
                     | "collInt"   [symbol(collInt)]
                     | "collBool"  [symbol(collBool)]
+                    | "collMInt"  [symbol(collMInt)]   // lane KDLIST: an MInt index place, a sort hooked MINT.MInt
   syntax CollSig  ::= csig(List, CollSort) [symbol(csig)]   // the argument places, the result's
                     | "noCSig"             [symbol(noCSig)]
   syntax CollSig  ::= cSigOf(String) [function, total, symbol(cSigOf)]
@@ -7644,6 +7645,14 @@ module KORE-NATIVE
   rule cSigOf("LIST.size")    => csig(ListItem(collList), collInt)
   rule cSigOf("LIST.range")   => csig(ListItem(collList) ListItem(collInt) ListItem(collInt), collList)   // domains.md:1017
   rule cSigOf("LIST.push")    => csig(ListItem(collKItem) ListItem(collList), collList)                  // domains.md:954
+  // KDLIST (section 12, LIST's remaining hooks): domains.md:969, 979, 988, 998, 1007, 1026; an MInt
+  // place is a sort declared with MINT.MInt's sort hook at one parameter (collMInt).
+  rule cSigOf("LIST.make")       => csig(ListItem(collInt) ListItem(collKItem), collList)
+  rule cSigOf("LIST.updateAll")  => csig(ListItem(collList) ListItem(collInt) ListItem(collList), collList)
+  rule cSigOf("LIST.fill")       => csig(ListItem(collList) ListItem(collInt) ListItem(collInt) ListItem(collKItem), collList)
+  rule cSigOf("LIST.getMInt")    => csig(ListItem(collList) ListItem(collMInt), collKItem)
+  rule cSigOf("LIST.updateMInt") => csig(ListItem(collList) ListItem(collMInt) ListItem(collKItem), collList)
+  rule cSigOf("LIST.in")         => csig(ListItem(collKItem) ListItem(collList), collBool)
   // NDHOOKS (section 12b): choice at (Map) : KItem and at (Set) : KItem (domains.md:393, 804).
   rule cSigOf("MAP.choice")   => csig(ListItem(collMap), collKItem)
   rule cSigOf("SET.choice")   => csig(ListItem(collSet), collKItem)
@@ -7685,9 +7694,10 @@ module KORE-NATIVE
   rule collSortsAre(_, _, _, _) => false [owise]
   rule collSortIs(_, _, S:KoreSort, collKItem) => S ==K kitemSort()
   rule collSortIs(Sy, At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => collSortBy(hookIs(At, N, collDomain(D)), Sy, At, N, D)
-    requires D =/=K collKItem andBool D =/=K collInt andBool D =/=K collBool
+    requires D =/=K collKItem andBool D =/=K collInt andBool D =/=K collBool andBool D =/=K collMInt
   rule collSortIs(_, At, S:KoreSort, collInt) => domainSort(At, S, "INT.Int")
   rule collSortIs(_, At, S:KoreSort, collBool) => domainSort(At, S, "BOOL.Bool")
+  rule collSortIs(_, At, S:KoreSort, collMInt) => domainSort(At, S, "MINT.MInt")   // MInt{W}, one parameter (domainSort)
   rule collSortIs(_, _, _, _) => false [owise]
   rule collSortBy(true, Sy, At, N:KoreId, D) => elemPasses(Sy, elemOf({At:Map [ N ]}:>List, noElem), D) requires N in_keys(At)
   rule collSortBy(_, _, _, _, _) => false [owise]
@@ -7703,6 +7713,7 @@ module KORE-NATIVE
   rule collDomain(collList)  => "LIST.List"
   rule collDomain(collInt)   => "INT.Int"
   rule collDomain(collBool)  => "BOOL.Bool"
+  rule collDomain(collMInt)  => "MINT.MInt"
   rule collDomain(collKItem) => ""
   // The sort t405 [ruling.kore] (2) names at a collection's elements.
   syntax KoreSort ::= kitemSort() [function, total, symbol(kitemSort)]
@@ -7806,6 +7817,8 @@ module KORE-NATIVE
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires listOp(H)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => choiceAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, Ps) requires choiceOp(H)   // section 12b
   rule collAt("LIST.push", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => pushAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // the list is the second place
+  rule collAt("LIST.make", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => makeAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // no list place (KDLIST)
+  rule collAt("LIST.in", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => inAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)       // the list is the second place (KDLIST)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
     requires queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12 (c); the hook sets are disjoint, written so the pairs with the two rules above are refuted
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
@@ -7855,6 +7868,7 @@ module KORE-NATIVE
   rule collKindOf("SET.element") => collSet
   rule collKindOf("SET.concat")  => collSet
   rule collKindOf(H) => collList requires listOp(H) orBool H ==String "LIST.unit" orBool H ==String "LIST.element" orBool H ==String "LIST.concat" orBool H ==String "LIST.push"
+                                     orBool H ==String "LIST.make" orBool H ==String "LIST.in"   // lane KDLIST
   rule collKindOf(_) => collMap [owise]
   // No sentence of the text applies F (hookApp's test, section 9).
   syntax Bool ::= plainHook(Ctx, KoreSymbolId) [function, total, symbol(plainHook)]
@@ -7954,6 +7968,7 @@ module KORE-NATIVE
   rule keysOf(collList, _) => .List   // never crossed (concatDec)
   rule keysOf(collInt, _) => .List
   rule keysOf(collBool, _) => .List
+  rule keysOf(collMInt, _) => .List
 
   // Two keys (items): kSame, one key; kApart, two; kUndec(W), the facts do not decide, W the
   // answer. Over several pairs (keyJoin): one key in common decides, then an undecided pair (the
@@ -8195,6 +8210,7 @@ module KORE-NATIVE
   // KK-WAVE0-S2-HOOK-EQ's, as at MAP.lookup.
   syntax Bool ::= listOp(String) [function, total, symbol(listOp)]
   rule listOp(H) => H ==String "LIST.get" orBool H ==String "LIST.update" orBool H ==String "LIST.size" orBool H ==String "LIST.range"
+                    orBool H ==String "LIST.updateAll" orBool H ==String "LIST.fill" orBool H ==String "LIST.getMInt" orBool H ==String "LIST.updateMInt"   // lane KDLIST, below
   syntax IdxOf ::= idx(Int)        [symbol(idx)]
                  | idxStop(EvRes)  [symbol(idxStop)]
   syntax IdxOf ::= idxOf(Map, String, KorePattern) [function, total, symbol(idxOf)]
@@ -8386,6 +8402,135 @@ module KORE-NATIVE
   rule pushOut(elemIs(C:KoreSymbolId), elemIs(E:KoreSymbolId), V:KorePattern, T:KorePattern)
     => vals(ListItem(`kore'App`(C, .KoreSorts, `kore'Patterns`(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), `kore'Patterns`(T, .KorePatterns)))))
   rule pushOut(_, _, _, _) => evStop(unsupported(ticketListUnwritten())) [owise]
+
+  // LIST's remaining hooks (lane KDLIST): LIST.make, LIST.updateAll, LIST.fill, LIST.getMInt,
+  // LIST.updateMInt and LIST.in, at t405 [ruling.kore] (2)'s signature (cSigOf; an MInt place a sort
+  // hooked MINT.MInt, collMInt), read as section 12's other LIST hooks are: the list by dec, the
+  // other arguments evaluated (listAt, listBy, or makeAt and inAt where no list stands first), each
+  // value checked by keptOf, a sentence applying the symbol KK-WAVE0-S2-HOOK-EQ's. An Int index or
+  // count is an Int literal (idxOf); an MInt index an MInt literal, read as dvLitMInt(N, U) (MINTSLICE,
+  // section 11), U its unsigned reading.
+  //   - makeList(N, V) is the list of N items each V (domains.md:984-985), at N >= 0: the host's
+  //     makeList over V, written in the result sort's own symbols (collOut at collList). No list has a
+  //     negative number of items: kk:t356-list-off-range (1), the registry's decided default no-value
+  //     (parameter list-off-range; native/DEFAULTS.toml), rule [t356-list-make-off-range].
+  //     from-back-update states nothing of makeList, as rest.
+  //   - updateList(D, I, S) is D with the size(S) items from index I replaced by S's (993-995), at
+  //     0 <= I and I + size(S) <= size(D): written as D's own term, each element at I + j applied to
+  //     S's j-th item (replAll over replAt, as L[I <- V] is written). I + size(S) > size(D) is the
+  //     "exception" of t356 (2), and a negative I is t356 (3)'s or (4)'s point: no value under the
+  //     default, at (4)'s window (-size(D) <= I, I + size(S) <= 0), where from-back-update counts I
+  //     from the end, rule [t356-list-update-all-from-back], elsewhere [t356-list-update-all-off-range].
+  //   - fillList(L, I, N, V) is L with the N items from index I replaced by V (1003-1004), at 0 <= I,
+  //     0 <= N and I + N <= size(L): the host's makeList(N, V) written over L's term as updateList's
+  //     items are. Off the list, t356's points at the same default, (4)'s window apart, rules
+  //     [t356-list-fill-from-back] and [t356-list-fill-off-range]. A negative N is no point t356 names
+  //     (its subject reads index < 0 or index + length > size): the gate's ticket, KK-WAVE0-S2-HOOK.
+  //   - L[M] (getMInt) is the item at offset U, M's unsigned value (kk:t456-list-mint-variants-off-range
+  //     (2); 963-965), at U < size(L). L[M <- V] (updateMInt) is L with V at index U where M's top bit is
+  //     0 (2U < 2^N, the signed and unsigned readings one integer) and U < size(L) (t456 (3)). The
+  //     registry's decided policy unsigned-index-else-none (parameter list-mint-variants-off-range;
+  //     native/DEFAULTS.toml) picks unsigned-index at an update whose top bit is 1 and whose U lies in
+  //     the list, rule [t456-update-unsigned-index], and no-value at every other point t456 names:
+  //     [t456-get-off-range], [t456-update-off-range]. No width is read from the sort (t454); the
+  //     literal's suffix gives it.
+  //   - E in L (LIST.in, total) is true where E is an item of L and false otherwise, at the empty list
+  //     too (kk:t504-list-membership-list2set (2)): the matcher's verdict over L's items (crossOne), one
+  //     item one element with E deciding true whatever the others give, every item apart false, else
+  //     the undecided pair's answer (inclOut), rule [t504-list-in]. Membership reads no order, so
+  //     kk:t451-collection-member-order's point is not met here, nor at the positional hooks above.
+  syntax EvRes ::= makeAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns)   [function, total, symbol(makeAt)]
+                 | makeBy(Ctx, Map, KoreSymbolId, EvArgs)                          [function, total, symbol(makeBy)]
+                 | makeOut(Ctx, KoreSort, IdxOf, KorePattern)                      [function, total, symbol(makeOut)]
+  rule makeAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("LIST.make")))
+  rule makeAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => makeBy(Cx, Sg, F, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule makeBy(_, _, _, argNone) => vals(.List)
+  rule makeBy(_, _, _, argStop(E)) => E
+  rule makeBy(Cx, Sg, F:KoreSymbolId, argVals(`kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
+    => keptOf(unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V))
+  rule makeBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
+  rule makeOut(_, _, idxStop(E), _) => E
+  rule makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => collOut(Cx, collList, R, makeList(N, V)) requires 0 <=Int N
+  rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => vals(.List) requires N <Int 0
+
+  // updateList and fillList: the index's and count's literals, then the point.
+  rule listVal("LIST.updateAll", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(I:KorePattern, `kore'Patterns`(S:KorePattern, .KorePatterns)))
+    => updAllAt(idxOf(cxAt(Cx), "LIST.updateAll", I), Es, dec(collList, Cx, Sg, Stk, Th, S), cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L))
+    requires sameFirstAt(cxSy(Cx), F)
+  rule listVal("LIST.fill", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(I:KorePattern, `kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
+    => fillAt(idxOf(cxAt(Cx), "LIST.fill", I), idxOf(cxAt(Cx), "LIST.fill", N), Es, cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L), V)
+    requires sameFirstAt(cxSy(Cx), F)
+  // A result sort other than the list's, as at LIST.update: the gate's ticket.
+  rule listVal("LIST.updateAll", Cx, _, _, _, F:KoreSymbolId, _, _, _) => evStop(unsupported(ticketHook())) requires notBool sameFirstAt(cxSy(Cx), F)
+  rule listVal("LIST.fill", Cx, _, _, _, F:KoreSymbolId, _, _, _) => evStop(unsupported(ticketHook())) requires notBool sameFirstAt(cxSy(Cx), F)
+  rule listVal("LIST.updateMInt", Cx, _, _, _, F:KoreSymbolId, _, _, _) => evStop(unsupported(ticketHook())) requires notBool sameFirstAt(cxSy(Cx), F)
+  syntax EvRes ::= updAllAt(IdxOf, List, Dec, Map, KorePattern)             [function, total, symbol(updAllAt)]
+                 | fillAt(IdxOf, IdxOf, List, Map, KorePattern, KorePattern) [function, total, symbol(fillAt)]
+  syntax KorePattern ::= replAll(Map, KorePattern, Int, List)              [function, total, symbol(replAll)]
+  rule updAllAt(idxStop(E), _, _, _, _) => E
+  rule updAllAt(idx(_), _, decNone, _, _) => vals(.List)   // evArgs gave S a value: none reaches it
+  rule updAllAt(idx(_), _, decStop(E), _, _) => E
+  rule updAllAt(idx(I), Es, decItems(Ss), At, T:KorePattern) => vals(ListItem(replAll(At, T, I, Ss)))
+    requires 0 <=Int I andBool I +Int size(Ss) <=Int size(Es)
+  rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), _, _) => vals(.List)
+    requires I <Int 0 andBool 0 <=Int size(Es) +Int I andBool I +Int size(Ss) <=Int 0
+  rule [t356-list-update-all-off-range]: updAllAt(idx(I), Es, decItems(Ss), _, _) => vals(.List)
+    requires (0 <=Int I andBool size(Es) <Int I +Int size(Ss)) orBool (I <Int 0 andBool notBool (0 <=Int size(Es) +Int I andBool I +Int size(Ss) <=Int 0))
+  rule fillAt(idxStop(E), _, _, _, _, _) => E
+  rule fillAt(idx(_), idxStop(E), _, _, _, _) => E
+  rule fillAt(idx(I), idx(N), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replAll(At, T, I, makeList(N, V))))
+    requires 0 <=Int I andBool 0 <=Int N andBool I +Int N <=Int size(Es)
+  rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)
+    requires 0 <=Int N andBool I <Int 0 andBool 0 <=Int size(Es) +Int I andBool I +Int N <=Int 0
+  rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)
+    requires 0 <=Int N andBool ((0 <=Int I andBool size(Es) <Int I +Int N) orBool (I <Int 0 andBool notBool (0 <=Int size(Es) +Int I andBool I +Int N <=Int 0)))
+  rule fillAt(idx(_), idx(N), _, _, _, _) => evStop(unsupported(ticketHook())) requires N <Int 0   // a negative count: no point t356 names
+  // L's term with the elements at I, I + 1, ... applied to the items of Vs in order.
+  rule replAll(_, T:KorePattern, _, .List) => T
+  rule replAll(At, T:KorePattern, I, ListItem(V:KorePattern) Vs) => replAll(At, replOut(replAt(At, T, I, V)), I +Int 1, Vs)
+  rule replAll(_, T:KorePattern, _, _) => T [owise]   // dec's items are patterns: none reaches it
+
+  // getMInt and updateMInt: the MInt literal's width and unsigned reading, then the point.
+  syntax IdxOf ::= midx(Int, Int)                        [symbol(midx)]   // the width N, the unsigned reading U
+  syntax IdxOf ::= mIdxOf(Map, String, KorePattern)      [function, total, symbol(mIdxOf)]
+                 | mIdxLit(String, DvLit)                [function, total, symbol(mIdxLit)]
+  rule mIdxOf(At, H, \dv { S:KoreSort } ( L:KoreString )) => mIdxLit(H, litOf(At, S, L))
+  rule mIdxOf(_, H, _) => idxStop(evStop(unsupported(argTicket(H)))) [owise]
+  rule mIdxLit(_, dvLitMInt(N, U)) => midx(N, U)
+  rule mIdxLit(H, _) => idxStop(evStop(unsupported(litTicket(H)))) [owise]
+  rule listVal("LIST.getMInt", Cx, _, _, _, _, _, Es, `kore'Patterns`(M:KorePattern, .KorePatterns)) => mGetAt(mIdxOf(cxAt(Cx), "LIST.getMInt", M), Es)
+  rule listVal("LIST.updateMInt", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(M:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => mUpdAt(mIdxOf(cxAt(Cx), "LIST.updateMInt", M), Es, cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L), V)
+    requires sameFirstAt(cxSy(Cx), F)
+  syntax EvRes ::= mGetAt(IdxOf, List)                                [function, total, symbol(mGetAt)]
+                 | mUpdAt(IdxOf, List, Map, KorePattern, KorePattern) [function, total, symbol(mUpdAt)]
+  rule mGetAt(idxStop(E), _) => E
+  rule mGetAt(midx(_, U), Es) => vals(ListItem(Es:List [ U:Int ])) requires U <Int size(Es)
+  rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => vals(.List) requires size(Es) <=Int U
+  rule mGetAt(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // mIdxOf gives midx or a stop: none reaches it
+  rule mUpdAt(idxStop(E), _, _, _, _) => E
+  rule mUpdAt(midx(N, U), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, U, V))))
+    requires U <Int size(Es) andBool 2 *Int U <Int 2 ^Int N
+  rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, U, V))))
+    requires U <Int size(Es) andBool 2 ^Int N <=Int 2 *Int U
+  rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => vals(.List) requires size(Es) <=Int U
+  rule mUpdAt(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // mIdxOf gives midx or a stop: none reaches it
+
+  // in: E's value and L's items, as pushAt reads them.
+  syntax EvRes ::= inAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(inAt)]
+                 | inBy(Ctx, Map, KoreSymbolId, Dec, EvArgs)                   [function, total, symbol(inBy)]
+  rule inAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("LIST.in")))
+  rule inAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(E:KorePattern, `kore'Patterns`(L:KorePattern, .KorePatterns)))
+    => inBy(Cx, Sg, F, dec(collList, Cx, Sg, Stk, Th, L), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(E, .KorePatterns)))
+  rule inAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
+  rule inBy(_, _, _, _, argNone) => vals(.List)
+  rule inBy(_, _, _, decNone, A:EvArgs) => vals(.List) requires A =/=K argNone
+  rule inBy(_, _, _, decStop(E), argVals(_)) => E
+  rule inBy(_, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
+  rule inBy(_, _, _, decItems(_), argStop(E)) => E
+  rule [t504-list-in]: inBy(Cx, Sg, F:KoreSymbolId, decItems(Es), argVals(`kore'Patterns`(E:KorePattern, .KorePatterns)))
+    => keptOf(itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))
+  rule inBy(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
 
   // ---------------------------------------------------------------- 12 (c). the total MAP and SET operations (lane KKCOLLQ)
   //

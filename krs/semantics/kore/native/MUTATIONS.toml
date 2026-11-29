@@ -2851,3 +2851,85 @@ misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #f
   file = "kore.k"
   find = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK'''
   replace = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hRest'''
+
+[[mutation]]
+id = "t356-make-rest-taken"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at makeList's point: K's text states no value of LIST.make at a negative length, each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-make-off-range (kore.k section 12, makeOut). native/controls/c1020-listoff-t356-make kills it (makeList(-1, k(0)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => vals(.List)'''
+  replace = '''rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t356-update-all-rest-taken"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at updateList's points: K's text states no value of LIST.updateAll where index + size(src) exceeds the list's size or the index is negative, (4)'s window included, each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edits are at the labelled rules t356-list-update-all-from-back and t356-list-update-all-off-range (kore.k section 12, updAllAt). native/controls/c1021-listoff-t356-updateall kills it (updateList(k(1), k(2), 1, k(8), k(9)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c1240-kdlist-t356-updateall-from-back"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), _, _) => vals(.List)'''
+  replace = '''rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), _, _) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-update-all-off-range]: updAllAt(idx(I), Es, decItems(Ss), _, _) => vals(.List)'''
+  replace = '''rule [t356-list-update-all-off-range]: updAllAt(idx(I), Es, decItems(Ss), _, _) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t356-fill-rest-taken"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at fillList's points: K's text states no value of LIST.fill where index + length exceeds the list's size or the index is negative, (4)'s window included, each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edits are at the labelled rules t356-list-fill-from-back and t356-list-fill-off-range (kore.k section 12, fillAt). native/controls/c1022-listoff-t356-fill kills it (fillList(k(1), k(2), 1, 2, k(0)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c1241-kdlist-t356-fill-from-back"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t356-update-all-from-back-taken"
+misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken at updateList's window (4): a negative index counts from the end, as L[I]'s does, so at -size(L) <= index and index + size(src) <= 0 updateList replaces the items from size(L) + index (against the registry's decided default no-value, parameter list-off-range: no value there). The edit is at the labelled rule t356-list-update-all-from-back (kore.k section 12, updAllAt): the list term with those items replaced in place of no value. native/controls/c1240-kdlist-t356-updateall-from-back kills it: updateList(k(1), k(2), -1, k(8)) has no value under the default, done of the empty set; taken, the value k(1), k(8) and a final where none is due"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), _, _) => vals(.List)'''
+  replace = '''rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), At, T:KorePattern) => vals(ListItem(replAll(At, T, size(Es) +Int I, Ss)))'''
+
+[[mutation]]
+id = "t356-fill-from-back-taken"
+misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken at fillList's window (4): a negative index counts from the end, as L[I]'s does, so at -size(L) <= index and index + length <= 0 fillList fills the items from size(L) + index (against the registry's decided default no-value, parameter list-off-range: no value there). The edit is at the labelled rule t356-list-fill-from-back (kore.k section 12, fillAt): the list term with those items filled in place of no value. native/controls/c1241-kdlist-t356-fill-from-back kills it: fillList(k(1), k(2), -1, 1, k(0)) has no value under the default, done of the empty set; taken, the value k(1), k(0) and a final where none is due"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replAll(At, T, size(Es) +Int I, makeList(N, V))))'''
+
+[[mutation]]
+id = "t456-rest-taken"
+misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken: K's text states no value of LIST.getMInt or LIST.updateMInt at an MInt index off the list, nor of LIST.updateMInt at an index whose top bit is 1, each interpretation giving its own value or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK at the three (against the registry's decided policy unsigned-index-else-none, parameter list-mint-variants-off-range: no-value off the list, unsigned-index at a top-bit-1 index in the list). The edits are at the labelled rules t456-get-off-range, t456-update-off-range and t456-update-unsigned-index (kore.k section 12, mGetAt and mUpdAt). native/controls/c1242-kdlist-t456-get-off-list (L[2p64] at a list of two: done of the empty set under the policy; taken, unsupported(KK-WAVE0-S2-HOOK)) kills it, and so do c1243-kdlist-t456-update-off-list and c1244-kdlist-t456-update-top-bit"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => vals(.List)'''
+  replace = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, U, V))))'''
+  replace = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t456-update-top-bit-no-value"
+misunderstanding = "A probe of the policy's other pick at kk:t456-list-mint-variants-off-range (7)'s point: LIST.updateMInt gives no value at an index whose top bit is 1, though read unsigned it lies in the list (the reading no-value taken where the registry's policy unsigned-index-else-none picks unsigned-index, parameter list-mint-variants-off-range). The edit is at the labelled rule t456-update-unsigned-index (kore.k section 12, mUpdAt). native/controls/c1244-kdlist-t456-update-top-bit kills it: um(k(1), k(2), k(3), 2p2, k(9)) is k(1), k(2), k(9) under the policy (and t427's residue); taken, done of the empty set"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, U, V))))'''
+  replace = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, _, _, _) => vals(.List)'''
+
+[[mutation]]
+id = "c1-list-in-empty-true"
+misunderstanding = "E in L is read as true at the empty list, against kk:t504-list-membership-list2set (2): the list with zero elements holds no item, so E in .List is false for every E (domains.md:935). The edit is at rule [t504-list-in] (kore.k section 12, inBy): at no item the membership is kSame in place of crossOne's kApart. native/controls/c1024-listin-t504-values kills it: li(k(0), nil) is false; taken, true, and the final q(true, true, false, true)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t504-list-in]: inBy(Cx, Sg, F:KoreSymbolId, decItems(Es), argVals(`kore'Patterns`(E:KorePattern, .KorePatterns)))
+    => keptOf(itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))'''
+  replace = '''rule [t504-list-in]: inBy(Cx, Sg, F:KoreSymbolId, decItems(Es), argVals(`kore'Patterns`(E:KorePattern, .KorePatterns)))
+    => keptOf(itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), #if Es ==K .List #then kSame #else crossOne(cxFa(Cx), E, Es) #fi))'''

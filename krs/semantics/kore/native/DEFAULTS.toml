@@ -447,12 +447,39 @@ labels = ["KORE-NATIVE.t207-hook-at-declared-sort"]
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
 # section 12, getAt and updAt). Controls: native/controls/c243-collslice-t356-get-off-range and
-# c244-collslice-t356-update-from-back.
+# c244-collslice-t356-update-from-back. Since lane KDLIST also makeList at a negative length, and
+# updateList and fillList off the list, (4)'s window apart (kore.k section 12, makeOut, updAllAt,
+# fillAt). Alternatives: rest, t356-make-rest-taken (c1020-listoff-t356-make),
+# t356-update-all-rest-taken (c1021-listoff-t356-updateall, c1240-kdlist-t356-updateall-from-back),
+# t356-fill-rest-taken (c1022-listoff-t356-fill, c1241-kdlist-t356-fill-from-back); from-back-update,
+# t356-update-all-from-back-taken (c1240) and t356-fill-from-back-taken (c1241).
 [[default]]
 entry = "kk:t356-list-off-range"
 parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
-labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back", "KORE-NATIVE.t356-list-range-off-range"]
+labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back", "KORE-NATIVE.t356-list-range-off-range",
+          "KORE-NATIVE.t356-list-make-off-range", "KORE-NATIVE.t356-list-update-all-from-back", "KORE-NATIVE.t356-list-update-all-off-range",
+          "KORE-NATIVE.t356-list-fill-from-back", "KORE-NATIVE.t356-list-fill-off-range"]
+
+# Lane KDLIST: LIST.getMInt and LIST.updateMInt at kk:t456-list-mint-variants-off-range's points
+# (kore.k section 12, mGetAt and mUpdAt). unsigned-index-else-none: one rule per pick and site,
+# unsigned-index at an update whose index has top bit 1 and whose unsigned value lies in the list
+# (t456-update-unsigned-index), no-value at getMInt and updateMInt off the list (t456-get-off-range,
+# t456-update-off-range). LIST.sizeMInt is not read (the gate's ticket). The reading the policy never
+# picks: rest, t456-rest-taken (c1242, c1243, c1244). Controls, by each start's index (read in each
+# control's end argument):
+#   c1242: getMInt at 2p64 in a list of two, off the list;
+#   c1243: updateMInt at 2p64 in a list of two, off the list;
+#   c1244: updateMInt at 2p2 (unsigned 2, top bit 1) in a list of three, in the list.
+[[default]]
+entry = "kk:t456-list-mint-variants-off-range"
+parameter = "list-mint-variants-off-range"
+policy = "unsigned-index-else-none"
+picks = ["unsigned-index", "no-value"]
+labels = ["KORE-NATIVE.t456-update-unsigned-index", "KORE-NATIVE.t456-get-off-range", "KORE-NATIVE.t456-update-off-range"]
+[default.controls]
+unsigned-index = ["c1244-kdlist-t456-update-top-bit"]
+no-value = ["c1242-kdlist-t456-get-off-list", "c1243-kdlist-t456-update-off-list"]
 
 # MINTSLICE (HOOK-PLAN.md 6.2): an MInt literal out of range under some reading of "value" is the
 # machine integer of its residue modulo 2^N (kore.k section 11, MINTSLICE, mintIn). Alternatives:
