@@ -4348,7 +4348,6 @@ readable_priorities_and_macro_priorities_compile_and_load! {
     simplification_without_a_rank: "f(a) => b [simplification]",
     simplification_rank: "f(a) => b [simplification(255)]",
     macro_rank_above_owise: "m(X) => X [priority(300)]",
-    negative_macro_rank: "m(X) => X [priority(-1)]",
 }
 
 /// A macro rule's `+5` or `-0` is priority-not-a-numeral, whose pick `as-integer` would rank it
@@ -4370,6 +4369,26 @@ fn readable_priorities_exclude_a_signed_macro_priority() {
         );
     }
     assert_readable_priority_compiles_and_loads("m(X) => X [priority(5)]");
+}
+
+/// A macro rule's `-1` states no number: it is priority-not-a-numeral's `unstated`, which the
+/// backend refuses, so compiling refuses the rule at its line, naming the row, rather than rank
+/// it as the negative integer (`-0` names 0 and is the `as-integer` case above).
+#[test]
+fn readable_priorities_exclude_a_negative_macro_priority() {
+    for rank in ["-1", "-05", "-99999999999999999999"] {
+        let source = format!(
+            "module MAIN\n  syntax Foo ::= \"a\" [symbol(a)] | \"b\" [symbol(b)] | m(Foo) [macro, symbol(m)]\n  rule m(X) => X [priority({rank})]\nendmodule\n"
+        );
+        let (start_line, message) = compile_error(&source, "MAIN");
+        assert_eq!(start_line, 3, "{rank}: {message}");
+        assert!(
+            message.contains("Invalid value for priority attribute")
+                && message.contains("states no numeral")
+                && message.contains("priority-not-a-numeral"),
+            "{rank}: {message}"
+        );
+    }
 }
 
 /// G3 of the generated-input experiment: `KSEQ` spells `#EmptyK` twice (`.K` and `.`) and gives
