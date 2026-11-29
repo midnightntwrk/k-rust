@@ -62,10 +62,7 @@ const NOT_EVALUATED: &[&str] = &[
     "IO.traceTerm",
     "IO.unlock",
     "LIST.fill",
-    "LIST.getMInt",
     "LIST.push",
-    "LIST.sizeMInt",
-    "LIST.updateMInt",
     // `Bytes2MInt` and `signExtendMInt` are described by no sentence of K's text
     // (kk:t473-mint-bytes-conversion (3), kk:t563-mint-sext (3)): declared `total`, each has one
     // value none names, which the application left unevaluated already is. An evaluator would

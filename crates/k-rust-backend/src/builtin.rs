@@ -1732,8 +1732,9 @@ fn reads_builtin_values(hook: &str) -> bool {
 
 /// The arguments of an application of `hook` that its evaluator reads as builtin values, by their
 /// sorts' names: every argument of a hook that reads builtin values ([`reads_builtin_values`]);
-/// of the others, the Boolean condition of `KEQUAL.ite` and the integer index, length or bounds
-/// of `LIST.get`, `LIST.make`, `LIST.range`, `LIST.update` and `LIST.updateAll`. Their other
+/// of the others, the Boolean condition of `KEQUAL.ite`, the integer index, length or bounds
+/// of `LIST.get`, `LIST.make`, `LIST.range`, `LIST.update` and `LIST.updateAll`, and the
+/// machine-integer index of `LIST.getMInt` and `LIST.updateMInt`. Their other
 /// arguments are compared, stored or rebuilt as terms, whatever they denote.
 fn builtin_value_operands<'a>(
     hook: &str,
@@ -1742,7 +1743,7 @@ fn builtin_value_operands<'a>(
     let every = reads_builtin_values(hook);
     let read: &'static [usize] = match hook {
         "KEQUAL.ite" | "LIST.make" => &[0],
-        "LIST.get" | "LIST.update" | "LIST.updateAll" => &[1],
+        "LIST.get" | "LIST.update" | "LIST.updateAll" | "LIST.getMInt" | "LIST.updateMInt" => &[1],
         "LIST.range" => &[1, 2],
         _ => &[],
     };
@@ -2066,7 +2067,7 @@ fn evaluate_hook_with_context(
         _ => {
             return match HookName::parse(hook).map(HookName::kind) {
                 Some(HookNamespace::List) => {
-                    list::evaluate(hook, arguments, sort_graph, result_collection)
+                    list::evaluate(hook, arguments, sort_graph, result_collection, result_sort)
                 }
                 Some(HookNamespace::Map) => {
                     map::evaluate(hook, arguments, sort_graph, result_collection)
@@ -3293,6 +3294,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::INT_POW_NEGATIVE,
         OpenPoint::INT_POWMOD_NEGATIVE,
         OpenPoint::LIST_OFF_RANGE,
+        OpenPoint::LIST_MINT_VARIANTS_OFF_RANGE,
         OpenPoint::MINT_DIVISION_BY_ZERO,
         OpenPoint::CHR_ORD_OFF_RANGE,
         OpenPoint::CHRCHAR_SURROGATE_NUMBER,
@@ -8818,6 +8820,9 @@ mod tests {
         assert_eq!(positions("LIST.get"), [1]);
         assert_eq!(positions("LIST.update"), [1]);
         assert_eq!(positions("LIST.updateAll"), [1]);
+        assert_eq!(positions("LIST.getMInt"), [1]);
+        assert_eq!(positions("LIST.updateMInt"), [1]);
+        assert!(positions("LIST.sizeMInt").is_empty());
         assert_eq!(positions("LIST.range"), [1, 2]);
         assert!(positions("LIST.element").is_empty());
         assert!(positions("KEQUAL.eq").is_empty());

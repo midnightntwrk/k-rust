@@ -111,13 +111,16 @@ implemented = [
   "LIST.concat",
   "LIST.element",
   "LIST.get",
+  "LIST.getMInt",
   "LIST.in",
   "LIST.make",
   "LIST.range",
   "LIST.size",
+  "LIST.sizeMInt",
   "LIST.unit",
   "LIST.update",
   "LIST.updateAll",
+  "LIST.updateMInt",
   "MAP.choice",
   "MAP.concat",
   "MAP.difference",
@@ -322,13 +325,8 @@ hooks = [
 ]
 
 [[unsupported]]
-reason = "MInt-specialized list operations and fillList are not implemented"
-hooks = [
-  "LIST.fill",
-  "LIST.getMInt",
-  "LIST.sizeMInt",
-  "LIST.updateMInt",
-]
+reason = "fillList is not implemented"
+hooks = ["LIST.fill"]
 
 [[unsupported]]
 reason = "Bytes2MInt and signExtendMInt are described by no sentence of K's text: declared total, each has one value none names, the application left unevaluated"

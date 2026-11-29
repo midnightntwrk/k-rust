@@ -279,9 +279,8 @@ pub(super) fn map_definition() -> Arc<MapDefinition> {
 fn result_collection(hook: &str) -> Option<CollectionMetadata> {
     match hook {
         "LIST.concat" | "LIST.element" | "LIST.unit" | "LIST.make" | "LIST.range"
-        | "LIST.update" | "LIST.updateAll" | "SET.set2list" | "MAP.keys_list" | "MAP.values" => {
-            Some(CollectionMetadata::List(list_definition()))
-        }
+        | "LIST.update" | "LIST.updateAll" | "LIST.updateMInt" | "SET.set2list"
+        | "MAP.keys_list" | "MAP.values" => Some(CollectionMetadata::List(list_definition())),
         "SET.concat" | "SET.element" | "SET.unit" | "SET.difference" | "SET.intersection"
         | "SET.union" | "SET.list2set" | "MAP.keys" => {
             Some(CollectionMetadata::Set(set_definition()))
