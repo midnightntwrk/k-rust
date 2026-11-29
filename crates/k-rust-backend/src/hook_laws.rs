@@ -1624,6 +1624,55 @@ mod tests {
         );
     }
 
+    /// hookless-token-beyond-regex: a lemma listing a reading of its K text
+    /// (`kRustAxiomReadings`, `RuleAttributes::rests_on_readings`) states an instance where its
+    /// `requires` holds only under that reading, which the checker takes none of: every such
+    /// instance is skipped by name, so `hash(X) = X`, false of the toy, shows no counterexample
+    /// and no agreement. Where its `requires` is refuted (a positive encoding of `\bottom`), the
+    /// lemma has no instance in any reading, and the instance is skipped as `requires` false.
+    #[test]
+    fn an_instance_of_a_lemma_listing_a_reading_is_skipped_where_its_requires_holds() {
+        let marked = |requires: &str, id: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    {requires},
+                    \equals{{SortInt{{}}, R}}(
+                        hash{{}}(X:SortInt{{}}),
+                        \and{{SortInt{{}}}}(X:SortInt{{}}, \top{{SortInt{{}}}}())
+                    )
+                ) [simplification{{}}(), UNIQUE'Unds'ID{{}}("{id}"),
+                   kRustAxiomReadings{{}}("hookless-token-beyond-regex", "element")]"#
+            )
+        };
+        let bottom = r#"\equals{SortBool{}, R}(\bottom{SortBool{}}(), \dv{SortBool{}}("true"))"#;
+        let held = marked(r"\top{R}()", "marked-fixed");
+        let refuted = marked(bottom, "marked-fixed-where-bottom");
+        let definition = loaded(&[CONTROLS, &held, &refuted]);
+        let report = report(&definition, &LawCheckOptions::default());
+        let sampling_held = sampling(&report, "marked-fixed");
+        accounted(sampling_held);
+        assert!(sampling_held.tried > 0, "{sampling_held:#?}");
+        assert_eq!(
+            (
+                sampling_held.skipped.requires_reading,
+                sampling_held.agreed,
+                sampling_held.refuted
+            ),
+            (sampling_held.tried, 0, 0),
+            "{sampling_held:#?}"
+        );
+        let sampling_refuted = sampling(&report, "marked-fixed-where-bottom");
+        accounted(sampling_refuted);
+        assert_eq!(
+            (
+                sampling_refuted.skipped.requires_false,
+                sampling_refuted.skipped.requires_reading
+            ),
+            (sampling_refuted.tried, 0),
+            "{sampling_refuted:#?}"
+        );
+    }
+
     /// The sampling of `id` in the report on `definition`.
     fn sampling_of_alone(definition: &BackendDefinition, id: &str) -> Sampling {
         sampling(&report(definition, &LawCheckOptions::default()), id).clone()

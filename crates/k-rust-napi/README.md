@@ -289,7 +289,7 @@ or one per refusal of the
 initializers (`no-top-cell-initializer`, `other-top-cell-initializer`,
 `not-an-initializer-application`, `initializer-equations`, `initializer-condition`,
 `recursive-initializer`, `map-passed-whole`, `lookup-key`, `map-under-connective`,
-`sort-parameters`), with the symbol at fault where there is one.
+`sort-parameters`, `initializer-reading`), with the symbol at fault where there is one.
 
 `entryExpectedEnds(entryDir)` reads the expected end that a catalogue entry's `entry.toml`
 states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,

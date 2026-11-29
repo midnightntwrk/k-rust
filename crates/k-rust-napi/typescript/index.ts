@@ -3374,6 +3374,7 @@ export type KompiledStartRefusal = { message: string } & (
         | 'lookup-key'
         | 'map-under-connective'
         | 'sort-parameters'
+        | 'initializer-reading'
       symbol: string
     }
 )

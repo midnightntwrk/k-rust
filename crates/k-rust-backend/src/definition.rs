@@ -1314,6 +1314,18 @@ pub struct PendingAxiom {
     pub attributes: kore::Attributes,
 }
 
+impl PendingAxiom {
+    /// Whether the axiom rests on a reading of its K text, as its loaded rule's
+    /// `RuleAttributes::rests_on_readings` says: it lists `kRustAxiomReadings`. A list that does
+    /// not read counts, since what the axiom rests on is then unknown. Work that uses the axiom
+    /// as written outside a run's step or equation application, and asks no reading there (a
+    /// kompiled start's unfolding of an initializer), concludes nothing from it.
+    #[must_use]
+    pub fn rests_on_readings(&self) -> bool {
+        !matches!(crate::rule::axiom_readings(&self.attributes), Ok(readings) if readings.is_empty())
+    }
+}
+
 /// The symbol the one `topCellInitializer{}(F{}())` attribute of `attributes` names.
 fn written_top_cell_initializer(attributes: &kore::Attributes) -> Option<Name> {
     let mut named = attributes.0.iter().filter_map(|attribute| match attribute {

@@ -6366,7 +6366,7 @@ pub(crate) const MALFORMED_OVERLOAD: &str = "symbol-overload must contain two nu
 /// name ([`crate::open_point::Parameter::named`]) and one of its entry's readings at its point.
 /// Empty without the attribute; an error where it is written twice or a pair names no such
 /// reading, since what the axiom rests on is then unknown.
-fn axiom_readings(
+pub(crate) fn axiom_readings(
     attributes: &kore::Attributes,
 ) -> Result<Vec<crate::open_point::ParameterReading>, AxiomError> {
     fn text(argument: &kore::Pattern) -> Result<&str, &'static str> {

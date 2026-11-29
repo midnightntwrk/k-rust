@@ -149,7 +149,8 @@ impl ProgramStartError {
                 | StartRefusal::MapPassedWhole { symbol }
                 | StartRefusal::LookupKey { symbol }
                 | StartRefusal::MapUnderConnective { symbol }
-                | StartRefusal::SortParameters { symbol } => vec![("symbol", text(symbol))],
+                | StartRefusal::SortParameters { symbol }
+                | StartRefusal::InitializerReading { symbol } => vec![("symbol", text(symbol))],
             },
         };
         members.extend(
@@ -169,7 +170,7 @@ fn import_order_entry() -> &'static str {
 /// The kebab-case name of a refusal's variant: `no-top-cell-initializer`,
 /// `other-top-cell-initializer`, `not-an-initializer-application`, `initializer-equations`,
 /// `initializer-condition`, `recursive-initializer`, `map-passed-whole`, `lookup-key`,
-/// `map-under-connective` or `sort-parameters`.
+/// `map-under-connective`, `sort-parameters` or `initializer-reading`.
 pub fn refusal_cause(refusal: &StartRefusal) -> &'static str {
     match refusal {
         StartRefusal::NoTopCellInitializer => "no-top-cell-initializer",
@@ -182,6 +183,7 @@ pub fn refusal_cause(refusal: &StartRefusal) -> &'static str {
         StartRefusal::LookupKey { .. } => "lookup-key",
         StartRefusal::MapUnderConnective { .. } => "map-under-connective",
         StartRefusal::SortParameters { .. } => "sort-parameters",
+        StartRefusal::InitializerReading { .. } => "initializer-reading",
     }
 }
 
