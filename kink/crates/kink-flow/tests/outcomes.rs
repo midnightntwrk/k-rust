@@ -723,6 +723,8 @@ fn an_unknown_is_cacheable_only_when_the_run_was_judged() {
         F::StopCondition,
         // A grammar mutant's start the input gate refuses: no run was made.
         F::InputGate,
+        // A run stopped from outside (`run --jobs`, past a kill): no evidence of anything.
+        F::Cancelled,
     ] {
         assert_eq!(
             outcome(&TestRun::Failed(kind), Some(&judged)),

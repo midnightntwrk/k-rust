@@ -277,8 +277,9 @@ impl State<'_, '_> {
 /// for; a later slice has no lead. Every job ahead, lead or rest, is queued by turn and then by
 /// place ([`AheadPlace`]), and a worker takes the least, so a nearer turn's work goes first.
 /// Under first-kill, once a rest job made ahead killed, no job of that turn placed after it is
-/// started, and none made is kept: the call stops at its first kill, which is at that place or
-/// before it. At the turn ([`Self::take`]) the rest jobs still waiting are dropped (the call
+/// started, none made is kept, and each in flight is stopped from outside, giving nothing
+/// ([`Search::run_ahead`], "Cancelling past a kill"): the call stops at its first kill, which is
+/// at that place or before it. At the turn ([`Self::take`]) the rest jobs still waiting are dropped (the call
 /// runs those programs in its own pool), the made ones are taken with the lead, and those in
 /// flight are given to the call once made, which the call waits for only once its own pool has
 /// run the programs not made ahead: so a slow program begun ahead overlaps the rest of its own

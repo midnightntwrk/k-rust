@@ -559,6 +559,25 @@ pub fn run_admitted<T: Send, R: Send>(
 mod tests {
     use super::*;
 
+    /// A job stopped past a kill is counted on its own ([`AheadStats::cancelled`]), beside and
+    /// apart from what work ahead was admitted, adopted and held back.
+    #[test]
+    fn jobs_cancelled_past_a_kill_are_counted_apart() {
+        let admission = Admission::new(Jobs::of(NonZeroUsize::new(2), None, None).unwrap());
+        assert_eq!(admission.ahead_stats(), AheadStats::default());
+        admission.note_cancelled();
+        admission.note_cancelled();
+        admission.note_adopted(3);
+        assert_eq!(
+            admission.ahead_stats(),
+            AheadStats {
+                cancelled: 2,
+                adopted: 3,
+                ..AheadStats::default()
+            }
+        );
+    }
+
     /// Every answer is at its input's place, whatever order the jobs end in; at most the ceiling
     /// run at once.
     #[test]

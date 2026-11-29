@@ -1350,9 +1350,8 @@ impl<'a> Search<'a, '_> {
     /// unless the mutant was refused before any test ran (every job would be refused alike) or,
     /// under first-kill, a test the lead ran killed: then the call runs no other test. Under
     /// first-kill a job whose program comes after a kill a job found, in the call's order, is not
-    /// made, so what runs past the call's first kill is at most what was in flight when that
-    /// kill was found; whatever ran there is never taken by the call, which stops at its first
-    /// kill.
+    /// made, and one in flight then is stopped ("Cancelling past a kill" below); whatever ran
+    /// there is never taken by the call, which stops at its first kill.
     ///
     /// Nothing here writes a record, a row, a statistic or a progress line, and the command's
     /// session gains only the mutant runs, never a baseline run or a count, so the call that
