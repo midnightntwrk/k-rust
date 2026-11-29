@@ -24,6 +24,10 @@
 //! calling thread's stack there. A stack stop depends on the thread's stack and on the stack the
 //! other threads hold (the simplifier's process-wide budget), which is why its answer is outside
 //! the promise and why the caller makes such a job again alone.
+//!
+//! When a pool of two or more worker threads has ended, the heap they freed is given back to the
+//! kernel ([`crate::heap::release_freed`]), so the memory later pools are admitted against is not
+//! narrowed by memory no object holds. That changes no answer.
 
 use crate::compare::jobs::{Memory, MemoryReader, admits, memory_reader, peak_kib, reserve_of};
 use kink_corpus::cli::DEFINITION_STACK_BYTES;
@@ -539,10 +543,14 @@ pub fn run_admitted<T: Send, R: Send>(
                     .ok()
             })
             .collect::<Vec<_>>();
+        let parallel = workers.len() > 1;
         for worker in workers {
             if let Err(panic) = worker.join() {
                 std::panic::resume_unwind(panic);
             }
+        }
+        if parallel {
+            crate::heap::release_freed();
         }
     });
     // Jobs no worker took (none could be started) are made here, one after another.

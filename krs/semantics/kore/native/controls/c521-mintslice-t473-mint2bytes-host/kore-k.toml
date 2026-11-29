@@ -11,7 +11,8 @@
 #   What K's text states. m2b's declaration is an instance of MInt2Bytes's, {Width} Bytes ::=
 #   MInt2Bytes(MInt{Width}) (domains.md:2933; kk:t454-sort-parametric-hook-signature, settled). 258p256
 #   is the machine integer of width 256 and value 258 under both readings (kk:t427-mint-literal-width
-#   (2), (3)); its width is its suffix's (t427 (4)). kk:t473-mint-bytes-conversion (settled) states
+#   (2), (3)); a literal marks its sort's width, its suffix's (t454 (6), t427 (4)); a sort no literal
+#   marks is kk:t800-mint-kore-width's point, not met here. kk:t473-mint-bytes-conversion (settled) states
 #   MInt2Bytes(258p256): 30 bytes 0x00 and then 0x01, 0x02, the 32 bytes of the word, most significant
 #   first. K's text gives the end {c(that Bytes)}.
 #   What kore.k answers. That value is the host's MINT.MInt2bytes, which krust's backend, kore.k's host,
