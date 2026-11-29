@@ -1634,13 +1634,27 @@ const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness"];
 ///   recognises `BYTES`' constants by name alone (`by-id`), recording nothing.
 const SILENT_OTHER_READING: &[&str] = &["hook-constant-recognition"];
 
+/// The decided readings, picks of a policy rather than a default, that every site meeting their
+/// parameter takes where it computes at all: a run under named readings takes each.
+///
+/// - `as-integer` of priority-not-a-numeral ([`PRIORITY_AS_INTEGER`]): the load reads a priority
+///   written as a sign and digits naming a non-negative integer by it ([`priority_numeral_digits`])
+///   and records it where an order rests on it (`definition::load_readings`), and each step whose
+///   order rests on it asks it (`rule_order`). No site reads the row by `unstated`: a priority
+///   whose number the pick does not give (`"-1"`, `"abc"`) is refused at load in every mode, as
+///   is a signed one on an axiom no step can record it for (`rule::AxiomError`), and macro
+///   expansion takes digits only (k-rust's `expand_macros`), so naming the pick leaves no site
+///   computing by another reading. Its other pick, `unstated`, stays refused (krust does not
+///   compute it, ticket krust-priority-unstated-follows).
+const POLICY_PICKS_TAKEN: &[ParameterReading] = &[PRIORITY_AS_INTEGER];
+
 /// Whether krust's code takes `reading` of `parameter` wherever a run meets the parameter, so
 /// that a run under named readings naming it computes by it: a reading of a parameter of
 /// [`ALTERNATIVE_READINGS`]; the default of a parameter whose sites take it (not one of
-/// [`SILENT_OTHER_READING`]); or a reading a definition's load records that only withholds
-/// ([`load_reading_withholds_only`]), which a run takes where the load records it and the load's
-/// verdicts rest on (a load that records another reading of the parameter is refused at the run,
-/// [`NamedReadings::load_conflict`]).
+/// [`SILENT_OTHER_READING`]); a policy pick of [`POLICY_PICKS_TAKEN`]; or a reading a
+/// definition's load records that only withholds ([`load_reading_withholds_only`]), which a run
+/// takes where the load records it and the load's verdicts rest on (a load that records another
+/// reading of the parameter is refused at the run, [`NamedReadings::load_conflict`]).
 fn code_takes(parameter: &Parameter, reading: &'static str) -> bool {
     if ALTERNATIVE_READINGS.contains(&parameter.name) {
         return true;
@@ -1653,6 +1667,7 @@ fn code_takes(parameter: &Parameter, reading: &'static str) -> bool {
         reading,
     };
     matches!(parameter.choice, Choice::Default(default) if default == reading)
+        || POLICY_PICKS_TAKEN.contains(&taken)
         || load_reading_withholds_only(taken)
 }
 
@@ -2360,8 +2375,11 @@ fn load_verdicts_rest_on(reading: ParameterReading) -> bool {
 /// ([`crate::definition::BackendDefinition::load_readings`]), that the load's verdicts rest on
 /// unasked by any step ([`load_verdicts_rest_on`]): the run's first work stands on those
 /// verdicts, so a strict run takes no such reading and stops before its first step, as at a
-/// reading its start rests on ([`unread_start_reading`]), unless its named readings grant it,
-/// which it takes and steps on. The point of the first not taken is given back. A default-mode
+/// reading its start rests on ([`unread_start_reading`]), unless its named readings grant it:
+/// naming `kk:t409-priority-not-numeral#as-integer` ([`POLICY_PICKS_TAKEN`]) takes the load's
+/// record as named, so the run neither stops here nor at a step whose order rests on the pick
+/// (`rule_order`), and every answer lists the reading ([`take_load_readings`]). The point of the
+/// first not taken is given back. A default-mode
 /// run took them before its first step ([`take_load_readings`]), so nothing is asked there; nor
 /// in a withholding scope or none, where no run starts.
 ///
@@ -4071,12 +4089,21 @@ mod tests {
             panic!("hook-constant-recognition is decided by a default");
         };
         assert!(refused(&[silent.reading_id(default).as_str()]).could_not_apply());
-        // Accepted: a default krust takes, both readings of an alternative parameter, and a
-        // load's withholding reading.
+        // priority-not-a-numeral's other pick, unstated, which krust does not compute.
+        assert_eq!(
+            refused(&["kk:t409-priority-not-numeral#unstated"]),
+            NamedReadingError::NoCodePath {
+                id: "kk:t409-priority-not-numeral#unstated".to_owned(),
+                parameter: "priority-not-a-numeral",
+            }
+        );
+        // Accepted: a default krust takes, both readings of an alternative parameter, a load's
+        // withholding reading, and a policy pick every site takes (as-integer).
         let accepted = NamedReadings::from_ids(&[
             "kk:t538-bytes-mint-signedness#signed",
             "kk:t03-applied-rule-blocks#applied-blocks",
             "kk:t464-total-attribute-alone#states-nothing",
+            "kk:t409-priority-not-numeral#as-integer",
         ])
         .unwrap();
         assert_eq!(
@@ -4089,6 +4116,7 @@ mod tests {
                         APPLIED_BLOCKS
                     ),
                     TOTAL_ALONE_STATES_NOTHING,
+                    PRIORITY_AS_INTEGER,
                 ];
                 expected.sort();
                 expected
