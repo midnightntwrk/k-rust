@@ -18,7 +18,7 @@
 //! ```json
 //! [
 //! {"parameter":"mint-literal-out-of-range","reading":"residue","entry":"kk:t427-mint-literal-width"},
-//! {"parameter":"string-count-overlapping-occurrences","reading":"left-to-right","entry":"kk:t733-string-count-overlap","pick":true}
+//! {"parameter":"rangemap-choice-which-key","reading":"least-first","entry":"kk:t716-rangemap-choice-which-key","pick":true}
 //! ]
 //! ```
 //!
@@ -209,7 +209,9 @@ mod tests {
     /// carries no mark, the row's default now, and find-negative-index's `from-start` is no
     /// pick, no row now (cause: KCore's rel51). Moved: replaceat-empty-off-range's `letter`
     /// carries no mark, the row decided `description`, and string-count-overlapping-occurrences'
-    /// `left-to-right` stands for a recorded pick (cause: KCore's rel44a).
+    /// `left-to-right` stands for a recorded pick (cause: KCore's rel44a). Moved:
+    /// string-count-overlapping-occurrences' `left-to-right` carries no mark, the row's default
+    /// now (cause: KCore's rel64).
     #[test]
     fn the_report_marks_krusts_picks_on_their_rows() {
         let row = |parameter, reading| ParameterReading { parameter, reading };
@@ -237,10 +239,10 @@ mod tests {
                 {"parameter": "replaceat-empty-off-range", "reading": "letter",
                  "entry": entry("replaceat-empty-off-range")},
                 {"parameter": "string-count-overlapping-occurrences", "reading": "left-to-right",
-                 "entry": entry("string-count-overlapping-occurrences"), "pick": true},
+                 "entry": entry("string-count-overlapping-occurrences")},
             ])
         );
-        assert!(!report_json(&[power, surrogate, residue, letter]).contains("pick"));
+        assert!(!report_json(&[power, surrogate, residue, letter, overlap]).contains("pick"));
     }
 
     #[test]

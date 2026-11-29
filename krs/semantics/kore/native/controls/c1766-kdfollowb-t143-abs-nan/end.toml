@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c1766-kdfollowb-t143-abs-nan (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1766-KDFOLLOWB-T143-ABS-NAN"
+argument = '''
+The text: sorts F and B declared with hook{}("FLOAT.Float") and hook{}("BOOL.Bool"); abs at (F) : F
+declared with hook{}("FLOAT.abs"), function and total, as K's text declares absFloat
+(domains.md:1608), with the functional axiom kompile writes for a symbol declared total; eq at
+(F, F) : B declared with hook{}("FLOAT.eq"), function and not total (1645); constructors go and c of
+one argument, K-shaped; and the one rewrite axiom go => c(eq(abs(NaN), abs(NaN))), NaN a \dv of F.
+No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literal. NaN names a NaN of binary64 (kk:t90-float-literal-forms (3); its point
+nan-literal-identity, decided one-positive-nan, one element).
+The value of abs(NaN). This is kk:t143-float-special-operands's point abs-nan: no sentence states
+absFloat's value at a NaN, which is no number (t143's (c)). The registry decides it abs-nan (parameter
+float-abs-nan, measured): absFloat(NaN) is a NaN of the operand's format, binary64, which NaN datum
+not said (rule t143-abs-nan-of-format). absFloat is declared total and the functional axiom states
+that abs(NaN) denotes exactly one element, so each abs(NaN) is that one NaN, unnamed.
+The value of eq. ==Float is false wherever an operand is a NaN, whichever NaN datum it is:
+NaN =/=Float NaN, a NaN comparing unequal to all values, itself included (domains.md:1636-1638;
+kk:t144-float-comparisons (2)). So eq(abs(NaN), abs(NaN)) is false, though both operands are one
+element. c is a constructor, go's rule has no requires and c-terms are no left side, so the end is
+{c(false)} (kk:t06-final-configuration).
+What this control tells. Under the reading rest (mutation t143-abs-nan-rest-taken) abs(NaN) is one
+Float no sentence names, not stated to be a NaN; eq of it with itself is then unstated (true at a
+number), and kore.k answers the ticket of a hook at an unnamed argument (KK-WAVE0-S2-HOOK-ARG). A
+host absFloat would give a datum of its own choosing.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortB{}}("false"))']

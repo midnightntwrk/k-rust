@@ -1639,6 +1639,62 @@ module CONJ
     Spec::at(&dir.join("FLOW.toml"))
 }
 
+/// KRS's rel64: a signed priority is decided by the registry row priority-not-a-numeral, whose
+/// policy reads `"+60"` `as-integer`, and k-rust's load takes and records that pick. kink's claim
+/// support still takes no rank from it (kink-patch `rule_rank`): deleting the last-ranked
+/// equation of `h` is a weakening at `priority(60)` (the control) and none at `priority(+60)`,
+/// the same order written with a sign. A move here is a signal to read, not a pin to hold.
+#[test]
+fn a_signed_priority_gives_no_weakening() {
+    use kink_patch::{ClaimSupport, WeakeningKind};
+    let delete_low = "[[mutation.edit]]\nrule = \"h-low\"\ndelete = true\n";
+    for (test, priority, weakens) in [("numeral", "60", true), ("signed", "+60", false)] {
+        let dir = scratch(&format!("signed-priority-{test}"));
+        write(
+            &dir.join("rank.k"),
+            &format!(
+                r#"module RANK-SYNTAX
+  imports INT-SYNTAX
+  syntax Val ::= v(Int) [symbol(v)]
+  syntax Prog ::= runs(Int) [symbol(runs)]
+  syntax Val ::= h(Int) [function, total, symbol(h)]
+endmodule
+
+module RANK
+  imports RANK-SYNTAX
+  imports INT
+  configuration <k> $PGM:Prog </k>
+  rule [runs]: <k> runs(I) => h(I) </k>
+  rule [h-one]: h(1) => v(2)
+  rule [h-low]: h(_) => v(5) [priority({priority})]
+endmodule
+"#
+            ),
+        );
+        write(
+            &dir.join("FLOW.toml"),
+            "[spec]\nentry = \"rank.k\"\nmain_module = \"RANK\"\nsyntax_module = \"RANK-SYNTAX\"\n",
+        );
+        let spec = Spec::at(&dir.join("FLOW.toml"));
+        let baseline = &spec.loaded.baseline;
+        let resolved = spec
+            .resolve_edits(delete_low)
+            .unwrap_or_else(|e| panic!("{test}: {e}"));
+        let weakening = ClaimSupport::new(baseline).weakening(baseline, &resolved.patch);
+        if weakens {
+            let kinds = weakening
+                .unwrap_or_else(|| panic!("{test}: deleting the last-ranked equation weakens"))
+                .equations
+                .iter()
+                .map(|weakened| (weakened.kind, weakened.head.clone()))
+                .collect::<Vec<_>>();
+            assert_eq!(kinds, [(WeakeningKind::Deleted, Some("h".to_owned()))]);
+        } else {
+            assert_eq!(weakening, None, "{test}: a signed rank gives no support");
+        }
+    }
+}
+
 /// kink27 R5-WEAKENING fix round 2 (re-review nit 1): a label hooked `BOOL.and` is a conjunction
 /// only when no rule outside the builtin catalog is headed by it. A user rule headed by the label
 /// is an axiom about it that the hook need not satisfy, so conjoining a term through it does not

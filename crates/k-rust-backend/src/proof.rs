@@ -415,7 +415,8 @@ pub fn prove_claim(
     // per reading of it: a default-mode proof takes the reading `residue` and records it, and a
     // strict one stops at the claim's left-hand side, taking no reading of it (the
     // `open(mint-literal-out-of-range)` halt), without
-    // a step (`crate::literal`).
+    // a step (`crate::literal`). A strict proof stops there too, without a step, at a reading the
+    // load's verdicts rest on unasked by any step (`open_point::unread_load_verdict_reading`).
     //
     // A claim whose `requires` reads `requires-predicate-at-bool` or
     // `requires-of-several-values-or` (its encoding `\equals{Bool, S}(P, true)` read as "`P`
@@ -423,7 +424,14 @@ pub fn prove_claim(
     // the proof rests on the rows from its start: a default-mode proof takes
     // `can-evaluate-to-true` and records it, a strict one stops at the claim's left-hand side,
     // taking no reading (the `open(<parameter>)` halt), without a step.
-    let open_start = if crate::literal::answer(&claim.open_literals)
+    let open_start = if let Some(point) =
+        crate::open_point::unread_load_verdict_reading(definition.load_readings())
+    {
+        Some(crate::simplify::SimplificationError::OpenPoint {
+            point,
+            term: claim.lhs.term.clone(),
+        })
+    } else if crate::literal::answer(&claim.open_literals)
         .is_some_and(|answer| answer != crate::open_point::Answer::Read)
     {
         Some(crate::literal::open_point_failure(&claim.lhs.term))

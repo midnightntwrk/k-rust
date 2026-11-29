@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c1623-hookeqc2-t34-list-values-apart (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKEQC2); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries kk:t34-collection-values [ruling.kore] (2)(c) at two List values a
+# variable met twice is bound to: c31-list-concat's point (3) in a hand-written text.
+module = "C1623-HOOKEQC2-T34-LIST-VALUES-APART"
+argument = '''
+The text: KItem declared with hook{}("INT.Int"); T with hook{}("LIST.List"), its element symbol elem
+declared at (KItem); unit, elem and concat by their LIST hooks, at () : T, (KItem) : T and (T, T) : T,
+which pass kk:t405-hook-attribute [ruling.kore] (2)'s test (as in c1904-kdlistpat-t38-list-head-beside-frame);
+p of two arguments at (T, T) and same of one at T, both of sort S; the one-value axioms of every p-term,
+same-term, unit-term, elem-term and concat-term; p's and same's no-confusion axioms; the apart axiom
+\not(\and(p(X0, X1), same(Y0))); S's no-junk axiom; and the rewrite axiom p(L, L) => same(L), L an
+element variable of T met twice. The start is p(concat(elem(1), elem(2)), concat(elem(2), elem(1))).
+No name is read.
+The start. By the hook attributes, T's elements are the finite sequences of KItem's elements, elem the
+one of one item and concat their concatenation, with a value at every two lists
+(kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], [ruling.kore] (2)(b)): the start is
+p(t12, t21), t12 the list 1, 2 and t21 the list 2, 1, one element by p's one-value axiom.
+The lists. kk:t34-collection-values [ruling.kore] (2)(c): two collection terms of the same length are
+one collection exactly where their items are, position by position (for LIST.List, the same items in the
+same order), whatever facts the element symbol's own attributes state. t12's first item is 1 and t21's is
+2, and \dv{KItem}("1") and \dv{KItem}("2") are apart (kk:t405-hook-attribute [ruling.kore] (3)), so t12
+and t21 are two elements.
+The match. The rewrite axiom holds at every valuation of L (kk:t17-nonlinear: L denotes one element at
+both places). By p's no-confusion axiom, p(L, L) holds p(t12, t21) only where L is t12 and L is t21,
+which no element is. So the left side holds no element of the start, no rule applies, and the start has
+no successor: it is final (kk:t02-step-successors, kk:t06-final-configuration).
+The end: the final p(concat(elem(1), elem(2)), concat(elem(2), elem(1))), each list written as the
+right-nested concatenation of the elem terms of its items in their order (../SCHEMA.md 2.3's normal form
+of a library collection, a convention, not a ruling). No unsettled entry bears.
+What this control kills. t34-collection-values-unread-taken (MUTATIONS.toml), kore.k before HOOKEQC2,
+compares the two bound list values as two applications, argument by argument, and so asks a one-way
+fact of elem and of concat (the concatenation is no one-way symbol: (A B) C and A (B C) are one list),
+which the text does not write: the run answers KK-WAVE0-L3-UNSTATED (oneWayWhy) in place of the final.
+'''
+
+[[end]]
+finals = [
+  '''Lblp{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("2"))), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("1"))))''',
+]

@@ -277,26 +277,28 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// give `countAllOccurrences(S, "") = 1 +Int countAllOccurrences(S, "")` (the empty needle is
 /// found at 0 and nothing is consumed), which no integer satisfies, against the prose's count:
 /// the registry row count-empty-needle, a departure whose default is `description` (`n + 1`),
-/// read at [`empty_needle`] whatever `S` is, a symbolic one included; the unevaluated
-/// application at a symbolic `S` also keeps the simplifier from applying the diverging
+/// read at [`empty_needle`] where `S` is a value; at a symbolic `S` the application is left
+/// unevaluated, reading nothing, which also keeps the simplifier from applying the diverging
 /// equations.
 ///
 /// Where two occurrences of a non-empty `N` overlap, the prose's count of the indices `N`
 /// occurs at and the equations' count from the left differ (string-count-overlapping-occurrences,
-/// decided `rest`): a default-mode run takes krust's pick `left-to-right`, the equations' count,
-/// and records it; a strict run stops; work that must hold in every reading leaves the
-/// application unevaluated. Where the two counts agree no reading is taken.
+/// decided `left-to-right`): a default-mode run takes the default, the equations' count, and
+/// records it; a strict run stops; work that must hold in every reading leaves the application
+/// unevaluated. Where the two counts agree no reading is taken.
 ///
 /// Matching the UTF-8 of `N` in the UTF-8 of `S` finds exactly the occurrences that start and end
 /// on code point boundaries, since no code point's encoding starts inside another's.
 fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.countAllOccurrences", arguments, 2)?;
-    if let Some(answer) = empty_needle(COUNT_DESCRIPTION.0, &[COUNT_DESCRIPTION], &arguments[1], || {
-        let haystack = read_string(&arguments[0])?;
-        Some(BuiltinResult::Value(int_term(
-            BigInt::from(haystack.chars().count()) + 1,
-        )))
-    }) {
+    if let Some(answer) = empty_needle(
+        COUNT_DESCRIPTION.0,
+        &[COUNT_DESCRIPTION],
+        &arguments[1],
+        read_string(&arguments[0]).map(|haystack| {
+            move || BuiltinResult::Value(int_term(BigInt::from(haystack.chars().count()) + 1))
+        }),
+    ) {
         return answer;
     }
     let Some((haystack, needle)) = read_string(&arguments[0]).zip(read_string(&arguments[1]))
@@ -306,22 +308,23 @@ fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let count = haystack.matches(needle).count();
     // Where occurrences overlap, the prose's count of every index an occurrence starts at and
     // the equations' count from the left differ: string-count-overlapping-occurrences, decided
-    // `rest`, where a default-mode run takes krust's pick `left-to-right`, `count`.
+    // `left-to-right`, `count`, which a default-mode run takes and records. Under another
+    // reading named for the run krust computes nothing here.
     if occurrences_at_every_index(haystack, needle)? != count {
-        return rest_at(
-            crate::open_point::OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES,
-            LEFT_TO_RIGHT,
-            &[],
-            &arguments[0],
-            i64::try_from(count).unwrap_or(i64::MAX),
-        );
+        use crate::open_point::{OpenPoint, chosen_reading};
+        let point = OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES;
+        let reading = chosen_reading(point, false);
+        return super::at_open_points(point, &[(point, reading)], &arguments[0], || {
+            (reading? == LEFT_TO_RIGHT)
+                .then(|| Stated::Answer(BuiltinResult::Value(int_term(BigInt::from(count)))))
+        });
     }
     Ok(BuiltinResult::Value(int_term(BigInt::from(count))))
 }
 
-/// string-count-overlapping-occurrences' krust pick, a reading of its entry and the mutant id of
-/// its haskell and krust columns: `countAllOccurrences(S, N)` counts the occurrences found from
-/// the left, each search resuming after the previous match, as the `domains.md` equations do.
+/// string-count-overlapping-occurrences' default, a reading of its entry:
+/// `countAllOccurrences(S, N)` counts the occurrences found from the left, each search resuming
+/// after the previous match, as the `domains.md` equations do.
 const LEFT_TO_RIGHT: &str = "left-to-right";
 
 /// The number of code point indices of `haystack` at which the non-empty `needle` occurs,
@@ -354,11 +357,11 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
         REPLACE_DESCRIPTION.0,
         &[REPLACE_DESCRIPTION, COUNT_DESCRIPTION],
         &arguments[1],
-        || {
-            let (haystack, replacement) =
-                read_string(&arguments[0]).zip(read_string(&arguments[2]))?;
-            Some(replaced_at_every_position(haystack, replacement))
-        },
+        read_string(&arguments[0])
+            .zip(read_string(&arguments[2]))
+            .map(|(haystack, replacement)| {
+                move || replaced_at_every_position(haystack, replacement)
+            }),
     ) {
         return answer;
     }
@@ -425,25 +428,47 @@ fn replaced_at_every_position(haystack: &str, replacement: &str) -> BuiltinResul
 /// whether `""` occurs at the length: search-at-length's one shared choice, whose default
 /// `occurs-at-length` gives the `n + 1` occurrences of `""` the two count.
 ///
-/// `value` is what the readings of `picks` (`point`'s and `also`'s: count-empty-needle's
+/// `value` computes what the readings of `picks` (`point`'s and `also`'s: count-empty-needle's
 /// `description`, `n + 1` occurrences of `""`; replace-empty-needle's `description`, `R` before
 /// each of those `n + 1` positions, after the last code point too) and search-at-length's
-/// `occurs-at-length` give, at a haystack that is a value. Where the registry's choice at each
-/// row is the reading named here, a default-mode run takes and records them and gives `value`;
-/// at a symbolic haystack it records them and leaves the application unevaluated, defined (the
-/// symbols are `total`) where its arguments are. Where a row's choice is another reading,
-/// krust computes nothing there. A strict run stops at `point` (`super::at_open_points`), and
-/// work that must hold in every reading leaves the application so.
-fn empty_needle(
+/// `occurs-at-length` give, at a haystack (and a replacement) that is a value; `None` where an
+/// argument is no value. Where the registry's choice at each row is the reading named here, a
+/// default-mode run takes and records them and gives `value`, which rests on them, and a strict
+/// run stops at `point` (`super::at_open_points`); work that must hold in every reading leaves
+/// the application unevaluated. Where a row's choice is another reading, krust computes nothing
+/// there.
+///
+/// Where an argument is no value (`value` is `None`), krust computes no value under any reading
+/// and the application is left unevaluated, defined where the symbol is declared `total` and
+/// its arguments are defined: that answer rests on the declaration alone, which holds whichever
+/// reading is taken, so no reading is taken or recorded and nothing stops, in every mode
+/// (ruling a8: a hook records or stops only where its answer rests on the reading). So too
+/// where the value computed is a refusal (a result above the caller's bound,
+/// `super::gives_an_answer`): no answer is given, so none rests on the readings.
+fn empty_needle<V: FnOnce() -> BuiltinResult>(
     point: crate::open_point::OpenPoint,
     picks: &[(crate::open_point::OpenPoint, &'static str)],
     needle: &Term,
-    value: impl FnOnce() -> Option<BuiltinResult>,
+    value: Option<V>,
 ) -> Option<HookResult<BuiltinResult>> {
     use crate::open_point::{OpenPoint, chosen_reading};
     if !read_string(needle).is_some_and(str::is_empty) {
         return None;
     }
+    let Some(value) = value else {
+        return Some(Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "the application is at the open point {point} at an argument that is no \
+                     value: krust computes no value there, and the application left unevaluated \
+                     rests on no reading"
+                ),
+                defined: super::total_at_defined_arguments(),
+                defined_at_defined_arguments: super::declared_total(),
+                point: Some(point),
+            },
+        )));
+    };
     let named: Vec<_> = picks
         .iter()
         .copied()
@@ -454,8 +479,15 @@ fn empty_needle(
         .iter()
         .all(|(_, chosen, reading)| *chosen == Some(*reading));
     let readings: Vec<_> = named.iter().map(|(of, chosen, _)| (*of, *chosen)).collect();
+    if !computed {
+        return Some(super::at_open_points(point, &readings, needle, || None));
+    }
+    let value: HookResult<BuiltinResult> = Ok(value());
+    if !super::gives_an_answer(&value) {
+        return Some(value);
+    }
     Some(super::at_open_points(point, &readings, needle, || {
-        computed.then(|| value().map_or(Stated::Nothing, Stated::Answer))
+        value.ok().map(Stated::Answer)
     }))
 }
 
@@ -1897,38 +1929,56 @@ mod tests {
         }
     }
 
-    /// At a symbolic haystack krust computes no value at the empty needle, so a default-mode
-    /// run records the rows' defaults there with the application left unevaluated: no value and
-    /// no `\bottom` is given, and no `rest` is recorded. Moved: the rows gave `rest`, which the
-    /// run recorded; their defaults are now the values krust computes at a concrete haystack
-    /// (cause: KCore's rel51).
+    /// At a symbolic haystack krust computes no value at the empty needle: the application is
+    /// left unevaluated, defined where the symbol is declared `total`, an answer that rests on
+    /// the declaration alone and on no reading of the rows, so a default-mode run records
+    /// nothing and a strict run does not stop (ruling a8). Moved: a default-mode run recorded
+    /// the rows' defaults there and a strict run stopped. The answering twin, a concrete
+    /// haystack, gives the value the defaults state, resting on them: a default-mode run
+    /// records them (none of them `rest`), a strict run stops at the hook's row.
     #[test]
-    fn an_empty_needle_in_a_symbolic_haystack_records_rest_only_unevaluated() {
+    fn an_empty_needle_in_a_symbolic_haystack_reads_nothing() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{Parameter, REST, ReadingMode};
+        use crate::open_point::{OpenPoint, Parameter, REST, ReadingMode};
         let symbolic = Term::variable(crate::term::Variable::new(
             "S",
             Sort::builtin(BuiltinSort::String),
         ));
-        for (hook, arguments) in [
+        for (hook, point, rest_arguments) in [
             (
                 "STRING.countAllOccurrences",
-                vec![symbolic.clone(), string_term("")],
+                OpenPoint::COUNT_EMPTY_NEEDLE,
+                vec![string_term("")],
             ),
             (
                 "STRING.replaceAll",
-                vec![symbolic.clone(), string_term(""), string_term("x")],
+                OpenPoint::REPLACE_EMPTY_NEEDLE,
+                vec![string_term(""), string_term("x")],
             ),
         ] {
-            let (result, readings) = in_mode(ReadingMode::Default, || {
-                super::evaluate(hook, &arguments, declared(None))
-            })
-            .unwrap_or_else(|point| panic!("{hook}: stopped at {point}"));
+            let at = |haystack: &Term| {
+                let arguments: Vec<_> = std::iter::once(haystack.clone())
+                    .chain(rest_arguments.iter().cloned())
+                    .collect();
+                move || super::evaluate(hook, &arguments, declared(None))
+            };
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let (result, readings) = in_mode(mode, at(&symbolic))
+                    .unwrap_or_else(|point| panic!("{hook} {mode:?}: stopped at {point}"));
+                assert!(
+                    matches!(
+                        result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                    ),
+                    "{hook} {mode:?}: {result:?}"
+                );
+                assert_eq!(readings, [], "{hook} {mode:?}");
+            }
+            let concrete = string_term("ab");
+            let (result, readings) = in_mode(ReadingMode::Default, at(&concrete))
+                .unwrap_or_else(|point| panic!("{hook}: stopped at {point}"));
             assert!(
-                matches!(
-                    result,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
-                ),
+                matches!(result, BuiltinResult::Value(_)),
                 "{hook}: {result:?}"
             );
             assert!(
@@ -1939,6 +1989,11 @@ mod tests {
                                 .is_some_and(|row| row.choice.admits(reading.reading))
                     }),
                 "{hook}: {readings:?}"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, at(&concrete)),
+                Err(point),
+                "{hook}: strict"
             );
         }
     }

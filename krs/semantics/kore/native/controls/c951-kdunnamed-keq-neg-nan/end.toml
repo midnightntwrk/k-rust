@@ -13,8 +13,8 @@ every c-term, every kseq-term, dotk and every k-term; the apart axiom; the one-w
 k; and the one rewrite axiom go => c(eqk(kseq(k(neg(NaN)), dotk), kseq(k(NaN), dotk))), each literal a
 \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)). This is PROBE14's case
 017, (--Float NaN) ==K NaN (crates/k-rust/tests/fixtures/reference/hooks/README.md:1187).
-The operands. NaN is one element (kk:t90-float-literal-forms, nan-literal-identity decided
-one-positive-nan). neg(NaN) is a NaN of the operand's format by t143's neg-nan, which NaN not said:
+The operands. NaN is one element (kk:t90-float-literal-forms (3); its sign, the point
+nan-literal-sign, is not read here). neg(NaN) is a NaN of the operand's format by t143's neg-nan, which NaN not said:
 nan-sign-after-negation, decided rest, value some, the unnamed application (rule
 t143-nan-sign-after-negation-rest), one element. So each operand, an item under k in a sequence, is
 one element.

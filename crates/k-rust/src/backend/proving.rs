@@ -1386,12 +1386,11 @@ mod tests {
     /// now each row's default, decided and no pick, and find-negative-index is no row (cause:
     /// KCore's rel51). Moved: replaceat-empty-off-range gave `rest` with krust's picks `letter`
     /// and `unspecified`; it is decided `description`, and `letter` is no decision (cause:
-    /// KCore's rel44a).
+    /// KCore's rel44a). Moved: string-count-overlapping-occurrences gave `rest` with krust's pick
+    /// `left-to-right`, now the row's default, decided and no pick (cause: KCore's rel64).
     #[test]
     fn krust_picks_at_rest_rows_are_not_decided() {
         for (parameter, pick) in [
-            // The mutant id of the row's krust column, a reading the row's `rest` does not admit.
-            ("string-count-overlapping-occurrences", "left-to-right"),
             ("rangemap-choice-which-key", "least-first"),
             // krust's answer at a `total` symbol, the value the declaration gives, none named.
             ("float-to-int-non-finite", "unspecified"),
@@ -1421,6 +1420,7 @@ mod tests {
             ("count-empty-needle", "description"),
             ("chrchar-surrogate-number", "no-value"),
             ("replace-empty-needle", "description"),
+            ("string-count-overlapping-occurrences", "left-to-right"),
         ] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(!row.krust_pick(default), "{parameter} {default}");

@@ -92,12 +92,23 @@ fn file(path: &Path) -> String {
     fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
-/// The written finals of a control's `end.toml` (its one `[[end]]` block) and its module.
+/// The written finals of a control's `end.toml` that a default-mode run ends in, and its module:
+/// its one `[[end]]` block's finals, or, where that end is open on a registry-decided point (the
+/// end of a run that takes no reading), the finals of its `[default_end]`, the end under the
+/// registry's defaults, which a default-mode run takes.
 fn control(name: &str) -> (String, String, String, Vec<String>) {
     let directory = catalogue().join("native/controls").join(name);
     let end: toml::Table = file(&directory.join("end.toml")).parse().unwrap();
     let module = end["module"].as_str().unwrap().to_owned();
-    let finals = end["end"].as_array().unwrap()[0]["finals"]
+    let block = &end["end"].as_array().unwrap()[0];
+    let written = block
+        .get("finals")
+        .or_else(|| {
+            end.get("default_end")
+                .and_then(|default| default.get("finals"))
+        })
+        .unwrap_or_else(|| panic!("{name}: no finals a default-mode run ends in"));
+    let finals = written
         .as_array()
         .unwrap()
         .iter()

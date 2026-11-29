@@ -24,6 +24,11 @@ applies again, endlessly, and no final is added. So the end is the one condition
 \and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblb{}())). kore.k computes it (section 5b, rules t423-condnf-split and
 t423-condnf-final); before it answered unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer to
 t423's conditioned end. Writing \not(\and(a, b)) would make the end the finals a.
+The departing implementations, weighed. The measured reference-k-direct and llvm-direct legs give
+the one unconditioned final a (record32, request 421977267a2660f9; kk:t423-unstated-fact-conditional-end's
+notes), each under assumes = ["free-constructors"], which states a and b apart: that is this end read
+in the models where the missing fact holds, an answer under an added hypothesis, not another meaning
+of the text (t423 (8)). The conditioned end stands.
 '''
 
 [[end]]

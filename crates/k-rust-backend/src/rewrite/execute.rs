@@ -564,15 +564,19 @@ impl<'a> Execution<'a> {
             // The request's own out-of-range literals are read by every path: each takes their
             // reading, or, in strict mode, every initial state stops, taking no reading of them
             // (`crate::literal`). So are the readings the definition's load rests on
-            // (`BackendDefinition::load_readings`), which a strict run takes none of. So are the
-            // readings the start's own content rests on (`ExecutionOptions::start_readings`),
-            // where a strict run's initial state stops at the first one's point.
+            // (`BackendDefinition::load_readings`), which a strict run takes none of, its
+            // initial state stopping at one the load's verdicts rest on unasked by any step
+            // (`open_point::unread_load_verdict_reading`). So are the readings the start's own
+            // content rests on (`ExecutionOptions::start_readings`), where a strict run's
+            // initial state stops at the first one's point.
             let mut read = true;
             let mut unread_start = None;
             let (resumed, facts) = crate::path_facts::collect(|| {
                 crate::open_point::note_load_readings(definition.load_readings());
+                unread_start =
+                    crate::open_point::unread_load_verdict_reading(definition.load_readings());
                 read = crate::literal::note_request_literals(&options.request_literals);
-                if read {
+                if read && unread_start.is_none() {
                     unread_start = crate::open_point::unread_start_reading(&options.start_readings);
                 }
                 crate::deferred::resumed_constraints(

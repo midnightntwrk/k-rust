@@ -1425,11 +1425,27 @@ pub struct DischargeCounts {
 /// stops there and a default run records it there too. This is interim (orchestrator ruling a8,
 /// 2026-11-28); ticket krust-load-claims-carry-readings replaces it with readings carried by
 /// each load claim and asked again in the run's scope.
+///
+/// And `kk:t409-priority-not-numeral#as-integer` (`open_point::PRIORITY_AS_INTEGER`, a pick of
+/// the policy of `priority-not-a-numeral`) where the load read some axiom's priority, a sign
+/// and digits naming a non-negative integer, by that pick beside another axiom of its group, whose
+/// order against it the number decides (`rule_order::order_rests_on_as_integer`): the theory's
+/// rule order, and the load's verdicts over it (a `next` axiom's competitors), are that
+/// reading's. An axiom so read alone in its group is ordered against nothing, so nothing rests
+/// on its number. This is as coarse as the overload reading's record, for the load's own work;
+/// a run's steps ask the reading where their order rests on it (`rule_order`), so a strict run
+/// stops there and a default run records it there too. The load's own verdicts over the order
+/// (a `next` axiom's competitors, an `owise` premise's discharge) are asked of no step, so a
+/// strict run over a definition that records it stops before its first step
+/// (`open_point::unread_load_verdict_reading`), as coarse as the record (ticket
+/// krust-priority-as-integer-load-precision: a default run may record, and a strict run stop at,
+/// a reading none of the verdicts its work meets rested on).
 fn load_readings(
     value_productions: &BTreeSet<Name>,
     totals: &BTreeSet<Name>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
     overloads: &OverloadGraph,
+    axioms: &[ClassifiedAxiom],
 ) -> Vec<crate::open_point::ParameterReading> {
     let owes_definedness = |name: &Name| {
         symbols.get(name).is_some_and(|symbol| {
@@ -1457,6 +1473,9 @@ fn load_readings(
     });
     if covered_constructor_overload {
         readings.push(crate::open_point::OVERLOAD_COVERED_EQUAL);
+    }
+    if crate::rule_order::order_rests_on_as_integer(axioms) {
+        readings.push(crate::open_point::PRIORITY_AS_INTEGER);
     }
     readings.sort();
     readings
@@ -1771,9 +1790,9 @@ pub struct BackendDefinition {
     /// The sorts at which the order of the rewrite axioms is an open point (`rule_order`), each
     /// with how a step from a term of the sort answers it.
     open_rule_orders: BTreeMap<Sort, crate::rule_order::OpenRuleOrder>,
-    /// The function symbols with an executable equation marked `owise{}()` beside one other
-    /// number (`rule_order::owise_beside_heads`).
-    owise_beside_heads: BTreeSet<Name>,
+    /// The function symbols at whose applications the order of two equations may rest on a
+    /// parameter (`rule_order::order_point_heads`).
+    order_point_heads: BTreeSet<Name>,
     claims: Vec<PendingAxiom>,
     reachability_claims: Vec<ReachabilityClaim>,
     rewrite_theory: RewriteTheory,
@@ -3280,10 +3299,12 @@ impl BackendDefinition {
     }
 
     /// Whether `symbol` has an executable function equation marked `owise{}()` beside one other
-    /// number (`rule_order::owise_beside_heads`): where its scan applies an equation, the order
-    /// it read may be equation-owise-beside-priority's point.
-    pub(crate) fn has_owise_beside_equation(&self, symbol: &Name) -> bool {
-        !self.owise_beside_heads.is_empty() && self.owise_beside_heads.contains(symbol)
+    /// number, or one whose number priority-not-a-numeral's `as-integer` read beside another
+    /// executable equation (`rule_order::order_point_heads`): where its scan applies an
+    /// equation, the order it read may be equation-owise-beside-priority's point or
+    /// priority-not-a-numeral's.
+    pub(crate) fn has_equation_order_point(&self, symbol: &Name) -> bool {
+        !self.order_point_heads.is_empty() && self.order_point_heads.contains(symbol)
     }
 
     pub fn classified_axioms(&self) -> &[ClassifiedAxiom] {
@@ -4160,7 +4181,13 @@ impl BackendDefinition {
                 }
             }
         }
-        let load_readings = load_readings(&value_productions, &totals, &symbols, &overloads);
+        let load_readings = load_readings(
+            &value_productions,
+            &totals,
+            &symbols,
+            &overloads,
+            &classified_axioms,
+        );
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
@@ -4169,7 +4196,7 @@ impl BackendDefinition {
         // law of its function (`injective`, an overload): the provider does not state it.
         let hooks = crate::hook_table::HookHost::bind(hooks, symbols.values(), &overloads)?;
         let open_rule_orders = crate::rule_order::open_rule_orders(&classified_axioms, &sorts);
-        let owise_beside_heads = crate::rule_order::owise_beside_heads(&classified_axioms);
+        let order_point_heads = crate::rule_order::order_point_heads(&classified_axioms);
         // The premises of the `owise` function equations, read against their functions' other
         // equations (`owise_premise`): discharged by the function's order, or evaluated as
         // written. Each `owise` equation beside a non-executable sibling its premise does not
@@ -4192,7 +4219,7 @@ impl BackendDefinition {
             top_cell_initializer: None,
             left_out_errata,
             open_rule_orders,
-            owise_beside_heads,
+            order_point_heads,
             classified_axioms,
             passed_silences,
             claims,
