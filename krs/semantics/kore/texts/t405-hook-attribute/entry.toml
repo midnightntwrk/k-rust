@@ -518,7 +518,7 @@ text = "PROBE10 (crates/k-rust/tests/fixtures/reference/hooks/README.md, \"PROBE
 
 [[note]]
 implementation = "kcore"
-text = "Reason (12)'s point on String, whether the surrogate code points are characters, is kk:t802-string-surrogate-characters's, where its readings stand; t405 rules nothing there. It is decided by KCore's registry row string-surrogate-code-points."
+text = "Reason (12)'s point on String, whether the surrogate code points are characters, is kk:t802-string-surrogate-characters's, where its readings stand; t405 rules nothing there. It is decided there, by KCore's registry row string-surrogate-code-points (an ordinary row of that entry, default scalar-values-only), not here."
 
 [rules]
 hook = ["INT.Int", "BOOL.Bool", "STRING.String", "FLOAT.Float", "BYTES.Bytes"]
