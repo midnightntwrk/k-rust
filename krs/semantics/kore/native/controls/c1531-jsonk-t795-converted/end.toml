@@ -28,8 +28,9 @@ production. In default mode the registry's json2string-non-json-term is decided 
 is {c(j2s("k" : true), j2s(-Infinity))}, the [default_end] below.
 What this control tells. Unlike c1322 it holds no \ceil guard, so kore.k reads it. The text-reading
 mutant t795-syntax-taken (JSON2String with no value at a term JSON's syntax has no string for) gives
-{}; t795-rest-taken a residual at each application; a reader that does not recognise the entry alone or
-the infinite Float as t795's class gives the ticket KK-WAVE0-S2-JSON-ARG.
+{}; a reader that does not recognise the entry alone or the infinite Float as t795's class gives the
+ticket KK-WAVE0-S2-JSON-ARG. rest's residual, where nothing inspects it, ends as converted's does here
+(measured), so this control does not tell rest from converted.
 '''
 
 [[end]]

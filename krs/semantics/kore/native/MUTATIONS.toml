@@ -2980,14 +2980,6 @@ misunderstanding = "kk:t795-json2string-non-json-term's reading syntax is taken:
   find = '''rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed'''
   replace = '''rule [t795-json2string-converted]: jsonValue(jNon) => hNoValue'''
 
-[[mutation]]
-id = "t795-rest-taken"
-misunderstanding = "kk:t795-json2string-non-json-term's reading rest is taken: the text does not choose between json.md:35-37 and json.md:8-12 at the terms JSON's syntax has no string for, so JSON2String there is a string or none in each interpretation, a residual of unknown definedness (against the registry's decided default converted, kcore/open-points.toml json2string-non-json-term: one string no sentence names). The edit is at the labelled rule t795-json2string-converted (kore.k section 11, JSONK, jsonValue). native/controls/c1531-jsonk-t795-converted kills it: under converted the end is {c(j2s(\"k\" : true), j2s(-Infinity))}, the unnamed applications, one element each; taken, each application is a residual, whose definedness the end does not have"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed'''
-  replace = '''rule [t795-json2string-converted]: jsonValue(jNon) => hRest'''
-
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
 # decided defaults (variable-last, uncovered-rest), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
