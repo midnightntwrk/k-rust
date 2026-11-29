@@ -34,8 +34,8 @@ So \ceil of it is the whole sort: (1)'s left side is go, and go steps to d.
 Guard (2). String2JSON("null") is one term of the JSON sort, which no sentence names (t475, point 2,
 settled; "null" is written in valid JSON for the versions t475 (4) reads). So (2)'s left side is go,
 and go steps to e.
-The end. d and e are constructors no left side matches and the rules have no requires, so each is
-final (kk:t06-final-configuration). Neither right side lacks a value, so kk:t03-applied-rule-blocks's
+The end. d and e are constructors that no left side matches (each left side is go under its guard),
+so each is final (kk:t06-final-configuration). Neither right side lacks a value, so kk:t03-applied-rule-blocks's
 question does not arise. The end is {d, e}, settled: it names no open point (t790's readings agree at
 symbols whose marks agree, and t798 and t475 are settled).
 Why this program and not the plan's. The plan guarded (2) by \ceil of s2j("NaN"), no value in the
