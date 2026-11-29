@@ -450,17 +450,10 @@ reason = "t745 and t746 (settled): the \\floor of a double-negation \\iff and th
 # (READINGS readings{}()), of kore.k at kdreview3, read with answer.ts. c1320 and c1322 guard a rule
 # by \ceil of an application, a left side's predicate conjunct kore.k does not read (KK-WAVE0-S2-SIDE,
 # also at a constructor under the \ceil); c1321 applies JSON.json2string and JSON.string2json, which
-# no row of kore.k reads; c1302 applies IO.log and IO.traceTerm, whose value t740 states (.K) and
-# which kore.k does not read yet: its rule is a route of its own beside KKWORLD's (worldClass is N1's
-# class W, and these hooks are class P), left to the IO slice.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1302-io-t740-log-trace-unit/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t740-io-logtofile-trace-unit"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t740 (settled): #logToFile, #trace and #traceK are .K at every argument, so the end is c(dotk() x5); kore.k reads neither IO.log nor IO.traceTerm and answers the hook ticket"
-
+# no row of kore.k reads. HOOKS5 (2026-11-29) read IO.log and IO.traceTerm, whose value t740 states
+# (.K), by a route of their own beside KKWORLD's (kore.k section 11, IOUNIT; worldClass is N1's class
+# W, and these hooks are class P): c1302 equals its end (krust krun of kore.k at kdhooks5, answer.ts
+# --expect), and its waiver is gone.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1320-sort-json-conversions/kore-k.toml"

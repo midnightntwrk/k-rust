@@ -4869,7 +4869,7 @@ module KORE-NATIVE
   rule domainSort(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(_:KoreSort, .KoreSorts)), D) => hookIs(At, N, D)   // MINTSLICE: MInt{W}, one parameter
     requires D ==String "MINT.MInt"
   rule domainSort(_, _, _) => false [owise]
-  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD)
+  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F) orBool unitSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD); IO.log and IO.traceTerm at K's signatures (section 11, IOUNIT)
     requires F in_keys(Sy)
   rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
@@ -5952,10 +5952,11 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)
-  rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)
+  rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
+  rule hookArgs(Fa, H, Vs:KorePatterns) => unitArgs(valuesInAll(Fa, Vs)) requires unitHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)   // IOUNIT, below
   rule keqArgs(Fa, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
   rule keqArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // two arguments, by the signature: none reaches it
@@ -6320,6 +6321,53 @@ module KORE-NATIVE
   // t468's registry row; a rule of its own so that each of t789's readings has its own edit.
   rule [t789-unification-rest]: worldRest(wUnif) => hRest
   rule worldRest(wNone) => hNone   // no hook of the set: hookArgs gives hargsWorld at none
+
+  // ---------------------------------------------------------------- IOUNIT: IO.log and IO.traceTerm, .K at every argument
+  //
+  // kk:t740-io-logtofile-trace-unit (settled): #logToFile(N, V) (IO.log) is .K at every two strings,
+  // the empty string included ((1)); #trace(I) and #traceK(K) (both IO.traceTerm) are .K at every
+  // KItem and at every K ((3), (4)). The writing to a file and the printing are effects beside the
+  // value, which the value does not depend on ((2)), so the value is stated at the argument with no
+  // case left to the world: HOOK-PLAN section 7's first case, as FFI.free's (KKWORLD's wFree), but
+  // these hooks are not world-dependent in their value (N1 classes them P, not W), so they are not of
+  // worldClass's set and have a route of their own (unitHook, read by h1Sym and hookArgs). .K is the
+  // empty sequence dotk{}() (kk:t104-kseq-attributes), written only where the text declares
+  // dotk{}() : SortK{} (dotkDecl) and the symbol at a signature at which K's text states the hook
+  // (kk:t405-hook-attribute [ruling.kore] (2)): IO.log at (String, String) : K (domains.md:2669),
+  // String by its sort hook, and IO.traceTerm at (KItem) : K and at (K) : K (domains.md:2689-2690),
+  // SortK{} and SortKItem{} by name (kk:t453-k-kitem-sort-hooks [ruling.kore] (2)), with no sort
+  // parameter and function{}() (unitDecl). At another declaration kore.k does not read the symbol,
+  // and it keeps the gate's ticket. The value is the same at every argument, so the arguments are not
+  // read as literals: each must be one element (valuesIn, as KKWORLD reads them), else valuesIn's answer
+  // stops the run; an argument with no value leaves none (hookApp at argNone, kk:t30-hooks-strict's
+  // point taken as at every H1 hook), and a sentence of the text that applies the symbol is
+  // eqTicket's (hookBy). The value is stated whether or not a one-value fact is written (t740 (1):
+  // the prose, beside total). Rule [t740-log-trace-unit]. Control: c1302-io-t740-log-trace-unit.
+  syntax Bool ::= unitHook(String)                [function, total, symbol(unitHook)]
+                | unitSym(Map, Map, KoreSymbolId) [function, total, symbol(unitSym)]
+                | unitDecl(Map, String, SymDecl)  [function, total, symbol(unitDecl)]
+  rule unitHook(H) => H ==String "IO.log" orBool H ==String "IO.traceTerm"
+  rule unitSym(Sy, At, F:KoreSymbolId)
+    => unitHook(hookOf(At, F)) andBool unitDecl(At, hookOf(At, F), {Sy:Map [ F ]}:>SymDecl) andBool dotkDecl(Sy) andBool symHas(At, F, #token("function", "KoreId"))
+    requires F in_keys(Sy)
+  rule unitSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule unitDecl(At, H, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), R:KoreSort, _))
+    => sigSort(At, A, "STRING.String") andBool sigSort(At, B, "STRING.String") andBool R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+    requires H ==String "IO.log"
+  rule unitDecl(_, H, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), R:KoreSort, _))
+    => (A ==K `kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts) orBool A ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts))
+       andBool R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+    requires H ==String "IO.traceTerm"
+  rule unitDecl(_, _, _) => false [owise]
+  syntax HArgs ::= "hargsUnit"   [symbol(hargsUnit)]       // IO.log's or IO.traceTerm's arguments, each one element
+                 | unitArgs(Why) [function, total, symbol(unitArgs)]
+  rule unitArgs(noWhy) => hargsUnit
+  rule unitArgs(why(A:Answer)) => hargsStop(A)
+  rule hookBy(true, H, R:KoreSort, hargsUnit) => encodeH(R, unitValue(H))
+  rule hookUnnamedBy(H, hargsUnit) => unitValue(H) ==K hUnnamed   // its head's one value (section 12)
+  syntax HVal ::= unitValue(String) [function, total, symbol(unitValue)]
+  rule [t740-log-trace-unit]: unitValue(H) => hDotK requires unitHook(H)
+  rule unitValue(H) => hNone requires notBool unitHook(H)   // no hook of the set: hookArgs gives hargsUnit at none
 
   // A \dv in a left side (lhsGate, section 10): of a domain read, as ctorTerm reads it; else its ticket.
   syntax Gate ::= dvLhsGate(Bool) [function, total, symbol(dvLhsGate)]
