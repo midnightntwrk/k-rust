@@ -603,37 +603,9 @@ cites = "kk:t499-mint-result-outside-width"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t497, t499 and t500 (settled) give ~MInt, the wrapping +MInt, -MInt, *MInt, --MInt, <<MInt and both right shifts their values at width 8; the end is open on t427's spelling of the half-range results as \\dv literals, and c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8) under its decided default residue; kore.k has no signature row of these MINT hooks and answers the hook ticket"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1101-minthost-t561-pow/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW\\\"\",\"String\"))" } }] }
-cites = "kk:t561-mint-pow"
-ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW"
-reason = "t561 (settled) makes m ^MInt n the low N bits of u(m) to the power u(n): the end is c(8p8, 0p8); kore.k answers the host ticket of MINT.pow, which its host krust does not evaluate"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1102-minthost-t560-smin/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN\\\"\",\"String\"))" } }] }
-cites = "kk:t560-mint-min-max"
-ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN"
-reason = "t560 (settled) makes sMinMInt the operand of the lesser signed value: the end is c(3p8, 5p8); kore.k answers the host ticket of MINT.smin, which its host krust does not evaluate"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1103-minthost-t560-umax/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX\\\"\",\"String\"))" } }] }
-cites = "kk:t560-mint-min-max"
-ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX"
-reason = "t560 (settled) makes uMaxMInt the operand of the greater unsigned value, in either order: the end is c(5p8, 5p8); kore.k answers the host ticket of MINT.umax, which its host krust does not evaluate"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1104-minthost-t560-umin/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN\\\"\",\"String\"))" } }] }
-cites = "kk:t560-mint-min-max"
-ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN"
-reason = "t560 (settled) makes uMinMInt the operand of the lesser unsigned value, in either order: the end is c(3p8, 3p8); kore.k answers the host ticket of MINT.umin, which its host krust does not evaluate"
+# MINTHOST (2026-11-30) applies MINT.pow, smax, smin, umax and umin on the host (krust evaluates them
+# since main 48414cea98): c1101, c1102, c1103 and c1104 equal their ends (krust krun of kore.k at
+# kdminthost, answer.ts --expect), and their waivers are gone.
 
 [[waiver]]
 check = "expectation"
