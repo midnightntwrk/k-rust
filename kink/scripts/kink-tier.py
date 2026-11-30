@@ -6,6 +6,8 @@ run Clippy over the portable profile's route.
     kink/scripts/kink-tier.py budget TIER JUNIT [COUNTERS]
     kink/scripts/kink-tier.py lint [--portable]
     kink/scripts/kink-tier.py clippy
+    kink/scripts/kink-tier.py inputs (--changed-from REV | PATH...) [--dry-run] [-- NEXTEST_ARGS...]
+    kink/scripts/kink-tier.py inputs --list
 
 TIER is light, kink, heavy, gate (light and kink in one run) or all (every tier).
 `--and EXPR` narrows the tier to the tests that also match the nextest filterset EXPR
@@ -31,11 +33,20 @@ budgets NOT judged` and goes on unmeasured, with the wall-time budgets judged as
 `budget TIER JUNIT COUNTERS` judges a kept report and its counters file again.
 The JUnit report is read from nextest's store directory (`target/nextest` under the workspace root,
 which nextest keeps there even when `CARGO_TARGET_DIR` moves cargo's build output).
-The tiers, the module convention and the budgets are documented in kink/.config/kink-tiers.toml.
+`inputs` runs the kink tests that read the files a change outside kink touches: the paths of
+`git diff --name-only REV...HEAD` (or the PATHs given) select the input sets of `[inputs]` in
+kink/.config/kink-tiers.toml whose triggers match them, and one cargo-nextest run (profile `ci`,
+Z3 as above) runs the union of their terms over the fixed packages kink-native, kink-patch,
+kink-flow and kink-campaign, with `--run-ignored all` when a set has kink-tier terms. `inputs
+--list` prints the sets; `lint` also fails on a set's trigger that matches no tracked file and on
+a term that matches no test.
+The tiers, the module convention, the budgets and the input sets are documented in
+kink/.config/kink-tiers.toml.
 """
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -43,7 +54,8 @@ import threading
 import time
 import tomllib
 import xml.etree.ElementTree as ET
-from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path, PurePosixPath
 
 # kink's directory inside k-rust, and the root of k-rust's workspace, where cargo runs.
 ROOT = Path(__file__).resolve().parent.parent
@@ -394,6 +406,17 @@ def run(argv):
         measured_dir.mkdir(parents=True)
         env[runner_variable()] = str(MEASURE)
         env["KINK_MEASURE_DIR"] = str(measured_dir)
+    if narrow is None:
+        # A whole-tier run lints tier membership first: an ignored test outside every tier module
+        # is in no tier's filter, so no run would ever show it (the kink gate runs `run`, not
+        # `lint`). The listing uses the run's own packages and build.
+        problems, _ = membership(selection("light", portable, cfg)[:-2])
+        for line in problems:
+            print(f"LINT: {line}", file=sys.stderr)
+        if problems:
+            print(f"kink-tier {tier}: {len(problems)} tests outside their tier; "
+                  "`kink-tier.py lint` names them", file=sys.stderr)
+            return 1
     command = ["cargo", "nextest", "run", "--profile", PROFILE, "--no-fail-fast"]
     command += selection(tier, portable, cfg, narrow) + extra
     print("+", " ".join(command), flush=True)
@@ -421,10 +444,10 @@ def run(argv):
     return status or budget(tier, report, cfg, loads, measured, unmeasured)
 
 
-def lint(argv):
-    portable = "--portable" in argv
-    cfg = config()
-    packages = selection("light", portable, cfg)[:-2]
+def membership(packages):
+    """The tier-membership problems of the kink tests of `packages`, and each tier's count: an
+    ignored test outside every tier module runs in no tier, and a test inside one that is not
+    ignored runs in the light tier."""
     listed = subprocess.run(
         ["cargo", "nextest", "list", *packages, "--run-ignored", "all",
          "--message-format", "json", "-E", KINK],
@@ -443,6 +466,14 @@ def lint(argv):
             if not case["ignored"] and tier != "light":
                 problems.append(f"{binary} {name}: inside a {TIER_MODULES[tier]} module but not "
                                 "ignored, so the light tier runs it")
+    return problems, counts
+
+
+def lint(argv):
+    portable = "--portable" in argv
+    cfg = config()
+    packages = selection("light", portable, cfg)[:-2]
+    problems, counts = membership(packages)
     # An override whose filter matches no test (a test renamed or moved into a tier module) would
     # silently stop applying its group or timeout. Checked in either profile, each of which lists
     # every kink package; k-rust's own overrides name no kink package and are left out.
@@ -462,9 +493,174 @@ def lint(argv):
             problems.append(f"{NEXTEST.relative_to(WORKSPACE)} override matches no test: "
                             f"{override['filter']}")
     print("kink-tier lint:", ", ".join(f"{t} {n}" for t, n in sorted(counts.items())))
+    # The input sets run in the Z3 profile only (`inputs`), so only its lint checks them.
+    if not portable:
+        problems += lint_inputs(cfg, packages)
     for line in problems:
         print(f"LINT: {line}", file=sys.stderr)
     return 1 if problems else 0
+
+
+# The packages of every `inputs` run, whichever sets it selects: always the same four, so that
+# every such run unifies the same features and reuses one build (dropping one of them changes
+# feature unification and rebuilds the others).
+INPUT_PACKAGES = ["kink-native", "kink-patch", "kink-flow", "kink-campaign"]
+# The nextest profile of an `inputs` run: `ci` (no fail-fast, failures printed at the end), not
+# `kink`, whose JUnit report belongs to the tier runs.
+INPUT_PROFILE = "ci"
+INPUT_KEYS = {"about", "paths", "light", "kink"}
+
+
+def input_sets(cfg):
+    """The input sets of `[inputs]` (kink/.config/kink-tiers.toml), by name."""
+    sets = cfg.get("inputs", {})
+    for name, entry in sets.items():
+        unknown = set(entry) - INPUT_KEYS
+        if unknown or not entry.get("paths") or not (entry.get("light") or entry.get("kink")):
+            sys.exit(f"kink-tiers.toml [inputs.{name}]: needs `paths` and `light` or `kink` "
+                     f"terms, and holds only {sorted(INPUT_KEYS)} (unknown: {sorted(unknown)})")
+    return sets
+
+
+# The tier modules as one filterset: a test inside any of them.
+IN_TIER_MODULE = f"test(/(^|::)({'|'.join(TIER_MODULES.values())})::/)"
+
+
+def tier_held(terms, tier):
+    """The union of `terms` held to `tier`: `light` terms match no test of a tier module, `kink`
+    terms only tests of a `kink_tier` module. So a union of sets runs under `--run-ignored all`
+    without taking in a heavy or external test."""
+    union = " | ".join(f"({term})" for term in terms)
+    if tier == "light":
+        return f"({union}) & not {IN_TIER_MODULE}"
+    return f"({union}) & {module_filter(TIER_MODULES['kink'])}"
+
+
+def input_terms(entry):
+    """Every term of an input set with its tier, as (tier, term, filterset)."""
+    return [(tier, term, tier_held([term], tier))
+            for tier in ("light", "kink") for term in entry.get(tier, [])]
+
+
+def input_expr(entries):
+    """The union of the sets' terms, one nextest filterset, each term once."""
+    parts = []
+    for tier in ("light", "kink"):
+        terms = list(dict.fromkeys(t for entry in entries for t in entry.get(tier, [])))
+        if terms:
+            parts.append(tier_held(terms, tier))
+    return " | ".join(f"({part})" for part in parts)
+
+
+def input_packages():
+    """The fixed packages of an `inputs` run, and Z3 as `selection` acquires it."""
+    packages = [arg for p in INPUT_PACKAGES for arg in ("-p", p)]
+    if os.environ.get("KRUST_GATE_Z3") != "system":
+        packages += ["--features", "k-rust/z3-inference-gh-release"]
+    return packages
+
+
+def triggered(entry, paths):
+    """The paths among `paths` (relative to the workspace root) that a trigger of the set matches
+    (`PurePosixPath.full_match`: `*` within a segment, `**` across segments)."""
+    return [p for p in paths
+            if any(PurePosixPath(p).full_match(pattern) for pattern in entry["paths"])]
+
+
+def inputs(argv):
+    cfg = config()
+    sets = input_sets(cfg)
+    extra = argv[argv.index("--") + 1:] if "--" in argv else []
+    own = argv[:argv.index("--")] if "--" in argv else argv
+    if own == ["--list"]:
+        for name, entry in sets.items():
+            print(f"[{name}] {entry.get('about', '')}".rstrip())
+            for pattern in entry["paths"]:
+                print(f"  trigger  {pattern}")
+            for tier, term, _ in input_terms(entry):
+                print(f"  {tier:5s}    {term}")
+            print(f"  -E       {input_expr([entry])}")
+        return 0
+    dry = "--dry-run" in own
+    own = [a for a in own if a != "--dry-run"]
+    paths = []
+    if "--changed-from" in own:
+        at = own.index("--changed-from")
+        if at + 1 >= len(own):
+            sys.exit(__doc__)
+        rev = own[at + 1]
+        own = own[:at] + own[at + 2:]
+        paths += subprocess.run(["git", "diff", "--name-only", f"{rev}...HEAD"], cwd=WORKSPACE,
+                                check=True, stdout=subprocess.PIPE, text=True).stdout.split()
+    elif not own:
+        sys.exit(__doc__)
+    if any(a.startswith("-") for a in own):
+        sys.exit(__doc__)
+    paths += own
+    chosen = []
+    for name, entry in sets.items():
+        hits = triggered(entry, paths)
+        if hits:
+            chosen.append(entry)
+            shown = ", ".join(hits[:5]) + (f" and {len(hits) - 5} more" if len(hits) > 5 else "")
+            print(f"kink-tier inputs: [{name}] read by {shown}")
+    if not chosen:
+        print(f"kink-tier inputs: no input set reads any of the {len(paths)} paths; nothing to run")
+        return 0
+    kink = any(entry.get("kink") for entry in chosen)
+    command = ["cargo", "nextest", "run", "--profile", INPUT_PROFILE, "--no-fail-fast",
+               *input_packages(), *(["--run-ignored", "all"] if kink else []),
+               "-E", input_expr(chosen), *extra]
+    print("+", shlex.join(command), flush=True)
+    if dry:
+        return 0
+    began = time.monotonic()
+    status = subprocess.call(command, cwd=WORKSPACE)
+    print(f"kink-tier inputs: exit {status}, {time.monotonic() - began:.1f} s including the build")
+    return status
+
+
+def nextest_matches(packages, expr):
+    """The tests of `packages` (any tier) that the nextest filterset `expr` matches, by name."""
+    listed = subprocess.run(
+        ["cargo", "nextest", "list", *packages, "--run-ignored", "all",
+         "--message-format", "json", "-E", expr],
+        cwd=WORKSPACE, check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+    ).stdout
+    return [f"{binary} {name}"
+            for binary, suite in json.loads(listed)["rust-suites"].items()
+            for name, case in suite["testcases"].items()
+            if case["filter-match"]["status"] == "matches"]
+
+
+def lint_inputs(cfg, packages):
+    """The input sets' problems: a trigger that matches no tracked file, and a term that matches
+    no test of the `inputs` packages in its tier (a test renamed, moved or deleted under a set
+    would otherwise leave its set silently smaller). The tests are listed with the lint's own
+    `packages` (every kink package, one build) and each term held to [`INPUT_PACKAGES`]: listing
+    with those four alone would unify other features and build again."""
+    only = " | ".join(f"package({p})" for p in INPUT_PACKAGES)
+    problems = []
+    sets = input_sets(cfg)
+    tracked = subprocess.run(["git", "ls-files"], cwd=WORKSPACE, check=True,
+                             stdout=subprocess.PIPE, text=True).stdout.split()
+    for name, entry in sets.items():
+        for pattern in entry["paths"]:
+            if not any(PurePosixPath(p).full_match(pattern) for p in tracked):
+                problems.append(f"[inputs.{name}] trigger matches no tracked file: {pattern}")
+    terms = [(name, tier, term, expr)
+             for name, entry in sets.items() for tier, term, expr in input_terms(entry)]
+    # Each list only runs the built test binaries' `--list`; a few at a time.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        found = list(pool.map(lambda t: nextest_matches(packages, f"({t[3]}) & ({only})"),
+                              terms))
+    for (name, tier, term, _), tests in zip(terms, found):
+        if not tests:
+            problems.append(f"[inputs.{name}] {tier} term matches no test: {term}")
+    print("kink-tier lint: inputs", ", ".join(
+        f"{name} {len({t for (n, *_), tests in zip(terms, found) if n == name for t in tests})}"
+        for name in sets))
+    return problems
 
 
 # The packages outside kink/crates whose no-Z3 route the portable profile builds and `clippy` lints.
@@ -496,6 +692,8 @@ def main():
         return lint(argv)
     if command == "clippy":
         return clippy(argv)
+    if command == "inputs":
+        return inputs(argv)
     sys.exit(__doc__)
 
 

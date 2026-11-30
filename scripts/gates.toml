@@ -612,10 +612,11 @@ paths = [
 # gates, `KRUST_GATE_Z3=system` linking the Z3 the build environment provides) and the portable
 # one (`--portable`).
 [[gate]]
-# kink's per-change tier: light and kink in one run, both solver profiles.
+# kink's per-change tier: light and kink in one run, both solver profiles, after `lint` (tier
+# membership and the input sets' triggers and terms, kink/.config/kink-tiers.toml).
 name = "kink"
 run = "certification"
-command = "kink/scripts/kink-tier.py run gate --measure && kink/scripts/kink-tier.py run gate --portable --measure"
+command = "kink/scripts/kink-tier.py lint && kink/scripts/kink-tier.py lint --portable && kink/scripts/kink-tier.py run gate --measure && kink/scripts/kink-tier.py run gate --portable --measure"
 paths = ["@kink"]
 
 [[gate]]
