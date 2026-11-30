@@ -4442,14 +4442,18 @@ impl Backend {
     }
 
     pub fn search_json(&mut self, request: SearchRequest) -> Result<String, BackendError> {
-        serialize_wire(&self.search_using::<Box<RawValue>>(request, None)?)
+        serialize_wire(&self.search_using::<Box<RawValue>>(request, None, None)?)
     }
 
     pub fn search_observed_json(
         &mut self,
         request: ObservedRequest<SearchRequest>,
     ) -> Result<String, BackendError> {
-        serialize_wire(&self.search_using::<Box<RawValue>>(request.request, Some(request.rules))?)
+        serialize_wire(&self.search_using::<Box<RawValue>>(
+            request.request,
+            Some(request.rules),
+            None,
+        )?)
     }
 
     pub fn search_paths_json(&mut self, request: SearchRequest) -> Result<String, BackendError> {
