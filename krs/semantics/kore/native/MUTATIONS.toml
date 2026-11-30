@@ -323,6 +323,14 @@ misunderstanding = "kk:t691-assoc-chain (1)(e) is taken only where the head matc
   find = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(F:KoreSymbolId, Ss:KoreSorts), P:KorePattern) => sortOf(Ns, `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)))'''
   replace = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(_, _), P:KorePattern) => unsorted(partial(ticketAssoc()) &&C checkAny(Ns, P))'''
 
+[[mutation]]
+id = "t492-raw-read-as-escape-taken"
+misunderstanding = "kk:t492-raw-non-ascii-literal (1) and (5) are not taken: a string literal that holds a character at or above U+0080 written as itself is read as that character, as if written as its escape (U+00E9 as \"\\xe9\"), so the text is not refused at check 0 and the reader gives it the theory of the escaped text (against t492 (5): the text is refused naming the entry, and the character is not read as its escape in the text's place; (2): that theory is what the text would otherwise have, not its meaning). The edit is rule [t492-raw-character-invalid], which then finds no such character. malformed/n33-raw-non-ascii-literal kills it (its attribute's literal holds U+00E9 as itself: the mutant reads the text and its start Lbla{}() ends, against refused(\"kk:t492-raw-non-ascii-literal\"))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t492-raw-character-invalid]: rawFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 128 orBool rawFrom(T, I +Int 1)'''
+  replace = '''rule [t492-raw-character-invalid]: rawFrom(T, I) => rawFrom(T, I +Int 1)'''
+
 # --- the theory of a valid text (t413)-------------------------------------------------------
 
 [[mutation]]
