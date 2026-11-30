@@ -353,13 +353,16 @@ misunderstanding = "k-rust-a8's ruling (b) on KDT691K is taken at a symbol head 
   replace = '''rule [t691-one-operand-alias-bare]: assocHeadAt(_:KoreSymbolId, ali(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _), _:KoreSorts, C:Check)
     => noBinHead'''
 
-[[mutation]]
-id = "t691-one-operand-alias-expansion-stop-taken"
-misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader but not by the alias expansion: a one-operand chain at an alias declared binary is taken for sugar of applications of the alias, which the expansion does not read, so it stops there with KK-WAVE0-S2-ALIAS (against (1)(e): the chain of one operand is P1 and has no application of its head, so no alias is applied there and nothing is left to expand but P1). The edit is rule [t691-one-operand-alias-expand], whose sugarStop holds at every alias head but a chain of two or more operands at a binary alias (which ALIAS expands, a reading this mutation does not touch). c1920-kdt691alias-assoc-one-operand-alias-head (the rewrite axioms at the start's sort, so the stop bears: KK-WAVE0-S2-ALIAS against {done}) kills it"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool oneAtBinAlias(Ad, F, Ps) andBool notBool chainAtBinAlias(Ad, F, Ps)'''
-  replace = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool chainAtBinAlias(Ad, F, Ps)'''
+# t691-one-operand-alias-expansion-stop-taken is retired (KDBATCH3; k-rust-a8's rule of 2026-11-30:
+#   its only kill, c1920, was a ticket). It made sugarStop hold at a one-operand chain at a binary
+#   alias (rule [t691-one-operand-alias-expand]), so the alias expansion stopped there with
+#   expStop(ticketAlias()). An added stop is all the edit does, and a stop reaches an answer only as
+#   a ticket: at the start or a stopped axiom that bears, partial(KK-WAVE0-S2-ALIAS), alone or joined
+#   (&&C, lesserTicket) with another construct's ticket or t481's partial; at a rewrite axiom at a
+#   sort with no sort variable, a lazy stop, left out of the theory and bearing only where the run
+#   reads that sort, where it is again the ticket. No reading of the stop gives a value or a no
+#   model, so no site exists where it changes a value: it can only change which ticket is answered;
+#   unkillable by value by construction. Its PREMISES.toml row (validity) went with it.
 
 [[mutation]]
 id = "t691-one-operand-alias-applied-taken"
