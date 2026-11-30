@@ -5436,29 +5436,22 @@ module KORE-NATIVE
   // beside (ii): a parametric symbol's application contributes its sort arguments (sortsHere), not
   // its declared sorts (declSorts reads an unparameterised declaration only), so only (i) meets an
   // unread sentence that applies a symbol of the set at other sort arguments.
+  // The set takes no sort variable written where it constrains no element (k-rust-a8's ruling (6)
+  // of 2026-11-30, CONDNFNARROW2): R in axiom{R} \exists{R}(Val:S, \equals{S, R}(Val, f(..))) ranges
+  // over every sort and is the sort of a predicate, which is \top or \bottom at each instance, so it
+  // constrains no carrier ((ii) above) and is bound by each axiom apart; taken as a sort of the set,
+  // it made every one-value axiom meet every other through their shared name R, bringing in each
+  // sort a one-value axiom is written at (c3570's YCell and Cmd). The set is built as the element
+  // closure below (elemClose: a read sentence's sorts by elemSorts, noVarSorts dropping a sort
+  // variable written as a sort, a sort variable that can constrain an element, termSortVars, still
+  // putting every sort in it); L's and T's own sorts are taken the same way.
   syntax ReadSen ::= readSen(KorePattern) [symbol(readSen)]
   syntax EverySort ::= everySort() [symbol(everySort)]
   syntax Rel ::= rel(Set, Set)                        [symbol(rel)]   // symbols, sorts
                | factRel(Ctx, KorePattern, KorePattern) [function, total, symbol(factRel)]   // the context, L, T
-               | relClose(List, Map, Rel)              [function, total, symbol(relClose)]
-               | relPass(List, Map, Rel, List, Bool)   [function, total, symbol(relPass)]   // to visit, symbols, the set, those that met nothing, whether one met it
-  syntax Set ::= senSorts(Map, KorePattern)            [function, total, symbol(senSorts)]
   syntax Bool ::= unreadBearsOn(List, Map, Rel)         [function, total, symbol(unreadBearsOn)]
-                | relMeets(Map, KorePattern, Set, Set)  [function, total, symbol(relMeets)]
   rule [t423-condnf-closure]: factRel(Cx, L:KorePattern, T:KorePattern)
-    => relClose(cxSens(Cx), cxSy(Cx), rel(symsIn(L) |Set symsIn(T), factSorts(cxSy(Cx), L) |Set factSorts(cxSy(Cx), T)))
-  rule relClose(Us, Sy, R) => relPass(Us, Sy, R, .List, false)
-  rule relPass(.List, Sy, R, Ks, true) => relClose(Ks, Sy, R)
-  rule relPass(.List, _, R, _, false) => R
-  rule relPass(ListItem(readSen(P:KorePattern)) Us, Sy, rel(Fs, Ss), Ks, _)
-    => relPass(Us, Sy, rel(Fs |Set symsIn(P), Ss |Set senSorts(Sy, P)), Ks, true)
-    requires relMeets(Sy, P, Fs, Ss)
-  rule relPass(ListItem(readSen(P:KorePattern)) Us, Sy, rel(Fs, Ss), Ks, M)
-    => relPass(Us, Sy, rel(Fs, Ss), Ks ListItem(readSen(P)), M)
-    requires notBool relMeets(Sy, P, Fs, Ss)
-  rule relPass(ListItem(_) Us, Sy, R, Ks, M) => relPass(Us, Sy, R, Ks, M) [owise]
-  rule relMeets(Sy, P:KorePattern, Fs, Ss) => intersectSet(symsIn(P), Fs) =/=K .Set orBool sortsTouch(Sy, P, Ss)
-  rule senSorts(Sy, P:KorePattern) => factSorts(Sy, P) |Set #if termSortVars(P) =/=K .Set #then SetItem(everySort()) #else .Set #fi
+    => elemClose(cxSens(Cx), cxSy(Cx), rel(symsIn(L) |Set symsIn(T), elemSorts(cxSy(Cx), L) |Set elemSorts(cxSy(Cx), T)))
   rule unreadBearsOn(Us, Sy, rel(Fs, Ss)) => unreadBears(Us, Sy, Fs, Ss)
   rule unreadBearsOn(_, _, _) => true [owise]   // not reached: factRel gives a rel
   syntax Bool ::= unreadBears(List, Map, Set, Set) [function, total, symbol(unreadBears)]   // the unread sentences, the symbols, L's and T's symbols, their sorts
@@ -5514,14 +5507,18 @@ module KORE-NATIVE
   // by the count it puts on S's carrier (the pigeonhole of c1221, carried by a read sentence as at
   // c1222); and through no model, whatever the split's terms: carriers are non-empty
   // (kk:t192-sort-no-constructor (1), settled), so where no generator yields an element of S the
-  // sentence leaves the text no model, and no split is the end. Rule [t423-condnf-nojunk-apart]
+  // sentence leaves the text no model, and no split is the end. A text with no model has no model
+  // as its end, distinct from every finals list, so finals given there are wrong, not vacuous
+  // (k-rust-a8's ruling (5) of 2026-11-30, CONDNFNARROW2). Rule [t423-condnf-nojunk-apart]
   // reads each unread no-junk sentence that meets nothing of the closure below: it sets the
-  // sentence aside where both ways are excluded, and holds it as bearing, whatever the closure,
-  // where the second is not (no base: before CONDNFNARROW such a sentence at a sort no read
-  // sentence reaches was let through, and the split taken at a text with no model, c3571):
-  //   - it meets nothing of the fact's element closure (elemRel): the closure of [t423-condnf-closure]
-  //     taken without the sort variables written at predicates and connectives (R in
-  //     axiom{R} \exists{R}(V:S, \equals{S, R}(V, f(..)))), which constrain no element of any sort
+  // sentence aside only where both ways are excluded, and holds it as bearing, whatever the
+  // closure, where kore.k does not establish that the second is (before CONDNFNARROW such a
+  // sentence at a sort no read sentence reaches was let through, and the split taken at a text
+  // with no model, c3571; before CONDNFNARROW2 a base was enough, and c3573's three constants
+  // pairwise apart beside a no-junk sentence of two were split on, a text with no model):
+  //   - it meets nothing of the fact's element closure (elemRel, the set of [t423-condnf-closure]
+  //     itself, which takes no sort variable written at a predicate or a connective, R in
+  //     axiom{R} \exists{R}(V:S, \equals{S, R}(V, f(..))): those constrain no element of any sort
   //     ((ii) above) and are bound by each axiom apart, so two sentences that share one share no
   //     sort. A sort variable that can constrain an element (termSortVars) still meets everything.
   //     A subsort or injection axiom between S and the closure's sorts applies inj at both, so it
@@ -5537,11 +5534,30 @@ module KORE-NATIVE
   //     one-step property only, t710 (5) and [ruling.kore] (2), under which s(e) = e keeps a
   //     model; kk:t710-ctor-terms-finite is unsettled). Nor is S's own hook a base: its domain
   //     values must then lie in the generators' images (t446's erratum, t813).
+  //   - no over-count (njOnlyGens, rule [t423-condnf-nojunk-count]): the sentence cannot leave S's
+  //     carrier short of the distinct elements the read sentences need there. A base keeps S from
+  //     being empty, not from being too small: with a, b and c valued and pairwise apart and
+  //     \or{S}(a, b, \bottom{S}()), c's element is a's or b's, which its apartness denies (c3573:
+  //     the read apartness needs three, the generators supply at most two). FINCOUNT's count
+  //     (finCount, the greedy set of pairwise apart valued heads) is a lower bound of that need,
+  //     so it can refute a model (3 > 2 there) but never establish one: five valued constants apart
+  //     around a cycle need three though no three are pairwise apart, and an equation may fold a
+  //     generator's image. What kore.k establishes is the case where the count cannot exceed the
+  //     supply because the need is made of the supply: every symbol whose result sort is S is a
+  //     generator of the sentence (no other symbol, and no parametric one but inj, can be at S),
+  //     no sort lies below S in the written subsort relation's closure (sortHasBelow, section 18:
+  //     no injected element), and S carries neither hook{}() nor hasDomainValues{}()
+  //     (finPlainSort: no domain value, and no carrier a hook fixes). Then every element a read
+  //     sentence names at S is a generator's value, and the elements the generators build from
+  //     the other sorts' carriers (closed under the generators, which are S's only symbols) are,
+  //     in a model of the other sentences, a carrier for S at which the sentences kore.k reads at
+  //     S (one-value, equation, equality and apart sentences of S's symbols) still hold and the
+  //     no-junk sentence holds too. Elsewhere, an over-count refuted (by meaning no model, which
+  //     kore.k does not answer here) or one not excluded, the sentence is held as bearing and the
+  //     ticket stands.
   // Every other unread sentence, and a no-junk sentence that meets the closure (which lies within
   // [t423-condnf-closure]'s set, so it meets that too), stays in the gate's List, where
-  // [t423-condnf-unread] tests it as before. Not decided here:
-  // that the sentence with S's other sentences keeps a model (three constants pairwise apart
-  // beside a no-junk of two); a base is the ruling's condition, not that.
+  // [t423-condnf-unread] tests it as before.
   syntax List ::= njKeep(List, Facts, Rel)                    [function, total, symbol(njKeep)]   // the gate's sentences, the facts, the element closure
   syntax Rel ::= elemRel(Ctx, KorePattern, KorePattern)       [function, total, symbol(elemRel)]
                | elemClose(List, Map, Rel)                    [function, total, symbol(elemClose)]
@@ -5560,6 +5576,8 @@ module KORE-NATIVE
                 | njDisj(KoreSort, KorePattern, Set)          [function, total, symbol(njDisj)]
                 | njArgs(KorePatterns, Set)                   [function, total, symbol(njArgs)]
                 | njBase(Facts, KorePattern)                  [function, total, symbol(njBase)]
+                | njOnlyGens(Facts, KorePattern)              [function, total, symbol(njOnlyGens)]
+                | njNoOther(Map, Map, KoreSort, Set, List)    [function, total, symbol(njNoOther)]
                 | njBaseIn(Facts, KoreSort, KorePatterns, Set) [function, total, symbol(njBaseIn)]
                 | njBaseOne(Facts, KorePattern, Set)          [function, total, symbol(njBaseOne)]
                 | njArgsIn(Map, KorePatterns, Set)            [function, total, symbol(njArgsIn)]
@@ -5571,14 +5589,13 @@ module KORE-NATIVE
   syntax List ::= njSet(Bool, KorePattern) [function, total, symbol(njSet)]
   rule njKeep(.List, _, _) => .List
   rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
-    => njSet(njBase(facts(Fu, Di, In, At, Sy), P), P) njKeep(Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P), P) njKeep(Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool notBool elemMeets(Sy, P, Fs, Ss)
   rule njKeep(ListItem(U) Us, Fa, R) => ListItem(U) njKeep(Us, Fa, R) [owise]
   rule njSet(true, _) => .List
   rule njSet(false, P:KorePattern) => ListItem(njEmpty(P))
   rule unreadBears(ListItem(njEmpty(_)) _, _, _, _) => true
-  rule elemRel(Cx, L:KorePattern, T:KorePattern)
-    => elemClose(cxSens(Cx), cxSy(Cx), rel(symsIn(L) |Set symsIn(T), elemSorts(cxSy(Cx), L) |Set elemSorts(cxSy(Cx), T)))
+  rule elemRel(Cx, L:KorePattern, T:KorePattern) => factRel(Cx, L, T)
   rule elemClose(Us, Sy, R) => elemPass(Us, Sy, R, .List, false)
   rule elemPass(.List, Sy, R, Ks, true) => elemClose(Ks, Sy, R)
   rule elemPass(.List, _, R, _, false) => R
@@ -5594,7 +5611,7 @@ module KORE-NATIVE
     => intersectSet(symsIn(P), Fs) =/=K .Set orBool termSortVars(P) =/=K .Set
        orBool intersectSet(elemFactSorts(Sy, P), Ss) =/=K .Set
        orBool (everySort() in Ss andBool elemFactSorts(Sy, P) =/=K .Set)
-  rule elemFactSorts(Sy, P:KorePattern) => noVarSorts(sortsHere(P)) |Set declSorts(Sy, P) |Set elemFactSortsAll(Sy, subPatterns(P))
+  rule [t423-condnf-closure-sorts]: elemFactSorts(Sy, P:KorePattern) => noVarSorts(sortsHere(P)) |Set declSorts(Sy, P) |Set elemFactSortsAll(Sy, subPatterns(P))
   rule elemFactSortsAll(_, .List) => .Set
   rule elemFactSortsAll(Sy, ListItem(P:KorePattern) L) => elemFactSorts(Sy, P) |Set elemFactSortsAll(Sy, L)
   rule elemFactSortsAll(Sy, ListItem(_) L) => elemFactSortsAll(Sy, L) [owise]
@@ -5618,6 +5635,23 @@ module KORE-NATIVE
   // A base among the disjuncts, its argument sorts grounded without S.
   rule njBase(Fa, \or { S:KoreSort } ( Ds:KorePatterns )) => njBaseIn(Fa, S, Ds, njGround(Fa, S, .Set))
   rule njBase(_, _) => false [owise]
+  // No over-count: every symbol of result sort S a generator of the sentence, S plain, none below it.
+  syntax Set ::= njGens(KorePatterns)                         [function, total, symbol(njGens)]
+               | njGenOf(KorePattern)                         [function, total, symbol(njGenOf)]
+  rule [t423-condnf-nojunk-count]: njOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool njNoOther(At, Sy, S, njGens(Ds), keys_list(Sy))
+  rule njOnlyGens(_, _) => false [owise]
+  rule njGens(.KorePatterns) => .Set
+  rule njGens(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njGenOf(D) |Set njGens(Ds)
+  rule njGenOf(\exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njGenOf(D)
+  rule njGenOf(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(F)
+  rule njGenOf(_) => .Set [owise]
+  rule njNoOther(_, _, _, _, .List) => true
+  rule njNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
+    => (D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))))
+       andBool njNoOther(At, Sy, S, Gs, L)
+    requires D in_keys(Sy)
+  rule njNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L) => njNoOther(At, Sy, S, Gs, L) [owise]
   rule njBaseIn(_, _, .KorePatterns, _) => false
   rule njBaseIn(Fa, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns), G) => njBaseOne(Fa, D, G) orBool njBaseIn(Fa, S, Ds, G)
   rule njBaseOne(Fa, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern ), G) => njBaseOne(Fa, D, G)
@@ -6454,7 +6488,7 @@ module KORE-NATIVE
   // kore.k evaluates the state e, never the left side k(a) (c1287; k(a) = k(b) at the start k(b) is
   // the same, c1286). Both are one condition: the equation applies a symbol, or is written at a
   // sort, in the gate's closed set, which starts from L's and T's symbols and sorts and grows by the
-  // read sentences (factRel, relClose). So the equation is counted in the gate as a sentence kore.k
+  // read sentences (factRel, elemClose). So the equation is counted in the gate as a sentence kore.k
   // does not read: it is in unreadSens, and rule [t423-condnf-unread] tests it against the closed
   // set as any other sentence there, (i) and (ii). Being out of readSens, it no longer grows the
   // set, and that changes no verdict: on a chain of read sentences from L and T, the first

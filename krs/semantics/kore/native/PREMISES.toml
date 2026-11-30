@@ -121,6 +121,10 @@ t423-condnf-unread-closure-dropped = ["ends"]
 # terms' own symbols and sorts, not closed over the read sentences.
 t423-condnf-nojunk-base-dropped = ["ends"]
 t423-condnf-nojunk-own-sorts-taken = ["ends"]
+# CONDNFNARROW2: the base taken as enough to set the sentence aside (no over-count test), and the
+# predicates' sort variables kept in the closure (rule t423-condnf-closure-sorts).
+t423-condnf-nojunk-base-only-taken = ["ends"]
+t423-condnf-closure-predicate-sortvar-kept = ["ends"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 # NOMUT-MISC: c11's any-member, t13-any-member-taken's edit at c11's text (its digest twin).
 c11-any-member-taken = ["defaults"]
