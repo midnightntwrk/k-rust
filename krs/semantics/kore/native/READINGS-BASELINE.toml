@@ -347,8 +347,12 @@ strict = false
 "kk:t90-float-literal-forms/out-of-range-literal#overflow-to-infinity" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t537-rat2float-nearest/above-range#nearest-finite" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t537-rat2float-nearest/above-range#overflow-to-infinity" = { status = "uncovered", waits_on = "FLOATSLICE" }
-"kk:t815-dv-outside-domain#no-sentence" = { status = "uncovered", waits_on = "KDEFAULTS" }
-"kk:t815-dv-outside-domain#not-valid" = { status = "uncovered", waits_on = "KDEFAULTS" }
+# KDADDLIT: the registry decides t815 (row dv-outside-domain, default no-sentence) and kore.k
+# computes it (rules t815-no-sentence-held, t815-no-sentence-bare-sort); not-valid is the mutant
+# t815-not-valid-taken, killed at c80-h1-unhooked-sortint by krust krun. Both rows wait on MUTCOV
+# until the batch's kink-flow run records the kill in kink.lock, as t90's out-of-range rows do.
+"kk:t815-dv-outside-domain#no-sentence" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t815-dv-outside-domain#not-valid" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t90-float-literal-forms/out-of-range-literal#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t532-float-atan2#abscissa-first" = { status = "uncovered", waits_on = "FLOATSLICE", behind_ticket = ["KK-WAVE0-S2-HOOK", "KK-WAVE0-S2-HOOK-LHS", "KK-EQ-S1"], reason = "FLOAT5: kore.k computes no value of FLOAT.atan2. Read in kore.k at FLOAT5: hookSig has no FLOAT.atan2 row (owise noSig), so h1Sym fails, and ctorSym and fnSym are false at a hooked symbol: declGate answers KK-WAVE0-S2-HOOK at the start or a right side, lhsAppGate KK-WAVE0-S2-HOOK-LHS in a left side, evApp(otherKind) KK-EQ-S1 in an equation. One answer under every reading; the mutants come once FLOATSLICE computes atan2Float." }
 "kk:t532-float-atan2#ordinate-first" = { status = "uncovered", waits_on = "FLOATSLICE", behind_ticket = ["KK-WAVE0-S2-HOOK", "KK-WAVE0-S2-HOOK-LHS", "KK-EQ-S1"], reason = "FLOAT5: kore.k computes no value of FLOAT.atan2. Read in kore.k at FLOAT5: hookSig has no FLOAT.atan2 row (owise noSig), so h1Sym fails, and ctorSym and fnSym are false at a hooked symbol: declGate answers KK-WAVE0-S2-HOOK at the start or a right side, lhsAppGate KK-WAVE0-S2-HOOK-LHS in a left side, evApp(otherKind) KK-EQ-S1 in an equation. One answer under every reading; the mutants come once FLOATSLICE computes atan2Float." }

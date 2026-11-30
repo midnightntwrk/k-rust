@@ -6794,6 +6794,15 @@ module KORE-NATIVE
   // marker evHookUnnamed never leaves hookApp either.
   syntax EvRes ::= "evHookUnnamed" [symbol(evHookUnnamed)]
   rule hookRestBy(F:KoreSymbolId, Vs:KorePatterns, evHookUnnamed) => unnamedValue(F, Vs)
+  // A hook at an argument the text states no value of (KDADDLIT, section 11: hargsHeld, a \dv with
+  // no literal of its sort): the application itself, F(Vs). Unlike the unnamed value it rests on no
+  // one-value fact, and unlike a residual it carries no mark: its arguments hold the \dv, whose
+  // one-value fact the step reads where it reads any value's (valuesIn walks the arguments; litWhy's
+  // dvLitNone, the missing fact's answer), so nothing is decided of it that the text does not state.
+  // kk:t405-hook-attribute (11)-(13) at Int, Bool and Bytes; kk:t815-dv-outside-domain's decided
+  // default no-sentence elsewhere (dvNone, section 11). The marker evHookHeld never leaves hookApp.
+  syntax EvRes ::= "evHookHeld" [symbol(evHookHeld)]
+  rule [t815-hook-held]: hookRestBy(F:KoreSymbolId, Vs:KorePatterns, evHookHeld) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
   rule hookRestBy(_, _, E) => E [owise]
   rule hookApp(_, _, argNone) => vals(.List)
   rule hookBy(true, H, R:KoreSort, hargs(L)) => encodeH(R, hookValue(H, L))
@@ -7498,11 +7507,30 @@ module KORE-NATIVE
   rule litArg(dvLitInt(I), hargs(L)) => hargs(ListItem(hInt(I)) L)
   rule litArg(dvLitBool(B), hargs(L)) => hargs(ListItem(hBool(B)) L)
   rule litArg(_, _) => hargsNoLit [owise]
+  // KDADDLIT. A \dv whose decoded text is no literal of its sort (dvLitNone) is a pattern of its
+  // sort that only the text's own sentences constrain: at INT.Int, BOOL.Bool and BYTES.Bytes by
+  // kk:t405-hook-attribute (11)-(13), settled; at any other sort by kk:t815-dv-outside-domain's
+  // decided default no-sentence (registry row dv-outside-domain; dvNone, below). The text states no
+  // value of it, so none of a hook applied at it: whether the application denotes an element, and
+  // which, is what the hook's sentences and the \dv's give, and the run holds the application itself
+  // (hargsHeld, hookBy, hookRestBy's evHookHeld, rule t815-hook-held), as it holds the \dv
+  // (dvValueIn). An argument that is no \dv still answers argTicket first (hargsNoDv); a held argument
+  // comes before an argument whose literal kore.k does not read (hargsStop): the application is held
+  // whatever that literal is. A text that is no escape of KORE's (dvLitEsc, reached by none) keeps
+  // hargsNoLit.
+  syntax HArgs ::= "hargsHeld" [symbol(hargsHeld)]   // an argument a \dv with no literal, none that is no \dv
+  syntax HArgs ::= heldArg(HArgs)         [function, total, symbol(heldArg)]   // one argument's own reading, beside a held one
+                 | stopArg(HArgs, Answer) [function, total, symbol(stopArg)]   // one argument's own reading, beside a stopped one
+  rule litArg(dvLitNone, hargs(_)) => hargsHeld
+  rule litArg(D:DvLit, hargsHeld) => heldArg(litArg(D, hargs(.List)))
+  rule heldArg(hargsNoLit) => hargsNoLit
+  rule heldArg(_) => hargsHeld [owise]
   // hookApp's and hookBy's other cases (section 9).
   rule hookApp(_, _, argStop(E)) => E
   rule hookApp(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: none reaches it
   rule hookBy(true, H, _, hargsNoDv) => evStop(unsupported(argTicket(H)))
   rule hookBy(true, H, _, hargsNoLit) => evStop(unsupported(litTicket(H)))
+  rule hookBy(true, _, _, hargsHeld) => evHookHeld
   // The value written back at the symbol's result sort R, in its one spelling.
   syntax EvRes ::= encodeH(KoreSort, HVal) [function, total, symbol(encodeH)]
   rule encodeH(R:KoreSort, hInt(I)) => vals(ListItem(intDv(R, I)))
@@ -7549,8 +7577,30 @@ module KORE-NATIVE
   // other form is KK-EQ-S1 as before.
   syntax EvRes ::= evOther(Ctx, Bool, KorePattern)     [function, total, symbol(evOther)]
                  | dvValue(DvLit, KoreSort, KoreString) [function, total, symbol(dvValue)]
-  rule evOther(Cx, true, \dv { S:KoreSort } ( L:KoreString )) => dvValue(litOf(cxAt(Cx), S, L), S, L)
+  rule evOther(Cx, true, \dv { S:KoreSort } ( L:KoreString )) => dvValueIn(cxAt(Cx), litOf(cxAt(Cx), S, L), S, L)
   rule evOther(_, _, _) => evStop(unsupported(ticketEqS1())) [owise]
+  // KDADDLIT. A \dv whose decoded text is no literal of its sort (dvLitNone) is valid, a pattern of
+  // its sort that only the text's own sentences constrain, and it is held as written (dvNone):
+  //   - at INT.Int, BOOL.Bool and BYTES.Bytes (settledSort) kk:t405-hook-attribute (11), (12) and
+  //     (13) settle it: K's text gives it no denotation and the convention states nothing of it
+  //     (rule t405-no-literal-held);
+  //   - at any other sort, a hooked sort whose literal language the text is outside (FLOAT.Float's
+  //     "f", "1.0p24", "e5"; an MInt text of no MInt literal's form) or a sort with neither a hook nor
+  //     hasDomainValues{}() (bareSort, below), kk:t815-dv-outside-domain decides it: registry row
+  //     dv-outside-domain, decided default no-sentence (a8, 2026-11-30, accepting KCore's row): the
+  //     text is valid, and nothing is refused for validity (rule t815-no-sentence-held). The other
+  //     reading, not-valid, refuses the text naming t815; its mutation t815-not-valid-taken.
+  // Either way no fact of it is stated: where the step needs its one-value fact the answer is the
+  // missing fact's (litWhy's dvLitNone), and where nothing asks one it stands unstepped
+  // (native/controls/c80-h1-unhooked-sortint: the end is the start).
+  syntax EvRes ::= dvValueIn(Map, DvLit, KoreSort, KoreString) [function, total, symbol(dvValueIn)]
+                 | dvNone(Bool, KoreSort, KoreString)          [function, total, symbol(dvNone)]   // the sort one t405 settles, the sort, the text
+  syntax Bool ::= settledSort(Map, KoreSort) [function, total, symbol(settledSort)]
+  rule dvValueIn(At, dvLitNone, S:KoreSort, L:KoreString) => dvNone(settledSort(At, S), S, L)
+  rule dvValueIn(_, D:DvLit, S:KoreSort, L:KoreString) => dvValue(D, S, L) [owise]
+  rule settledSort(At, S:KoreSort) => domainSort(At, S, "INT.Int") orBool domainSort(At, S, "BOOL.Bool") orBool domainSort(At, S, "BYTES.Bytes")
+  rule [t405-no-literal-held]: dvNone(true, S:KoreSort, L:KoreString) => vals(ListItem(\dv { S } ( L )))
+  rule [t815-no-sentence-held]: dvNone(false, S:KoreSort, L:KoreString) => vals(ListItem(\dv { S } ( L )))
   rule dvValue(dvLitInt(I), S:KoreSort, _) => vals(ListItem(intDv(S, I)))
   rule dvValue(dvLitBool(B), S:KoreSort, _) => vals(ListItem(boolDv(S, B)))
   rule dvValue(_, S:KoreSort, L:KoreString) => vals(ListItem(\dv { S } ( L ))) [owise]
@@ -7928,7 +7978,10 @@ module KORE-NATIVE
   // (hargsStop, hookBy), after an argument that is no \dv or no literal (hargsNoDv, hargsNoLit),
   // whatever the order of the arguments.
   rule litArg(dvLitTicket(T), hargs(_)) => hargsStop(unsupported(T))
-  rule litArg(D:DvLit, hargsStop(A:Answer)) => #if litArg(D, hargs(.List)) ==K hargsNoLit #then hargsNoLit #else hargsStop(A) #fi
+  rule litArg(D:DvLit, hargsStop(A:Answer)) => stopArg(litArg(D, hargs(.List)), A)
+  rule stopArg(hargsNoLit, _) => hargsNoLit
+  rule stopArg(hargsHeld, _) => hargsHeld   // KDADDLIT (section 11): the application held
+  rule stopArg(_, A:Answer) => hargsStop(A) [owise]
   syntax HVal ::= hMInt(Int, Int) [symbol(hMInt)]   // the width, the unsigned reading
   rule encodeH(R:KoreSort, hMInt(N, U)) => vals(ListItem(mintDv(R, N, U)))
 
@@ -15715,6 +15768,11 @@ module KORE-NATIVE
   rule [t32-ite-else]: iteVal(hargs(ListItem(hBool(false))), _, EY) => EY
   rule iteVal(hargsNoDv, _, _) => evStop(unsupported(argTicket("KEQUAL.ite")))
   rule iteVal(hargsNoLit, _, _) => evStop(unsupported(litTicket("KEQUAL.ite")))
+  // A condition \dv with no Bool literal (hargsHeld, KDADDLIT): valid, and the application's value is
+  // the application itself (as at hookBy's hargsHeld, section 11), which this path does not build
+  // yet (iteVal does not carry F and its sort arguments): KK-WAVE0-S2-HOOK-LIT, narrowed to here and
+  // to a collection or MInt hook's index (idxLit, mIdxLit).
+  rule iteVal(hargsHeld, _, _) => evStop(unsupported(litTicket("KEQUAL.ite")))
   rule iteVal(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a condition of Bool's sort, by the signature
 
   // ---------------------------------------------------------------- KDPARAM: a silent hook at an instance
@@ -16549,6 +16607,20 @@ module KORE-NATIVE
   syntax DvLit ::= dvLitTok(Bool, Bool, String)  [symbol(dvLitTok)]                     // one element stated, apart stated, the decoded text
                  | tokLit(Bool, Bool, DecLit)    [function, total, symbol(tokLit)]
   rule dvRead(At, S:KoreSort) => true requires tokenSort(At, S) [priority(40)]
+  // KDADDLIT. A sort declared with neither hook{}() nor hasDomainValues{}(), with no sort parameter
+  // (bareSort), has no domain: no sentence gives its \dv a literal (t815 (5), case (b)). Under
+  // kk:t815-dv-outside-domain's decided default no-sentence such a \dv is valid and read, a pattern
+  // the text's own sentences alone constrain (litOf gives dvLitNone; dvNone, section 11, rule
+  // t815-no-sentence-held), so the gate lets it stand (native/controls/c80-h1-unhooked-sortint).
+  syntax Bool ::= bareSort(Map, KoreSort)    [function, total, symbol(bareSort)]
+                | bareAttrs(List, Bool)      [function, total, symbol(bareAttrs)]   // the attributes, hasDomainValues or a hook seen
+  rule bareSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => bareAttrs({At:Map [ N ]}:>List, false) requires N in_keys(At)
+  rule bareSort(_, _) => false [owise]
+  rule bareAttrs(.List, B) => notBool B
+  rule bareAttrs(ListItem(A:KoreApp) L, B)
+    => bareAttrs(L, B orBool attrNamed(A, #token("hasDomainValues", "KoreId")) orBool attrNamed(A, #token("hook", "KoreId")))
+  rule bareAttrs(ListItem(_) L, B) => bareAttrs(L, B) [owise]
+  rule [t815-no-sentence-bare-sort]: dvRead(At, S:KoreSort) => true requires bareSort(At, S) [priority(40)]
   // kk:t440-hookless-token-dv, parameter hookless-token-literal, decided default distinct-elements.
   // A token sort carries no hook (tokenSort), so it is never STRING.String's sort; the second
   // conjunct states that, making this equation and STRSLICE's litOf apart by a complementary literal.

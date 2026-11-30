@@ -4732,3 +4732,11 @@ misunderstanding = "kk:t764-array-sort's reading maps is taken: two arrays are o
   file = "kore.k"
   find = '''rule [t764-rest-keeps-models]: t764MapsAt(_:Facts, _:KoreSymbolId) => false'''
   replace = '''rule [t764-rest-keeps-models]: t764MapsAt(Fa:Facts, C:KoreSymbolId) => t764ArrHead(Fa, C) andBool valuedAt(Fa, C)'''
+
+[[mutation]]
+id = "t815-not-valid-taken"
+misunderstanding = "kk:t815-dv-outside-domain's reading not-valid is taken: outside INT.Int, BYTES.Bytes and BOOL.Bool (which kk:t405-hook-attribute (11)-(13) settle), a \\dv{S}(L) presupposes that L names one element of S's domain, so a \\dv whose decoded text is no literal of its hooked sort (FLOAT.Float's \"f\"), or a \\dv at a sort with neither hook nor hasDomainValues{}(), makes the text no valid definition, refused naming t815, against the registry row dv-outside-domain's decided default no-sentence (KCore's row, accepted by a8 2026-11-30): kore-syntax.md:301-331's conditions are the whole of validity, none names a \\dv's string or sort, and the \\dv is a pattern of its sort that only the text's own sentences constrain. The edit is at the rule t815-no-sentence-held (kore.k section 11, dvNone), where every such \\dv is evaluated, bare or as a hook's argument (evArgs evaluates it before the hook). native/controls/c80-h1-unhooked-sortint kills it (KDADDLIT): its start \\dv{SortInt{}}(\"+007\") at a sort with no hook ends in the start under kore.k, refused(kk:t815-dv-outside-domain) taken. The floatslice controls c460-c466, c500 and c501 part too (refused against KK-WAVE0-L3-UNSTATED), a ticket on kore.k's side and so no kill."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t815-no-sentence-held]: dvNone(false, S:KoreSort, L:KoreString) => vals(ListItem(\dv { S } ( L )))'''
+  replace = '''rule [t815-no-sentence-held]: dvNone(false, _:KoreSort, _:KoreString) => evStop(refused("kk:t815-dv-outside-domain"))'''

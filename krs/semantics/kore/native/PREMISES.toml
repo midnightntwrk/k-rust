@@ -700,3 +700,6 @@ t562-round-same-width-identity-taken = ["hooks"]
 # NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
 # decided default rest (registry row array-value-identity).
 t764-maps-taken = ["defaults"]
+# KDADDLIT: kk:t815-dv-outside-domain's not-valid taken, a \dv with no literal of its sort refused
+# outside Int, Bool and Bytes, against the decided default no-sentence (registry row dv-outside-domain).
+t815-not-valid-taken = ["defaults"]

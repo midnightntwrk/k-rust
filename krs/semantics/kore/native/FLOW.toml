@@ -410,32 +410,12 @@ cites = "kk:t13-fn-no-equation"
 ticket = "KK-EQ-SILENT"
 reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, q(a) under the definedness of the residual f(c) that MAP.choice drops (end.toml's argument, KDREVB); kore.k writes no such condition and answers KK-EQ-SILENT at choice's value"
 
-# A \dv at a sort with no hook, in a start no rule applies to (INTEG-D): the start is final as
-# written, a \dv of no domain. kore.k's gate answers the construct ticket of a \dv of a sort not
-# hooked INT.Int or BOOL.Bool there today (TICKETS.toml, KK-WAVE0-S2-DV; unverified by a run when
-# written, the record step confirms it).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c80-h1-unhooked-sortint/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
-cites = "kk:t06-final-configuration"
-ticket = "KK-WAVE0-S2-DV"
-reason = "a configuration no rule applies to is final: the start, a \\dv of a sort with no hook and no rule, ends as written; kore.k's gate answers the \\dv's construct ticket"
-
-# A survivor that rests on the expectation waiver above alone (kink-flow's README, "Every survivor
-# is accounted for"): h1-domain-sort-by-name reads a sort named SortInt as INT.Int's domain, and
-# c80 is the one program of the corpus that declares a sort of that name. c80's expectation does
-# not hold while KK-WAVE0-S2-DV stands, so it counts towards no kill. This waiver stands and falls
-# with c80's: drop both together when KK-WAVE0-S2-DV is built. `while_waived` ties them: once
-# c80's expectation waiver goes, this waiver lapses (status 1, expectation-restored) unless c80
-# kills the mutant, and the mutant must then be killed or waived afresh.
-[[waiver]]
-check = "mutation"
-mutation = "h1-domain-sort-by-name"
-while_waived = ["native/controls/c80-h1-unhooked-sortint/kore-k.toml"]
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-S2-DV"
-reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAVE0-S2-DV) and expires with it: c80, the one program with a sort named SortInt, kills the mutant once its expectation holds, and until then counts towards no kill; by t405 [ruling.kore] (1) to (3) a sort is a hook's domain by its sort hook, never its name"
+# c80-h1-unhooked-sortint had an expectation waiver here (INTEG-D, ticket KK-WAVE0-S2-DV: the gate
+# read out a \dv of a sort with no hook), and h1-domain-sort-by-name a mutation waiver tied to it
+# (while_waived). KDADDLIT dropped both: kk:t815-dv-outside-domain's decided default no-sentence
+# reads a \dv of a sort with neither hook nor hasDomainValues (kore.k, bareSort, rules
+# t815-no-sentence-bare-sort and t815-no-sentence-held), so c80 ends in its start, and c80, the one
+# program with a sort named SortInt, kills h1-domain-sort-by-name ({\dv{SortInt{}}("7")} there).
 
 # t396-stated-laws-only-taken-apart (t396-stated-laws-only-apart before KDINTEG Q1's rename) had a
 # mutation waiver here (ticket NOMODEL): no program could kill it while kore.k did not detect a
