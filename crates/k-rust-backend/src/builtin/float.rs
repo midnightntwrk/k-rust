@@ -5421,8 +5421,10 @@ endmodule []"#;
             let point = RAT2FLOAT_ABOVE_RANGE;
             let binary32 = |value: f32| BuiltinResult::Value(float_term(KFloat::Binary32(value)));
             let binary64 = |value: f64| BuiltinResult::Value(float_term(KFloat::Binary64(value)));
-            let granted = NamedReadings::from_ids(&["kk:t537-rat2float-nearest#nearest-finite"])
-                .expect("the entry's reading nearest-finite");
+            // The entry has a point, so the id names it.
+            let id = point.parameter().reading_id(NEAREST_FINITE);
+            let granted = NamedReadings::from_ids(&[id.as_str()])
+                .unwrap_or_else(|error| panic!("{id}: {error}"));
             for (numerator, precision, exponent_bits, infinity, max) in [
                 (
                     threshold32.clone(),

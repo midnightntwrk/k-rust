@@ -2091,7 +2091,7 @@ LLVM was measured on 2026-11-30 with K 7.1.337 and llvm-backend 0.1.140. Each sa
 
 All 21 comparisons with the expected value are `true`, and each sign is the expected one.
 - t537's points: 1/2 at binary64 is 0.5; 3, 7/4 and 1/3 at binary32 are 3.0f, 1.75f and 0.33333334f.
-- Ties go to the even significand: (2^24+1)/2^24 is 1.0f and (2^24+3)/2^24 the float above it; likewise at binary64 with 2^53.
+- Ties go to the even significand: (2^24+1)/2^24 is 1.0f, and (2^24+3)/2^24 is 1 + 2^-22 (`0.100000024e1f`), the even neighbour two floats above 1.0f; likewise at binary64 with 2^53 (1.0 and 1 + 2^-51).
 - Overflow: MAX plus half a unit in its last place is `Infinityf` at binary32 and `Infinity` at binary64, and its negation `-Infinityf`. That is overflow-to-infinity, the decided default of row rat2float-above-range. One below the threshold is MAX.
 - Underflow: half the least subnormal is `+0`, and three halves of it twice the least subnormal, at both formats.
 - Sign of zero: a tiny negative is `-0` at both formats, and 0 is `+0`.
