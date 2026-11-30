@@ -1,0 +1,27 @@
+[]
+module C2102-C36TRACE-T405-CELL-SET-ELEMENT-ONE-VALUE
+  sort SortS{} []
+  // I is Int's domain by its sort hook
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  sort SortXCell{} []
+  // XS is Set's domain by its sort hook; its element symbol xitem is declared at the instance sort
+  // XCell, not at KItem; its name says nothing
+  hooked-sort SortXS{} [concat{}(Lblxconcat{}()), element{}(Lblxitem{}()), hook{}("SET.Set"), unit{}(Lblxunit{}())]
+  // the instance cell x and the collection cell xs, declared with cell{}(); r is no cell
+  symbol Lblx{}(SortI{}) : SortXCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblxs{}(SortXS{}) : SortS{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortXS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // the unit, element and concatenation as kompile writes a Set cell collection's: function{}() and
+  // the hook, no functional{}() or total{}() (kk:t405-hook-attribute [ruling.kore] (5), t261 kore.txt:20, 36, 38)
+  hooked-symbol Lblxunit{}() : SortXS{} [function{}(), hook{}("SET.unit")]
+  hooked-symbol Lblxitem{}(SortXCell{}) : SortXS{} [function{}(), hook{}("SET.element")]
+  hooked-symbol Lblxconcat{}(SortXS{}, SortXS{}) : SortXS{} [function{}(), hook{}("SET.concat"), idem{}()]
+  // every x-, xs- and r-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortXCell{}, \equals{SortXCell{}, R} (Val:SortXCell{}, Lblx{}(K0:SortI{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblxs{}(K0:SortXS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortXS{}))) [functional{}()]
+  // no element is both an xs-term and an r-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblxs{}(X0:SortXS{}), Lblr{}(Y0:SortXS{}))) [constructor{}()]
+  // xs(M) steps to r(M)
+  axiom{} \rewrites{SortS{}} (Lblxs{}(M:SortXS{}), Lblr{}(M:SortXS{})) []
+endmodule []
