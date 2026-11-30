@@ -1550,8 +1550,8 @@ module KORE-NATIVE
                | attrNames(List)  [function, total, symbol(attrNames)]
   rule putAttrs(At, N:KoreSymbolId, L)
     => At:Map [ N <- L ]
-             [ attrIdx(bareIdx) <- idxIn(At, bareIdx) [ N <- bareNames(L) ] ]
-             [ attrIdx(namedIdx) <- idxIn(At, namedIdx) [ N <- attrNames(L) ] ]
+             [ attrIdx(bareIdx) <- idxIn(At, bareIdx) [ N:KoreSymbolId <- bareNames(L) ] ]
+             [ attrIdx(namedIdx) <- idxIn(At, namedIdx) [ N:KoreSymbolId <- attrNames(L) ] ]
              [ attrIdx(hookIdx) <- hookPut(idxIn(At, hookIdx), N, L, hookCand(L)) ]
   rule idxIn(At, X) => {At:Map [ attrIdx(X) ] orDefault .Map}:>Map
   rule hookPut(Hs, N:KoreSymbolId, L, H) => #if hooksAre(L, H, false) #then Hs:Map [ N <- H ] #else removeAll(Hs, SetItem(N)) #fi
@@ -4703,7 +4703,7 @@ module KORE-NATIVE
   rule factSortsAll(_, .List) => .Set
   rule factSortsAll(Sy, ListItem(P:KorePattern) L) => factSorts(Sy, P) |Set factSortsAll(Sy, L)
   rule factSortsAll(Sy, ListItem(_) L) => factSortsAll(Sy, L) [owise]
-  rule declSorts(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => declSortsOf({Sy [ F ]}:>SymDecl)
+  rule declSorts(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => declSortsOf({Sy:Map [ F ]}:>SymDecl)
     requires F in_keys(Sy)
   rule declSorts(_, _) => .Set [owise]
   syntax Set ::= declSortsOf(SymDecl) [function, total, symbol(declSortsOf)]
@@ -4763,7 +4763,7 @@ module KORE-NATIVE
   // start's sort, section 5).
   syntax CondSort ::= stateSort(Map, KorePattern) [function, total, symbol(stateSort)]
                     | condDeclSort(SymDecl)       [function, total, symbol(condDeclSort)]
-  rule stateSort(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => condDeclSort({Sy [ F ]}:>SymDecl)
+  rule stateSort(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => condDeclSort({Sy:Map [ F ]}:>SymDecl)
     requires F in_keys(Sy)
   rule stateSort(_, _) => noCondSort [owise]
   rule condDeclSort(sym(.KoreSortVars, _, R:KoreSort, _)) => condSortOf(R)
@@ -4910,7 +4910,7 @@ module KORE-NATIVE
   rule condAlpha(Xs, P:KorePattern) => alphaApply(alphaNames(alphaBound(P, .List), 0, .Map, Xs), .Map, P)
   rule alphaNames(.List, _, M, _) => M
   rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M, Xs)
-    => alphaNames(Vs, N +Int 1, M [ `kore'ElemVar`(X, V) <- `kore'ElemVar`(koreIdOf("VarAlpha" +String Int2String(N)), V) ], Xs)
+    => alphaNames(Vs, N +Int 1, M:Map [ `kore'ElemVar`(X, V) <-`kore'ElemVar`(koreIdOf("VarAlpha" +String Int2String(N)), V) ], Xs)
     requires notBool koreIdOf("VarAlpha" +String Int2String(N)) in Xs
   rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M, Xs)
     => alphaNames(ListItem(`kore'ElemVar`(X, V)) Vs, N +Int 1, M, Xs)
@@ -4939,7 +4939,7 @@ module KORE-NATIVE
   rule alphaApply(G, M, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern )) => \equals { S1 , S2 } ( alphaApply(G, M, P) , alphaApply(G, M, Q) )
   rule alphaApply(G, M, \exists { S:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ))
     => \exists { S } ( `kore'ElemVar`(alphaId(G [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V) ,
-                       alphaApply(G, M [ `kore'ElemVar`(X, V) <- G [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V) ], P) )
+                       alphaApply(G, M:Map [ `kore'ElemVar`(X, V) <- G [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V) ], P) )
   rule alphaApply(_, _, P:KorePattern) => P [owise]
   rule alphaApplyAll(_, _, .KorePatterns) => .KorePatterns
   rule alphaApplyAll(G, M, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(alphaApply(G, M, P), alphaApplyAll(G, M, Ps))
@@ -6882,7 +6882,7 @@ module KORE-NATIVE
   rule hbRhos(.List) => ListItem(.Map)
   rule hbRhos(ListItem(V) L) => hbExtend(V, hbRhos(L))
   rule hbExtend(_, .List) => .List
-  rule hbExtend(V, ListItem(M:Map) L) => ListItem(M [ V <- true ]) ListItem(M [ V <- false ]) hbExtend(V, L)
+  rule hbExtend(V, ListItem(M:Map) L) => ListItem(M:Map [ V <- true ]) ListItem(M:Map [ V <- false ]) hbExtend(V, L)
   rule hbExtend(V, ListItem(_) L) => hbExtend(V, L) [owise]
   rule hbAll(_, _, _, .List, _, _, _, _, R) => R
   rule hbAll(At, Sy, Rk, ListItem(Rho:Map) L, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, R)
@@ -10158,17 +10158,17 @@ module KORE-NATIVE
   // kore.k's guards were judged at), so the call and the guards read one integer. At a width
   // kore.k does not write as a sort, ticketMIntHostWidth.
   syntax HVal ::= bMIntCall(String, List) [function, total, symbol(bMIntCall)]   // the MInt hook, the held arguments
-  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(8, I))) => hMInt(8, MInt2Unsigned(B[mi8(I)]))
+  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(8, I))) => hMInt(8, MInt2Unsigned(B:Bytes[mi8(I)]))
     requires MInt2Unsigned(mi8(I)) ==Int I
-  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(64, I))) => hMInt(64, MInt2Unsigned(B[mi64(I)]))
+  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(64, I))) => hMInt(64, MInt2Unsigned(B:Bytes[mi64(I)]))
     requires MInt2Unsigned(mi64(I)) ==Int I
-  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(256, I))) => hMInt(256, MInt2Unsigned(B[mi256(I)]))
+  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(256, I))) => hMInt(256, MInt2Unsigned(B:Bytes[mi256(I)]))
     requires MInt2Unsigned(mi256(I)) ==Int I
-  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(8, I)) ListItem(hMInt(8, V))) => hBytes(B[mi8(I) <- mi8(V)])
+  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(8, I)) ListItem(hMInt(8, V))) => hBytes(B:Bytes[mi8(I) <- mi8(V)])
     requires MInt2Unsigned(mi8(I)) ==Int I andBool MInt2Unsigned(mi8(V)) ==Int V
-  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(64, I)) ListItem(hMInt(64, V))) => hBytes(B[mi64(I) <- mi64(V)])
+  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(64, I)) ListItem(hMInt(64, V))) => hBytes(B:Bytes[mi64(I) <- mi64(V)])
     requires MInt2Unsigned(mi64(I)) ==Int I andBool MInt2Unsigned(mi64(V)) ==Int V
-  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(256, I)) ListItem(hMInt(256, V))) => hBytes(B[mi256(I) <- mi256(V)])
+  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(256, I)) ListItem(hMInt(256, V))) => hBytes(B:Bytes[mi256(I) <- mi256(V)])
     requires MInt2Unsigned(mi256(I)) ==Int I andBool MInt2Unsigned(mi256(V)) ==Int V
   rule bMIntCall("BYTES.substrMInt", ListItem(hBytes(B)) ListItem(hMInt(8, X)) ListItem(hMInt(8, Y))) => hBytes(substrBytes(B, mi8(X), mi8(Y)))
     requires MInt2Unsigned(mi8(X)) ==Int X andBool MInt2Unsigned(mi8(Y)) ==Int Y
