@@ -71,10 +71,11 @@
 #   end is the finals {.E}, the [default_end] below.
 #   What this control kills. t396-constructors-for-sort-taken (MUTATIONS.toml) states plus apart from .E
 #   and x and plus one way whatever sentences stand; kore.k section 3's no-model check (unitNoModel, case
-#   (a)) then answers nomodel("kk:t100-ctor-unit"), not {.E}. t493-injectivity-axiom-taken states plus one
-#   way; the check's one-way cases meet the law with .E and x apart, and the end is nomodel too.
-#   t396-stated-laws-only-taken ends as the default does here (its pairwise criterion agrees with the
-#   default's at the unit law, whose side is a variable). t396's no-confusion has no mutation
+#   (a)) then answers nomodel("kk:t100-ctor-unit"), not {.E} (measured, UNITCTOR: krust krun of the
+#   mutant's definition and answer.ts). t396-stated-laws-only-taken ends as the default does here, {.E}
+#   (measured likewise): its pairwise criterion agrees with the default's at the unit law, whose side is
+#   a variable. t493-injectivity-axiom-taken states plus one way, and by the argument above the end is
+#   nomodel; that kore.k's check reads it so is not yet measured. t396's no-confusion has no mutation
 #   (native/UNMUTATED.toml).
 
 [inputs]
