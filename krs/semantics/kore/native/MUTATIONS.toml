@@ -5149,3 +5149,46 @@ misunderstanding = "maxFloat and minFloat at two data of different formats of on
   file = "kore.k"
   find = '''rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, _, _) => hUnnamed'''
   replace = '''rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, X, Y) => hFloat(#if precisionFloat(X) >=Int precisionFloat(Y) #then X #else Y #fi)'''
+
+[[mutation]]
+id = "t823-no-value-taken"
+misunderstanding = "kk:t823-mint-no-width (6)'s rejected reading is taken: a MINT hook (MINT.integer, MINT.round, MINT.bitwidth) at an instance of its sort-parametric declaration at which a place the library holds MInt{Width} at is SortMInt{X}, X writing no width, has no value, the library stating its values at widths only. Against t823 (settled) (5), (6): no sentence states that absence, and the written one-value sentence at the instance states exactly one value, which no sentence names, so the application is the unnamed one. The edit is at rule t823-no-width-unnamed (kore.k section 16, PARAM5, noWidthOne). native/controls/c3650-param5-t823-no-width kills it: the unnamed applications c(Int2MInt{W}(5), roundMInt{W, 8}(5p8), roundMInt{8, W}(Int2MInt{W}(5)), bitwidthMInt{W}(Int2MInt{W}(5))) under the ruling; taken, go's right side has no value and go no successor, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t823-no-width-unnamed]: noWidthOne(_) => hUnnamed'''
+  replace = '''rule [t823-no-width-unnamed]: noWidthOne(_) => hNoValue'''
+
+[[mutation]]
+id = "t468-closure-none-taken-no-width"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at a MINT hook at an instance of no width (kk:t823-mint-no-width (2)) whose one value the text does not write, a hook K's text describes nowhere at that signature, declared a function and not total (kk:t405-hook-attribute (14)): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at rule t468-no-width-rest (kore.k section 16, PARAM5, noWidthValue). native/controls/c3652-param5-t468-no-width-rest kills it: under rest go's one final is c(Int2MInt{W}(5)), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-no-width-rest]: noWidthValue(_, false) => hRest'''
+  replace = '''rule [t468-no-width-rest]: noWidthValue(_, false) => hNoValue'''
+
+[[mutation]]
+id = "t823-literal-width-unread-taken"
+misunderstanding = "A sort X writes no width where its name is no numeral after Sort and it carries no nat, whatever MInt literals are written at SortMInt{X}. Against kk:t823-mint-no-width (2) (settled) and kk:t454-sort-parametric-hook-signature reason (6), kk:t800-mint-kore-width (3a): an MInt literal at SortMInt{X} writes X's width, the literal's suffix (kk:t427-mint-literal-width (4), under every reading of its point), so a sort written through its literals writes a width and its instances are read at it. The edit drops the census (mintLitXs) from rule t823-writes-no-width (kore.k section 16, PARAM5, noWidthX). native/controls/c3651-param5-t823-start-literal-width kills it: bw{Eight}(5p8) is 8, c(8); taken, SortEight writes no width and the end holds the unnamed application, c(bw{Eight}(5p8))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t823-writes-no-width]: noWidthX(At, `kore'Sort'App`(X:KoreId, .KoreSorts))
+    => nameWidth(idString(X)) ==K rwNone andBool notBool natCarried(At, X)
+       andBool notBool `kore'Sort'App`(X, .KoreSorts) in mintLitXs(At, mintText(At))'''
+  replace = '''rule [t823-writes-no-width]: noWidthX(At, `kore'Sort'App`(X:KoreId, .KoreSorts))
+    => nameWidth(idString(X)) ==K rwNone andBool notBool natCarried(At, X)'''
+
+[[mutation]]
+id = "t823-start-literal-unread-taken"
+misunderstanding = "The MInt literals that write a sort's width are the axioms' alone, the start's not read. Against kk:t823-mint-no-width (2) (settled), which asks that no MInt literal be written at SortMInt{X} anywhere in the text, and kk:t454-sort-parametric-hook-signature reason (6): the start is a pattern of the text, and a literal there at SortMInt{X} marks X's width as one in an axiom does (kk:t427-mint-literal-width (4)). The edit stores the axioms alone for the census (the verdict rule, kore.k section 2, mintTextKey). native/controls/c3651-param5-t823-start-literal-width kills it: its one literal, 5p8 at SortM{SortEight}, is the start's; bw{Eight}(5p8) is 8, c(8); taken, c(bw{Eight}(5p8)), the unnamed application"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
+       <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
+       <sorts> So </sorts>
+       <symbols> Sy </symbols>
+       <attrs> At => At:Map [ mintTextKey <- ListItem(P) Ax ] </attrs>'''
+  replace = '''rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
+       <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
+       <sorts> So </sorts>
+       <symbols> Sy </symbols>
+       <attrs> At => At:Map [ mintTextKey <- Ax ] </attrs>'''
