@@ -1696,14 +1696,8 @@ impl Search<'_, '_> {
                 .count();
             let killed = first_killer(&slice).is_some();
             done += ran;
-            self.progress.slice_done(
-                index + 1,
-                slices,
-                done,
-                total,
-                ran,
-                killed || done >= total,
-            );
+            self.progress
+                .slice_done(index + 1, slices, done, total, ran, killed || done >= total);
             let merged_now = match merged {
                 None => slice,
                 Some(earlier) => merge_kill_slice(earlier, slice),

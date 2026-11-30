@@ -43,7 +43,8 @@ use k_rust_backend::{
         match_disjunction_with_solver, search_pattern_disjunction_with_solver,
     },
     simplify::{
-        BudgetSubject, ConditionIndeterminacy, ContradictedTotal, SimplificationError,
+        BudgetSubject, ConditionIndeterminacy, ContradictedTotal, ContradictingAxiom,
+        SimplificationError,
         SimplificationOptions, simplify_pattern_with_solver,
     },
     smt::SmtSolver,
@@ -102,7 +103,8 @@ pub struct BackendRunOptions {
     /// writes its `<generatedCounter>` content under `start-counter`'s `initializer-value`
     /// ([`crate::kompile::AdmittedStart::content_readings`]). A default-mode run records each on
     /// every path, and a strict run stops at the start unless [`Self::named_readings`] grants
-    /// the reading. Empty for a request's own pattern.
+    /// the reading. `kore-exec` takes them as its caller states them (`--start-readings`, the
+    /// `readings` its configure step returned); empty for a pattern as written.
     pub start_readings: Vec<k_rust_backend::open_point::ParameterReading>,
     /// How the run or search reads the parameters of KCore's registry (`--strict-readings`
     /// asks for strict; `k_rust_backend::open_point`).
@@ -230,16 +232,31 @@ fn contradicted_attribute(contradicted: &ContradictedTotal) -> String {
     )
 }
 
-/// The equation that contradicts a `total` attribute, at the application it reduced to bottom.
+/// The equation or hook that contradicts a `total` attribute, at the application it reduced to
+/// bottom. A hook's record names the entry that settles the hook's no value at that application
+/// (`k_rust_backend::simplify::ContradictedTotal::hook_entry`), when one does.
 fn contradicting_equation(contradicted: &ContradictedTotal) -> String {
     let application =
         KorePrinter::compact().print_pattern(&externalize::term(&contradicted.application));
-    let undefined =
-        KorePrinter::compact().print_pattern(&externalize::term(&contradicted.undefined_term));
-    format!(
-        "its equation {equation} reduces {application} to bottom (undefined at {undefined})",
-        equation = contradicted.attributes.diagnostic_name(k_label),
-    )
+    match &contradicted.axiom {
+        ContradictingAxiom::Equation(attributes) => {
+            let undefined = KorePrinter::compact()
+                .print_pattern(&externalize::term(&contradicted.undefined_term));
+            format!(
+                "its equation {equation} reduces {application} to bottom (undefined at {undefined})",
+                equation = attributes.diagnostic_name(k_label),
+            )
+        }
+        ContradictingAxiom::Hook(hook) => {
+            let entry = contradicted
+                .hook_entry()
+                .map(|entry| format!(" ({entry})"))
+                .unwrap_or_default();
+            format!(
+                "its hook {hook} states {application} undefined{entry}, against the `total` declaration, so the text has no model",
+            )
+        }
+    }
 }
 
 /// What krun tells the author of a contradicted claim a run observed

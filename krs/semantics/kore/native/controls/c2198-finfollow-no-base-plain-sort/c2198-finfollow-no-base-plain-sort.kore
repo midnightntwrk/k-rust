@@ -1,0 +1,8 @@
+[]
+module C2198-FINFOLLOW-NO-BASE-PLAIN-SORT
+  // T has no hook and no domain values; s is its one constructor, and takes T; no sort lies below T
+  sort SortT{} []
+  sort SortP{} []
+  symbol Lbls{}(SortT{}) : SortT{} [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+endmodule []
