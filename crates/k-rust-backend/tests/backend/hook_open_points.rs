@@ -707,7 +707,14 @@ fn range_map_choice_reads_its_rows() {
             )],
             "{application}: default"
         );
-        let strict = strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict));
+        // Unnamed: the successor's normalization stops at the point before anything rests on
+        // the step's count, so nothing is asked of it.
+        let strict = strict_leaves(&execution_naming(
+            &definition,
+            "go{}()",
+            ReadingMode::Strict,
+            NamedReadings::default(),
+        ));
         assert!(
             strict.len() == 1 && strict[0].1.is_empty() && strict[0].2 == Some(point),
             "{application}: strict: {strict:?}"
@@ -1588,7 +1595,9 @@ fn a_rule_over_a_range_map_writing_matches_by_the_map_it_denotes() {
                             matches!(leaf.halt_reason, HaltReason::Stuck),
                             "{at}: {leaf:#?}"
                         );
-                        assert!(readings.is_empty(), "{at}");
+                        // `go`'s step to `goR(subject)`, taken, rests on the count of the
+                        // constructor it writes (a strict run lists it as named).
+                        assert_eq!(readings, [ONE_VALUE], "{at}");
                     }
                     (WritingMatch::Undecided, _) => {
                         assert_eq!(term, held, "{at}");
@@ -2790,11 +2799,22 @@ fn bindings(keys: &[i64]) -> String {
         .unwrap_or_else(|| "mapUnit{}()".into())
 }
 
-/// The run of `definition` from `initial` in reading mode `mode`, in `EvaluationMode::Execution`.
+/// The run of `definition` from `initial` in reading mode `mode`, in `EvaluationMode::Execution`,
+/// naming [`step_count`].
 fn execution(
     definition: &BackendDefinition,
     initial: &str,
     mode: ReadingMode,
+) -> k_rust_backend::rewrite::ExecutionResult {
+    execution_naming(definition, initial, mode, step_count(mode))
+}
+
+/// [`execution`] naming `named`.
+fn execution_naming(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+    named: NamedReadings,
 ) -> k_rust_backend::rewrite::ExecutionResult {
     k_rust_backend::rewrite::execute_with_solver(
         definition,
@@ -2805,7 +2825,7 @@ fn execution(
         ExecutionOptions {
             reading_mode: mode,
             evaluation: EvaluationMode::Execution,
-            named_readings: step_count(mode),
+            named_readings: named,
             ..ExecutionOptions::default()
         },
         &k_rust_backend::smt::NoSolver,
@@ -3597,7 +3617,7 @@ fn a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality(
                 .readings()
                 .iter()
                 .map(|reading| (reading.parameter, reading.reading))
-                .eq([APPLIED_BLOCKS])),
+                .eq(stepped(&[APPLIED_BLOCKS]))),
             "{wrap}: {:#?}",
             summary(&default)
         );
@@ -3918,7 +3938,7 @@ fn a_member_or_listing_of_two_symbolic_items_steps_under_their_disequality_witho
                 .readings()
                 .iter()
                 .map(|reading| (reading.parameter, reading.reading))
-                .eq([APPLIED_BLOCKS])),
+                .eq(stepped(&[APPLIED_BLOCKS]))),
             "{wrap}: {:#?}",
             summary(&default)
         );
@@ -4023,7 +4043,13 @@ fn float_bounds_off_the_point_name_no_row() {
             let [leaf] = result.leaves.as_slice() else {
                 panic!("{symbol} {mode:?}: {:#?}", result.leaves);
             };
-            assert!(leaf.readings().is_empty(), "{symbol} {mode:?}");
+            assert!(
+                leaf.readings().is_empty(),
+                "{symbol} {mode:?}: {:?} {:?} depth {}",
+                leaf.readings(),
+                leaf.halt_reason,
+                leaf.depth
+            );
             let detail = match &leaf.halt_reason {
                 HaltReason::Simplification(SimplificationError::UnsupportedHook {
                     reason: UnsupportedHookReason::ArgumentOutOfRange { detail },
@@ -4921,8 +4947,14 @@ fn assert_excluded_at_total(wrap: &str, application: &str) {
                 "{application} {mode:?} {evaluation:?}: {:#?}",
                 summary(&result)
             );
-            assert!(
-                leaf.readings().is_empty(),
+            // The step to the successor, taken, rests on the count of the constructor it writes
+            // (a strict run lists it as named); the chosen reading itself is excluded.
+            assert_eq!(
+                leaf.readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect::<Vec<_>>(),
+                [ONE_VALUE],
                 "{application} {mode:?} {evaluation:?}: {:#?}",
                 summary(&result)
             );
@@ -5527,7 +5559,8 @@ fn default_mode_reads_each_decided_default() {
             !default_leaves.is_empty()
                 && default_leaves
                     .iter()
-                    .all(|leaf| leaf.1 == readings && leaf.2.is_none()),
+                    // The completed step to `doneB` rests on the count of what it writes.
+                    .all(|leaf| leaf.1 == stepped(&readings) && leaf.2.is_none()),
             "{application} default: {default_leaves:?}"
         );
     }
@@ -6201,7 +6234,17 @@ fn a_split_end_keeps_its_opaque_definedness_and_is_no_decided_end() {
     let decided = successor.pattern.constraints.is_empty()
         && successor.pattern.term.attributes().variables.is_empty();
     assert!(!decided, "{carried}");
-    assert!(successor.readings().is_empty(), "{carried}");
+    // The strict run names `one-value` and lists it ([`step_count`]); the step to `doneI(0)`,
+    // taken, rests on it.
+    assert_eq!(
+        successor
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>(),
+        [ONE_VALUE],
+        "{carried}"
+    );
 }
 
 /// A condition whose decision read an open point is decided again on every path, so that each
@@ -7131,7 +7174,8 @@ mod set_overlap_readings {
             assert!(
                 leaves(&plain)
                     .iter()
-                    .all(|leaf| leaf.2 == [CARRIES] && leaf.3.is_none()),
+                    // Each counted state's step writes a constructor, whose count it rests on.
+                    .all(|leaf| leaf.2 == stepped(&[CARRIES]) && leaf.3.is_none()),
                 "{target}: {:?}",
                 leaves(&plain)
             );

@@ -7260,7 +7260,13 @@ mod tests {
         // since it is as deep as that `Trivial` leaf (the horizon; `d` is deeper). With the
         // record, at `a` (the claim's constraints) and at the step's `c` (with `flag()`); `b`'s,
         // and the state `c`'s under the same constraints as the step's, are served.
-        assert_eq!((decided, decided_fresh), (2, 4), "{result:#?}");
+        // Each rule here writes the constructor `cfg`, so each step also normalizes its
+        // candidate's successor for its count (kk:t400-ctor-functional,
+        // `step::with_successor_count`), and the proof's state normalization does not take that
+        // normalization as an execution's successor does (it normalizes no substitution and
+        // replays no held diagnostics, `execute::SuccessorNormalization`): one more decision
+        // with the record (3), three more with nothing recorded (7).
+        assert_eq!((decided, decided_fresh), (3, 7), "{result:#?}");
     }
 
     /// Beside [`GROUND_DESTINATIONS`]: `undef` is a partial function with no equation, which `drop`

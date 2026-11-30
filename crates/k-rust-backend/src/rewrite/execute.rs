@@ -7570,7 +7570,9 @@ mod tests {
     /// expansion completes, and the second is merged into it. A stop during the first one's
     /// expansion, in its step or after its step while normalising its terminal successor
     /// (`m-to-t`), leaves it unrecorded, so the second is expanded itself and its leaves are
-    /// reported: a stopped expansion never stands for an equal state's subtree.
+    /// reported: a stopped expansion never stands for an equal state's subtree. Here every such
+    /// stop is in the step, the step normalising `t(f(X))` for its count; the arm for a stop
+    /// after it is kept for a definition whose terminal successor the step leaves unnormalised.
     #[test]
     fn an_expansion_a_stop_cut_short_is_not_recorded_for_merging() {
         let definitions = [false, true].map(stopped_merge_definition);
@@ -7686,10 +7688,15 @@ mod tests {
                     "query {nth}, terminal {terminal}: {result:#?}"
                 );
             }
-            // Without the terminal rule the first `m(X)`'s step asks the solver; with it, only
-            // the normalisation of its terminal successor does.
-            assert_eq!(stopped_in_the_step, !terminal);
-            assert_eq!(stopped_after_the_step, terminal);
+            // Without the terminal rule the first `m(X)`'s step asks the solver itself; with it,
+            // only the normalisation of its successor `t(f(X))` does. That normalisation is the
+            // step's own work: `m-to-t` writes the constructor `t`, whose count
+            // (kk:t400-ctor-functional) the step asks of the normalised successor
+            // (`step::with_successor_count`), and the terminal successor takes it instead of
+            // normalising itself. So a stop there is in the step either way, and none comes
+            // after it.
+            assert!(stopped_in_the_step, "terminal {terminal}");
+            assert!(!stopped_after_the_step, "terminal {terminal}");
         }
     }
 
