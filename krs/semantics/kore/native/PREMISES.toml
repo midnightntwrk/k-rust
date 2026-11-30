@@ -703,3 +703,5 @@ t562-round-same-width-identity-taken = ["hooks"]
 # NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
 # decided default rest (registry row array-value-identity).
 t764-maps-taken = ["defaults"]
+# KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
+t794-role-by-sort-key-taken = ["collections"]

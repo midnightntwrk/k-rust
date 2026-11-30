@@ -4756,3 +4756,11 @@ misunderstanding = "kk:t764-array-sort's reading maps is taken: two arrays are o
   file = "kore.k"
   find = '''rule [t764-rest-keeps-models]: t764MapsAt(_:Facts, _:KoreSymbolId) => false'''
   replace = '''rule [t764-rest-keeps-models]: t764MapsAt(Fa:Facts, C:KoreSymbolId) => t764ArrHead(Fa, C) andBool valuedAt(Fa, C)'''
+
+[[mutation]]
+id = "t794-role-by-sort-key-taken"
+misunderstanding = "A collection sort's unit is the symbol its unit{}() key names, so a sort that carries no unit{}() key has no unit to write its empty value with, whatever symbol of the text is hooked with its domain's unit hook, against kk:t794-collection-sort-keys (settled): the keys concat{}(), element{}() and unit{}() of a sort state no sentence, unit{}() is read by no convention, and a text with it removed means what it meant; kk:t34-collection-values [ruling.kore] (2) takes the unit as the symbol at the sort declared with the unit hook. The edit is at rule [t794-role-by-hook] (kore.k section 12, roleSym): at the unit role, a sort whose declaration carries no unit{}() key gets none (noElem), the reading of the sort's keys that KDSMALL2 retired. native/controls/c2508-kdsmall2-t794-unit-by-hook kills it: c292's text without T's unit{}() key, nil hooked SET.unit; the end is c292's finals, the empty sets written nil; taken, unwritable(\"SortT{}\", \"kk:t503-set-difference-intersection\") at sdiff({1, 2}, {1, 2}), an end of another kind (no writing in the text's symbols), not a ticket [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, keys_list(Sy), noElem)'''
+  replace = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => #if R ==K roleUnit andBool notBool hasNamed({At:Map [ N ] orDefault .List}:>List, #token("unit", "KoreId")) #then noElem #else roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, keys_list(Sy), noElem) #fi'''
