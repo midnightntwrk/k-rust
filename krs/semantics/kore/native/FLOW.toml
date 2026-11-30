@@ -799,6 +799,9 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # host called past kore.k's guards: c1001 equals its end (krust krun of kore.k at kdfloathost,
 # answer.ts --expect), and its waiver is gone. pow, rem and rat2float, which krust does not evaluate,
 # answer their host tickets: c1002's waiver now names the first one its run reaches.
+# ASSOCSTR (2026-11-30) read assoc sugar of two or more operands at a binary head as its chain
+# (kk:t691-assoc-chain (1)(a)-(d), (2)): c1041 equals its end (krust krun of kore.k at kdassocstr,
+# answer.ts --expect), and its waiver is gone.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
@@ -902,14 +905,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-S
 cites = "kk:t795-json2string-non-json-term"
 ticket = "KK-WAVE0-S2-SIDE"
 reason = "t795 decided converted (json2string-non-json-term): JSON2String(\"k\" : true) is one string no sentence names, so the \\ceil guard holds and the end is {d}; kore.k does not read a left side's \\ceil conjunct and answers the side ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1041-gram-assoc-chain/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ASSOC\\\"\",\"String\"))" } }] }
-cites = "kk:t691-assoc-chain"
-ticket = "KK-WAVE0-S2-ASSOC"
-reason = "t691 (1)(a)-(b): \\left-assoc and \\right-assoc of p(a, b, c) stand for p(p(a, b), c) and p(a, p(b, c)), two elements of a free constructor, so the end is that r; kore.k does not expand assoc sugar and answers its ticket"
 
 [[waiver]]
 check = "expectation"

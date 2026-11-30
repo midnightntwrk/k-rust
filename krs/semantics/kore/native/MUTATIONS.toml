@@ -369,6 +369,34 @@ misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader and the ex
   find = '''rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => .List'''
   replace = '''rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => aliasHere(Ad, F)'''
 
+[[mutation]]
+id = "t691-left-assoc-right-grouping-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(a) is not taken: \\left-assoc{}(foo(P1, ..., Pn)), n >= 2, at a binary head is read as the chain nested on the right, foo(P1, foo(P2, ... foo(Pn-1, Pn) ...)), the grouping (1)(b) gives \\right-assoc (against (1)(a): the example foo(foo(P1, P2), P3) can be represented as \\left-assoc(foo(P1, P2, P3)) fixes the left construct's chain as the one nested in the first argument, and (2) reads the validity conditions of that chain). The edit is rule [t691-left-chain] (chainOf, ASSOCSTR), which builds the right chain, for validity and the theory alike. native/controls/c1041-gram-assoc-chain (both arguments of r read p(a, p(b, c)): a final against its end), c3501-assocstr-left-chain-mixed-sorts-ill (q(T, S) : S, \\left-assoc{}(q(t, u, s)) read as q(t, q(u, s)), well sorted: the final r(q(t, q(u, s))) against refused kk:t412-ill-sorted-application) and c3502-assocstr-chain-start-lhs (the final p(a, p(b, p(c, d))) against p(d, p(c, p(b, a)))) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-left-chain]: leftChain(F:KoreSymbolId, Ss:KoreSorts, C:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))
+    => leftChain(F, Ss, `kore'App`(F, Ss, `kore'Patterns`(C, `kore'Patterns`(Q, .KorePatterns))), Ps)'''
+  replace = '''rule [t691-left-chain]: leftChain(F:KoreSymbolId, Ss:KoreSorts, C:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))
+    => rightChain(F, Ss, C, `kore'Patterns`(Q, Ps))'''
+
+[[mutation]]
+id = "t691-right-assoc-left-grouping-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(b) is not taken: \\right-assoc{}(foo(P1, ..., Pn)), n >= 2, at a binary head is read as the chain nested on the left, foo(... foo(foo(P1, P2), P3) ..., Pn), the grouping (1)(a) gives \\left-assoc (against (1)(b): the resp. clause states of right associative symbols what the sentence states of left associative ones, so the right chain nests in the last argument, and no sentence gives it another grouping). The edit is rule [t691-right-chain] (chainOf, ASSOCSTR), which builds the left chain, for validity and the theory alike. native/controls/c1041-gram-assoc-chain (both arguments of r read p(p(a, b), c): a final against its end), c3500-assocstr-right-chain-mixed-sorts (q(T, S) : S, \\right-assoc{}(q(t, u, s)) read as q(q(t, u), s), ill sorted: refused kk:t412-ill-sorted-application against the final r(q(t, q(u, s)))) and c3502-assocstr-chain-start-lhs (the final p(p(p(d, c), b), a) against p(d, p(c, p(b, a)))) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-right-chain]: rightChain(F:KoreSymbolId, Ss:KoreSorts, P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))
+    => `kore'App`(F, Ss, `kore'Patterns`(P, `kore'Patterns`(rightChain(F, Ss, Q, Ps), .KorePatterns)))'''
+  replace = '''rule [t691-right-chain]: rightChain(F:KoreSymbolId, Ss:KoreSorts, P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))
+    => leftChain(F, Ss, P, `kore'Patterns`(Q, Ps))'''
+
+[[mutation]]
+id = "t691-chain-written-application-taken"
+misunderstanding = "kk:t691-assoc-chain (2) is not taken: condition 1b is read of the written inner application foo(P1, ..., Pn) of \\left-assoc or \\right-assoc, not of the chain it stands for, so at a symbol or an alias declared binary every construct of three or more operands fails 1b's number and the text is refused naming kk:t412-ill-sorted-application (against (2): read so, the text's own example would be no valid pattern and the sentence that the chain can be represented as it would be false at that example; 1b is of each application of the chain). The edit is rule [t691-chain-sort] (ASSOCSTR), which answers ill with the operands checked. native/controls/c1041-gram-assoc-chain, c3500-assocstr-right-chain-mixed-sorts and c3502-assocstr-chain-start-lhs kill it: the refusal against each one's final"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-chain-sort]: chainSort(Ns, binHead(_, _, _), C:KorePattern, _) => sortOf(Ns, C)'''
+  replace = '''rule [t691-chain-sort]: chainSort(Ns, binHead(_, _, _), _, Ps:KorePatterns) => unsorted(ill &&C checkAll(Ns, Ps))'''
+
 # --- the theory of a valid text (t413)-------------------------------------------------------
 
 [[mutation]]

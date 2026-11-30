@@ -992,20 +992,55 @@ module KORE-NATIVE
   //     (bareHead, k-rust-a8's ruling (b) on KDT691K): by conditions 1a, 2 and 3 of that application.
   //     At a symbol or an alias of another arity (t691 (3)(a), unstated), the chain is not read and
   //     only its operand is checked.
-  //   Two or more: not read; only the operands are checked.
+  //   Two or more (ASSOCSTR): the construct stands for its chain, nested on the left for
+  //     \left-assoc and on the right for \right-assoc (t691 (1)(a)-(c)), at every binary head, a
+  //     symbol or an alias alike ((1)(d)), and the validity conditions on applications are read of
+  //     each application of that chain, not of the written inner application (t691 (2)): its sort is
+  //     the chain's, sortOf of the chain built (chainOf). The chain applies its head, so where the
+  //     head has no declaration, or is declared binary but its written sort arguments are not the
+  //     declaration's number or name an undeclared sort (bareHead), every application of the chain
+  //     fails condition 1a, 2 or 3 as the written application does, and the chain's sort answers
+  //     that fault (chainSort). At a symbol or an alias of another arity (t691 (3)(a), unstated),
+  //     the chain is not read and only its operands are checked.
   // The three shapes of the operand list are written apart, so no two rules overlap.
   rule sortOf(_, \left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) ))
     => unsorted(partial(ticketAssoc()))
   rule sortOf(Ns, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)) ))
     => oneSort(Ns, assocHead(Ns, F, Ss), P)
-  rule sortOf(Ns, \left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
-    => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))))
+  rule sortOf(Ns, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
+    => chainSort(Ns, assocHead(Ns, F, Ss), chainOf(\left-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))) )), `kore'Patterns`(P, `kore'Patterns`(Q, Ps)))
   rule sortOf(_, \right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) ))
     => unsorted(partial(ticketAssoc()))
   rule sortOf(Ns, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)) ))
     => oneSort(Ns, assocHead(Ns, F, Ss), P)
-  rule sortOf(Ns, \right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
-    => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))))
+  rule sortOf(Ns, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
+    => chainSort(Ns, assocHead(Ns, F, Ss), chainOf(\right-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))) )), `kore'Patterns`(P, `kore'Patterns`(Q, Ps)))
+
+  // The chain a construct of two or more operands stands for (t691 (1)(a), (b)), its head applied at
+  // its written sort arguments at every application: \left-assoc{}(F(P1, P2, ..., Pn)) is
+  // F(... F(F(P1, P2), P3) ..., Pn), each operand taken in turn into the first argument;
+  // \right-assoc{}(F(P1, ..., Pn-1, Pn)) is F(P1, F(P2, ... F(Pn-1, Pn) ...)), the rest's chain in the
+  // last. Any other pattern is its own (no reader asks it of one).
+  syntax KorePattern ::= chainOf(KorePattern)                                [function, total, symbol(chainOf)]
+                       | leftChain(KoreSymbolId, KoreSorts, KorePattern, KorePatterns)  [function, total, symbol(leftChain)]   // .., the chain so far, the operands left
+                       | rightChain(KoreSymbolId, KoreSorts, KorePattern, KorePatterns) [function, total, symbol(rightChain)]  // .., the first operand, the rest
+  rule chainOf(\left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) )) => leftChain(F, Ss, P, Ps)
+  rule chainOf(\right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) )) => rightChain(F, Ss, P, Ps)
+  rule chainOf(P:KorePattern) => P [owise]
+  rule leftChain(_, _, C:KorePattern, .KorePatterns) => C
+  rule [t691-left-chain]: leftChain(F:KoreSymbolId, Ss:KoreSorts, C:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))
+    => leftChain(F, Ss, `kore'App`(F, Ss, `kore'Patterns`(C, `kore'Patterns`(Q, .KorePatterns))), Ps)
+  rule rightChain(_, _, P:KorePattern, .KorePatterns) => P
+  rule [t691-right-chain]: rightChain(F:KoreSymbolId, Ss:KoreSorts, P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))
+    => `kore'App`(F, Ss, `kore'Patterns`(P, `kore'Patterns`(rightChain(F, Ss, Q, Ps), .KorePatterns)))
+
+  // The sort of a chain of two or more operands, by its head (assocHead, as at one operand): at a
+  // head declared binary, or one judged as written (bareHead), the chain's own sort and verdict; at
+  // another arity, the construct's ticket and its operands checked.
+  syntax SortOf ::= chainSort(Names, AssocHead, KorePattern, KorePatterns) [function, total, symbol(chainSort)]   // .., the chain, the operands
+  rule [t691-chain-sort]: chainSort(Ns, binHead(_, _, _), C:KorePattern, _) => sortOf(Ns, C)
+  rule [t691-chain-bare]: chainSort(Ns, bareHead(_, _), C:KorePattern, _) => sortOf(Ns, C)
+  rule chainSort(Ns, noBinHead, _, Ps:KorePatterns) => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, Ps))
 
   // The head of a one-operand chain: binHead(A1, A2, R), a symbol or an alias declared binary, at
   // the instance its written sort arguments give; bareHead(F, Ss), a head with no declaration, or a
@@ -1412,7 +1447,8 @@ module KORE-NATIVE
        <answer> _ => unsupported(T) </answer>
     requires notBool (T ==String ticketUnruled() andBool X =/=K .Set)
   // A valid text: its axioms, each one-operand chain read as its operand (oneRead, kk:t691-assoc-chain
-  // (1)(e)), by kind, then the step from the start, read so too.
+  // (1)(e)) and each longer one at a binary head as its chain ((1)(a)-(d), ASSOCSTR), by kind, then
+  // the step from the start, read so too.
   syntax KItem ::= theoryHeld(List) [symbol(theoryHeld)]   // the axioms read
   rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
@@ -15132,7 +15168,7 @@ module KORE-NATIVE
   //   Validity, eager: a fault anywhere refuses the whole text, in validity order, read or not
   //     (checkModules: an alias's right side counts for kk:t417, kk:t412 and kk:t419 whether or not
   //     it is applied). Where a sort in the right side is not read (\mu, \nu, a string, sugar but a
-  //     one-operand chain at a symbol declared binary, kk:t691-assoc-chain (1)(e)), 4c
+  //     chain at a head declared binary, kk:t691-assoc-chain (1)(a)-(e), ASSOCSTR), 4c
   //     (kk:t419) is not decided and the text may be invalid: KK-VALIDITY-UNDECIDED-4C, whether
   //     or not the alias is applied (aliasBodiesCheck). An alias sentence alone adds nothing else
   //     to the verdict (readSentence); an alias applied is checked as a symbol is (declSort).
@@ -15523,8 +15559,9 @@ module KORE-NATIVE
   // (verdict(pass, ..)), after every alias is expanded, since an alias's right side may hold one; so
   // no reader of <rules>, <stated> or <start> meets such a chain. At an alias head the expansion keeps
   // the chain with its operand expanded and the alias not applied (sugarStop), so it is read here
-  // as at a symbol head. A chain sortOf does not read (any
-  // other head, or another number of operands) is left as written: in an axiom its ticket is the
+  // as at a symbol head. Since ASSOCSTR a chain of two or more operands at a binary head is read so
+  // too, as its chain (chainRead). A chain sortOf does not read (a head of another arity) is left as
+  // written: in an axiom its ticket is the
   // verdict's already, and at the start stepFrom's sortChecked answers it. A chain whose head is
   // judged as the bare application (bareHead) is never in a valid text's axioms, which that
   // application's fault refuses first; at the start it is left as written, and sortChecked answers
@@ -15536,6 +15573,7 @@ module KORE-NATIVE
                        | oneReadAt(Names, KorePattern)                     [function, total, symbol(oneReadAt)]
                        | oneHead(Names, AssocHead, KorePattern, KorePattern) [function, total, symbol(oneHead)]   // .., the chain, its operand
                        | oneBuilt(Exp, KorePattern)                        [function, total, symbol(oneBuilt)]
+                       | chainRead(Names, AssocHead, KorePattern)          [function, total, symbol(chainRead)]   // .., the construct of two or more operands
   syntax Exps ::= oneReadList(Names, List) [function, total, symbol(oneReadList)]
   syntax Bool ::= oneChainIn(KorePattern) [function, total, symbol(oneChainIn)]
                 | oneChainAny(List)       [function, total, symbol(oneChainAny)]
@@ -15552,6 +15590,16 @@ module KORE-NATIVE
   rule oneReadAt(_, `kore'ElemVar`(X:KoreId, S:KoreSort)) => `kore'ElemVar`(X, S)
   rule oneReadAt(_, `kore'SetVar`(X:KoreSetVarId, S:KoreSort)) => `kore'SetVar`(X, S)
   rule oneReadAt(Ns, P:KorePattern) => oneBuilt(rebuild(P, .Map, oneReadList(Ns, subPatterns(P))), P) [owise]
+  // A chain of two or more operands at a binary head is read as the chain it stands for
+  // (kk:t691-assoc-chain (1)(a)-(d), chainOf), whose operands are read in turn; at any other head it
+  // is left as written, as at one operand (ASSOCSTR).
+  rule oneReadAt(Ns, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
+    => chainRead(Ns, assocHead(Ns, F, Ss), \left-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))) ))
+  rule oneReadAt(Ns, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
+    => chainRead(Ns, assocHead(Ns, F, Ss), \right-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))) ))
+  rule [t691-chain-read]: chainRead(Ns, binHead(_, _, _), Q:KorePattern) => oneReadAt(Ns, chainOf(Q))
+  rule chainRead(_, noBinHead, Q:KorePattern) => Q
+  rule chainRead(_, bareHead(_, _), Q:KorePattern) => Q   // only a faulty start: stepFrom's sortChecked answers it
   rule [t691-one-operand-read]: oneHead(Ns, binHead(_, _, _), _, P:KorePattern) => oneReadAt(Ns, P)
   rule oneHead(_, noBinHead, Q:KorePattern, _) => Q
   rule oneHead(_, bareHead(_, _), Q:KorePattern, _) => Q   // only a faulty start: stepFrom's sortChecked answers it
@@ -15560,8 +15608,8 @@ module KORE-NATIVE
   rule oneReadList(_, .List) => expl(.List)
   rule oneReadList(Ns, ListItem(P:KorePattern) L) => expCons(expd(oneReadAt(Ns, P)), oneReadList(Ns, L))
   rule oneReadList(_, _) => expsStop(ticketUnbuilt()) [owise]
-  rule oneChainIn(\left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns)) )) => true
-  rule oneChainIn(\right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns)) )) => true
+  rule oneChainIn(\left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)) )) => true
+  rule oneChainIn(\right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)) )) => true
   rule oneChainIn(P:KorePattern) => oneChainAny(subPatterns(P)) [owise]
   rule oneChainAny(.List) => false
   rule oneChainAny(ListItem(P:KorePattern) L) => oneChainIn(P) orBool oneChainAny(L)
