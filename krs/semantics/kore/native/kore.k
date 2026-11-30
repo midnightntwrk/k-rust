@@ -3900,7 +3900,8 @@ module KORE-NATIVE
   // final is false: done of the empty set names that no state exists, a decided end.
   // A final holds an element no datum names where it holds, at any depth, an application that is
   //   - marked a residual in the readings (pResid, section 7, residual: [t13-rest], a hook's rest
-  //     through hookRestBy, t409's classes), of either definedness; or
+  //     through hookRestBy, t409's classes), whatever its mark (resUnnamed's value is one no
+  //     sentence names); or
   //   - an unnamed value: of a function symbol the evaluation reads (unnamedSym, as match reads it,
   //     section 4: a value holds no other application of one), or of an H1 hook whose value at
   //     these arguments is hUnnamed (hookUnnamedAt, as headValueWhy reads it, section 12).
@@ -4254,7 +4255,7 @@ module KORE-NATIVE
   // where the root has a value and, where it has none, {} under t03's applied-blocks (go's rule
   // applies and gives no successor, and go is no final configuration, stepEmpty above) and {go}
   // under undefined-rhs-does-not-block (go's rule failed, no other applies, go is final). Where the
-  // residual stays in every successor nothing changes; a defined residual (resDefined) and an
+  // residual stays in every successor nothing changes; a defined residual (resDefined, resUnnamed) and an
   // unnamed value (hUnnamed, one element by a fact) are not read here. A residual that a right side
   // takes and drops within itself does not reach this point: an equation's argument that is a
   // residual falls to its gap or ticket (apply, termsValuesWhy), an H1 hook's to argTicket, KEQUAL.eq's
@@ -4317,6 +4318,9 @@ module KORE-NATIVE
   rule stepValuesInAll(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(stepValuesIn(Fa, Sg, P), stepValuesInAll(Fa, Sg, Ps))
   rule residStepBy(true, _) => noWhy
   rule residStepBy(false, resDefined(_)) => noWhy
+  // A residual marked resUnnamed is one element in every model (section 7, residual): the
+  // successor holding it denotes one state in every model, and nothing turns on its definedness.
+  rule residStepBy(false, resUnnamed) => noWhy
   rule residStepBy(false, resUnknown) => why(silentAnswer())
   rule residStepBy(_, _) => why(unsupported(ticketUnbuilt())) [owise]
 
@@ -4680,8 +4684,9 @@ module KORE-NATIVE
   syntax Set ::= declSortsOf(SymDecl) [function, total, symbol(declSortsOf)]
   rule declSortsOf(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => listSet(sortList(As) ListItem(R))
   rule declSortsOf(_) => .Set [owise]
-  // Not decided by the state's conditions, and T no residual the readings mark defined (residMatch
-  // reads that one): the match rests on the apart fact of two heads alone, or on an unnamed value,
+  // Not decided by the state's conditions, and T no residual the readings mark defined by its values
+  // (resDefined(Ls): residMatch reads that one; a residual marked resUnnamed names no value, and is
+  // split on as an unnamed value is): the match rests on the apart fact of two heads alone, or on an unnamed value,
   // at T or below a head T shares with L (c26: g(b) against g(f(c)) asks which element f(c) is),
   // or, at two heads an overload axiom relates (section 3b), on what the family's decided policy
   // leaves unstated (rule [t407-overload-equal-covered-only-uncovered], c640); splitVerdict keeps
@@ -4691,7 +4696,8 @@ module KORE-NATIVE
   rule splitTest(Fa, Sg, `kore'App`(G:KoreSymbolId, .KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
     => splitVerdict(`kore'App`(G, .KoreSorts, Gp), S, match(Fa, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts)))
     requires notBool condKnown(condsOf(Sg), S, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts))
-     andBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
+     andBool ((Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
+              orBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnnamed)
   rule splitTest(_, _, _, _, _) => noSplit [owise]
   rule [t423-condnf-verdict]: splitVerdict(L:KorePattern, S:KoreSort, undecided(A:Answer)) => split(L, S, A)
     requires A ==K silentAnswer() orBool A ==K unsupported(ticketUnstated())
@@ -5126,21 +5132,31 @@ module KORE-NATIVE
   // readings the run is under (pResid, section 8): resUnknown where each interpretation gives none
   // or one element (kk:t13-fn-no-equation's rest, rule [t13-rest], section 7), resDefined(Ls) where
   // every class of a decided default's interpretations gives one element, Ls their values (built
-  // for no default yet). The mark is set by a fork of one reading, which runs the state again with
-  // it (begun, stepAt); apply then gives the residual itself (section 7). The readers that read it:
+  // for no default yet), resUnnamed where the application is defined and its one value is one no
+  // sentence names (kk:t13-fn-no-equation's reading any-member; produced under no decided default,
+  // only by the mutations t13-any-member-taken and c11-any-member-taken at [t13-rest]). resUnnamed
+  // is not resDefined(.List): that would say the value is one of no values, a set with no element,
+  // which no defined application has. The mark is set by a fork of one reading, which runs the state
+  // again with it (begun, stepAt); apply then gives the residual itself (section 7). Of the marks,
+  // resUnnamed is read as defined (no \ceil condition, no split on its definedness: residStepBy,
+  // unknownResids) and as naming no value (namesNone; residMatch has no values to compare, so a
+  // match against it stays undecided and section 5b splits on which element it is, splitTest, as it
+  // does at an unnamed value). The readers that read it:
   //   - stepped (stepValuesWhy): a successor holding a residual of unknown definedness under t03's
   //     applied-blocks denotes nothing exactly where the residual does, and there the rule applies
   //     and gives no successor, so the pattern is the successors in every model and passes; under
   //     undefined-rhs-does-not-block whether the state is final turns on the residual's definedness,
-  //     a conditioned end: silentAnswer. A defined residual passes.
+  //     a conditioned end: silentAnswer. A defined residual (resDefined, resUnnamed) passes.
   //   - stepped (residsKeptWhy): a step from a configuration holding a residual of unknown
   //     definedness to a successor that does not hold it (a match binding dropped by the right
   //     side) gives a state reached only where the residual has a value: silentAnswer.
   //   - every other reader reads it as the application of a symbol with no one-value fact, so a
   //     match against a left side whose head is another symbol (unnamedApart), a \ceil and an
-  //     \equals of it, and an equation's argument fall to their gap or ticket, never to a value.
+  //     \equals of it, and an equation's argument fall to their gap or ticket, never to a value;
+  //     at resUnnamed too, whose one-value fact no sentence writes.
   syntax ResDef ::= "resUnknown"      [symbol(resUnknown)]
                   | resDefined(List)  [symbol(resDefined)]
+                  | "resUnnamed"      [symbol(resUnnamed)]
   syntax EvRes ::= residual(KoreSymbolId, KorePatterns, ResDef) [function, total, symbol(residual)]
   rule residual(F:KoreSymbolId, Vs:KorePatterns, D:ResDef) => evNeeds(pResid(`kore'App`(F, .KoreSorts, Vs)), ListItem(D))
 

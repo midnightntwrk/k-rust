@@ -42,9 +42,9 @@
 #   Under any-member f(c) is one unnamed element in every model, d steps to it, and it is final exactly
 #   where it is not d's: the same W1 pattern, the definedness rest leaves open being absorbed in it, so
 #   by meaning this control does not tell any-member from rest. kore.k under mutation
-#   t13-any-member-taken (the residual marked defined) makes no split, section 5b splitting at a
-#   residual of unknown definedness only, and answers KK-EQ-SILENT: a ticket, no kill (a8's OVERASK
-#   ruling); native/controls/c2080-dropres-residual-dropped kills it by value. The interim answered
+#   t13-any-member-taken (the residual marked resUnnamed, defined and its value unnamed) gives this end,
+#   section 5b splitting at it as at an unnamed value (lane DROPRES4, krust krun of the mutant's own
+#   kcompile); native/controls/c2080-dropres-residual-dropped kills it by value. The interim answered
 #   again (mutation t423-condnf-interim-taken: KK-EQ-SILENT) and the cut branch dropped (mutation
 #   t423-condnf-cut-dropped: finals []) part from it as well.
 #   The strict end. Since closure-none moves the end, and so does t03's
