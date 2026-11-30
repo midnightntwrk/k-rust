@@ -6388,7 +6388,8 @@ module KORE-NATIVE
     => hookRestBy(F, Vs, hbFalseBy(hbFalseIn(cxEqs(Cx, F)) orBool hbFalseIn(cxEqualities(Cx, F)),
               hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
               hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
-              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs)))))
+              tokArgs(tokDomOf(cxAt(Cx), cxSy(Cx), F), oneValueWhy(cxFa(Cx), F) ==K noWhy, hookOf(cxAt(Cx), F),   // STR2TOK, section 17
+                unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))))))
     requires F in_keys(cxSy(Cx))
   // A hook's point decided rest (h2Rest, section 11): F(Vs) is none or one element, as each
   // interpretation gives, and the run carries the application itself, a residual of unknown
@@ -10817,7 +10818,8 @@ module KORE-NATIVE
   rule unnamedBy(_, true) => noWhy
   rule unnamedBy(W, false) => W
   rule hookUnnamedAt(true, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
-    => hookUnnamedBy(hookOf(At, F), unnTotal(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookArgs(facts(Fu, Di, In, At, Sy), hookOf(At, F), Ps)))
+    => hookUnnamedBy(hookOf(At, F), tokArgs(tokDomOf(At, Sy, F), oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookOf(At, F),   // STR2TOK, section 17
+         unnTotal(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookArgs(facts(Fu, Di, In, At, Sy), hookOf(At, F), Ps))))
   rule hookUnnamedAt(false, _, _, _) => false
   rule hookUnnamedBy(H, hargs(L)) => isUnnHVal(hookValue(H, L))   // hUnnamed, or FLOATZERO's hZeroAny and hF2s (section 15)
   rule hookUnnamedBy(H, hargsUnnamed) => unnValue(H) ==K hUnnamed   // at an unnamed argument (KDUNNAMED, section 11)
@@ -15640,11 +15642,36 @@ module KORE-NATIVE
   // (sigPasses), each argument and result sort by its domain, the token side being a token sort
   // with no hook (tokenDomain in place of a sort hook, sigSort): at a sort with a hook two texts can
   // write one element (Int's 7 and 07), and a token's text is not a function of its element there
-  // (t19 (6), second bullet), so this increment reads the token hooks at hookless sorts alone. The
+  // (t19 (6), second bullet), so token2string is read at hookless sorts alone (at a sort with a hook
+  // which String it gives is kk:t527-token2string (4)'s point, which kk:t529-string2token-hooked-sort
+  // (5) leaves unruled; it keeps the gate's ticket, control c1262). The
   // token of a text is written as the \dv of that text, which denotes it where the one-element fact
   // holds; under a reading without that fact a \dv argument has no literal (litArg) and the hook
   // answers its literal ticket. Which texts a K sort has tokens of beyond those its productions parse
   // is t443's point, of K's #token term; it adds no sentence to a written KORE text (t443 (6)).
+  //
+  // string2token into a sort with a hook (STR2TOK; kk:t529-string2token-hooked-sort). Its result side
+  // is tokenOrHooked: a hookless token sort as above, or a sort hooked INT.Int, BOOL.Bool or
+  // KVAR.KVar (tokHookOf), the three domains whose \dv text is the text of the sort's K token, so
+  // that a literal of the token syntax is read by the domain's own literal reader: Int's
+  // r"[\+\-]?[0-9]+" (domains.md:1210, 1215) by intLit, Bool's true and false (BOOL-SYNTAX), KVar's
+  // identifiers by kvarText (kk:t742-kvar-sort (3)). At every other sort with a hook the hook keeps
+  // the gate's ticket, KK-WAVE0-S2-HOOK: a String's or a Bytes' K token is a quoted literal whose
+  // text is not the \dv's, Float's literal forms are kk:t90-float-literal-forms's point (HOOK-PLAN
+  // 6.2), and MInt, a sort with a parameter, is not read. The production is a function and, where
+  // the text writes its one-value fact (oneValueWhy, the functional axiom kompile writes for a
+  // symbol declared total), has exactly one value at every string (user_manual.md:546-551;
+  // kk:t296-total-silent-hook (1)). The value at a string T (tokValue; tokArgs carries the result
+  // sort's domain to it, read at hookApp and at hookUnnamedAt alike):
+  //   - T a literal of the sort's token syntax: the token of the sort whose text is T is that
+  //     literal, which denotes the element it writes (kk:t405-hook-attribute D; t529 (3), under every
+  //     reading), written in its one spelling (intDv, boolDv, strDv): StringToInt("07") is 7;
+  //   - T no literal of it, the one value stated: t529 (4)'s open point, decided by the registry,
+  //     parameter string-to-token-no-element, default unnamed-element: one element of the sort that
+  //     no sentence names, the unnamed application itself (rule t529-unnamed-element, tokEv).
+  //     Its alternatives are -taken mutations of that rule (MUTATIONS.toml): no-model and rest;
+  //   - T no literal of it and no one-value fact written: outside t529's point, which is of a
+  //     production written total; the missing fact's answer, KK-WAVE0-L3-UNSTATED.
   syntax Bool ::= tokenSort(Map, KoreSort)          [function, total, symbol(tokenSort)]
                 | tokAttrs(List, Bool, Bool)        [function, total, symbol(tokAttrs)]   // the attributes, hasDomainValues seen, a hook seen
                 | sigSort(Map, KoreSort, String)    [function, total, symbol(sigSort)]    // a signature's sort at its row's domain
@@ -15658,8 +15685,18 @@ module KORE-NATIVE
   // which sigSort alone reads and domainSort never sees.
   syntax String ::= tokenDomain() [function, total, symbol(tokenDomain)]
   rule tokenDomain() => "hasDomainValues"
+  // string2token's result side: a hookless token sort, or a sort of tokHookOf's domains (STR2TOK).
+  syntax String ::= tokenOrHooked()           [function, total, symbol(tokenOrHooked)]
+                  | tokHookOf(Map, KoreSort)  [function, total, symbol(tokHookOf)]   // the sort's domain where it is one string2token reads, else ""
+  rule tokenOrHooked() => "hasDomainValues or a token hook"
+  rule tokHookOf(At, S:KoreSort)
+    => #if domainSort(At, S, "INT.Int") #then "INT.Int"
+       #else #if domainSort(At, S, "BOOL.Bool") #then "BOOL.Bool"
+       #else #if domainSort(At, S, "KVAR.KVar") #then "KVAR.KVar" #else "" #fi #fi #fi
   rule sigSort(At, S:KoreSort, D) => tokenSort(At, S) requires D ==String tokenDomain()
-  rule sigSort(At, S:KoreSort, D) => domainSort(At, S, D) requires D =/=String tokenDomain()
+  rule sigSort(At, S:KoreSort, D)
+    => #if D ==String tokenOrHooked() #then tokenSort(At, S) orBool tokHookOf(At, S) =/=String "" #else domainSort(At, S, D) #fi
+    requires D =/=String tokenDomain()
 
   // The \dv read (dvRead, litOf: these are tried before H1's rules, as STRSLICE's are).
   syntax DvLit ::= dvLitTok(Bool, Bool, String)  [symbol(dvLitTok)]                     // one element stated, apart stated, the decoded text
@@ -15687,10 +15724,44 @@ module KORE-NATIVE
   syntax HVal ::= hTok(String) [symbol(hTok)]
   rule litArg(dvLitTok(true, _, T), hargs(L)) => hargs(ListItem(hTok(T)) L)
   rule hookSig("STRING.token2string") => hsig(ListItem(tokenDomain()), "STRING.String")
-  rule hookSig("STRING.string2token") => hsig(ListItem("STRING.String"), tokenDomain())
+  rule hookSig("STRING.string2token") => hsig(ListItem("STRING.String"), tokenOrHooked())
   rule hookValue("STRING.token2string", ListItem(hTok(T))) => hStr(T)
   rule hookValue("STRING.string2token", ListItem(hStr(T))) => hTok(T)
   rule encodeH(R:KoreSort, hTok(T)) => vals(ListItem(strDv(R, T)))
+
+  // string2token into a sort with a hook (STR2TOK, above). tokArgs takes the arguments as hookArgs
+  // read them and, at string2token whose result sort's domain D is tokHookOf's, the String T,
+  // gives hargsTok(D, T, O), O whether the symbol's one value is stated; hookBy and hookUnnamedBy
+  // read it by tokValue. At a hookless result sort D is "" and the arguments stand (hookValue above).
+  syntax HArgs ::= hargsTok(String, String, Bool)        [symbol(hargsTok)]   // the domain, the string, the one value stated
+                 | tokArgs(String, Bool, String, HArgs)  [function, total, symbol(tokArgs)]   // the result's domain, the one value stated, the hook, its arguments read
+  syntax String ::= tokDomOf(Map, Map, KoreSymbolId)     [function, total, symbol(tokDomOf)]   // tokHookOf at the symbol's result sort
+  rule tokDomOf(At, Sy, F:KoreSymbolId) => tokHookOf(At, resultOf({Sy:Map [ F ]}:>SymDecl)) requires F in_keys(Sy)
+  rule tokDomOf(_, Sy, F:KoreSymbolId) => "" requires notBool F in_keys(Sy)
+  rule tokArgs(D, O, H, hargs(ListItem(hStr(T)))) => hargsTok(D, T, O)
+    requires H ==String "STRING.string2token" andBool D =/=String ""
+  rule tokArgs(_, _, _, A) => A [owise]
+  rule hookBy(true, _, R:KoreSort, hargsTok(D, T, O)) => tokEv(R, tokValue(D, T, O))
+  rule hookUnnamedBy(_, hargsTok(D, T, O)) => tokValue(D, T, O) ==K hTokOff   // its head's one value (section 12)
+  syntax HVal ::= tokValue(String, String, Bool) [function, total, symbol(tokValue)]   // the domain, the text, the one value stated
+                | tokInt(IntLit, Bool)           [function, total, symbol(tokInt)]
+                | tokOff(Bool)                   [function, total, symbol(tokOff)]     // T no literal of the sort; the one value stated
+                | "hTokOff"                      [symbol(hTokOff)]                     // T no literal of the sort, the one value stated
+  syntax EvRes ::= tokEv(KoreSort, HVal)         [function, total, symbol(tokEv)]      // the result sort, tokValue's value
+  // At a literal, the element it writes (kk:t405-hook-attribute D; t529 (3)), in its one spelling.
+  rule tokValue("INT.Int", T, O) => tokInt(intLit(T), O)
+  rule tokValue("BOOL.Bool", T, O) => #if T ==String "true" orBool T ==String "false" #then hBool(T ==String "true") #else tokOff(O) #fi
+  rule tokValue("KVAR.KVar", T, O) => #if kvarText(T) #then hTok(T) #else tokOff(O) #fi
+  rule tokValue(_, _, _) => hTicket(ticketHook()) [owise]   // another domain: no signature passes there (tokHookOf), so none reaches it
+  rule tokInt(intVal(I), _) => hInt(I)
+  rule tokInt(noIntLit, O) => tokOff(O)
+  rule tokOff(true) => hTokOff
+  rule tokOff(false) => hTicket(ticketUnstated())   // no one-value fact written: outside t529's point
+  // kk:t529-string2token-hooked-sort, parameter string-to-token-no-element, decided default
+  // unnamed-element: off the literals, one element of the sort no sentence names (t529 (4), first
+  // bullet), the unnamed application (evHookUnnamed, which hookRestBy writes as unnamedValue).
+  rule [t529-unnamed-element]: tokEv(_, hTokOff) => evHookUnnamed
+  rule tokEv(R:KoreSort, V) => encodeH(R, V) [owise]
 
   // ================================================================ 18. the subsort relation closed; an injection apart from a constructor
   //

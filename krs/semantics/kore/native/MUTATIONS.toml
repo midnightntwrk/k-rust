@@ -2744,6 +2744,22 @@ misunderstanding = "kk:t440-hookless-token-dv's reading every-string-one-element
   replace = '''=> tokLit(true, false, decodeLit(unquote(kstring(L))))'''
 
 [[mutation]]
+id = "t529-no-model-taken"
+misunderstanding = "kk:t529-string2token-hooked-sort's reading no-model is taken: at a string that is no literal of the sort's token syntax, STRING.string2token gives the token of that text, which the sort's description says is no element, and the production is total, so the text's sentences have no model at the point (against the registry's decided default unnamed-element, parameter string-to-token-no-element: one element of the sort that no sentence names). The edit is at the labelled rule t529-unnamed-element (kore.k section 17, STR2TOK, tokEv at hTokOff), whose right side becomes evNoModel, the theory with no model at the application (noModelAnswer, the interim unsupported(\"KK-EQ-NO-MODEL\"): t529 is unsettled, so no settled entry's nomodel(Id) is the end). Not modelled: under the reading the theory has no model wherever the declaration stands, since its totality speaks at every string (t529 (4), the KVar bullet), whatever a run reaches; the edit gives the no-model answer only where a run applies the symbol off the literals. native/controls/c1261-str2tok-t529-hooked-values kills it: under the default go ends {c(7, 7, s2n(\"abc\"), true, s2b(\"maybe\"), x1, s2v(\"1x\"))}; taken, unsupported(\"KK-EQ-NO-MODEL\") (krust krun of the mutant's own kcompile, answer.ts --expect: differs). c362-tokslice-token-hooks does not: its sort is hookless"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evHookUnnamed'''
+  replace = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evNoModel'''
+
+[[mutation]]
+id = "t529-rest-taken"
+misunderstanding = "kk:t529-string2token-hooked-sort's reading rest is taken: the text does not choose, the value at a string that is no literal of the sort's token syntax being one unnamed element of the sort or the point having no model, per interpretation, so only what holds under both is a consequence, and off the literals nothing does (against the registry's decided default unnamed-element, parameter string-to-token-no-element). The edit is at the labelled rule t529-unnamed-element (kore.k section 17, STR2TOK, tokEv at hTokOff), whose right side becomes the point named open there, evStop(openAt(SetItem(\"kk:t529-string2token-hooked-sort\"))): the end under one interpretation is the finals, under the other no model, so the point parts the end. A residual of unknown definedness (hRest, as t207-free-off-sort-rest-taken writes a some-or-none rest) would not express the reading: with the one-value fact written the residual is one element, and its ends are the default's (measured: krust krun of that edit's kcompile on c1261 answered the default's end), so the no-model interpretation would be dropped. native/controls/c1261-str2tok-t529-hooked-values kills it: under the default go ends {c(7, 7, s2n(\"abc\"), true, s2b(\"maybe\"), x1, s2v(\"1x\"))}, the three off-literal applications unnamed values; taken, unsupported(\"KK-EQ-OPEN-SET-PARTIAL\"), the point named open with no fork run to its ends (krust krun of the mutant's own kcompile, answer.ts --expect: differs)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evHookUnnamed'''
+  replace = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evStop(openAt(SetItem("kk:t529-string2token-hooked-sort")))'''
+
+[[mutation]]
 id = "t206-rest-taken"
 misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (4): K's text states neither a value of choice at an empty Set or Map nor that it has none, each interpretation giving its own KItem or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceIn's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
   [[mutation.edit]]
