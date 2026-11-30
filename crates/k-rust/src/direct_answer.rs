@@ -31,11 +31,13 @@
 //!   "no model" by (`backend::execution::claim_means_no_model`).
 //!
 //! It is never `open(..)`, and no other `nomodel(..)`: krust stops at the first open point a
-//! strict run meets, so it cannot tell whether the readings' ends differ, and a contradicted
-//! claim that rests on a condition no fact shows satisfiable (a non-ground record) does not
-//! decide that the theory has no model, nor does a ground refutation of a ceil equation, whose
-//! absence no settled entry rules. Each of those answers `unsupported` with a ticket of its own
-//! ([`tickets::STRICT_STOP`], [`tickets::POSSIBLY_NO_MODEL`], [`tickets::NO_MODEL`]).
+//! strict run meets, so it cannot tell whether the readings' ends differ; a `total` claim
+//! contradicted on a condition no fact shows satisfiable (a non-ground record) does not decide
+//! that the theory has no model; and a contradicted ceil equation, ground or not, restricts no
+//! model of the equations (kk:t243-ceil-lemma-fn-undecided), so it shows only that a lemma the
+//! run may rest on is false. Each of those answers `unsupported` with a ticket of its own
+//! ([`tickets::STRICT_STOP`], [`tickets::POSSIBLY_NO_MODEL`],
+//! [`tickets::CONTRADICTED_CEIL_LEMMA`]).
 //!
 //! **The table.** Every refusal krust gives, at load or in the search, has exactly one
 //! [`Reason`] here, by an exhaustive match over the types that carry it: a refusal kind added to
@@ -156,18 +158,36 @@ pub mod tickets {
     /// The run read a value the definition leaves open (an implementation-chosen value): in
     /// another model the end may differ.
     pub const CHOSEN_VALUE: &str = "KK-KRUST-L3-CHOSEN-VALUE";
-    /// The run found a claim of the definition refuted at a ground input by its own equations or
-    /// hooks ([`crate::backend::execution::claim_means_no_model`]), so the definition has no
-    /// model, but no settled entry of the catalogue rules that absence for the claim's kind
-    /// (an unconditional ceil equation), so the answer is not `nomodel(<entry>)`
-    /// ([`super::claim_reason`]). It is also the ticket `krun` names beside its "no model"
-    /// answer, whatever the kind (k-rust's ticket `krust-no-model-unsupported`).
+    /// The ticket `krun` names beside its "no model" answer, a `total` claim refuted at a ground
+    /// input by the definition's own equations or hooks
+    /// ([`crate::backend::execution::claim_means_no_model`]); the direct answer gives that case
+    /// `nomodel(kk:t190-eq-ens-total)` ([`super::claim_reason`]), so no direct answer names it
+    /// (k-rust's ticket `krust-no-model-unsupported`).
     pub const NO_MODEL: &str = "KK-KRUST-L3-NO-MODEL";
-    /// The run found a `total` or ceil-equation claim contradicted on a path whose condition is
-    /// not established satisfiable (a non-ground record): the definition may have no model
-    /// there, undecided, and no final is established either
-    /// ([`crate::backend::execution::NoModel`]).
+    /// The run found a `total` claim contradicted on a path whose condition is not established
+    /// satisfiable (a non-ground record): the definition may have no model there, undecided, and
+    /// no final is established either ([`crate::backend::execution::NoModel`]). It is decided
+    /// only once krust checks whether the path's condition has an instance
+    /// ([`PATH_INSTANCE_CHECK`]).
     pub const POSSIBLY_NO_MODEL: &str = "KK-KRUST-L3-POSSIBLY-NO-MODEL";
+    /// The run found an unconditional ceil equation (a `#Ceil` simplification) contradicted, at a
+    /// ground input or where the path's condition holds: an equation or a hook reduces to
+    /// `\bottom` an application the lemma states defined. The lemma is a sentence about the
+    /// models of the equations, true in some and false in others, and restricts none
+    /// (kk:t243-ceil-lemma-fn-undecided), so the definition keeps its models; but the run's work
+    /// may rest on the false lemma, so no final is established
+    /// ([`crate::backend::execution::NoModelAnswer::ContradictedCeilLemma`]). A sound answer
+    /// would come from the equations without the lemma, which krust does not compute. Proposed
+    /// spelling, for k-rust-a8.
+    pub const CONTRADICTED_CEIL_LEMMA: &str = "KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA";
+    /// The check krust lacks: whether a path's condition has an instance, by a witness or a
+    /// decided `sat` of an exact translation. An execution never asks it
+    /// (`SuccessorSatisfiability::NotAsked`), so a contradiction a non-ground record shows is
+    /// never established, and [`POSSIBLY_NO_MODEL`] is answered where this check would decide
+    /// "no model" (`crate::backend::execution::claim_means_no_model`). No answer names it yet: it
+    /// names the route by which a non-ground record would become established. Proposed spelling,
+    /// for k-rust-a8.
+    pub const PATH_INSTANCE_CHECK: &str = "KK-KRUST-L3-PATH-INSTANCE-CHECK";
     /// The run used the strict definedness of an operand a short-circuiting reading skips.
     pub const SHORT_CIRCUIT: &str = "KK-KRUST-L3-SHORT-CIRCUIT";
     /// The run performed console or other effects, which no KORE text of the catalogue states.
@@ -181,7 +201,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 18] = [
+    pub const ALL: [&str; 20] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -197,6 +217,8 @@ pub mod tickets {
         CHOSEN_VALUE,
         NO_MODEL,
         POSSIBLY_NO_MODEL,
+        CONTRADICTED_CEIL_LEMMA,
+        PATH_INSTANCE_CHECK,
         SHORT_CIRCUIT,
         EFFECTS,
         UNMAPPED,
@@ -238,20 +260,23 @@ pub const TOTAL_CONTRADICTED: &str = "kk:t190-eq-ens-total";
 
 /// What a contradicted claim of the search answers, by the gate `krun` answers by
 /// ([`crate::backend::execution::claim_means_no_model`]): a ground `total` record is a
-/// refutation at an input, so `nomodel(<entry>)` ([`TOTAL_CONTRADICTED`]); a ground ceil-equation
-/// record establishes no model too, but no settled entry rules that absence (an unconditional
-/// `#Ceil` simplification is a claim whose models are the equations', kk:t243-ceil-lemma-fn-undecided),
-/// so it answers [`tickets::NO_MODEL`]; a non-ground `total` or ceil-equation record rests on a
-/// condition no fact shows satisfiable, so it answers [`tickets::POSSIBLY_NO_MODEL`]. A
-/// `preserves-definedness` record answers nothing: the attribute is no axiom, its refutation
-/// leaves every axiom satisfiable, and the step that applied the rule gave the instance no
-/// successor, so the finals stand.
+/// refutation at an input, so `nomodel(<entry>)` ([`TOTAL_CONTRADICTED`]); a non-ground `total`
+/// record rests on a condition no fact shows satisfiable, so it answers
+/// [`tickets::POSSIBLY_NO_MODEL`]; a ceil-equation record, ground or not, shows a lemma false
+/// where it holds, which restricts no model of the equations (an unconditional `#Ceil`
+/// simplification is a sentence about the equations' models, kk:t243-ceil-lemma-fn-undecided),
+/// so it answers [`tickets::CONTRADICTED_CEIL_LEMMA`], as `krun` does
+/// (`backend::execution::NoModelAnswer`). A `preserves-definedness` record answers nothing: the
+/// attribute is no axiom, its refutation leaves every axiom satisfiable, and the step that
+/// applied the rule gave the instance no successor, so the finals stand.
 pub fn claim_reason<K>(claim: &ContradictedClaimOutput<K>) -> Option<Reason> {
     match (&claim.claim, claim.ground) {
         (ContradictedClaimKind::Total, true) => Some(Reason::NoModel(TOTAL_CONTRADICTED)),
-        (ContradictedClaimKind::CeilEquation, true) => Some(Reason::Unsupported(tickets::NO_MODEL)),
-        (ContradictedClaimKind::Total | ContradictedClaimKind::CeilEquation, false) => {
+        (ContradictedClaimKind::Total, false) => {
             Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL))
+        }
+        (ContradictedClaimKind::CeilEquation, _) => {
+            Some(Reason::Unsupported(tickets::CONTRADICTED_CEIL_LEMMA))
         }
         (ContradictedClaimKind::PreservesDefinedness, _) => None,
     }
@@ -641,13 +666,13 @@ pub fn normal_end(
 
 /// Combines the reasons of one case into its answer, whatever their order:
 /// 1. a stop of the host anywhere: no answer, since another host may answer otherwise;
-/// 1a. else an established absence of a model anywhere: `nomodel(<entry>)`, the first found,
+/// 2. else an established absence of a model anywhere: `nomodel(<entry>)`, the first found,
 ///    since it is a fact of the theory whatever any path left undone ([`claim_reason`]);
-/// 2. else an `unsupported` anywhere: the least ticket in String order (kore.k's rule for two
+/// 3. else an `unsupported` anywhere: the least ticket in String order (kore.k's rule for two
 ///    tickets that meet, native/README.md, "Where tickets meet"), with the first cause that
 ///    names it; an `unsupported` branch is unsupported whatever the budget gives the others;
-/// 3. else a spent budget anywhere: `exhausted`;
-/// 4. else `finals`.
+/// 4. else a spent budget anywhere: `exhausted`;
+/// 5. else `finals`.
 ///
 /// A refusal is decided before any search (at load, or reading the start against the module), so
 /// it never meets another reason.

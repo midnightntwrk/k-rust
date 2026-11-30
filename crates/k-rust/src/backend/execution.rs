@@ -250,33 +250,74 @@ fn contradicting_equation(contradicted: &ContradictedTotal) -> String {
 pub const NO_MODEL_EXIT: u8 = 3;
 
 /// The process status of a `krun` or `kore-exec` run whose answer is "possibly no model"
-/// ([`NoModel::established`] false): distinct from [`NO_MODEL_EXIT`], since the run did not
+/// ([`NoModelAnswer::PossiblyNoModel`]): distinct from [`NO_MODEL_EXIT`], since the run did not
 /// establish that the definition has no model, and from `1`, `2` and `111` as that one is. As
 /// there, what tells such a run apart is the status together with an empty standard output and
 /// the `error: possibly no model` line.
 pub const POSSIBLY_NO_MODEL_EXIT: u8 = 4;
 
-/// Whether a contradicted claim is a meaning of the definition its equations or hooks
-/// contradict: a `total` (or `functional`) declaration or an unconditional ceil equation, ground
-/// or not ([`claim_means_no_model`] says when it establishes that there is no model).
+/// The process status of a `krun` or `kore-exec` run whose answer is "a ceil lemma is
+/// contradicted" ([`NoModelAnswer::ContradictedCeilLemma`]): distinct from [`NO_MODEL_EXIT`] and
+/// [`POSSIBLY_NO_MODEL_EXIT`], since it says nothing of whether the definition has a model, and
+/// from `1`, `2` and `111` as those are. As there, what tells such a run apart is the status
+/// together with an empty standard output and the `error: contradicted ceil lemma` line.
+pub const CONTRADICTED_CEIL_LEMMA_EXIT: u8 = 5;
+
+/// What a run answers for a contradicted claim on its path, in order of precedence: where the
+/// claims of a result answer differently, the least answer is the run's ([`NoModel::of`]). The
+/// direct answer orders them alike (`direct_answer::claim_reason`): "no model" is `nomodel(..)`,
+/// which comes before any `unsupported`, and between the other two the least ticket in String
+/// order wins, KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA before KK-KRUST-L3-POSSIBLY-NO-MODEL.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum NoModelAnswer {
+    /// A ground `total` record: the definition has no model ([`claim_means_no_model`]).
+    NoModel,
+    /// A ceil-equation record, ground or not: an unconditional `#Ceil` simplification is a
+    /// sentence about the models of the definition's equations, true in some and false in others,
+    /// and it restricts none (kk:t243-ceil-lemma-fn-undecided). A record that one reduces to
+    /// `\bottom` an application it states defined shows the lemma false there (ground), or where
+    /// the path's condition holds (non-ground), never that the definition has no model. The
+    /// finals are withheld all the same, since the run's work may rest on the false lemma: a sound
+    /// answer would come from the equations without it, which krust does not compute.
+    ContradictedCeilLemma,
+    /// A non-ground `total` record: the definition may have no model on the path, undecided
+    /// ([`claim_means_no_model`]).
+    PossiblyNoModel,
+}
+
+/// What a contradicted claim answers ([`NoModelAnswer`]), or `None` where it answers nothing.
 ///
 /// A `preserves-definedness` attribute is no axiom: it states no meaning of any symbol, and only
 /// licenses a step to skip deciding its result's definedness. Where that result is `\bottom`, the
 /// rewrite axiom itself gives the instance no successor, and every axiom of the definition can
 /// still hold together: the record names a false licence, not a theory without a model, and the
 /// run keeps its finals.
-pub fn claim_contradicts_an_axiom(claim: &k_rust_backend::path_facts::ContradictedClaim) -> bool {
-    claim.total().is_some() || claim.ceil_equation().is_some()
+pub fn claim_answer(
+    claim: &k_rust_backend::path_facts::ContradictedClaim,
+) -> Option<NoModelAnswer> {
+    if claim.total().is_some() {
+        Some(if claim.ground {
+            NoModelAnswer::NoModel
+        } else {
+            NoModelAnswer::PossiblyNoModel
+        })
+    } else if claim.ceil_equation().is_some() {
+        Some(NoModelAnswer::ContradictedCeilLemma)
+    } else {
+        None
+    }
 }
 
-/// Whether a contradicted claim establishes that the definition has no model.
+/// Whether a contradicted claim establishes that the definition has no model: a ground `total`
+/// (or `functional`) record.
 ///
-/// A `total` (or `functional`) declaration and an unconditional ceil equation are axioms of the
-/// definition, as its equations and its hooks' settled meanings are: a symbol so declared
-/// denotes exactly one element at every defined argument, and a ceil equation states its
-/// instances defined. Each is universal: it speaks at every valuation of its variables. Where
-/// one of those meanings reduces such an application to `\bottom` at a valuation that exists,
-/// two axioms disagree there, and no model holds both, so the definition has no model at all.
+/// A `total` declaration is an axiom of the definition, as its equations and its hooks' settled
+/// meanings are (kk:t190-eq-ens-total): a symbol so declared denotes exactly one element at every
+/// defined argument, at every valuation of its variables. Where one of those meanings reduces
+/// such an application to `\bottom` at a valuation that exists, two axioms disagree there, and no
+/// model holds both, so the definition has no model at all. An unconditional ceil equation is no
+/// such axiom: it restricts no model of the equations, so its refutation answers
+/// [`NoModelAnswer::ContradictedCeilLemma`], ground or not.
 ///
 /// That needs the valuation to exist. A [`ground`](k_rust_backend::path_facts::ContradictedClaim::ground)
 /// record has one: its application is variable-free and the work that found it `\bottom` assumed
@@ -287,81 +328,85 @@ pub fn claim_contradicts_an_axiom(claim: &k_rust_backend::path_facts::Contradict
 /// where that condition is established satisfiable, by a witness or a decided `sat` of an exact
 /// translation. The record carries no such fact, and an execution never asks the solver whether
 /// its path condition has an instance (`rewrite::step`'s `SuccessorSatisfiability::NotAsked`;
-/// a solver's `sat` is a K valuation only when its translation is exact). So a non-ground record
-/// is a possible contradiction, never "no model": where the condition has no instance, every
-/// axiom may hold together. The run then answers "possibly no model" ([`NoModel::established`]
-/// false), with a ticket of its own.
+/// a solver's `sat` is a K valuation only when its translation is exact), the missing check
+/// [`tickets::PATH_INSTANCE_CHECK`](crate::direct_answer::tickets::PATH_INSTANCE_CHECK) names.
+/// So a non-ground record is a possible contradiction, never "no model": where the condition has
+/// no instance, every axiom may hold together. The run then answers "possibly no model"
+/// ([`NoModelAnswer::PossiblyNoModel`]), with a ticket of its own.
 pub fn claim_means_no_model(claim: &k_rust_backend::path_facts::ContradictedClaim) -> bool {
-    claim_contradicts_an_axiom(claim) && claim.ground
+    claim_answer(claim) == Some(NoModelAnswer::NoModel)
 }
 
-/// The answer of a run or a search whose path the definition contradicts itself on, or may
-/// ([`claim_contradicts_an_axiom`]); its finals are withheld either way.
+/// The answer of a run or a search a contradicted claim on whose path answers
+/// ([`claim_answer`]); its finals are withheld whatever the answer.
 ///
-/// Where a claim establishes it ([`claim_means_no_model`]), the answer is "no model": no model of
-/// the definition reaches a final state, so the run has none to report, and `krun` exits with
-/// [`NO_MODEL_EXIT`]. Otherwise the answer is "possibly no model": the definition may have no
-/// model on this path, undecided, so a final reported as an answer would rest on a theory that
-/// may have no model there and is no more established than the absence; `krun` exits with
-/// [`POSSIBLY_NO_MODEL_EXIT`] and the message names
-/// [`tickets::POSSIBLY_NO_MODEL`](crate::direct_answer::tickets::POSSIBLY_NO_MODEL).
+/// - "no model" ([`NoModelAnswer::NoModel`]): no model of the definition reaches a final state,
+///   so the run has none to report; `krun` exits with [`NO_MODEL_EXIT`] and names
+///   [`tickets::NO_MODEL`](crate::direct_answer::tickets::NO_MODEL).
+/// - "contradicted ceil lemma" ([`NoModelAnswer::ContradictedCeilLemma`]): a final reported
+///   may rest on the false lemma, so it is not established; `krun` exits with
+///   [`CONTRADICTED_CEIL_LEMMA_EXIT`] and names
+///   [`tickets::CONTRADICTED_CEIL_LEMMA`](crate::direct_answer::tickets::CONTRADICTED_CEIL_LEMMA).
+/// - "possibly no model" ([`NoModelAnswer::PossiblyNoModel`]): the definition may have no model
+///   on this path, undecided, so a final reported as an answer would rest on a theory that may
+///   have no model there and is no more established than the absence; `krun` exits with
+///   [`POSSIBLY_NO_MODEL_EXIT`] and names
+///   [`tickets::POSSIBLY_NO_MODEL`](crate::direct_answer::tickets::POSSIBLY_NO_MODEL). It is
+///   decided only once krust checks whether the path's condition has an instance
+///   ([`tickets::PATH_INSTANCE_CHECK`](crate::direct_answer::tickets::PATH_INSTANCE_CHECK)).
 #[derive(Debug)]
 pub struct NoModel {
-    /// Whether a claim establishes that there is no model ([`claim_means_no_model`]); then
-    /// `claims` holds only those that do.
-    pub established: bool,
-    /// The message of each claim that shows it ([`contradicted_claim_message`]).
+    /// The answer: the least of the claims' answers ([`NoModelAnswer`]'s order).
+    pub answer: NoModelAnswer,
+    /// The message of each claim that answers [`Self::answer`] ([`contradicted_claim_message`]).
     pub claims: Vec<String>,
 }
 
 impl NoModel {
     /// The answer of a result whose list of contradicted claims is `claims`, when one of them
-    /// contradicts an axiom of the definition.
+    /// answers ([`claim_answer`]).
     pub fn of(claims: &[k_rust_backend::path_facts::ContradictedClaim]) -> Option<Self> {
-        let established = claims.iter().any(claim_means_no_model);
+        let answer = claims.iter().filter_map(claim_answer).min()?;
         let claims = claims
             .iter()
-            .filter(|claim| {
-                if established {
-                    claim_means_no_model(claim)
-                } else {
-                    claim_contradicts_an_axiom(claim)
-                }
-            })
+            .filter(|claim| claim_answer(claim) == Some(answer))
             .map(contradicted_claim_message)
             .collect::<Vec<_>>();
-        (!claims.is_empty()).then_some(Self {
-            established,
-            claims,
-        })
+        Some(Self { answer, claims })
     }
 
-    /// The process status of the answer: [`NO_MODEL_EXIT`] or [`POSSIBLY_NO_MODEL_EXIT`].
+    /// The process status of the answer: [`NO_MODEL_EXIT`], [`CONTRADICTED_CEIL_LEMMA_EXIT`] or
+    /// [`POSSIBLY_NO_MODEL_EXIT`].
     pub fn exit(&self) -> u8 {
-        if self.established {
-            NO_MODEL_EXIT
-        } else {
-            POSSIBLY_NO_MODEL_EXIT
+        match self.answer {
+            NoModelAnswer::NoModel => NO_MODEL_EXIT,
+            NoModelAnswer::ContradictedCeilLemma => CONTRADICTED_CEIL_LEMMA_EXIT,
+            NoModelAnswer::PossiblyNoModel => POSSIBLY_NO_MODEL_EXIT,
         }
     }
 }
 
 impl fmt::Display for NoModel {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.established {
-            write!(
+        match self.answer {
+            NoModelAnswer::NoModel => write!(
                 formatter,
                 "no model: the definition contradicts itself on the run's path, so no model of it reaches a final state there and none is reported ({}): {}",
                 crate::direct_answer::tickets::NO_MODEL,
                 self.claims.join("; ")
-            )
-        } else {
-            write!(
+            ),
+            NoModelAnswer::ContradictedCeilLemma => write!(
+                formatter,
+                "contradicted ceil lemma: a ceil equation the run's work may rest on is contradicted on the run's path, so no final state is established and none is reported ({}): {}",
+                crate::direct_answer::tickets::CONTRADICTED_CEIL_LEMMA,
+                self.claims.join("; ")
+            ),
+            NoModelAnswer::PossiblyNoModel => write!(
                 formatter,
                 "possibly no model: the definition may contradict itself on the run's path, undecided, since the condition the contradiction rests on is not established satisfiable; no final state is reported ({}): {}",
                 crate::direct_answer::tickets::POSSIBLY_NO_MODEL,
                 self.claims.join("; ")
-            )
+            ),
         }
     }
 }
@@ -375,7 +420,9 @@ impl Error for NoModel {}
 /// A ground `total` record is [`contradicted_total_message`]: the claim is false at that input in
 /// every model that agrees with the request's inputs (on the I/O route, the console state too)
 /// and with k-rust's order of console effects, and a ground `preserves-definedness` record says
-/// the same of the rule's result. A non-ground record rests on something that may differ between
+/// the same of the rule's result. A ground ceil-equation record says the lemma is false at that
+/// input, which restricts no model of the equations ([`NoModelAnswer::ContradictedCeilLemma`]), so
+/// it shows no inconsistency either. A non-ground record rests on something that may differ between
 /// models of the definition (the state's variables, an assumption that may hold nowhere, a value
 /// the definition leaves open), so it shows no inconsistency and is worded as a contradiction
 /// where that holds only.
@@ -395,7 +442,11 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
     } else {
         unreachable!("every claim kind of this backend is printed")
     };
-    let message = if claim.ground {
+    let message = if claim.ground && claim.ceil_equation().is_some() {
+        format!(
+            "{attribute} on this input: {finding}; the ceil equation is false at this input under k-rust's order of console effects; it restricts none of the equations' models, but no result that rests on it is established"
+        )
+    } else if claim.ground {
         format!(
             "{attribute} on this input: {finding}; the {claimant} is trusted, so the definition is inconsistent here under k-rust's order of console effects"
         )

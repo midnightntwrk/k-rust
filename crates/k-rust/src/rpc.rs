@@ -884,16 +884,16 @@ impl RpcService {
                     },
                     solver,
                 );
-                // The definition contradicted itself on the run's path (a `total` declaration or
-                // a ceil equation against an equation or a hook's settled meaning): no model
-                // reaches a state along it, so the request has no answer of the protocol's to
-                // give. Every `reason` names a state the run stands at (`vacuous` asserts that
-                // state denotes nothing in a model), which is no answer here, so the response is
-                // the runtime error an answer the backend cannot give has, as an unsupported
-                // hook's is, its `error` naming the ticket and each claim and its `term` the
-                // first application the definition contradicts itself on. Where no claim
-                // establishes it (a non-ground record, whose condition no fact shows
-                // satisfiable), the error says "possibly no model" with its own ticket.
+                // A contradicted claim on the run's path withholds its finals
+                // (`execution::NoModel`): a ground `total` record leaves the definition no model,
+                // a ceil-equation record shows a lemma the run's work may rest on false, and a
+                // non-ground `total` record may leave the path no model, undecided. Either way
+                // the request has no answer of the protocol's to give. Every `reason` names a
+                // state the run stands at (`vacuous` asserts that state denotes nothing in a
+                // model), which is no answer here, so the response is the runtime error an
+                // answer the backend cannot give has, as an unsupported hook's is, its `error`
+                // naming the answer's ticket and each claim of its kind and its `term` the first
+                // of those claims' applications.
                 if let Some(no_model) =
                     k_rust::backend::execution::NoModel::of(&result.contradicted_claims)
                 {
@@ -901,11 +901,7 @@ impl RpcService {
                         .contradicted_claims
                         .iter()
                         .find(|claim| {
-                            if no_model.established {
-                                k_rust::backend::execution::claim_means_no_model(claim)
-                            } else {
-                                k_rust::backend::execution::claim_contradicts_an_axiom(claim)
-                            }
+                            k_rust::backend::execution::claim_answer(claim) == Some(no_model.answer)
                         })
                         .and_then(|claim| {
                             claim
