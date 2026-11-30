@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2309-libhook-t405-foreign-total-unnamed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c992-kdundesc-t296-total-unnamed's, with fx declared with hook{}("MYLIB.frob") at (T) : T,
+#   T a sort hooked STRING.String, function{}() and total{}(), with the functional axiom kompile writes
+#   for a symbol declared total, and the rewrite axiom go => c(fx("A")). MYLIB.frob is no hook of K's
+#   library: no sentence of the two universe compiles (K 7.1.337's builtin modules) declares it
+#   (n1/n1.ts treeHookSets' library; kore.k libraryHook). No name is read.
+#   The value of fx("A"). A hook string that names no hook of the library is described by no sentence of
+#   K's text, so the hook attribute states nothing at any argument, and at the written text the symbol
+#   convention adds nothing (kk:t405-hook-attribute reason (14), "or a string that names no hook of the
+#   library", [ruling.kore] (2)). The functional axiom states that fx("A") denotes exactly one element,
+#   and no sentence names it: kk:t296-total-silent-hook, settled, a hooked symbol declared total having
+#   exactly one value at every argument, also where no sentence states which (its (1), (3); t405 (14):
+#   "Declared total, it has exactly one value, which no sentence names"). So the application is the
+#   unnamed one, written as itself (kore.k section 11, HOOK-UNDESCRIBED, [t405-foreign-hook],
+#   [t296-undescribed-unnamed]), one element. c's one-value axiom gives the c-term one value and nothing
+#   applies to c-terms, so the end is {c(fx("A"))}.
+#   What this control tells. The reading t296 rejects, that a hook has no value where no sentence states
+#   one (mutation t296-undescribed-none-unread), gives fx("A") no value and go no successor under
+#   applied-blocks, {}. Before LIBHOOK kore.k answered the gate's KK-WAVE0-S2-HOOK here.
+#   The count of the c-term (as at c992; a8's t400 parting test 3(a), 2026-11-30). fx is hooked, total
+#   and one value, which kk:t400-ctor-functional's test does not select; c is selected. Under t400's
+#   at-least-one c's written one-value axiom keeps its at-least part alone, so c(fx("A")) may denote
+#   {v1, v2}: go's step reaches v1 only in one model and both in another, so no pattern list gives the
+#   finals in every model, and the strict end is open on t400. Under one-value, the registry's decided
+#   default, the end is {c(fx("A"))}, the [default_end] below.
+
+[inputs]
+DEF = { "$file" = "c2309-libhook-t405-foreign-total-unnamed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2309-LIBHOOK-T405-FOREIGN-TOTAL-UNNAMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"A\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

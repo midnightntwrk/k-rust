@@ -1,0 +1,63 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2176-condalpha-two-bound.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: constants a and b, apart, each one element; g of one argument, one value at every
+#   argument; k of two arguments; no g-term and no k-term is a's or b's element, and nothing is written
+#   of g-terms and k-terms. Two rewrite axioms: r1 = k(X, Y) => a (no priority mark, 50) and
+#   r2 = g(Z) => b [priority(60)]. The start is g(a), one element, ground. Write T for g(a) and
+#   K for \exists X. \exists Y. k(X, Y), the union of k's instances.
+#   At T. A rule of a larger number is tried only where every rule of a smaller number does not apply
+#   (kk:t01-rule-applies). r2 matches T (Z at a's element), so whether T steps by r2 rests on r1.
+#   Whether r1 applies is whether T is some k-term's element, which no sentence states (g-terms and
+#   k-terms): the fact the step needs is K, a pattern of the text's own symbols with r1's two variables
+#   bound, and r1's right side holds no variable, so the successor is a whichever instance T is
+#   (kk:t423-unstated-fact-conditional-end (6)(ii), (7); k-rust-a8's ruling of 2026-11-30, CONDEND2).
+#   T is one element, so in each model T is within K or shares no element with it, and the theory
+#   decides neither.
+#     - T within K: r1 applies and r2 is not tried; T steps to a. No rule applies at a (no k-term and
+#       no g-term is a's element), so a is final, under W2's predicate, the start meets the left side
+#       with its variables bound: \and(a, \ceil(\and(g(a), K))).
+#     - T outside K: r1 does not apply, so r2 is tried and applies; the cut state T steps to b, and
+#       the cut is carried past the step as the predicate that T shares no element with K (k-rust-a8's
+#       ruling of 2026-11-30, CUTVAR): \not(\ceil(\and(g(a), K))). No rule applies at b, so b is final
+#       under it.
+#   The end: the two finals, one list in every model while the elements vary. Each final holds two
+#   bound variables, X and Y, local to it: the start is ground, so it has no free variable, and every
+#   variable of each final is bound in it. A final's local variables may be renamed in that final
+#   alone (k-rust-a8's ruling of 2026-11-30, NONGROUND/CONDALPHA: only a free variable of the start is
+#   one variable across the end's finals), and renaming them is alpha-equivalence, which keeps what
+#   each final denotes. So the end is the same whatever names the finals' binders take, and the normal
+#   form names them in each final on its own, X and Y in order of first occurrence (VarAlpha0,
+#   VarAlpha1, the binder before its body), as kore.k's end writer does. The binders are written
+#   \exists{SortS{}}, the state's sort, the first variable of the left side outermost. This control
+#   pins that kore.k's renaming of conditioned finals, restricted by CONDALPHA to the variables bound
+#   in a final, still renames two binders of one final, so the end of a ground start is as before the
+#   ruling; c1990-cutvar-var-cut-steps is its one-variable kin.
+#   t400's point (as c1990-cutvar-var-cut-steps argues it). a, b, g and k carry no attribute and are
+#   declared by symbol sentences at S, so kk:t400-ctor-functional's reader's test selects each
+#   ([ruling.kore] (3)). Under its default one-value (parameter constructor-term-value-count) each has
+#   exactly one value at every argument, as the written axioms state of a, b and g, and the end is the
+#   two finals above. Under at-least-one the at-most part of each written one-value axiom is an erratum
+#   ((1), (4)), so b, a rule's result, may be two elements. Two models with the same carrier
+#   {0, ..., 4} and the same symbols, a = {0}, b = {1, 2}, g(x) = {3} and k(x, y) = {4} at every x and
+#   y: T is {3}, outside K = {4}, so r1 does not apply and r2 does; in one 3 steps to 1 alone, in the
+#   other to 2 alone, in both 4 steps to 0 alone, and nothing else steps. Each satisfies every kept
+#   sentence: the at-least parts, a apart from b, no g-term or k-term a's or b's element, both rewrite
+#   axioms (4, every k-term's element, has a successor in a; 3, outside K, one in b) and the closure.
+#   The finals from T are {1} in one and {2} in the other, while every pattern without \next or
+#   \rewrites denotes the same set in both; the two finals above denote {1, 2} in both. So under
+#   at-least-one kk:t423-unstated-fact-conditional-end (7)'s limit is met and no end of its (5)'s kind
+#   exists. Two assignments differing only at t400 give different ends, so t400's point bears, and the
+#   strict end is open on it. In default mode the end is the two finals, the [default_end] below.
+
+[inputs]
+DEF = { "$file" = "c2176-condalpha-two-bound.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2176-CONDALPHA-TWO-BOUND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Exists`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Exists`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

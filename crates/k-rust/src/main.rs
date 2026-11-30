@@ -1179,6 +1179,27 @@ struct KoreExecArgs {
     #[command(flatten)]
     readings: ReadingArgs,
 
+    /// The readings of KCore's registry the initial pattern's own content rests on: a JSON file
+    /// holding an array of `{"parameter": NAME, "reading": NAME}` as the registry names them,
+    /// the shape of the `readings` a configure step returns beside its pattern (the napi
+    /// binding's `kompiledStart`, `k_rust::kompile::program_start`). A pattern krust configured
+    /// is that term only under those readings, so it is executed with them; absent, the pattern
+    /// is as written and rests on no reading. The run takes each at its start: a default-mode
+    /// run records it on every path, a `--strict-readings` run stops at the start, at
+    /// `open(<parameter>)`, unless `--reading` grants it. A pair that names no reading of a
+    /// registry parameter is refused before the run, naming it.
+    #[arg(long, value_name = "JSON_FILE")]
+    start_readings: Option<PathBuf>,
+
+    /// Grant the run a named reading of a parameter of KCore's registry, a reading id
+    /// `kk:<entry>#<reading>` (`kk:<entry>/<point>#<reading>` at an entry of several points),
+    /// as `krun --reading` takes it: at a point it names, the run takes that reading in either
+    /// mode, so a `--strict-readings` run takes it there and goes on, and every result records
+    /// it. Repeatable, one reading per parameter. An id that names no reading krust can take,
+    /// or one the definition's load contradicts, is refused before the run, naming it.
+    #[arg(long = "reading", value_name = "READING_ID")]
+    granted_readings: Vec<String>,
+
     #[command(flatten)]
     report: ReportReadingsArgs,
 
@@ -3576,6 +3597,28 @@ fn krun_configuration_error(error: ConfigurationError) -> Box<dyn Error> {
 }
 
 fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
+    // The readings the initial pattern rests on and the granted readings are read before any
+    // work: a pair or an id that is no reading of a registry row refuses the run, naming it.
+    let start_readings = match &options.start_readings {
+        None => Vec::new(),
+        Some(path) => {
+            let text = fs::read_to_string(path).map_err(|error| {
+                format!("--start-readings: cannot read {}: {error}", path.display())
+            })?;
+            let pairs: Vec<k_rust::backend::StartReadingArg> = serde_json::from_str(&text)
+                .map_err(|error| {
+                    format!(
+                        "--start-readings: {} is no JSON array of {{\"parameter\", \"reading\"}} \
+                         objects: {error}",
+                        path.display()
+                    )
+                })?;
+            k_rust::backend::request_start_readings(&pairs)
+                .map_err(|error| format!("--start-readings: {error}"))?
+        }
+    };
+    let granted_readings = k_rust::backend::named_readings(&options.granted_readings)
+        .map_err(|error| format!("--reading: {error}"))?;
     let definition_source = fs::read_to_string(&options.definition)?;
     let definition = parse_kore_definition(&definition_source).map_err(|error| {
         io::Error::new(
@@ -3609,6 +3652,10 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
         backend.add_module(&source, true)?;
     }
     let definition = backend.select_definition(Some(&options.module))?;
+    // A granted reading the definition's load contradicts is refused before the run: the load's
+    // verdicts rest on its own reading.
+    k_rust::backend::named_readings_apply(&granted_readings, definition.load_readings())
+        .map_err(|error| format!("--reading: {error}"))?;
     let function_symbols = definition.function_symbol_names();
     let search = options.search.into_options();
     // The input patterns are as deep as their files, which nothing bounds: verifying,
@@ -3653,10 +3700,11 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
                     capture_stdout: false,
                     execution_input: None,
                     request_literals,
-                    // A request's own pattern: its content is as written.
-                    start_readings: Vec::new(),
+                    // The readings the pattern's content rests on, as the caller states them
+                    // (`--start-readings`); none when the pattern is as written.
+                    start_readings,
                     reading_mode: options.readings.mode(),
-                    named_readings: Default::default(),
+                    named_readings: granted_readings,
                 },
             )?;
             output

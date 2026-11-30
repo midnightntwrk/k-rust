@@ -165,8 +165,8 @@
 //      Where the binding refuses to respell one (above range, unreadable), the end is read by
 //      normalizeLlvmEndNative instead, keeping that Float as the backend wrote it, and the refusal
 //      is the evidence line's `float_spelling_refused` (with `floats` and the raw end); then finals-answer.mts
-//      reads each against MODULE at the start's sort, takes the end's normal form and builds
-//      `done(..)`. A search with no bound always ends with at least one final, so an end with none
+//      reads each against MODULE at the start's sort, takes the end's normal form of PGM, the
+//      start, whose free variables it keeps, and builds `done(..)`. A search with no bound always ends with at least one final, so an end with none
 //      is no answer (exit 1), as is a final that does not read, with two exceptions, each an
 //      adapter-refused could-not-apply:
 //        - the end is a KORE pattern (parseKoreNative reads it) and both readers refuse it: the
@@ -280,7 +280,7 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export interface ObjectDefinition {
   moduleNames(): string[];
   patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
-  normalizeEnd(sortJson: string, finalsJson: string[]): string[];
+  normalizeEnd(sortJson: string, finalsJson: string[], startJson: string): string[];
   toJson(pretty?: boolean): string;
   validity(): string | null; // the first validity violation of the text, as JSON, or null
 }
@@ -943,7 +943,7 @@ async function runOnForm(r: Run): Promise<Answer> {
   r.floats?.(end.floats, spellingRefused, ran.output);
   if (end.finals.length === 0) fail(1, "the search with no bound ended with no final");
   try {
-    const done = doneAnswer(r.binding, r.koreK(), r.object, { module: r.module, sort }, end.finals.map((json) => ({ json })));
+    const done = doneAnswer(r.binding, r.koreK(), r.object, { module: r.module, sort, start: init.json }, end.finals.map((json) => ({ json })));
     return {
       end: "final", cells: { answer: done.text }, readings: [...HYPOTHESIS, START_READING],
       metrics: { "llvm-floats-canonicalised": end.floats.length }, assumes: [...ASSUMES],

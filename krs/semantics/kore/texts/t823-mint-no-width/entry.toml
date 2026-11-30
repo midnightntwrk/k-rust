@@ -1,0 +1,93 @@
+id = "t823-mint-no-width"
+kind = "text"
+family = "integers"
+subject = '''An application of a MINT hook whose value K's text states in terms of a width, at an instance of its declaration at which a position of sort MInt{Width} is a sort SortMInt{X} whose X writes no width: Int2MInt (MINT.integer) and roundMInt (MINT.round) with the result sort SortMInt{SortW{}}, roundMInt with the argument sort SortMInt{SortW{}}, and bitwidthMInt (MINT.bitwidth) at an argument of SortMInt{SortW{}}, where SortW{} carries neither of kk:t800-mint-kore-width (2)'s marks and no MInt literal is written at SortMInt{SortW{}}. Here a hand-written KORE text declares the three hooks at their library signatures, with sort parameters, and writes their functional axioms. What such an application denotes.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t454-sort-parametric-hook-signature", "kk:t296-total-silent-hook", "kk:t810-mint-carrier", "kk:t526-int-to-mint", "kk:t562-mint-round", "kk:t496-mint-bitwidth"]
+holds_under = ["kk:t207-hook-result-sort", "kk:t800-mint-kore-width"]
+
+[text]
+files = ["t823-mint-no-width.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''In this text, at every instance of LblInt2MInt, LblroundMInt and LblbitwidthMInt at which a position the library's signature holds MInt{Width} at is SortMInt{X} with X a sort that writes no width, the hook attribute states nothing: no value, and no absence of one. Each such application has exactly one value, by its written functional axiom, and no sentence names it. LblInt2MInt{SortW{}}(\dv{SortInt{}}("5")) is one element of SortMInt{SortW{}}, a sort of whose elements K's text states nothing; LblroundMInt{SortW{}, Sort8{}}(M), at an element M of SortMInt{Sort8{}}, is one element of SortMInt{SortW{}}; LblroundMInt{Sort8{}, SortW{}}(Y), at an element Y of SortMInt{SortW{}}, is one of the 256 machine integers of 8 bits, none named; LblbitwidthMInt{SortW{}}(Y) is one integer, none named. SortW{} writes no width, and nor does any sort of the text other than Sort8{} (SortInt{}, SortMInt{SortW{}} and the rest). The reading that such an application has no value, because the library states its values only at widths, is no reading of the text: no sentence states that absence, and under it the written functional axioms are false at those instances, so the text would have no model. At the instances whose every MInt position writes a width, here Sort8{}, the values are those kk:t526-int-to-mint, kk:t562-mint-round and kk:t496-mint-bitwidth state, and not this entry's.'''
+reason = '''
+A bare line number is a line of domains.md; "the text" is t823-mint-no-width.kore.
+(1) The text. One module. SortInt{} is hooked INT.Int (the text:3). SortW{} is declared with no attribute (:5): its name is no numeral after Sort, and it carries no nat. Sort8{} carries nat{}("8") (:7). SortMInt{W} is the parametric sort hooked MINT.MInt (:8). LblInt2MInt{W}(SortInt{}) : SortMInt{W} is hooked MINT.integer (:10), LblroundMInt{W1, W2}(SortMInt{W2}) : SortMInt{W1} MINT.round (:11), and LblbitwidthMInt{W}(SortMInt{W}) : SortInt{} MINT.bitwidth (:12): the library's signatures (2906, 2926, 3066), with sort parameters. Each has a functional axiom whose sort parameters bind the symbol's (:14-16). One MInt literal is written, 5p8 at SortMInt{Sort8{}} (:18); none at SortMInt{SortW{}}.
+(2) Which instances pass the signature test. A declaration with sort parameters is one symbol per instance, and kk:t405-hook-attribute [ruling.kore] (2)'s test is passed or failed per instance: an instance passes where each position the library's signature holds MInt{Width} at is SortMInt{X}, SortMInt hooked MINT.MInt, with X writing a width, the same X at every position of one Width (kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and (4)). Sort8{} writes 8: the literal 5p8 sits at SortMInt{Sort8{}} (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), and its two marks agree on 8 besides. SortW{} writes no width: a sort's width is written by an MInt literal at SortMInt{X} or by X's own marks, its name and nat (kk:t454-sort-parametric-hook-signature reason (6); kk:t800-mint-kore-width (2), (3a)), and SortW{} has none of the three; kk:t800-mint-kore-width (8) records that no reading of its point gives such a sort a width. The same holds of every other sort of the text, SortInt{} and every SortMInt{X} among them: no literal sits at SortMInt of it, its name is no numeral after Sort, and it carries no nat. So every instance with SortW{}, or any sort other than Sort8{}, at a Width fails the test: LblInt2MInt{SortW{}}, LblroundMInt{SortW{}, Sort8{}}, LblroundMInt{Sort8{}, SortW{}}, LblbitwidthMInt{SortW{}}.
+(3) What K's text states at those instances. Each of the three sentences states its value through a width:
+  - Int2MInt: "Care must be given to ensure that the sort context where the `Int2MInt` operator appears has the correct bitwidth, as this will influence the width of the resulting `MInt`" (2917-2920); its value is the machine integer of MInt{N} congruent to I modulo 2^N, N the width of the sort context (kk:t526-int-to-mint).
+  - roundMInt: "The resulting `MInt` will be truncated starting from the most significant bit if the resulting width is smaller than the input" and zero-extended "if the resulting width is larger than the input" (3059-3063); its value is stated by comparing the two widths (kk:t562-mint-round).
+  - bitwidthMInt: "the number of bits of width in an MInt" (2903), the width N at every machine integer of MInt{N} (kk:t496-mint-bitwidth).
+  The elements of an MInt sort are described at a width only: MInt{N} is exactly the 2^N machine integers of N bits (kk:t810-mint-carrier), and no sentence says what an element of an MInt sort that writes no width is. So at an instance with a position of no width, each sentence names no value: Int2MInt's has no N to take the residue by, roundMInt's no pair of widths to compare, and bitwidthMInt's no width of its argument to count, its argument being no machine integer K's text describes. And no sentence states that there is none: domains.md 2869-3073 states no absence of a value of any of the three at any argument, and declares each total (2906, 2926, 3066). These instances are, for the hook, of kk:t405-hook-attribute B's third kind: K's text says nothing of the argument.
+(4) What the hook attribute adds there, by every route.
+  - The symbol convention is stated at the instances that pass the signature test (kk:t405-hook-attribute [ruling.kore] (2); kk:t454-sort-parametric-hook-signature [ruling.kore] (2)), and these fail it ((2)), so it adds nothing there.
+  - They are instances at sorts at which K's text does not state the hook, which kk:t405-hook-attribute A leaves to kk:t207-hook-result-sort (7). Under that entry's reading rest the hook states nothing there. Under hook-carries the instance has the library operation's graph at its declared sorts, and that graph holds the pairs K's text states and the absences it states. By (3) it states neither at these instances: no value in the declared sort, and none outside it. So the scope that reading has where the library's stated value is no element of the declared result sort (the absence of a pair being the absence of a value, as at FFI.free's .K at a sort hooked INT.Int; kcore/open-points.toml, row hook-at-declared-sort) does not arise: there K's text states a value, here it states none, and where K's text says nothing of an argument the attribute states nothing (kk:t405-hook-attribute B).
+  - Read instead as a hook K's text describes nowhere at that signature, as kk:t405-hook-attribute (14) rules a hook no sentence describes, the attribute again states nothing, and only the declaration's other sentences constrain the application.
+  So under each reading of kk:t207-hook-result-sort (7), and by whichever of these routes the instance is read, the hook adds no sentence at it. That is what holds_under records of that entry; and of kk:t800-mint-kore-width, that SortW{} writes no width under each of its readings, and Sort8{} writes 8 under each ((2); kk:t800-mint-kore-width (4)), so its readings change neither which instances fail the test here nor what they denote.
+(5) What the written text states there. The functional axioms (the text:14-16) bind the symbols' sort parameters, so each is stated of every instance of them, as an axiom is stated of every instance of the sort variables it binds (kk:t454-sort-parametric-hook-signature [ruling.kore] (3)). Such an axiom states that the symbol, at every element of its argument sorts, denotes exactly one element (introduction-to-matching-logic.tex:960-964). By (4) no sentence states which. So each application at the failing instances has exactly one value and no sentence names it, the form of kk:t296-total-silent-hook at a total hook K's text gives no value at:
+  - LblInt2MInt{SortW{}}(I) and LblroundMInt{SortW{}, Sort8{}}(M) are each one element of SortMInt{SortW{}}. Of that sort K's text states nothing: kk:t810-mint-carrier states the carrier of an MInt sort at a width only, and the hook of a sort states the domain K's text names for it (kk:t405-hook-attribute D), which at a sort of no width is none. So the sort's carrier is any non-empty set, and the application any one element of it.
+  - LblroundMInt{Sort8{}, SortW{}}(Y) is one element of SortMInt{Sort8{}}, which is the 256 machine integers of 8 bits (kk:t810-mint-carrier): one of them, none named.
+  - LblbitwidthMInt{SortW{}}(Y) is one element of SortInt{}, an integer (kk:t405-hook-attribute D): one integer, none named.
+(6) The reading no-value, weighed. It would hold that a MINT hook has no value at a sort of no width, the library stating its values at widths only. No sentence states that absence ((3)), and the hook attribute states an absence only where K's text states one (kk:t405-hook-attribute B), which is not the case of a value stated outside the declared sort ((4)). Against the written text: a symbol is interpreted at every element of its argument sorts (introduction-to-matching-logic.tex:704-713), so under it LblInt2MInt{SortW{}} denotes nothing at every integer while the axiom at :14, at the instance W = SortW{}, states one element there; no interpretation satisfies both. The axiom's W ranges over every sort of the signature, and every sort but Sort8{} writes no width ((2)), so under that reading the text has no model at all, while taking each failing application to be any one element of its sort gives it one ((7)). That is kk:t296-total-silent-hook (4)'s argument at these instances: a hook's silence at an argument is silence about which value it has there, not a statement that it has none. So no-value is no reading of the text.
+(7) The text has a model. Take MInt{8}'s machine integers at SortMInt{Sort8{}}, the values kk:t526-int-to-mint, kk:t562-mint-round and kk:t496-mint-bitwidth state at the instances that pass, and at each failing instance any one element of its result sort at each argument, the carrier of each SortMInt{X} of no width being any non-empty set. Every written sentence holds, and no convention adds a sentence at the failing instances ((4)).
+(8) The step most open to reversal is (3)'s claim that K's text states no value at these instances, rather than a value outside the declared sort. Were Int2MInt's sentence read as stating that its value is always a machine integer of some width, and an element of SortMInt{SortW{}} held to be none, the instance would be of FFI.free's kind, hook-carries would give it no value, and with the written functional axiom the text would have no model under that reading. Against it: the sentence makes the result's width the sort context's, and at a context of no width it names none; and no sentence says what the elements of SortMInt{SortW{}} are, so none says that a machine integer is not one of them.
+(9) Not ruled here.
+  - The same hooks declared function and not total at such an instance: LIST.sizeMInt (1040), BYTES.getMInt (2119), and the MINT hooks declared without total (3005-3008, 3013-3015). Their function attribute bounds the application to at most one value, and whether it has one, where no sentence states a value, is the point kk:t468-rand-uuid-results rules of a hooked symbol that is not total, as kk:t405-hook-attribute (14) routes it.
+  - The other total MINT hooks at an instance of no width (MINT.svalue, MINT.uvalue, the arithmetic and the comparisons, MINT.sext, MINT.bytes2MInt, MINT.MInt2bytes), and the total MInt variant BYTES.lengthMInt (lengthBytes at MInt{Width}, 2206), whose result's width no argument carries: each its own sentence's point, though (4) and (5) give one unnamed value wherever that sentence names its value through a width and the text states the application's totality by a sentence.
+  - Which sorts write a width beyond a sort with an MInt literal at it or with both marks agreeing: kk:t800-mint-kore-width. A K text's MInt sort whose parameter is no numeral. What kompile writes for the library's declarations of these hooks: this text writes the functional axioms itself.
+(10) Coverage. Read: domains.md 2869-3073 (MINT whole); kk:t800-mint-kore-width (1)-(8), kk:t454-sort-parametric-hook-signature reason (6) and [ruling.kore] (2)-(4), kk:t405-hook-attribute A, B, D, (5), (14) and [ruling.kore] (2), kk:t207-hook-result-sort (7) and kcore/open-points.toml's row hook-at-declared-sort, kk:t296-total-silent-hook, kk:t810-mint-carrier.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2917-2920 (K 7.1.337)"
+quote = "You can also convert from an `Int` to an `MInt` using `Int2MInt`. Care must be given to ensure that the sort context where the `Int2MInt` operator appears has the correct bitwidth, as this will influence the width of the resulting `MInt`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2926 (K 7.1.337)"
+quote = "syntax {Width} MInt{Width} ::= Int2MInt(Int) [function, total, hook(MINT.integer), smt-hook(int2bv)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:3059-3063 (K 7.1.337)"
+quote = "You can convert an `MInt` of one width to another width with `roundMInt`. The resulting `MInt` will be truncated starting from the most significant bit if the resulting width is smaller than the input. The resulting `MInt` will be zero-extended with the same low-order bits if the resulting width is larger than the input."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3066 (K 7.1.337)"
+quote = "syntax {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) [function, total, hook(MINT.round)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2903 (K 7.1.337)"
+quote = "You can get the number of bits of width in an MInt using `bitwidthMInt`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2906 (K 7.1.337)"
+quote = "syntax {Width} Int ::= bitwidthMInt(MInt{Width})   [function, total, hook(MINT.bitwidth)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = "The syntax of machine integers in K is the same as arbitrary-precision integers (i.e., an optional sign followed by a sequence of digits) except that machine integers always end in a suffix `pN` where `N` is an integer indicating the width in bits of the integer. The `MInt` sort is parametric, and this is reflected in the literals. For example, the sort of `0p8` is `MInt{8}`."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
+quote = '''states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$; i.e. $f$ is a total function.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[[note]]
+implementation = "haskell"
+text = "kore-parser 0.1.155 (the K 7.1.337 toolchain), run with --verify on t823-mint-no-width.kore, exits 0: it accepts the text as a well-formed definition, sort-parametric hooked symbols and the functional axioms binding their sort parameters included (measured 2026-11-30). Evidence of validity only; no value was computed."
+
+[rules]
+hook = ["MINT.integer", "MINT.round", "MINT.bitwidth"]

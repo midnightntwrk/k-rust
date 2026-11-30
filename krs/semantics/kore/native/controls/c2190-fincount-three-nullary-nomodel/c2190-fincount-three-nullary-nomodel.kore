@@ -1,0 +1,8 @@
+[]
+module C2190-FINCOUNT-THREE-NULLARY-NOMODEL
+  // T is Bool's domain by its sort hook: two elements, which cannot hold a, b and c pairwise apart
+  hooked-sort SortT{} [hook{}("BOOL.Bool")]
+  symbol Lbla{}() : SortT{} [constructor{}()]
+  symbol Lblb{}() : SortT{} [constructor{}()]
+  symbol Lblc{}() : SortT{} [constructor{}()]
+endmodule []

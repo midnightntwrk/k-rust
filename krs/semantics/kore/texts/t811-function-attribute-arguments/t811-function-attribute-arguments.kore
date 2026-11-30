@@ -1,0 +1,11 @@
+[]
+module T811-FUNCTION-ATTRIBUTE-ARGUMENTS
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // the function attribute written with an argument
+  symbol Lblf{}(SortA{}) : SortA{} [function{}("x")]
+  // the function attribute written with a sort parameter
+  symbol Lblg{}(SortA{}) : SortA{} [function{SortA{}}()]
+  // the function attribute as kompile writes it, for comparison
+  symbol Lblh{}(SortA{}) : SortA{} [function{}()]
+endmodule []

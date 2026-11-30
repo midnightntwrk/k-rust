@@ -1,0 +1,7 @@
+[]
+module C2191-FINCOUNT-TWO-NULLARY-VALUE
+  // T is Bool's domain by its sort hook: two elements, a and b apart
+  hooked-sort SortT{} [hook{}("BOOL.Bool")]
+  symbol Lbla{}() : SortT{} [constructor{}()]
+  symbol Lblb{}() : SortT{} [constructor{}()]
+endmodule []

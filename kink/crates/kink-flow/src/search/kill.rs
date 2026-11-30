@@ -341,13 +341,19 @@ impl Search<'_, '_> {
         // as its record does (step 7).
         let mut differences = BTreeMap::<String, Value>::new();
         let mut witness = None;
+        // The programs whose records and ends records the canonical call's slices wrote as each
+        // finished ([`Search::kill_slices`]), by record key.
+        let mut sliced = BTreeSet::<String>::new();
         let mut source = SOURCE_SEARCH;
         // The killer the row names, once a call or the records give it (its status decides
         // whether it is one).
         let mut killer = None;
         // Tier 2: the recorded killer, when it is a program of O with no valid record, alone.
         if let Some(k) = self.recorded_candidate(&mutation.id).filter(|k| !known(*k)) {
-            match self.call(generation, &[k]) {
+            // The recorded killer alone: no slice, but a heartbeat while it runs.
+            let beat = self.progress.slice_started(0, 1, 1);
+            let alone = progress::with_heartbeat(beat, || self.call(generation, &[k]));
+            match alone {
                 (wall_ms, Err(error)) => {
                     calls.push((vec![k], json!("error"), wall_ms));
                     return Some(self.corpus_error(row, error, &calls, executed));
@@ -406,7 +412,18 @@ impl Search<'_, '_> {
                     .zip(first_cached)
                     .map(|(search, cut)| search[cut]);
             } else {
-                match self.call(generation, &live_order) {
+                // The call runs in slices, each caching its outcomes once done
+                // ([`Search::kill_slices`]); the slices fold into this one call.
+                match self.kill_slices(
+                    generation,
+                    &live_order,
+                    identity,
+                    mutation,
+                    &mut row,
+                    &order,
+                    &mut witness,
+                    &mut sliced,
+                ) {
                     (wall_ms, Err(error)) => {
                         calls.push((live_order.clone(), json!("error"), wall_ms));
                         return Some(self.corpus_error(row, error, &calls, executed));
@@ -556,15 +573,19 @@ impl Search<'_, '_> {
         });
         // Step 7: the records of the live calls. A program both calls ran has one record, the
         // second call's (the store keeps the last of equal program digests and counts each
-        // program once).
+        // program once). The canonical call's slices wrote theirs as each finished
+        // ([`Search::kill_slices`]), so only the recorded killer's call's records of the
+        // programs no slice ran are written here, as the one write over both calls leaves them.
         let records = runs
             .iter()
             .flat_map(|(_, run, causes, opens)| self.live_records(run, &differences, causes, opens))
+            .filter(|(program, _)| !sliced.contains(program))
             .collect::<Vec<_>>();
         // A program both calls ran has one ends record, the second call's.
         let ends = runs
             .iter()
             .flat_map(|(_, run, ..)| self.live_ends(run))
+            .filter(|(program, _)| !sliced.contains(program))
             .collect::<BTreeMap<_, _>>()
             .into_iter()
             .collect::<Vec<_>>();
@@ -684,11 +705,18 @@ impl Search<'_, '_> {
             let mut merged: Option<LiveCall> = None;
             let mut folded = 0;
             let mut wall_total = 0;
-            for (index, slice) in self.full_slices(&live_order).into_iter().enumerate() {
+            let slices = self.full_slices(&live_order);
+            let count = slices.len();
+            let mut done = 0;
+            for (index, slice) in slices.into_iter().enumerate() {
                 // A slice after the first: the mutant already ran unrefused in this row, so the
                 // pool queues every program at once with no lead ([`Search::run_ahead`]).
                 self.mutant_ran = index > 0;
-                let (wall_ms, result) = self.call(generation, &slice);
+                let beat = self
+                    .progress
+                    .slice_started(done, live_order.len(), slice.len());
+                let (wall_ms, result) =
+                    progress::with_heartbeat(beat, || self.call(generation, &slice));
                 self.mutant_ran = false;
                 wall_total += wall_ms;
                 let live = match result {
@@ -741,6 +769,15 @@ impl Search<'_, '_> {
                         panic!("{}", crate::results::STOPPED);
                     }
                 });
+                done += slice.len();
+                self.progress.slice_done(
+                    index + 1,
+                    count,
+                    done,
+                    live_order.len(),
+                    slice.len(),
+                    index + 1 == count,
+                );
                 folded += 1;
                 merged = Some(match merged {
                     None => live,
@@ -1533,6 +1570,209 @@ impl Search<'_, '_> {
         row.insert("detail".into(), json!(error.detail));
         (finish(row, None, None, self.calls(calls), executed), true)
     }
+}
+
+impl Search<'_, '_> {
+    /// The first-kill canonical call over `live` (the programs of O with no valid record, in O's
+    /// order) in consecutive slices of its order C, each slice's outcome records and mutant ends
+    /// records written as soon as its call and drift check are done (README 7.5.3 step 8, "When
+    /// records are written"), so a stopped run keeps every slice that finished; the keys written
+    /// go into `sliced`. A slice holds at most [`Search::full_slice`] programs, as a full row's
+    /// does; L is one slice where tier 1 is off or for a grammar mutant ([`Search::full_slices`]).
+    ///
+    /// The first slice is the unsliced call itself (the same programs, so the same baseline
+    /// requests, drift check, admission, lead and witness order C) with the mutant running only
+    /// the first slice's tests of C (kink-campaign `BaselineSession::set_mutant_test_limit`), so
+    /// C is known before any other slice runs. Each later slice is a call over the next places
+    /// of C. They stop at the first slice that kills, or whose mutant is refused: the unsliced
+    /// call stops at its first kill too.
+    ///
+    /// Why the slices fold into the unsliced call. A record is a function of its key, and
+    /// wherever tier 1 is on a program's outcome does not depend on which programs ran before
+    /// it in the call (module documentation, step 2), so each program a slice runs gets the
+    /// outcome, evidence and record the unsliced call gives it. The slices run consecutive
+    /// places of C, and a run of places of C is witnesses then the rest, each in O's order, so a
+    /// later slice's own witness order is the order it is given. So the slices run exactly the
+    /// places of C up to and including the first kill, as the unsliced call does: a slice runs
+    /// only when every place before it ran with no kill. The merged call ([`merge_kill_slice`])
+    /// lists every test of C in order, those past the kill skipped, with the first slice's
+    /// baseline evidence and recording (it asked for every program's baseline run), so its
+    /// plan, report, entries and records are the unsliced call's; the later slices' baseline
+    /// requests, which re-ask what the first slice asked, leave the document's `baseline_runs`
+    /// ([`crate::results::BaselineRunner::uncount_since`]).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn kill_slices(
+        &mut self,
+        generation: &CandidateGeneration<'_>,
+        live: &[usize],
+        identity: Option<Sha256Digest>,
+        mutation: &Mutation,
+        row: &mut Map<String, Value>,
+        order: &[usize],
+        witness: &mut Option<EditWitness>,
+        sliced: &mut BTreeSet<String>,
+    ) -> (u64, Result<LiveCall, CorpusError>) {
+        let size = if self.tier1.is_none() || !self.starts.is_empty() {
+            usize::MAX
+        } else {
+            self.full_slice().max(1)
+        };
+        let total = live.len();
+        let slices = total.div_ceil(size.min(total).max(1));
+        let mut wall_total = 0;
+        let mut merged: Option<LiveCall> = None;
+        let mut done = 0;
+        // The last slice's index. A first slice that ended the call (it killed within its
+        // limit, or ran every place) made a plan the unsliced call makes, and its report.
+        let mut index_last = 0;
+        for index in 0.. {
+            // The places of C this slice runs: the first `size` (the first slice, before C is
+            // known), else the next `size` after those the slices before ran.
+            let call: Vec<usize> = match &merged {
+                None => live.to_vec(),
+                Some(earlier) => earlier.order[done..].iter().copied().take(size).collect(),
+            };
+            let running = if merged.is_none() {
+                size.min(total)
+            } else {
+                call.len()
+            };
+            let beat = self.progress.slice_started(done, total, running);
+            let before = self.runner.baseline_counts();
+            self.call_limit = (merged.is_none() && size < total).then_some(size);
+            self.mutant_ran = merged.is_some();
+            let (wall_ms, result) = progress::with_heartbeat(beat, || self.call(generation, &call));
+            self.call_limit = None;
+            self.mutant_ran = false;
+            if merged.is_some() {
+                self.runner.uncount_since(before);
+            }
+            wall_total += wall_ms;
+            let slice = match result {
+                Ok(slice) => slice,
+                Err(error) => return (wall_total, Err(error)),
+            };
+            self.set_witnesses(row, order, &slice, witness);
+            if slice.mutant.plan.mutant_failure.is_some() {
+                // A mutant-scope failure dominates every test, as in one call: the row is this
+                // call's alone, over every program of L; earlier slices' records stay, each made
+                // by an unrefused load of the same mutant.
+                let mut slice = slice;
+                if slice.mutant.plan.tests.is_empty() {
+                    slice.order = live.to_vec();
+                }
+                return (wall_total, Ok(slice));
+            }
+            verdict_claims(row, &slice.mutant.plan.claims, |claims| {
+                claims_value(self.spec.validator.baseline(), claims)
+            });
+            let causes = entry_causes(
+                &slice,
+                self.runner.end_reader(),
+                &self.slot_names(),
+                self.manifest.budget,
+            );
+            let open = entry_opens(&slice);
+            let records = self.live_records(&slice.mutant, &slice.differences, &causes, &open);
+            let ends = self.live_ends(&slice.mutant);
+            self.write_records(identity, mutation, row, &records, &ends, witness.as_ref());
+            sliced.extend(records.iter().map(|(program, _)| program.clone()));
+            sliced.extend(ends.iter().map(|(program, _)| program.clone()));
+            #[cfg(test)]
+            crate::results::FULL_SLICE_WRITES.with(|writes| {
+                writes.borrow_mut().push(records.len());
+                if crate::results::STOP_AFTER_SLICES.with(std::cell::Cell::get)
+                    == Some(writes.borrow().len())
+                {
+                    panic!("{}", crate::results::STOPPED);
+                }
+            });
+            let ran = slice
+                .mutant
+                .plan
+                .tests
+                .iter()
+                .filter(|test| test.run != TestRun::SkippedAfterKill)
+                .count();
+            let killed = first_killer(&slice).is_some();
+            done += ran;
+            self.progress
+                .slice_done(index + 1, slices, done, total, ran, killed || done >= total);
+            let merged_now = match merged {
+                None => slice,
+                Some(earlier) => merge_kill_slice(earlier, slice),
+            };
+            let finished = killed || done >= merged_now.order.len();
+            merged = Some(merged_now);
+            index_last = index;
+            if finished {
+                break;
+            }
+        }
+        let mut live = merged.expect("L is not empty, so it has a slice");
+        if index_last == 0 {
+            // One slice is the unsliced call, its report the call's own.
+            return (wall_total, Ok(live));
+        }
+        // The merged call's report is kink-campaign's fold over its plan, as one call's is (a
+        // first slice cut by its limit reports only the tests it ran).
+        match self.assemble(&[], Some((&live.order, &live.mutant.plan))) {
+            Ok(report) => live.mutant.report = report,
+            Err(failure) => {
+                return (
+                    wall_total,
+                    Err(CorpusError {
+                        reason: "campaign-refused".into(),
+                        detail: format!(
+                            "the slices of the call over {:?} do not form one plan: {failure}",
+                            self.ids(&live.order)
+                        ),
+                    }),
+                );
+            }
+        }
+        (wall_total, Ok(live))
+    }
+}
+
+/// The first-kill call `earlier` (the first slice, whose plan lists every test of the call's
+/// order C, those past its limit skipped, or the slices merged so far) with its next slice
+/// `later` (a call over the next places of C; [`Search::kill_slices`]) folded in: each test of
+/// `later` takes its place in the plan, its evidence, recording and kill evidence follow, and the
+/// order, the witness and the baseline evidence and recording stay the first slice's, which
+/// asked for every program's baseline run. The report is folded again by the caller.
+fn merge_kill_slice(mut earlier: LiveCall, later: LiveCall) -> LiveCall {
+    let LiveCall {
+        mutant,
+        recording,
+        differences,
+        ..
+    } = later;
+    for test in mutant.plan.tests {
+        if let Some(held) = earlier
+            .mutant
+            .plan
+            .tests
+            .iter_mut()
+            .find(|held| held.test_id == test.test_id)
+        {
+            *held = test;
+        }
+    }
+    earlier.mutant.evidence.extend(mutant.evidence);
+    for (id, runs) in recording.mutants {
+        match earlier
+            .recording
+            .mutants
+            .iter_mut()
+            .find(|(held, _)| *held == id)
+        {
+            Some((_, held)) => held.extend(runs),
+            None => earlier.recording.mutants.push((id, runs)),
+        }
+    }
+    earlier.differences.extend(differences);
+    earlier
 }
 
 /// The live call over two consecutive slices of a full row's programs L (`earlier`, then

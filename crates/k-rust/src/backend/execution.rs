@@ -102,7 +102,8 @@ pub struct BackendRunOptions {
     /// writes its `<generatedCounter>` content under `start-counter`'s `initializer-value`
     /// ([`crate::kompile::AdmittedStart::content_readings`]). A default-mode run records each on
     /// every path, and a strict run stops at the start unless [`Self::named_readings`] grants
-    /// the reading. Empty for a request's own pattern.
+    /// the reading. `kore-exec` takes them as its caller states them (`--start-readings`, the
+    /// `readings` its configure step returned); empty for a pattern as written.
     pub start_readings: Vec<k_rust_backend::open_point::ParameterReading>,
     /// How the run or search reads the parameters of KCore's registry (`--strict-readings`
     /// asks for strict; `k_rust_backend::open_point`).

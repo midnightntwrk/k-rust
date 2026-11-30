@@ -1,0 +1,25 @@
+[]
+module C2153-MINTHOST-T473-MINT2BYTES
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; B is Bytes's domain and N Int's; Word has no attribute; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortWord{} []
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // the hooks by their attributes, total or not as K's text declares them (domains.md:2933, 2082-2216)
+  hooked-symbol Lblm2b{}(SortM{SortWord{}}) : SortB{} [function{}(), total{}(), hook{}("MINT.MInt2bytes"), functional{}()]
+  hooked-symbol Lbllen{}(SortB{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.length"), functional{}()]
+  hooked-symbol Lblget{}(SortB{}, SortN{}) : SortN{} [function{}(), hook{}("BYTES.get")]
+  // go steps to c(len(m2b(258p256)), get(m2b(258p256), 0), get(m2b(258p256), 29), get(m2b(258p256), 30), get(m2b(258p256), 31), get(m2b(1p256), 31))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllen{}(Lblm2b{}(\dv{SortM{SortWord{}}}("258p256"))), Lblget{}(Lblm2b{}(\dv{SortM{SortWord{}}}("258p256")), \dv{SortN{}}("0")), Lblget{}(Lblm2b{}(\dv{SortM{SortWord{}}}("258p256")), \dv{SortN{}}("29")), Lblget{}(Lblm2b{}(\dv{SortM{SortWord{}}}("258p256")), \dv{SortN{}}("30")), Lblget{}(Lblm2b{}(\dv{SortM{SortWord{}}}("258p256")), \dv{SortN{}}("31")), Lblget{}(Lblm2b{}(\dv{SortM{SortWord{}}}("1p256")), \dv{SortN{}}("31")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortN{}, Y5:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortN{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortN{}, Y5:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}), \and{SortN{}}(X2:SortN{}, Y2:SortN{}), \and{SortN{}}(X3:SortN{}, Y3:SortN{}), \and{SortN{}}(X4:SortN{}, Y4:SortN{}), \and{SortN{}}(X5:SortN{}, Y5:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblm2b{}(K0:SortM{SortWord{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lbllen{}(K0:SortB{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, \exists{SortS{}}(X1:SortN{}, \exists{SortS{}}(X2:SortN{}, \exists{SortS{}}(X3:SortN{}, \exists{SortS{}}(X4:SortN{}, \exists{SortS{}}(X5:SortN{}, Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
