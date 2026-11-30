@@ -1,7 +1,7 @@
 []
 module T815-DV-OUTSIDE-DOMAIN
-  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
-  symbol Lbla{}() : SortInt{} [function{}(), total{}()]
-  // "7.0" is no string of Int's token syntax: the \dv's string names no integer
-  axiom{R} \equals{SortInt{}, R}(Lbla{}(), \dv{SortInt{}}("7.0")) []
+  hooked-sort SortFloat{} [hasDomainValues{}(), hook{}("FLOAT.Float")]
+  symbol Lbla{}() : SortFloat{} [function{}(), total{}()]
+  // "f" is a literal of Float under no reading of kk:t90-float-literal-forms: the \dv's string names no float
+  axiom{R} \equals{SortFloat{}, R}(Lbla{}(), \dv{SortFloat{}}("f")) []
 endmodule []
