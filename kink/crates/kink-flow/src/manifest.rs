@@ -725,6 +725,17 @@ pub struct Budget {
     /// job starts and never what it gives. Absent (the default): `run --jobs` admits every job on
     /// the reserve alone and its document says so (`admitted_on_reserve`).
     pub memory_mb: Option<u64>,
+    /// `resolve_memory_mb`: the declared peak memory, in MiB, of one mutation's resolution, the
+    /// load of its edited definition that `run --jobs` makes on the command's jobs before any
+    /// mutation runs ([`crate::search`], `resolve_live`). A resolution loads and parses the
+    /// definition but compiles and runs nothing, so it holds far less than a baseline run or a
+    /// mutation's runs, which `memory_mb` states. Measured on krs's native kore.k (2026-11-30,
+    /// 1.34 MB of K): the first resolution of a run raised the resident memory by 397 MB, each
+    /// later one by at most 90 MB. As `memory_mb`, a declaration, never measured by kink, and no
+    /// bound of any run: no key, digest, record or lock names it, so it changes when a
+    /// resolution starts, never what it gives. Absent (the default): a resolution is charged
+    /// `memory_mb`, as before.
+    pub resolve_memory_mb: Option<u64>,
 }
 
 impl Default for Budget {
@@ -737,6 +748,7 @@ impl Default for Budget {
             baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             memory_mb: None,
+            resolve_memory_mb: None,
         }
     }
 }
@@ -2401,6 +2413,7 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
             "baseline_max_polls",
             "smt_resource_limit",
             "memory_mb",
+            "resolve_memory_mb",
         ],
     )?;
     let smt_resource_limit = positive(
@@ -2443,6 +2456,10 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
         memory_mb: budget
             .contains_key("memory_mb")
             .then(|| positive(budget, "budget", "memory_mb", 1))
+            .transpose()?,
+        resolve_memory_mb: budget
+            .contains_key("resolve_memory_mb")
+            .then(|| positive(budget, "budget", "resolve_memory_mb", 1))
             .transpose()?,
     })
 }

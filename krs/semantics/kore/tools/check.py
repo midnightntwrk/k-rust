@@ -189,6 +189,14 @@ not-a-value or nomodel: SCHEMA.md 2.4, "A reading's value"). A reading of such a
 fails the registry rule, whether or not another of its readings has one (k-rust-a8, 2026-11-28: no
 entry is pending any more), and a value outside the five is a schema fault.
 
+Every run checks the id numbers (a8, 2026-11-30): within each of cases/ (cNN), texts/ (tNN) and
+native/controls/ (cNNNN), no two directories carry the same number (compared as integers, so c0258
+and c258 clash), since a number names one entry or control (a mutant's name takes a text's tNNN).
+A clash fails the run and names every directory of the number; a clash between two branches thus
+fails at whichever lands second. The spaces are separate (case c60 and control c60 are no clash),
+and malformed/ is outside the check: its programs share a number by design (n23-dup-module,
+n23-dup-sort, ...).
+
 An implementation that differs from the ruling under a disposition is not a failure, whichever
 implementation it is. The implementations are the rows of evidence.json and, for a case, kore.k
 as krust runs it now: kore.k is kompiled once with `krust kcompile` (cached in the build directory
@@ -4195,6 +4203,41 @@ def rests_on_faults(package):
             for cycle in rests_on_cycles(entries)]
 
 
+# the directories whose leading number must be unique: (directory under the package, id letter)
+ID_SPACES = (('cases', 'c'), ('texts', 't'), (f'{NATIVE}/controls', 'c'))
+
+
+def id_number(name, letter):
+    """The number of a directory name `<letter><digits>-<slug>` (or `<letter><digits>`) as an
+    integer, None for a name of another form."""
+    head = name.split('-', 1)[0]
+    digits = head[1:]
+    if head[:1] == letter and digits.isascii() and digits.isdigit():
+        return int(digits)
+    return None
+
+
+def id_clashes(root, letter):
+    """number -> the sorted names of root's directories that carry it, for each number carried by
+    two or more; {} where root is no directory."""
+    if not os.path.isdir(root):
+        return {}
+    by_number = {}
+    for name in os.listdir(root):
+        n = id_number(name, letter)
+        if n is not None and os.path.isdir(os.path.join(root, name)):
+            by_number.setdefault(n, []).append(name)
+    return {n: sorted(names) for n, names in sorted(by_number.items()) if len(names) > 1}
+
+
+def id_clash_faults(package):
+    """A fault line per number that two or more directories of one id space carry (ID_SPACES)."""
+    return [f'ids: FAIL {space}: {letter}{n} is the number of {len(names)} directories: '
+            + ', '.join(names)
+            for space, letter in ID_SPACES
+            for n, names in id_clashes(os.path.join(package, space), letter).items()]
+
+
 def families_required(package):
     """Whether every entry must carry a family: the package is this tool's own catalogue
     (krs/semantics/kore, the directory above tools/). Keyed on the path, not on the entries, so
@@ -4344,6 +4387,9 @@ def main(args, package=PACKAGE):
     cycles = rests_on_faults(package)
     for line in cycles:
         print(line)
+    clashes = id_clash_faults(package)
+    for line in clashes:
+        print(line)
     exe = kc = None
     kompile_ms = 0
     if run:
@@ -4392,7 +4438,7 @@ def main(args, package=PACKAGE):
     print('end defaults: ' + ', '.join(f'{n} {s}' for s, n in counted_ends.items())
           + f', {len(ends["faults"])} faults (kink.lock records one killer per mutant)')
     fine = (passed == len(entries) and registry_fine and readings_fine and not cycles
-            and not ends['faults'])
+            and not clashes and not ends['faults'])
     own = differences.pop(INTERPRETER, 0)
     counted = ', '.join(f'{n} {s}' for s, n in statuses.items())
     recorded = ', '.join(f'{impl} {n}' for impl, n in sorted(differences.items())) or 'none'

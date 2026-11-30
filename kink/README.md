@@ -50,7 +50,7 @@ Its corpus is `<package>/kink/`, with a `FLOW.toml` whose `[spec]` is `krs = { p
    `kink-flow check FLOW.toml --mutations MUTATIONS.toml` resolves every mutation without compiling or running anything: it shows each edited rule (or grammar declaration) before and after, and refuses a mutation that does not resolve (a stale anchor, overlapping edits, an edit of a sentence that is neither a rule nor a grammar declaration) with what to do next.
    A mutant kink does not compile is found only by `run` (status `not-admitted`).
    A list may also name the default grammar operator set (`[[mutation]] id = "grammar"`, `grammar = "default"`) or the grammar forms it wants (`grammar = { forms = [...] }`), which `check` and `run` expand into one grammar mutation per generated patch of the syntax module's grammar ([`crates/kink-flow/README.md`](crates/kink-flow/README.md), "A generated grammar set").
-   Every run report lists the rules no mutation targets yet (`untargeted_rules`, with each rule's K text and how to address it).
+   Every run report of the whole list lists the rules no mutation targets yet (`untargeted_rules`, with each rule's K text and how to address it); `run --only` (outside `--verify`), which resolves only the mutations it selects, reports them as not checked.
 4. **Kill search with an outcome cache.** `kink-flow run` checks, for each mutation, whether some program's final configuration changes.
    It reports the survivors: mutations no program kills. While one is unaccounted, `run` exits 1: a mutations run is a check, and an unexplained survivor is an obligation of the corpus it does not meet.
    For each survivor, write a program that kills it; or argue that no program can and drop the mutation, or keep it with the argument in its `misunderstanding` and `expect = "survive"`, which makes `run` fail if a program ever kills it; or, where the corpus should kill it and cannot yet, waive it in `FLOW.toml` (`[[waiver]] check = "mutation"`, citing what it rests on), which lapses once a program kills it; then run again (kink-flow README, "Every survivor is accounted for").
@@ -466,7 +466,7 @@ Argue why, then drop it from `MUTATIONS.toml`, or keep it with the argument in i
 The report (`run`'s output and `.kink-flow/report.json`, `kink-flow-run` version 52) holds the specification digest, the k-rust revision and the solver profile;
 `counts` per status; `survivors`, the ids of the mutations no program killed that a new program could kill;
 `unusable_programs`, every program that cannot kill (`{id, class, cause}`);
-`untargeted_rules`, every rule no mutation of the list targets (`{module, label, file, start_line, end_line, address, text}`, where `address` is the `rule` or `file` and `line` an edit can use);
+`untargeted_rules`, every rule no mutation of the list targets (`{module, label, file, start_line, end_line, address, text}`, where `address` is the `rule` or `file` and `line` an edit can use; null under `run --only` outside `--verify`, with `not_checked` saying why);
 and one row per mutation, in the list's order.
 
 A killed row names its `killer` and where the kill came from (`killer_source`):
