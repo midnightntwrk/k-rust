@@ -1133,6 +1133,14 @@ mod kink_tier {
                 (constructor @ ("nomodel" | "refused" | "unsupported"), [value]) => {
                     json!({ constructor: string_value(value, what) })
                 }
+                // SCHEMA 2.3's `unwritable = { sort, entry }`: a value the entry settles that the
+                // text's signature has no symbol to write.
+                ("unwritable", [sort, entry]) => json!({
+                    "unwritable": {
+                        "sort": string_value(sort, what),
+                        "entry": string_value(entry, what),
+                    }
+                }),
                 (constructor, arguments) => panic!(
                     "{what}: no view of `{constructor}` of {} arguments",
                     arguments.len()

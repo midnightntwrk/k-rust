@@ -246,9 +246,14 @@ impl HaltClass {
 }
 
 // One build is one profile only while this crate's `z3` feature and k-rust's `z3-inference` are
-// on together: in a workspace where another member enables k-rust's default features (k-rust's
-// own workspace), k-rust would run Z3 under a kink that selects and expects no-Z3. Fail the build
-// rather than reject every backend at run time.
+// on together. The `z3` feature forwards to `z3-inference`, but nothing forwards the other way:
+// `--features k-rust/z3-inference` on a kink package without `z3`, or another workspace member
+// that enables k-rust's default features, gives a k-rust that consults Z3 (its backend takes
+// `Z3Solver`, `k_rust::backend::z3_version` is `Some`) under a kink that names the no-Z3 profile,
+// so keys and locks would not name the solver that made their answers. Both facts are constants
+// of the build, so the build fails rather than any run refusing; the `z3-inference` side is
+// `k_rust::Z3_INFERENCE`, which the test `build_profile_agrees_with_k_rust_solver` ties to
+// `z3_version`.
 const _: () = assert!(
     cfg!(feature = "z3") == k_rust::Z3_INFERENCE,
     "kink-native's `z3` feature must be on exactly when k-rust's `z3-inference` is"
@@ -266,8 +271,8 @@ pub enum SolverProfile {
 
 impl SolverProfile {
     /// The profile this build of kink-native selects: `Z3` exactly when its `z3` feature is
-    /// on. The feature forwards to k-rust, so a backend of this build reports the same profile
-    /// unless another crate changed k-rust's features, which the adapter then rejects.
+    /// on, which the build requires to coincide with k-rust's `z3-inference` (the assertion
+    /// above), so a backend of this build runs in this profile.
     pub const BUILD: Self = if cfg!(feature = "z3") {
         Self::Z3
     } else {
@@ -4342,6 +4347,21 @@ fn host_stack_refused(refused: k_rust_backend::nesting::SegmentRefused) -> Execu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // The profile kink names is the solver k-rust consults: `Z3` exactly when k-rust reports a
+    // Z3 build. Run under both profiles (the default features and `--no-default-features`).
+    #[test]
+    fn build_profile_agrees_with_k_rust_solver() {
+        assert_eq!(
+            SolverProfile::BUILD == SolverProfile::Z3,
+            k_rust::backend::z3_version().is_some()
+        );
+        assert_eq!(k_rust::Z3_INFERENCE, k_rust::backend::z3_version().is_some());
+        #[cfg(feature = "z3")]
+        assert_eq!(SolverProfile::BUILD, SolverProfile::Z3);
+        #[cfg(not(feature = "z3"))]
+        assert_eq!(SolverProfile::BUILD, SolverProfile::NoZ3);
+    }
 
     use k_rust::kore::ast::Symbol;
 
