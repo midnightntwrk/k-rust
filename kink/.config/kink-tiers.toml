@@ -11,7 +11,10 @@
 # `external`; it belongs to no tier and only records a skip without `KINK_WORKSPACE`.
 # `kink/scripts/kink-tier.py lint` fails on an ignored test outside these modules (it would run
 # in no tier) and on a test inside one of them that is not ignored (it would run in the light
-# tier).
+# tier). Every whole-tier `kink-tier.py run` (no `--and`) checks the same first and fails before
+# running anything: the kink gate runs `run`, not `lint`, and an ignored test outside every tier
+# module is in no tier's filter, so no run would show it (six such tests sat outside their
+# `kink_tier` modules, unrun, until 2026-11-30).
 #
 # Budgets are wall seconds of one `kink/scripts/kink-tier.py run` at the default number of test
 # threads (one per CPU) on a 32-CPU host that the other jobs leave unloaded: the script samples
@@ -109,3 +112,133 @@ wall_s = 3600
 # have to be re-derived for it. A list here must come from re-running that measurement
 # (instrumenting each test binary to count its solver calls) on the tree it applies to.
 skip_binaries = []
+
+# Input sets: the kink tests that read a file outside kink, for the land check of a change to that
+# file by its own owner (KRS, KCore, the backend's sessions), who owes those tests and not the
+# kink gate. Each `[inputs.NAME]` names
+#   paths  the triggers: patterns of workspace-relative paths (`PurePosixPath.full_match`: `*`
+#          within one segment, `**` across segments) whose change the set's tests read;
+#   light  nextest filterset terms over light tests (held to tests outside every tier module);
+#   kink   terms over kink-tier tests (held to `kink_tier` modules).
+# `kink/scripts/kink-tier.py inputs --changed-from REV` reads the paths of `git diff --name-only
+# REV...HEAD` (or `inputs PATH...` the paths given), prints the sets they trigger and runs the
+# union of their terms in one cargo-nextest run of the fixed packages kink-native, kink-patch,
+# kink-flow and kink-campaign, whichever sets run (a smaller package set unifies other features
+# and rebuilds), with `--run-ignored all` when a kink term is among them, in the Z3 profile.
+# `inputs --list` prints every set; `inputs ... --dry-run` prints the command without running it.
+# `kink-tier.py lint` fails on a trigger that matches no tracked file and on a term that matches
+# no test of those packages in its tier, so a renamed or moved test cannot silently shrink a set:
+# a term names one test, or one binary, or a test-name pattern a set means to grow with.
+# A set says what kink reads, not what it guards: a kink change still owes the kink gate.
+
+# The k-rust passages and source texts kink pins by digest (testdata/k/passage.rs), and the
+# premises and registers that rest on them: all light (22 tests, 0.1 s once built, 2026-11-30).
+[inputs.pins]
+about = "k-rust passages and sources kink pins by digest"
+paths = [
+  "docs/compatibility.md",
+  "docs/backend-port.md",
+  "crates/k-rust/builtin/domains.md",
+  "crates/k-rust-backend/src/**",
+  "crates/k-rust/src/inner/**",
+  "crates/k-rust/src/kompile/**",
+  "crates/k-rust/src/definition/**",
+  "crates/k-rust-backend/tests/fixtures/**",
+]
+light = [
+  "binary(representation) & test(/_are_pinned$/)",
+  "binary(consistency) & test(=the_premise_k_rust_documents_is_pinned)",
+  "binary(exclusion) & test(=the_passages_the_census_leaves_to_the_run_list_are_pinned)",
+  "binary(exclusion) & test(=the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned)",
+  "binary(exclusion) & test(=implementation_chosen_hooks_are_k_rusts)",
+  "binary(census) & test(/^the_krypto_reference_is_/)",
+  "binary(run_facts) & test(/^the_passages_.*_are_pinned$/)",
+  "binary(run_facts) & test(=the_recording_path_kink_reads_is_pinned)",
+  "binary(trust_base) & test(=the_solver_reading_t_unsat_rests_on_is_pinned)",
+  "binary(data) & test(=the_data_judgement_kink_reads_is_pinned)",
+  "binary(data) & test(=a_decided_finding_is_never_assumed_and_its_name_is_refused)",
+  "binary(data) & test(=the_symbol_classes_kink_reads_are_decided_by_the_declaration)",
+  "package(kink-patch) & binary(claims) & test(=trusted_claims_are_pinned)",
+  "package(kink-patch) & binary(claims) & test(/^a_passage_pin_/)",
+  "binary(premise) & test(=the_premise_passages_are_pinned)",
+  "package(kink-patch) & binary(grammar) & test(=a_follow_restriction_has_no_place_in_k_rust_definitions)",
+  "package(kink-patch) & binary(grammar) & test(=the_ambiguity_reading_and_the_parser_constructors_are_pinned)",
+]
+
+# KCore's open-point registry and the catalogue entries it names (both generate the backend's
+# `open_point::PARAMETERS`, crates/k-rust-backend/build.rs), and the backend's hook classes
+# (`builtin.rs`'s classifier, the hook table): the registry rows, reading ids, decided-ness and
+# hook class lists kink's census, exclusion and run judgements read. Light: 56 tests, 21 s once
+# built (2026-11-30).
+[inputs.registry]
+about = "the open-point registry, its catalogue entries and the backend's hook classes"
+paths = [
+  "kcore/open-points.toml",
+  "krs/semantics/kore/texts/*/entry.toml",
+  "crates/k-rust-backend/build.rs",
+  "crates/k-rust-backend/build/**",
+  "crates/k-rust-backend/src/open_point.rs",
+  "crates/k-rust-backend/src/registry_rows.rs",
+  "crates/k-rust-backend/src/registry_frontend_rows.rs",
+  "crates/k-rust-backend/src/builtin.rs",
+  "crates/k-rust-backend/src/builtin/**",
+  "crates/k-rust-backend/src/hook_table.rs",
+]
+light = [
+  "package(kink-native) & binary(exclusion)",
+  "package(kink-native) & binary(census)",
+  "package(kink-native) & kind(lib) & test(=execution::tests::a_reading_is_cited_by_its_entry_and_reading)",
+  "package(kink-native) & kind(lib) & test(=execution::tests::a_leaf_with_a_reading_that_is_not_decided_is_open)",
+  "binary(run_facts) & test(=a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook)",
+  "package(kink-flow) & binary(check) & test(/^a_start_with_no_value_under_/)",
+  "package(kink-flow) & binary(open_points) & test(=an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks)",
+  "package(kink-flow) & binary(stop) & test(=a_run_of_the_clock_ends_at_its_stop)",
+]
+kink = [
+  "binary(run_facts) & test(=kink_tier::an_open_value_on_the_run_list_excludes_the_run)",
+  "binary(run_facts) & test(=kink_tier::list_only_refusals_and_unsupported_hooks_exclude_the_run)",
+  "binary(run_facts) & test(=kink_tier::the_decided_bytes_string_map_is_judged_per_run)",
+  "binary(run_facts) & test(=kink_tier::every_k_rust_class_is_judged_per_run)",
+  "binary(run_facts) & test(=kink_tier::every_crypto_open_value_is_judged_per_run)",
+  "binary(run_facts) & test(=kink_tier::krusts_picks_at_rest_rows_are_not_decided)",
+  "package(kink-native) & binary(exclusion) & test(=kink_tier::a_substitution_rule_excludes_its_runs_by_their_list)",
+  "package(kink-native) & binary(exclusion) & test(=kink_tier::the_census_reads_only_open_hooks_k_rust_evaluates_without_a_record)",
+  "package(kink-native) & binary(sweep) & test(=kink_tier::named_definitions_pass_every_definition_check)",
+  "package(kink-flow) & binary(claims) & test(=kink_tier::readings_alone_never_move_the_lock)",
+  "package(kink-flow) & binary(claims) & test(=kink_tier::a_check_where_the_clock_stops_a_run_or_a_decided_reading_ends_one)",
+  "package(kink-campaign) & binary(claim_removal) & test(=kink_tier::a_condition_through_a_claim_the_edit_falsified_kills_on_the_claim_free_mutant)",
+  "package(kink-flow) & binary(determinacy)",
+  "package(kink-flow) & binary(answers_k9)",
+]
+
+# krs's native kore.k and its programs: kink-flow's answers_k9 reads kore.k's committed answers
+# against the kore-k row of kompiled.toml and the programs of FLOW.toml.
+[inputs.kore-k]
+about = "krs's native kore.k, its syntax, its programs and its kompiled rows"
+paths = [
+  "krs/semantics/kore/native/kore.k",
+  "krs/semantics/kore/native/kore-syntax.k",
+  "krs/semantics/kore/native/FLOW.toml",
+  "krs/semantics/kore/native/kompiled.toml",
+]
+kink = ["package(kink-flow) & binary(answers_k9)"]
+
+# `affected` sets: the kink tests that read other kink crates' files without naming them (a walk
+# over every kink member), so that `kink-tier.py affected` cannot see them from the sources it
+# searches. `kink/scripts/kink-tier.py affected` maps a change inside kink/ to the kink crates
+# whose tests it can fail (the crate a path is in and its reverse dependencies; for kink/testdata,
+# kink/examples and kink's other files, the crates whose sources name them) and adds the terms of
+# every set here whose triggers match a changed path. A set has the keys of an input set; its
+# terms run in the gate tier's run of every kink package, and `kink-tier.py lint` holds its
+# triggers and terms as it holds an input set's.
+
+# kink-campaign's identity test parses the sources, build script and manifest of every kink member
+# (tests/identity.rs, `members`), so a change to any of them can move its classification.
+[affected.identity]
+about = "kink-campaign's identity scan of every kink member's sources and manifest"
+paths = [
+  "kink/crates/*/src/**",
+  "kink/crates/*/build.rs",
+  "kink/crates/*/Cargo.toml",
+]
+light = ["binary_id(kink-campaign::identity)"]

@@ -1,0 +1,23 @@
+[]
+module C1994-KDRANKBOOL-HOOK-EQ-RANKED
+  sort SortS{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // f is BOOL.and by its hook, at the library's signature
+  hooked-symbol Lblf{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.and"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // f's two equations, in the shapes kompile writes for rule f(true, Y) => Y [priority(40)] and
+  // rule f(_X, _Y) => false: the priority-40 one, f(true, y) = y, true of the hook
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, \dv{SortB{}}("true")), \and{R} (\in{SortB{}, R} (X1:SortB{}, VarY:SortB{}), \top{R}()))), \equals{SortB{}, R} (Lblf{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (VarY:SortB{}, \top{SortB{}}()))) [priority{}("40")]
+  // and the priority-50 one, no mark, its premise its own argument patterns alone: f(x, y) = false,
+  // false of the hook only at (true, true), where the priority-40 equation applies
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, Var'Unds'X:SortB{}), \and{R} (\in{SortB{}, R} (X1:SortB{}, Var'Unds'Y:SortB{}), \top{R}()))), \equals{SortB{}, R} (Lblf{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (\dv{SortB{}}("false"), \top{SortB{}}()))) []
+  // go steps to c(f(true, true)): the run applies f at the point where the rank decides
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblf{}(\dv{SortB{}}("true"), \dv{SortB{}}("true")))) []
+endmodule []

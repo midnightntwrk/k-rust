@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c2062-string-floatformat-t472-zero-sign (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2062-STRING-FLOATFORMAT-T472-ZERO-SIGN"
+argument = '''
+Why this control. kk:t472-floatformat-mpfr-precision's open point (5)(e), whether a negative zero is
+written with a minus sign, had no program: this is Float2String at the negative zero under %Re, beside
+the positive zero under %RE.
+The text: sorts F and T declared with hook{}("FLOAT.Float") and hook{}("STRING.String"); ff at
+(F, T) : T declared with hook{}("STRING.floatFormat"), function and not total, as K's text declares
+Float2String(Float, format) (domains.md:1814); neg at (F) : F declared with hook{}("FLOAT.neg"),
+function and total, as K's text declares --Float (1562); constructors go and c of two arguments,
+K-shaped; and the one rewrite axiom go => c(ff(neg(0.0), "%Re"), ff(0.0, "%RE")), each literal a \dv
+of its sort. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+0.0 is binary64's positive zero (a literal of no written sign, kk:t90-float-literal-forms (2)), and
+--Float 0.0 is negative zero (domains.md:1552-1554), stated. Each format is one conversion e or E of
+type R with no flag, width, precision or rounding field (t472 (3)).
+What is settled (t472 (4), (5)(a) to (5)(c), for the versions read): one string per application
+(t472 (2)); every digit of a zero is 0 and its exponent is zero (5)(c); E writes E for e (5)(c); no
+width, no padding (5)(a); the positive zero has no sign under either reading of (5)(e).
+The open points that bear. (6): under own-precision, p = 53, 16 digits after the point (t472 (4)(b);
+10^15 < 2^53 < 10^16); under rest, each string one no sentence names. (5)(d): the exponent 0 is "00"
+under two-digit, "0" under minimal. (5)(e): under negative-sign the negative zero begins with a minus
+sign, under negative-value (a sign only at a value less than zero) with none.
+So under own-precision, two-digit and negative-sign go's one successor is
+c("-0.0000000000000000e+00", "0.0000000000000000E+00"), final (c is a constructor, go's rule has no
+requires and c-terms are no left side; kk:t02-step-successors, kk:t06-final-configuration); under
+negative-value c("0.0000000000000000e+00", "0.0000000000000000E+00"); under minimal each exponent
+"+0"; under rest the applications are the unnamed ones, written as themselves. The readings part the
+end, so the strict end is open on kk:t472-floatformat-mpfr-precision.
+In default mode the registry decides own-precision (floatformat-input-precision), two-digit
+(floatformat-exponent-digits) and negative-sign (floatformat-negative-zero-sign), and the end is
+{c("-0.0000000000000000e+00", "0.0000000000000000E+00")}, the [default_end] below; kore.k's rules
+t472-floatformat-own-precision, t472-floatformat-exponent-two-digit and t472-floatformat-negative-sign
+(native/kore.k, FLOATREST, fFmtEBy, T472PREC) give it.
+What this control tells. t472-zero-sign-negative-value-taken ends in c("0.0000000000000000e+00",
+"0.0000000000000000E+00"); t472-input-precision-rest-taken in c of the applications (neg(0.0) written as
+the negative zero's datum); t472-exponent-digits-minimal-taken with each exponent "+0".
+'''
+
+[[end]]
+open = "kk:t472-floatformat-mpfr-precision"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortT{}}("-0.0000000000000000e+00"), \dv{SortT{}}("0.0000000000000000E+00"))']
+defaults = { floatformat-input-precision = "own-precision", floatformat-exponent-digits = "two-digit", floatformat-negative-zero-sign = "negative-sign" }
