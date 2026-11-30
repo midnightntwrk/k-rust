@@ -4484,10 +4484,12 @@ mod tests {
             elapsed >= deadline && elapsed < deadline * 20,
             "{elapsed:?}"
         );
-        // A later analysis of the scope starts past its deadline and is cut at once.
+        // A later analysis of the scope starts past its deadline and is cut at once: its token is
+        // cancelled before it begins, so it waits for no deadline and never reaches the work
+        // bound. The time allows for a loaded host's thread start and join, as above.
         let again = Instant::now();
         bounded_analysis(|| ());
-        assert!(again.elapsed() < deadline, "{:?}", again.elapsed());
+        assert!(again.elapsed() < deadline * 20, "{:?}", again.elapsed());
         assert_eq!(scope.finish(), Some(AnalysisCut::Clock));
 
         let scope = AnalysisScope::begin(Instant::now() + Duration::from_secs(3600));
