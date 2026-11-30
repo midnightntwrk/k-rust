@@ -127,7 +127,11 @@ fn reads_and_records_raw_control_characters() {
         ("\"a\u{7f}b\"", '\u{7f}', r#""a\x7fb""#),
     ] {
         let value = unquote(input).unwrap_or_else(|error| panic!("{input:?}: {error}"));
-        assert_eq!(value, KoreString::from(format!("a{raw}b")), "input: {input:?}");
+        assert_eq!(
+            value,
+            KoreString::from(format!("a{raw}b")),
+            "input: {input:?}"
+        );
         assert_eq!(value.raw_written(), &[(1, raw)], "input: {input:?}");
         assert_eq!(quote(&value), escaped, "input: {input:?}");
     }

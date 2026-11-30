@@ -61,9 +61,7 @@ fn every_sentence_and_pattern_shape_round_trips() {
 /// character is a fact of the KORE text, which the text's own printing keeps.
 #[test]
 fn a_raw_character_is_a_spelling_json_does_not_keep() {
-    let text = |literal: &str| {
-        format!("[note{{}}(\"a{literal}b\")]\nmodule M\nendmodule []\n")
-    };
+    let text = |literal: &str| format!("[note{{}}(\"a{literal}b\")]\nmodule M\nendmodule []\n");
     let raw = parse_definition(&text("\u{e9}")).unwrap();
     let escaped = parse_definition(&text(r"\xe9")).unwrap();
     assert_eq!(raw, escaped);

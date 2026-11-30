@@ -165,18 +165,24 @@ fn the_same_code_point_written_as_an_escape_is_the_same_value_unmarked() {
 #[test]
 fn the_printer_writes_a_raw_character_raw_and_an_escape_escaped() {
     let print = |text: &str| {
-        Printer::compact().print_pattern(
-            &parse_pattern(text).unwrap_or_else(|error| panic!("{text:?}: {error}")),
-        )
+        Printer::compact()
+            .print_pattern(&parse_pattern(text).unwrap_or_else(|error| panic!("{text:?}: {error}")))
     };
     for (raw, escapes, _) in every_raw() {
         let text = domain_value(&raw.to_string());
         assert_eq!(print(&text), text, "{raw:?} prints raw");
         let written = domain_value(escapes[0]);
         for escape in escapes {
-            assert_eq!(print(&domain_value(escape)), written, "{escape} prints escaped");
+            assert_eq!(
+                print(&domain_value(escape)),
+                written,
+                "{escape} prints escaped"
+            );
         }
-        assert_eq!(pattern_text_violation(&parse_pattern(&written).unwrap()), None);
+        assert_eq!(
+            pattern_text_violation(&parse_pattern(&written).unwrap()),
+            None
+        );
     }
     // One literal mixing the two spellings of one code point, and two literals of one value
     // spelled differently: each code point is written as it stood.
@@ -277,7 +283,11 @@ fn a_text_with_both_classes_is_refused_naming_t492() {
         definition_text_at(&[("definition", "\0"), ("module", "\u{e9}")]),
     ] {
         let violation = first_violation(&parse_definition(&text).unwrap()).unwrap();
-        assert_eq!(violation.condition, Condition::RawCharacterInLiteral, "{text:?}");
+        assert_eq!(
+            violation.condition,
+            Condition::RawCharacterInLiteral,
+            "{text:?}"
+        );
         assert!(violation.message.contains("U+00E9"), "{violation:?}");
     }
     let violation =
