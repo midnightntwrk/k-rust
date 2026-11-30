@@ -599,8 +599,7 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
 /// (`outside-domain`: a root of a negative value, `floorFloat` of a non-integer rounding to a
 /// zero, the ECDSA failure values, a BN128 sum of a non-point). A hex output and a BN128 value on
 /// points are determined (AM-2 and AM-3 of `docs/amendments.md`) and unmarked; a byte conversion
-/// is the open point bytes-string-char-map (kk:t461-bytes-string-char-map), a recorded reading,
-/// and unmarked too.
+/// is the value the settled kk:t461-bytes-string-char-map states (latin1), and unmarked too.
 ///
 /// GAP A2: the inexact and zero `Int2Float`, the inexact `roundFloat` and root and `floorFloat`
 /// to a zero are IEEE 754's (`docs/amendments.md`, AM-4 to AM-6), so they are unmarked; the
@@ -642,6 +641,72 @@ module MAIN
   rule valid(X, Y) => done(isValidPoint(g1(X, Y)))
 endmodule
 "#;
+
+/// The settled kk:t461-bytes-string-char-map states `String2Bytes` of a string whose code points
+/// are each at most U+00FF and `Bytes2String` of every `Bytes` (latin1), so a run of either
+/// reading mode, in both modalities, gives those values (the state of the run that writes the
+/// value itself), records no reading, carries no mark and does not stop. Of a string holding a
+/// code point above U+00FF the entry names no value: in both modes the application is left
+/// unevaluated, the hook is on the result's `unsupportedHooks`, and no reading is recorded.
+/// (Moved: while the entry was open a default run took and recorded the reading `latin1` of
+/// KCore's row bytes-string-char-map, and a strict run stopped there.)
+#[test]
+fn the_byte_conversions_are_the_settled_map_in_every_mode() {
+    let run = |program: &str, modality, mode| {
+        let (kore, initial) = compile(GAP_VALUES, program);
+        execute_edited(
+            &kore,
+            &initial,
+            modality,
+            ExecutionStrategy::All,
+            |request| request.reading_mode = mode,
+        )
+    };
+    let states = |result: &Value| {
+        leaves(result)
+            .iter()
+            .map(|leaf| leaf["state"].clone())
+            .collect::<Vec<_>>()
+    };
+    let unsupported = |result: &Value| {
+        result["unsupportedHooks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|entry| entry["hook"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    for modality in MODALITIES {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            for (program, value) in [
+                (r#"s2b("a\xe9\xff")"#, r#"done(b"a\xe9\xff")"#),
+                (r#"b2s(b"a\xc3\xa9\xff")"#, r#"done("a\xc3\xa9\xff")"#),
+            ] {
+                let result = run(program, modality, mode);
+                let context = format!("{program} {modality:?} {mode:?}: {result:#}");
+                assert!(!leaves(&result).is_empty(), "{context}");
+                assert_eq!(
+                    states(&result),
+                    states(&run(value, modality, mode)),
+                    "{context}"
+                );
+                for leaf in leaves(&result) {
+                    assert_ne!(leaf["reason"], "indeterminate", "{context}");
+                    assert!(readings(leaf).is_empty(), "{context}");
+                    assert!(marks(leaf).is_empty(), "{context}");
+                }
+                assert!(unsupported(&result).is_empty(), "{context}");
+            }
+            let result = run(r#"s2b("aĀ")"#, modality, mode);
+            let context = format!("{modality:?} {mode:?}: {result:#}");
+            assert!(!leaves(&result).is_empty(), "{context}");
+            for leaf in leaves(&result) {
+                assert!(readings(leaf).is_empty(), "{context}");
+            }
+            assert_eq!(unsupported(&result), ["BYTES.string2bytes"], "{context}");
+        }
+    }
+}
 
 #[test]
 fn only_open_conversion_root_and_crypto_values_are_marked_at_run_time() {
@@ -711,7 +776,7 @@ endmodule
 /// defined, so it is marked (`zr(29)`); where it is `\bottom` (`zb(1, 3)`), the `#if` is
 /// undefined, the step is undefined and its leaf, the unstepped state, is marked. The controls
 /// are determined: a BN128 sum of points (`zb(1, 2)`, AM-3) and the `total` `String2Bytes`
-/// (a value in every reading of bytes-string-char-map), whose operands are defined in every
+/// (a value at every string, its declaration's), whose operands are defined in every
 /// model, so the leaf is unmarked.
 #[test]
 fn a_discarded_operand_whose_definedness_is_an_outcome_k_rust_picks_is_marked() {

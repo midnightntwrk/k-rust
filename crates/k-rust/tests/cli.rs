@@ -3634,8 +3634,8 @@ fn kore_simplify_in(root: &Path, definition: &Path, pattern: &str) -> String {
 /// amount of work, counted in definedness discharges (`--trace-aggregate`), not in time: of a
 /// symbolic `Keccak256(B)`, which no evaluation reads, it keeps the parse unevaluated, and of
 /// `Keccak256(String2Bytes("execute()"))`, the shape KEVM's `#abiCallData` reaches, whose
-/// conversion the default reading mode reads as bytes-string-char-map's decided `latin1` and
-/// whose digest is determined (AM-2 of `docs/amendments.md`), it gives the digest's bytes.
+/// conversion is the settled kk:t461-bytes-string-char-map's latin1 (it read the decided open
+/// point bytes-string-char-map before the entry settled) and whose digest is determined (AM-2 of `docs/amendments.md`), it gives the digest's bytes.
 /// Between GAP K1 and A1 a proof withheld that conversion, and the parse of the
 /// digest stayed unevaluated as of the symbolic one. Two faults made this diverge. The predicate simplifier expanded
 /// `\ceil(findString(Keccak256(B), "0x", 0))` (`findString` and `Keccak256` are partial) to
@@ -3689,8 +3689,8 @@ fn kore_simplify_of_a_hex_parse_of_an_unread_digest_ends_with_bounded_work() {
 
 /// The same parse of a partial `Bytes2String` of a symbolic `B` (`B2S` of
 /// `fixtures/hex-parse-unread.k`, hooked `BYTES.bytes2string` and not declared `total`) ends with
-/// a bounded amount of work and keeps the parse unevaluated. Every reading of
-/// bytes-string-char-map gives the conversion a value on every byte sequence, which
+/// a bounded amount of work and keeps the parse unevaluated. The settled
+/// kk:t461-bytes-string-char-map states the conversion's value on every byte sequence, which
 /// `builtin::defined_on_every_argument` states since GAP ticket K9;
 /// before K9 fixed the predicate simplifier's recursion on `\ceil(findString(B2S(B), "0x", 0))`,
 /// which the digests met too, stating it made this simplification exhaust its native stack.
@@ -16606,9 +16606,10 @@ endmodule
 /// (`ecdsa-some`, `rtf-negative-some`).
 ///
 /// A decided open point is no open value in a default-mode proof: `Base2String(255, 16)` takes
-/// base2string-letter-case's `lowercase` and `String2Bytes("\xe9")` bytes-string-char-map's
-/// `latin1`, each recorded in the readings, so `b2s-lower` and `s2b-latin1` are proven and
-/// `b2s-upper` is disproved.
+/// base2string-letter-case's `lowercase`, recorded in the readings, so `b2s-lower` is proven and
+/// `b2s-upper` is disproved. `String2Bytes("\xe9")` is the byte 0xe9, which the settled
+/// kk:t461-bytes-string-char-map states (latin1), so `s2b-latin1` is proven and no reading names
+/// the conversion.
 ///
 /// Moved: `case-cmp`, `rt-valid`, `cond-upper` and `eqk-false` read Base2String's letter case,
 /// undecided while it was the class `letter-case`; under the decided point they are proven or
@@ -16626,7 +16627,8 @@ endmodule
 /// GAP A1 re-pin: `s2b-latin1` and `kec-lower` (undecided from K1) are proven: AM-2 reads a hex
 /// digest as lowercase, so in every model the definition with its amendments admits
 /// `Keccak256(b"")` is the lowercase hex of its digest. `s2b-latin1` was proven by AM-1, since
-/// retired: it is proven now by the recorded reading `latin1`.
+/// retired: it was proven then by bytes-string-char-map's recorded reading `latin1`, and is
+/// proven now by the settled entry, recording nothing (KCore dropped the row).
 ///
 /// GAP A2 re-pin: `i2f-inexact`, `rtf-inexact` and `fl-half` are proven, and `i2f-zero` with
 /// them. `Int2Float` and an inexact root are correctly rounded under roundTiesToEven, `Int2Float`
@@ -16745,15 +16747,18 @@ endmodule
         "disproved",
         "{output}"
     );
-    for reading in [
-        "base2string-letter-case=lowercase",
-        "bytes-string-char-map=latin1",
-    ] {
-        assert!(
-            readings.iter().any(|taken| taken == reading),
-            "{reading}: {readings:?}"
-        );
-    }
+    assert!(
+        readings
+            .iter()
+            .any(|taken| taken == "base2string-letter-case=lowercase"),
+        "{readings:?}"
+    );
+    assert!(
+        !readings
+            .iter()
+            .any(|taken| taken.starts_with("bytes-string-char-map=")),
+        "{readings:?}"
+    );
 }
 
 /// The lines kprove prints for `claim` of `spec` in `output`: its verdict line and the lines of
