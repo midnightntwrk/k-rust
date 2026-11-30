@@ -972,6 +972,18 @@ const ASSOC: &str = "assoc";
 /// `f` is idempotent or associative, as its mark states; kompile writes the marks and laws on the
 /// hooked concatenations of collections.
 ///
+/// Kompile also writes `unit{}(u())` on a constructor: for a production `Exp "+" Exp [unit(.E)]`
+/// with no assoc and no function mark, it declares `plus` marked `constructor{}()`,
+/// `functional{}()`, `injective{}()` and `unit{}(Lbl'Stop'E{}())`, and writes for it exactly a
+/// constructor's axioms (functional, injectivity, no-confusion with `.E` and `x`, its disjunct in
+/// the no-junk axiom) and no unit axiom (t100-ctor-unit kore.txt:8, 16-32). So a symbol marked
+/// `constructor{}()` that carries `unit{}(u())`, is of one sort `S × S → S` with no sort parameter,
+/// with `u()` a constant the module declares at `S`, and carries no other mark of
+/// [`EVALUATED_MARKS`], is shaped as a constructor, its `unit` mark kept and stating no axiom here.
+/// The no-confusion axioms written for it contradict the unit law the mark states, as kompile's
+/// do (t100's errata, its ruling (4)); this conversion writes kompile's text, errata included,
+/// and reports no contradiction for them.
+///
 /// The sort injection is the declaration `symbol inj{From, To}(From) : To [sortInjection{}()]`,
 /// which kompile writes. The subsort relation is the one the text states, as kompile states it: an
 /// axiom `axiom{R} \exists{R}(Val:B, \equals{B, R}(Val:B, inj{A, B}(From:A))) [subsort{A, B}()]`
@@ -1022,12 +1034,14 @@ const ASSOC: &str = "assoc";
 /// built here), a symbol carrying `sortInjection` or `anywhere` declared otherwise than kompile
 /// declares the sort injection or an anywhere symbol, an axiom with a `symbol-overload` attribute
 /// naming an anywhere symbol that is not kompile's overload equation for the pair, a symbol not
-/// marked function carrying `unit` or `idem` (its law, `f(K, u) = K` or `f(K, K) = K`, equates
-/// applications of a symbol that would be shaped a free constructor, which its injectivity and
-/// no-confusion axioms deny; kompile writes these laws only for functions, the hooked
-/// concatenations of collections), a function marked with a law that is not of one sort
-/// `S × S → S` with no sort parameter, or whose unit is not a constant the module declares at
-/// `S`, a symbol carrying an attribute the classification does not know, a constructor with
+/// marked function carrying `idem`, or carrying `unit` and not marked constructor (its law,
+/// `f(K, K) = K` or `f(K, u) = K`, equates applications of a symbol that would be shaped a free
+/// constructor, which its injectivity and no-confusion axioms deny; kompile writes `idem` only on
+/// functions, the hooked concatenations of collections, and `unit` only on functions and on
+/// symbols marked constructor), a constructor carrying `unit` beside another mark of
+/// [`EVALUATED_MARKS`], a function marked with a law, or a constructor marked `unit`, that is not
+/// of one sort `S × S → S` with no sort parameter, or whose unit is not a constant the module
+/// declares at `S`, a symbol carrying an attribute the classification does not know, a constructor with
 /// sort parameters or a sort holding a sort variable, a total function with a sort parameter named
 /// `R` (the variable its functional axiom binds for the result sort), or an axiom with an `\equals` on its spine
 /// an operand of which is headed by a constructor, neither being headed by a function or an
@@ -1119,18 +1133,56 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             });
         }
         // A symbol marked `constructor{}()` that also carries a mark of evaluation is refused as
-        // well: the axioms written here would contradict that mark.
+        // well: the axioms written here would contradict that mark. The one exception is the
+        // `unit` mark on a constructor, which kompile writes beside a constructor's axioms.
         let class = if anywhere {
             SymbolClass::Constructor { marked: false }
         } else {
             symbol_class(*hooked, attributes)
         };
-        // A unit or idem law on a symbol not marked function is refused with its own reason.
+        // A constructor carrying `unit{}(u())` and no other mark of evaluation, of one sort
+        // `S × S → S` with `u()` a constant declared at `S`: kompile writes exactly that
+        // declaration and a constructor's axioms for it, and no unit axiom (t100-ctor-unit
+        // kore.txt:8, 16-32). Its `unit` mark is kept on the declaration and states no axiom here.
+        let unit_constructor = matches!(class, SymbolClass::Constructor { marked: true })
+            && !anywhere
+            && !*hooked
+            && attribute(attributes, UNIT).is_some()
+            && attribute(attributes, IDEM).is_none();
+        if unit_constructor && function_laws(module, index, sentence).is_err() {
+            return Err(FormRewriteError::Refused {
+                module: module.name.clone(),
+                sentence: index,
+                reason: format!(
+                    "constructor {} carries unit, which kompile writes on a constructor of one \
+                     sort, S × S → S with no sort parameter, with a unit a constant declared at \
+                     S, so the axioms kompile writes for it are not determined",
+                    symbol.name
+                ),
+            });
+        }
+        // Any other unit or idem mark on a symbol not marked function is refused with its own
+        // reason.
         if !matches!(class, SymbolClass::Function)
-            && let Some((law, stated)) =
-                [(UNIT, "f(K, u) = K and f(u, K) = K"), (IDEM, "f(K, K) = K")]
-                    .into_iter()
-                    .find(|(law, _)| attribute(attributes, law).is_some())
+            && !unit_constructor
+            && let Some((law, stated, written)) = [
+                (
+                    UNIT,
+                    "f(K, u) = K and f(u, K) = K",
+                    "kompile writes unit on a function, with its law axioms, and on a symbol \
+                     marked constructor, with a constructor's axioms and no law axiom, and on \
+                     no symbol marked neither",
+                ),
+                (
+                    IDEM,
+                    "f(K, K) = K",
+                    "kompile writes idem and its law axiom only on functions, the hooked \
+                     concatenations of collections",
+                ),
+            ]
+            .into_iter()
+            .rev()
+            .find(|(law, _, _)| attribute(attributes, law).is_some())
         {
             return Err(FormRewriteError::Refused {
                 module: module.name.clone(),
@@ -1139,8 +1191,7 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                     "symbol {} is not marked function and carries {law}, whose law ({stated}) \
                      equates the symbol's applications with other patterns, which the \
                      injectivity and no-confusion axioms kompile writes for a free constructor \
-                     deny; kompile writes these laws only for functions, the hooked \
-                     concatenations of collections",
+                     deny; {written}, so the axioms kompile writes for it are not determined",
                     symbol.name
                 ),
             });
@@ -1193,8 +1244,11 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                 }
                 SymbolClass::Constructor { .. } if anywhere => None,
                 SymbolClass::Constructor { .. } if *hooked => Some("hooked-symbol".to_owned()),
+                // A unit constructor's `unit` mark states no axiom; any other mark is refused.
                 SymbolClass::Constructor { .. } => attribute_names(attributes)
-                    .find(|name| EVALUATED_MARKS.contains(name))
+                    .find(|name| {
+                        EVALUATED_MARKS.contains(name) && !(unit_constructor && *name == UNIT)
+                    })
                     .map(str::to_owned),
             };
             if let Some(mark) = evaluated_mark {
@@ -4960,18 +5014,25 @@ endmodule []
         );
     }
 
-    /// The unit controls' shapes (c97: `plus` with `unit` alone; c170: with `constructor` too)
-    /// and c447's (`c` with `idem` alone): a law on a symbol not marked function.
+    /// The marks kompile does not write: c97's shape (`plus` with `unit` and no function or
+    /// constructor mark), c447's (`c` with `idem` alone), `idem` on a constructor, alone or beside
+    /// `unit`, `unit` on a constructor beside `assoc`, and a unit constructor not of kompile's
+    /// shape (another argument sort, a unit not a declared constant of its sort).
     #[test]
-    fn a_unit_or_idem_law_on_a_symbol_not_marked_function_is_refused_naming_the_law() {
+    fn a_unit_or_idem_mark_kompile_does_not_write_is_refused_naming_the_mark() {
         for (marks, law) in [
             (
                 "unit{}(e{}())",
                 "carries unit, whose law (f(K, u) = K and f(u, K) = K)",
             ),
-            ("constructor{}(), unit{}(e{}())", "carries unit"),
             ("idem{}()", "carries idem, whose law (f(K, K) = K)"),
             ("constructor{}(), functional{}(), idem{}()", "carries idem"),
+            ("constructor{}(), idem{}(), unit{}(e{}())", "carries idem"),
+            ("constructor{}(), assoc{}(), unit{}(e{}())", "carries assoc"),
+            (
+                "constructor{}(), unit{}(d{}())",
+                "constructor c carries unit, which kompile writes",
+            ),
         ] {
             let text = module(&format!(
                 "  sort S{{}} []\n  symbol e{{}}() : S{{}} []\n  \
@@ -4983,14 +5044,77 @@ endmodule []
                 }) => {
                     assert_eq!(sentence, 2, "{marks}");
                     assert!(reason.contains(law), "{marks}: {reason}");
-                    assert!(
-                        reason.contains("kompile writes these laws only for functions"),
-                        "{marks}: {reason}"
-                    );
                 }
                 other => panic!("{marks}: expected a refusal, got {other:?}"),
             }
         }
+        let text = module(
+            "  sort S{} []\n  sort T{} []\n  symbol e{}() : S{} []\n  \
+             symbol c{}(S{}, T{}) : S{} [constructor{}(), unit{}(e{}())]",
+        );
+        let Err(FormRewriteError::Refused { reason, .. }) = kompile_shape(&text) else {
+            panic!("a unit constructor of S × T → S is refused");
+        };
+        assert!(reason.contains("S × S → S"), "{reason}");
+    }
+
+    /// t100-ctor-unit's declarations of `SortExp{}`'s symbols, as kompile 7.1.337 writes them
+    /// (kore.txt:2, 4, 8, 12): `plus` a constructor carrying `unit{}(Lbl'Stop'E{}())`, no assoc.
+    const T100_DECLARATIONS: &str = "  sort SortExp{} []\n  \
+        symbol Lbl'Stop'E{}() : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}(\".E\")]\n  \
+        symbol Lblplus{}(SortExp{}, SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}(\"plus\"), unit{}(Lbl'Stop'E{}())]\n  \
+        symbol Lblx{}() : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}(\"x\")]\n";
+
+    /// The axioms kompile wrote for them, in its order (kore.txt:16, 18, 20, 24, 26, 28, 30, 32):
+    /// a constructor's, no unit axiom; the no-confusion axioms of `plus` are t100's errata.
+    const T100_AXIOMS: &str = r"  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbl'Stop'E{}())) [functional{}()]
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblplus{}(Y0:SortExp{}, Y1:SortExp{}))) [constructor{}()]
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblx{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblplus{}(K0:SortExp{}, K1:SortExp{}))) [functional{}()]
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblplus{}(Y0:SortExp{}, Y1:SortExp{})), Lblplus{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}), \and{SortExp{}} (X1:SortExp{}, Y1:SortExp{}))) [constructor{}()]
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblx{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblx{}())) [functional{}()]
+  axiom{} \or{SortExp{}} (Lbl'Stop'E{}(), \exists{SortExp{}} (X0:SortExp{}, \exists{SortExp{}} (X1:SortExp{}, Lblplus{}(X0:SortExp{}, X1:SortExp{}))), Lblx{}(), \bottom{SortExp{}}()) [constructor{}()]
+";
+
+    /// A constructor carrying `unit` and no assoc gets exactly the axioms kompile writes for it,
+    /// a constructor's and no unit axiom; kompile's own text (c2155's sentences) is unchanged.
+    #[test]
+    fn a_constructor_marked_unit_gets_kompiles_constructor_axioms_and_no_unit_axiom() {
+        let text = module(T100_DECLARATIONS);
+        let result = shaped(&text);
+        let written = sentences(&result.text);
+        let input = sentences(&text);
+        assert_eq!(written[..input.len()], input[..]);
+        assert_eq!(written[input.len()..], sentences(&module(T100_AXIOMS))[..]);
+        assert!(
+            kinds(&result)
+                .iter()
+                .all(|(_, _, _, kind)| !kind.starts_with("unit")),
+            "{:?}",
+            result.applied
+        );
+        assert!(
+            result.contradictions.is_empty(),
+            "{:?}",
+            result.contradictions
+        );
+        let kompiled = module(&format!("{T100_DECLARATIONS}{T100_AXIOMS}"));
+        let again = shaped(&kompiled);
+        assert_eq!(again.text, kompiled);
+        assert!(again.applied.is_empty(), "{:?}", again.applied);
+        // c170's shape, `e` and `c` hand-written: `c` keeps its unit mark and gets a
+        // constructor's marks and axioms.
+        let c170 = shaped(&module(
+            "  sort SortS{} []\n  symbol Lble{}() : SortS{} [constructor{}()]\n  \
+             symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]\n",
+        ));
+        assert_eq!(
+            sentences(&c170.text)[2],
+            sentences(&module(
+                "  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}()), functional{}(), injective{}()]\n"
+            ))[0]
+        );
     }
 
     /// The peano fixture's list and set concatenations and their units, as kompile declares them
