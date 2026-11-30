@@ -1887,6 +1887,13 @@ fn misread_by_name(argument: &Term, facts: &dyn DeclarationFacts<Sort = Sort>) -
 /// injection into a supersort). Anywhere else the builtin's value is outside the declared result
 /// sort and the application has no value there; the result-sort checks after the placement
 /// decide it (`of_their_sorts_kinds_but`, `member_of_result`).
+///
+/// The placed value writes the same code points as the built one, stored in the encoding of
+/// the declared sort's name (`LiteralEncoding::of_domain_value`), as a load stores a literal of
+/// that sort: a `Bytes` result built at `SortBytes` holds one byte per code point, and at a sort
+/// of another name hooked `BYTES.Bytes` the UTF-8 of those code points. Each sort so has one
+/// payload per value, and the placed result is the term its literal loads as. Every other
+/// kind's payload is UTF-8 at every name, so it is unchanged.
 fn at_declared_domain(
     value: &Term,
     result_sort: &Sort,
@@ -1899,8 +1906,29 @@ fn at_declared_domain(
         return None;
     }
     let kind = DomainKind::named(sort)?;
-    (facts.domain_kind(result_sort) == Some(kind))
-        .then(|| Term::domain_value_of_canonical(kind, *result_sort, text.clone()))
+    if facts.domain_kind(result_sort) != Some(kind) {
+        return None;
+    }
+    let (built, declared) = (payload_encoding(sort), payload_encoding(result_sort));
+    let text = if built == declared {
+        text.clone()
+    } else {
+        declared.store(&built.code_points(text))?
+    };
+    Some(Term::domain_value_of_canonical(kind, *result_sort, text))
+}
+
+/// The encoding a domain value of `sort` stores its code points in, chosen by the sort's name as
+/// every KORE reader and writer chooses it (`kore::string::LiteralEncoding::of_domain_value`):
+/// one byte per code point at `SortBytes`, their UTF-8 at every other name, a sort hooked
+/// `BYTES.Bytes` under another name included.
+fn payload_encoding(sort: &Sort) -> k_rust_kore::kore::string::LiteralEncoding {
+    use k_rust_kore::kore::string::LiteralEncoding;
+    if sort.is_builtin(BuiltinSort::Bytes) {
+        LiteralEncoding::Bytes
+    } else {
+        LiteralEncoding::Utf8
+    }
 }
 
 /// The sort of `term`, borrowed where the term holds it.

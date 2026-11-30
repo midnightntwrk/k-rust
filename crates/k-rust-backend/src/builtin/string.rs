@@ -870,8 +870,10 @@ fn ord(arguments: &[Term]) -> HookResult<BuiltinResult> {
     )))))
 }
 
-/// The token's code points as a `String`. A `Bytes` payload holds one byte per code point, every
-/// other payload their UTF-8 (`kore::string::LiteralEncoding`).
+/// The token's code points as a `String`. A payload stores them in the encoding of its sort's
+/// name (`kore::string::LiteralEncoding::of_domain_value`): one byte per code point at
+/// `SortBytes`, their UTF-8 at every other name, a sort hooked `BYTES.Bytes` under another name
+/// included. So the encoding is read off the name here, not the hook.
 fn token_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.token2string", arguments, 1)?;
     let TermKind::DomainValue { sort, value } = arguments[0].kind() else {
