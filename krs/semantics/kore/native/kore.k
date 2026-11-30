@@ -13378,7 +13378,7 @@ module KORE-NATIVE
   // of which the readings part on whether it has a value (its ticket T).
   // FLOATREST (2026-11-29) reads exponentFloat, Float2Int at a non-finite operand and floatFormat at
   // "%Rb", after the arithmetic below (HOOK-PLAN 6.2 (a), "FLOATREST"); T797REST (2026-11-30)
-  // floatFormat at "%Ra" and "%RA" at a power of two.
+  // floatFormat at "%Ra" and "%RA" at a power of two, widened to every nonzero number (KDFLOATFMT).
   syntax FDat ::= fVal(Float)           [symbol(fVal)]
                 | fNaN(Int, Int)        [symbol(fNaN)]   // its format, N and M
                 | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
@@ -14498,38 +14498,45 @@ module KORE-NATIVE
   syntax HVal ::= fFmtStr(FDat, String) [function, total, symbol(fFmtStr)]
   rule [t797-floatformat-binary-unnamed]: fFmtStr(fVal(_), S) => hUnnamed requires S ==String "%Rb"
   rule fFmtStr(fVal(F), S) => fFmtHexBy(S ==String "%Ra" orBool S ==String "%RA", F, S) requires S =/=String "%Rb"
-  // T797REST (2026-11-30): Float2String at "%Ra" and "%RA", MPFR's conversions a and A of type R
-  // (hexadecimal, C99 style), at a nonzero number whose absolute value is a power of two 2^K: the
-  // number is exact in an mpfr_t of every precision, so no reading of
-  // kk:t472-floatformat-mpfr-precision's input precision bears and no rounding mode either
-  // (kk:t797-floatformat-hex-binary (3)); any other number (exact at some precisions only) and every
-  // other format stay not read (t797 (9)), ticketFloatPointUnread. A zero is exact at every precision
-  // too, but it is another point, not this one: t797's open point and each of its readings, rest
-  // among them, are stated at a nonzero real value only ((5): four exponents make the first digit
-  // nonzero, which no exponent does at 0, where C's paragraph fixes the exponent at zero and leaves the
-  // digit of a value not normalized unspecified), the registry's rest is "one of the four at each
-  // nonzero real value", and (9) lists a zero as not ruled. No entry of the catalogue rules
-  // Float2String at a zero under a or A, so a zero keeps ticketFloatPointUnread (fE2 gives the least
-  // K there, and 0 is no 2^K). There the manual gives the
-  // Float one string ((2), function: exactly one), its layout C's [-]0xh.hhhhp±d with no point and no
-  // digit after it, the precision chosen for an exact representation with no trailing zeros ((4)), and
-  // the leading digit h is t797's open point (5): digit-1, digit-2, digit-4, digit-8 (the exponent K,
-  // K - 1, K - 2 or K - 3 at 2^K) or rest, each interpretation's choice among the four at each value.
-  // The registry decides rest (parameter floatformat-hex-leading-digit), whose value is some (one
-  // string), and names none of the four: the application has one value of a string no sentence names,
-  // the unnamed application (hUnnamed, as t143-float2int-non-finite-rest writes a rest whose value is
-  // some): rule t797-floatformat-hex-leading-digit-rest. K is found as exponentFloat finds it (fE2:
-  // the greatest K with 2^K <= |F|, by exact comparisons with powers of two, the subnormal range
-  // included), and |F| is 2^K exactly where it equals fPow2(K). Dispatched by Bool, one rule per
-  // value, so no two overlap. Alternatives: t797-digit-1-taken, t797-digit-2-taken,
-  // t797-digit-4-taken and t797-digit-8-taken, each writing its reading's string at 2^K.
+  // T797REST (2026-11-30), widened by KDFLOATFMT (2026-11-30): Float2String at "%Ra" and "%RA",
+  // MPFR's conversions a and A of type R (hexadecimal, C99 style), at a nonzero number F.
+  // kk:t797-floatformat-hex-binary read only values exact at every precision of the mpfr_t (16.0, 1.0;
+  // its (3)), because the precision of the mpfr_t carrying the Float is kk:t472-floatformat-mpfr-precision's
+  // open point (6), and listed every other value as not ruled (its (9)). The registry decides that
+  // point own-precision (parameter floatformat-input-precision; t472's reading: the mpfr_t that carries
+  // a Float F to mpfr_printf has F's precision, the N of its format). A number of format pNxM is
+  // I * 2^U with |I| < 2^N, the subnormal range included (fewer significant bits, not more), so an
+  // mpfr_t of precision N holds every number of the format exactly, and no rounding mode bears. So at
+  // every nonzero F, as at 2^K, the manual gives F one string ((2), function: exactly one), its layout
+  // C's [-]0xh.hhhhp±d with as many hexadecimal digits after the point as an exact representation with
+  // no trailing zeros takes ((4), MPFR's sentence on a missing precision for a, A and b), and the
+  // leading digit h is t797's open point (5): digit-1, digit-2, digit-4, digit-8 or rest, each reading
+  // stated "at every nonzero real value". The registry decides rest (parameter
+  // floatformat-hex-leading-digit), whose value is some (one string), and names none of the four: the
+  // application has one value of a string no sentence names, the unnamed application (hUnnamed, as
+  // t143-float2int-non-finite-rest writes a rest whose value is some): rule
+  // t797-floatformat-hex-leading-digit-rest. Under t472's other reading, rest (some precision per
+  // interpretation), the string would still be one per interpretation, unnamed, so the answer here is
+  // the same; own-precision is what carries t797's reading from 2^K to every nonzero number.
+  // A zero is exact at every precision too, but it is another point, not this one: t797's open point
+  // and each of its readings, rest among them, are stated at a nonzero real value only ((5): four
+  // exponents make the first digit nonzero, which no exponent does at 0, where C's paragraph fixes the
+  // exponent at zero and leaves the digit of a value not normalized unspecified), the registry's rest
+  // is "one of the four at each nonzero real value", and (9) lists a zero as not ruled. No entry of
+  // the catalogue rules Float2String at a zero under a or A, so a zero (either sign: -0.0 ==Float 0.0)
+  // keeps ticketFloatPointUnread. A NaN and the infinities never reach here: fVal holds a number, a
+  // NaN literal, the token Infinity and a past-range literal having constructors of their own (fNaN,
+  // fInf, fOvf; t144-floatformat-infinity-ends writes the infinities). K, the greatest K with
+  // 2^K <= |F| (fE2, as exponentFloat finds it, by exact comparisons with powers of two, the subnormal
+  // range included), is the exponent the alternatives' strings are written from; the default does not
+  // read it. Dispatched by Bool, one rule per value, so no two overlap. Alternatives:
+  // t797-digit-1-taken, t797-digit-2-taken, t797-digit-4-taken and t797-digit-8-taken, each writing its
+  // reading's string where |F| is 2^K (no digit after the point), and leaving rest's answer elsewhere.
   syntax HVal ::= fFmtHexBy(Bool, Float, String)       [function, total, symbol(fFmtHexBy)]   // "%Ra" or "%RA", F, the format
-                | fFmtHexK(Float, Int, String)         [function, total, symbol(fFmtHexK)]    // F, K, the format
-                | fFmtHexAt(Bool, Float, Int, String)  [function, total, symbol(fFmtHexAt)]   // |F| is 2^K, F, K, the format
+                | fFmtHexAt(Bool, Float, Int, String)  [function, total, symbol(fFmtHexAt)]   // F is nonzero, F, K, the format
   rule fFmtHexBy(false, F, S) => fFmtEBy(S ==String "%Re" orBool S ==String "%RE", F, S)
   rule fFmtHexBy(true, F, S)
-    => fFmtHexK(F, fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)), S)
-  rule fFmtHexK(F, K, S) => fFmtHexAt(absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)), F, K, S)
+    => fFmtHexAt(F =/=Float 0.0, F, fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)), S)
   rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed
   rule fFmtHexAt(false, _, _, _) => hTicket(ticketFloatPointUnread())
   // T472PREC (2026-11-30): Float2String(F, "%Re") and Float2String(F, "%RE") at a number F, one
