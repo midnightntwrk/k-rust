@@ -83,7 +83,7 @@ const sameCell = (left: string, right: string) =>
 // kore.k does, which the leg now writes too (normalizeLlvmEndKoreSpellingNative), so no side is
 // respelled. `koreSpelled` checks that claim: the binding respells none of the written Floats.
 const written = (c: ReturnType<typeof control>) =>
-  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module: c.module, sort: S }, c.finals.map((text) => ({ text }))).text;
+  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module: c.module, sort: S, start: binding.parseKoreNative(c.pgm).json }, c.finals.map((text) => ({ text }))).text;
 const koreSpelled = (c: ReturnType<typeof control>) =>
   c.finals.every((text) => (JSON.parse(binding.normalizeLlvmEndKoreSpellingNative(c.def, text)).floats as unknown[]).length === 0);
 const cell = (a: Answer) => {
@@ -461,7 +461,7 @@ describe("codegen's refusal and no answer", () => {
     const stub = (validity: () => string | null) => ({
       moduleNames: () => valid.moduleNames(),
       patternViolation: (m: string, j: string, s?: string) => (calls++ < 2 ? valid.patternViolation(m, j, s) : JSON.stringify({ sort: null, violation: { condition: "ArgumentSort" } })),
-      normalizeEnd: (s: string, f: string[]) => valid.normalizeEnd(s, f),
+      normalizeEnd: (s: string, f: string[], start: string) => valid.normalizeEnd(s, f, start),
       toJson: (p?: boolean) => valid.toJson(p),
       validity,
     });

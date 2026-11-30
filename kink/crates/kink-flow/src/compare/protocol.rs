@@ -216,7 +216,7 @@ pub const EXHAUSTED: &str = "exhausted";
 /// is cached under its key as the answer it is; `malformed`, with why the bytes are no answer.
 pub fn read_answer(bytes: &[u8], asked: Asked) -> Result<Stated, Failure> {
     match read_answer_of(bytes, asked) {
-        Ok(AnswerRead::Answer(stated)) => Ok(stated),
+        Ok(AnswerRead::Answer(stated)) => Ok(*stated),
         Ok(AnswerRead::Unavailable(reason)) => Err(Failure::new(UNAVAILABLE, reason)),
         Ok(AnswerRead::Exhausted(reason)) => Err(Failure::new(EXHAUSTED, reason)),
         Err(detail) => Err(Failure::new("malformed", detail)),
@@ -227,7 +227,7 @@ pub fn read_answer(bytes: &[u8], asked: Asked) -> Result<Stated, Failure> {
 /// implementation's word that it is not set up on the host, which is none, or its word that the
 /// run spent its own budget, which is no answer within it.
 enum AnswerRead {
-    Answer(Stated),
+    Answer(Box<Stated>),
     Unavailable(String),
     Exhausted(String),
 }
@@ -345,7 +345,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
                 .and_then(Value::as_str)
                 .filter(|reason| !reason.trim().is_empty())
                 .ok_or("a `could-not-apply` answer gives its `reason`, a nonempty string")?;
-            return Ok(AnswerRead::Answer(Stated {
+            return Ok(AnswerRead::Answer(Box::new(Stated {
                 end: StatedEnd::CouldNotApply(reason.to_owned()),
                 cells: None,
                 observations: None,
@@ -354,7 +354,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
                 picks,
                 assumes,
                 class,
-            }));
+            })));
         }
         // No answer about the program: it states nothing of a run, so nothing but its reason.
         "unavailable" => {
@@ -441,7 +441,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
         .remove("metrics")
         .map(crate::metric::read_metrics)
         .transpose()?;
-    Ok(AnswerRead::Answer(Stated {
+    Ok(AnswerRead::Answer(Box::new(Stated {
         end,
         cells,
         observations,
@@ -450,7 +450,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
         picks,
         assumes,
         class: None,
-    }))
+    })))
 }
 
 /// Read an answer's `readings` (`member`, the value of the key where the answer has it): a JSON

@@ -5768,11 +5768,14 @@ identity_sha256 = "aa"
         assert!(Lock::read(&path).unwrap().killed_by().is_empty());
     }
 
+    /// A program's expectation in [`expecting_document`]: `(verdict, waiver outcome)`.
+    type Expectation<'a> = (&'a str, Option<&'a str>);
+
     /// A run document of `run_document`'s rows whose programs are `programs` (`(id, class,
     /// expectation)`, the expectation `(verdict, waiver outcome)` or none).
     fn expecting_document(
         rows: &[(&str, &str, Option<&str>)],
-        programs: &[(&str, &str, Option<(&str, Option<&str>)>)],
+        programs: &[(&str, &str, Option<Expectation<'_>>)],
     ) -> Value {
         let mut document = run_document(rows);
         document["programs"] = programs
