@@ -1,8 +1,9 @@
-/- Refresh the C14 data literals of a tie with the classes used by e6-mod-array.
+/- Refresh the C14 data literals of a tie.
    From kcore-spec: lake env lean --run test/constructs/TieData.lean test/TieE6ModArray.lean
-   Compare parsed literals before writing. An unrecognized sentence or a change outside
-   the typed conditional migration is a finding, and leaves the file intact. -/
+   Compare parsed literals before writing. Refuse unexplained changes, including changes
+   outside the typed conditional and Base2String migrations. -/
 import KcoreSpec.TieHeads
+import KcoreSpec.TieParamLemma
 import KcoreSpec.RegistryIteArity
 import KcoreSpec.LibEvCeil
 import Lean.Data.Json.Parser
@@ -11,11 +12,14 @@ open KCore Faithful KoreAML
 namespace TieData
 
 /-- The supported classes are recognized on the original user axioms, including the sort
-arguments of applied symbols. Only a builtin equation on a certified conditional instance
-can migrate from no direction to library. -/
-def classify (c : Semantics) (heads : List (String × List Kore.KSort)) (a : Kore.Axiom) :
+arguments of applied symbols. A class move must also pass typedLibraryEquation. -/
+def classify (d : Definition) (heads : List (String × List Kore.KSort)) (a : Kore.Axiom) :
     Except String String := do
+  let c := d.sem
   if !(appHeadsOf a.pattern).all heads.contains then return "no direction"
+  -- A top-level rewrite relates two configurations, with the additional definedness
+  -- premise in the corresponding Γ rule. Its C14 direction is weaker.
+  if (Parse.scanRewrite (.axiom a)).isSome then return "rewrite rule"
   let has := AttrsAgree.has a.attributes
   if has "subsort" then return "subsort"
   if has "constructor" then
@@ -28,6 +32,8 @@ def classify (c : Semantics) (heads : List (String × List Kore.KSort)) (a : Kor
     if c.ctorSigs.any (fun s => c.symName s.name == f) then return "constructor functional"
     if c.allFns.any (fun fn => c.symName fn.label == f) then return "function functional"
     if hookSigs.any (fun s => c.symName s.name == f) then return "hooked functional"
+    -- The text declares this uninterpreted parameter total; its functionality is owed by H.
+    if isParamFunctional d a then return "parameter functional"
     throw s!"unrecognized functional symbol {f}"
   if Parse.isIdemLaw a then return "set idempotence"
   if Parse.isCollectionLaw a then return "collection law"
@@ -96,8 +102,20 @@ def formatIndices (xs : List Nat) : String :=
   "[" ++ String.join (xs.zipIdx.map fun (n, i) =>
     (if i == 0 then "" else if i % 19 == 0 then ",\n      " else ", ") ++ toString n) ++ "]"
 
-def edits (src : String) (k : Kore.Definition) (c : Semantics) :
+/-- Within the content-checked builtin library, two sorts of equations acquired a head.
+The branch equations define the conditional itself. The recursive findChar equation
+(domains.md 1891) selects between the two search results with the conditional at Int. -/
+def typedLibraryEquation (c : Semantics) (typed : List ParamSig) (eq : Parse.RawEqn) : Bool :=
+  typed.any fun p =>
+    c.symName p.sig.name == eq.fn ||
+    (eq.fn == c.symName stringFindChar && p.sig.result == Srt.int &&
+      match eq.rhs with
+      | .app _ _ args => args.length == 3 && eq.rhs == symApp c p.sig.name args
+      | _ => false)
+
+def edits (src : String) (k : Kore.Definition) (d : Definition) :
     Except String (List Edit) := do
+  let c := d.sem
   let some m := k.modules.getLast? | throw "missing user module"
   let ads := k.axiomDecls.filter (·.module == m.name.ident.name)
   let heads := gammaHeads c
@@ -105,9 +123,9 @@ def edits (src : String) (k : Kore.Definition) (c : Semantics) :
   let mut account : List (Nat × String) := []
   let mut movable := []
   for ad in ads do
-    let cls ← (classify c heads ad.ax).mapError (fun e => s!"sentence {ad.index}: {e}")
+    let cls ← (classify d heads ad.ax).mapError (fun e => s!"sentence {ad.index}: {e}")
     account := (ad.index, cls) :: account
-    if cls == "library" && (Parse.rawEqn? ad.ax).any (fun eq => typed.any (fun p => c.symName p.sig.name == eq.fn)) then
+    if cls == "library" && (Parse.rawEqn? ad.ax).any (typedLibraryEquation c typed) then
       movable := ad.index :: movable
   let classes ← literal src "def classes" " :=\n" "\n\n" (rows (separated '[' ']' digits))
   let sizes ← literal src "theorem account_sizes" " =\n" " := by" (rows digits)
@@ -133,6 +151,21 @@ def edits (src : String) (k : Kore.Definition) (c : Semantics) :
       unless n == old.length do throw s!"unexplained recorded size for {name}: {n}"
       changes := (count.edit (toString expected.length)
         s!"account_sizes[{name}]: {n} -> {expected.length}") :: changes
+  -- Keep the unmapped sentence indices pinned. Only their certified class move
+  -- can change the label that lists_in_account compares against the partition.
+  if src.contains "\ndef unmapped :" then
+    let entries ← literal src "def unmapped" " :=\n" "\n\n" fun base => separated '[' ']' do
+      skipString "("; ws
+      let i ← digits <* ws <* skipString "," <* ws
+      let label ← located base (skipString "\"" *> Lean.Json.Parser.str)
+      ws; skipString ")"
+      return (i, label)
+    for (i, label) in entries do
+      let some cls := account.lookup i | throw s!"unknown unmapped sentence {i}"
+      if label.val != cls then
+        unless label.val == "no direction" && cls == "library" && movable.contains i do
+          throw s!"unexplained unmapped label at {i}: {label.val} -> {cls}"
+        changes := label.edit cls.quote s!"unmapped[{i}]: {label.val} -> {cls}" :: changes
   let size ← literal src "theorem sig_sizes" " = " " := by" (located · digits)
   let old := size.val
   let sig := sigItems c
@@ -145,14 +178,31 @@ def edits (src : String) (k : Kore.Definition) (c : Semantics) :
     unless old + extra.length == n && extra.all (TieCheck.iteArity k c) do
       throw s!"unexplained signature size change: {old} -> {n}, extra items {extra.map (·.label)}"
     changes := size.edit (toString n) s!"sig_sizes: {old} -> {n}" :: changes
-  let decls ← literal src "theorem decl_counts" " = " " := by" (fun _ => separated '(' ')' digits)
+  let counts ← literal src "theorem decl_counts" " = " " := by" (fun base => separated '(' ')' (located base digits))
+  let decls := counts.map (·.val)
   let syms := k.symbolDecls
   let plain := syms.filter (·.params.isEmpty)
-  let known := (kernelSyms c).map fun s => c.symName s.name
-  let held := (plain.filter fun sd => known.contains sd.name).length
-  let expected := [k.sortDecls.length, (k.sortDecls.filter (·.params.isEmpty)).length, syms.length,
-                   held, syms.length - plain.length, plain.length - held]
-  unless decls == expected do throw s!"unexplained declaration counts: {decls} -> {expected}"
+  let symbols := kernelSyms c
+  let heldBy := fun (ks : List KCore.CtorSig) =>
+    let names := ks.map fun s => c.symName s.name
+    plain.filter fun sd => names.contains sd.name
+  let held := heldBy symbols
+  let totals := fun (n : Nat) => [k.sortDecls.length, (k.sortDecls.filter (·.params.isEmpty)).length,
+                                   syms.length, n, syms.length - plain.length, plain.length - n]
+  let expected := totals held.length
+  if decls != expected then
+    -- STRING.base2string became a fixed hook in c05824cb1a. Removing just that registry
+    -- signature must recover the old counts and remove just the matching declaration.
+    let some hook := hookSigs.find? (·.name == base2String) | throw "missing base2String signature"
+    let oldHeld := heldBy (symbols.filter (· != hook))
+    let [sd] := held.filter (fun sd => !oldHeld.any (·.name == sd.name))
+      | throw "expected exactly the previously unheld Base2String declaration"
+    unless sd.hooked && sd.name == c.symName base2String && (arityItem sd).pat == (symArityItem c hook).pat &&
+        (Spec.symDecls k).any (fun decl => decl.name == sd.name && Spec.hookAttr? decl.attrs == some "STRING.base2string") &&
+        decls == totals oldHeld.length do
+      throw s!"unexplained declaration counts: {decls} -> {expected}"
+    for ((lit,n),i) in (counts.zip expected).zipIdx do
+      if lit.val != n then changes := lit.edit (toString n) s!"decl_counts[{i}]: {lit.val} -> {n}" :: changes
   return changes.mergeSort (fun a b => a.startPos.byteIdx >= b.startPos.byteIdx)
 
 end TieData
@@ -168,7 +218,7 @@ def main (args : List String) : IO Unit := do
   let text ← IO.FS.readFile input
   let .ok k := Kore.parseDefinition text | throw (IO.userError s!"cannot parse {input}")
   let .ok d := KCore.Parse.parse k | throw (IO.userError s!"KCore refused {input}")
-  let changes ← IO.ofExcept (TieData.edits src k d.sem)
+  let changes ← IO.ofExcept (TieData.edits src k d)
   unless changes.isEmpty do
     let dst := changes.foldl (fun (s : String) e =>
       String.Pos.Raw.extract s 0 e.startPos ++ e.value ++
