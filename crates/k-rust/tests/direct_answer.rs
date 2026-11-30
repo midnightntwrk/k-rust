@@ -231,6 +231,93 @@ fn a_hooked_plain_symbol_is_unsupported_not_refused() {
     }
 }
 
+/// A list sort whose role symbols carry no hook, so its attributes alone name them; `RULE` is
+/// the text's one rewrite axiom. [`hooked_roles`] gives the same text with each role symbol
+/// hooked with its role.
+const UNHOOKED_ROLES: &str = r#"
+[]
+module M
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortKItem{} []
+  sort SortS{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  hooked-sort SortL{}
+    [hook{}("LIST.List"), unit{}(Lbldot{}()), element{}(Lblitem{}()), concat{}(Lblcat{}())]
+  symbol Lbldot{}() : SortL{} [function{}(), total{}()]
+  symbol Lblitem{}(SortInt{}) : SortL{} [function{}(), total{}()]
+  symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), total{}()]
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lblwrap{}(SortL{}) : SortS{} [constructor{}()]
+  RULE
+endmodule []
+"#;
+
+/// The rule that builds a list: `a => wrap(item(1))`.
+const BUILDS_A_LIST: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))) []"#;
+
+/// The rule that applies no symbol of the list sort: `a => b`.
+const BUILDS_NO_LIST: &str =
+    r"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblb{}()) []";
+
+fn unhooked_roles(rule: &str) -> String {
+    UNHOOKED_ROLES.replace("RULE", rule)
+}
+
+fn hooked_roles(rule: &str) -> String {
+    unhooked_roles(rule)
+        .replace(
+            "symbol Lbldot{}() : SortL{} [function{}(), total{}()]",
+            r#"hooked-symbol Lbldot{}() : SortL{} [function{}(), total{}(), hook{}("LIST.unit")]"#,
+        )
+        .replace(
+            "symbol Lblitem{}(SortInt{}) : SortL{} [function{}(), total{}()]",
+            r#"hooked-symbol Lblitem{}(SortInt{}) : SortL{} [function{}(), total{}(), hook{}("LIST.element")]"#,
+        )
+        .replace(
+            "symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), total{}()]",
+            r#"hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), total{}(), hook{}("LIST.concat")]"#,
+        )
+}
+
+/// A list sort's attribute names role symbols that carry no hook, and a rule builds a list:
+/// whether the attribute alone makes `item` build a list is not ruled, so the run's answer
+/// rests on an unruled reading and is withheld under KK-COLL-ROLE-ATTRIBUTE.
+#[test]
+fn a_run_that_builds_a_value_of_an_unhooked_role_sort_is_withheld() {
+    match answer(&unhooked_roles(BUILDS_A_LIST), "M", "Lbla{}()") {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::COLL_ROLE_ATTRIBUTE, "{cause}");
+            assert!(cause.contains("Lblitem"), "{cause}");
+            assert!(cause.contains("Lbldot"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The same text with each role symbol hooked with its role: the role is stated, and the run
+/// ends at the list it builds.
+#[test]
+fn a_run_that_builds_a_value_of_a_hooked_role_sort_answers_its_finals() {
+    match answer(&hooked_roles(BUILDS_A_LIST), "M", "Lbla{}()") {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            printed(&finals),
+            [compact(r#"Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))"#)]
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// An unhooked role sort that no start, axiom or claim applies a symbol of: no state of the run
+/// holds a value of it, so the answer is the same under either reading and is given.
+#[test]
+fn a_run_that_never_builds_a_value_of_an_unhooked_role_sort_answers_its_finals() {
+    match answer(&unhooked_roles(BUILDS_NO_LIST), "M", "Lbla{}()") {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact("Lblb{}()")]),
+        other => panic!("{other:?}"),
+    }
+}
+
 /// A rewrite axiom whose left side is a bare application, as every rewrite axiom of the
 /// catalogue's hand-written texts is, denotes the left side `\and(L, \top)`: `L` and `\and(L,
 /// \top)` have the same instances, since `\top` holds of every element. So the bare text answers

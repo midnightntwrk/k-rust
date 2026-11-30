@@ -80,7 +80,7 @@ use crate::{
         AliasDefinition, UnfoldingBudget, collect as collect_aliases, expand as expand_aliases,
         expand_within as expand_aliases_within,
     },
-    builtin::KVarSorts,
+    builtin::{CollectionRole, KVarSorts},
     claim::{ClaimError, ReachabilityClaim, internalize_reachability_claim},
     externalize,
     matching::{ClosedSort, SortError, SortGraph},
@@ -473,6 +473,21 @@ pub fn execution_digest(
     hasher.update([0]);
     hasher.update(printed.as_bytes());
     Ok(ExecutionDigest(hasher.finalize().into()))
+}
+
+/// A collection sort whose attribute names a role symbol that carries no hook
+/// ([`BackendDefinition::unhooked_collection_roles`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnhookedCollectionRole {
+    /// The collection sort.
+    pub sort: Name,
+    /// The first role, in unit, element, concatenation order, whose symbol carries no hook.
+    pub role: CollectionRole,
+    /// That role's symbol.
+    pub symbol: Name,
+    /// Every symbol whose application builds a value of the sort: its three role symbols, and
+    /// each hooked symbol whose result sort is the sort.
+    pub builders: BTreeSet<Name>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -4732,6 +4747,68 @@ impl BackendDefinition {
         }
     }
 
+    /// The `LIST.List`, `SET.Set` and `MAP.Map` collection sorts whose `unit`, `element` or
+    /// `concat` attribute names a symbol that carries no hook, each with the symbols whose
+    /// application builds a value of it ([`UnhookedCollectionRole`]), in the sorts' order.
+    ///
+    /// Such an attribute has two readings, and no ruling chooses between them yet (ticket
+    /// KK-COLL-ROLE-ATTRIBUTE): that the sort's attribute alone makes the named symbol build the
+    /// collection's values, as the backend builds every application of it
+    /// (`Term::application`), or that only the role's own hook makes a symbol play the role, so
+    /// that a value of the sort has no writing in the text's symbols. The load still takes the
+    /// definition (`collection_role::misfit` refuses only a signature or hook that fits no role),
+    /// since a run that builds and reads no value of the sort means the same under both readings;
+    /// what rests on the choice is every application of one of the sort's role symbols, and of a
+    /// hooked symbol whose result sort is the sort, since each builds a value of it.
+    pub fn unhooked_collection_roles(&self) -> Vec<UnhookedCollectionRole> {
+        let mut found = Vec::new();
+        for (sort, info) in self.sorts.iter() {
+            let names = match &info.collection {
+                Some(
+                    CollectionSort::List(names)
+                    | CollectionSort::Set(names)
+                    | CollectionSort::Map(names),
+                ) => names,
+                None => continue,
+            };
+            let roles = [
+                (CollectionRole::Unit, &names.unit),
+                (CollectionRole::Element, &names.element),
+                (CollectionRole::Concat, &names.concat),
+            ];
+            let Some((role, symbol)) = roles.into_iter().find(|(_, name)| {
+                self.symbols
+                    .get(*name)
+                    .is_some_and(|symbol| symbol.attributes.hook.is_none())
+            }) else {
+                continue;
+            };
+            let mut builders: BTreeSet<Name> = [&names.unit, &names.element, &names.concat]
+                .into_iter()
+                .cloned()
+                .collect();
+            builders.extend(
+                self.symbols
+                    .iter()
+                    .filter(|(_, built)| {
+                        built.attributes.hook.is_some()
+                            && matches!(
+                                built.result_sort.node(),
+                                SortNode::Application { name, .. } if name == sort
+                            )
+                    })
+                    .map(|(name, _)| name.clone()),
+            );
+            found.push(UnhookedCollectionRole {
+                sort: sort.clone(),
+                role,
+                symbol: symbol.clone(),
+                builders,
+            });
+        }
+        found
+    }
+
     /// The symbols a range map of `sort` is written with, where `sort` is hooked
     /// `RANGEMAP.RangeMap`: the unit, element and concatenation its attributes name, each
     /// declared without sort parameters at the result sort `sort`, taking no argument, two (a
@@ -6789,7 +6866,7 @@ fn reject_collection_role_misfits(
     sorts: &BTreeMap<Name, SortInfo>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
 ) -> Result<(), DefinitionError> {
-    use crate::builtin::{CollectionKind, CollectionRole, RoleDeclaration};
+    use crate::builtin::{CollectionKind, RoleDeclaration};
     for (sort_name, info) in sorts {
         let (kind, names) = match &info.collection {
             Some(CollectionSort::List(names)) => (CollectionKind::List, names),

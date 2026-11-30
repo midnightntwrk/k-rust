@@ -6,9 +6,11 @@
 //! which the two disagree gives a role application two sorts and is refused at load: the symbol
 //! has no sort parameters, its result sort is `C`, the unit takes no argument, the element one
 //! (two for a map), the concatenation two of sort `C`, and its hook, if any, is the role's own.
-//! A role symbol need not carry a hook.
+//! A role symbol need not carry a hook to load, but its sort is then marked: whether its
+//! attribute alone makes the symbol play the role is not ruled (KK-COLL-ROLE-ATTRIBUTE).
 
 use k_rust_backend::{
+    builtin::CollectionRole,
     definition::{BackendDefinition, DefinitionError},
     term::TermKind,
 };
@@ -236,4 +238,50 @@ fn the_refusal_carries_the_role_symbols_written_position() {
         Ok(_) => panic!("the definition loaded"),
         Err(error) => panic!("the definition was refused for another reason: {error}"),
     }
+}
+
+/// A role symbol that carries no hook loads, but the sort is marked: whether its attribute alone
+/// makes the symbol play the role is not ruled (KK-COLL-ROLE-ATTRIBUTE), so every symbol that
+/// builds a value of the sort is listed for the answer to withhold at.
+#[test]
+fn an_unhooked_role_symbol_marks_its_sort_with_the_symbols_that_build_its_values() {
+    let definition = internalize(WELL_SORTED).expect("the definition should load");
+    let marked = definition.unhooked_collection_roles();
+    let [collection] = marked.as_slice() else {
+        panic!("{marked:?}");
+    };
+    assert_eq!(&*collection.sort, "SortLI");
+    assert_eq!(collection.role, CollectionRole::Unit);
+    assert_eq!(&*collection.symbol, "dotLI");
+    let builders: Vec<&str> = collection.builders.iter().map(|name| &**name).collect();
+    assert_eq!(builders, ["dotLI", "liConcat", "liItem"]);
+}
+
+/// With the unit hooked `LIST.unit`, the first role whose symbol carries no hook is the element;
+/// with all three hooked with their roles, no sort is marked.
+#[test]
+fn a_sort_whose_role_symbols_are_hooked_with_their_roles_is_not_marked() {
+    let unit_hooked = with(
+        UNIT,
+        r#"hooked-symbol dotLI{}() : SortLI{} [function{}(), total{}(), hook{}("LIST.unit")]"#,
+    );
+    let definition = internalize(&unit_hooked).expect("the definition should load");
+    let marked = definition.unhooked_collection_roles();
+    let [collection] = marked.as_slice() else {
+        panic!("{marked:?}");
+    };
+    assert_eq!(collection.role, CollectionRole::Element);
+    assert_eq!(&*collection.symbol, "liItem");
+    let all_hooked = unit_hooked
+        .replace(
+            ELEMENT,
+            r#"hooked-symbol liItem{}(SortInt{}) : SortLI{} [function{}(), total{}(), hook{}("LIST.element")]"#,
+        )
+        .replace(
+            CONCAT,
+            r#"hooked-symbol liConcat{}(SortLI{}, SortLI{}) : SortLI{} [function{}(), total{}(), hook{}("LIST.concat")]"#,
+        );
+    let definition = internalize(&all_hooked).expect("the definition should load");
+    let marked = definition.unhooked_collection_roles();
+    assert!(marked.is_empty(), "{marked:?}");
 }
