@@ -885,10 +885,10 @@ reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point)
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1040-gram-iff-forall-floor/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
 cites = "kk:t746-definedness-equality-membership"
-ticket = "KK-WAVE0-S2-SIDE"
-reason = "t745 and t746 (settled): the \\floor of a double-negation \\iff and the \\forall of a \\ceil hold everywhere and \\floor{T,S}(a) nowhere, so by t234 only the first rule applies and the end is {c1}; kore.k does not read a left side's predicate conjunct of these connectives and answers the side ticket"
+ticket = "KK-WAVE0-S2-CONNECTIVE"
+reason = "t745 and t746 (settled): the \\floor of a double-negation \\iff and the \\forall of a \\ceil hold everywhere and \\floor{T,S}(a) nowhere, so by t234 only the first rule applies and the end is {c1}; kore.k does not read a left side's predicate conjunct of these connectives and answers the connective ticket (KK-WAVE0-S2-SIDE before KDRENAME2; re-measured at kdrename2, krust krun on mac-worker, answer.ts)"
 
 # REVIEW3 (e5's batch 3, 2026-11-29): four controls whose end the entries state and kore.k does not
 # reach yet. Each `reaches` is kore.k's answer by krust krun on the control's text and start
@@ -948,10 +948,10 @@ reason = "t751 (3) and (7), refuses = true: an axiom whose pattern is a string l
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1063-sort-library-constructor-sorts/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
 cites = "kk:t782-unification-world"
-ticket = "KK-WAVE0-S2-SIDE"
-reason = "t772, t778 and t782: Stream's and FFIType's constructors are apart and MetaVariable has an element in every model, so go's conjunct \\exists X:MetaVariable. \\top holds and the end is c(#istream(0), #sint); kore.k does not read a left side's \\exists and answers the side ticket"
+ticket = "KK-WAVE0-S2-CONNECTIVE"
+reason = "t772, t778 and t782: Stream's and FFIType's constructors are apart and MetaVariable has an element in every model, so go's conjunct \\exists X:MetaVariable. \\top holds and the end is c(#istream(0), #sint); kore.k does not read a left side's \\exists and answers the connective ticket (KK-WAVE0-S2-SIDE before KDRENAME2; re-measured at kdrename2, krust krun on mac-worker, answer.ts)"
 
 # A settled control kore.k does not reach yet (KDVALUE2D, 2026-11-29; e5's c1304, whose departure row
 # KCore's rel51 drops). `reaches` is kore.k's answer by krust krun of this branch's kompiled kore.k
