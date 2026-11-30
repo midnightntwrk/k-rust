@@ -1500,6 +1500,12 @@ pub(crate) fn failure_cause(kind: ExecutionFailureKind, budget: Budget) -> Strin
         ExecutionFailureKind::Cancelled => {
             "cancelled: the mutant's run was stopped from outside it, so it is no evidence".into()
         }
+        ExecutionFailureKind::AnalysisBound => format!(
+            "analysis-bound: an analysis of the mutant's run (its leaves' feasibility, or the \
+             judgement of its ends) spent its work bound of {} polls before its answer, so the \
+             ends a comparison would read are not known",
+            kink_native::execution::ANALYSIS_POLLS
+        ),
     }
 }
 
