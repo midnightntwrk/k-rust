@@ -36,7 +36,7 @@ ticket = "KK-WAVE0-S2-STRING"
 family = "KK-WAVE0-S2"
 construct = "string pattern"
 function = "ticketString"
-prose = "A string literal written as a pattern anywhere in the text but an alias's right side (the reader, sortOf). In an alias's right side, applied or not, it leaves definition condition 4c undecided, and the text answers KK-VALIDITY-UNDECIDED-4C instead (aliasBodiesCheck, section 15; KK-ALIAS-2); before KK-ALIAS-2 this ticket stood there, at the right side's head only."
+prose = "A string literal written as a pattern inside a pattern, an operand of a connective or an argument of an application, anywhere in the text but an alias's right side (the reader, sortOf), and one standing alone as the start: kk:t751-string-literal-pattern (5) leaves unstated whether such an operand fails a pattern condition. Since ASSOCSTR a literal standing alone as an axiom's or a claim's whole pattern is no ticket: the text is valid (t751 (2), rule t751-literal-axiom-valid), and where the axiom is in $MODULE's scope the request is refused naming t751 (3), (7) (rule t751-no-theory, after every construct ticket); before ASSOCSTR it answered this ticket. In an alias's right side, applied or not, it leaves definition condition 4c undecided, and the text answers KK-VALIDITY-UNDECIDED-4C instead (aliasBodiesCheck, section 15; KK-ALIAS-2); before KK-ALIAS-2 this ticket stood there, at the right side's head only."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-ALIAS"

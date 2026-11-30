@@ -397,6 +397,30 @@ misunderstanding = "kk:t691-assoc-chain (2) is not taken: condition 1b is read o
   find = '''rule [t691-chain-sort]: chainSort(Ns, binHead(_, _, _), C:KorePattern, _) => sortOf(Ns, C)'''
   replace = '''rule [t691-chain-sort]: chainSort(Ns, binHead(_, _, _), _, Ps:KorePatterns) => unsorted(ill &&C checkAll(Ns, Ps))'''
 
+[[mutation]]
+id = "t751-literal-axiom-left-out-taken"
+misunderstanding = "kk:t751-string-literal-pattern (3) is not taken: an axiom of $MODULE's scope whose whole pattern is a string literal is left out of the theory, and the module's theory is read from its other sentences (against (3)-(4): the literal is no pattern of matching logic at any sort, so a theory holding it as an axiom is no theory, and the axiom is not left out with the other sentences read, as kk:t412-ill-sorted-application (2) rules; (7): the request is refused naming the entry). The edit is rule [t751-literal-axiom] (ASSOCSTR), which no longer marks the axiom. native/controls/c1044-gram-string-literal-alone (the end {go}, go having no rule) and c3504-assocstr-literal-axiom-imported (the literal in an imported module: {done}) kill it, a final against refused kk:t751-string-literal-pattern"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString _:KoreAttrs) L) => partial(stringLiteralPattern()) &&C literalAxioms(L)'''
+  replace = '''rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString _:KoreAttrs) L) => literalAxioms(L)'''
+
+[[mutation]]
+id = "t751-literal-axiom-invalid-taken"
+misunderstanding = "kk:t751-string-literal-pattern (2) is not taken: an axiom or a claim whose whole pattern is a string literal is taken to fail a pattern condition, the literal having no sort, so the text is no valid KORE text and is refused naming kk:t412-ill-sorted-application, whatever module holds it (against (2) and (4): the literal alone is no application, names nothing, is no operand of a matching logic pattern and no binder, so it meets every validity condition; the form is means, not invalid). The edit is rule [t751-literal-axiom-valid] (ASSOCSTR), which answers ill. native/controls/c1044-gram-string-literal-alone and c3504-assocstr-literal-axiom-imported (the refusal naming kk:t412-ill-sorted-application against the one naming kk:t751-string-literal-pattern) and c3503-assocstr-literal-axiom-unimported (the refusal against {done}) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t751-literal-axiom-valid]: sentenceCheck(_, _:KoreString) => pass'''
+  replace = '''rule [t751-literal-axiom-valid]: sentenceCheck(_, _:KoreString) => ill'''
+
+[[mutation]]
+id = "t751-literal-refused-any-module-taken"
+misunderstanding = "kk:t751-string-literal-pattern (7) is taken of the text rather than of the request: a text that holds an axiom whose whole pattern is a string literal, in any module, is refused naming t751, whether or not that axiom is in $MODULE's scope (against (3) and (7) with kk:t462-requested-module-absent (2): the theory a run is asked of is made of the axioms in $MODULE's scope, and the text is valid (2), so a literal axiom of a module $MODULE does not import leaves its theory a theory and bears on no request of it). The edit is rule [t751-literal-axiom-valid] (ASSOCSTR), whose verdict carries the refusal from every module's check. native/controls/c3503-assocstr-literal-axiom-unimported (the literal in a module the requested one does not import) kills it: refused kk:t751-string-literal-pattern against {done}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t751-literal-axiom-valid]: sentenceCheck(_, _:KoreString) => pass'''
+  replace = '''rule [t751-literal-axiom-valid]: sentenceCheck(_, _:KoreString) => partial(stringLiteralPattern())'''
+
 # --- the theory of a valid text (t413)-------------------------------------------------------
 
 [[mutation]]

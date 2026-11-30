@@ -800,8 +800,9 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # answer.ts --expect), and its waiver is gone. pow, rem and rat2float, which krust does not evaluate,
 # answer their host tickets: c1002's waiver now names the first one its run reaches.
 # ASSOCSTR (2026-11-30) read assoc sugar of two or more operands at a binary head as its chain
-# (kk:t691-assoc-chain (1)(a)-(d), (2)): c1041 equals its end (krust krun of kore.k at kdassocstr,
-# answer.ts --expect), and its waiver is gone.
+# (kk:t691-assoc-chain (1)(a)-(d), (2)) and refuse a request of a module whose scope holds an axiom
+# that is a string literal alone (kk:t751-string-literal-pattern (3), (7)): c1041 and c1044 equal their
+# ends (krust krun of kore.k at kdassocstr, answer.ts --expect), and their waivers are gone.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
@@ -913,14 +914,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-C
 cites = "kk:t692-claim-sentence"
 ticket = "KK-WAVE0-S2-CLAIM"
 reason = "t692 (2): a claim is no axiom of the module's theory and adds no step, so go => c alone runs and the end is {c}; kore.k answers the claim ticket at a claim sentence in scope"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1044-gram-string-literal-alone/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STRING\\\"\",\"String\"))" } }] }
-cites = "kk:t751-string-literal-pattern"
-ticket = "KK-WAVE0-S2-STRING"
-reason = "t751 (3) and (7), refuses = true: an axiom whose pattern is a string literal alone leaves the module no theory, so a run asked of it is refused naming t751; kore.k answers the ticket of a string literal written as a pattern"
 
 [[waiver]]
 check = "expectation"

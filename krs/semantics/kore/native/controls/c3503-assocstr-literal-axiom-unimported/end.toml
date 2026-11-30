@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c3503-assocstr-literal-axiom-unimported (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3503-ASSOCSTR-LITERAL-AXIOM-UNIMPORTED"
+argument = '''
+The text: a module LITERAL whose one sentence is the axiom axiom{} "abc" [], its pattern the string
+literal alone; and the requested module, which does not import LITERAL, K-shaped: a sort S,
+constructors go and done of S with kompile's one-value, no-confusion and no-junk axioms, and one
+rewrite axiom go => done.
+Validity. The text is valid: a string literal is a <pattern> of the grammar and axiom{} "abc" [] an
+axiom sentence, which meets every validity condition (kk:t751-string-literal-pattern (1)-(2)); the
+requested module is valid too (its names are declared once, it uses no sort variable, and its patterns
+are well sorted). Validity is a condition on the whole text, and it holds.
+The theory. The theory of the requested module is made of the declarations and the axioms in scope in
+it (kk:t462-requested-module-absent (2)); LITERAL is not imported, so its axiom is not in scope and the
+theory holds no literal. t751 (3) and (7) speak of a module whose theory would hold the literal; this
+one's does not.
+The run. go's rule has no condition and applies at go (kk:t01-rule-applies); its right side is one
+element, so go has the one successor done (kk:t02-step-successors). No left side holds done, so it is
+final (kk:t06-final-configuration); no point of kk:t03-applied-rule-blocks is met. The end is {done}.
+What this control tells. Calling the text invalid for the literal (it is valid, t751 (2)), or refusing
+every request of a text that holds such an axiom anywhere (t751 refuses a request of the module whose
+theory it is), refuses the request instead.
+'''
+
+[[end]]
+finals = ['Lbldone{}()']

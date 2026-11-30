@@ -140,7 +140,9 @@ module KORE-NATIVE
   rule assocChain()           => "kk:t691-assoc-chain"
   // The entries whose rulings refuse a request of a valid text (k-rust-a8's ruling (a), MAINMOD).
   syntax String ::= requestedModuleAbsent() [function, total, symbol(requestedModuleAbsent)]
+                  | stringLiteralPattern()  [function, total, symbol(stringLiteralPattern)]
   rule requestedModuleAbsent() => "kk:t462-requested-module-absent"
+  rule stringLiteralPattern()  => "kk:t751-string-literal-pattern"
 
   // ---------------------------------------------------------------- the order of the checks
   //
@@ -881,7 +883,16 @@ module KORE-NATIVE
                  | checkPatterns(Names, List)                    [function, total, symbol(checkPatterns)]  // a List of KorePattern
 
   rule checkPatterns(_, .List) => pass
-  rule checkPatterns(Ns, ListItem(P:KorePattern) L) => checkAny(Ns, P) &&C checkPatterns(Ns, L)
+  rule checkPatterns(Ns, ListItem(P:KorePattern) L) => sentenceCheck(Ns, P) &&C checkPatterns(Ns, L)
+  // An axiom's or a claim's whole pattern. A string literal standing alone there meets every
+  // validity condition (kk:t751-string-literal-pattern (2): it is no application, names nothing, is
+  // no operand and no binder), so the text is valid; that its module has no theory is decided where
+  // $MODULE's theory is read ([t751-no-theory], section 15), not here, since a module the request
+  // does not read is not asked for a theory (t751 (3), (7)). A literal inside such a pattern, as an
+  // operand or an argument, is t751 (5)'s unstated point: its sort is not read (sortOf, the ticket).
+  syntax Check ::= sentenceCheck(Names, KorePattern) [function, total, symbol(sentenceCheck)]
+  rule [t751-literal-axiom-valid]: sentenceCheck(_, _:KoreString) => pass
+  rule sentenceCheck(Ns, P:KorePattern) => checkAny(Ns, P) [owise]
 
   rule sortKnown(_, _:KoreId) => pass
   rule sortKnown(names(So, Sy), `kore'Sort'App`(N:KoreId, Ss:KoreSorts)) => sortsKnown(names(So, Sy), Ss)
@@ -15335,8 +15346,28 @@ module KORE-NATIVE
   rule [t481-undefined]: <k> aliasVerdict(C, _) => .K </k>
        <answer> _ => refused(recursiveAlias()) </answer>
     requires recRefused(C)
+  // kk:t751-string-literal-pattern (3), (7) (settled, refuses): an axiom of $MODULE's scope whose
+  // whole pattern is a string literal is no pattern of matching logic at any sort, so the axioms of
+  // $MODULE's theory would hold a non-pattern: no theory is the module's, and a run asked of it has
+  // no answer; it is refused naming the entry (ASSOCSTR). The axiom is not left out with the rest
+  // read, and the text is not invalid (t751 (2), (4); [t751-literal-axiom-valid]). Ax is the axioms
+  // of $MODULE's scope as read (the errata kept out, aliases expanded, the lazy stops at another
+  // sort left out; a literal is none of these, and no alias reading changes it). Like t481's
+  // refusal it presupposes a text whose constructs are read: it is carried as partial of the
+  // entry's id, which by String order comes after every KK- ticket, so &&C keeps any construct's
+  // ticket before it; where t481's refusal also stands, that one is answered (the rule before).
+  syntax Check ::= literalAxioms(List) [function, total, symbol(literalAxioms)]   // axiom sentences
+  syntax Bool ::= litRefused(Check) [function, total, symbol(litRefused)]
+  rule literalAxioms(.List) => pass
+  rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString _:KoreAttrs) L) => partial(stringLiteralPattern()) &&C literalAxioms(L)
+  rule literalAxioms(ListItem(_) L) => literalAxioms(L) [owise]
+  rule litRefused(partial(T)) => T ==String stringLiteralPattern()
+  rule litRefused(_) => false [owise]
+  rule [t751-no-theory]: <k> aliasVerdict(C, Ax) => .K </k>
+       <answer> _ => refused(stringLiteralPattern()) </answer>
+    requires notBool recRefused(C) andBool litRefused(C &&C literalAxioms(Ax))
   rule <k> aliasVerdict(C, Ax) => verdict(C, Ax) </k>
-    requires notBool recRefused(C)
+    requires notBool recRefused(C) andBool notBool litRefused(C &&C literalAxioms(Ax))
 
   // The lazy stops the run reads: those at the start's sort S, the one sort of every term the step
   // reaches, where the rules of S are read (prepare, t02 (2)). A start whose sort is not read, or
