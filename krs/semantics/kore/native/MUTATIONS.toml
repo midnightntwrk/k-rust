@@ -1480,7 +1480,7 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axio
 
 [[mutation]]
 id = "t396-constructors-for-sort-taken"
-misunderstanding = "kk:t396-ctor-attribute-alone's reading constructors-for-sort is taken (the registry's default until KCore's rel53): constructor{}() states the no confusion of its symbol with itself and with every other symbol of its result sort that carries the attribute at every such symbol, whatever sentences stand (against the registry's decided default constructors-unless-equated, parameter constructor-attribute-meaning: neither fact of c where c heads the left side of a no-claim equation of the theory, written or added by a convention, the criterion of kk:t493-injective-attribute-alone's injectivity-unless-equated, kore.k's equatedOf). Two edits, one per rule: the criterion's operand is dropped from rule t396-one-way and from rule t396-apart. In compiled KORE the two readings part only at a constructor with unit{}() and no assoc, whose unit law heads an equation with it (t396 [ruling.kore] (4), kk:t100-ctor-unit [ruling.kore] (5)): taken, the law meets the facts and the theory has no model. native/controls/c125-kdefaults-t396-unit-one-way kills it (default: c's injectivity unstated, so whether c(x, x) is c(r, x)'s element is not stated and the end is t423's conditioned list of two finals, KK-WAVE0-L3-UNSTATED until CONDEND2; taken, nomodel(kk:t100-ctor-unit)), as do native/controls/c170-nomodel-t396-unit-ctor (default the finals e; taken, no model, case (a)), native/controls/c172-nomodel-t409-pair (default no finals; taken, no model) and native/controls/c1753-kdt396-t396-function-side (k(c) = g(c), g a function symbol: default t423's conditioned list of two finals, the ticket KK-WAVE0-L3-UNSTATED until CTL9, against which the kill was measured, against the list by argument; taken, the finals k(b)); all four measured by krust krun of the mutant's definition and answer.ts (kdt396). The pairwise criterion of reason (4), stated-laws-only, parts from the default only at an equation whose other side is headed by a function symbol; equatedOf's items name heads alone, so no in-place edit expresses it and it has no mutation (the two unit-law-keyed mutations that stood for it until rel53, t396-stated-laws-only-taken and its -apart, keyed on unitOf alone and so stated c's injectivity where a written equation headed by c takes it away; they are retired)"
+misunderstanding = "kk:t396-ctor-attribute-alone's reading constructors-for-sort is taken (the registry's default until KCore's rel53): constructor{}() states the no confusion of its symbol with itself and with every other symbol of its result sort that carries the attribute at every such symbol, whatever sentences stand (against the registry's decided default constructors-unless-equated, parameter constructor-attribute-meaning: neither fact of c where c heads the left side of a no-claim equation of the theory, written or added by a convention, the criterion of kk:t493-injective-attribute-alone's injectivity-unless-equated, kore.k's equatedOf). Two edits, one per rule: the criterion's operand is dropped from rule t396-one-way and from rule t396-apart. In compiled KORE the two readings part only at a constructor with unit{}() and no assoc, whose unit law heads an equation with it (t396 [ruling.kore] (4), kk:t100-ctor-unit [ruling.kore] (5)): taken, the law meets the facts and the theory has no model. native/controls/c125-kdefaults-t396-unit-one-way kills it (default: c's injectivity unstated, so whether c(x, x) is c(r, x)'s element is not stated and the end is t423's conditioned list of two finals, KK-WAVE0-L3-UNSTATED until CONDEND2; taken, nomodel(kk:t100-ctor-unit)), as do native/controls/c170-nomodel-t396-unit-ctor (default the finals e; taken, no model, case (a)), native/controls/c172-nomodel-t409-pair (default no finals; taken, no model) and native/controls/c1753-kdt396-t396-function-side (k(c) = g(c), g a function symbol: default t423's conditioned list of two finals, the ticket KK-WAVE0-L3-UNSTATED until CTL9, against which the kill was measured, against the list by argument; taken, the finals k(b)); all four measured by krust krun of the mutant's definition and answer.ts (kdt396). The pairwise criterion of reason (4), stated-laws-only, is t396-stated-laws-only-taken (below), which reads the facts' equatedPair and equatedVar items (the two unit-law-keyed mutations that stood for it until rel53 under that name and its -apart keyed on unitOf alone, and so stated c's injectivity where a written equation headed by c takes it away; they were retired, and KDT396READ's mutation replaces them)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t396-one-way]: ctorOneWay(Fu, At, F:KoreSymbolId)
@@ -1494,6 +1494,24 @@ misunderstanding = "kk:t396-ctor-attribute-alone's reading constructors-for-sort
        andBool notBool equatedSym(F) in Fu andBool notBool equatedSym(G) in Fu'''
   replace = '''rule [t396-apart]: ctorApart(_, At, F:KoreSymbolId, G:KoreSymbolId)
     => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))'''
+
+[[mutation]]
+id = "t396-stated-laws-only-taken"
+misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is taken: constructor{}() states c's injectivity except where a no-claim sentence of the theory, written or added by a convention, equates two c-terms or a c-term with a variable of the sort, and c apart from d except where one equates a c-term with a d-term or a c- or d-term with a variable, each side headed by a symbol that carries constructor{}() or a variable (the reading's statement and t396 reason (4)'s pairwise test, \"What 'a sentence equates constructor terms' means\"), against the registry's decided default constructors-unless-equated (parameter constructor-attribute-meaning: neither fact of c wherever c heads the left side of such an equation, whatever its other side, kore.k's equatedSym items). Two edits, one per rule: rules t396-one-way and t396-apart read the facts' equatedVar and equatedPair items (pairedBy and unitPaired, kore.k section 3, which read the forms equatedBy reads, both sides of the \\equals, the other side's head's constructor{}() from the attribute table) in place of equatedSym. At the unit law, whose side K is a variable, the two readings agree (native/controls/c125-kdefaults-t396-unit-one-way and native/controls/c170-nomodel-t396-unit-ctor end as the default does under the mutant, measured); they part where c heads an equation whose other side is headed by a symbol without constructor{}(), and where an equation of c with another constructor speaks of that pair alone. native/controls/c1753-kdt396-t396-function-side kills it (k(c) = g(c), g carrying function{}() alone: under the default k heads an equation, its injectivity is stated nowhere and the end is t423's conditioned list of two finals, its [default_end]; taken, g carries no constructor{}(), so the sentence equates no constructor terms, k is one way, k(a) and k(b) are apart and the end is the finals k(b), as its end.toml argues; measured by krust krun of the mutant's definition and answer.ts, KDT396READ)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t396-one-way]: ctorOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool notBool equatedSym(F) in Fu'''
+  replace = '''rule [t396-one-way]: ctorOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool notBool equatedVar(F) in Fu andBool notBool equatedPair(F, F) in Fu'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t396-apart]: ctorApart(Fu, At, F:KoreSymbolId, G:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
+       andBool notBool equatedSym(F) in Fu andBool notBool equatedSym(G) in Fu'''
+  replace = '''rule [t396-apart]: ctorApart(Fu, At, F:KoreSymbolId, G:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
+       andBool notBool equatedVar(F) in Fu andBool notBool equatedVar(G) in Fu andBool notBool equatedPair(F, G) in Fu andBool notBool equatedPair(G, F) in Fu'''
 
 [[mutation]]
 id = "t801-injective-word-taken"
@@ -1659,10 +1677,32 @@ misunderstanding = "kk:t175-replace-negative-count's reading rest is taken: the 
   replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketReplaceNeg())'''
 
 # --- the decided letter case of STRING.base2string (KDSTR5; HOOK-PLAN 6.1 (c)): KCore's row
-# base2string-letter-case, lowercase. On kdhostrev (a8, 2026-11-28, route (c)) the mutant
-# t466-base2string-letter-case-uppercase-taken is removed: kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT
-# at every Base2String inside its guards, so b2sCase, its site, is gone and no case can tell the
-# reading. The branch kdhostdec restores it with the host call (killed there by c770).
+# base2string-letter-case, lowercase, at b2sCase's one labelled rule; and t466's probe at a radix
+# outside 2 to 36, which (6) settles as no value (KDB2SCASE).
+
+[[mutation]]
+id = "t466-base2string-letter-case-uppercase-taken"
+misunderstanding = "kk:t466-string-int-conversions-off-syntax's reading uppercase is taken at its one open point, base2string-letter-case: every letter Base2String writes at a radix above 10 is upper case, at every application, the other of the two cases domains.md:1829-1831 names (against the registry's decided default, row base2string-letter-case, lowercase). The edit is the one rule both of Base2String's value rules read (b2sCase, the host's numeral of I >= 0 in the decided case), which it makes write each of the 26 letters a radix up to 36 uses in upper case, through kore.k's own replaceN, so the case is one choice for every application, as both readings state; one rule sentence, no recursion of its own. native/controls/c770-strslice-t466-base2string-values kills it: b2s(255, 16) and b2s(10, 11) are \"ff\" and \"a\" under the default, {c(\"ff\", \"a\", \"-101\", \"0\", \"-12\", \"0\")}; taken, {c(\"FF\", \"A\", \"-101\", \"0\", \"-12\", \"0\")}, measured by krust krun of the mutant's own kcompile (KDB2SCASE). Int2String is the host's, apart from b2sCase, and is not moved"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t466-base2string-lowercase]: b2sCase(S) => S'''
+  replace = '''rule [t466-base2string-lowercase]: b2sCase(S) => replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(
+      replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(S,
+      "a", "A", lengthString(S)), "b", "B", lengthString(S)), "c", "C", lengthString(S)), "d", "D", lengthString(S)),
+      "e", "E", lengthString(S)), "f", "F", lengthString(S)), "g", "G", lengthString(S)), "h", "H", lengthString(S)),
+      "i", "I", lengthString(S)), "j", "J", lengthString(S)), "k", "K", lengthString(S)), "l", "L", lengthString(S)),
+      "m", "M", lengthString(S)), "n", "N", lengthString(S)), "o", "O", lengthString(S)), "p", "P", lengthString(S)),
+      "q", "Q", lengthString(S)), "r", "R", lengthString(S)), "s", "S", lengthString(S)), "t", "T", lengthString(S)),
+      "u", "U", lengthString(S)), "v", "V", lengthString(S)), "w", "W", lengthString(S)), "x", "X", lengthString(S)),
+      "y", "Y", lengthString(S)), "z", "Z", lengthString(S))'''
+
+[[mutation]]
+id = "t466-base2string-radix-some-value-taken"
+misunderstanding = "A probe, no reading (kk:t466-string-int-conversions-off-syntax (10): some value at the point of (6) is no reading): Base2String at a radix outside 2 to 36 is taken to have some value, a string no sentence names, which kore.k does not carry, so it answers KK-WAVE0-S2-STR-UNNAMED there, as t174-some-value-taken does; against (6), which settles the point base2string-radix-off-range in the text column: \"This radix can be anywhere between 2 and 36\" (domains.md:1826) states the radix domain and no sentence names digits elsewhere, so Base2String(5, 1) and Base2String(5, 37) have no value. It stands too for a kore.k that left the point waiting on the host there (a ticket in place of no value). The edit is at the labelled rule t466-base2string-radix-no-value. native/controls/c2031-kdb2scase-t466-base2string-radix-below kills it: b2s(5, 1) has no value, go's rule applies and gives go no successor, {}; taken, KK-WAVE0-S2-STR-UNNAMED (krust krun of the mutant's own kcompile, KDB2SCASE). So do native/controls/c2032-kdb2scase-t466-base2string-radix-negative (b2s(-5, 1)) and native/controls/c773-strslice-t466-base2string-radix (radix 37)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)'''
+  replace = '''rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2Open(ticketStrUnnamed()) requires notBool radixIn(N)'''
 
 # --- the decided points at STRING.substr (KDSTR3; HOOK-PLAN 6.1 (c)): KCore's rows
 # substr-start-after-end (t170, empty-string), substr-empty-range-inside (t171, empty-range),

@@ -32,8 +32,11 @@ use k_rust::outer::{LoadOptions, ResolvedSource, load_with_options};
 const MAIN_MODULE: &str = "KORE-NATIVE";
 const ANSWER_CELL: &str = include_str!("fixtures/canonical-answer/answer-cell.pattern");
 
+#[path = "support/kore_root.rs"]
+mod kore_root;
+
 fn native() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/native")
+    kore_root::kore_root().join("native")
 }
 
 /// Control c1's expected answer cell, the text of its only end's `answer`, from the frozen copy.

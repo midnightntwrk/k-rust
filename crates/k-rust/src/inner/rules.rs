@@ -353,9 +353,13 @@ fn parse_rule_like_sentence_cached(
             halts,
         )
     };
-    // The readings are not yet kept on the sentence; a cached parse returns them as the
-    // uncached one does.
-    let (parsed, _readings) = match cache {
+    // The readings of registry rows the parse took lexing a token of the contents
+    // (`Grammar::lexing_walk`), kept on the sentence (`AttributeKey::ParseReadings`): under
+    // another reading of a row the lexer may give another token there, so the sentence parsed
+    // rests on them. A cached parse returns them as the uncached one does. A rule's or claim's
+    // KORE, and a context's rules', cannot list them yet (`module_to_kore`).
+    let mut attributes = attributes;
+    let (parsed, readings) = match cache {
         Some((cache, grammar, load)) => cache.parse(
             load,
             bubble_cache::BubbleKey {
@@ -374,6 +378,7 @@ fn parse_rule_like_sentence_cached(
     };
     let parsed = parsed
         .map_err(|error| bubble_error(module, sentence_type, &attributes, Some(contents), error))?;
+    super::record_parse_readings(&mut attributes, &readings);
     up_sentence(module, sentence_type, parsed, attributes)
 }
 

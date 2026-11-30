@@ -145,8 +145,9 @@ impl std::fmt::Display for ClaimError {
 }
 
 /// The readings `attributes`' [`KoreAttribute::ClaimReadings`] lists
-/// ([`ReachabilityClaim::frontend_readings`]): string arguments in pairs, a registry parameter's
-/// name ([`crate::open_point::Parameter::named`]) and one of its entry's readings at its point.
+/// ([`ReachabilityClaim::frontend_readings`]): string arguments in pairs, the name of a registry
+/// row a list may carry, a parameter or a frontend row ([`crate::open_point::Parameter::listed`]),
+/// and one of its entry's readings at its point.
 /// None without the attribute; an error where it is written twice or any pair names no such
 /// reading.
 fn frontend_readings(
@@ -186,7 +187,7 @@ fn frontend_readings(
         .iter()
         .map(|[parameter, reading]| {
             let (name, reading) = (text(parameter)?, text(reading)?);
-            let parameter = crate::open_point::Parameter::named(name).ok_or_else(|| {
+            let parameter = crate::open_point::Parameter::listed(name).ok_or_else(|| {
                 ClaimError::MalformedReadings(format!("{name} is no registry parameter"))
             })?;
             let reading = parameter

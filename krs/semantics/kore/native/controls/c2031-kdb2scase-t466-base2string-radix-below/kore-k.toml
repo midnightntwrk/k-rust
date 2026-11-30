@@ -1,0 +1,48 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2031-kdb2scase-t466-base2string-radix-below.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped as native/tools/kshape.ts shapes c773 (kompileShape's marks, no-confusion and no-junk
+#   axioms); the derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+#   SortS{} alone; b2s is not total and gains nothing, so b2s(5, 1) is neither given a value nor named.
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); b2s
+#   declared with hook{}("STRING.base2string") at (N, N) : T, function{}() and no total{}(); constants
+#   go and c of one argument at T; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0))); and the one rewrite axiom go => c(b2s(5, 1)). The run starts at go. No name
+#   is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's by their
+#   sort hooks, and b2s passes t405 (2)'s test at the sorts K's text states STRING.base2string at,
+#   (Int, Int) : String (domains.md:1836).
+#   The value of b2s(5, 1). "This radix can be anywhere between 2 and 36" (1826), said of both
+#   conversions in a radix (1825), states the radix domain, and 1 falls below it; the digit sentences
+#   are said of 2 <= N <= 10 and 11 <= N <= 36 (1826-1828), and no sentence names digits at 1.
+#   kk:t466-string-int-conversions-off-syntax (6) settles the point base2string-radix-off-range in its
+#   text column, naming Base2String(5, 1) itself: the prelude's "not defined" (14-15) reads as no value,
+#   and 16-17 ground no other reading. kore.k computes it by the radix guard, read before any value rule
+#   (rule t466-base2string-radix-no-value); the host is not asked. So b2s(5, 1) has no value, and
+#   c(b2s(5, 1)) denotes nothing (kk:t10-fn-innermost; kk:t07-undefined-initial-term reason (2)).
+#   The step at go. The rule's left side holds go and its right side has no value:
+#   kk:t03-applied-rule-blocks's point, which the registry decides (parameter
+#   rule-blocks-with-undefined-result, default applied-blocks, which kore.k computes in the strict run).
+#   So the rule applies at go and gives it no successor, go is no final configuration
+#   (kk:t06-final-configuration; ../SCHEMA.md 2.3), and the end is {}, as at c773 (radix 37).
+#   The strict end. Under t03's other reading, undefined-rhs-does-not-block, go's rule is tried and
+#   fails and no other rule stands, so go is final and the end is {go}: the strict end is open on
+#   kk:t03-applied-rule-blocks. The default end {} follows from the registry's decided reading (row
+#   rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
+#   What this control tells. It holds the radix domain's lower side, which c773 (37) does not reach. A
+#   Base2String with some value at radix 1 (a probe, t466 (10); the mutant
+#   t466-base2string-radix-some-value-taken) is a string no sentence names, which kore.k does not carry,
+#   and a kore.k that left the radix waiting on the host answers a ticket: neither is {}. c2032 holds
+#   the same radix at a negative integer.
+
+[inputs]
+DEF = { "$file" = "c2031-kdb2scase-t466-base2string-radix-below.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2031-KDB2SCASE-T466-BASE2STRING-RADIX-BELOW"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

@@ -167,6 +167,32 @@ pub fn validate_text<S: DomainSort>(
     }
 }
 
+/// The sort hook of K's `KVar` (`syntax KVar [token, hook(KVAR.KVar)]`, `substitution.md`).
+pub const KVAR_HOOK: &str = "KVAR.KVar";
+
+/// Whether `text` is the text of a `KVar`, an element of a sort hooked [`KVAR_HOOK`]: a letter
+/// `A` to `Z` or `a` to `z` or an underscore, then zero or more such letters, digits `0` to `9`
+/// or underscores (kk:t742-kvar-sort (2)-(3), `substitution.md`'s
+/// `r"[A-Za-z\\_][A-Za-z0-9\\_]*"`, whose `#LowerId` and `#UpperId` match only texts of this
+/// form). KVar has no other element, so `x`, `_` and `_5` are texts of KVars, and the empty
+/// string, `1x` (a digit first), `x-y` (a hyphen) and `_-1` are not. A letter beyond ASCII is no
+/// letter of that syntax.
+///
+/// This is not part of [`validate_text`]: the backend gives a sort hooked [`KVAR_HOOK`] the kind
+/// [`DomainKind::UnknownHook`], whose every text is a domain value, and a written
+/// `\dv{SortKVar{}}("1x")` is a question of the written text that kk:t742-kvar-sort leaves
+/// unruled (its (7)). `STRING.string2token` asks it, where a text off it is the open point
+/// string-to-token-no-element (kk:t529-string2token-hooked-sort).
+pub fn is_kvar_text(text: &[u8]) -> bool {
+    let identifier_byte = |byte: &u8| byte.is_ascii_alphanumeric() || *byte == b'_';
+    match text.split_first() {
+        Some((first, rest)) => {
+            (first.is_ascii_alphabetic() || *first == b'_') && rest.iter().all(identifier_byte)
+        }
+        None => false,
+    }
+}
+
 /// A decimal integer with an optional sign, the literal syntax of `INT.Int`.
 fn is_decimal_integer(value: &str) -> bool {
     let digits = value.strip_prefix(['+', '-']).unwrap_or(value).as_bytes();
