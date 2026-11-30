@@ -16,6 +16,7 @@ use crate::{
     simplify::{SimplificationOptions, simplify_predicate_with_solver},
     smt::NoSolver,
     term::Term,
+    tests::kompiled::with_constructor_axioms,
 };
 
 /// The signature every definition of these tests shares: `K`, `KItem`, `Bool` below `KItem`,
@@ -238,6 +239,17 @@ fn load(body: &str) -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
 }
 
+/// [`load`] with the no-confusion and injectivity sentences kompile writes beside the free
+/// constructors ([`with_constructor_axioms`]): the model a ground evaluation reads, in which two
+/// constructors of one sort, such as a near miss's `c` + the sort's name and the sort's witness
+/// `w` + the sort's name, are apart by a written sentence.
+fn load_kompiled(body: &str) -> BackendDefinition {
+    let source = format!("[] module MAIN {PRELUDE} {body} endmodule []");
+    let syntax = parse_definition(&source).expect("the definition parses");
+    BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+        .expect("the definition internalizes")
+}
+
 fn term(definition: &BackendDefinition, source: &str) -> Term {
     definition
         .internalize_term(&parse_pattern(source).expect("the term parses"), &[])
@@ -443,7 +455,8 @@ fn a_not_literal_over_a_partial_item_is_read_only_where_it_is_defined() {
 struct Case {
     /// The definition the rule reads, some of whose sorts have no constructor.
     rule: BackendDefinition,
-    /// `rule` with one witness constructor `w` + the sort's name per sort.
+    /// `rule` with one witness constructor `w` + the sort's name per sort, and the sentences
+    /// kompile writes for its constructors ([`load_kompiled`]).
     truth: BackendDefinition,
     /// `below[i][j]`: sort `i` is below or equal to sort `j`.
     below: Vec<Vec<bool>>,
@@ -557,7 +570,7 @@ impl Case {
                 name = sort_name(index)
             ));
         }
-        let truth = load(&body);
+        let truth = load_kompiled(&body);
         Self {
             rule,
             truth,

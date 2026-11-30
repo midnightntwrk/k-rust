@@ -161,6 +161,12 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // Its empty line is left out: no axiom of these pins' definitions lists
                         // one.
                         | "frontend_readings: [],"
+                        // `SymbolAttributes::anywhere_equated`, added later (kk:t818's
+                        // `kore-anywhere-apart`): the symbol heads an equation that carries the
+                        // axiom attribute `anywhere{}()`, none with a requires clause. Its unset
+                        // line is left out: no axiom of these pins' definitions carries
+                        // `anywhere{}()`; a set line still moves the pin.
+                        | "anywhere_equated: false,"
                 )
         })
         .collect::<Vec<_>>()
