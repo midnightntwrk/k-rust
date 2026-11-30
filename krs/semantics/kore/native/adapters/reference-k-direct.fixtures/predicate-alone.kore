@@ -1,0 +1,15 @@
+// A final constrained by a predicate alone (hand-written for reference-k-direct.test.mts): r steps
+// a to b where p(c) is true, and p has no equation, so the backend can decide neither p(c) nor its
+// negation. Its run ends at b where p(c) is true and at a where it is not; each is a constructor
+// term, so the predicate is all that conditions it. The bare configuration a steps by r, the
+// conjunction of a with the negation does not: step 4 must execute the conjunction.
+[]
+module PREDICATE-ALONE
+  hooked-sort SortBool{} [hook{}("BOOL.Bool")]
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblp{}(SortS{}) : SortBool{} [function{}(), functional{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (\equals{SortBool{}, SortS{}} (Lblp{}(Lblc{}()), \dv{SortBool{}}("true")), Lbla{}()), Lblb{}()) []
+endmodule []
