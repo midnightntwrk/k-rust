@@ -1017,6 +1017,9 @@ fn the_passages_the_bytes_end_codec_rests_on_are_pinned() {
                 "The form is chosen by the sort's KORE name",
                 "c54e6e6d36f497a6870a39456a8563ea5754229a342b3403b7bcba741761bff4",
             ),
+            // e317ce56 -> 9475749a at RAWCTL (krust-raw-literal): one sentence appended, that a
+            // literal its KORE text wrote raw prints raw again; what the writers write for an
+            // escaped or built literal, the codec's ends, is unchanged.
             strings(
                 "The writers write printable ASCII as itself",
                 "9475749a7f2ee4b22a5344d28f435925de64d1c7b8c46997294f31abe81cf81b",
