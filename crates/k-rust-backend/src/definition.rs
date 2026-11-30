@@ -4811,6 +4811,22 @@ impl BackendDefinition {
         found
     }
 
+    /// The first collection value `pattern` holds that has no writing in the text's symbols: a
+    /// role its writing needs is played by no symbol of the signature
+    /// ([`externalize::unwritable_value`]). A role's symbol plays it only where it carries a
+    /// hook ([`played_roles`]: the role's own, since `reject_collection_role_misfits` refuses
+    /// another), so a name the collection keeps for a role carrying no hook is a plain symbol.
+    pub fn unwritable_value(
+        &self,
+        pattern: &crate::rewrite::Pattern,
+    ) -> Option<externalize::UnwritableValue> {
+        externalize::unwritable_value(pattern, &|name| {
+            self.symbols
+                .get(name)
+                .is_some_and(|symbol| symbol.attributes.hook.is_some())
+        })
+    }
+
     /// The symbols a range map of `sort` is written with, where `sort` is hooked
     /// `RANGEMAP.RangeMap`: the unit, element and concatenation its attributes name, each
     /// declared without sort parameters at the result sort `sort`, taking no argument, two (a
@@ -6824,13 +6840,7 @@ fn attach_cell_collections(
 ) {
     let mut marked = Vec::new();
     for (sort_name, info) in sorts.iter() {
-        let (
-            Some(
-                CollectionSort::Set(names) | CollectionSort::Map(names) | CollectionSort::List(names),
-            ),
-            true,
-        ) = (&info.collection, info.parameters.is_empty())
-        else {
+        let (Some(keyed), true) = (&info.collection, info.parameters.is_empty()) else {
             continue;
         };
         let Some(parts) = k_rust_kore::kore::query::cell_collection_parts(definition, sort_name)
@@ -6840,8 +6850,16 @@ fn attach_cell_collections(
         if !parts.passes() {
             continue;
         }
+        // The collection's element is the symbol that plays the role, by its hook, not the one
+        // the key names (kk:t794-collection-sort-keys; [`played_roles`]); only a symbol that
+        // plays a role carries the collection's description. Where none plays it, no cell is an
+        // instance of the collection.
+        let played = played_roles(keyed, sort_name, symbols);
+        let (CollectionSort::Set(played)
+        | CollectionSort::Map(played)
+        | CollectionSort::List(played)) = &played;
         let Some(collection) = symbols
-            .get(&names.element)
+            .get(&played.element)
             .and_then(|element| element.attributes.collection.clone())
         else {
             continue;

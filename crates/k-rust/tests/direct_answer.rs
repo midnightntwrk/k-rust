@@ -248,12 +248,19 @@ module M
   symbol Lbla{}() : SortS{} [constructor{}()]
   symbol Lblb{}() : SortS{} [constructor{}()]
   symbol Lblwrap{}(SortL{}) : SortS{} [constructor{}()]
+  hooked-symbol Lblmake{}(SortInt{}, SortInt{}) : SortL{} [function{}(), total{}(), hook{}("LIST.make")]
   RULE
 endmodule []
 "#;
 
 /// The rule that builds a list: `a => wrap(item(1))`.
 const BUILDS_A_LIST: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))) []"#;
+
+/// The rule that builds the empty list: `a => wrap(make(0, 1))`.
+const BUILDS_AN_EMPTY_LIST: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblmake{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))) []"#;
+
+/// A rule no run from `a` applies that builds the empty list: `b => wrap(make(0, 1))`.
+const UNUSED_BUILDS_AN_EMPTY_LIST: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblb{}(), \top{SortS{}}()), Lblwrap{}(Lblmake{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))) []"#;
 
 /// The rule that applies no symbol of the list sort: `a => b`.
 const BUILDS_NO_LIST: &str =
@@ -288,16 +295,58 @@ fn hooked(rule: &str, roles: &[&str]) -> String {
 }
 
 /// Only the element is hooked: the unit and the concatenation are played by no symbol
-/// (kk:t794-collection-sort-keys), so a list the run builds may have no writing in the text's
-/// symbols, an end the direct record cannot give; the run is withheld.
+/// (kk:t794-collection-sort-keys), but the list the run ends at has one item, written with the
+/// element alone, so the run answers its finals.
 #[test]
-fn a_run_that_builds_a_list_with_an_unwritten_role_is_withheld() {
+fn a_final_whose_list_needs_only_played_roles_answers_its_finals() {
     match answer(&hooked(BUILDS_A_LIST, &["element"]), "M", "Lbla{}()") {
-        DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(ticket, tickets::UNWRITABLE, "{cause}");
-            assert!(cause.contains("Lblitem"), "{cause}");
-            assert!(cause.contains("Lbldot"), "{cause}");
+        DirectAnswer::Finals(finals) => assert_eq!(
+            printed(&finals),
+            [compact(r#"Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))"#)]
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The element and the concatenation are hooked, the unit is played by no symbol
+/// (kk:t794-collection-sort-keys): the run ends at the empty list `LIST.make` builds, a settled
+/// value the signature names no symbol to write (`Lbldot` is a plain symbol), so the end is
+/// `unwritable(SortL{}, kk:t794-collection-sort-keys)`.
+#[test]
+fn a_final_holding_an_unwritable_list_answers_unwritable() {
+    let definition = hooked(BUILDS_AN_EMPTY_LIST, &["element", "concat"]);
+    match answer(&definition, "M", "Lbla{}()") {
+        DirectAnswer::Unwritable { sort, entry, cause } => {
+            assert_eq!(sort.to_string(), "SortL{}", "{cause}");
+            assert_eq!(entry, "kk:t794-collection-sort-keys", "{cause}");
+            assert!(cause.contains("unit"), "{cause}");
         }
+        other => panic!("{other:?}"),
+    }
+    let record = direct_record(&definition, "M", "Lbla{}()", BUDGET, ReadingModeArg::Strict)
+        .unwrap()
+        .document()
+        .unwrap();
+    let json = serde_json::to_value(&record).unwrap();
+    assert_eq!(json["answer"], "unwritable", "{json}");
+    assert_eq!(json["sort"], "SortL{}", "{json}");
+    assert_eq!(json["reason"]["value"], "kk:t794-collection-sort-keys", "{json}");
+    assert_eq!(
+        RecordDocument::from_json(&json.to_string()).unwrap(),
+        record
+    );
+}
+
+/// The same unwritable list built only by a rule no run from `a` applies: no final holds it,
+/// and the run answers its finals.
+#[test]
+fn a_run_that_builds_an_unwritable_list_only_in_an_unused_axiom_answers_its_finals() {
+    match answer(
+        &hooked(UNUSED_BUILDS_AN_EMPTY_LIST, &["element", "concat"]),
+        "M",
+        "Lbla{}()",
+    ) {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact("Lbla{}()")]),
         other => panic!("{other:?}"),
     }
 }

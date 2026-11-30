@@ -183,7 +183,7 @@ use k_rust_backend::substitution::Substitution;
 use k_rust_backend::{
     definition::{Admission, Admitted, BackendDefinition, DefinitionError},
     evaluation::{EvaluationMode, EvaluationScope},
-    externalize,
+    externalize::{self, UnwritableValue},
     fresh::RequestNames,
     implication::{ImplicationFailure, ImplicationStatus},
     proof::{ProofError, ProofLeafOutcome, ProofOptions, ProofSearchOrder, ProofStatus},
@@ -4042,7 +4042,24 @@ impl Backend {
         &mut self,
         request: SearchRequest,
     ) -> Result<KoreSearchResponse, BackendError> {
-        self.search_using(request, None)
+        self.search_using(request, None, None)
+    }
+
+    /// [`Self::search_kore`], and beside the response, for each of its final states in order,
+    /// the first collection value the state holds that has no writing in the text's symbols
+    /// (`k_rust_backend::definition::BackendDefinition::unwritable_value`), or `None`. The
+    /// response writes such a value with the name its sort's key gives the missing role, a
+    /// plain symbol that states another value; a reader of the response takes the state's end
+    /// as `unwritable` instead (`crate::direct_answer`).
+    ///
+    /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
+    pub fn search_kore_unwritable(
+        &mut self,
+        request: SearchRequest,
+    ) -> Result<(KoreSearchResponse, Vec<Option<UnwritableValue>>), BackendError> {
+        let mut unwritable = Vec::new();
+        let response = self.search_using(request, None, Some(&mut unwritable))?;
+        Ok((response, unwritable))
     }
 
     /// [`Self::search_kore`] with observation, as [`Self::execute_observed_kore`] is
@@ -4054,13 +4071,14 @@ impl Backend {
         &mut self,
         request: ObservedRequest<SearchRequest>,
     ) -> Result<KoreSearchResponse, BackendError> {
-        self.search_using(request.request, Some(request.rules))
+        self.search_using(request.request, Some(request.rules), None)
     }
 
     fn search_using<K: wire::WireKore>(
         &mut self,
         request: SearchRequest,
         observation_rules: Option<Option<Vec<String>>>,
+        unwritable: Option<&mut Vec<Option<UnwritableValue>>>,
     ) -> Result<SearchResponse<K>, BackendError> {
         request.validate_schema()?;
         let schema_version = request.schema_version;
@@ -4107,6 +4125,13 @@ impl Backend {
                 }
                 None => search_graph_with_solver(definition, initial, options, solver),
             };
+            if let Some(unwritable) = unwritable {
+                *unwritable = result
+                    .states
+                    .iter()
+                    .map(|state| definition.unwritable_value(&state.pattern))
+                    .collect();
+            }
             wire::search_response(result, schema_version)
         })
     }
