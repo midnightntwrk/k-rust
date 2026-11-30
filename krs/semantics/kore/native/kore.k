@@ -13581,6 +13581,8 @@ module KORE-NATIVE
   rule hookSig("FLOAT.div") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
   rule hookSig("FLOAT.maxValue")  => hsig(ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
   rule hookSig("FLOAT.int2float") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
+  rule hookSig("FLOAT.minValue")  => hsig(ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
+  rule hookSig("FLOAT.round")     => hsig(ListItem("FLOAT.Float") ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
   // The host computes each value below where K's text states it, every operand having passed
   // kore.k's literal guards (floatLit); each catalogue point is kore.k's own rule, before the host.
   rule hookValue("FLOAT.precision", ListItem(hFl(D)))    => fPrec(true, D)
@@ -13600,6 +13602,8 @@ module KORE-NATIVE
   rule hookValue("FLOAT.div", ListItem(hFl(A)) ListItem(hFl(B))) => fArith(fDiv, A, B)
   rule hookValue("FLOAT.maxValue", ListItem(hInt(P)) ListItem(hInt(E))) => fMaxAt(fField(P, E), P, E)
   rule hookValue("FLOAT.int2float", ListItem(hInt(I)) ListItem(hInt(P)) ListItem(hInt(E))) => fI2fAt(fField(P, E), I, P, E)
+  rule hookValue("FLOAT.minValue", ListItem(hInt(P)) ListItem(hInt(E))) => fMinAt(fField(P, E), P, E)
+  rule hookValue("FLOAT.round", ListItem(hFl(D)) ListItem(hInt(P)) ListItem(hInt(E))) => fRoundAt(fField(P, E), D, P, E)
   // precisionFloat and exponentBitsFloat (1508-1519): the format, which a token's and a NaN
   // literal's suffix names too (t90 (3), t144 (6)).
   syntax HVal ::= fPrec(Bool, FDat) [function, total, symbol(fPrec)]   // precision, else exponent bits
@@ -13672,12 +13676,13 @@ module KORE-NATIVE
   rule fIsNaN(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fIsNaN(fMaybe(T)) => hTicket(T)
 
-  // maxValueFloat (1601-1602, 1625) and Int2Float (1653-1654, 1661) at their Int fields. A field
-  // not positive is kk:t442-float-nonpositive-format-field's point, decided no-value (registry
-  // parameter float-format-nonpositive-field): the labelled rule below, no value. Its scope is a
-  // field of 0 or less: a field of 1 is a format like any other (kk:t141-float-thin-formats), which
-  // the host does not compute (ticketFloatFormat), as at any positive format but binary32's and
-  // binary64's. minValueFloat and roundFloat, t442's other two sites, are not read yet.
+  // maxValueFloat and minValueFloat (1601-1604, 1625-1626), Int2Float (1653-1654, 1661) and
+  // roundFloat (1579-1582, 1609) at their Int fields. A field not positive is
+  // kk:t442-float-nonpositive-format-field's point, at each of the four (its (1)), decided no-value
+  // (registry parameter float-format-nonpositive-field): the labelled rule below, no value, whatever
+  // roundFloat's operand is (t442 (5): no format, so no datum). Its scope is a field of 0 or less: a
+  // field of 1 is a format like any other (kk:t141-float-thin-formats), which the host does not
+  // compute (ticketFloatFormat), as at any positive format but binary32's and binary64's.
   syntax FField ::= "fldHost" [symbol(fldHost)] | "fldNone" [symbol(fldNone)] | fldTk(String) [symbol(fldTk)]
   syntax FField ::= fField(Int, Int) [function, total, symbol(fField)]
   rule [t442-float-format-nonpositive-field]: fField(P, E) => fldNone requires P <=Int 0 orBool E <=Int 0
@@ -13710,6 +13715,45 @@ module KORE-NATIVE
   rule fI2fAt(fldHost, I, P, E) => fI2fBy(fClassQ(absInt(I), 1, P, E), I, P, E) requires I =/=Int 0
   rule fI2fBy(fcExact, I, P, E) => hFloat(Int2Float(I, P, E))
   rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact
+  // minValueFloat at a format the host computes: "the smallest positive finite value expressible" in
+  // it (1603-1604), which binary32's and binary64's IEEE representation states (1488-1490,
+  // kk:t140-float-ieee-references (1), (7)), a positive value, so one datum: the host's. At p1x1, where
+  // the format has no positive finite datum, kk:t525-float-bounds-no-positive-datum's point
+  // min-no-positive-datum is decided no-value (parameter float-min-value-off-domain); latent, as at
+  // fMaxBy, while fField answers ticketFloatFormat at p1x1 before that point is reached.
+  syntax HVal ::= fMinAt(FField, Int, Int)            [function, total, symbol(fMinAt)]
+                | fRoundAt(FField, FDat, Int, Int)    [function, total, symbol(fRoundAt)]
+                | fRoundZ(Bool, Float, Int, Int)      [function, total, symbol(fRoundZ)]    // the operand a zero
+                | fRoundBy(Bool, Float, Int, Int)     [function, total, symbol(fRoundBy)]   // the operand a datum of the format
+  rule fMinAt(fldNone, _, _) => hNoValue
+  rule fMinAt(fldTk(T), _, _) => hTicket(T)
+  rule fMinAt(fldHost, P, E) => hFloat(minValueFloat(P, E))
+  // roundFloat at a format the host computes, by its operand:
+  //   - no number (a NaN literal, a token): its ticket, as at fArith; no sentence states the rounding
+  //     of an infinity or a NaN, and no decided row reads it (kk:t143-float-special-operands);
+  //   - a zero: the value 0, which both zeros of the format have; which zero is kk:t143's question of
+  //     a zero result's sign, where its readings part (t143, "Where the readings part": roundFloat at
+  //     a zero), and no row names it (zero-result-sign speaks of +Float and -Float):
+  //     ticketFloatUnnamed, as Int2Float at 0;
+  //   - a nonzero number that is a datum of the format: that datum, the sentence's ("Round a
+  //     floating-point number to a specified precision and exponent range", 1579-1580), the value
+  //     already being one of the range, and a nonzero value naming one datum: the host's;
+  //   - any other nonzero number: kk:t142-float-inexact-rounding's point, decided nearest-even
+  //     (parameter float-inexact-conversion) and read at Int2Float (t142-inexact-conversion-nearest-even),
+  //     not read here yet: ticketFloatPointUnread.
+  // Whether a nonzero F is a datum of (P, E) is told by the host alone: F rounded to (P, E) and back
+  // to F's own format is F exactly when it is. At the two host formats, every binary32 datum is one of
+  // binary64, so a round-trip from the wider format is the rounded datum written exactly in F's (an
+  // overflow an infinity, an underflow a zero, neither F), and from the narrower one is F itself.
+  // Dispatched by Bool (fRoundZ, fRoundBy), so each case is apart by its pattern.
+  rule fRoundAt(fldNone, _, _, _) => hNoValue
+  rule fRoundAt(fldTk(T), _, _, _) => hTicket(T)
+  rule fRoundAt(fldHost, fVal(F), P, E) => fRoundZ(F ==Float 0.0, F, P, E)
+  rule fRoundAt(fldHost, D, _, _) => hTicket(fTk(D)) [owise]
+  rule fRoundZ(true, _, _, _) => hTicket(ticketFloatUnnamed())
+  rule fRoundZ(false, F, P, E) => fRoundBy(roundFloat(roundFloat(F, P, E), precisionFloat(F), exponentBitsFloat(F)) ==Float F, F, P, E)
+  rule fRoundBy(true, F, P, E) => hFloat(roundFloat(F, P, E))
+  rule fRoundBy(false, _, _, _) => hTicket(ticketFloatPointUnread())
 
   // --Float (1552-1554): the other sign at a number not zero; --Float 0.0 is negative zero, which
   // the text states at binary64's positive zero. Every other zero (-0.0 at binary64, both zeros at
@@ -14372,8 +14416,8 @@ module KORE-NATIVE
   // divisor nonzero (kk:t536-float-rem-non-tie; a tie, kk:t146-float-rem-tie, is not told apart here,
   // its answer a ticket either way), #Rat2Float at a positive denominator and a format the host computes
   // (kk:t537-rat2float-nearest): the hook's host ticket there. Elsewhere ticketFloatPointUnread (two
-  // formats, a value outside the domain, a nonpositive field, which t442 rules at maxValueFloat and
-  // Int2Float only), a format the host does not compute its ticket, a literal kore.k does not compute
+  // formats, a value outside the domain, a nonpositive field, which t442 rules at its four Int-field
+  // operations and not at #Rat2Float), a format the host does not compute its ticket, a literal kore.k does not compute
   // its own.
   syntax FGap ::= "fgPow" [symbol(fgPow)] | "fgRem" [symbol(fgRem)]
   syntax HVal ::= fGap(FGap, FDat, FDat)     [function, total, symbol(fGap)]

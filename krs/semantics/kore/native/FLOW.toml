@@ -928,14 +928,23 @@ identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", 
 answers = "answers-llvm/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
-# KCore reports acceptance under its own reading IDs. Run the configured oracle
-# for each request since its build and mode can vary between hosts.
+# KCore (../tools/kcore.mts, KCORE the oracle binary) answers under its own reading IDs: a refusal
+# as `rejected`, and an accepting run as `final` with its finals (the oracle's N) written as kore.k's
+# answer cell by adapters/finals-answer.mts, through KORE_K_BINDING and KORE_K_KRUST_DEFINITION,
+# which only an accepting run reads (where they are not set up it is `unavailable`). Run the
+# configured oracle for each request since its build and mode can vary between hosts: no identity,
+# so no answer is cached. Both views are required. Under `answer` a refusal is judged by acceptance
+# and its refused end, as under `kore-text`; an unsupported refusal is incomplete there as under
+# `kore-text`; and a could-not-apply is status 1 under both: so `answer` decides no status the
+# required `kore-text` does not already decide on any program KCore refuses or does not apply, and
+# where KCore accepts, a difference of the finals is a finding, which is what measuring KCore
+# against kore.k asks.
 [[implementation]]
 name = "kcore"
 command = ["bun", "../tools/kcore.mts"]
 given = "inputs"
 time_ms = 60000
-views = [{ projection = "kore-text", required = true }]
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # L2 against L1 (kink-flow's README, "Checks between subjects"): reference K run directly on a case's
 # text and reference K running kore.k on it give one answer cell. A leg that gives no value of the
