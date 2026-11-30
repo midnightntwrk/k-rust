@@ -8268,15 +8268,17 @@ fn reflexive_k_equality_keeps_the_operand_definedness() {
 fn k_equality_of_whole_sequences_keeps_the_operand_definedness() {
     let item = "inj{SortInt{}, SortKItem{}}($D)";
     let pair = format!("kseq{{}}({item}, kseq{{}}({item}, dotk{{}}()))");
-    // `true` on equal operands reads each as one element, which the prelude's `kseq` and `dotk`
-    // (no one-value sentence) are under kk:t400-ctor-functional's `one-value`: a default run
-    // takes it and records it. `false` rests on no-confusion and asks nothing.
+    // `true` on an operand compared with itself holds under both readings of
+    // kk:t400-ctor-functional, though the prelude's `kseq` and `dotk` have no one-value
+    // sentence: whatever the operand denotes, it denotes on both sides, so a default run records
+    // nothing of the count (ruling a8, which sites ask t400). `false` rests on no-confusion and
+    // asks nothing either.
     {
         let scope = crate::support::default_run();
         assert_hook_keeps_argument_definedness(&format!("eqK{{}}({pair}, {pair})"), TRUE);
         assert_hook_keeps_argument_definedness(&format!("neK{{}}({pair}, {pair})"), FALSE);
         assert!(
-            scope
+            !scope
                 .readings()
                 .iter()
                 .any(|reading| reading.parameter == "constructor-term-value-count"),
