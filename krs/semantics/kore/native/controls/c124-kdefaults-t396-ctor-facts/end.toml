@@ -37,8 +37,9 @@ run is the same, and the end is the finals k(b) (until rel53 the block's hypothe
 constructors-for-sort, the default then).
 No -taken mutation of t396 changes this end: t396-constructors-for-sort-taken parts from the default
 only at a constructor that heads an equation, and none here does. The control
-pins the default: an edit that leaves either fact unstated at a constructor{}() symbol answers
-KK-WAVE0-L3-UNSTATED here.
+pins the default: an edit that leaves either fact unstated at a constructor{}() symbol does not
+answer the finals k(b) here (KK-WAVE0-L3-UNSTATED when this was written; since KDC26's same-head
+split, a conditioned list as at c86-kplain-one-way-unstated, by argument, not measured).
 '''
 
 [[end]]
