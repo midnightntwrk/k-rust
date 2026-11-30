@@ -193,6 +193,7 @@ t396-stated-laws-only-taken = ["defaults"]
 t801-injective-word-taken = ["defaults"]
 t801-injective-gloss-taken = ["defaults"]
 t801-unique-output-taken = ["defaults"]
+t811-exact-pattern-taken = ["defaults"]
 # kk:t396-ctor-attribute-alone's no-confusion is t396-no-confusion-taken since UNITCTOR (a8's
 # ruling, 2026-11-30), an edit of rules t396-one-way and t396-apart realizing its statement. Its
 # stated-laws-only (the pairwise criterion), with no mutation from KCore's rel53 while equatedOf's

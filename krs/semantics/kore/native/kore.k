@@ -1392,41 +1392,10 @@ module KORE-NATIVE
        <missing> X:Set </missing>
        <answer> _ => unsupported(T) </answer>
     requires notBool (T ==String ticketUnruled() andBool X =/=K .Set)
-  // A valid text, every construct of it read: first its function attributes (fnArgsChecked, below);
-  // then its axioms, each one-operand chain read as its operand (oneRead, kk:t691-assoc-chain
+  // A valid text: its axioms, each one-operand chain read as its operand (oneRead, kk:t691-assoc-chain
   // (1)(e)), by kind, then the step from the start, read so too.
-  //
-  // KK-FUNCTION-ATTR-ARGS-UNRULED (FNARGS; native/TICKETS.toml). A symbol in $MODULE's scope whose
-  // attributes hold one named function other than function{}() (written with a sort or a pattern
-  // argument, function{}("x"), function{SortS{}}(); function{}() beside it or not): no entry rules
-  // what that attribute means (k-rust-a8's ruling of 2026-11-30: e5 is judging it), whether the
-  // symbol is a function symbol, whether kk:t400-ctor-functional's reader's test leaves it out, and
-  // whether total{}() beside it is kk:t465-total-with-function's case or kk:t464-total-attribute-
-  // alone's. The readers of the attribute read it in two forms: by its name in any form
-  // (symHasNamed: fnSym, fnApp, the equation readers, declGate) and as function{}() alone (symHas:
-  // ctorExcluded, totalAtLeastOne, injFunctionOneWay, the hook readers). So the ticket is answered
-  // here, once, before the step and so before any of them reads such a symbol, whether or not the
-  // step meets it: a reader may ask of any symbol in scope (valuedAt reads every symbol of a sort).
-  // Where an entry rules the meaning, the readers read that one meaning and this gate goes.
   syntax KItem ::= theoryHeld(List) [symbol(theoryHeld)]   // the axioms read
-                 | fnArgsChecked(Bool, List) [symbol(fnArgsChecked)]   // a function attribute with arguments in scope; the axioms
-  syntax Bool ::= fnAttrArgsIn(Map, List) [function, total, symbol(fnAttrArgsIn)]   // the attributes, the symbols in scope
-                | fnAttrArgs(List)        [function, total, symbol(fnAttrArgs)]     // a symbol's attributes
-  syntax String ::= ticketFnAttrArgs() [function, total, symbol(ticketFnAttrArgs)]
-  rule ticketFnAttrArgs() => "KK-FUNCTION-ATTR-ARGS-UNRULED"
-  rule fnAttrArgsIn(_, .List) => false
-  rule fnAttrArgsIn(At, ListItem(F:KoreSymbolId) L) => fnAttrArgs({At:Map [ F ]}:>List) orBool fnAttrArgsIn(At, L) requires F in_keys(At)
-  rule fnAttrArgsIn(At, ListItem(_) L) => fnAttrArgsIn(At, L) [owise]   // an alias, or a name with no attributes read
-  rule fnAttrArgs(.List) => false
-  rule fnAttrArgs(ListItem(A:KoreApp) L)
-    => (attrNamed(A, #token("function", "KoreId")) andBool A =/=K `kore'App`(#token("function", "KoreId"), .KoreSorts, .KorePatterns))
-       orBool fnAttrArgs(L)
-  rule <k> verdict(pass, Ax) => fnArgsChecked(fnAttrArgsIn(At, keys_list(Sy)), Ax) </k>
-       <symbols> Sy </symbols>
-       <attrs> At </attrs>
-  rule [fn-attr-args-unruled]: <k> fnArgsChecked(true, _) => .K </k>
-       <answer> _ => unsupported(ticketFnAttrArgs()) </answer>
-  rule <k> fnArgsChecked(false, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
+  rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
@@ -1603,6 +1572,21 @@ module KORE-NATIVE
     requires attrIdx(namedIdx) in_keys(At)
   rule symHasNamed(At, F:KoreSymbolId, N:KoreId) => hasNamed({At:Map [ F ]}:>List, N) requires F in_keys(At) andBool notBool attrIdx(namedIdx) in_keys(At)
   rule symHasNamed(At, F:KoreSymbolId, _) => false requires notBool F in_keys(At) andBool notBool attrIdx(namedIdx) in_keys(At)
+  //
+  // The function attribute (kk:t811-function-attribute-arguments, registry row
+  // function-attribute-with-arguments, decided default by-name, KCore): "An attribute is read by its
+  // head's name: function{}("x") and function{SortA{}}() are the function attribute, as function{}()
+  // is." KORE leaves an attribute's meaning to the implementation (kore-syntax.md:223-228) and K gives
+  // function one meaning with no parameter, at most one value (manual:540-544), so an argument or sort
+  // parameter written to it parameterizes nothing and the symbol carries the attribute the head names.
+  // Every reader of the function attribute reads this one predicate (fnSym, ctorSym, fnApp,
+  // eqDefines, the equation readers, declGate, ctorExcluded, totalAtLeastOne, injFunctionOneWay,
+  // t493's scope and the hook readers), so a symbol is a function symbol, out of
+  // kk:t400-ctor-functional's test and kk:t465-total-with-function's case beside total{}() alike.
+  // The alternative exact-pattern (only function{}() is the attribute; mutation
+  // t811-exact-pattern-taken) reads the form N{}() alone (symHas).
+  syntax Bool ::= fnAttr(Map, KoreSymbolId) [function, total, symbol(fnAttr)]   // the attributes, the symbol
+  rule [t811-by-name]: fnAttr(At, F:KoreSymbolId) => symHasNamed(At, F, #token("function", "KoreId"))
 
   // ---------------------------------------------------------------- 1. a rule's number (t02 (1))
   //
@@ -2155,7 +2139,7 @@ module KORE-NATIVE
                 | ctorTerms(Map, Map, KorePatterns, Bool)    [function, total, symbol(ctorTerms)]
   rule ctorSym(Sy, At, F:KoreSymbolId)
     => isPlainSym({Sy:Map [ F ]}:>SymDecl)
-       andBool notBool symHasNamed(At, F, #token("function", "KoreId"))
+       andBool notBool fnAttr(At, F)
        andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
     requires F in_keys(Sy)
   rule ctorSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
@@ -2928,7 +2912,7 @@ module KORE-NATIVE
   // (symHas, `in`), so the value does not hang on whether andBool reads its second operand.
   rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
-       andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+       andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
        andBool notBool equatedSym(F) in Fu
   // The criterion (equatedOf), a test of the sentences, decided syntactically and never of the run.
   // It gives the item equatedSym(F) of the facts' first Set (read by `in` only, as section 18's items
@@ -3058,7 +3042,7 @@ module KORE-NATIVE
   // operand), injective-gloss and unique-output.
   syntax Bool ::= injFunctionOneWay(Set, Map, KoreSymbolId) [function, total, symbol(injFunctionOneWay)]   // the facts' first Set, attributes
   rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
        andBool notBool equatedSym(F) in Fu
   //
@@ -3083,7 +3067,8 @@ module KORE-NATIVE
   // (nor an alias sentence), with a result sort other than SortK{}, whose attributes hold none of
   // function{}(), sortInjection{}(), anywhere{}(), macro{}(), macro-rec{}(), alias{}() and
   // alias-rec{}() (ctorSelected). The test reads the attributes in the form (3) writes them, N{}()
-  // (symHas); alias{}() is written alias'Kywd'{}() in a KORE text, alias being a keyword of KORE
+  // (symHas), but function, which it reads by its name in any form (fnAttr,
+  // kk:t811-function-attribute-arguments's default by-name); alias{}() is written alias'Kywd'{}() in a KORE text, alias being a keyword of KORE
   // that no identifier spells (kore-syntax.k, KoreId; texts/t166-macro/kore.txt:2). It reads no
   // constructor{}(), no assoc, comm, idem or unit, and no sort parameter ((3)). Under one-value
   // each symbol it selects has, as a sentence, \exists Val. Val = c(K0, ..., Kn-1) at every
@@ -3110,7 +3095,7 @@ module KORE-NATIVE
   rule ctorDecl(sym(_, _, R:KoreSort, false)) => R =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
   rule ctorDecl(_) => false [owise]   // a hooked-symbol sentence, an alias sentence
   rule ctorExcluded(At, F:KoreSymbolId)
-    => symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("sortInjection", "KoreId"))
+    => fnAttr(At, F) orBool symHas(At, F, #token("sortInjection", "KoreId"))
        orBool symHas(At, F, #token("anywhere", "KoreId")) orBool symHas(At, F, #token("macro", "KoreId"))
        orBool symHas(At, F, #token("macro-rec", "KoreId")) orBool symHas(At, F, #token("alias'Kywd'", "KoreId"))
        orBool symHas(At, F, #token("alias-rec", "KoreId"))
@@ -3267,7 +3252,7 @@ module KORE-NATIVE
   // rule does not read (uncovered keeps KK-EQ-TOTAL-ATTR). The alternative states-nothing
   // (mutation t464-states-nothing-taken: totalAtLeastOne false) leaves existence to one value alone.
   syntax Bool ::= totalAtLeastOne(Map, KoreSymbolId) [function, total, symbol(totalAtLeastOne)]
-  rule [t464-at-least-one]: totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))
+  rule [t464-at-least-one]: totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool fnAttr(At, F)
   // Existence of a term's value, which \ceil and \equals against the empty set ask: the head has at
   // least one value at every argument (totalAtLeastOne, or its one value as valuesIn asks it) and
   // every argument is not empty. Where no symbol of P passes totalAtLeastOne, someIn(Fa, P) is
@@ -5450,7 +5435,7 @@ module KORE-NATIVE
   rule eqsOf(ListItem(stated(_, \implies { _:KoreSort } ( P:KorePattern ,
                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns) , Q:KorePattern ) ), As)) L, I, At, E)
     => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
-    requires symHasNamed(At, F, #token("function", "KoreId"))
+    requires fnAttr(At, F)
              andBool notBool hasNamed(As, #token("simplification", "KoreId"))
   rule eqsOf(ListItem(_) L, I, At, E) => eqsOf(L, I +Int 1, At, E) [owise]
 
@@ -5572,7 +5557,7 @@ module KORE-NATIVE
   // addEquality(E, At, I, P, X, Q, As, R): X = Q under P, held for f where X applies f.
   rule addEquality(E, At, I, P:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), Q:KorePattern, As, _)
     => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
-    requires symHasNamed(At, F, #token("function", "KoreId"))
+    requires fnAttr(At, F)
   rule addEquality(E, _, _, _, _, _, _, _) => E [owise]
 
   // The sentences this definition does not read that apply a symbol: each stated axiom that is
@@ -5600,13 +5585,13 @@ module KORE-NATIVE
                    \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ), At, Sy)
     => ctorEqForm(Sy, At, \equals { S , R } ( X , C ), A, B)   // factOf reads no \forall: no fact of this form
   rule readAxiom(P:KorePattern, _, _) => factOf(noFacts(), P) =/=K noFacts() [owise]
-  rule fnApp(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At) => symHasNamed(At, F, #token("function", "KoreId"))
+  rule fnApp(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At) => fnAttr(At, F)
   rule fnApp(_, _) => false [owise]
   // An application of a function symbol that carries no hook: an equation axiom of it defines its
   // value (section 6, equalitiesOf).
   syntax Bool ::= eqDefines(KorePattern, Map) [function, total, symbol(eqDefines)]
   rule eqDefines(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At)
-    => symHasNamed(At, F, #token("function", "KoreId")) andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
+    => fnAttr(At, F) andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
   rule eqDefines(_, _) => false [owise]
   syntax Facts ::= noFacts() [function, total, symbol(noFacts)]
   rule noFacts() => facts(.Set, .Set, .Set, .Map, .Map)
@@ -5719,7 +5704,7 @@ module KORE-NATIVE
                 | fnTerms(Map, Map, KorePatterns, Bool)   [function, total, symbol(fnTerms)]
   rule fnSym(Sy, At, F:KoreSymbolId)
     => isPlainSym({Sy:Map [ F ]}:>SymDecl)
-       andBool symHasNamed(At, F, #token("function", "KoreId"))
+       andBool fnAttr(At, F)
        andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
     requires F in_keys(Sy)
   rule fnSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
@@ -6598,7 +6583,9 @@ module KORE-NATIVE
   //     alternative stated-laws-only (mutation t397-stated-laws-only-taken) the attribute states
   //     nothing, and f is read as if it did not carry it. (Before KDEFAULTS this answered
   //     openAt of t397.);
-  //   - f carries total{}() and no fact is written: no entry rules it (KK-EQ-TOTAL-ATTR);
+  //   - f carries total{}() and no fact is written: f carries the function attribute too (fnAttr),
+  //     so it is kk:t465-total-with-function's case, exactly one value, which kore.k does not yet
+  //     read from the attributes (KK-EQ-TOTAL-ATTR);
   //   - otherwise f(Vs) denotes at most one element (function{}()), and whether none or which is
   //     kk:t13-fn-no-equation's point, which the registry decides (rule [t13-rest], below).
   // kk:t13-fn-no-equation's decided default (KDEFAULTS, KD-DECIDE4; k-rust-a8's ruling (A) of
@@ -7665,7 +7652,7 @@ module KORE-NATIVE
   // hooked (the hooked-symbol keyword, or a hook attribute), H; carrying function, Fn; declared
   // with sort parameters; an alias (which the reader answers before the step, ticketAlias).
   rule symGate(Sy, At, F:KoreSymbolId, H, Fn)
-    => declGate(symHasNamed(At, F, #token("hook", "KoreId")), symHasNamed(At, F, #token("function", "KoreId")), {Sy:Map [ F ]}:>SymDecl, H, Fn)
+    => declGate(symHasNamed(At, F, #token("hook", "KoreId")), fnAttr(At, F), {Sy:Map [ F ]}:>SymDecl, H, Fn)
     requires F in_keys(Sy)
   rule symGate(Sy, _, F:KoreSymbolId, _, _) => notRead(ticketUnbuilt()) requires notBool F in_keys(Sy)
   rule declGate(true, _, _, H, _) => notRead(H)
@@ -9185,7 +9172,7 @@ module KORE-NATIVE
                 | undDecl(SymDecl)               [function, total, symbol(undDecl)]
   rule undescribedHook(H) => undClass(H) =/=K undNone
   rule undSym(Sy, At, F:KoreSymbolId)
-    => undescribedHook(hookOf(At, F)) andBool undDecl({Sy:Map [ F ]}:>SymDecl) andBool symHas(At, F, #token("function", "KoreId"))
+    => undescribedHook(hookOf(At, F)) andBool undDecl({Sy:Map [ F ]}:>SymDecl) andBool fnAttr(At, F)
     requires F in_keys(Sy)
   rule undSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule undDecl(sym(.KoreSortVars, _, _, _)) => true
@@ -9331,7 +9318,7 @@ module KORE-NATIVE
                 | dotkIs(SymDecl)                         [function, total, symbol(dotkIs)]
   rule worldHook(H) => worldClass(H) =/=K wNone
   rule worldSym(Sy, At, F:KoreSymbolId)
-    => worldHook(hookOf(At, F)) andBool worldDecl(worldClass(hookOf(At, F)), Sy, {Sy:Map [ F ]}:>SymDecl) andBool symHas(At, F, #token("function", "KoreId"))
+    => worldHook(hookOf(At, F)) andBool worldDecl(worldClass(hookOf(At, F)), Sy, {Sy:Map [ F ]}:>SymDecl) andBool fnAttr(At, F)
     requires F in_keys(Sy)
   rule worldSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule worldDecl(wFree, Sy, D) => (freeDecl(D) andBool dotkDecl(Sy)) orBool freeOffDecl(D)
@@ -9415,7 +9402,7 @@ module KORE-NATIVE
                 | unitDecl(Map, String, SymDecl)  [function, total, symbol(unitDecl)]
   rule unitHook(H) => H ==String "IO.log" orBool H ==String "IO.traceTerm"
   rule unitSym(Sy, At, F:KoreSymbolId)
-    => unitHook(hookOf(At, F)) andBool unitDecl(At, hookOf(At, F), {Sy:Map [ F ]}:>SymDecl) andBool dotkDecl(Sy) andBool symHas(At, F, #token("function", "KoreId"))
+    => unitHook(hookOf(At, F)) andBool unitDecl(At, hookOf(At, F), {Sy:Map [ F ]}:>SymDecl) andBool dotkDecl(Sy) andBool fnAttr(At, F)
     requires F in_keys(Sy)
   rule unitSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule unitDecl(At, H, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), R:KoreSort, _))
@@ -9474,7 +9461,7 @@ module KORE-NATIVE
                 | printSym(Map, Map, KoreSymbolId) [function, total, symbol(printSym)]
   rule printHook(H) => H ==String "KREFLECTION.printKORE"
   rule printSym(Sy, At, F:KoreSymbolId)
-    => printHook(hookOf(At, F)) andBool undDecl({Sy:Map [ F ]}:>SymDecl) andBool symHas(At, F, #token("function", "KoreId"))
+    => printHook(hookOf(At, F)) andBool undDecl({Sy:Map [ F ]}:>SymDecl) andBool fnAttr(At, F)
     requires F in_keys(Sy)
   rule printSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   syntax HArgs ::= "hargsPrintIn"   [symbol(hargsPrintIn)]               // printKORE's argument, one element
@@ -9565,7 +9552,7 @@ module KORE-NATIVE
                 | jsonSortDecl(Map, KoreId)       [function, total, symbol(jsonSortDecl)]
   rule jsonHook(H) => H ==String "JSON.json2string"
   rule jsonSym(Sy, At, F:KoreSymbolId)
-    => jsonHook(hookOf(At, F)) andBool jsonDecl(At, {Sy:Map [ F ]}:>SymDecl) andBool symHas(At, F, #token("function", "KoreId"))
+    => jsonHook(hookOf(At, F)) andBool jsonDecl(At, {Sy:Map [ F ]}:>SymDecl) andBool fnAttr(At, F)
     requires F in_keys(Sy)
   rule jsonSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule jsonDecl(At, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), R:KoreSort, _))
@@ -12194,7 +12181,7 @@ module KORE-NATIVE
      andBool notBool numOpen(eqn(I, F, Ts, P, Q, As))                        // (1) its number decided: kk:t12-eq-priority-owise [ruling.kore], 5th bullet
      andBool fnSym(Sy, At, F)                                                // (1) a function the evaluation reads by its equations: no hook, whose convention adds equations of its own (kk:t405-hook-attribute [ruling.kore] (2))
      andBool distinctVars(Ts, .Set)                                          // (2) the inverse match total: kk:t11-eq-applies
-     andBool symHas(At, F, #token("function", "KoreId"))                     // (4) the bound: kk:t244-eq-many-valued-no-functional [ruling.kore] (5)
+     andBool fnAttr(At, F)                                                   // (4) the bound: kk:t244-eq-many-valued-no-functional [ruling.kore] (5)
      andBool notBool ctorSelected(Sy, At, F)                                 // (4) not t400's: kk:t400-ctor-functional [ruling.kore] (3)
   rule fnBoundEq(_, _, _, _) => .Set [owise]   // no equation, two or more (a sibling may restrict it), or a clause fails
   // (3): every conjunct of the premise is \top or an \in(Xi, Vi) naming the variable Vi, not itself an
@@ -16597,7 +16584,7 @@ module KORE-NATIVE
                 | silentParamDecl(SymDecl, KoreSorts)    [function, total, symbol(silentParamDecl)]
                 | silentInst(Inst)                       [function, total, symbol(silentInst)]
   rule silentParamApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns))
-    => silentParamHook(hookOf(At, F)) andBool silentParamDecl({Sy:Map [ F ]}:>SymDecl, Ss) andBool symHas(At, F, #token("function", "KoreId"))
+    => silentParamHook(hookOf(At, F)) andBool silentParamDecl({Sy:Map [ F ]}:>SymDecl, Ss) andBool fnAttr(At, F)
     requires F in_keys(Sy)
   rule silentParamApp(_, _, _) => false [owise]
   rule silentParamHook(H) => undescribedHook(H) orBool (worldHook(H) andBool worldClass(H) =/=K wFree) orBool printHook(H)   // and PRINTKORE's (section 11)
@@ -16848,7 +16835,7 @@ module KORE-NATIVE
   // apart from the rule at .KoreSorts by Ss.
   syntax Bool ::= printInst(Facts, KoreSymbolId) [function, total, symbol(printInst)]
   syntax Why ::= printHeadAt(Facts, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(printHeadAt)]
-  rule printInst(facts(_, _, _, At, Sy), F:KoreSymbolId) => printHook(hookOf(At, F)) andBool symHas(At, F, #token("function", "KoreId")) requires F in_keys(Sy)
+  rule printInst(facts(_, _, _, At, Sy), F:KoreSymbolId) => printHook(hookOf(At, F)) andBool fnAttr(At, F) requires F in_keys(Sy)
   rule printInst(facts(_, _, _, _, Sy), F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule printHeadAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)
     => unnamedBy(oneValueAt(facts(Fu, Di, In, At, Sy), F, Ss), hookUnnamedBy(hookOf(At, F),

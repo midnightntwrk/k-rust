@@ -202,6 +202,16 @@ parameter = "injective-function-symbol-meaning"
 reading = "kk:t801-injective-function-symbol#injectivity-unless-equated"
 labels = ["KORE-NATIVE.t801-unless-equated-one-way"]
 
+# FNREAD (2026-11-30): KCore's row function-attribute-with-arguments, default by-name. kore.k's one
+# predicate of the function attribute, fnAttr, read by every reader of it. Alternative: exact-pattern,
+# t811-exact-pattern-taken (c2201-fnread-string-bottom: measured, the mutant answers
+# KK-WAVE0-L3-UNSTATED, no kill by value yet).
+[[default]]
+entry = "kk:t811-function-attribute-arguments"
+parameter = "function-attribute-with-arguments"
+reading = "kk:t811-function-attribute-arguments#by-name"
+labels = ["KORE-NATIVE.t811-by-name"]
+
 # KD-DECIDE4's rows, t214's and t13's choice rules.
 # kk:t447-replaceat-memset-negative-start and kk:t448-replaceat-empty-off-range have their rows below
 # (BYTESSLICE; t448's since KDDEFCITE).
