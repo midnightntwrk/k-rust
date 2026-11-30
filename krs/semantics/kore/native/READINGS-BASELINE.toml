@@ -141,10 +141,10 @@ strict = false
 "kk:t213-rule-owise-prio40#priority-40" = { status = "covered-by-default" }
 "kk:t214-eq-nonexec-owise#in-order" = { status = "covered-by-mutant" }
 "kk:t214-eq-nonexec-owise#outside-order" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t230-claim-reading/claim-modality#claim-all-path" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t230-claim-reading/claim-modality#claim-one-path" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t230-claim-reading/unmentioned-counter#counter-any" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t230-claim-reading/unmentioned-counter#counter-unchanged" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t230-claim-reading/claim-modality#claim-all-path" = { status = "distinguishing-control" }
+"kk:t230-claim-reading/claim-modality#claim-one-path" = { status = "distinguishing-control" }
+"kk:t230-claim-reading/unmentioned-counter#counter-any" = { status = "distinguishing-control" }
+"kk:t230-claim-reading/unmentioned-counter#counter-unchanged" = { status = "distinguishing-control" }
 "kk:t245-rfind-direction/direction#at-or-after" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t245-rfind-direction/direction#at-or-before" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t260-cell-collection-subsort#apart" = { status = "uncovered", waits_on = "S2" }
@@ -213,8 +213,8 @@ strict = false
 "kk:t435-literal-rule-view#literal-first" = { status = "distinguishing-control" }
 "kk:t435-literal-rule-view#prec-order" = { status = "distinguishing-control" }
 "kk:t435-literal-rule-view#rest" = { status = "distinguishing-control" }
-"kk:t439-kompiled-start#counter-unstated" = { status = "uncovered", waits_on = "KDEFAULTS" }
-"kk:t439-kompiled-start#initializer-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t439-kompiled-start#counter-unstated" = { status = "covered-by-krs-case" }
+"kk:t439-kompiled-start#initializer-value" = { status = "covered-by-krs-case" }
 "kk:t440-hookless-token-dv#distinct-elements" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t440-hookless-token-dv#distinct-texts" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t440-hookless-token-dv#every-string-one-element" = { status = "uncovered", waits_on = "TOKENSLICE" }

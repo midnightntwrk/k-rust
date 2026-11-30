@@ -28936,6 +28936,96 @@ fn krun_takes_the_literal_reading_a_search_patterns_own_parse_took() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// kprove's twin of the t435 pins: a specification importing the catalogue's text
+/// (`kk:t435-literal-rule-view`) with the claim `<k> kw(abc) => .K </k>`, which writes the literal
+/// `abc` of `Kw ::= "abc" [token, prec(1)]` where `#LowerId` at `prec(2)` is in view. The claim
+/// states its counter and its modality, so it reads no claim row. It parses literal-first, the
+/// registry's default of `literal-own-prec-in-rule-view`, and is proven. Gap (FRONTCLAIM-2,
+/// 2026-11-30): the claim's parse carries no record of that reading, as no rule-view parse does
+/// (scanner.rs: "A rule or configuration parse carries no record of a reading to its caller"),
+/// so the claim's KORE lists none (`kRustClaimReadings`): a default run reports no reading, a
+/// strict run does not stop at the claim and proves it, and the reading cannot be granted, since
+/// `--reading` names only rows a run reads. Once the claim carries the reading these assertions
+/// move: the default run lists `literal-own-prec-in-rule-view=literal-first`, the strict run
+/// stops at the claim naming the row, and a grant proves it. At a tie, the literal also written
+/// by a second token production without `prec` beside `Kw` at `prec(0)`, which
+/// `literal-two-token-productions` does not order, kprove stops at the claim that writes `abc`,
+/// naming the sentence, its place and the row; the definition module writes no `abc`.
+#[test]
+fn kprove_reads_the_catalogue_texts_literal_in_a_claim_literal_first_recording_no_reading() {
+    let text = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../krs/semantics/kore/texts/t435-literal-rule-view/t435-literal-rule-view.k"),
+    )
+    .unwrap();
+    let spec = "module T435-SPEC\n  imports T435-LITERAL-RULE-VIEW\n  claim [lit]: <k> kw(abc) \
+                => .K </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]\nendmodule\n";
+    let source = format!("{text}\n{spec}");
+    for options in [&[][..], &["--strict-readings"][..]] {
+        let (verdicts, output, readings) =
+            claim_verdicts_and_readings(&source, "T435-LITERAL-RULE-VIEW", "T435-SPEC", options);
+        assert_eq!(
+            claim_verdict(&verdicts, "lit", &output),
+            "proven",
+            "{options:?}"
+        );
+        assert!(readings.is_empty(), "{options:?}: {readings:?}");
+    }
+    let (verdicts, output, _) = claim_verdicts_and_readings(
+        &source,
+        "T435-LITERAL-RULE-VIEW",
+        "T435-SPEC",
+        &[
+            "--strict-readings",
+            "--reading",
+            "kk:t435-literal-rule-view#literal-first",
+        ],
+    );
+    assert!(verdicts.is_empty(), "{output}");
+    assert!(
+        output.contains("--reading: ")
+            && output.contains("kk:t435-literal-rule-view#literal-first names no open point"),
+        "{output}"
+    );
+
+    let tie = "module TIE\n  syntax Kw ::= \"abc\" [token, prec(0)]\n  syntax Other ::= \"abc\" \
+               [token]\n  syntax Pgm ::= kw(Kw)\n  configuration <k> $PGM:Pgm </k>\nendmodule\n\
+               module TIE-SPEC\n  imports TIE\n  claim [lit]: <k> kw(abc) => .K </k> \
+               <generatedCounter> _C => ?_D </generatedCounter> [all-path]\nendmodule\n";
+    let (root, definition) = fixture();
+    fs::write(&definition, tie).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args([
+            "kprove",
+            definition.to_str().unwrap(),
+            "--main-module",
+            "TIE-SPEC",
+            "--definition-module",
+            "TIE",
+        ])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    fs::remove_dir_all(root).unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let headline = tied_tokens_halt_headline(
+        "abc",
+        "9:",
+        TWO_LITERAL_TOKENS_ENTRY,
+        "two token productions of different sorts",
+        0,
+    );
+    let (before, after) = headline
+        .split_once("9:)")
+        .expect("the headline has a place");
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains(&format!(": claim in module \"TIE-SPEC\": {before}9:"))
+            && stderr.contains(after),
+        "{stderr}"
+    );
+}
+
 /// A literal token production that writes its own precedence beside K's `#LowerId` at `prec(2)`
 /// in the rule view (`kk:t437-lexemes-in-rule-view`): the registry row
 /// `literal-own-prec-in-rule-view` (`kk:t435-literal-rule-view`) decides literal-first (KCore's
