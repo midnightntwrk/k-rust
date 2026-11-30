@@ -3217,28 +3217,33 @@ export class KoreDefinition {
   }
 
   /**
-   * The normal form of the end `finals` at the end's sort `sort` (SCHEMA.md 2.3, "The normal form
-   * of a conditioned end", CONDNF), under this definition's collection laws: each final in its
-   * normal form (the collection laws, then A1 to A6, N1, E1 and absorption, bottom-up), then the
-   * list stage, which splits an `\or` at `sort` into finals, drops `\bottom` at `sort`, renames
-   * each final's variables in order of first occurrence (`VarAlpha0`, ..., after adjacent
-   * `\exists` binders are ordered), merges finals that are one pattern and puts the list in one
-   * order. Two ends agree where their normal forms are equal lists. A written end must be in
-   * normal form up to the names of its variables, which `isNormalEnd` tests; its finals need not
-   * hold the renaming's names. Run `patternViolation` on each final first: the form reads no
-   * signature. Throws where a final is no pattern or `sort` no sort.
+   * The normal form of the end `finals` of the start `start` at the end's sort `sort` (SCHEMA.md
+   * 2.3, "The normal form of a conditioned end", CONDNF, and the finals row: an end is read at
+   * each valuation of the start's free variables), under this definition's collection laws: each
+   * final in its normal form (the collection laws, then A1 to A6, N1, E1 and absorption,
+   * bottom-up), then the list stage, which splits an `\or` at `sort` into finals, drops `\bottom`
+   * at `sort`, renames each final's bound variables (`VarAlpha0`, ..., one per name and sort in
+   * order of first binder, after adjacent `\exists` binders are ordered, a number passed over
+   * where its name is a start variable's) and keeps the start's free variables as written in
+   * every final, merges finals that are one pattern and puts the list in one order. Two ends of
+   * one start agree where their normal forms are equal lists. A written end must be in normal
+   * form up to the names of its bound variables, which `isNormalEnd` tests. Run
+   * `patternViolation` on each final first: the form reads no signature. Throws where a final is
+   * no pattern, `sort` no sort, or a final has a free variable that is not the start's (an
+   * unbound name).
    */
-  normalizeEnd(sort: KoreSort, finals: Kore[]): Kore[] {
+  normalizeEnd(sort: KoreSort, finals: Kore[], start: Kore): Kore[] {
     return this.native
       .normalizeEnd(
         JSON.stringify(sort),
         finals.map((pattern) => JSON.stringify(pattern)),
+        JSON.stringify(start),
       )
       .map((json) => JSON.parse(json) as Kore)
   }
 
   /**
-   * `normalizeEnd(sort, finals)` after each Float `\dv` is written in kore.k's spelling of its
+   * `normalizeEnd(sort, finals, start)` after each Float `\dv` is written in kore.k's spelling of its
    * value (`koreKFloatText`, `1500.0p53x11`), as `normalizeLlvmEndKoreSpelling` writes the LLVM
    * leg's finals, so both legs' finals are read alike. Only a `\dv` at a sort this definition
    * declares with `hook{}("FLOAT.Float")` changes; every other `\dv` is kept as written, and so is
@@ -3253,29 +3258,32 @@ export class KoreDefinition {
   normalizeEndKoreSpelling(
     sort: KoreSort,
     finals: Kore[],
+    start: Kore,
   ): { finals: Kore[]; floats: LlvmEnd['floats'] } {
     const end = JSON.parse(
       this.native.normalizeEndKoreSpelling(
         JSON.stringify(sort),
         finals.map((pattern) => JSON.stringify(pattern)),
+        JSON.stringify(start),
       ),
     ) as { finals: string[]; floats: LlvmEnd['floats'] }
     return { finals: end.finals.map((json) => JSON.parse(json) as Kore), floats: end.floats }
   }
 
   /**
-   * Whether the written end `finals` at the end's sort `sort` is in normal form up to the names of
-   * its variables (a8, 2026-11-28): `normalizeEnd(sort, finals)` is the written finals each with
-   * its variables renamed on its own (the canonical form's alpha-normalisation, no law), the
-   * list's order not counted. An `\or` or `\bottom` final at `sort`, a final written twice, or a
-   * law left unapplied makes it false; a final written with `X` for `VarAlpha0` does not. The
-   * renaming is per final, so it does not see an end that relies on a variable shared between
-   * finals or with the start. Throws where a final is no pattern or `sort` no sort.
+   * Whether the written end `finals` of the start `start` at the end's sort `sort` is in normal
+   * form up to the names of its bound variables (a8, 2026-11-28 and 2026-11-30):
+   * `normalizeEnd(sort, finals, start)` is the written finals each with its bound variables
+   * renamed and the start's free variables kept (no law), the list's order not counted. An `\or`
+   * or `\bottom` final at `sort`, a final written twice, or a law left unapplied makes it false; a
+   * final whose binder is written `X` for `VarAlpha0` does not. Throws where a final is no
+   * pattern, `sort` no sort, or a final has a free variable that is not the start's.
    */
-  isNormalEnd(sort: KoreSort, finals: Kore[]): boolean {
+  isNormalEnd(sort: KoreSort, finals: Kore[], start: Kore): boolean {
     return this.native.isNormalEnd(
       JSON.stringify(sort),
       finals.map((pattern) => JSON.stringify(pattern)),
+      JSON.stringify(start),
     )
   }
 

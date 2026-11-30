@@ -1,0 +1,24 @@
+[]
+module C2176-CONDALPHA-TWO-BOUND
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblg{}(SortS{}) : SortS{} []
+  symbol Lblk{}(SortS{}, SortS{}) : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // g has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortS{}))) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // no element is both a g-term and a constant, nor both a k-term and a constant; nothing is written of g-terms and k-terms
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblg{}(X0:SortS{}), Lbla{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblg{}(X0:SortS{}), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblk{}(X0:SortS{}, X1:SortS{}), Lbla{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblk{}(X0:SortS{}, X1:SortS{}), Lblb{}())) []
+  // r1: k(X, Y) => a (no priority attribute: 50): whether g(a)'s element is a k-term's is not written, and the left side has two variables
+  axiom{} \rewrites{SortS{}} (Lblk{}(X:SortS{}, Y:SortS{}), Lbla{}()) []
+  // r2: g(Z) => b, of priority 60: tried at g(a) only where r1 does not apply
+  axiom{} \rewrites{SortS{}} (Lblg{}(Z:SortS{}), Lblb{}()) [priority{}("60")]
+endmodule []

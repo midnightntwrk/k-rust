@@ -109,12 +109,16 @@ type Row = {
 }
 type Manifest = { pin: string; entry: Row[] }
 
-class MissingCache extends Error {}
-
-/** A cache entry's definition.kore, refused unless its sha256 is the row's. */
+/**
+ * A cache entry's definition.kore, refused unless its sha256 is the row's. A row of exit 0 names its
+ * definition (definition_kore_sha256), so its cache entry is an input: one absent on this host stops
+ * the run, as an input n1 cannot read, and is never written as a class of the entry, which would
+ * make N1.json depend on the host (a8, 2026-11-30). An entry with no definition by design is one
+ * with no row (`no-row`, `declaration`, `kore-text`) or a row of another exit (`rejected`).
+ */
 function readCached(path: string, row: Row, where: string): string {
   if (row.exit !== 0) throw new Error(`${where} row ${row.id}: exit ${row.exit}, no definition`)
-  if (!existsSync(path)) throw new MissingCache(`${where} row ${row.id}: no cache entry ${path}`)
+  if (!existsSync(path)) throw new Error(`${where} row ${row.id}: no cache entry ${path} on this host (an input n1 cannot read)`)
   const bytes = readFileSync(path)
   const got = sha256(bytes)
   if (got !== row.definition_kore_sha256) {
@@ -301,6 +305,70 @@ function hookParts(b: Native, hooks: string[]): Map<string, HookParts> {
   }))
 }
 
+/**
+ * The two universe texts: universe.k by the haskell backend, and universe-concrete.k by the llvm
+ * backend for the [concrete] modules the first leaves out (README.md, "The universe texts"), each
+ * checked against its row of n1/kompiled.toml and read from N1's cache root.
+ */
+function universeBuilds(b: Pick<Native, 'parseKoreDefinitionNative'>): { n1Table: Manifest; universeRow: Row; universe: Parsed; concreteRow: Row; concrete: Parsed } {
+  const n1Table = readToml<Manifest>(join(HERE, 'kompiled.toml'))
+  const build = (id: string, file: string) => {
+    const rows = n1Table.entry.filter(r => r.id === id)
+    if (rows.length !== 1) throw new Error(`n1/kompiled.toml: ${rows.length} rows with id ${id}, not 1`)
+    const row = rows[0]
+    if (row.files.length !== 1 || row.files[0] !== file || sha256(readFileSync(join(HERE, file))) !== row.file_sha256[0] || cacheKey(row as never) !== row.key) {
+      throw new Error(`n1/kompiled.toml row ${id}: n1/${file}, file_sha256 and key disagree`)
+    }
+    return { row, parsed: parse(b as Native, readCached(join(N1_ROOT, n1Table.pin, row.key, 'definition.kore'), row, 'n1/kompiled.toml')) }
+  }
+  const u = build('universe', 'universe.k')
+  const c = build('universe-concrete', 'universe-concrete.k')
+  return { n1Table, universeRow: u.row, universe: u.parsed, concreteRow: c.row, concrete: c.parsed }
+}
+
+/** ROWS.toml's [world] hooks (the class W), each refused unless it is one of the library's hook names. */
+function worldHooks(hand: HandRows, hookNames: Set<string>): Set<string> {
+  const world = new Set(hand.world.hooks)
+  for (const h of world) if (!hookNames.has(h)) throw new Error(`ROWS.toml [world]: ${h} is no hook name of the universe compiles`)
+  return world
+}
+
+/** The undescribed hooks: each marked by an entry that claims it, at a library hook name. */
+function undescribedHooks(entries: Pick<Entry, 'id' | 'dir' | 'claims' | 'undescribed'>[], hookNames: Set<string>): { hook: string; entries: string[] }[] {
+  const undescribedBy = new Map<string, string[]>()
+  for (const e of entries) for (const h of e.undescribed) {
+    if (!e.claims.hook.has(h)) throw new Error(`${e.dir} [rules].${UNDESCRIBED}: ${h} is none of the entry's hook claims`)
+    if (!hookNames.has(h)) throw new Error(`${e.dir} [rules].${UNDESCRIBED}: ${h} is no hook row`)
+    undescribedBy.set(h, [...(undescribedBy.get(h) ?? []), e.id])
+  }
+  return sorted(new Set(undescribedBy.keys())).map(h => ({ hook: h, entries: undescribedBy.get(h)! }))
+}
+
+/** The library's hook names: every hook either universe compile declares (a sentence's hook{}("H"), whole). */
+function libraryHooks(universe: Parsed, concrete: Parsed): Set<string> {
+  return new Set([universe, concrete].flatMap(p => p.located.flatMap(s => (s.hook === undefined ? [] : [s.hook]))))
+}
+
+/**
+ * The three hook sets N1.json records, computed from this tree alone and never read from a committed
+ * N1.json, so a check against them is right at every commit (a8, 2026-11-30): the library's hook
+ * names (N1.json's hook rows), the world-dependent ones (its rows of class W) and the undescribed ones
+ * (its hooksUndescribed). It reads the universe compiles (N1's cache root), ROWS.toml and the
+ * entries' [rules] and [ruling].hook, with the same refusals as n1.ts; it needs only the binding's
+ * parseKoreDefinitionNative, and none of krust's hook dispatch, so it applies no source guard.
+ * native/tools/undescribed.ts holds kore.k's sets to these.
+ */
+export function treeHookSets(b: Pick<Native, 'parseKoreDefinitionNative'>): { library: string[]; world: string[]; undescribed: string[] } {
+  const { universe, concrete } = universeBuilds(b)
+  const library = libraryHooks(universe, concrete)
+  const world = worldHooks(readToml<HandRows>(join(HERE, 'ROWS.toml')), library)
+  const entries = (['cases', 'texts'] as const).flatMap(g => readdirSync(join(PACKAGE, g)).sort().map(id => {
+    const dir = `${g}/${id}`
+    return { id, dir, claims: claimsOf(dir), undescribed: undescribedOf(dir) }
+  }))
+  return { library: sorted(library), world: sorted(world), undescribed: undescribedHooks(entries, library).map(u => u.hook) }
+}
+
 type Entry = { id: string; kind: 'case' | 'text'; dir: string; cls: string; facts: Facts | null; claims: Claims; undescribed: string[]; residueSources?: number; note?: string }
 
 const sorted = (s: Iterable<string>) => [...s].sort()
@@ -324,20 +392,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
   if (emptyRow.text === undefined || sha256(emptyRow.text) !== emptyRow.file_sha256[0] || cacheKey(emptyRow as never) !== emptyRow.key) {
     throw new Error('kompiled.toml row empty-module: text, file_sha256 and key disagree')
   }
-  const n1Table = readToml<Manifest>(join(HERE, 'kompiled.toml'))
-  // The two universe texts: universe.k by the haskell backend, and universe-concrete.k by the llvm
-  // backend for the [concrete] modules the first leaves out (README.md, "The universe texts").
-  const universeBuild = (id: string, file: string) => {
-    const rows = n1Table.entry.filter(r => r.id === id)
-    if (rows.length !== 1) throw new Error(`n1/kompiled.toml: ${rows.length} rows with id ${id}, not 1`)
-    const row = rows[0]
-    if (row.files.length !== 1 || row.files[0] !== file || sha256(readFileSync(join(HERE, file))) !== row.file_sha256[0] || cacheKey(row as never) !== row.key) {
-      throw new Error(`n1/kompiled.toml row ${id}: n1/${file}, file_sha256 and key disagree`)
-    }
-    return { row, parsed: parse(b, readCached(join(N1_ROOT, n1Table.pin, row.key, 'definition.kore'), row, 'n1/kompiled.toml')) }
-  }
-  const { row: universeRow, parsed: universe } = universeBuild('universe', 'universe.k')
-  const { row: concreteRow, parsed: concrete } = universeBuild('universe-concrete', 'universe-concrete.k')
+  const { n1Table, universeRow, universe, concreteRow, concrete } = universeBuilds(b)
   const empty = parse(b, cached(emptyRow))
 
   // native kore.k (N3's text): the current kore-k row, read and checked by n3.ts.
@@ -413,14 +468,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       } else if (row.exit !== 0) {
         e.cls = 'rejected'
       } else {
-        let p: Parsed
-        try {
-          p = parse(b, cached(row))
-        } catch (err) {
-          if (!(err instanceof MissingCache)) throw err
-          e.cls = 'no-cache'
-          continue
-        }
+        const p = parse(b, cached(row))
         e.cls = 'kompiled'
         for (const k of keyCounts(p).keys()) seenRecord(k).entryTexts++
         const main = p.modules[p.modules.length - 1]
@@ -554,8 +602,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
   }
   const compileLocator = (c: string) => (c === 'universe' ? 'the universe compile' : 'the concrete universe compile')
   const hookNames = sorted(declarationsOf.keys())
-  const world = new Set(hand.world.hooks)
-  for (const h of world) if (!declarationsOf.has(h)) throw new Error(`ROWS.toml [world]: ${h} is no hook name of the universe compiles`)
+  const world = worldHooks(hand, libraryHooks(universe, concrete))
   const hookExercised = (h: string, e: Entry) => e.facts !== null && (e.facts.hooksDeclared.has(h) || e.facts.hooksApplied.has(h))
   const parts = hookParts(b, hookNames)
   for (const h of hookNames) {
@@ -623,14 +670,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     return rec
   })
 
-  // The undescribed hooks: each marked by an entry that claims it, at a hook row.
-  const undescribedBy = new Map<string, string[]>()
-  for (const e of entries) for (const h of e.undescribed) {
-    if (!e.claims.hook.has(h)) throw new Error(`${e.dir} [rules].${UNDESCRIBED}: ${h} is none of the entry's hook claims`)
-    if (!ledger.some(r => r.id === `h:${h}`)) throw new Error(`${e.dir} [rules].${UNDESCRIBED}: ${h} is no hook row`)
-    undescribedBy.set(h, [...(undescribedBy.get(h) ?? []), e.id])
-  }
-  const hooksUndescribed = sorted(new Set(undescribedBy.keys())).map(h => ({ hook: h, entries: undescribedBy.get(h)! }))
+  const hooksUndescribed = undescribedHooks(entries, new Set(hookNames))
 
   // The claims: each claimed name's row, or none (listed), and whether the entry exercises it.
   const rowOfClaim = (f: ClaimField, n: string): string | null => {
