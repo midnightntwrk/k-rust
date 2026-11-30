@@ -593,11 +593,17 @@ pub(crate) fn run_session(
                 plural(considered, "mutation")
             ));
         }
+        // The resolutions' own admission: the command's jobs, each resolution charged
+        // `[budget] resolve_memory_mb` where declared ([`crate::jobs::Jobs::for_resolutions`]).
+        // Every resolution is made before any mutation runs, so this pool has the jobs to itself.
+        let resolutions = jobs.map(|jobs| {
+            crate::jobs::Admission::new(jobs.for_resolutions(manifest.budget.resolve_memory_mb))
+        });
         resolve_live(
             manifest,
             &spec.loaded,
             &live,
-            search.jobs.as_deref(),
+            resolutions.as_ref(),
             front.progress,
         )
         .into_iter()
