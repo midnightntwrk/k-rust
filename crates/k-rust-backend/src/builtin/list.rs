@@ -701,7 +701,7 @@ fn size_mint(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<Built
     };
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width("size(L)", super::declared_total())),
+        Some(MIntWidth::NoWidth) => return Ok(no_width("size(L)")),
         Some(MIntWidth::Bits(0)) => {
             return Ok(width_zero("size(L) at width 0", super::declared_total()));
         }

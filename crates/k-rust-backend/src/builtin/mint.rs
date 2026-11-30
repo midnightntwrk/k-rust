@@ -38,8 +38,8 @@ use super::{
 use crate::open_point::{self, OpenPoint};
 use crate::term::{MIntWidth, Sort, Term, TermKind, mint_width, mint_width_digits};
 
-/// `total`: the application's symbol is declared `total`, which the conversions read at a sort
-/// that names no width ([`no_width`]).
+/// `total`: the application's symbol is declared `total`, which `roundMInt`, `^MInt` and
+/// `MInt2Bytes` read where they give exactly one value that no sentence names.
 pub(super) fn evaluate(
     hook: &str,
     arguments: &[Term],
@@ -47,8 +47,8 @@ pub(super) fn evaluate(
     total: bool,
 ) -> HookResult<BuiltinResult> {
     match hook {
-        "MINT.integer" => integer(arguments, result_sort, total),
-        "MINT.bitwidth" => bitwidth(arguments, total),
+        "MINT.integer" => integer(arguments, result_sort),
+        "MINT.bitwidth" => bitwidth(arguments),
         "MINT.svalue" => reading(hook, arguments, |word| word.signed()),
         "MINT.uvalue" => reading(hook, arguments, |word| BigInt::from(word.residue.clone())),
         "MINT.add" => wrapping(hook, "+MInt", arguments, |left, right| left + right),
@@ -217,24 +217,33 @@ fn limit(bits: u64) -> u64 {
     result_size_limit(super::bounded_floor(MAX_INT_RESULT_BITS), bits)
 }
 
+/// The ticket under which a hook whose width comes from a machine-integer sort that names no
+/// width is withheld ([`no_width`]).
+pub(super) const NO_WIDTH_TICKET: &str = "KK-KRUST-L3-MINT-NO-WIDTH";
+
 /// The outcome of `operation` at a machine-integer sort whose argument names no width
-/// (`MInt{Foo}`): the hook's description is in terms of that width, so it gives the application
-/// no value, and the application is left unevaluated.
+/// (`MInt{Foo}`), withheld under [`NO_WIDTH_TICKET`]: the application is left unevaluated, and
+/// nothing is claimed of its definedness, whatever its declaration says.
 ///
-/// Whether it has a value all the same is the declaration's statement, not the hook's. A symbol
-/// declared `total` has a value in every model of the definition at arguments that have values,
-/// which only leaves open which one, so its application over defined arguments is defined and
-/// its `\ceil` holds. Application is pointwise: an argument that denotes nothing makes the
-/// application denote nothing, so it is defined only where every argument is defined by its own
-/// construction (`super::arguments_defined`). `bitwidthMInt` reads only its argument's sort, so
-/// a residual partial application of that sort reaches this. A symbol declared without `total`
-/// states no value where its hook gives none, so nothing entails that its application is
-/// defined, and its `\ceil` stays an open obligation.
-pub(super) fn no_width(operation: &str, total: bool) -> BuiltinResult {
+/// No entry answers the case. kk:t800-mint-kore-width (8) gives such a sort no width under any
+/// reading and leaves what a hook gives there to kk:t207-hook-result-sort (7). The row
+/// hook-at-declared-sort decides (7) `hook-carries`, the library operation at the declared
+/// sorts, whose scope gives no value where the library operation's stated value at the arguments
+/// is no element of the declared sort, or an argument is no element of the operation's. Here
+/// the library states no value at all: each `MINT` hook's description is in terms of the width.
+/// And the instance fails kk:t454-sort-parametric-hook-signature's test (it passes a `MINT` hook
+/// only where the width sort writes a width, kk:t800-mint-kore-width (3)), which the same row
+/// sends to kk:t405-hook-attribute B's third kind as "no answer of this row's". Each entry sends
+/// the case to the other, so neither its value nor its definedness is read here.
+pub(super) fn no_width(operation: &str) -> BuiltinResult {
     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-        detail: format!("{operation} at a machine-integer sort whose argument names no width"),
-        defined: total && super::arguments_defined(),
-        defined_at_defined_arguments: total,
+        detail: format!(
+            "{operation} at a machine-integer sort whose argument names no width: no entry \
+             answers it (kk:t800-mint-kore-width (8), kk:t207-hook-result-sort (7)); ticket \
+             {NO_WIDTH_TICKET}"
+        ),
+        defined: false,
+        defined_at_defined_arguments: false,
         point: None,
     })
 }
@@ -243,18 +252,14 @@ pub(super) fn no_width(operation: &str, total: bool) -> BuiltinResult {
 /// declared result sort there is no width, and at a sort whose width is a sort variable it is
 /// not fixed yet; a sort `MInt{Foo}` has no width at all, so the description gives no value
 /// there ([`no_width`]).
-fn integer(
-    arguments: &[Term],
-    result_sort: Option<&Sort>,
-    total: bool,
-) -> HookResult<BuiltinResult> {
+fn integer(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<BuiltinResult> {
     expect_arity("MINT.integer", arguments, 1)?;
     let Some(sort) = result_sort else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width("Int2MInt", total)),
+        Some(MIntWidth::NoWidth) => return Ok(no_width("Int2MInt")),
         Some(MIntWidth::Bits(width)) => Some(width),
         Some(MIntWidth::Unrepresentable) => None,
     };
@@ -271,12 +276,12 @@ fn integer(
 /// `bitwidthMInt`: the width of its argument's sort, which every element of the sort has, so
 /// any argument of a sort with a numeral width gives it. A sort `MInt{Foo}` has no width, so the
 /// description gives no value there ([`no_width`]).
-fn bitwidth(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
+fn bitwidth(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("MINT.bitwidth", arguments, 1)?;
     let sort = arguments[0].sort();
     Ok(match mint_width(&sort) {
         None => BuiltinResult::NotApplicable,
-        Some(MIntWidth::NoWidth) => no_width("bitwidthMInt", total),
+        Some(MIntWidth::NoWidth) => no_width("bitwidthMInt"),
         Some(MIntWidth::Bits(width)) => BuiltinResult::Value(int_term(BigInt::from(width))),
         Some(MIntWidth::Unrepresentable) => {
             let digits = mint_width_digits(&sort).expect("a numeral width has digits");
@@ -642,7 +647,7 @@ fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookRes
     };
     let target = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width("roundMInt", total)),
+        Some(MIntWidth::NoWidth) => return Ok(no_width("roundMInt")),
         Some(_) => numeral_width(sort).expect("a numeral width"),
     };
     let Some(word) = read_mint(&arguments[0]) else {

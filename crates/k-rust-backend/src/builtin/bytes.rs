@@ -877,7 +877,7 @@ fn length_mint(
     };
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(super::mint::no_width("lengthMInt", total)),
+        Some(MIntWidth::NoWidth) => return Ok(super::mint::no_width("lengthMInt")),
         Some(MIntWidth::Bits(width)) => Some(width),
         Some(MIntWidth::Unrepresentable) => None,
     };
