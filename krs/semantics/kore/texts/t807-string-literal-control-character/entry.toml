@@ -1,0 +1,48 @@
+id = "t807-string-literal-control-character"
+kind = "text"
+family = "validity"
+subject = "A hand-written KORE text whose \\dv writes the string literal \"a<TAB>b\" with U+0009, a tab, as itself, not as an escape: whether the text is a valid KORE definition, and whether it would have a meaning. The class of string literals that hold, as itself, a C0 control character (U+0000 through U+001F, tab, line feed and carriage return included) or DEL (U+007F), wherever a literal stands, and what an implementation does with such a text: the point kk:t492-raw-non-ascii-literal (3) leaves to a later entry."
+rests_on = ["kk:t492-raw-non-ascii-literal"]
+
+[text]
+files = ["t807-string-literal-control-character.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "invalid"
+statement = """(1) The text is not a valid KORE definition. Its axiom's domain value (t807-string-literal-control-character.kore:6) writes U+0009, a tab, between a and b as itself, where a string literal holds only escape sequences and printable ASCII characters, U+0020 through U+007E, other than '"' and '\\'. U+0009 is below U+0020. So the literal is no <string-literal>, the axiom no <pattern>, and the text does not conform to the grammar of <definition>, which a valid definition does first: kk:t492-raw-non-ascii-literal (1)'s step, at a character below the printable range rather than above it.
+(2) Its meaning. As at kk:t492-raw-non-ascii-literal (2), the literal read as characters has one candidate reading, the string of a, U+0009 and b, which "a\\x09b" writes, so the text would otherwise have the definite theory of the same text with "a\\x09b". It is invalid all the same.
+(3) The class: a string literal holding, as itself, a C0 control character, U+0000 through U+001F (U+0009 tab, U+000A line feed and U+000D carriage return included), or DEL, U+007F, wherever the literal stands: a \\dv's argument, a string literal as a pattern, an argument of an attribute. Each such character is no printable ASCII character and no escape sequence, so each case is invalid; each has the escape \\xhh, so each would otherwise have the definite theory of the text with that character written as its escape. This is the point kk:t492-raw-non-ascii-literal (3) leaves to a later entry; with t492, which rules the characters at or above U+0080, every character a <char> excludes but '"' and '\\' is ruled.
+(4) Pattern texts. As at kk:t492-raw-non-ascii-literal (4): a KORE pattern text, read alone, that holds such a literal is no valid KORE pattern, for the same reason.
+(5) What an implementation does. It refuses the text, naming this entry (kk:t807-string-literal-control-character), and says that the text is invalid KORE, not that it has no meaning ((2)). It does not read the character as its escape in the text's place. Its order is kk:t492-raw-non-ascii-literal (5)'s: it is read before any entry of the validity family, before kk:t414-duplicate-declaration."""
+reason = '''
+(1) The production. A string literal is a quote, any number of <char>, and a quote; a <char> is an escape sequence or a printable ASCII character other than '"' and '\', and a printable ASCII character is one of U+0020 through U+007E (kore-syntax.md:17-29). U+0000 through U+001F are below U+0020 and U+007F above U+007E, so none is a printable ASCII character, and none is an escape sequence, each of which begins with '\'. So the literal of t807-string-literal-control-character.kore:6, which holds U+0009 between a and b, is no <string-literal>. Each of these characters is written by the escape \xhh, which denotes U+00hh (kore-syntax.md:66-67): "a\x09b" is the literal of the same three characters.
+(2) The rest is kk:t492-raw-non-ascii-literal's argument, which turns on the production alone and on no property of the excluded character but that it is excluded: the axiom holding the literal is no sentence of the grammar, and a valid definition conforms to the grammar first (its reason (2)); the text is read as characters, and the literal's one candidate is the string its escaped form writes, so the text would otherwise have that text's theory (its (3)); the order before the validity family (its (4)); pattern texts (its (5)); and the refusal by name, invalid rather than meaningless (its (6)).
+(3) Whitespace does not reach inside a literal. kore-syntax.md:15 gives whitespace one lexical function, to break the source text into tokens; a tab, line feed or carriage return between the quotes of a literal is not between tokens, and the production of (1) excludes it there as it excludes every other control character.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:17-29 (K 7.1.337)"
+quote = '''### String literals ... <string-literal> ::= ['"'] <char>* ['"'] ... <char> ::= <escape-sequence> | <printable-ascii-char> except ['"', '\'] ... <printable-ascii-char> ::= U+0020 through U+007E'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:66-67 (K 7.1.337)"
+quote = '''<td><code>\xhh</code></td> <td>8-bit character (Unicode <code>U+00hh</code>)</td>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:15 (K 7.1.337)"
+quote = "The only lexical function of whitespace is to break the source text into tokens."
+
+[[note]]
+implementation = "kore.k"
+text = "The native kore.k refuses the text before any rule runs: the token sort KoreString (native/kore-syntax.k:44, its comment :38-40) admits between the quotes U+0020, U+0021, U+0023 through U+005B, U+005D through U+007E and the escapes, and no control character, so $DEF does not parse at KoreDefinition and the run has no answer: a correct invalid answer that names no cause, not refused(\"kk:t807-string-literal-control-character\"). native/TICKETS.toml's KK-READER-RAW-LITERAL holds the work that makes the reader total over string literals and names this entry."
+
+[[note]]
+implementation = "krust"
+text = "Read at main 08f5e34b55 (not run here): krust's literal reader refuses a raw control character (char::is_control: C0, DEL and C1) as a parse error, \"non-printable character in string\" (crates/k-rust-kore/src/kore/string.rs:194-195), which names no entry: a correct invalid answer that names no cause until the raw-controls follow-up of native/TICKETS.toml's KK-READER-RAW-LITERAL."
+
+[rules]
+grammar = ['<char>']
