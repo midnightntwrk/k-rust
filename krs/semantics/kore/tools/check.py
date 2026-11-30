@@ -27,10 +27,11 @@
                                          unclassified), the counts per family and per premise
                                          families, the
                                          mutant names off the rule above and the ratchet's verdict
-  check.py --readings-baseline [--waits-on NODE]
-                                         write native/READINGS-BASELINE.toml for the present tree,
-                                         keeping `strict` and each id's node; an uncovered id with no
-                                         node takes NODE, else UNASSIGNED
+  check.py --readings-baseline           write native/READINGS-BASELINE.toml for the present tree,
+                                         keeping `strict`, each behind-ticket and point-ticket
+                                         row and each regression's covered row; every other
+                                         uncovered id is written with its gaps (`gap`, below:
+                                         "ratchet"), derived, never by hand
 
 An entry is a directory with a hand-written entry.toml (SCHEMA.md) and tool-written evidence.
 This script writes neither. An entry fails for one of four causes, and for nothing else:
@@ -125,9 +126,29 @@ report; no record or behind-ticket row is of an alias.
              decided, or, of class equivalence (no-instance), of a point whose other readings
              native/EQUIVALENT.toml (UNMUTATED.toml) does not record, is a fault.
   ratchet   native/READINGS-BASELINE.toml holds each reading id's status class (and each
-             evidence mutant's), an uncovered one with the node of the goal graph it waits on. A
-             covered id that is uncovered now, and an uncovered id the baseline does not hold or
-             holds with no node, are faults; they fail the run only where the baseline's `strict`
+             evidence mutant's), an uncovered one with its gap (a8, RBSTATUS, 2026-11-30), what it
+             is missing, as the writer derives it from the facts the coverage is computed from:
+             `{ status = "uncovered", gap = "<gap>" }`, the gap one of no-mutant (no mutant of
+             MUTATIONS.toml takes the reading: write one), kill-unrecorded (a mutant takes it and
+             kink.lock records no kill of it: the next record), waived (every unkilled mutant
+             that takes it is carried by a FLOW.toml mutation waiver: the waiver's ticket),
+             no-citing-rule (a default or policy no DEFAULTS.toml row cites),
+             pick-without-control, no-krs-control (a frontend id) or alias-without-target; at a
+             default or policy pick, which no mutant of its own covers, no-mutant and
+             kill-unrecorded are its uncovered alternatives'. A reading missing several has them
+             all, so that none masks another (a8, RBSTATUS2): `gap = ["<gap>", "<gap>", ...]`,
+             distinct and in that order. Each run counts the uncovered ids by gap (`readings
+             gaps of the uncovered ids`), an id with several under each, those behind or at a
+             ticket apart, as the file holds them (their node, no gap). A gap the baseline holds
+             that differs from the present one is a stale row, and one of neither form a fault;
+             a row that holds a node (`waits_on`, the form before the gaps) in
+             its place is held as one with a gap, until the writer rewrites it; a behind-ticket or
+             point-ticket row holds a node, never a gap. An uncovered id the baseline does not
+             hold or holds with neither a gap nor a node is a fault. A covered id (or evidence
+             mutant) that is uncovered now is a regression, a check of its own (`readings
+             regressions`) that reads no gap, ticket or node: a fault whatever the gap, and the
+             writer keeps its covered row, so the ratchet only shrinks. The faults and the
+             regressions fail the run only where the baseline's `strict`
              is true, and are printed otherwise. recorded-no-mutation is a status class of its own:
              a change to it (or a recorded id the baseline does not hold) is a fault, and so is a
              change from it to anything but covered-by-mutant: its record dropped with its reading
@@ -136,7 +157,9 @@ report; no record or behind-ticket row is of an alias.
              is not: a covered id that is a distinguishing control now is a fault. A baseline's
              not-distinguishable (a class no row is given since FRONTCOV-4) is held like any
              other: uncovered now is a fault, another class a stale row.
-             --readings-baseline rewrites the file, keeping `strict` and every node.
+             --readings-baseline rewrites the file, keeping `strict`, every behind-ticket and
+             point-ticket row and every regression's covered row, and writing each other uncovered
+             id's gaps.
   unmutated  a row of native/UNMUTATED.toml of the wrong form, or naming no reading it may record,
              fails the run.
   behind-ticket
@@ -1942,6 +1965,8 @@ TAKEN = '-taken'
 COVERED_BY_DEFAULT = 'covered-by-default'
 COVERED_BY_MUTANT = 'covered-by-mutant'
 UNCOVERED = 'uncovered'
+# an evidence mutant's status where it is killed (reading_coverage's evidence_mutants)
+COVERED = 'covered'
 # a reading of a point kore.k speaks to that no in-place edit of kore.k can express, recorded with its
 # argument in native/UNMUTATED.toml (a8): neither covered nor uncovered. A point kore.k cannot speak
 # to, a lexer point whose text has no KORE, is no such reading: its ids are frontend ids
@@ -2013,10 +2038,61 @@ PREMISES_FILE = 'PREMISES.toml'
 # the family of an uncovered id whose entry carries none, and its premise families where no mutant
 # at its point gives one
 UNCLASSIFIED = 'unclassified'
-# the node of an uncovered id the baseline does not know yet (--readings-baseline without
-# --waits-on): written visibly, and a ratchet fault until a node replaces it
+# a node no row may name: a behind-ticket row's waits_on must be a node of the goal graph (behind_rows)
 UNASSIGNED = 'UNASSIGNED'
-NO_NODE = 'uncovered with no node in the baseline'
+NO_NODE = 'uncovered with no gap and no node in the baseline'
+# the gaps of an uncovered reading (a8, RBSTATUS, 2026-11-30): what is missing, derived from the
+# facts the coverage is computed from, never written by hand (reading_coverage gives each uncovered
+# row `gap`, the list of every gap that applies to it, distinct and in the order below, so that one
+# never masks another, a missing citing rule a missing mutant say (a8, RBSTATUS2); the baseline
+# writer writes it in place of a hand node, one gap as a string, several as a list: gap_value):
+#   no-mutant             no mutant of native/MUTATIONS.toml takes the reading (at a default or a
+#                         policy pick, an alternative of its point that is neither killed nor
+#                         recorded): the work is to write one;
+#   kill-unrecorded       mutants take it, and native/kink.lock records no kill of one that no
+#                         waiver carries: the work is the next record;
+#   waived                every mutant that takes it unkilled is carried by a FLOW.toml mutation
+#                         waiver, which accepts a survivor: the work is the waiver's ticket;
+#   no-citing-rule        a default or policy no native/DEFAULTS.toml row cites (or whose row waits
+#                         on a pending registry row): the work is the kore.k choice rule and its row;
+#   pick-without-control  a policy pick no control of its row exercises: the work is a control;
+#   no-krs-control        a frontend id no krs test controls (FRONTEND-TESTS.toml);
+#   alias-without-target  a reading alias whose target is no reading of its own (alias_faults).
+GAP = 'gap'
+GAP_NO_MUTANT = 'no-mutant'
+GAP_KILL_UNRECORDED = 'kill-unrecorded'
+GAP_WAIVED = 'waived'
+GAP_NO_CITING_RULE = 'no-citing-rule'
+GAP_PICK_WITHOUT_CONTROL = PICK_WITHOUT_CONTROL
+GAP_NO_KRS_CONTROL = 'no-krs-control'
+GAP_ALIAS_WITHOUT_TARGET = 'alias-without-target'
+GAPS = (GAP_NO_MUTANT, GAP_KILL_UNRECORDED, GAP_WAIVED, GAP_NO_CITING_RULE, GAP_PICK_WITHOUT_CONTROL,
+        GAP_NO_KRS_CONTROL, GAP_ALIAS_WITHOUT_TARGET)
+
+
+def gap_list(gaps, rid):
+    """The distinct gaps of `gaps`, in GAPS's order; an uncovered reading always has one, so none is
+    an error of reading_coverage, never a row to write."""
+    found = [g for g in GAPS if g in gaps]
+    if not found or set(gaps) - set(GAPS):
+        raise ValueError(f'{rid}: uncovered with the gaps {gaps!r}, not one or more of {GAPS}')
+    return found
+
+
+def gap_value(gaps):
+    """A row's gaps as the baseline holds them: one gap as its string, several as a list."""
+    return gaps[0] if len(gaps) == 1 else list(gaps)
+
+
+def held_gaps(value):
+    """The gaps a baseline row's `gap` holds, as a list in GAPS's order, or None where it is no gap
+    of GAPS and no list of two or more distinct ones in GAPS's order (the writer's form, gap_value)."""
+    if is_text(value):
+        return [value] if value in GAPS else None
+    if (isinstance(value, list) and len(value) > 1 and all(is_text(g) and g in GAPS for g in value)
+            and value == [g for g in GAPS if g in value]):
+        return list(value)
+    return None
 # a reading kore.k never reaches, because a construct ticket answers before its point is met (a8,
 # 2026-11-28): uncovered, and counted apart inside the uncovered ids by the node it waits on. Its
 # baseline row carries `behind_ticket` (the ticket names) and `reason` beside status "uncovered"
@@ -3108,8 +3184,24 @@ def reading_coverage(package, registry=None):
         row.update(extra)
         return []
 
+    def own_gap(r):
+        """The gap of a reading its own mutants do not cover: no-mutant where none takes it, waived
+        where every unkilled one is waived, else kill-unrecorded."""
+        if not r['mutants']:
+            return GAP_NO_MUTANT
+        unkilled = [m for m in r['mutants'] if m not in killed]
+        return GAP_WAIVED if unkilled and all(m in waived for m in unkilled) else GAP_KILL_UNRECORDED
+
+    def recorded_behind_gaps(row, alternatives):
+        """At a default or pick behind a ticket, the gaps of its alternatives recorded in
+        UNMUTATED.toml and not killed: there a record covers nothing (covered), so each still wants
+        its killed mutant."""
+        if row['id'] not in behind:
+            return []
+        return [own_gap(r) for r in alternatives if not r['all_killed'] and r['id'] in records]
+
     for row in ids:
-        why = []
+        why, gaps = [], []
         if SAME_AS in row:
             # its status is its target's, taken below once every other row has one
             continue
@@ -3122,6 +3214,8 @@ def reading_coverage(package, registry=None):
                 row['members'] = member_statuses(row['id'], front)
             if row['id'] in front['relations']:
                 row['member_of'] = front['relations'][row['id']][0]
+            if status_class(row['status']) == UNCOVERED:
+                row[GAP] = [GAP_NO_KRS_CONTROL]
             continue
         if row['id'] in equivalent:
             row['status'] = EQUIVALENT
@@ -3150,19 +3244,27 @@ def reading_coverage(package, registry=None):
                            f'({PENDING_SOURCE})')
             elif policy is None:
                 why.append('no citing rule (native/DEFAULTS.toml)')
+            if policy is None:
+                gaps.append(GAP_NO_CITING_RULE)
             unpicked = [r for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
                         and not r['policy_pick']]
-            never = [r['id'] for r in unpicked if not r['all_killed'] and r['id'] not in records]
+            never = [r for r in unpicked if not r['all_killed'] and r['id'] not in records]
             if never:
-                why.append(f'readings the policy never picks without every mutant killed: {", ".join(never)}')
+                why.append(f'readings the policy never picks without every mutant killed: '
+                           f'{", ".join(r["id"] for r in never)}')
+                gaps += [own_gap(r) for r in never]
             if policy is not None:
                 bare = [p for p in policy['picks'] if not policy[CONTROLS][p]]
                 if bare:
                     why.append(f'{PICK_WITHOUT_CONTROL}: {", ".join(bare)}')
+                    gaps.append(GAP_PICK_WITHOUT_CONTROL)
             if not why:
                 why = covered(row, unpicked, policy['labels'], pick_controls=policy[CONTROLS][row['reading']])
                 if not why:
                     continue
+            # alternatives recorded at a pick behind a ticket: each still wants a killed mutant,
+            # beside whatever else the pick is missing
+            gaps += recorded_behind_gaps(row, unpicked)
         elif row['default']:
             alternatives = [r for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
                             and r is not row]
@@ -3173,13 +3275,19 @@ def reading_coverage(package, registry=None):
                            f'({PENDING_SOURCE})')
             else:
                 why.append('no citing rule (native/DEFAULTS.toml)')
-            bare = [r['id'] for r in alternatives if not r['all_killed'] and r['id'] not in records]
+            if why:
+                gaps.append(GAP_NO_CITING_RULE)
+            bare = [r for r in alternatives if not r['all_killed'] and r['id'] not in records]
             if bare:
-                why.append(f'alternatives without every mutant killed: {", ".join(bare)}')
+                why.append(f'alternatives without every mutant killed: {", ".join(r["id"] for r in bare)}')
+                gaps += [own_gap(r) for r in bare]
             if not why:
                 why = covered(row, alternatives, None)
                 if not why:
                     continue
+            # alternatives recorded at a default behind a ticket: each still wants a killed mutant,
+            # beside whatever else the default is missing
+            gaps += recorded_behind_gaps(row, alternatives)
         elif row['all_killed']:
             row['status'] = f'{COVERED_BY_MUTANT}({", ".join(row["killed"])})'
             row['killers'] = {m: killed[m] for m in row['killed']}
@@ -3193,8 +3301,11 @@ def reading_coverage(package, registry=None):
             rest = [m for m in row['mutants'] if m not in held and m not in killed]
             if rest:
                 why.append(f'mutant without killer: {", ".join(rest)}')
+            gaps.append(own_gap(row))
         else:
             why.append('no-mutant')
+            gaps.append(GAP_NO_MUTANT)
+        row[GAP] = gap_list(gaps, row['id'])
         if row['id'] in behind:
             row[BEHIND_TICKET] = behind[row['id']]
             why.insert(0, f'behind-ticket {behind_text(behind[row["id"]])}')
@@ -3208,8 +3319,13 @@ def reading_coverage(package, registry=None):
     for row in ids:
         if SAME_AS in row:
             target = by_id.get(row[SAME_AS])
-            row['status'] = target['status'] if target is not None and SAME_AS not in target \
-                else f'{UNCOVERED}(alias of {row[SAME_AS]}, no reading of its own)'
+            if target is not None and SAME_AS not in target:
+                row['status'] = target['status']
+                if GAP in target:
+                    row[GAP] = list(target[GAP])
+            else:
+                row['status'] = f'{UNCOVERED}(alias of {row[SAME_AS]}, no reading of its own)'
+                row[GAP] = [GAP_ALIAS_WITHOUT_TARGET]
     expected = {r['id']: r['mutant_name'] for r in ids}
     # each mutant's taken ids (by name, or by the restricted prose route), in the ids' order
     taken_by = {}
@@ -3234,6 +3350,14 @@ def reading_coverage(package, registry=None):
     for row in ids:
         if not row['frontend'] and row['status'] != EQUIVALENT:
             counts[status_class(row['status'])] += 1
+    # inside the uncovered count, the ids by their gaps (GAPS): what each is missing, an id with
+    # several counted under each (gaps_several of them). An id behind a ticket or at a point-ticket
+    # waits on the ticket first, so it is counted apart, as the baseline writes it (its node, no gap)
+    plain = [r for r in ids if not r['frontend'] and status_class(r['status']) == UNCOVERED
+             and BEHIND_TICKET not in r and POINT_TICKET not in r]
+    gap_counts = {g: n for g in GAPS for n in [sum(1 for r in plain if g in r.get(GAP, ()))] if n}
+    several_count = sum(1 for r in plain if len(r.get(GAP, ())) > 1)
+    ticketed_count = sum(1 for r in ids if not r['frontend'] and (BEHIND_TICKET in r or POINT_TICKET in r))
     # inside the uncovered count, the ids behind a ticket, by the node each waits on
     behind_nodes = {}
     for row in ids:
@@ -3252,7 +3376,7 @@ def reading_coverage(package, registry=None):
             families[family] = families.get(family, 0) + 1
             premise_families[row['premise_families']] = premise_families.get(row['premise_families'], 0) + 1
     evidence_rows = {mid: {'entry': evidence[mid], 'killed': mid in killed,
-                           'status': 'covered' if mid in killed else UNCOVERED,
+                           'status': COVERED if mid in killed else UNCOVERED,
                            **({'waived': waived_why(waived[mid])} if mid in waived else {})}
                      for mid, _ in mutations if mid in evidence}
     # a frontend evidence mutant (FRONTEND-TESTS.toml [[evidence]]): kompile's rejection, killed only
@@ -3261,7 +3385,8 @@ def reading_coverage(package, registry=None):
         evidence_rows[mid] = {'entry': row['entry'], 'killed': False, 'status': UNCOVERED, 'frontend': True,
                               'kompile_exit': row['kompile_exit'], 'test': row['test'], 'why': NO_KRS_KILL}
     hypothesis_ids = sorted(blocks)
-    return {'counts': counts, 'ids': ids,
+    return {'counts': counts, 'ids': ids, 'gaps': gap_counts, 'gaps_several': several_count,
+            'gaps_ticketed': ticketed_count,
             'families': dict(sorted(families.items(), key=lambda kv: (-kv[1], kv[0]))),
             'premise_families': dict(sorted(premise_families.items(), key=lambda kv: (-kv[1], kv[0]))),
             'evidence_mutants': evidence_rows,
@@ -3572,10 +3697,14 @@ def status_class(status):
 
 
 # --- the ratchet (MUTCHECK-2): native/READINGS-BASELINE.toml --------------------------------------
-# The committed baseline maps every reading id to its status class, an uncovered one with the node
-# of the graph it waits on, and every evidence mutant to covered or uncovered. Compared with the
-# report: a covered id (or evidence mutant) that is now uncovered is a fault; an uncovered one the
-# baseline does not hold, or holds with no node, is a fault. An id the baseline holds that the
+# The committed baseline maps every reading id to its status class, an uncovered one with its gaps
+# (GAPS, gap_value: one a string, several a list; a behind-ticket or point-ticket row with its node
+# instead), and every evidence mutant to covered or uncovered. Compared with the report: a covered
+# id (or evidence mutant) that is now uncovered is a regression, a fault of its own check
+# (regressions, a8 RBSTATUS2), whatever the gap; an uncovered one the baseline does not hold, or
+# holds with neither a gap nor a node, or with a gap of no form held_gaps reads, is a fault; a held
+# gap other than the present one is a stale row (a node, the form before
+# the gaps, is held as a gap is, until the writer rewrites it). An id the baseline holds that the
 # catalogue no longer has, an id now covered that the baseline holds uncovered, and a covered id it
 # does not hold are stale rows, never faults. recorded-no-mutation is a class of its own (a8): a
 # change to it, and a recorded id the baseline does not hold, is a fault, since a record takes an id
@@ -3595,34 +3724,45 @@ def load_baseline(package):
     return load_toml_or_none(os.path.join(package, NATIVE, BASELINE_FILE))
 
 
-def baseline_text(report, old, waits_on=None):
-    """The baseline for `report`, keeping `strict` and each uncovered id's node from `old`; an
-    uncovered id `old` gives no node is written with UNASSIGNED (or the node --waits-on names)."""
+def baseline_text(report, old):
+    """The baseline for `report`, keeping `strict` and each behind-ticket and point-ticket row from
+    `old` (the report carries them); every other uncovered id is written with its gaps, derived. A
+    regression (regressions: covered in `old`, uncovered now) keeps its covered row, reading id or
+    evidence mutant, so that the ratchet only shrinks: the writer never lowers it."""
     old = old or {}
     strict = old.get('strict') is True
-    nodes = {i: v['waits_on'] for i, v in (old.get('reading') or {}).items()
-             if isinstance(v, dict) and is_text(v.get('waits_on')) and v['waits_on'] != UNASSIGNED}
+    kept = regressions(report, old)
     lines = [
         '# The ratchet of the readings coverage (MUTCHECK-2, k-rust-a8, graph v75), written by',
-        '# `python3 -I tools/check.py --readings-baseline [--waits-on NODE]` and compared by every run',
-        '# of check.py (tools/check.py, "the ratchet"). [reading] maps each reading id to its status',
-        '# class (covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation,',
-        '# covered-by-krs-case, distinguishing-control, uncovered) and, for an uncovered id, the node',
-        '# of the goal graph it waits on; an uncovered id kore.k never reaches, a construct ticket',
-        '# answering first, also carries behind_ticket (the tickets) and reason, and is counted apart',
-        '# inside the uncovered ids; [evidence] maps',
-        '# each evidence mutant to covered (killed) or uncovered. A covered id that becomes uncovered',
-        '# fails, a change to recorded-no-mutation (native/UNMUTATED.toml), or from it to anything but',
-        '# covered-by-mutant, fails, and so does an uncovered id this',
-        f'# file does not hold or holds with no node ({UNASSIGNED}). The run fails for these only',
-        '# where strict is true; until then each is printed. A node is edited by hand; the writer',
-        '# keeps it.',
+        '# `python3 -I tools/check.py --readings-baseline` and compared by every run of check.py',
+        '# (tools/check.py, "the ratchet"). [reading] maps each reading id to its status class',
+        '# (covered-by-default, covered-with-recorded, covered-by-mutant, recorded-no-mutation,',
+        '# covered-by-krs-case, distinguishing-control, uncovered). An uncovered id carries its gap,',
+        '# what it is missing, derived by the writer from MUTATIONS.toml, kink.lock, FLOW.toml,',
+        '# DEFAULTS.toml and FRONTEND-TESTS.toml (a8, RBSTATUS): no-mutant (no mutation takes the',
+        '# reading, or at a default an alternative of its point: write one), kill-unrecorded (a',
+        '# mutation takes it and kink.lock records no kill: the next record), waived (a FLOW.toml',
+        '# mutation waiver carries the survivor: its ticket), no-citing-rule (a default or policy',
+        '# no DEFAULTS.toml row cites), pick-without-control, no-krs-control (a frontend id) or',
+        '# alias-without-target; an id missing several carries them all, a list in that order',
+        '# (RBSTATUS2). An uncovered id kore.k never reaches, a construct ticket answering',
+        '# first, carries instead waits_on (the node of the goal graph), behind_ticket (the tickets)',
+        '# and reason, edited by hand and kept by the writer, and is counted apart inside the',
+        '# uncovered ids; a point-ticket row carries point_ticket in place of behind_ticket.',
+        '# [evidence] maps each evidence mutant to covered (killed) or uncovered. A covered id or',
+        '# evidence mutant that becomes uncovered is a regression, whatever its gap; the writer keeps',
+        '# its covered row, so the ratchet only shrinks. A change to recorded-no-mutation',
+        '# (native/UNMUTATED.toml), or from it to anything but covered-by-mutant, fails, and so does',
+        '# an uncovered id this file does not hold; a gap that differs from the present one is a',
+        '# stale row. The run fails for these only where strict is true; until then each is printed.',
         f'strict = {"true" if strict else "false"}',
         '',
         '[reading]',
     ]
     for row in sorted(report['ids'], key=lambda r: r['id']):
         cls = status_class(row['status'])
+        if row['id'] in kept['ids']:
+            cls = kept['ids'][row['id']]
         value = f'status = {json.dumps(cls)}'
         if cls == UNCOVERED and BEHIND_TICKET in row:
             # a behind-ticket row keeps its node, its tickets and its reason
@@ -3635,31 +3775,49 @@ def baseline_text(report, old, waits_on=None):
             value += (f', waits_on = {json.dumps(p["node"])}, {POINT_TICKET} = '
                       f'[{", ".join(json.dumps(t) for t in p["tickets"])}], reason = {json.dumps(p["reason"])}')
         elif cls == UNCOVERED:
-            value += f', waits_on = {json.dumps(nodes.get(row["id"]) or waits_on or UNASSIGNED)}'
+            value += f', {GAP} = {json.dumps(gap_value(row[GAP]))}'
         lines.append(f'{json.dumps(row["id"])} = {{ {value} }}')
     lines += ['', '[evidence]']
     for mid, ev in sorted(report['evidence_mutants'].items()):
-        lines.append(f'{json.dumps(mid)} = {{ status = {json.dumps(ev["status"])} }}')
+        status = COVERED if mid in kept['evidence'] else ev['status']
+        lines.append(f'{json.dumps(mid)} = {{ status = {json.dumps(status)} }}')
     return '\n'.join(lines) + '\n'
 
 
-def write_baseline(package, waits_on=None):
+def gaps_word(gaps):
+    """A row's gaps in a line: `a` for one, `a+b` for several."""
+    return '+'.join(gaps)
+
+
+def gaps_text(report):
+    """`N <gap>, ...` of a report's gap counts, in GAPS's order, and how many ids are counted under
+    several; `none` where there are none."""
+    text = ', '.join(f'{n} {g}' for g, n in report['gaps'].items()) or 'none'
+    several = report.get('gaps_several', 0)
+    return text + (f' ({several} ids with several, counted under each)' if several else '')
+
+
+def write_baseline(package):
     report = reading_coverage(package)
     old = load_baseline(package)
-    text = baseline_text(report, old, waits_on)
+    text = baseline_text(report, old)
     with open(os.path.join(package, NATIVE, BASELINE_FILE), 'w') as f:
         f.write(text)
-    unassigned = text.count(f'waits_on = {json.dumps(UNASSIGNED)}')
+    kept = regression_faults(regressions(report, old))
     print(f'readings baseline: wrote {os.path.join(NATIVE, BASELINE_FILE)}: {len(report["ids"])} reading ids, '
-          f'{len(report["evidence_mutants"])} evidence mutants, {unassigned} uncovered with no node')
+          f'{len(report["evidence_mutants"])} evidence mutants; uncovered by gap: {gaps_text(report)}'
+          + (f'; {len(kept)} regressions kept covered (the ratchet only shrinks): {"; ".join(kept)}'
+             if kept else ''))
     return 0
 
 
 def ratchet(report, baseline):
-    """{'strict', 'faults', 'stale'} of the report against the baseline (None: no baseline, which
-    gives no strictness and one stale line)."""
+    """{'strict', 'faults', 'stale', 'regressions'} of the report against the baseline (None: no
+    baseline, which gives no strictness and one stale line); `regressions` is regression_faults'
+    lines, the check of its own (regressions), which the ratchet's faults leave out."""
     if baseline is None:
-        return {'strict': False, 'faults': [], 'stale': [f'no baseline: native/{BASELINE_FILE}']}
+        return {'strict': False, 'faults': [], 'stale': [f'no baseline: native/{BASELINE_FILE}'],
+                'regressions': []}
     strict = baseline.get('strict') is True
     held = baseline.get('reading') if isinstance(baseline.get('reading'), dict) else {}
     faults, stale = [], []
@@ -3669,15 +3827,33 @@ def ratchet(report, baseline):
         old = held.get(i) if isinstance(held.get(i), dict) else None
         was = old.get('status') if old else None
         if cls == UNCOVERED:
+            gap = now_rows[i].get(GAP)
+            ticketed = BEHIND_TICKET in now_rows[i] or POINT_TICKET in now_rows[i]
             if old is None:
-                faults.append(f'{i}: uncovered and not in the baseline (add it with the node it waits on)')
+                faults.append(f'{i}: uncovered and not in the baseline '
+                              f'(check.py --readings-baseline writes it with its gap, {gaps_word(gap)})')
             elif was == RECORDED_NO_MUTATION:
                 faults.append(f'{i}: {was} in the baseline, uncovered now: '
                               + (f'a mutant that takes it survives ({", ".join(now_rows[i]["mutants"])})'
                                  if now_rows[i]['mutants'] else 'its record is dropped and no mutant kills it'))
+            elif was in COVERED_CLASSES:
+                # covered in the baseline, uncovered now: a regression, the check of its own
+                # (regressions), whatever the gap
+                pass
             elif was != UNCOVERED:
                 faults.append(f'{i}: {was} in the baseline, uncovered now')
+            elif GAP in old:
+                # a gap is derived: one that differs from the present one is stale, the writer's to
+                # rewrite; one of no form the writer writes is a fault
+                gaps = held_gaps(old[GAP])
+                if gaps is None:
+                    faults.append(f'{i}: gap {json.dumps(old[GAP])} in the baseline is no gap and no list of '
+                                  f'two or more distinct gaps in their order ({", ".join(GAPS)})')
+                elif gaps != gap and not ticketed:
+                    stale.append(f'{i}: uncovered, gap {gaps_word(gaps)} in the baseline, {gaps_word(gap)} now')
             elif not is_text(old.get('waits_on')) or old['waits_on'] == UNASSIGNED:
+                # a hand node (the form before the gaps, a8 RBSTATUS) is held as a gap is, until the
+                # writer puts the gap in its place
                 faults.append(f'{i}: {NO_NODE}')
         elif (cls in (RECORDED_NO_MUTATION, EQUIVALENT) and was != cls) or (
                 was == RECORDED_NO_MUTATION and cls not in (was, COVERED_BY_MUTANT)) or (
@@ -3695,23 +3871,57 @@ def ratchet(report, baseline):
     for mid, ev in sorted(report['evidence_mutants'].items()):
         old = evidence.get(mid) if isinstance(evidence.get(mid), dict) else None
         was = old.get('status') if old else None
-        if ev['status'] == UNCOVERED and was != UNCOVERED:
+        if ev['status'] == UNCOVERED and was == COVERED:
+            # a regression, the check of its own (regressions)
+            pass
+        elif ev['status'] == UNCOVERED and was != UNCOVERED:
             faults.append(f'evidence mutant {mid}: '
                           + ('uncovered and not in the baseline' if was is None else f'{was} in the baseline, uncovered now'))
         elif ev['status'] != was:
             stale.append(f'evidence mutant {mid}: {was or "not in the baseline"}, {ev["status"]} now')
     stale += [f'evidence mutant {m}: in the baseline, no evidence mutant'
               for m in sorted(set(evidence) - set(report['evidence_mutants']))]
-    return {'strict': strict, 'faults': faults, 'stale': stale}
+    return {'strict': strict, 'faults': faults, 'stale': stale,
+            'regressions': regression_faults(regressions(report, baseline))}
+
+
+def regressions(report, baseline):
+    """The regressions of the report against the committed baseline (a8, RBSTATUS2, 2026-11-30):
+    {'ids': reading id -> its baseline class, 'evidence': [evidence mutant, ...]}, each reading id
+    the baseline holds in a covered class (COVERED_CLASSES) that is uncovered now, and each evidence
+    mutant it holds covered that is uncovered now. A check of its own, beside the ratchet: it reads
+    no gap, a ticket or a node, so what an uncovered id is missing never excuses one. The ratchet
+    only shrinks: each is a fault, and the baseline writer keeps its row covered (baseline_text)."""
+    held = (baseline or {}).get('reading')
+    held = held if isinstance(held, dict) else {}
+    ids = {}
+    for row in report['ids']:
+        old = held.get(row['id'])
+        was = old.get('status') if isinstance(old, dict) else None
+        if was in COVERED_CLASSES and status_class(row['status']) == UNCOVERED:
+            ids[row['id']] = was
+    evidence = (baseline or {}).get('evidence')
+    evidence = evidence if isinstance(evidence, dict) else {}
+    ev_ids = [mid for mid, ev in sorted(report['evidence_mutants'].items())
+              if ev['status'] == UNCOVERED and isinstance(evidence.get(mid), dict)
+              and evidence[mid].get('status') == COVERED]
+    return {'ids': dict(sorted(ids.items())), 'evidence': ev_ids}
+
+
+def regression_faults(found):
+    """The fault lines of regressions(): one per reading id and per evidence mutant."""
+    return ([f'{i}: {was} in the baseline, uncovered now' for i, was in found['ids'].items()]
+            + [f'evidence mutant {m}: {COVERED} in the baseline, uncovered now' for m in found['evidence']])
 
 
 def readings_fail(report, verdict):
     """Whether the readings fail the run: a PREMCHECK fault, an UNMUTATED.toml fault, a
-    FRONTEND-TESTS.toml fault, or a ratchet fault under `strict`."""
+    FRONTEND-TESTS.toml fault, or, under `strict`, a ratchet fault or a regression."""
     return (bool(report['premcheck']['faults']) or bool(report['unmutated']['faults'])
             or bool(report['behind_ticket']['faults'])
             or bool(report['point_ticket']['faults']) or bool(report['equivalent']['faults'])
-            or bool(report['frontend']['faults']) or (verdict['strict'] and bool(verdict['faults'])))
+            or bool(report['frontend']['faults'])
+            or (verdict['strict'] and bool(verdict['faults'] or verdict.get('regressions'))))
 
 
 def readings_lines(report, verdict):
@@ -3736,6 +3946,9 @@ def readings_lines(report, verdict):
              f'{len(report["evidence_mutants"])} evidence mutants; '
              f'{len(report["mismatched_taken_names"])} -taken mutant names off the rule '
              '(check.py --readings-report)']
+    lines.append(f'readings gaps of the uncovered ids: {gaps_text(report)}; '
+                 f'{report["gaps_ticketed"]} behind or at a ticket, apart '
+                 '(what each is missing, derived; check.py, GAPS)')
     lines.append('readings families of the uncovered ids: '
                  + (', '.join(f'{f} {n}' for f, n in report['families'].items()) or 'none')
                  + " (each entry's family)")
@@ -3783,9 +3996,14 @@ def readings_lines(report, verdict):
     # report only, an uncovered id with no node is counted, not listed (--readings-report lists it)
     nodeless = [f for f in verdict['faults'] if f.endswith(NO_NODE)]
     shown = verdict['faults'] if verdict['strict'] else [f for f in verdict['faults'] if f not in nodeless]
+    regressed = verdict.get('regressions', [])
+    lines += [f'readings regressions: {word}: {f}' for f in regressed]
+    lines.append(f'readings regressions: {mode}: {len(regressed)} covered in native/{BASELINE_FILE}, '
+                 'uncovered now, whatever the gap (a fault each; the ratchet only shrinks, and '
+                 'check.py --readings-baseline keeps their covered rows)')
     lines += [f'readings ratchet: {word}: {f}' for f in shown]
     lines.append(f'readings ratchet: {mode}: {len(verdict["faults"])} faults ({len(nodeless)} uncovered ids '
-                 f'with no node), {len(verdict["stale"])} stale rows (native/{BASELINE_FILE}; '
+                 f'with no gap and no node), {len(verdict["stale"])} stale rows (native/{BASELINE_FILE}; '
                  'check.py --readings-baseline rewrites it)')
     return lines
 
@@ -4242,10 +4460,8 @@ def main(args, package=PACKAGE):
         report['ratchet'] = ratchet(report, load_baseline(package))
         print(json.dumps(report, indent=1, ensure_ascii=False))
         return 0
-    if args[:1] == ['--readings-baseline']:
-        if args[1:] and (len(args) != 3 or args[1] != '--waits-on' or not args[2]):
-            sys.exit(__doc__)
-        return write_baseline(package, args[2] if args[1:] else None)
+    if args == ['--readings-baseline']:
+        return write_baseline(package)
     flags = {a for a in args if a.startswith('--')}
     if flags - {'--no-run'}:
         sys.exit(__doc__)
