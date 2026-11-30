@@ -185,12 +185,13 @@ class PassRule(unittest.TestCase):
         d = self.p.entry('c01-x', SETTLED.replace('quote = "A sentence."\n', ''), {})
         self.fails(d, 'schema', 'no locator or no quote')
 
-    def test_schema_reason_names_an_implementation(self):
+    def test_schema_reason_may_cite_an_implementation(self):
+        # a reason may cite a backend's behaviour as evidence where its argument turns on it
         words = ('Haskell', 'llvm', 'krust', 'KCore', 'backend', 'docs/compatibility.md')
         for i, word in enumerate(words):
             with self.subTest(word=word):
                 d = self.p.entry(f'c1{i}-x', SETTLED.replace('by the sentence', f'as {word} has it, by the sentence'), {})
-                self.fails(d, 'schema', 'ruling.reason names an implementation')
+                self.passes(d, 'ok settled')
 
     def test_schema_unsettled_with_one_reading(self):
         body = UNSETTLED.format(interpreter='blocks')

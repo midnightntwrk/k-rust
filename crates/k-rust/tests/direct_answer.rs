@@ -35,8 +35,11 @@ const BUDGET: Budget = Budget {
     max_breadth: 1_000,
 };
 
+#[path = "support/kore_root.rs"]
+mod kore_root;
+
 fn catalogue() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
+    kore_root::kore_root()
 }
 
 /// The three inputs of a case document `kore-k.toml`: DEF, PGM and MODULE.

@@ -594,6 +594,36 @@ fn the_matrix_is_read_from_the_rows() {
     );
 }
 
+/// A waived program that kills outside O (its waiver holds at its `reaches`) has its matrix
+/// entry, marked `waived`, so every program a `killed_by` names has one; a kill it shares is no
+/// counting program's alone, and a difference the ruling cannot judge is its undecided cell. A
+/// refuted program with no such waiver has no entry.
+#[test]
+fn a_waived_killer_has_its_matrix_entry() {
+    let waived = json!({"verdict": "waived", "waiver": {"outcome": "waived"}});
+    let programs = [
+        json!({"id": "a", "class": "comparable"}),
+        json!({"id": "w", "class": "comparable", "expectation": waived}),
+        json!({"id": "r", "class": "comparable", "expectation": {"verdict": "does-not-hold"}}),
+    ];
+    let mutations = [
+        json!({"id": "m1", "killed_by": ["a", "w"], "executed": [
+            {"program": "a", "outcome": "distinguish"}, {"program": "w", "outcome": "distinguish"}]}),
+        json!({"id": "m2", "killed_by": ["w"], "executed": [
+            {"program": "a", "outcome": "agree"}, {"program": "w", "outcome": "distinguish"}]}),
+        json!({"id": "m3", "killed_by": [], "waiver_undecided": ["w"], "executed": [
+            {"program": "a", "outcome": "agree"}, {"program": "w", "outcome": "distinguish"}]}),
+    ];
+    assert_eq!(
+        kink_flow::report::matrix(&programs, &mutations),
+        json!({"programs": [
+            {"id": "a", "kills": ["m1"], "sole_killer_of": [], "undecided": []},
+            {"id": "w", "kills": ["m1", "m2"], "sole_killer_of": ["m2"], "undecided": ["m3"],
+             "waived": true},
+        ]})
+    );
+}
+
 mod kink_tier {
     use super::*;
 
@@ -1375,6 +1405,19 @@ mod kink_tier {
         for made in 1..=rows.len() {
             expected.push(format!("kink-flow: run: resolved {made} of {}", rows.len()));
         }
+        // Then what the bubble-parse cache did: each resolution loads the edited specification,
+        // so the bubbles its edit leaves alone are taken from the specification's own load.
+        let bubbles = stderr
+            .lines()
+            .find_map(|line| line.strip_prefix("kink-flow: run: bubble parses while resolving: "))
+            .unwrap_or_else(|| panic!("no bubble-parse line: {stderr}"));
+        let hits = bubbles
+            .split_once(" hit,")
+            .and_then(|(hits, _)| hits.parse::<u64>().ok());
+        assert!(hits.is_some_and(|hits| hits > 0), "{bubbles}");
+        expected.push(format!(
+            "kink-flow: run: bubble parses while resolving: {bubbles}"
+        ));
         for (index, row) in rows.iter().enumerate() {
             expected.push(format!(
                 "kink-flow: run: mutation {} of {}, `{}`: {}",

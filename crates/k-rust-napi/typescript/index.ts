@@ -51,6 +51,8 @@ import {
   normalizeLlvmEndNative,
   normalizeLlvmEndKoreSpellingNative,
   koreKFloatTextNative,
+  buildIdentityNative,
+  sourceDigestOfNative,
   type NativeBackend,
   type NativeDiagnostic,
   type NativeCompileDefinitionOptions,
@@ -316,7 +318,9 @@ export interface KoreSentenceSpan {
 /**
  * Where a KORE text breaks a condition of kore-syntax.md's validity (`KoreDefinition.validity`).
  * `entry` is the full id of the catalogue entry that rules such a text (kk:t412 and kk:t414 to
- * kk:t419); `sentence` is absent for a module declared twice; `span` is present for a definition
+ * kk:t419; kk:t492 and kk:t807 for a string literal that writes a character at or above U+0080,
+ * or a C0 control character or DEL, as itself); `sentence` is absent for a module declared twice;
+ * `span` is present for a definition
  * read from text. The first violation is chosen by entry rank, then no-meaning before definite,
  * then text order.
  */
@@ -3539,6 +3543,28 @@ export function entryExpectedEnds(entryDir: string): ExpectedEnd[] | null {
  */
 export function entryRulingStatus(entryDir: string): string | null {
   return entryRulingStatusNative(entryDir) ?? null
+}
+
+/**
+ * The build identity of the k-rust this binding links: `<version>+src.<digest>`, the digest of
+ * the k-rust sources and of the registry table the backend generates from `kcore/open-points.toml`
+ * and the entries its rows name; `<version>+unverified` outside the workspace layout. Two
+ * bindings with the same identity read the corpus against the same registry parameters, so it
+ * keys the reuse of a built binding. Never throws.
+ */
+export function buildIdentity(): string {
+  return buildIdentityNative()
+}
+
+/**
+ * The source digest of the k-rust in the checkout whose root is `checkoutRoot` (the directory
+ * holding `crates/k-rust`), computed by k-rust's own build-script code: equal to the suffix of
+ * `buildIdentity()` after `+src.` exactly when a k-rust built from that checkout would have this
+ * binding's identity. `null` when the checkout has no workspace layout or its registry cannot be
+ * read (an unverified build). Never throws.
+ */
+export function sourceDigestOf(checkoutRoot: string): string | null {
+  return sourceDigestOfNative(checkoutRoot) ?? null
 }
 
 /**

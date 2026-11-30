@@ -1,5 +1,6 @@
 //! Node-API bindings for the user-facing parts of the `k-rust` frontend.
 
+mod build_identity;
 // The campaign specification reader, shared with `k-rust-wasm`, whose tests pin it to the fuzz
 // library (this crate's Rust code has no test harness: it links against Node's symbols).
 #[path = "../../k-rust-wasm/src/campaign.rs"]
@@ -1684,4 +1685,24 @@ pub fn normalize_llvm_end_kore_spelling_native(
 #[napi]
 pub fn kore_k_float_text_native(literal: String) -> String {
     float_text::kore_k_float_text(&literal)
+}
+
+/// The build identity of the k-rust this binding links (`k_rust::build_identity`):
+/// `<version>+src.<digest>`, or `<version>+unverified` outside the workspace layout. It never
+/// throws.
+#[napi]
+#[must_use]
+pub fn build_identity_native() -> String {
+    build_identity::build_identity()
+}
+
+/// The source digest of the k-rust in the checkout whose root is `checkout_root`, computed by
+/// k-rust's own build-script code (`build_identity::checkout_source_digest`): equal to the
+/// suffix of `build_identity_native` after `+src.` when this binding was built from such a
+/// checkout. `None` when the checkout has no workspace layout or its registry cannot be read
+/// (an unverified build). It never throws.
+#[napi]
+#[must_use]
+pub fn source_digest_of_native(checkout_root: String) -> Option<String> {
+    build_identity::checkout_source_digest(Path::new(&checkout_root))
 }

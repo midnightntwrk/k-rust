@@ -67,9 +67,19 @@ fn lexes_backslash_identifiers_ml_keywords_and_control_whitespace() {
 #[test]
 fn rejects_invalid_or_truncated_tokens() {
     for input in [
-        "-a", "'a", "*", "/*", "\\", "@", "\\@", r#""\q""#, r#""\0""#, "\"a\nb\"", "\"a\tb\"",
+        "-a", "'a", "*", "/*", "\\", "@", "\\@", r#""\q""#, r#""\0""#,
     ] {
         assert!(lex(input).is_err(), "expected {input:?} to fail");
+    }
+}
+
+/// A raw line feed or tab inside a literal is no lexical fault: the literal is read, and the
+/// text's validity names kk:t807-string-literal-control-character (k-rust-kore's
+/// `tests/string_literal.rs`).
+#[test]
+fn reads_a_raw_control_character_inside_a_literal() {
+    for input in ["\"a\nb\"", "\"a\tb\""] {
+        assert_eq!(kinds(input), vec![TokenKind::String], "input: {input:?}");
     }
 }
 
