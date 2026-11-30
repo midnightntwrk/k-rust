@@ -1,0 +1,13 @@
+[]
+module C1287-KREADCTOR4-T423-CTOR-EQUATION-DECIDES-LEFT
+  sort SortS{} []
+  // no symbol carries an attribute
+  symbol Lbla{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lble{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  // the only sentence besides the rule: a written equation between constructor terms, k(a) is e
+  axiom{R} \equals{SortS{}, R} (Lblk{}(Lbla{}()), Lble{}()) []
+  // k(a) steps to c; the start is e
+  axiom{} \rewrites{SortS{}} (Lblk{}(Lbla{}()), Lblc{}()) []
+endmodule []

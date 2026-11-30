@@ -1,0 +1,21 @@
+[]
+module C1266-KREADCTOR3-T12-CTOR-EQUATION-VALUE
+  sort SortA{} []
+  sort SortK{} []
+  // no symbol carries an attribute
+  symbol Lbla{}() : SortA{} []
+  symbol Lblc{}() : SortK{} []
+  symbol Lble{}() : SortK{} []
+  symbol Lblk{}(SortA{}) : SortK{} []
+  // a, c, e and each k(X) denote exactly one element
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lblk{}(X:SortA{}))) []
+  // c and e are apart
+  axiom{} \not{SortK{}} (\and{SortK{}} (Lblc{}(), Lble{}())) []
+  // a written equation between constructor terms: k(a) is e
+  axiom{R} \equals{SortK{}, R} (Lblk{}(Lbla{}()), Lble{}()) []
+  // e steps to c; the start is k(a)
+  axiom{} \rewrites{SortK{}} (Lble{}(), Lblc{}()) []
+endmodule []
