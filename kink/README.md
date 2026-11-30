@@ -567,6 +567,7 @@ A missing or ambiguous anchor or opening is refused, never resolved by the first
 `kink/scripts/kink-tier.py` runs a tier of the kink packages (`-p` each package of `kink/crates`) with cargo-nextest from the root of k-rust's workspace (profile `kink` of the root `.config/nextest.toml`, which holds kink's overrides),
 checks the run against the tier's budget from nextest's JUnit report (`target/nextest/kink/junit.xml` under the workspace root, where nextest writes it even when `CARGO_TARGET_DIR` moves cargo's build output),
 and lints the tier markings: an ignored test outside a tier module would run in no tier, and a kink override of `.config/nextest.toml` that matches no test would stop applying.
+A whole-tier `run` (no `--and`) checks the first of these before it runs anything and fails on it, since the gate runs `run` and not `lint`.
 Budgets are judged on a run during which the other jobs' load (the host's running tasks less the tier's own, sampled every 5 s) averaged at most half the CPUs; on a busier host the run prints `time budgets NOT judged` and only reports them.
 `run light|gate --measure` also counts each test's user-mode instructions under `perf stat` (`kink/scripts/kink-measure`), keeps them in `target/nextest/kink/counters-TIER[-portable].json`, and judges every light test against its instruction budget, which another job's load does not move, so it is judged whatever the load; a light test over it, or one the run did not count, fails the run.
 Where perf cannot count (an agent sandbox), the run prints `instruction budgets NOT judged` and judges the time budgets alone; `kink-tier.py budget TIER JUNIT COUNTERS` judges a kept report and its counters again.
@@ -617,6 +618,21 @@ For a debugger session that shows local variables, use the `debugging` profile (
 A kink-tier test whose expected outcome comes from a deterministic bound (a work budget, `max_depth`, `max_breadth`, the fuzz's `max_work`) runs under `time_ms = 600000` (the tests' `NO_CLOCK_MS`) or the same bound as `ExecutionBudget::time`: nextest stops a test after ten minutes, so the clock decides no passing run.
 A test whose purpose is the time limit gives the run it expects to time out no other bound.
 A wall time is asserted only as a lower bound or compared in the serial `wall-clock` group.
+
+### Input sets: the kink tests a change outside kink owes
+
+A change outside kink that kink reads owes the kink tests that read it, not the kink gate. The input sets of `[inputs]` in `kink/.config/kink-tiers.toml` name them: each set has trigger paths and nextest terms over light or kink-tier tests.
+`pins` holds the k-rust passages and sources kink pins by digest (`docs/compatibility.md`, `docs/backend-port.md`, `domains.md`, the backend's sources and test fixtures, k-rust's `inner`, `kompile` and `definition`);
+`registry` the open-point registry (`kcore/open-points.toml`), the catalogue entries it names and the backend's hook classes;
+`kore-k` krs's native `kore.k`, its syntax, `FLOW.toml` and `kompiled.toml`, which `answers_k9` reads.
+The owner of such a change runs, from the root of k-rust's checkout:
+
+```sh
+KRUST_GATE_Z3=system with-z3-static-5.3.3 kink/scripts/kink-tier.py inputs --changed-from main
+```
+
+It reads `git diff --name-only REV...HEAD` (or takes paths: `inputs PATH...`), prints the sets those paths trigger, and runs the union of their terms in one nextest run of the fixed packages kink-native, kink-patch, kink-flow and kink-campaign (a smaller set unifies other features and rebuilds), with `--run-ignored all` when a kink-tier term is among them; `--dry-run` prints the command alone and `inputs --list` prints the sets.
+`kink-tier.py lint` fails on a trigger that matches no tracked file and on a term that matches no test, so a renamed or moved test cannot silently leave its set.
 
 ## Retired tooling
 

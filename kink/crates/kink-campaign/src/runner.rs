@@ -1924,6 +1924,13 @@ impl<'v> BaselineSession<'v> {
         self
     }
 
+    /// [`Self::with_mutant_test_limit`] on a session in place, or no limit with `None` (kink-flow
+    /// `run`'s first slice of a first-kill call, which keeps every other part of the unsliced
+    /// call: its baseline requests, its drift check and its order).
+    pub fn set_mutant_test_limit(&mut self, limit: Option<usize>) {
+        self.mutants.limit = limit;
+    }
+
     /// The session, each mutant of its calls kept once its tests ran, its load and check
     /// ([`StoredLoad`]) for [`Self::adopt_mutant_runs`] (a fork's lead call, kink-flow `run
     /// --jobs`), where the load is shareable.

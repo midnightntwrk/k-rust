@@ -353,6 +353,9 @@ impl Search<'_, '_> {
             .filter(|(id, _)| tests.iter().any(|test| &test.id == *id))
             .map(|(id, start)| (id.clone(), start.clone()))
             .collect();
+        // The first slice of a first-kill call ([`Search::kill_slices`]) runs only its tests of
+        // the call's order; every other part of the call is the unsliced call's.
+        self.runner.set_mutant_test_limit(self.call_limit);
         let run = self.runner.call_ordered(
             &tests,
             std::slice::from_ref(generation),
@@ -361,6 +364,7 @@ impl Search<'_, '_> {
             &starts,
             &stops,
         );
+        self.runner.set_mutant_test_limit(None);
         // What the workers made serves this call only: a later call makes its own ahead.
         if ahead.is_some() || led.is_some() {
             // A load taken by a call that made no lead of its own is the lead's made ahead.
@@ -764,7 +768,7 @@ impl Search<'_, '_> {
     /// [`FULL_SLICE_PER_JOB`] per job the command may run at once, at least [`FULL_SLICE_MIN`].
     /// A slice ends only once its slowest program has run, so a slice of several rounds of the
     /// pool keeps its workers busy for most of its time.
-    fn full_slice(&self) -> usize {
+    pub(super) fn full_slice(&self) -> usize {
         #[cfg(test)]
         if let Some(slice) = crate::results::FULL_SLICE.with(std::cell::Cell::get) {
             return slice;
@@ -1436,7 +1440,10 @@ impl<'a> Search<'a, '_> {
         // is queued at once.
         let read = match led {
             Some(read) => read,
-            None if self.mutant_ran && schedule == ScheduleMode::Full => CallRead {
+            // So does a later slice of a first-kill call ([`Search::kill_slices`]): its programs
+            // are a run of consecutive places of the call's order, witnesses first, so its
+            // witness order is the order it is given.
+            None if self.mutant_ran => CallRead {
                 order: ids.iter().map(|id| (*id).to_owned()).collect(),
                 refused: false,
                 killed: false,
@@ -1467,10 +1474,13 @@ impl<'a> Search<'a, '_> {
         }
         // The rest of the call's order, each at its place in the lead's order and by position in
         // `order`: the lead's programs left out, and those made ahead or in flight there.
+        // Under a limit ([`Search::kill_slices`]) only the places the call runs are queued.
+        let limit = self.call_limit.unwrap_or(usize::MAX);
         let rest = read
             .order
             .iter()
             .enumerate()
+            .take(limit)
             .skip(read.ran)
             .filter(|(_, id)| !ahead.made.contains(*id) && !ahead.late.contains(*id))
             .filter_map(|(place, id)| Some((place, ids.iter().position(|known| known == id)?)))
