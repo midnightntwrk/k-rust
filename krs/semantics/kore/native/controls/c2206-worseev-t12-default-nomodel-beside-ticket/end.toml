@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c2206-worseev-t12-default-nomodel-beside-ticket
+# (README.md, "Controls"; WORSEEV, k-rust-a8's principle of 2026-11-30): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C2206-WORSEEV-T12-DEFAULT-NOMODEL-BESIDE-TICKET"
+argument = '''
+The text: native/controls/c2069-kreadctor7-t12-premise-no-model's clash of an equation axiom and a bare
+equality, its two values made apart by an attribute's decided default instead of by written sentences,
+beside a ticket. One sort S; constants a, b and go carrying constructor{}(), functional{}() and
+injective{}(), each stated to denote exactly one element and no two stated to share one; j from S to S,
+which carries injective{}() alone, each j-term stated to denote exactly one element; d from S, S to S,
+which carries no attribute, its terms stated one element each and apart from go; f from S to S, which carries
+function{}(); h from S to S, which carries function{}() and total{}() with no one-value axiom and no
+equation axiom; e, the equation axiom f(X0) = j(X0) where X0 is a; q, the bare equality
+\equals(f(a), j(b)); and the rewrite axiom go => d(h(go), f(a)). The start is go.
+f(a). e has no sibling and its premise holds at a: f(a) = j(a). q is no equation axiom and is a
+sentence of the theory as written (kk:t12-eq-priority-owise [ruling.kore], 2nd and 3rd bullets): f(a)
+and j(b) denote one set. Whether j(a) and j(b) are two elements is what no written sentence states: a
+and b are apart, but only injective{}() on j speaks of j's terms at apart arguments, and what that
+attribute states alone is kk:t493-injective-attribute-alone's open point, which the registry decides
+injectivity-unless-equated (KCore rel44b): no confusion of j with itself, j heading the left side of
+no sentence (q's left side is f(a)). Under that decided default j(a) and j(b) are apart, and the text
+has no model there (t12's 3rd bullet). Under t493's reading attribute-only the attribute states
+nothing, and the model S = {0, 1, 2, 3}, a = 0, b = 1, go = 2, and j(x) = f(x) = 3, d(x, y) = 3 and
+h(x) = 0 at every x and y, with 2 stepping to 3, satisfies every written sentence: the one-value and
+apart sentences, e (f(a) = 3 = j(a)), q (f(a) = 3 = j(b)) and the rewrite axiom; d and j carry no
+attribute another entry reads as distinctness. So the text has a model there, and the no model rests
+on the decided default.
+h(go): no equation of h applies, and h carries total{}() with no one-value axiom, a point kore.k does
+not read: unsupported("KK-EQ-TOTAL-ATTR").
+The end. The no model is not on the text alone: it rests on t493's decided default, and whether the
+text has a model then depends on what the readings and the unread construct leave, so by k-rust-a8's
+principle (WORSEEV) it does not dominate the ticket beside it, and the ticket stands:
+unsupported("KK-EQ-TOTAL-ATTR"). kore.k cannot tell this no model from c2069's, which rests on written
+apart facts: its facts do not carry their source, so every kk:t12-eq-priority-owise no model keeps the
+ticket beside it (rule [worseev-other-id-not-text]; native/TICKETS.toml KK-NOMODEL-BESIDE-TICKET).
+What this control pins. Base and new kore.k answer the ticket here (krust krun of kdreadctor's kore.k
+at 986c6a16e7 and of kdworseev's, answer.ts, WORSEEV). A rule that took every settled id's no model as
+on the text alone would answer nomodel("kk:t12-eq-priority-owise") here.
+'''
+
+[[end]]
+unsupported = "KK-EQ-TOTAL-ATTR"

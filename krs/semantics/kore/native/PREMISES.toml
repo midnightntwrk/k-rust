@@ -118,7 +118,9 @@ t423-condnf-unread-sort-dropped = ["ends"]
 t423-condnf-unread-closure-dropped = ["ends"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
-and-keeps-first-ticket = ["commute"]
+# WORSEEV: kk:t12-eq-priority-owise's no model, judged over facts a decided default may state, taken
+# as resting on the text alone, so it dominates a ticket beside it (rule worseev-other-id-not-text).
+worseev-t12-text-alone-taken = ["commute", "defaults"]
 int-value-signed-spelling = ["hooks"]
 int-literal-plus-unread = ["hooks"]
 int-literal-minus-unread = ["hooks"]

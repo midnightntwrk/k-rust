@@ -945,12 +945,12 @@ misunderstanding = "of two unsupported verdicts that meet in the matcher's facts
   replace = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T1)) requires T2 <String T1"
 
 [[mutation]]
-id = "and-keeps-first-ticket"
-misunderstanding = "of two unsupported answers of commuting operands (the conjuncts of a premise, the disjuncts of a right side, the arguments of an application) the first is kept, so the answer depends on the order of the operands (against NORTH-STAR, canonical forms: \\and and \\or commute, introduction-to-matching-logic.tex:732-736). native/controls/c28-and-total-first (c27-and-silent-first's premise with its conjuncts swapped) kills it"
+id = "worseev-t12-text-alone-taken"
+misunderstanding = "a no model ruled by a settled entry is taken to rest on the text alone because the entry is settled, so kk:t12-eq-priority-owise's no model dominates an unsupported answer beside it (against k-rust-a8's principle, WORSEEV 2026-11-30: a no model dominates a ticket only where it holds under every reading of every point; t12's is judged apart over facts a decided default may state, which do not carry their source, rule [worseev-other-id-not-text]). native/controls/c2206-worseev-t12-default-nomodel-beside-ticket (f(a) given j(a) by its equation and j(b) by a bare equality, j(a) and j(b) apart only by kk:t493-injective-attribute-alone's decided default, beside h(go)'s KK-EQ-TOTAL-ATTR) kills it: the mutant answers nomodel(kk:t12-eq-priority-owise) where the text has a model under t493's attribute-only"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires T2 <String T1"
-  replace = "rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires T2 <String T1"
+  find = "rule [worseev-other-id-not-text]: noModelByText(Id) => false requires Id =/=String hookEqValues()"
+  replace = "rule [worseev-other-id-not-text]: noModelByText(Id) => Id ==String eqPriorityOwise() requires Id =/=String hookEqValues()"
 
 # --- hooks: INT.add on two Int literals (H0) ------------------------------------------------------
 
