@@ -22,14 +22,14 @@
 // own judgement of a text (the binding's validity(), kore-syntax.md's conditions) decides no answer
 // here, and the adapter never consults it: an answer read from it would be k-rust's verdict
 // recorded as the reference's, so that this leg agreed with krust and kore.k, which read the same
-// judgement, by construction, which is no evidence of either; and the backend is lenient on some
-// texts k-rust finds invalid (n24, n26). A text the binding parses is given to the backend as any
-// text is, and the backend's own load is its first verdict: a refusal is could-not-apply
-// backend-refused with its words, an acceptance runs on (n21, n22, n26, n31). Where step 0's
+// judgement, by construction, which is no evidence of either. A text the binding parses is given
+// to the backend as any text is, and the backend's own load is its first verdict: a refusal is
+// could-not-apply backend-refused with its words, an acceptance runs on. Where step 0's
 // rewrites, which the backend needs to run the text as it is meant (below), stop on a text, the
 // server is still given DEF after the rewrites made before the refused one (each keeps DEF's
 // meaning, and 0c's hypothesis is never among them), only to load it: a refusal is
-// backend-refused, its words first, then the text it was given and step 0's reason; a load is
+// backend-refused, its words first, then the text it was given and step 0's reason (n21, n22,
+// n26 and n31, which k-rust finds invalid and step 0c stops on, ErrorVerify); a load is
 // could-not-apply adapter-refused with the binding's reason, saying the server loads DEF, so that
 // the rewrite of the adapter's own, not the backend, stops the run. The adapter answers by itself
 // only where it can form no request at all, and then says so, adapter-refused, never as a verdict
