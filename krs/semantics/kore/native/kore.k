@@ -14492,8 +14492,9 @@ module KORE-NATIVE
   // b of type R: kk:t797-floatformat-hex-binary (2) and (7), under every reading of its open point
   // (the leading digit of a and A, which b does not reach): the manual gives each Float a string, so
   // the application has exactly one value, and its layout is MPFR's alone to state, which no sentence
-  // names: the unnamed application. At "%Ra" and "%RA", fFmtHexBy below. Any other format, and a
-  // literal that is no number, not read yet.
+  // names: the unnamed application. At "%Ra" and "%RA", fFmtHexBy below; at "%Re" and "%RE",
+  // fFmtEBy below, which fFmtHexBy's false case reaches. Any other format, and a literal that is no
+  // number, not read yet. Each format is dispatched by Bool, one rule per value, so no two overlap.
   syntax HVal ::= fFmtStr(FDat, String) [function, total, symbol(fFmtStr)]
   rule [t797-floatformat-binary-unnamed]: fFmtStr(fVal(_), S) => hUnnamed requires S ==String "%Rb"
   rule fFmtStr(fVal(F), S) => fFmtHexBy(S ==String "%Ra" orBool S ==String "%RA", F, S) requires S =/=String "%Rb"
@@ -14525,12 +14526,79 @@ module KORE-NATIVE
   syntax HVal ::= fFmtHexBy(Bool, Float, String)       [function, total, symbol(fFmtHexBy)]   // "%Ra" or "%RA", F, the format
                 | fFmtHexK(Float, Int, String)         [function, total, symbol(fFmtHexK)]    // F, K, the format
                 | fFmtHexAt(Bool, Float, Int, String)  [function, total, symbol(fFmtHexAt)]   // |F| is 2^K, F, K, the format
-  rule fFmtHexBy(false, _, _) => hTicket(ticketFloatPointUnread())
+  rule fFmtHexBy(false, F, S) => fFmtEBy(S ==String "%Re" orBool S ==String "%RE", F, S)
   rule fFmtHexBy(true, F, S)
     => fFmtHexK(F, fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)), S)
   rule fFmtHexK(F, K, S) => fFmtHexAt(absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)), F, K, S)
   rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed
   rule fFmtHexAt(false, _, _, _) => hTicket(ticketFloatPointUnread())
+  // T472PREC (2026-11-30): Float2String(F, "%Re") and Float2String(F, "%RE") at a number F, one
+  // conversion e or E of type R with no flag, width, precision or rounding field:
+  // kk:t472-floatformat-mpfr-precision. Why in K: krust, kore.k's host, does not evaluate
+  // STRING.floatFormat (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), and t472 shows
+  // three convention disputes inside the function, its open points (6), (5)(d) and (5)(e), each decided
+  // by the registry, so kore.k computes the string in K (HOOK-PLAN 6.2 (a); t728's fExpo is the
+  // precedent), from the datum's exact rational I * 2^U (fSigAt, fUlpOf) in integers alone.
+  //   Settled for the versions read (t472 (4), (5)(a) to (5)(c)): with no rounding field the rounding is
+  // to nearest, ties to even (4)(a); no precision written at e and E, the digits after the point are
+  // ceil(p log(2)/log(10)) (4)(b); the style [-]d.ddde+-dd, one digit before the point, nonzero unless
+  // the value is zero, E for e at E, a zero's exponent zero (5)(c); no width, no padding (5)(a). With
+  // at least one digit after the point no # flag is needed for the point. The three decided points:
+  //   p, the precision of the mpfr_t, is the Float's own N (t472 (6), registry floatformat-input-precision,
+  // decided own-precision): rule t472-floatformat-own-precision, the digit count the least D with
+  // 10^D >= 2^N (fDig10; 2^N is no power of ten at N >= 1, so that D is ceil(N log(2)/log(10))): 16 at
+  // binary64, 8 at binary32. Alternative: rest, the mpfr_t's precision per interpretation, so the string
+  // is one no sentence names, the unnamed application (t472-input-precision-rest-taken).
+  //   The exponent's digits (t472 (5)(d), registry floatformat-exponent-digits, decided two-digit): at
+  // least two, more only as needed, rule t472-floatformat-exponent-two-digit. Alternative: minimal
+  // (t472-exponent-digits-minimal-taken).
+  //   The sign (t472 (5)(e), registry floatformat-negative-zero-sign, decided negative-sign): a minus
+  // sign where the value's sign is negative, the negative zero among them, rule
+  // t472-floatformat-negative-sign. Alternative: negative-value, a minus only at a value less than zero
+  // (t472-zero-sign-negative-value-taken). Elsewhere the two readings agree.
+  syntax HVal ::= fFmtEBy(Bool, Float, String)       [function, total, symbol(fFmtEBy)]     // "%Re" or "%RE", F, the format
+  syntax String ::= fFmtEText(Float, Int, Int, Int, Bool) [function, total, symbol(fFmtEText)] // F, I, U, P, E
+                  | fFmtSign(Float, Int)             [function, total, symbol(fFmtSign)]    // F, its signed significand I
+                  | fFmtEMag(Bool, Int, Int, Int, Bool) [function, total, symbol(fFmtEMag)] // |I| is 0, |I|, U, P, E
+                  | fFmtEOut(Int, Int, Int, Bool)    [function, total, symbol(fFmtEOut)]    // M (P + 1 digits, or 0), X, P, E
+                  | fFmtExpDigits(Int)               [function, total, symbol(fFmtExpDigits)]   // |X|
+  syntax Int ::= fDig10(Int, Int)                    [function, total, symbol(fDig10)]      // N, D: the least D' >= D with 10^D' >= 2^N
+               | fLog10At(Int, Int, Int)             [function, total, symbol(fLog10At)]    // A, B, L: floor(log10(A / B)), L or L - 1
+               | fRne(Int, Int)                      [function, total, symbol(fRne)]        // A >= 0, B > 0: the integer nearest A / B, ties to even
+               | fRneAt(Int, Int, Int)               [function, total, symbol(fRneAt)]      // A / B, A % B, B
+  syntax Bool ::= fGe10(Int, Int, Int)               [function, total, symbol(fGe10)]       // A / B >= 10^L
+  rule fFmtEBy(false, _, _) => hTicket(ticketFloatPointUnread())
+  rule [t472-floatformat-own-precision]: fFmtEBy(true, F, S) => hStr(fFmtEText(F, fSigAt(F, fUlpOf(F)), fUlpOf(F), fDig10(precisionFloat(F), 0), S ==String "%RE"))
+  rule fDig10(N, D) => D requires (10 ^Int D) >=Int (2 ^Int N)
+  rule fDig10(N, D) => fDig10(N, D +Int 1) requires (10 ^Int D) <Int (2 ^Int N)
+  rule fFmtEText(F, I, U, P, Up) => fFmtSign(F, I) +String fFmtEMag(I ==Int 0, absInt(I), U, P, Up)
+  rule [t472-floatformat-negative-sign]: fFmtSign(F, _) => #if signFloat(F) #then "-" #else "" #fi
+  // A zero: every digit 0 and the exponent zero ((5)(c)). Else |F| = A / B with A = |I| * 2^max(U, 0)
+  // and B = 2^max(-U, 0), X = floor(log10(A / B)) (L the difference of the two numerals' lengths, so X
+  // is L or L - 1), M the integer nearest A / B * 10^(P - X), ties to even ((4)(a)); M = 10^(P + 1)
+  // where the rounding carries, written 10^P at X + 1.
+  rule fFmtEMag(true, _, _, P, Up) => fFmtEOut(0, 0, P, Up)
+  rule fFmtEMag(false, A, U, P, Up)
+    => fFmtEMagX(A *Int (2 ^Int maxInt(U, 0)), 2 ^Int maxInt(0 -Int U, 0), P, Up)
+  syntax String ::= fFmtEMagX(Int, Int, Int, Bool)   [function, total, symbol(fFmtEMagX)]   // A, B, P, E
+                  | fFmtEMagAt(Int, Int, Int, Int, Bool) [function, total, symbol(fFmtEMagAt)] // A, B, X, P, E
+  rule fFmtEMagX(A, B, P, Up) => fFmtEMagAt(A, B, fLog10At(A, B, lengthString(Int2String(A)) -Int lengthString(Int2String(B))), P, Up)
+  rule fLog10At(A, B, L) => #if fGe10(A, B, L) #then L #else L -Int 1 #fi
+  rule fGe10(A, B, L) => A >=Int B *Int (10 ^Int L) requires L >=Int 0
+  rule fGe10(A, B, L) => A *Int (10 ^Int (0 -Int L)) >=Int B requires L <Int 0
+  rule fFmtEMagAt(A, B, X, P, Up)
+    => fFmtEOutAt(fRne(A *Int (10 ^Int maxInt(P -Int X, 0)), B *Int (10 ^Int maxInt(X -Int P, 0))), X, P, Up)
+  syntax String ::= fFmtEOutAt(Int, Int, Int, Bool)  [function, total, symbol(fFmtEOutAt)]  // M, X, P, E
+  rule fFmtEOutAt(M, X, P, Up) => fFmtEOut(M, X, P, Up) requires M <Int (10 ^Int (P +Int 1))
+  rule fFmtEOutAt(M, X, P, Up) => fFmtEOut(M /Int 10, X +Int 1, P, Up) requires M >=Int (10 ^Int (P +Int 1))
+  rule fRne(A, B) => fRneAt(A /Int B, A %Int B, B)
+  rule fRneAt(Q, R, B) => Q +Int 1 requires 2 *Int R >Int B
+  rule fRneAt(Q, R, B) => Q requires 2 *Int R <Int B
+  rule fRneAt(Q, R, B) => Q +Int (Q %Int 2) requires 2 *Int R ==Int B
+  rule fFmtEOut(M, X, P, Up)
+    => Int2String(M /Int (10 ^Int P)) +String "." +String fPad(Int2String(M %Int (10 ^Int P)), P)
+       +String #if Up #then "E" #else "e" #fi +String #if X <Int 0 #then "-" #else "+" #fi +String fFmtExpDigits(absInt(X))
+  rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => fPad(Int2String(X), 2)
   rule fFmtStr(fNaN(_, _), _) => hTicket(ticketFloatNaN())
   // At a token Infinity or -Infinity and a format of one conversion, %R and its letter with no flag,
   // width, precision or rounding letter: kk:t472-floatformat-mpfr-precision (4)(d), settled for the

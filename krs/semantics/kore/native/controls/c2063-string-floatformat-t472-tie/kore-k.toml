@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2063-string-floatformat-t472-tie.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Why this control. Float2String under %RE at a value whose digits round at a tie, and under %Re at a
+#   negative value with a negative exponent: the settled parts of kk:t472-floatformat-mpfr-precision that
+#   c2061 and c2062 do not reach (rounding to nearest at a tie, the exponent's sign, a nonzero value's
+#   minus sign).
+#   The text: sorts F and T declared with hook{}("FLOAT.Float") and hook{}("STRING.String"); ff at
+#   (F, T) : T declared with hook{}("STRING.floatFormat"), function and not total, as K's text declares
+#   Float2String(Float, format) (domains.md:1814); constructors go and c of two arguments, K-shaped; and
+#   the one rewrite axiom go => c(ff(1.001953125f, "%RE"), ff(-0.0625, "%Re")), each literal a \dv of its
+#   sort. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   1.001953125f is exactly 1 + 2^-9 = 513 * 2^-9 in binary32, and -0.0625 exactly -2^-4 in binary64
+#   (kk:t90-float-literal-forms (2); domains.md:1484-1490). Each format is one conversion E or e of type R
+#   with no flag, width, precision or rounding field (t472 (3)).
+#   The values. One string per application (t472 (2)). No precision written: under own-precision
+#   (t472 (6)) 8 digits after the point at binary32 and 16 at binary64 (t472 (4)(b); 10^7 < 2^24 < 10^8,
+#   10^15 < 2^53 < 10^16). 1.001953125 at 8 digits after the point is 100195312.5 units of 10^-8, a tie
+#   between 1.00195312 and 1.00195313: rounding to nearest with ties to even (t472 (4)(a), the default
+#   rounding) gives the even 1.00195312. -0.0625 is -6.25 * 10^-2, exact at 16 digits; its sign is
+#   negative and it is less than zero, so both readings of (5)(e) write a minus sign; its exponent is -2,
+#   written "-02" under two-digit ((5)(d); "-2" under minimal). Style d.dddE+dd and d.ddde-dd ((5)(c)).
+#   So under own-precision and two-digit go's one successor is c("1.00195312E+00",
+#   "-6.2500000000000000e-02"), final (c is a constructor, go's rule has no requires and c-terms are no
+#   left side; kk:t02-step-successors, kk:t06-final-configuration). Under rest of (6) the applications are
+#   the unnamed ones, and under minimal the exponents "+0" and "-2": the readings part the end, so the
+#   strict end is open on kk:t472-floatformat-mpfr-precision.
+#   In default mode the registry decides own-precision (floatformat-input-precision) and two-digit
+#   (floatformat-exponent-digits), and the end is {c("1.00195312E+00", "-6.2500000000000000e-02")}, the
+#   [default_end] below (native/kore.k, FLOATREST, fFmtEBy, T472PREC).
+#   What this control tells. A rounding that takes a tie up writes "1.00195312" as "1.00195313"; one that
+#   truncates agrees here and is told by no value of this control. A reader that drops the exponent's sign
+#   or a negative value's minus sign gives other strings. t472-input-precision-rest-taken and
+#   t472-exponent-digits-minimal-taken change it too, as at c2061.
+
+[inputs]
+DEF = { "$file" = "c2063-string-floatformat-t472-tie.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2063-STRING-FLOATFORMAT-T472-TIE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.00195312E+00\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-6.2500000000000000e-02\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -2784,6 +2784,30 @@ misunderstanding = "kk:t797-floatformat-hex-binary's reading digit-8 is taken (T
   replace = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, F, K, S) => hStr(#if signFloat(F) #then "-" #else "" #fi +String #if S ==String "%RA" #then "0X8P" #else "0x8p" #fi +String #if K -Int 3 >=Int 0 #then "+" #else "" #fi +String Int2String(K -Int 3))'''
 
 [[mutation]]
+id = "t472-input-precision-rest-taken"
+misunderstanding = "kk:t472-floatformat-mpfr-precision's reading rest of its point input-precision (6) is taken: the mpfr_t that carries a Float to mpfr_printf has some precision p per interpretation, so Float2String(F, \"%Re\") and Float2String(F, \"%RE\"), whose digits after the point are ceil(p log(2)/log(10)) (t472 (4)(b)), are each one string no sentence names, the unnamed application, against the registry's decided own-precision (parameter floatformat-input-precision: p is the Float's own N, 16 digits at binary64 and 8 at binary32). The edit is at the rule t472-floatformat-own-precision (kore.k, FLOATREST, fFmtEBy, T472PREC). native/controls/c2061-string-floatformat-t472-own-precision kills it: c(\"1.5000000000000000e+00\", \"1.00000000e+00\") under the default; taken, c(ff(1.5p53x11, \"%Re\"), ff(1.0p24x8, \"%Re\")) (krust krun of the mutant's own kcompile, T472PREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t472-floatformat-own-precision]: fFmtEBy(true, F, S) => hStr(fFmtEText(F, fSigAt(F, fUlpOf(F)), fUlpOf(F), fDig10(precisionFloat(F), 0), S ==String "%RE"))'''
+  replace = '''rule [t472-floatformat-own-precision]: fFmtEBy(true, _, _) => hUnnamed'''
+
+[[mutation]]
+id = "t472-exponent-digits-minimal-taken"
+misunderstanding = "kk:t472-floatformat-mpfr-precision's reading minimal of its point exponent-digits (5)(d) is taken: the exponent under e and E is written as the manual's instance '8e+1' writes it, with as many digits as it needs and no leading zero, against the registry's decided two-digit (parameter floatformat-exponent-digits: printf's sentence, at least two digits, more only as needed). The edit is at the rule t472-floatformat-exponent-two-digit (kore.k, FLOATREST, fFmtEOut, T472PREC). native/controls/c2061-string-floatformat-t472-own-precision kills it: c(\"1.5000000000000000e+00\", \"1.00000000e+00\") under the default; taken, c(\"1.5000000000000000e+0\", \"1.00000000e+0\") (krust krun of the mutant's own kcompile, T472PREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => fPad(Int2String(X), 2)'''
+  replace = '''rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => Int2String(X)'''
+
+[[mutation]]
+id = "t472-zero-sign-negative-value-taken"
+misunderstanding = "kk:t472-floatformat-mpfr-precision's reading negative-value of its point zero-sign (5)(e) is taken: with no + flag a conversion begins with a sign only where the value is less than zero (N1570's + sentence read alone), so the negative zero is written with no sign, against the registry's decided negative-sign (parameter floatformat-negative-zero-sign: a minus sign where the value's sign is negative, the negative zero among them). The edit is at the rule t472-floatformat-negative-sign (kore.k, FLOATREST, fFmtSign, T472PREC): the sign read from the significand I, negative exactly at a value less than zero. native/controls/c2062-string-floatformat-t472-zero-sign kills it: c(\"-0.0000000000000000e+00\", \"0.0000000000000000E+00\") under the default; taken, c(\"0.0000000000000000e+00\", \"0.0000000000000000E+00\") (krust krun of the mutant's own kcompile, T472PREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t472-floatformat-negative-sign]: fFmtSign(F, _) => #if signFloat(F) #then "-" #else "" #fi'''
+  replace = '''rule [t472-floatformat-negative-sign]: fFmtSign(_, I) => #if I <Int 0 #then "-" #else "" #fi'''
+
+[[mutation]]
 id = "t90-out-of-range-one-value-unread"
 misunderstanding = "A probe, no reading: a Float literal at or above its format's overflow threshold is not read as one element, so a term that holds it has no one-value fact (the literal's ticket, as before KDFLOAT8), against kk:t90-float-literal-forms's point out-of-range-literal, whose readings both have the value some: the literal sentence rounds the literal to a value of its format (domains.md:1481-1483), one datum in each interpretation (under overflow-to-infinity, ruled by a8 at KDT90, the infinity of its sign and format). The edit is at the rule t90-out-of-range-one-value (kore.k, FLOATSLICE, litWhy). native/controls/c831-kdfloat8-range-one-value kills it: c(1.0e39f, -1.0e309) under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
   [[mutation.edit]]
