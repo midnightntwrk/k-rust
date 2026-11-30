@@ -1459,7 +1459,7 @@ class CodeMutant(unittest.TestCase):
         self.assertEqual(sorted(report['code_mutant']['rows']), [self.MID])
         self.assertEqual(report['code_mutant']['droppable'], {})
 
-    def test_a_value_kill_is_droppable_and_the_writer_drops_it(self):
+    def test_another_killer_is_droppable_and_the_writer_keeps_it(self):
         other = 'native/controls/c7-z/kore-k.toml'
         lock = (f'[[run.mutation]]\nid = "{self.MID}"\nstatus = "killed"\nkiller = "{self.TICKET_KILLER}"\n'
                 f'projections = [{{ name = "kore-text", status = "killed", killer = "{other}" }}]\n')
@@ -1467,13 +1467,15 @@ class CodeMutant(unittest.TestCase):
         report, seen = p.verdict()
         self.assertEqual(report['code_mutant']['droppable'], {self.MID: [other]})
         self.assertEqual(report['code_mutant']['rows'], {})
-        self.assertEqual(seen['stale'], [f'code mutant {self.MID}: droppable: native/kink.lock records a value '
-                                         f'kill ({other}), no ticket kill of its [code_mutant] row'])
+        self.assertEqual(seen['stale'], [f'code mutant {self.MID}: droppable: native/kink.lock records a kill by '
+                                         f'no ticket killer of its [code_mutant] row ({other}); drop the row by '
+                                         'hand if it is by value'])
         self.assertFalse(check.readings_fail(report, seen))
         code, out = p.main(['--readings-baseline'])
         self.assertEqual(code, 0)
-        self.assertIn(f'dropped [code_mutant] rows, a value kill recorded: {self.MID}', out)
-        self.assertEqual(check.load_baseline(p.root)['code_mutant'], {})
+        self.assertIn(f'droppable [code_mutant] rows, kept (a kill recorded by no ticket killer: read it, then '
+                      f'drop the row by hand if by value): {self.MID}', out)
+        self.assertEqual(sorted(check.load_baseline(p.root)['code_mutant']), [self.MID])
 
     def test_the_writer_keeps_a_holding_row(self):
         p = self.package(self.row(killers=[self.TICKET_KILLER]))

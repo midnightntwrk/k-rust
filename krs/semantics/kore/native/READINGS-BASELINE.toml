@@ -25,8 +25,9 @@
 # kill by meaning, to status "uncovered", behind_ticket (the tickets), reason and, where
 # measured, ticket_killers (the programs at which it answers one of them), edited by hand and
 # kept by the writer. A kill kink.lock records by a program neither in ticket_killers nor
-# expected to answer one of the tickets (a FLOW.toml expectation waiver) is a value kill: the
-# row is droppable, a stale row the writer drops.
+# expected to answer one of the tickets (a FLOW.toml expectation waiver) may be a value kill:
+# the row is reported droppable and kept; read the answer there, then drop the row (a value
+# kill) or add the program to ticket_killers (a ticket), by hand.
 strict = false
 
 [reading]

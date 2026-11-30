@@ -183,8 +183,11 @@ report; no record or behind-ticket row is of an alias.
              which it was measured to answer one of those tickets); the writer keeps them. A
              killer kink.lock records of it (`killer`, and each projection's) that is in
              ticket_killers, or whose FLOW.toml expectation waiver names one of the tickets, is a
-             ticket kill; any other is a value kill, and the row is droppable, a stale row the
-             writer drops. A row of another form, of no mutation of MUTATIONS.toml, of a mutant
+             ticket kill; any other may be a value kill, and the row is reported droppable, a
+             stale row the writer keeps: kink.lock records one killer, the first it finds, which
+             may be another program where the mutant answers a ticket, so the answer there is
+             read and the row dropped, or the program added to ticket_killers, by hand. A row of
+             another form, of no mutation of MUTATIONS.toml, of a mutant
              that takes a reading or of an evidence mutant, or with a ticket killer that is no
              file, fails the run, and --readings-baseline refuses to write while one does.
   frontend  a row of FRONTEND-TESTS.toml of the wrong form, naming no reading it may name, or of
@@ -2233,7 +2236,10 @@ def point_rows(baseline):
 # mutant (`killer` and each projection's) are its kills; a recorded killer is a ticket kill where the
 # row names it in `ticket_killers` or its expected answer names a ticket of the row (a FLOW.toml
 # expectation waiver of that program, whose `ticket` is the answer the program is expected to give).
-# Any other recorded killer is a value kill: the row is droppable, a stale row the writer drops.
+# Any other recorded killer may be a value kill: the row is droppable, a stale row reported and kept
+# by the writer. kink.lock records one killer per mutant, the first it finds, so a killer outside
+# ticket_killers may be another program at which the mutant answers a ticket; whether it is a value
+# kill is read at that program, and the row is dropped (or the program added) by hand.
 CODE_MUTANT = 'code_mutant'
 TICKET_KILLERS = 'ticket_killers'
 CODE_MUTANT_KEYS = ('status', BEHIND_TICKET, 'reason', TICKET_KILLERS)
@@ -2278,15 +2284,16 @@ def code_mutant_rows(baseline):
 
 
 def code_mutant_check(package, rows, mutations, taken_by, evidence, kills, waived, expected):
-    """{'rows', 'droppable', 'faults'} of the [code_mutant] rows (code_mutant_rows) against the
+    """{'rows', 'droppable', 'kept', 'faults'} of the [code_mutant] rows (code_mutant_rows) against the
     tree: a row's id is a mutation of native/MUTATIONS.toml (`mutations`) that takes no reading
     (`taken_by`, mutant -> its reading ids) and is no evidence mutant, and each of its
     ticket_killers is a file of the package, else the row is a fault. Of the rest, a row whose
     mutant kink.lock records killed (`kills`, recorded_kills; a waived mutant kills nothing) by a
     program that is no ticket kill of the row is droppable (mutant id -> those killers): neither in
     its ticket_killers nor expected to answer one of its tickets (`expected`, expectation_tickets).
-    Every other row holds (`rows`, each with the ticket kills kink.lock records, `recorded`)."""
-    held, droppable, faults = {}, {}, []
+    Every other row holds (`rows`, each with the ticket kills kink.lock records, `recorded`).
+    `kept` is every row but the faulty ones, droppable ones included: what the writer writes."""
+    held, droppable, kept, faults = {}, {}, {}, []
     for mid, row in sorted(rows.items()):
         own = []
         if mid not in mutations:
@@ -2301,6 +2308,7 @@ def code_mutant_check(package, rows, mutations, taken_by, evidence, kills, waive
         if own:
             faults += [f'{mid}: code-mutant row: {f}' for f in own]
             continue
+        kept[mid] = row
         recorded = [] if mid in waived else kills.get(mid, [])
         value = [k for k in recorded
                  if k not in row[TICKET_KILLERS] and not expected.get(k, set()) & set(row['tickets'])]
@@ -2308,7 +2316,7 @@ def code_mutant_check(package, rows, mutations, taken_by, evidence, kills, waive
             droppable[mid] = value
         else:
             held[mid] = {**row, 'recorded': recorded}
-    return {'rows': held, 'droppable': droppable, 'faults': faults}
+    return {'rows': held, 'droppable': droppable, 'kept': kept, 'faults': faults}
 
 
 def equivalent_rows(package):
@@ -3885,7 +3893,8 @@ def status_class(status):
 # `strict` is true (a8 sets it once the KD slices finish); otherwise each is printed and the run
 # goes on. The [code_mutant] rows (CODE_MUTANT, a8, 2026-12-01) are checked by code_mutant_check: a
 # malformed row, or one that names no code mutant, fails the run as a behind-ticket row's fault
-# does; a droppable row (a value kill recorded) is a stale row, which the writer drops.
+# does; a droppable row (a kill recorded by no ticket killer of the row) is a stale row, which the
+# writer keeps: it is dropped by hand once the kill is read to be one by value.
 
 
 def load_baseline(package):
@@ -3929,8 +3938,9 @@ def baseline_text(report, old):
         '# kill by meaning, to status "uncovered", behind_ticket (the tickets), reason and, where',
         '# measured, ticket_killers (the programs at which it answers one of them), edited by hand and',
         '# kept by the writer. A kill kink.lock records by a program neither in ticket_killers nor',
-        '# expected to answer one of the tickets (a FLOW.toml expectation waiver) is a value kill: the',
-        '# row is droppable, a stale row the writer drops.',
+        '# expected to answer one of the tickets (a FLOW.toml expectation waiver) may be a value kill:',
+        '# the row is reported droppable and kept; read the answer there, then drop the row (a value',
+        '# kill) or add the program to ticket_killers (a ticket), by hand.',
         f'strict = {"true" if strict else "false"}',
         '',
         '[reading]',
@@ -3957,10 +3967,10 @@ def baseline_text(report, old):
     for mid, ev in sorted(report['evidence_mutants'].items()):
         status = COVERED if mid in kept['evidence'] else ev['status']
         lines.append(f'{json.dumps(mid)} = {{ status = {json.dumps(status)} }}')
-    # a code mutant behind a ticket keeps its row while it holds (code_mutant_check); a droppable
-    # one, a value kill recorded, is dropped
+    # a code mutant behind a ticket keeps its row, a droppable one too (code_mutant_check): kink.lock
+    # names one killer, so whether its kill is by value is read by hand
     lines += ['', f'[{CODE_MUTANT}]']
-    for mid, row in sorted(report[CODE_MUTANT]['rows'].items()):
+    for mid, row in sorted(report[CODE_MUTANT]['kept'].items()):
         value = (f'status = {json.dumps(UNCOVERED)}, {BEHIND_TICKET} = '
                  f'[{", ".join(json.dumps(t) for t in row["tickets"])}], reason = {json.dumps(row["reason"])}')
         if row[TICKET_KILLERS]:
@@ -4001,7 +4011,8 @@ def write_baseline(package):
           f'ticket; uncovered by gap: {gaps_text(report)}'
           + (f'; {len(kept)} regressions kept covered (the ratchet only shrinks): {"; ".join(kept)}'
              if kept else '')
-          + (f'; dropped [{CODE_MUTANT}] rows, a value kill recorded: {", ".join(sorted(code["droppable"]))}'
+          + (f'; droppable [{CODE_MUTANT}] rows, kept (a kill recorded by no ticket killer: read it, '
+             f'then drop the row by hand if by value): {", ".join(sorted(code["droppable"]))}'
              if code['droppable'] else ''))
     return 0
 
@@ -4076,8 +4087,8 @@ def ratchet(report, baseline):
             stale.append(f'evidence mutant {mid}: {was or "not in the baseline"}, {ev["status"]} now')
     stale += [f'evidence mutant {m}: in the baseline, no evidence mutant'
               for m in sorted(set(evidence) - set(report['evidence_mutants']))]
-    stale += [f'code mutant {m}: droppable: native/kink.lock records a value kill ({", ".join(k)}), '
-              f'no ticket kill of its [{CODE_MUTANT}] row'
+    stale += [f'code mutant {m}: droppable: native/kink.lock records a kill by no ticket killer of its '
+              f'[{CODE_MUTANT}] row ({", ".join(k)}); drop the row by hand if it is by value'
               for m, k in sorted(report.get(CODE_MUTANT, {}).get('droppable', {}).items())]
     return {'strict': strict, 'faults': faults, 'stale': stale,
             'regressions': regression_faults(regressions(report, baseline))}
@@ -4179,7 +4190,7 @@ def readings_lines(report, verdict):
                  + (', '.join(points['ids']) or 'none') + f'; {len(points["faults"])} faults')
     code = report[CODE_MUTANT]
     lines += [f'code-mutant: FAIL {f}' for f in code['faults']]
-    lines += [f'code-mutant: droppable: {m}: native/kink.lock records a value kill ({", ".join(k)})'
+    lines += [f'code-mutant: droppable: {m}: native/kink.lock records a kill by no ticket killer ({", ".join(k)})'
               for m, k in sorted(code['droppable'].items())]
     lines.append(f'code-mutant: {code["count"]} code mutants (no reading taken, no evidence mutant), '
                  f'{code["killed"]} killed in native/kink.lock; {len(code["rows"])} behind a ticket '
