@@ -15888,12 +15888,12 @@ module KORE-NATIVE
 
   // The tickets of the Float points (native/TICKETS.toml).
   syntax String ::= ticketFloatForm()     [function, total, symbol(ticketFloatForm)]      // t90's readings part
-                  | ticketFloatRound()    [function, total, symbol(ticketFloatRound)]     // t90 (3): a literal midway
+                  | ticketFloatRound()    [function, total, symbol(ticketFloatRound)]     // t90 (3): a literal midway, settled since FLOATZERO's tie (rule t90-midway-ties-to-even); no rule raises it
                   | ticketFloatRange()    [function, total, symbol(ticketFloatRange)]     // t90 (3): a literal past the format's range
                   | ticketFloatInfinity() [function, total, symbol(ticketFloatInfinity)]  // t144; t143's infinities
                   | ticketFloatNaN()      [function, total, symbol(ticketFloatNaN)]       // t90 (3); t143's NaN points
                   | ticketFloatFormat()   [function, total, symbol(ticketFloatFormat)]    // a format the host does not compute
-                  | ticketFloatUnnamed()  [function, total, symbol(ticketFloatUnnamed)]   // a datum no sentence names: Int2Float at 0; t290-rest-taken
+                  | ticketFloatUnnamed()  [function, total, symbol(ticketFloatUnnamed)]   // a datum no sentence names: t290-rest-taken
   rule ticketFloatUnnamed()  => "KK-WAVE0-S2-FLOAT-UNNAMED"
   rule ticketFloatForm()     => "KK-WAVE0-S2-FLOAT-FORM"
   rule ticketFloatRound()    => "KK-WAVE0-S2-FLOAT-ROUND"
@@ -16101,9 +16101,10 @@ module KORE-NATIVE
   // where q is a datum or lies nearer one datum than any other, the text states the value, that
   // datum (fBuild), the largest value too where q lies between it and the rounding threshold T (the
   // largest value plus half its unit in the last place; t90 (3): every sense gives the largest value
-  // there); where q is midway between two data, or at or above T, t90 (3) states no value (and the
-  // implementations part there) and kore.k answers ticketFloatRound or ticketFloatRange. No rounding rule is kore.k's: kk:t142-float-inexact-rounding's points are of
-  // Int2Float and roundFloat. A zero: the zero of its written sign, kk:t290-float-literal-neg-zero's
+  // there); where q is midway between two data, t90 (3) settles the value (a8, 2026-11-30): the one of
+  // even significand (fTie, below); at or above T, t90's point out-of-range-literal, decided
+  // overflow-to-infinity (fOvf, below). kk:t142-float-inexact-rounding's points are of Int2Float and
+  // roundFloat, not of a literal. A zero: the zero of its written sign, kk:t290-float-literal-neg-zero's
   // decided written-sign (fZeroLit, below).
   syntax FDat ::= fDecAt(String, Bool, Int, Int, Int, Int) [function, total, symbol(fDecAt)]   // the format's ticket, negative, D, X, N, M
                 | fNum(FCls, Bool, Int, Int, Int, Int)     [function, total, symbol(fNum)]
@@ -16133,7 +16134,31 @@ module KORE-NATIVE
   rule fScale(F, U, _, _) => F requires U ==Int 0
   rule fScale(F, U, N, M) => fScale(F *Float Int2Float(2 ^Int minInt(U, 64), N, M), U -Int minInt(U, 64), N, M) requires U >Int 0
   rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, 64), N, M), U +Int minInt(0 -Int U, 64), N, M) requires U <Int 0
-  rule fNum(fcTie, _, _, _, _, _) => fSome(ticketFloatRound())
+  // Midway between two data (fcTie): kk:t90-float-literal-forms (3), settled (a8, 2026-11-30, read
+  // with kk:t537-rat2float-nearest (4)): "rounded to the nearest possible value in a floating-point
+  // type represented like an IEEE754 floating-point type" (1481-1483) is rounding to nearest with ties
+  // to even, so the literal names the one of the two data whose significand's last bit is 0:
+  // 9007199254740993.0 (2^53 + 1) is 2^53 and 9007199254740995.0 (2^53 + 3) is 2^53 + 4. At the
+  // tie, q * 2^-U is k + 1/2 and fRound gives k + 1, the neighbour of larger magnitude; the even one
+  // of k and k + 1 is fRound minus its last bit (fEven). Where that is 0 (q midway between 0 and the
+  // least datum 2^minE), the value is 0 and which zero is t290's point, read by fZeroLit as at any
+  // literal of value 0 (t90 (3)); else the datum S * 2^U of the literal's sign, built as fBuildU builds
+  // one. A tie at T is fcRange, not this case. Rule t90-midway-ties-to-even; alternatives: the tie to
+  // the neighbour of larger magnitude (float-literal-tie-host-read) and the zero of a midway literal
+  // built unsigned (t90-midway-zero-sign-dropped).
+  syntax FDat ::= fTie(Bool, Int, Int, Int, Int)            [function, total, symbol(fTie)]     // negative, D, X, N, M
+                | fTieQ(Bool, Int, Int, Int, Int)           [function, total, symbol(fTieQ)]    // negative, A, B, N, M
+                | fTieU(Bool, Int, Int, Int, Int, Int)      [function, total, symbol(fTieU)]    // negative, A, B, U, N, M
+                | fTieBy(Bool, Bool, Int, Int, Int, Int)    [function, total, symbol(fTieBy)]   // S is 0, negative, S, U, N, M
+  syntax Int ::= fEven(Int) [function, total, symbol(fEven)]
+  rule [t90-midway-ties-to-even]: fNum(fcTie, Neg, D, X, N, M) => fTie(Neg, D, X, N, M)
+  rule fTie(Neg, D, X, N, M) => fTieQ(Neg, D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
+  rule fTie(Neg, D, X, N, M) => fTieQ(Neg, D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
+  rule fTieQ(Neg, A, B, N, M) => fTieU(Neg, A, B, maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M)), N, M)
+  rule fTieU(Neg, A, B, U, N, M) => fTieBy(fEven(fRound(A, B, U)) ==Int 0, Neg, fEven(fRound(A, B, U)), U, N, M)
+  rule fEven(S) => S -Int (S %Int 2)
+  rule fTieBy(true, Neg, _, _, N, M) => fZeroLit(Neg, N, M)
+  rule fTieBy(false, Neg, S, U, N, M) => fVal(fScale(Int2Float(#if Neg #then 0 -Int S #else S #fi, N, M), U, N, M))
   // At or above the rounding threshold T (fcRange): kk:t90-float-literal-forms's point
   // out-of-range-literal, ruled overflow-to-infinity (a8, KDT90): the literal sentence's "rounded to
   // the nearest possible value in a floating-point type represented like an IEEE754 floating-point
@@ -16438,11 +16463,16 @@ module KORE-NATIVE
   // registry decides at t142's reading nearest-even (parameter float-inexact-conversion: round to
   // nearest, ties to even, an overflow the infinity of the integer's sign), which is the host's
   // Int2Float: the labelled rule t142-inexact-conversion-nearest-even. The alternative reading rest is
-  // the mutation t142-rest-taken. At 0, which zero:
-  // kk:t143-float-special-operands's question of a zero result's sign (t142), ticketFloatUnnamed.
+  // the mutation t142-rest-taken. At 0: the positive zero of the format, stated by
+  // kk:t143-float-special-operands (a) (a8, 2026-11-30, with kk:t537-rat2float-nearest (4)): the
+  // conversion brings the exact integer 0 into the format by IEEE 754's rounding to nearest, whose
+  // result takes the exact value's sign, and the integer 0 has none, so the positive zero; no point is
+  // open. kore.k writes it (hPosZero), as at t143-abs-positive-zero, and asks the host nothing whose
+  // sign would be its own choice (rule t143-int2float-zero-positive; alternative
+  // t143-int2float-zero-unnamed-taken).
   rule fI2fAt(fldNone, _, _, _) => hNoValue
   rule fI2fAt(fldTk(T), _, _, _) => hTicket(T)
-  rule fI2fAt(fldHost, I, _, _) => hTicket(ticketFloatUnnamed()) requires I ==Int 0
+  rule [t143-int2float-zero-positive]: fI2fAt(fldHost, I, P, E) => hPosZero(P, E) requires I ==Int 0
   rule fI2fAt(fldHost, I, P, E) => fI2fBy(fClassQ(absInt(I), 1, P, E), I, P, E) requires I =/=Int 0
   rule fI2fBy(fcExact, I, P, E) => hFloat(Int2Float(I, P, E))
   rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact
@@ -16470,10 +16500,11 @@ module KORE-NATIVE
   // roundFloat at a format the host computes, by its operand:
   //   - no number (a NaN literal, a token): its ticket, as at fArith; no sentence states the rounding
   //     of an infinity or a NaN, and no decided row reads it (kk:t143-float-special-operands);
-  //   - a zero: the value 0, which both zeros of the format have; which zero is kk:t143's question of
-  //     a zero result's sign, where its readings part (t143, "Where the readings part": roundFloat at
-  //     a zero), and no row names it (zero-result-sign speaks of +Float and -Float):
-  //     ticketFloatUnnamed, as Int2Float at 0;
+  //   - a zero: the value 0, which both zeros of the format have; which zero is
+  //     kk:t143-float-special-operands's point round-zero, which the registry decides round-keeps-zero
+  //     (parameter float-round-zero-sign): the datum moved into the format, its sign with it, so the
+  //     zero of F's sign at (P, E) (rule t143-round-zero-round-keeps-zero, fZeroOf; alternative
+  //     exact-value-sign, the positive zero at both, t143-round-zero-exact-value-sign-taken);
   //   - a nonzero number that is a datum of the format: that datum, the sentence's ("Round a
   //     floating-point number to a specified precision and exponent range", 1579-1580), the value
   //     already being one of the range, and a nonzero value naming one datum: the host's;
@@ -16495,7 +16526,13 @@ module KORE-NATIVE
   rule fRoundAt(fldTk(T), _, _, _) => hTicket(T)
   rule fRoundAt(fldHost, fVal(F), P, E) => fRoundZ(F ==Float 0.0, F, P, E)
   rule fRoundAt(fldHost, D, _, _) => hTicket(fTk(D)) [owise]
-  rule fRoundZ(true, _, _, _) => hTicket(ticketFloatUnnamed())
+  rule [t143-round-zero-round-keeps-zero]: fRoundZ(true, F, P, E) => fZeroOf(signFloat(F), P, E)
+  // The zero of a sign (negative) at a format the host computes, as kore.k writes a zero result whose
+  // sign a rule decides: the positive one by kore.k (hPosZero), the negative one built on the host as
+  // --Float of the positive one, as t290-written-sign builds a literal's (fZeroLit). Dispatched by Bool.
+  syntax HVal ::= fZeroOf(Bool, Int, Int) [function, total, symbol(fZeroOf)]   // negative, N, M
+  rule fZeroOf(false, N, M) => hPosZero(N, M)
+  rule fZeroOf(true, N, M) => hFloat(--Float Int2Float(0, N, M))
   rule fRoundZ(false, F, P, E) => fRoundBy(roundFloat(roundFloat(F, P, E), precisionFloat(F), exponentBitsFloat(F)) ==Float F, F, P, E)
   rule fRoundBy(true, F, P, E) => hFloat(roundFloat(F, P, E))
   rule [t142-inexact-round-nearest-even]: fRoundBy(false, F, P, E) => hFloat(roundFloat(F, P, E))
@@ -16670,8 +16707,8 @@ module KORE-NATIVE
   //     t143-zero-result-sign-signed-limits and t143-zero-result-sign-nan-and-negative-zero (fSumZero).
   //     The one stated instance, 0.0 -Float 0.0 at binary64's two positive zeros, is positive zero
   //     (1553, an example stating its own instance). At *Float and /Float an exact zero (0.0f *Float
-  //     2.0f) is no case of the row, which speaks of +Float and -Float alone, and no other row names
-  //     its sign: ticketFloatUnnamed (HOOK-PLAN rule 2), work for KCore's registry;
+  //     -2.0f) is t143's point zero-product-sign, decided operand-signs (parameter
+  //     float-zero-product-sign): the zero of the operands' sign product (below, at fArithZero);
   //   - an exact result that is a datum of the format (fClassQ, fcExact): that datum, the stated
   //     value, which the host computes exactly;
   //   - any other result (between two data, midway, above the largest value, nearer 0 than the least
@@ -16729,8 +16766,17 @@ module KORE-NATIVE
   // One rule per operation, by its constructor (FOp's four), so no two of them overlap.
   rule fArithZero(false, N, M, fAdd, X, Y) => fSumZero(fNegZero(X) andBool fNegZero(Y), N, M, fAdd, X, Y)
   rule fArithZero(false, N, M, fSub, X, Y) => fSumZero(fNegZero(X) andBool fPosZero(Y), N, M, fSub, X, Y)
-  rule fArithZero(false, _, _, fMul, _, _) => hTicket(ticketFloatUnnamed())
-  rule fArithZero(false, _, _, fDiv, _, _) => hTicket(ticketFloatUnnamed())
+  // An exact zero product or quotient of finite operands (one operand of *Float a zero; the dividend
+  // of /Float a zero, the divisor not, a zero divisor being answered at fArithBy):
+  // kk:t143-float-special-operands's point zero-product-sign, which the registry decides operand-signs
+  // (parameter float-zero-product-sign): the sign of the product or quotient is the product of the
+  // operands' signs, a zero's included, so the zero is negative exactly where one operand is
+  // negative: -0.0 *Float 1.0 and 0.0 /Float -1.0 are -0.0, -0.0 *Float -1.0 is 0.0. kore.k decides
+  // that sign and writes the zero (fZeroOf), asking the host only for the operands' signs (rules
+  // t143-zero-product-sign-operand-signs, t143-zero-quotient-sign-operand-signs). Alternative:
+  // exact-value-sign, the positive zero at each (t143-zero-product-sign-exact-value-sign-taken).
+  rule [t143-zero-product-sign-operand-signs]: fArithZero(false, N, M, fMul, X, Y) => fZeroOf(signFloat(X) =/=Bool signFloat(Y), N, M)
+  rule [t143-zero-quotient-sign-operand-signs]: fArithZero(false, N, M, fDiv, X, Y) => fZeroOf(signFloat(X) =/=Bool signFloat(Y), N, M)
   // An exact zero sum or difference: kk:t143-float-special-operands's point zero-result-sign,
   // decided per case (parameter float-zero-result-sign, measured; policy per-case, picks
   // signed-limits and nan-and-negative-zero). Where both addends are negative zeros (X +Float Y at
@@ -17212,16 +17258,60 @@ module KORE-NATIVE
   rule fRnd(_, fMaybe(T))  => hTicket(T)
   // maxFloat and minFloat, not total (1622-1623), by kk:t523-float-max-min (settled): at two finite
   // data of one format, neither a zero, the one of larger (smaller) value, or that datum where both are
-  // one, which is an operand and the host's value (rules t523-max-host, t523-min-host). Two zeros
-  // (0.0 and -0.0, one value, two data), a zero beside another number, two formats, a NaN and a token
-  // are not ruled (t523 (5)): ticketFloatPointUnread, or the operand's ticket.
+  // one, which is an operand and the host's value (rules t523-max-host, t523-min-host). At a zero
+  // operand of one format, by kk:t814-float-max-min-zero (settled, 2026-11-30), every number literal
+  // being finite (fVal):
+  //   - a zero beside a nonzero number: the two values differ, and the result is the operand of larger
+  //     (smaller) value, that datum itself, the zero operand included (t814 (3): minFloat(0.0, 1.0) is
+  //     the datum 0.0 names, maxFloat(-1.0, -0.0) the datum -0.0 names). The host's maxFloat and
+  //     minFloat give that operand where the values differ, and have no choice to make there (rules
+  //     t814-zero-beside-number-max, t814-zero-beside-number-min);
+  //   - two zeros: the value 0, and the result one of the two operands (t814 (4)). Where they are one
+  //     datum, that datum (rule t814-one-zero-twice-that-datum). Where they are the format's two zeros,
+  //     the text names neither: a zero of the format whose sign is unstated, one datum since maxFloat is
+  //     a function, the unnamed zero hZeroAny (FLOATZERO's carrier, as t247 (4)'s zero; rule
+  //     t814-two-zeros-sign-unnamed), never the host's zero, whose sign would be its own choice. ==Float
+  //     is true at both pairs (1636-1638) and cannot tell one zero twice from the two zeros, so the test
+  //     is of the signs (signFloat, 1532-1536, a zero's sign being part of its datum).
+  // At two finite data of two formats, by kk:t821-float-max-min-formats (settled, 2026-11-30), every
+  // number literal being finite (fVal), zeros included:
+  //   - values that differ: the operand of larger (smaller) value, that operand itself, of its own
+  //     format (t821 (3): maxFloat(1.0, 2.0f) is 2.0f, minFloat(0.0f, 1.0) the datum 0.0f names). Which
+  //     operand is the comparison of the two values, the host's <Float, which kk:t144-float-comparisons
+  //     (1) reads at two numbers of any formats (as fCmp asks it). kore.k writes the operand itself and
+  //     never asks the host's maxFloat or minFloat there: no sentence brings the two operands into one
+  //     format (t821 (6)), and a host that does so would write a datum of a format the result does not
+  //     have (rules t821-values-differ-first-operand, t821-values-differ-second-operand);
+  //   - one value (==Float, t144 (1), true at the two zeros too): the result is one of the two operands,
+  //     a datum of that value, and the text names neither datum nor format (t821 (4); at the zeros (5)).
+  //     maxFloat is a function, so the application is one element of the two, the text naming none:
+  //     the unnamed application hUnnamed (rule t821-one-value-datum-unnamed), never the host's datum,
+  //     nor an order of formats, which no sentence states.
+  // A NaN and a token are not ruled (t523 (5), t814 (7), t821 (7)): the operand's ticket. Dispatched by
+  // Bool (fMaxMinBy, fMaxMinZ, fMaxMinZZ, fMaxMinTwo), so no two rules overlap.
+  // Alternatives: t814-zero-beside-number-unnamed-taken, t814-zero-sign-by-value-taken,
+  // t814-one-zero-twice-unnamed-taken, t814-two-zeros-ordered-taken; t821-common-format-taken and
+  // t523-two-formats-called (the host at two formats, t821 (6)'s common format), t821-values-differ-unnamed-taken,
+  // t821-one-value-first-operand-taken, t821-one-value-wider-format-taken (MUTATIONS.toml).
   syntax HVal ::= fMaxMin(Bool, FDat, FDat)         [function, total, symbol(fMaxMin)]     // max, the operands
                 | fMaxMinBy(Bool, Bool, Float, Float) [function, total, symbol(fMaxMinBy)] // one format and no zero, max
+                | fMaxMinZ(Bool, Bool, Bool, Float, Float) [function, total, symbol(fMaxMinZ)]  // one format, both zeros, max
+                | fMaxMinZZ(Bool, Bool, Float, Float) [function, total, symbol(fMaxMinZZ)] // one sign, max
+                | fMaxMinTwo(Bool, Bool, Float, Float) [function, total, symbol(fMaxMinTwo)] // two formats: one value, the second operand
   rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)
   rule fMaxMin(_, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
   rule [t523-max-host]: fMaxMinBy(true, true, X, Y)  => hFloat(maxFloat(X, Y))
   rule [t523-min-host]: fMaxMinBy(true, false, X, Y) => hFloat(minFloat(X, Y))
-  rule fMaxMinBy(false, _, _, _) => hTicket(ticketFloatPointUnread())
+  rule fMaxMinBy(false, Max, X, Y) => fMaxMinZ(fOneFmt(X, Y), X ==Float 0.0 andBool Y ==Float 0.0, Max, X, Y)
+  rule fMaxMinZ(false, _, Max, X, Y) => fMaxMinTwo(X ==Float Y, Max ==Bool (X <Float Y), X, Y)
+  rule [t821-values-differ-second-operand]: fMaxMinTwo(false, true, _, Y) => hFloat(Y)
+  rule [t821-values-differ-first-operand]: fMaxMinTwo(false, false, X, _) => hFloat(X)
+  rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, _, _) => hUnnamed
+  rule [t814-zero-beside-number-max]: fMaxMinZ(true, false, true, X, Y)  => hFloat(maxFloat(X, Y))
+  rule [t814-zero-beside-number-min]: fMaxMinZ(true, false, false, X, Y) => hFloat(minFloat(X, Y))
+  rule fMaxMinZ(true, true, Max, X, Y) => fMaxMinZZ(signFloat(X) ==Bool signFloat(Y), Max, X, Y)
+  rule [t814-one-zero-twice-that-datum]: fMaxMinZZ(true, _, X, _) => hFloat(X)
+  rule [t814-two-zeros-sign-unnamed]: fMaxMinZZ(false, _, X, _) => hZeroAny(precisionFloat(X), exponentBitsFloat(X))
   // rootFloat, not total (1607), by kk:t522-float-root (settled): at a finite F of positive value and
   // N >= 1 the Nth root, where the one real r > 0 with r^N = F is the value of a datum of F's format,
   // is that datum; where it is none the text states neither a value nor that there is none (t522 (4)),

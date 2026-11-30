@@ -817,7 +817,7 @@ labels = ["KORE-NATIVE.t143-neg-nan-of-format"]
 # t143-zero-result-sign-signed-limits-taken and t143-zero-result-sign-nan-and-negative-zero-taken;
 # rest, t143-zero-result-sign-rest-taken (the unnamed application); all killed by
 # native/controls/c508-floatslice-t143-zero-result-sign. An exact zero of *Float or /Float is no case
-# of the row (it speaks of +Float and -Float): KK-WAVE0-S2-FLOAT-UNNAMED.
+# of the row (it speaks of +Float and -Float): it is the point zero-product-sign (below).
 [[default]]
 entry = "kk:t143-float-special-operands"
 parameter = "float-zero-result-sign"
@@ -828,6 +828,28 @@ labels = ["KORE-NATIVE.t143-zero-result-sign-signed-limits", "KORE-NATIVE.t143-z
 [default.controls]
 signed-limits = ["c508-floatslice-t143-zero-result-sign"]
 nan-and-negative-zero = ["c508-floatslice-t143-zero-result-sign"]
+
+# KDFLOATZERO (kore.k, FLOATSLICE, fArithZero; KCore's row, 2026-11-30): an exact zero product or
+# quotient of finite operands is the zero of the operands' sign product, kore.k deciding the sign
+# (fZeroOf). Alternative: exact-value-sign, t143-zero-product-sign-exact-value-sign-taken (the positive
+# zero at each), killed by native/controls/c2522-floatzero-t143-zero-product-sign.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-zero-product-sign"
+point = "zero-product-sign"
+reading = "kk:t143-float-special-operands/zero-product-sign#operand-signs"
+labels = ["KORE-NATIVE.t143-zero-product-sign-operand-signs", "KORE-NATIVE.t143-zero-quotient-sign-operand-signs"]
+
+# KDFLOATZERO (kore.k, FLOATSLICE, fRoundZ; KCore's row, 2026-11-30): roundFloat at a zero and a format
+# the host computes is the zero of the operand's sign in that format (fZeroOf). Alternative:
+# exact-value-sign, t143-round-zero-exact-value-sign-taken (the positive zero at both), killed by
+# native/controls/c2523-floatzero-t143-round-zero.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-round-zero-sign"
+point = "round-zero"
+reading = "kk:t143-float-special-operands/round-zero#round-keeps-zero"
+labels = ["KORE-NATIVE.t143-round-zero-round-keeps-zero"]
 
 # KDFLOATM (kore.k, FLOATSLICE, fNeg and fAbs; q-floatm's measured rows): --Float at a token Infinity
 # is the token of the other sign of its format, and absFloat at either token the token Infinity of
