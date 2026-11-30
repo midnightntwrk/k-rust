@@ -116,6 +116,11 @@ t423-condnf-unread-sort-dropped = ["ends"]
 # SPLITGATE4: the set an unread sentence is tested against left unclosed over the read sentences
 # (rule t423-condnf-closure: L's and T's symbols and sorts alone).
 t423-condnf-unread-closure-dropped = ["ends"]
+# CONDNFNARROW: a no-junk sentence apart from the fact's element closure set aside with no base among
+# its disjuncts (rule t423-condnf-nojunk-apart's base test dropped), and tested against the split's
+# terms' own symbols and sorts, not closed over the read sentences.
+t423-condnf-nojunk-base-dropped = ["ends"]
+t423-condnf-nojunk-own-sorts-taken = ["ends"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 # NOMUT-MISC: c11's any-member, t13-any-member-taken's edit at c11's text (its digest twin).
 c11-any-member-taken = ["defaults"]

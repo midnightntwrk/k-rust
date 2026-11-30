@@ -5332,7 +5332,7 @@ module KORE-NATIVE
   rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
     requires condTaken(L) andBool condRhsOk(L, R)
      andBool splitRead(Cx, lhsTerm(L), T)
-     andBool notBool unreadBearsOn(cxSens(Cx), cxSy(Cx), factRel(Cx, lhsTerm(L), T))
+     andBool notBool unreadBearsOn(njKeep(cxSens(Cx), cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T))
   rule splitWhere(_, _, _, _, _) => noSplit [owise]
   // The split's ground is a fact the theory does not decide (kk:t423-unstated-fact-conditional-end
   // (6)(ii)); a verdict undecided because kore.k does not read a sentence that states the fact is
@@ -5504,6 +5504,151 @@ module KORE-NATIVE
   syntax Set ::= declSortsOf(SymDecl) [function, total, symbol(declSortsOf)]
   rule declSortsOf(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => listSet(sortList(As) ListItem(R))
   rule declSortsOf(_) => .Set [owise]
+  // A no-junk sentence at a sort apart from the fact's (k-rust-a8's ruling of 2026-11-30,
+  // CONDNFNARROW; LISTCELL found the gate blocking a List cell collection's split on the no-junk
+  // sentences at Cmd and YCell, sorts no term of the split is written at). A no-junk sentence
+  // \or{S}(D1, .., Dn), each Di \bottom{S}() or a generator applied to variables its \exists
+  // prefix binds, states that every element of S is in the image of a generator (t710 (2), (5):
+  // a written no-junk sentence states the one-step property). Two ways it can bear on the fact
+  // (kk:t423-unstated-fact-conditional-end (6)(ii)): through the symbols and sorts the fact reads,
+  // by the count it puts on S's carrier (the pigeonhole of c1221, carried by a read sentence as at
+  // c1222); and through no model, whatever the split's terms: carriers are non-empty
+  // (kk:t192-sort-no-constructor (1), settled), so where no generator yields an element of S the
+  // sentence leaves the text no model, and no split is the end. Rule [t423-condnf-nojunk-apart]
+  // reads each unread no-junk sentence that meets nothing of the closure below: it sets the
+  // sentence aside where both ways are excluded, and holds it as bearing, whatever the closure,
+  // where the second is not (no base: before CONDNFNARROW such a sentence at a sort no read
+  // sentence reaches was let through, and the split taken at a text with no model):
+  //   - it meets nothing of the fact's element closure (elemRel): the closure of [t423-condnf-closure]
+  //     taken without the sort variables written at predicates and connectives (R in
+  //     axiom{R} \exists{R}(V:S, \equals{S, R}(V, f(..)))), which constrain no element of any sort
+  //     ((ii) above) and are bound by each axiom apart, so two sentences that share one share no
+  //     sort. A sort variable that can constrain an element (termSortVars) still meets everything.
+  //     A subsort or injection axiom between S and the closure's sorts applies inj at both, so it
+  //     meets the closure and brings S in.
+  //   - one of its disjuncts is a base, a generator whose image has an element in every model
+  //     (njBase): a symbol whose terms have a value at every argument (valuedAt, section 3: its one
+  //     value, t400 (4), or total's at least one) applied at sorts each of which has a ground term
+  //     kore.k establishes without S (njGround: a valued symbol of grounded arguments, or a sort
+  //     whose domain values are generators, kk:t396-ctor-attribute-alone (13)), a nullary one among
+  //     them; or an injection at a written pair of the subsort relation (injAt) from such a sort.
+  //     A generator that takes S is no base (kk:t710-ctor-terms-finite is unsettled: under
+  //     generated a family whose generators all take S has no finite term), nor is S's own hook,
+  //     whose domain values must then lie in the generators' images (t446's erratum, t813).
+  // Every other unread sentence, and a no-junk sentence that meets the closure (which lies within
+  // [t423-condnf-closure]'s set, so it meets that too), stays in the gate's List, where
+  // [t423-condnf-unread] tests it as before. Not decided here:
+  // that the sentence with S's other sentences keeps a model (three constants pairwise apart
+  // beside a no-junk of two); a base is the ruling's condition, not that.
+  syntax List ::= njKeep(List, Facts, Rel)                    [function, total, symbol(njKeep)]   // the gate's sentences, the facts, the element closure
+  syntax Rel ::= elemRel(Ctx, KorePattern, KorePattern)       [function, total, symbol(elemRel)]
+               | elemClose(List, Map, Rel)                    [function, total, symbol(elemClose)]
+               | elemPass(List, Map, Rel, List, Bool)         [function, total, symbol(elemPass)]
+  syntax Set ::= elemSorts(Map, KorePattern)                  [function, total, symbol(elemSorts)]
+               | elemFactSorts(Map, KorePattern)              [function, total, symbol(elemFactSorts)]
+               | elemFactSortsAll(Map, List)                  [function, total, symbol(elemFactSortsAll)]
+               | noVarSorts(List)                             [function, total, symbol(noVarSorts)]
+               | njGround(Facts, KoreSort, Set)               [function, total, symbol(njGround)]
+               | njGroundPass(Facts, KoreSort, List, Set)     [function, total, symbol(njGroundPass)]
+               | njGroundStep(Facts, KoreSort, Set, Set)      [function, total, symbol(njGroundStep)]
+               | njGroundOf(Facts, KoreSort, KoreSymbolId, Set) [function, total, symbol(njGroundOf)]
+  syntax Bool ::= elemMeets(Map, KorePattern, Set, Set)       [function, total, symbol(elemMeets)]
+                | njAt(KorePattern)                           [function, total, symbol(njAt)]
+                | njDisjs(KoreSort, KorePatterns)             [function, total, symbol(njDisjs)]
+                | njDisj(KoreSort, KorePattern, Set)          [function, total, symbol(njDisj)]
+                | njArgs(KorePatterns, Set)                   [function, total, symbol(njArgs)]
+                | njBase(Facts, KorePattern)                  [function, total, symbol(njBase)]
+                | njBaseIn(Facts, KoreSort, KorePatterns, Set) [function, total, symbol(njBaseIn)]
+                | njBaseOne(Facts, KorePattern, Set)          [function, total, symbol(njBaseOne)]
+                | njArgsIn(Map, KorePatterns, Set)            [function, total, symbol(njArgsIn)]
+                | njSortsIn(Map, KoreSorts, Set)              [function, total, symbol(njSortsIn)]
+                | njDvSort(Map, KoreSort)                     [function, total, symbol(njDvSort)]
+  // Apart from the closure, the sentence leaves the List where it has a base, and is held as one
+  // that bears (njEmpty, which unreadBears counts so whatever the closure) where it has none.
+  syntax NjEmpty ::= njEmpty(KorePattern) [symbol(njEmpty)]
+  syntax List ::= njSet(Bool, KorePattern) [function, total, symbol(njSet)]
+  rule njKeep(.List, _, _) => .List
+  rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njSet(njBase(facts(Fu, Di, In, At, Sy), P), P) njKeep(Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    requires njAt(P) andBool notBool elemMeets(Sy, P, Fs, Ss)
+  rule njKeep(ListItem(U) Us, Fa, R) => ListItem(U) njKeep(Us, Fa, R) [owise]
+  rule njSet(true, _) => .List
+  rule njSet(false, P:KorePattern) => ListItem(njEmpty(P))
+  rule unreadBears(ListItem(njEmpty(_)) _, _, _, _) => true
+  rule elemRel(Cx, L:KorePattern, T:KorePattern)
+    => elemClose(cxSens(Cx), cxSy(Cx), rel(symsIn(L) |Set symsIn(T), elemSorts(cxSy(Cx), L) |Set elemSorts(cxSy(Cx), T)))
+  rule elemClose(Us, Sy, R) => elemPass(Us, Sy, R, .List, false)
+  rule elemPass(.List, Sy, R, Ks, true) => elemClose(Ks, Sy, R)
+  rule elemPass(.List, _, R, _, false) => R
+  rule elemPass(ListItem(readSen(P:KorePattern)) Us, Sy, rel(Fs, Ss), Ks, _)
+    => elemPass(Us, Sy, rel(Fs |Set symsIn(P), Ss |Set elemSorts(Sy, P)), Ks, true)
+    requires elemMeets(Sy, P, Fs, Ss)
+  rule elemPass(ListItem(readSen(P:KorePattern)) Us, Sy, rel(Fs, Ss), Ks, M)
+    => elemPass(Us, Sy, rel(Fs, Ss), Ks ListItem(readSen(P)), M)
+    requires notBool elemMeets(Sy, P, Fs, Ss)
+  rule elemPass(ListItem(_) Us, Sy, R, Ks, M) => elemPass(Us, Sy, R, Ks, M) [owise]
+  rule elemSorts(Sy, P:KorePattern) => elemFactSorts(Sy, P) |Set #if termSortVars(P) =/=K .Set #then SetItem(everySort()) #else .Set #fi
+  rule elemMeets(Sy, P:KorePattern, Fs, Ss)
+    => intersectSet(symsIn(P), Fs) =/=K .Set orBool termSortVars(P) =/=K .Set
+       orBool intersectSet(elemFactSorts(Sy, P), Ss) =/=K .Set
+       orBool (everySort() in Ss andBool elemFactSorts(Sy, P) =/=K .Set)
+  rule elemFactSorts(Sy, P:KorePattern) => noVarSorts(sortsHere(P)) |Set declSorts(Sy, P) |Set elemFactSortsAll(Sy, subPatterns(P))
+  rule elemFactSortsAll(_, .List) => .Set
+  rule elemFactSortsAll(Sy, ListItem(P:KorePattern) L) => elemFactSorts(Sy, P) |Set elemFactSortsAll(Sy, L)
+  rule elemFactSortsAll(Sy, ListItem(_) L) => elemFactSortsAll(Sy, L) [owise]
+  rule noVarSorts(.List) => .Set
+  rule noVarSorts(ListItem(S:KoreSort) L) => SetItem(S) |Set noVarSorts(L) requires sortVarsOf(S) ==K .Set
+  rule noVarSorts(ListItem(_) L) => noVarSorts(L) [owise]
+  // The no-junk form: an \or at S of \bottom{S}() and generators applied to the variables of their
+  // \exists prefix, each variable once bound.
+  rule njAt(\or { S:KoreSort } ( Ds:KorePatterns )) => njDisjs(S, Ds)
+  rule njAt(_) => false [owise]
+  rule njDisjs(_, .KorePatterns) => true
+  rule njDisjs(S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njDisj(S, D, .Set) andBool njDisjs(S, Ds)
+  rule njDisj(S:KoreSort, \bottom { S2:KoreSort } ( ), _) => S2 ==K S
+  rule njDisj(S:KoreSort, \exists { S2:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) , D:KorePattern ), B) => njDisj(S, D, B SetItem(`kore'ElemVar`(V, T)))
+    requires S2 ==K S
+  rule njDisj(_, `kore'App`(_:KoreSymbolId, _:KoreSorts, Xs:KorePatterns), B) => njArgs(Xs, B)
+  rule njDisj(_, _, _) => false [owise]
+  rule njArgs(.KorePatterns, _) => true
+  rule njArgs(`kore'Patterns`(`kore'ElemVar`(V:KoreId, T:KoreSort), Xs:KorePatterns), B) => `kore'ElemVar`(V, T) in B andBool njArgs(Xs, B)
+  rule njArgs(_, _) => false [owise]
+  // A base among the disjuncts, its argument sorts grounded without S.
+  rule njBase(Fa, \or { S:KoreSort } ( Ds:KorePatterns )) => njBaseIn(Fa, S, Ds, njGround(Fa, S, .Set))
+  rule njBase(_, _) => false [owise]
+  rule njBaseIn(_, _, .KorePatterns, _) => false
+  rule njBaseIn(Fa, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns), G) => njBaseOne(Fa, D, G) orBool njBaseIn(Fa, S, Ds, G)
+  rule njBaseOne(Fa, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern ), G) => njBaseOne(Fa, D, G)
+  rule njBaseOne(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns), G)
+    => valuedAt(facts(Fu, Di, In, At, Sy), F) andBool njArgsIn(At, Xs, G)
+  rule njBaseOne(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), Xs:KorePatterns), G)
+    => injAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) andBool njArgsIn(At, Xs, G)
+  rule njBaseOne(_, _, _) => false [owise]
+  rule njArgsIn(_, .KorePatterns, _) => true
+  rule njArgsIn(At, `kore'Patterns`(`kore'ElemVar`(_:KoreId, T:KoreSort), Xs:KorePatterns), G) => (T in G orBool njDvSort(At, T)) andBool njArgsIn(At, Xs, G)
+  rule njArgsIn(_, _, _) => false [owise]
+  rule njSortsIn(_, .KoreSorts, _) => true
+  rule njSortsIn(At, `kore'Sorts`(T:KoreSort, Ts:KoreSorts), G) => (T in G orBool njDvSort(At, T)) andBool njSortsIn(At, Ts, G)
+  // A sort whose domain values are generators (t396 (13)): one declared with hook{}() or
+  // hasDomainValues{}() (finPlainSort's test, negated).
+  rule njDvSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => notBool finPlainAttrs({At:Map [ N ]}:>List) requires N in_keys(At)
+  rule njDvSort(_, _) => false [owise]
+  // The sorts with a ground term kore.k establishes, S left out, by passes to the fixed point.
+  rule njGround(facts(Fu, Di, In, At, Sy), S:KoreSort, G) => njGroundStep(facts(Fu, Di, In, At, Sy), S, G, njGroundPass(facts(Fu, Di, In, At, Sy), S, keys_list(Sy), G))
+  rule njGround(_, _, G) => G [owise]
+  rule njGroundStep(_, _, G, G2) => G requires size(G2) ==Int size(G)
+  rule njGroundStep(Fa, S:KoreSort, _, G2) => njGround(Fa, S, G2) [owise]
+  rule njGroundPass(_, _, .List, G) => G
+  rule njGroundPass(Fa, S:KoreSort, ListItem(D:KoreSymbolId) L, G) => njGroundPass(Fa, S, L, G |Set njGroundOf(Fa, S, D, G))
+  rule njGroundPass(Fa, S:KoreSort, ListItem(_) L, G) => njGroundPass(Fa, S, L, G) [owise]
+  rule njGroundOf(facts(Fu, Di, In, At, Sy), S:KoreSort, D:KoreSymbolId, G) => SetItem(resultOf({Sy:Map [ D ]}:>SymDecl))
+    requires D in_keys(Sy) andBool notBool resultOf({Sy:Map [ D ]}:>SymDecl) in G andBool resultOf({Sy:Map [ D ]}:>SymDecl) =/=K S
+     andBool njPlainDecl({Sy:Map [ D ]}:>SymDecl) andBool njSortsIn(At, finDeclArgs({Sy:Map [ D ]}:>SymDecl), G)
+     andBool valuedAt(facts(Fu, Di, In, At, Sy), D)
+  rule njGroundOf(_, _, _, _) => .Set [owise]
+  syntax Bool ::= njPlainDecl(SymDecl) [function, total, symbol(njPlainDecl)]   // declared with no sort parameter
+  rule njPlainDecl(sym(.KoreSortVars, _:KoreSorts, _:KoreSort, _)) => true
+  rule njPlainDecl(_) => false [owise]
   // Not decided by the state's conditions, and T no residual the readings mark defined by its values
   // (resDefined(Ls): residMatch reads that one; a residual marked resUnnamed names no value, and is
   // split on as an unnamed value is): the match rests on the apart fact of two heads alone, or on an unnamed value,

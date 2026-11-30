@@ -426,6 +426,44 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "depends on c1222's waived expectation: taken, the set is k(a)'s and k(b)'s symbols and sorts alone, which d1 = d2 does not meet, the split on whether k(b) is k(a)'s element is made and c1222 answers the conditioned list of k(b) cut by k(a) and c under their meet, against kore.k's KK-WAVE0-L3-UNSTATED and against c1222's end {c}; wherever the closure keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k derives what such a sentence decides with the sentences it reads"
 
+# CONDNFNARROW (k-rust-a8's ruling of 2026-11-30): a no-junk sentence at a sort apart from the fact
+# is set aside only where it has a base (rule t423-condnf-nojunk-apart). c3571's \or{E}(\bottom{E}())
+# has none and leaves the text no model (t192 (1)); kore.k holds it as bearing and keeps the ticket.
+# c3572's no-junk sentence at D, with a base, meets the fact's element closure through p's read
+# equalities and decides it; kore.k keeps the ticket there too. Each mutant splits and answers a
+# conditioned list.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3571-condnfnarrow-nojunk-no-base-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the no-junk sentence \\or{E}(\\bottom{E}()) denotes nothing, so it holds only where E's carrier is empty, and no carrier is (kk:t192-sort-no-constructor (1)): the text has no model and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and its split gate holds this one, at a sort apart from the fact and with no base, as bearing (rule t423-condnf-nojunk-apart), so it answers KK-WAVE0-L3-UNSTATED"
+
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-nojunk-base-dropped"
+while_waived = ["native/controls/c3571-condnfnarrow-nojunk-no-base-nomodel/kore-k.toml"]
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c3571's waived expectation: taken, the sentence at E is set aside with no base, the split on whether ys(z) is ys(w)'s element is made and c3571 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3571's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the base test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3572-condnfnarrow-nojunk-bears-through-read/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the no-junk sentence \\or{D}(d1, \\bottom{D}()) makes d2 d1's element, and p(d1) = k(a) and p(d2) = k(b) then make k(b) k(a)'s, so k(b) steps to c and the end is {c} (end.toml's argument); kore.k derives nothing from the sentence with p's equalities, and its split gate finds it meeting, through those read equalities, the fact's element closure (rule t423-condnf-nojunk-apart leaves it in the List; rules t423-condnf-closure and t423-condnf-unread), so it answers KK-WAVE0-L3-UNSTATED"
+
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-nojunk-own-sorts-taken"
+while_waived = ["native/controls/c3572-condnfnarrow-nojunk-bears-through-read/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c3572's waived expectation: taken, the element closure is k(a)'s and k(b)'s own symbols and sorts, which the sentence at D does not meet, d1 is its base, it is set aside, the split on whether k(b) is k(a)'s element is made and c3572 answers the conditioned list of k(b) cut by k(a) and c under their meet, against kore.k's KK-WAVE0-L3-UNSTATED and against c3572's end {c}; wherever the closure keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k derives what such a sentence decides with the sentences it reads"
+
 # READCTOR4 (k-rust-a8's ruling of 2026-11-30): a constructor equation that alone decides the step's
 # fact. c1286's k(a) = k(b) at the start k(b) and c1287's k(a) = e at the start e each make the start
 # k(a)'s element, so it steps to c, and at c, which no sentence states apart from k(a), the end is
