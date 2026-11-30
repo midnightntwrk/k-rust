@@ -463,6 +463,8 @@ t90-nan-literal-identity-occurrence-distinct-taken = ["defaults"]
 t90-nan-literal-identity-spelling-distinct-taken = ["defaults"]
 t90-nan-literal-identity-negative-nan-taken = ["defaults"]
 t90-nan-literal-sign-rest-taken = ["defaults"]
+# CLOSE3: the same reading rest at Float2String of a NaN literal (t472 (4)(d)), against the same default.
+t90-nan-literal-sign-floatformat-rest-taken = ["defaults"]
 # KDNANK: t143's point nan-sign-after-negation, decided rest (a departure); sign-kept a probe, no
 # reading claimed (t143's kore.k note); sign-flips likewise, built at signFloat over the unnamed NaN
 # (KDUNNAMED, an edit of t296-hook-arg-unnamed: kore.k holds no negative NaN to write).
