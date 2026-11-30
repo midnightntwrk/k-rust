@@ -16,8 +16,8 @@ A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) The sentences. "You can convert between a character (as represented by a string containing a single code point) and an integer" (1738-1739), and chrChar is declared function and not total (1742): at most one value at each argument (manual:540-544), and at least one is not stated. The integer of a character is the number of its one code point: chrChar(97) is "a" (kk:t174-chr-off-range). 55296 and 56320 are the numbers of the code points U+D800 and U+DC00, the first high-surrogate and the first low-surrogate code point. Each is a code point, in the range K's escapes reach ("\u followed by four hexadecimal characters indicates a code point between 0x0000 and 0xffff", 1700-1701; \U to 0x10ffff, 1702-1703), so neither is a number that is no code point, kk:t174-chr-off-range's point (1114112, -1).
 (2) Where the point stands. Whether chrChar(55296) has the value 1738-1739 describes turns on kk:t802-string-surrogate-characters's point, whether the surrogate code points are characters of a String. That point is t802's, read there, and is not reopened here.
   (a) Where a String holds the surrogate code points, the string containing the single code point U+D800 is a character in the sense of 1738-1739, and its integer is 55296; so the conversion gives chrChar(55296), that string, and chrChar(56320), the string of U+DC00. On this side the sentence states the value: surrogate-string.
-  (b) Where no String holds a surrogate, no string contains the single code point U+D800, so no character has the number 55296 and 1738-1739 describes no value of chrChar there. chrChar is not total ((1)), which leaves room for an argument with no value and names none; and that a function invoked on an input it is not defined on has undefined behaviour (14-16) names no value and no absence of one (kk:t174-chr-off-range). So on this side the text states neither a value nor that there is none, the shape of kk:t174-chr-off-range at a number that is no character's: no-value is the reading that there is none, and rest leaves the choice to each interpretation.
-(3) What the text does not determine. It does not choose between (a) and (b), t802's point being open, nor, on side (b), between a value and none. No sentence names another value at a surrogate's number: the replacement character U+FFFD, or any other string, is a value no sentence of K's text writes there, so it is no reading of this entry, and it is one interpretation among rest's.
+  (b) Where no String holds a surrogate, no string contains the single code point U+D800, so no character has the number 55296. The integers the conversion of 1738-1739 takes are the numbers of characters, the pairing that gives chrChar(97) = "a" (kk:t174-chr-off-range reason (5)); on this side 55296 and 56320 are none of them, so they fall outside chrChar's domain, and the prelude's note reads as no value there (14-15, "not defined"; kk:t174-chr-off-range reason (3)). On this side the one text reading is no-value. The choice left to each interpretation is no reading of the text there (kk:t174-chr-off-range reason (3)).
+(3) So the entry has no point of its own. Each side of t802's point gives chrChar at a surrogate's number one value, so this entry's readings are t802's: surrogate-string is t802's surrogates-are-characters read at chrChar ((a)), no-value is t802's scalar-values-only read at chrChar ((b)), and rest is t802's rest, each interpretation taking the one side or the other and so giving chrChar(55296) the String of U+D800 or no value. Each reading is an alias of t802's (../SCHEMA.md 2.4, "A reading alias"; a8's ruling, 2026-11-30), and t802's row decides the point. No sentence names another value at a surrogate's number: the replacement character U+FFFD, or any other string, is a value no sentence of K's text writes there, so it is no reading of this entry, and it is a probe.
 (4) Not ruled here: whether a String holds a surrogate (kk:t802-string-surrogate-characters); chrChar at a number that is no code point, and ordChar at a string that is not one code point (kk:t174-chr-off-range); encodeBytes at a String holding a surrogate (kk:t543-encodebytes-surrogate). A declaration quoted alone: the entry has no [ruling.kore].'''
 
 [[ruling.basis]]
@@ -54,24 +54,15 @@ quote = "Note that some functions in the K prelude functions are not total, that
 
 [[reading]]
 name = "surrogate-string"
-statement = "A String holds the surrogate code points (kk:t802-string-surrogate-characters's point taken so), and chrChar at a surrogate's number is the character of that number, the string containing that single code point (1738-1739)."
-answer = 'chrChar(55296) is the String of the one code point U+D800, the string the K literal "\uD800" writes (1700-1701), and chrChar(56320) the String of the one code point U+DC00.'
-consequence = "lengthString(chrChar(55296)) is 1 and ordChar(chrChar(55296)) is 55296, and such a String reaches every operation on Strings, encodeBytes among them (kk:t543-encodebytes-surrogate)."
-value = "some"
+same_as = "kk:t802-string-surrogate-characters#surrogates-are-characters"
 
 [[reading]]
 name = "no-value"
-statement = "No String holds a surrogate code point, so no character has a surrogate's number, and chrChar has no value there."
-answer = "chrChar(55296) and chrChar(56320) denote nothing."
-consequence = "A rule whose right side holds such an application has no successor there, and an equation whose requires holds it does not apply."
-value = "none"
+same_as = "kk:t802-string-surrogate-characters#scalar-values-only"
 
 [[reading]]
 name = "rest"
-statement = "The text does not choose: in each interpretation chrChar at a surrogate's number is the string of that one code point where a String holds it, and, where none does, some other String or none (chrChar is not total); the text holds of it only what holds under every choice."
-answer = "chrChar(55296) and chrChar(56320) are what each interpretation gives: the String of the one surrogate code point, another String, or none."
-consequence = "A consumer may not compute chrChar at a surrogate's number: a value it computes there is one interpretation's, not the text's."
-value = "some-or-none"
+same_as = "kk:t802-string-surrogate-characters#rest"
 
 [[note]]
 implementation = "haskell"
@@ -87,14 +78,8 @@ text = "PROBE10 cases 062 and 063 (crates/k-rust/tests/fixtures/reference/hooks/
 
 [[note]]
 implementation = "kore.k"
-text = "kore.k answers the point by the registry row's decided default rest (chrchar-surrogate-number, kcore/open-points.toml): rule t712-chrchar-surrogate-rest (native/kore.k, chrDom) gives h2Rest at a number from 55296 to 57343, so chrChar there stays a residual of unknown definedness (native/controls/c820-kddefcite-t712-chrchar-surrogate). Before KDDEFCITE it answered the ticket KK-WAVE0-S2-STR-SURROGATE there, which is retired."
+text = "kore.k answers the point by t802's registry row's decided default scalar-values-only (string-surrogate-code-points, kcore/open-points.toml), read at chrChar as no value; before a8's ruling of 2026-11-30 the point had its own row, chrchar-surrogate-number, decided no-value on KCore's rel51 (2026-11-29). Rule t712-chrchar-surrogate-no-value (native/kore.k, chrDom) gives no value at a number from 55296 to 57343 (native/controls/c820-kddefcite-t712-chrchar-surrogate, c1308-strslice-t712-chrchar-surrogate-no-value). The default rest came before it, and before KDDEFCITE the ticket KK-WAVE0-S2-STR-SURROGATE, which is retired."
 
 [[note]]
 implementation = "kcore"
 text = "KCore gives no value at chrChar(55296) and chrChar(56320) (KCore's report, relayed 2026-11-28; no measurement of it is recorded in this entry)."
-
-[default]
-parameter = "chrchar-surrogate-number"
-reading = "no-value"
-decided_by = "KCore"
-reason = '''chrChar(n) is the character whose number is n (domains.md:1738-1739). Under string-surrogate-code-points' scalar-values-only no String holds a surrogate, so no character has the number 55296 or 56320, and the case is chr-ord-off-range's, a number that is no character's, whose value is none (kk:t174-chr-off-range). chrChar is not total, so chrChar(55296) has no value; U+FFFD would be a character the caller did not name. surrogate-string stands only with string-surrogate-code-points' mutant surrogates-are-characters.'''
