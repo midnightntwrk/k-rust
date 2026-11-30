@@ -304,7 +304,9 @@ t459-no-value-taken-end = ["defaults"]
 t459-no-value-taken-off = ["defaults"]
 t459-rest-taken = ["defaults"]
 t181-rest-taken = ["defaults"]
-t461-rest-taken = ["defaults"]
+# kk:t461-bytes-string-char-map is settled latin1 (re-read 2026-11-30, a8's request): its probe breaks
+# a BYTES hook's settled value, as t184's do, so `hooks`.
+t461-rest-taken = ["hooks"]
 t143-abs-zero-rest-taken = ["defaults"]
 t728-field-taken = ["defaults"]
 t532-abscissa-first-taken = ["defaults"]
