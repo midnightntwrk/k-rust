@@ -84,6 +84,29 @@ theorem paramVal_implNone (c : Semantics) (hr : ∀ k ∈ c.params, k.raw = fals
   simp only [hi, hr k hk, Bool.false_eq_true, ite_false, Semantics.sortOf_withHooks c H hr]
   rfl
 
+/-- Every admitted interpretation gives a recognized string literal its domain value.
+The equality is an instance of Γ's existing parameter graph. -/
+theorem stringToken_literal {d : Definition} {H : HookParams} (adm : d.ParamsAdmitted H)
+    {k : ParamSig} (lookup : d.sem.lookupParam k.sig.name = some k) (hi : k.impl = none)
+    {a : Srt} {text : String} (hs : d.sem.sortsOf [.dv a (.tok text)] = some k.sig.args)
+    {s : Srt} {l : Lit} (lit : d.stringTokenLiteral? k.sig.name [.dv a (.tok text)] = some (.dv s l)) :
+    Γ (d.sem.withHooks H) ⊧ (paramApp (d.sem.withHooks H) k.sig.name [.dv a (.tok text)] ≡
+      den (d.sem.withHooks H) (.dv s l)) := by
+  have hk := lookup
+  rw [Semantics.lookupParam_eq] at hk
+  have hg := gamma_param (d.sem.withHooks H) (k := k) (List.mem_of_find?_eq_some hk)
+    (vs := [.dv a (.tok text)]) hs
+  have hl : (d.sem.withHooks H).lookupParam k.sig.name = some k := lookup
+  have hh : (d.sem.withHooks H).hooks.app k.sig.name [.dv a (.tok text)] = some (.dv s l) :=
+    adm.2 _ _ _ lit
+  have hv : (d.sem.withHooks H).sortOf (.dv s l) = some k.sig.result :=
+    Definition.stringTokenLiteral_sorted lookup lit
+  have hp : (d.sem.withHooks H).paramVal k.sig.name [.dv a (.tok text)] = some (.dv s l) :=
+    paramVal_of_total hl hi hh hv
+  rw [hp] at hg
+  intro M _ I hI
+  exact hI _ hg
+
 /-! ## The schema -/
 
 /-- **`param_undetermined`**: at a parameter symbol no hook implements, at values `vs` of its

@@ -437,8 +437,9 @@ mod kink_tier {
     /// byte per code point (k-rust `docs/amendments.md` AM-1), so k-rust marks no value of it and
     /// the run's lists are empty again; the initial-state check, whose census still holds the hook,
     /// refuses the baseline as before K1 (`implementation-chosen-hook`). definition-exclusion v11:
-    /// KCore's registry decides that map (row `bytes-string-char-map`, default `latin1`) and k-rust
-    /// evaluates exactly it, so the pair left the census and the initial-state check: the state's
+    /// KCore's registry decides that map (row `bytes-string-char-map`, default `latin1`; since
+    /// T461ROWS KCore's text settles it, kk:t461-bytes-string-char-map, and the row is dropped)
+    /// and k-rust evaluates exactly it, so the pair left the census and the initial-state check: the state's
     /// normalization reads `String2Bytes("a")` as the one byte 97, a determined value, and the
     /// baseline is admitted. The check's positive controls (`#read`, `Float2String` with a format,
     /// which take no value in an execute request) are kink-native `run_facts.rs`'s
@@ -522,8 +523,9 @@ mod kink_tier {
                 )
                 .unwrap_or_else(|failure| panic!("{id}: {failure}"));
             }
-            // An initial state that applies `String2Bytes` is admitted: the hook reads the decided
-            // latin1 map, so the state's value is determined and its run lists nothing.
+            // An initial state that applies `String2Bytes` is admitted: the hook reads the latin1
+            // map KCore's text settles, so the state's value is determined and its run lists
+            // nothing.
             let encoded = parse_pattern(
                 r#"Lblval{}(LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes{}(LblString2Bytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'String{}(\dv{SortString{}}("a"))))"#,
             )
@@ -598,11 +600,12 @@ mod kink_tier {
     }
 
     /// definition-exclusion v11: the `String2Bytes`/`Bytes2String` pair is off decision 1's
-    /// census. KCore's registry decides the map between a byte and a character (row
-    /// `bytes-string-char-map`, default `latin1`: each byte is the character whose code point is
-    /// its value, each character of code point at most 255 the byte of its value), and k-rust
-    /// evaluates exactly that map, so a kill through a value of the pair rests on the decided map
-    /// and on nothing k-rust picks. `a1/latin1.k`'s `enc` and `dec`, with the rule's `1` respelled
+    /// census. KCore's text settles the map between a byte and a character
+    /// (kk:t461-bytes-string-char-map, latin1; a registry row `bytes-string-char-map`, default
+    /// `latin1`, until T461ROWS: each byte is the character whose code point is its value, each
+    /// character of code point at most 255 the byte of its value), and k-rust evaluates exactly
+    /// that map, so a kill through a value of the pair rests on the settled map and on nothing
+    /// k-rust picks. Since T461ROWS no leaf records a reading of it: a settled point has none. `a1/latin1.k`'s `enc` and `dec`, with the rule's `1` respelled
     /// to `0`, are killed by `enc(232)` ("é", the byte 0xe9, against "è", 0xe8) and `dec(232)`
     /// (the byte 0xe9, "é", against 0xe8, "è"), in both schedules, by clean runs. Before, the
     /// census refused every baseline of the definition (`implementation-chosen-hook`).

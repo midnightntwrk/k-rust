@@ -162,7 +162,7 @@ theorem idOf_sorted (H : HookParams) {s v : GroundTerm} (h : idOf s = some v) :
   split at h
   · cases h
     have hm : Srt.ident ∈ c.lib.tokenSorts := by simpa using ident_tokens.2
-    exact sortOf_dv.mpr ⟨by simp [dvOK, ident_tokens.1, hm], rfl⟩
+    exact sortOf_dv.mpr ⟨by simp [dvOK, ident_tokens.1, hm, show c.lib.isKVar Srt.ident = false from rfl], rfl⟩
   · cases h
 
 /-- **`G`'s values at values of a lacked symbol's argument sorts are of its result sort.** -/
