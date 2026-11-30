@@ -1284,6 +1284,24 @@ impl ConstructorGround {
         }
     }
 
+    /// The ground of two terms whose roots differ, for a reader that knows only the two terms
+    /// (a matching failure, `FailReason::DifferentSymbols`): `None` where neither root is a free
+    /// constructor's application, or one is an injection ([`ApartLeaf::Injection`]); otherwise
+    /// as [`Apart::of_roots`] grounds the same pair.
+    pub(crate) fn of_differing_roots(left: &Term, right: &Term) -> Option<Self> {
+        let injection = |term: &Term| matches!(term.kind(), TermKind::Injection { .. });
+        fn symbol(term: &Term) -> Option<&super::Symbol> {
+            match term.kind() {
+                TermKind::Application { symbol, .. } => Some(symbol),
+                _ => None,
+            }
+        }
+        if injection(left) || injection(right) {
+            return None;
+        }
+        Self::of_differing_root_symbols(symbol(left), symbol(right))
+    }
+
     /// The ground of the separation of two roots that differ, one of them a free constructor's
     /// application and neither an injection: the clash of two constructors ([`Self::of_clash`]),
     /// or a constructor against a domain value or a collection, which only the attribute
@@ -1298,18 +1316,22 @@ impl ConstructorGround {
         }
     }
 
-    /// The ground of two terms whose roots differ, for a reader that knows only the two terms
-    /// (a matching failure, `FailReason::DifferentSymbols`): `None` where neither root is a free
-    /// constructor's application, or one is an injection ([`ApartLeaf::Injection`]); otherwise
-    /// as [`Apart::of_roots`] grounds the same pair.
-    pub(crate) fn of_differing_roots(left: &Term, right: &Term) -> Option<Self> {
-        let free = |term: &Term| {
-            matches!(term.kind(), TermKind::Application { symbol, .. }
-                if symbol.attributes.head_role() == HeadRole::FreeConstructor)
+    /// [`Self::of_differing_roots`] for a reader that keeps of two roots that differ, neither an
+    /// injection, only the symbol of each that is an application (`None` for a domain value or
+    /// a collection): a pre-filter (`rule::RuleIndex`, `matching::LeftSideKey`) that separates
+    /// what the matcher would, and drops a candidate only where this is not
+    /// [`Self::AttributeOnly`], so that the matcher, which records the reading, decides that one.
+    pub(crate) fn of_differing_root_symbols(
+        left: Option<&super::Symbol>,
+        right: Option<&super::Symbol>,
+    ) -> Option<Self> {
+        let free = |symbol: Option<&super::Symbol>| {
+            symbol.is_some_and(|symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor)
         };
-        let injection = |term: &Term| matches!(term.kind(), TermKind::Injection { .. });
-        ((free(left) || free(right)) && !injection(left) && !injection(right))
-            .then(|| Self::of_constructor_clash(left, right))
+        (free(left) || free(right)).then(|| match (left, right) {
+            (Some(left), Some(right)) => Self::of_clash(left, right),
+            _ => Self::AttributeOnly,
+        })
     }
 
     /// The weakest ground of the injectivity of every free constructor applied in `term` at

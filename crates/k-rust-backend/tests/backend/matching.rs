@@ -545,17 +545,48 @@ fn expected(mode: MatchMode) -> [[Outcome; 9]; 9] {
 
 #[test]
 fn matching_outcomes_follow_the_term_kind_grid_in_every_mode() {
+    use k_rust_backend::open_point::{ReadingMode, ReadingScope};
+    // The grid is the outcome under kk:t396's default reading: the hand-built constructor has no
+    // written no-confusion sentence, so it is apart from a domain value or a collection of its
+    // sort by `constructor{}()` alone (ruling a8). A default scope records the reading there, and
+    // outside a scope such a cell is undecided; every other cell reads nothing.
     let kinds = kinds();
     let sorts = sort_graph();
     for mode in [MatchMode::Rewrite, MatchMode::Evaluate, MatchMode::Implies] {
+        let mut attribute_cells = Vec::new();
         for ((pattern_name, pattern, _), expected_row) in kinds.iter().zip(expected(mode)) {
             for ((subject_name, _, subject), expected) in kinds.iter().zip(expected_row) {
+                let read = {
+                    let scope = ReadingScope::enter(ReadingMode::Default);
+                    assert_eq!(
+                        outcome(match_terms(mode, &sorts, pattern, subject)),
+                        expected,
+                        "{mode:?}: {pattern_name} vs {subject_name}"
+                    );
+                    !scope.readings().is_empty()
+                };
+                let unscoped = if read { Outcome::Undecided } else { expected };
                 assert_eq!(
                     outcome(match_terms(mode, &sorts, pattern, subject)),
-                    expected,
-                    "{mode:?}: {pattern_name} vs {subject_name}"
+                    unscoped,
+                    "{mode:?} outside a scope: {pattern_name} vs {subject_name}"
                 );
+                if read {
+                    attribute_cells.push((*pattern_name, *subject_name));
+                }
             }
+        }
+        if mode == MatchMode::Rewrite {
+            let constructor = ["And", "Constructor"];
+            let other = ["DomainValue", "Map", "List", "Set"];
+            let mut by_meaning = other
+                .iter()
+                .flat_map(|other| constructor.map(|constructor| (*other, constructor)))
+                .chain(other.iter().map(|other| ("Constructor", *other)))
+                .collect::<Vec<_>>();
+            by_meaning.sort_unstable();
+            attribute_cells.sort_unstable();
+            assert_eq!(attribute_cells, by_meaning);
         }
     }
 }
@@ -2253,10 +2284,24 @@ fn a_set_holding_an_element_twice_matches_nothing() {
             ),
         ],
     );
+    // `pair` is a hand-built constructor with no written injectivity: `X` is bound to `element`
+    // by decomposing it, which only `constructor{}()` states (without it `X = b` gives an equal
+    // set). A default scope takes `constructors-unless-equated` and records it.
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     assert!(matches!(
         match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject),
         MatchResult::Failed(FailReason::DuplicateKeys(..))
     ));
+    assert_eq!(
+        scope
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>(),
+        [("constructor-attribute-meaning", "constructors-unless-equated")]
+    );
 }
 
 /// At a `SET.Set` sort that is not the library's (`SetSortKind::Other`), a set holding an
@@ -2751,7 +2796,9 @@ fn a_variable_is_no_cycle_of_itself() {
     );
 }
 
-/// A refutation by the roots holds the pattern and the subject the matcher compared.
+/// A refutation by the roots holds the pattern and the subject the matcher compared. The two
+/// hand-built constructors have no written no-confusion sentence, so the clash rests on
+/// `constructor{}()` alone and is taken in a default scope, which records the reading.
 #[test]
 fn a_head_clash_holds_the_compared_pattern_and_subject() {
     let other = Arc::new(Symbol::constructor("con2", vec![sort()], sort()));
@@ -2759,6 +2806,9 @@ fn a_head_clash_holds_the_compared_pattern_and_subject() {
     let pattern = application(constructor(), value.clone());
     let subject = application(other, value);
     for mode in [MatchMode::Rewrite, MatchMode::Evaluate, MatchMode::Implies] {
+        let _scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Default,
+        );
         let MatchResult::Failed(FailReason::DifferentSymbols(clash)) =
             match_terms(mode, &sort_graph(), &pattern, &subject)
         else {

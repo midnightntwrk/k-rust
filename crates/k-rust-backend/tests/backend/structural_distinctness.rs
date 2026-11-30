@@ -22,6 +22,7 @@ use k_rust_kore::kore::parser::parse_definition;
 use crate::support::{
     internal_term,
     unstopped::{simplify, simplify_predicate_with_solver},
+    with_constructor_axioms,
 };
 
 /// `z`, `s`, `addr`, `sub`, `cell`, `spare` and `item` are constructors; `wrap` and `tag` are
@@ -41,6 +42,15 @@ fn definition_with(guarded: bool, attribute: &str) -> BackendDefinition {
 
 fn internalized(source: &str) -> BackendDefinition {
     let syntax = parse_definition(source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// [`internalized`] with kompile's no-confusion and injectivity sentences for the constructors
+/// (`support::with_constructor_axioms`): two constructor roots are apart, and a constructor is
+/// decomposed, by a written sentence, for a test whose subject is not
+/// kk:t396-ctor-attribute-alone.
+fn kompiled(source: &str) -> BackendDefinition {
+    let syntax = with_constructor_axioms(parse_definition(source).expect("definition should parse"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
@@ -211,9 +221,12 @@ fn has_disequality(predicates: &[Predicate]) -> bool {
 const REDEX: &str = "wrap{}(s{}(z{}()))";
 const NORMAL: &str = "wrap{}(z{}())";
 
+/// The roots compared are constructors whose distinctness and injectivity kompile writes: the
+/// subject is the set's separation by roots, not kk:t396-ctor-attribute-alone (whose
+/// attribute-only route `deferred_definedness` pins), so the fixture holds those sentences.
 #[test]
 fn set_definedness_separates_symbolic_elements_whose_roots_differ() {
-    let definition = definition(false);
+    let definition = kompiled(&definition_source(false, ""));
     for (left, right, needs_disequality) in [
         (
             "cell{}(addr{}(X:SortNat{}))",
@@ -709,13 +722,13 @@ fn check_collision_implications(definition: &BackendDefinition, solver: &dyn Smt
 
 #[test]
 fn collision_implications_are_not_valid_without_a_solver() {
-    check_collision_implications(&internalized(DISJOINT_COLLECTIONS), &NoSolver);
+    check_collision_implications(&kompiled(DISJOINT_COLLECTIONS), &NoSolver);
 }
 
 #[cfg(feature = "z3")]
 #[test]
 fn collision_implications_are_not_valid_with_z3() {
-    let definition = internalized(DISJOINT_COLLECTIONS);
+    let definition = kompiled(DISJOINT_COLLECTIONS);
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
     check_collision_implications(&definition, &solver);
 }
