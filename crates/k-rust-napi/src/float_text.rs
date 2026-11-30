@@ -8,12 +8,13 @@ use k_rust_domain::kore_k_float_text as spell;
 use serde_json::json;
 
 /// [`k_rust_domain::kore_k_float_text`] of `literal` (a Float `\dv`'s string, suffix included) as
-/// JSON: `{"text": T}` with kore.k's spelling `T` of the value the literal names, or
+/// JSON: `{"text": T}` with kore.k's spelling `T` of the value the literal names (for a literal
+/// above its format's range, its own rational's exact decimal, unrounded, and `pNxM`; that text
+/// has no size bound, so a huge exponent meets the process's memory bound), or
 /// `{"refused": K, "reason": R}` when it writes none, `K` one of
 /// - `"nan"`: a NaN, left raw, since one text would erase a computed NaN's sign (the open point
 ///   `float-nan-sign-after-negation`, decided `rest`);
 /// - `"infinity"`: an infinity, left raw (which value an infinity token names is open in kore.k);
-/// - `"above-range"`: a literal above its format's range, which names no value;
 /// - `"unreadable"`: a literal with no canonical Float text (outside FLOAT-SYNTAX, a format field of
 ///   0, or a format or size k-rust declines), `R` naming which.
 #[must_use]

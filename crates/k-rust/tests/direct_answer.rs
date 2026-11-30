@@ -2036,17 +2036,15 @@ fn float_controls_answer_their_values_in_kore_ks_spelling() {
     }
 }
 
-/// The finals end.toml states for `control` in `mode` (`control_end_in`), each Float `\dv` in
-/// krust's canonical text of the literal (`llvm_wrap::normalize_llvm_end`), which keys an
-/// above-range literal by its format and exact rational, the element it names under both
-/// readings of kk:t90-float-literal-forms's out-of-range-literal: (2) reads a literal as its
-/// rational rounded into its format, so two literals of one format and one rational name one
-/// datum, whichever it is.
-fn control_end_by_value(control: &str, mode: ReadingModeArg) -> Vec<String> {
+/// `finals` of `control`, each Float `\dv` in krust's canonical text of the literal
+/// (`llvm_wrap::normalize_llvm_end`), which keys an above-range literal by its format and exact
+/// rational, the element it names under both readings of kk:t90-float-literal-forms's
+/// out-of-range-literal: (2) reads a literal as its rational rounded into its format, so two
+/// literals of one format and one rational name one datum, whichever it is.
+fn control_finals_by_value(control: &str, finals: &[String]) -> Vec<String> {
     let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
     let (text, _, _) = case_inputs(&document);
-    let mut expected: Vec<String> = control_end_in(control, mode)
-        .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"))
+    let mut by_value: Vec<String> = finals
         .iter()
         .flat_map(|final_| {
             printed(
@@ -2056,8 +2054,8 @@ fn control_end_by_value(control: &str, mode: ReadingModeArg) -> Vec<String> {
             )
         })
         .collect();
-    expected.sort();
-    expected
+    by_value.sort();
+    by_value
 }
 
 /// The KDFLOAT8 and KDFLOAT10 controls, whose finals hold a Float literal above range:
@@ -2065,27 +2063,43 @@ fn control_end_by_value(control: &str, mode: ReadingModeArg) -> Vec<String> {
 /// literal is one element, held as written (end.toml), and no hook reads it, so the end is the
 /// c-term (d-term) of the literals in both modes for c831 and c836, and in the default mode for
 /// c833, whose strict end is open on kk:t90-float-literal-forms (whether 1.0e39f is 1.0f).
-/// krust's end is end.toml's by value: krust's term of such a literal is one per format and
-/// exact rational (`1.e39p24x8`), which names what `1.0e39f` names under every reading
-/// (`control_end_by_value`). kore.k's spelling of a number has no text for a literal that names
-/// no stated value, and kore.k writes it as the text wrote it, which krust's term no longer
-/// carries, so the spelling of these finals is not end.toml's (an open question of the writing
-/// convention, not of the end); this test pins the end by value.
+///
+/// krust writes such a literal in kore.k's spelling of its rational (`direct_answer::normal_end`,
+/// k-rust-a8's ruling of 2026-11-30): the exact decimal, unrounded, and `pNxM`, which every
+/// reading of out-of-range-literal reads alike, since each is a function of the rational and the
+/// format. The texts are KRS's measured strings of kore.k's writer (rule
+/// `t90-out-of-range-canonical-spelling`, KRS lane kdfloatcanon). end.toml on main still writes
+/// the literals as the text wrote them (`1.0e39f`), so the finals are pinned to those strings
+/// here, and to end.toml by value (`control_finals_by_value`); once KRS's re-spelled ends land
+/// on main, the first comparison becomes `control_end_in`'s text.
 #[test]
-fn above_range_float_controls_answer_their_ends_by_value() {
+fn above_range_float_controls_answer_their_ends_in_kore_ks_spelling() {
+    let e39 = format!("1{}.0p24x8", "0".repeat(39));
+    let e309 = format!("-1{}.0p53x11", "0".repeat(309));
+    let threshold = "340282356779733661637539395458142568448.0p24x8";
+    assert_eq!(e39, "1000000000000000000000000000000000000000.0p24x8");
+    let c831 = compact(&format!(
+        "Lblc{{}}(\\dv{{SortF{{}}}}(\"{e39}\"), \\dv{{SortF{{}}}}(\"{e309}\"))"
+    ));
+    let c836 = compact(&format!("Lblc{{}}(\\dv{{SortF{{}}}}(\"{threshold}\"))"));
+    let c833 = compact(&format!("Lbld{{}}(\\dv{{SortF{{}}}}(\"{e39}\"))"));
     let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
     let default = [ReadingModeArg::Default];
-    for (control, modes) in [
-        ("c831-kdfloat8-range-one-value", &both[..]),
-        ("c836-kdfloat10-threshold-one-value", &both[..]),
-        ("c833-kdfloat8-range-match-number", &default[..]),
+    for (control, modes, expected) in [
+        ("c831-kdfloat8-range-one-value", &both[..], &c831),
+        ("c836-kdfloat10-threshold-one-value", &both[..], &c836),
+        ("c833-kdfloat8-range-match-number", &default[..], &c833),
     ] {
         for &mode in modes {
+            let stated = control_end_in(control, mode)
+                .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
             match control_record(control, mode).answer {
                 DirectAnswer::Finals(finals) => {
+                    let finals = printed(&finals);
+                    assert_eq!(finals, [expected.clone()], "{control} {mode:?}");
                     assert_eq!(
-                        printed(&finals),
-                        control_end_by_value(control, mode),
+                        control_finals_by_value(control, &finals),
+                        control_finals_by_value(control, &stated),
                         "{control} {mode:?}"
                     );
                 }

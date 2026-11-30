@@ -611,11 +611,15 @@ pub fn normal_end(
 /// and LLVM legs write their ends so. The respelling names the same datum, so the end's meaning
 /// is unchanged; only its spelling is the one the other writers use.
 ///
+/// A literal above range is written in kore.k's spelling of its own rational
+/// (`kore_k_float_text`; k-rust-a8's ruling of 2026-11-30): the exact decimal of the rational,
+/// unrounded, and `pNxM`, `1` and 39 zeros then `.0p24x8` for what krust holds as `1.e39p24x8`.
+/// Every reading of kk:t90-float-literal-forms's `out-of-range-literal` is a function of the
+/// literal's rational and format, which both texts carry, so the end's meaning is unchanged
+/// under each reading.
+///
 /// Kept as krust writes them, since kore.k's spelling has no text for them
-/// ([`KoreKFloatRefusal`]): a NaN and an infinity, and a literal above range, which names no
-/// value of its format under the row `float-literal-above-range`'s reading `rest`. kore.k holds
-/// such a literal as the text wrote it, which krust's term, one per format and exact rational,
-/// no longer carries.
+/// ([`KoreKFloatRefusal`]): a NaN and an infinity.
 ///
 /// # Errors
 /// [`DirectFailure`] at a Float `\dv` whose text is not UTF-8 or names no literal: krust writes
@@ -663,11 +667,7 @@ fn kore_k_float_spelling(
                     .map_err(|_| "its text is not UTF-8".to_owned())
                     .and_then(|written| match kore_k_float_text(written) {
                         Ok(text) => Ok(Some(text)),
-                        Err(
-                            KoreKFloatRefusal::NaN
-                            | KoreKFloatRefusal::Infinity
-                            | KoreKFloatRefusal::AboveRange,
-                        ) => Ok(None),
+                        Err(KoreKFloatRefusal::NaN | KoreKFloatRefusal::Infinity) => Ok(None),
                         Err(refusal @ KoreKFloatRefusal::Unreadable(_)) => {
                             Err(refusal.to_string())
                         }
