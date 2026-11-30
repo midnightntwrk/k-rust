@@ -1229,8 +1229,8 @@ id = "d1-comm-order-reversed"
 misunderstanding = "a Set's or a Map's operands in an end are listed in the reverse of the order ../SCHEMA.md 2.3 states, each operand after every operand less than it, so {k(9), k(10)} is written cat(el(k(9)), el(k(10))) and {p |-> w, q |-> v} merge(bind(q, v), bind(p, w)) (against SCHEMA 2.3's normal form of a library collection, the one order it states: an end is matched through it as a term, and kink compares the answer cell as a term, so another order is another end; kk:t34-collection-values [ruling.kore] (2)(b) makes every order denote the same value, so only the convention fixes it). native/controls/c67-d1-set-order, c68-d1-map-order and c69-d1-set-and-map kill it (and c83-sameends-set-orders), unwaived since GUARD built KK-GUARDED-FACT: cat's and merge's one value at disjoint operands is read from the hook, so the collection values reach the end (confirmed by GUARD's scratch run, killed_by all four)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(P, Q))'''
-  replace = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(Q, P))'''
+  find = '''rule opsInsert(K, P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(K, P, Q, L, patOrder(ordKey(K, P), ordKey(K, Q)))'''
+  replace = '''rule opsInsert(K, P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(K, P, Q, L, patOrder(ordKey(K, Q), ordKey(K, P)))'''
 
 [[mutation]]
 id = "t34-list-ordered-as-set-taken"
