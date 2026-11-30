@@ -6536,14 +6536,17 @@ mod cell_set_overlap {
     }
 
     /// [`run`] where the step is taken: a successor written with these `functional`
-    /// constructors rests on kk:t397's `functional-axiom` ([`FUNCTIONAL_AXIOM`]), which a
-    /// default-mode run takes as the default and a strict run is named.
+    /// constructors of which no sentence speaks rests on kk:t397's `functional-axiom`
+    /// ([`FUNCTIONAL_AXIOM`]), and one written with `<x>`, whose one-value sentence (form F1) is
+    /// written, on t400's `one-value` ([`ONE_VALUE`], ruling a8 (1)); a default-mode run takes
+    /// them as the defaults and a strict run is named both.
     fn stepping(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<Leaf> {
         let named = match mode {
-            ReadingMode::Strict => {
-                NamedReadings::from_ids(&["kk:t397-functional-attribute-alone#functional-axiom"])
-                    .expect("the reading is named")
-            }
+            ReadingMode::Strict => NamedReadings::from_ids(&[
+                "kk:t397-functional-attribute-alone#functional-axiom",
+                "kk:t400-ctor-functional#one-value",
+            ])
+            .expect("the readings are named"),
             _ => NamedReadings::default(),
         };
         run_naming(definition, initial, mode, named)
@@ -6598,6 +6601,11 @@ mod cell_set_overlap {
     const HOOK_CARRIES: (&str, &str) = ("hook-at-declared-sort", "hook-carries");
     const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
     const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functional-axiom");
+    /// kk:t400-ctor-functional's `one-value`: `<x>` is a constructor the reader's test selects
+    /// with its F1 sentence written, so its at most one element is t400's point. The join of
+    /// `<x> 1 </x>` with itself reads its two occurrences as one element, and `join`'s right
+    /// side writes `<x>`.
+    const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
 
     /// `fallback` at `join`'s priority. At `two(1, 1)` the join of `<x> 1 </x>` with itself has
     /// no value under `hook-carries`, so `join` gives no successor, and `fallback`, which
@@ -6615,7 +6623,7 @@ mod cell_set_overlap {
             run(&definition, &two(1, 1), ReadingMode::Default),
             [(
                 done.clone(),
-                vec![FUNCTIONAL_AXIOM, HOOK_CARRIES],
+                vec![ONE_VALUE, FUNCTIONAL_AXIOM, HOOK_CARRIES],
                 Halt::Other
             )]
         );
@@ -6630,10 +6638,12 @@ mod cell_set_overlap {
         let mut both = vec![
             (
                 printed(&definition, &top("joined{}()", &[1, 2])),
-                vec![FUNCTIONAL_AXIOM],
+                vec![ONE_VALUE, FUNCTIONAL_AXIOM],
                 Halt::Other,
             ),
-            (done, vec![FUNCTIONAL_AXIOM], Halt::Other),
+            // The step's readings are its path's, whichever rule gives the leaf: `join`'s
+            // successor count beside it rests on `one-value` too.
+            (done, vec![ONE_VALUE, FUNCTIONAL_AXIOM], Halt::Other),
         ];
         both.sort();
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -6656,7 +6666,7 @@ mod cell_set_overlap {
             run(&definition, &two(1, 1), ReadingMode::Default),
             [(
                 start.clone(),
-                vec![HOOK_CARRIES, APPLIED_BLOCKS],
+                vec![ONE_VALUE, HOOK_CARRIES, APPLIED_BLOCKS],
                 Halt::Undefined(Some("join".to_owned()))
             )]
         );
@@ -6669,7 +6679,11 @@ mod cell_set_overlap {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(
                 stepping(&definition, &two(1, 2), mode),
-                [(joined.clone(), vec![FUNCTIONAL_AXIOM], Halt::Other)],
+                [(
+                    joined.clone(),
+                    vec![ONE_VALUE, FUNCTIONAL_AXIOM],
+                    Halt::Other
+                )],
                 "{mode:?}"
             );
         }

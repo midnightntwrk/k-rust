@@ -175,9 +175,11 @@ fn path_search_attributes_a_diagnostic_to_the_witness_that_emitted_it_only() {
 /// simplification of the `g` state (its normalization, which the step that produced it does to
 /// settle its successor's count, `step::with_successor_count`, and the state takes as its own
 /// instead of simplifying itself again; its externalisation as a result). The t400 reading is a
-/// path fact, not an emitted diagnostic, so a collector does not receive it. For the pattern
-/// searches, `norm-c`'s exhaustion on the path to `c`, then the match conditions' `check-ok` (or
-/// `stall-ok`) exhaustion, recorded once per rule and limit.
+/// path fact, not an emitted diagnostic, so a collector does not receive it from a step. For the
+/// pattern searches, `norm-c`'s exhaustion on the path to `c`, then the `one-value` that work
+/// emits where it uses a constructor term of these fixtures as at most one element (their F1
+/// sentences written, ruling a8 (1)), then the match conditions' `check-ok` (or `stall-ok`)
+/// exhaustion, each recorded once.
 #[test]
 fn a_collector_around_search_sees_every_diagnostic_of_every_path() {
     let definition = growing_definition(true);
@@ -221,8 +223,9 @@ fn a_collector_around_search_sees_every_diagnostic_of_every_path() {
             )
         });
         let expected = [
-            condition_exhausted(&definition, "norm-c", 3),
-            condition_exhausted(&definition, rule_id, 3),
+            &condition_exhausted(&definition, "norm-c", 3)[..],
+            &[one_value()],
+            &condition_exhausted(&definition, rule_id, 3),
         ]
         .concat();
         assert_eq!(collected_states, expected, "{symbol}");
@@ -265,9 +268,14 @@ fn a_deduplicated_state_keeps_the_diagnostics_of_its_recorded_path() {
             ),
             other => panic!("unexpected rule {other}"),
         }
+        // The collector also receives the `one-value` the search reads ([`one_value`]), once.
         assert_eq!(
             collected,
-            condition_exhausted(&definition, "norm-c", 3),
+            [
+                &condition_exhausted(&definition, "norm-c", 3)[..],
+                &[one_value()],
+            ]
+            .concat(),
             "{rules:?}"
         );
     }
@@ -315,10 +323,7 @@ fn a_match_records_its_own_diagnostics_apart_from_its_state() {
             other => panic!("unexpected match on {other}"),
         };
         assert_eq!(found.state.diagnostics, path);
-        assert_eq!(
-            found.diagnostics,
-            condition_exhausted(&definition, "check-ok", 3)
-        );
+        assert_eq!(found.diagnostics, matched(&definition));
     }
 
     assert_eq!(paths.incomplete, []);
@@ -330,11 +335,18 @@ fn a_match_records_its_own_diagnostics_apart_from_its_state() {
             other => panic!("unexpected match on {other}"),
         };
         assert_eq!(found.witness.diagnostics, path);
-        assert_eq!(
-            found.diagnostics,
-            condition_exhausted(&definition, "check-ok", 3)
-        );
+        assert_eq!(found.diagnostics, matched(&definition));
     }
+}
+
+/// The match's own diagnostics: `check-ok`'s exhaustion, then the `one-value` the match reads
+/// where it uses a constructor term of these fixtures as at most one element ([`one_value`]).
+fn matched(definition: &BackendDefinition) -> Vec<BackendDiagnostic> {
+    [
+        &condition_exhausted(definition, "check-ok", 3)[..],
+        &[one_value()],
+    ]
+    .concat()
 }
 
 /// A match left undecided (`stall-ok`'s condition exhausts the budget and stays open) is

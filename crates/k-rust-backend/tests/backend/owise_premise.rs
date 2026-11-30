@@ -34,6 +34,10 @@ const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
 const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
 const ONE_VALUE_ID: &str = "kk:t400-ctor-functional#one-value";
 
+/// kk:t397's `functional-axiom`, the count of a constant declared `constructor{}()` and
+/// `functional{}()` of which no sentence speaks (`deferred_definition`'s).
+const FUNCTIONAL_AXIOM_ID: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+
 /// The readings a run in `mode` names so that its steps are taken, beside `also`:
 /// [`ONE_VALUE`] in a strict run, only `also` in a default-mode one, which takes it as the
 /// registry's default.
@@ -131,7 +135,10 @@ fn simplified(
     source: &str,
     mode: ReadingMode,
 ) -> Result<(String, Vec<String>), SimplificationError> {
-    let _scope = ReadingScope::enter(mode);
+    // Deciding a sibling's match at the argument compares constructor terms of these fixtures,
+    // whose at most one element is t400's point ([`ONE_VALUE`]); the subject here is the owise
+    // premise, so a strict scope names it ([`step_count`]).
+    let _scope = ReadingScope::enter_named(mode, step_count(mode, &[]));
     simplify(
         definition,
         &internal_term(definition, source),
@@ -618,7 +625,9 @@ endmodule []"#
 /// equation-nonexecutable-beside-owise, while a default-mode run takes `in-order`, records it,
 /// and keeps g(1) unevaluated, so the condition is undecided and the leaf indeterminate
 /// ([`assert_reads_in_order`]); at g(2) the run steps to b in both modes, taking no reading of
-/// the owise point (the step to b rests on [`ONE_VALUE`], which the strict run names).
+/// the owise point. This fixture writes no one-value sentence of `b` or `c`, declared
+/// `constructor{}()` and `functional{}()`, so the step to b rests on kk:t397's
+/// `functional-axiom` alone ([`FUNCTIONAL_AXIOM_ID`]), which the strict run names.
 #[test]
 fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
     let at_one = deferred_definition("1");
@@ -667,8 +676,14 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
     );
     assert_reads_in_order(&at_one, "Lblc{}()", false);
     for mode in MODES {
+        let named = match mode {
+            ReadingMode::Strict => {
+                NamedReadings::from_ids(&[FUNCTIONAL_AXIOM_ID]).expect("the reading is named")
+            }
+            _ => NamedReadings::default(),
+        };
         assert_eq!(
-            run_from(&at_two, "Lblc{}()", mode)
+            halts(execute_from(&at_two, "Lblc{}()", mode, named))
                 .into_iter()
                 .map(|(term, point, _)| (term, point))
                 .collect::<Vec<_>>(),
@@ -766,10 +781,13 @@ fn assert_stops_strict_and_keeps_in_order(definition: &BackendDefinition, source
         "{source}"
     );
     assert!(kept.applied_rules.is_empty(), "{:?}", kept.applied_rules);
+    // Beside it, the sibling's match at a constructor argument may read [`ONE_VALUE`]; the
+    // subject here is the owise point's reading.
     assert_eq!(
         scope
             .readings()
             .iter()
+            .filter(|reading| (reading.parameter, reading.reading) != ONE_VALUE)
             .map(|reading| point.parameter().reading_id(reading.reading))
             .collect::<Vec<_>>(),
         ["kk:t214-eq-nonexec-owise#in-order"],
@@ -832,13 +850,27 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
         assert_stops_strict_and_keeps_in_order(&definition, source);
     }
     let at_a = beside_a_conditional_nonexecutable_sibling("Lblf{}(Lbla{}())");
+    // Deciding the sibling's `requires` X = a at `a` reads `a`'s at most one element, t400's
+    // point ([`ONE_VALUE`]): a strict run naming nothing stops there first, and one naming it
+    // stops at the owise point.
     assert_eq!(
         stopped_from(&at_a, "Lbld{}()"),
         [(
             printed(&at_a, "Lbld{}()"),
-            Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
         )],
         "strict"
+    );
+    assert_eq!(
+        run_from(&at_a, "Lbld{}()", ReadingMode::Strict)
+            .into_iter()
+            .map(|(term, point, _)| (term, point))
+            .collect::<Vec<_>>(),
+        [(
+            printed(&at_a, "Lbld{}()"),
+            Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+        )],
+        "strict naming one-value"
     );
     assert_reads_in_order(&at_a, "Lbld{}()", true);
 }

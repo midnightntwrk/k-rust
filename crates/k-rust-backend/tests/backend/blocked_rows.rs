@@ -2039,11 +2039,13 @@ fn a_cell_injected_into_its_set_collection_unifies_and_rewrites_as_the_one_insta
     );
     assert!(scope.readings().contains(&ONE_VALUE), "{:?}", scope.readings());
     drop(scope);
-    // Each step's successor holds `done` or `got`, written `functional{}()` with no one-value
-    // sentence (`functional-axiom`), and the instance `x()`, written with its F1 sentence
-    // (`one-value`): it records both and nothing of the cell collection.
+    // `put`'s successor holds `done`, written `functional{}()` with no one-value sentence
+    // (`functional-axiom`), and the instance `x()`, written with its F1 sentence (`one-value`):
+    // it records both and nothing of the cell collection. `take`'s right side writes `got(C)`
+    // alone: `C` denotes one element at each match, so only `got`'s count adds to the successor,
+    // and the step rests on `functional-axiom` alone.
     assert_steps_on_both_readings(&definition, "put{}(x{}())", "done{}(cellSetItem{}(x{}()))");
-    assert_steps_on_both_readings(
+    assert_steps_on_functional_axiom(
         &definition,
         "take{}(inj{SortXCell{}, SortXCellSet{}}(x{}()))",
         "got{}(x{}())",
@@ -2439,11 +2441,12 @@ fn a_cell_injected_into_its_list_collection_is_the_one_instance_list() {
     );
     assert!(scope.readings().contains(&ONE_VALUE), "{:?}", scope.readings());
     drop(scope);
-    // Each step's successor holds `done` or `got`, written `functional{}()` with no one-value
-    // sentence (`functional-axiom`), and the instance `a()`, written with its F1 sentence
-    // (`one-value`): it records both and nothing of the cell collection.
+    // `put`'s successor holds `done`, written `functional{}()` with no one-value sentence
+    // (`functional-axiom`), and the instance `a()`, written with its F1 sentence (`one-value`):
+    // it records both and nothing of the cell collection. `take`'s right side writes `got(C)`
+    // alone, so the step rests on `got`'s `functional-axiom` alone.
     assert_steps_on_both_readings(&definition, "put{}(a{}())", &format!("done{{}}({one})"));
-    assert_steps_on_both_readings(
+    assert_steps_on_functional_axiom(
         &definition,
         &format!("take{{}}({injected})"),
         "got{}(a{}())",
