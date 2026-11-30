@@ -21,6 +21,16 @@
 #   krust, kore.k's host, does not evaluate BYTES.bytes2hex, so kore.k does not apply it and answers
 #   KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX; the expectation is waived in FLOW.toml until krust
 #   evaluates it.
+#   The count of the c-term (KDHOURS2; a8's t400 parting test 3(a), 2026-11-30, as at
+#   native/controls/c1202-kdparam-t296-sext-instance-unnamed). c is selected by
+#   kk:t400-ctor-functional's test, but it carries functional{}() (the K shape's mark), and
+#   kk:t397-functional-attribute-alone's decided default functional-axiom states its one value from
+#   that attribute whatever t400's reading (t400's at-least-one reads the written one-value axiom as its
+#   at-least part, and functional{}() still gives the at-most part). So c("1234") is one element under
+#   both readings of t400, go's step reaches it in every model, and t400's at-least-one does not part
+#   the end: the end stays {c("1234")}, as at the other K-shaped controls whose c carries
+#   functional{}() (c208-strslice-t171-substr-edges, c261-strslice-search-values). c309, whose c
+#   carries no attribute, is open on t400.
 #   What this control tells. Once the waiver goes, a Bytes2Hex that writes the bytes in another order,
 #   or the less significant digit first, moves the "1234".
 
