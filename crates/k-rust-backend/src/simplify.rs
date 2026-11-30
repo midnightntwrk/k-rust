@@ -271,7 +271,18 @@ impl SimplificationOptions {
 }
 
 /// An application of a symbol the definition declares `total` (or `functional`) that one of the
-/// symbol's own equations reduced to `\bottom`.
+/// symbol's own equations, or its own hook, reduced to `\bottom`.
+///
+/// The hook route ([`ContradictingAxiom::Hook`]): a hook's semantics are axioms of the definition
+/// as its equations are, and where the text states the application undefined in every model
+/// (`builtin::Undefinedness::Stated`: `#False`, `#Bottom`, "not total" with the inputs named, or
+/// a description no element satisfies, such as kk:t174's `chrChar` off `[0, 0x10FFFF]` and
+/// `ordChar` off one code point), the symbol's `total` declaration contradicts it at defined
+/// arguments: the theory has no model there. The application is `\bottom` as the hook states,
+/// and the record names the symbol, the hook and the input. Only the application at which the
+/// hook was evaluated is checked: a definition whose other sentences imply such an application
+/// elsewhere is not looked for. It is innermost as an equation's record is: a `total` equation
+/// whose result reaches it is not named in its place.
 ///
 /// The attribute states that every application of the symbol to defined arguments denotes
 /// exactly one element; the equation `f(args) = rhs` is an axiom of the same definition. When
@@ -299,21 +310,42 @@ impl SimplificationOptions {
 /// of the simplification's result.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ContradictedTotal {
-    /// The application the equation rewrote, with its arguments already simplified.
+    /// The application the equation rewrote, or the hook evaluated, with its arguments already
+    /// simplified.
     pub application: Term,
-    /// The equation's `UNIQUE_ID`.
+    /// The equation's `UNIQUE_ID`; for a hook, `builtin:` and the hook's name, as the applied
+    /// rules of a hook's step name it.
     pub rule_id: String,
-    /// The equation's label, when it has one.
+    /// The equation's label, when it has one; `None` for a hook.
     pub label: Option<String>,
-    /// Where the equation is written (its first origin), when the KORE carries it.
+    /// Where the equation is written (its first origin), when the KORE carries it; `None` for a
+    /// hook.
     pub origin: Option<RuleOrigin>,
-    /// The equation's attributes, by which a diagnostic names it
+    /// The axiom that reduced the application to `\bottom`.
+    pub axiom: ContradictingAxiom,
+    /// The undefined term the equation's result reached, or the term at which it was found
+    /// `\bottom` otherwise (`application` itself when the equation's own result is `\bottom`, and
+    /// for a hook).
+    pub undefined_term: Term,
+}
+
+/// The kk entry a record of the hook route cites ([`ContradictingAxiom::Hook`]), with the
+/// symbol's `total` declaration: kk:t174-chr-off-range settles `chrChar` off `[0, 0x10FFFF]` and
+/// `ordChar` off one code point as no value, and a `total` declaration against a settled no
+/// value leaves the whole text no model (a8's ruling, t340; t296-total-silent-hook covers only
+/// arguments where the text is silent). The step is `\bottom` and the contradiction is noted.
+/// The one place the hook route names its ruling.
+pub const HOOK_CONTRADICTS_TOTAL_ENTRY: &str = "kk:t174-chr-off-range";
+
+/// What a [`ContradictedTotal`] names as contradicting the `total` claim.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ContradictingAxiom {
+    /// One of the symbol's equations, by its attributes, by which a diagnostic names it
     /// ([`RuleAttributes::diagnostic_name`]); `rule_id`, `label` and `origin` are the parts of
     /// them a reply carries.
-    pub attributes: RuleAttributes,
-    /// The undefined term the equation's result reached, or the term at which it was found
-    /// `\bottom` otherwise (`application` itself when the equation's own result is `\bottom`).
-    pub undefined_term: Term,
+    Equation(RuleAttributes),
+    /// The symbol's hook, named here, whose stated semantics give the application no value.
+    Hook(String),
 }
 
 impl ContradictedTotal {
@@ -331,8 +363,20 @@ impl ContradictedTotal {
             rule_id: rule.attributes.unique_id.clone(),
             label: rule.attributes.label.clone(),
             origin: rule.attributes.origins.first().cloned(),
-            attributes: rule.attributes.clone(),
+            axiom: ContradictingAxiom::Equation(rule.attributes.clone()),
             undefined_term,
+        })
+    }
+
+    /// The record of `hook` stating `application`, an application of a `total` symbol, undefined.
+    fn hook(application: Term, hook: &str) -> Box<Self> {
+        Box::new(Self {
+            undefined_term: application.clone(),
+            application,
+            rule_id: format!("builtin:{hook}"),
+            label: None,
+            origin: None,
+            axiom: ContradictingAxiom::Hook(hook.to_owned()),
         })
     }
 }
@@ -8212,16 +8256,33 @@ impl Lineage {
         // definedness of a hook's arguments (an undefined operand a short-circuiting hook
         // discards), where an argument is `\bottom` and no ceil equation's instance is stated.
         let root_undefined = root_equation.is_none() && root.undefined_term.is_some();
-        let root = self.accumulated.absorb(root);
+        let mut root = self.accumulated.absorb(root);
+        // The root step's hook stated its `total` application undefined
+        // (`ContradictingAxiom::Hook`): a contradiction where the arguments are defined.
+        let hook_contradicted = root
+            .contradicted_total
+            .take()
+            .filter(|_| root_undefined && children_defined);
         if self.accumulated.undefined_term.is_none() {
-            // A child's own report comes first: it names the innermost equation. Otherwise
-            // the undefined term arose in this lineage, after the last `total` step if there
-            // was one. The root step of this round is not that step's cause: an equation's
-            // result carries no undefined term, so a root report comes from a builtin or a
-            // repeated collection.
+            // A child's own report comes first: it names the innermost equation or hook.
+            // Otherwise the undefined term arose in this lineage: at this round's hook, when it
+            // contradicts its own `total` declaration, which is then innermost, else after the
+            // last `total` step if there was one. The root step of this round is not that
+            // step's cause: an equation's result carries no undefined term, so a root report
+            // comes from a builtin or a repeated collection.
             let (undefined, contradicted) = match children.undefined_term {
                 Some(term) => (Some(term), children.contradicted_total),
-                None => (root.undefined_term, None),
+                None => {
+                    if let Some(contradicted) = &hook_contradicted {
+                        // Observed here, as an equation's record is below.
+                        crate::path_facts::note_contradicted_total(
+                            contradicted,
+                            assumptions.unconditional(),
+                            before_root,
+                        );
+                    }
+                    (root.undefined_term, hook_contradicted)
+                }
             };
             if let Some(undefined) = &undefined {
                 self.accumulated.contradicted_total = contradicted.or_else(|| {
@@ -9946,6 +10007,14 @@ fn root_builtin(
             let TermKind::Application { symbol, .. } = term.kind() else {
                 unreachable!("only applications have builtin hooks")
             };
+            // The text states the application undefined in every model, and the symbol is
+            // declared `total`: two axioms of the definition contradict each other here
+            // (`ContradictingAxiom::Hook`). An `Undescribed` `\bottom` never reaches a `total`
+            // symbol (`builtin::evaluate_declared` leaves it unevaluated), nor does a reading's
+            // no value, which the declaration excludes.
+            let stated_at_total = builtin
+                == BuiltinResult::Bottom(crate::builtin::Undefinedness::Stated)
+                && is_total_application(term);
             let outcome = match builtin {
                 BuiltinResult::Value(result) => HookOutcome::Value(result),
                 BuiltinResult::Bottom(_) => HookOutcome::Bottom,
@@ -9961,16 +10030,23 @@ fn root_builtin(
                 .hook
                 .as_deref()
                 .expect("evaluated builtin has a hook");
+            let mut simplification = Simplification::hook(
+                definition,
+                term,
+                before_children,
+                outcome,
+                hook,
+                known_predicates,
+            )
+            .map_err(SimplificationError::from)?;
+            if stated_at_total {
+                // Noted, or not, by the lineage that took the step (`Lineage::after_root`),
+                // which knows whether the arguments were defined.
+                simplification.contradicted_total =
+                    Some(ContradictedTotal::hook(term.clone(), hook));
+            }
             return Ok(ControlFlow::Break((
-                Simplification::hook(
-                    definition,
-                    term,
-                    before_children,
-                    outcome,
-                    hook,
-                    known_predicates,
-                )
-                .map_err(SimplificationError::from)?,
+                simplification,
                 RootStep::Other,
                 None,
                 None,

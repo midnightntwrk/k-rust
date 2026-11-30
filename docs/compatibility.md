@@ -2183,6 +2183,13 @@ A search's states, witnesses and matches carry the records of their paths, a sea
 The records are tested in [contradicted_claims.rs](../crates/k-rust/tests/contradicted_claims.rs) under both strategies and both result modalities, executed and observed alike.
 The `a_contradicted_total_attribute_is_named_without_changing_the_outcome` CLI test and `a_ground_undefined_step_through_a_total_function_names_the_contradicted_attribute`, `under_strategy_any_a_candidate_undefined_after_the_step_leaves_its_instances_to_later_rules` and `stopping_at_branches_reports_a_candidate_undefined_after_the_step` in [undefined_step_coverage.rs](../crates/k-rust/tests/undefined_step_coverage.rs) cover this.
 
+A hooked symbol declared `total` is contradicted by its own hook where the text states the application undefined in every model at defined arguments: `chrChar` off `[0, 0x10FFFF]` and `ordChar` off one code point (kk:t174-chr-off-range, settled), or any other hook whose settled answer is `\bottom`.
+The hook's semantics and the declaration are two axioms of the text, and together they leave it no model (t340; t296-total-silent-hook covers only arguments where the text is silent, where the declaration gives the application an unnamed value and it is left unevaluated).
+The step gives `\bottom`, as the hook states, takes no reading and stops at no point, and k-rust records a `total` claim contradicted at that application: `ruleId` is `builtin:` and the hook's name (`builtin:STRING.chr`), with no `ruleLabel` or `origin`, and `application` and `undefined` are both the application (`k_rust_backend::simplify::ContradictingAxiom::Hook`). It is innermost as an equation's record is: a `total` equation whose result reaches such an application (`viaChr(X) = totalChrChar(X)` at `-1`) is not named in its place.
+A run with such a record answers unsupported with the no-model reason, as for any contradicted claim. `krun` still prints the run's finals beside the warning, which cites kk:t174-chr-off-range and the declaration.
+Known limit: krust finds this only at an application whose hook it evaluates on defined arguments; a text whose other sentences imply such an application elsewhere is not looked for.
+`a_conversion_off_the_code_points_has_no_value_and_reads_nothing` and `a_total_hook_stating_no_value_is_the_contradiction_named_not_the_equation_reaching_it` in [hook_open_points.rs](../crates/k-rust-backend/tests/backend/hook_open_points.rs) cover this.
+
 ## A contradicted `preserves-definedness` attribute is named, not repaired
 
 A rewrite rule declared `preserves-definedness` claims that its result term is defined wherever its left-hand side and its `requires` hold: for every instance σ, `⌈lhs σ⌉ ∧ requires σ → ⌈rhs σ⌉`.

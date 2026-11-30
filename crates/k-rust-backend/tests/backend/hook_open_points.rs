@@ -2103,6 +2103,12 @@ fn a_conversion_off_the_code_points_has_no_value_and_reads_nothing() {
                         .map(|leaf| &leaf.halt_reason)
                         .collect::<Vec<_>>()
                 );
+                assert_eq!(
+                    hook_contradictions(&result),
+                    [(internal_term(&definition, &application), true)],
+                    "{application}: {mode:?} {:#?}",
+                    result.contradicted_claims
+                );
             }
             continue;
         }
@@ -2112,6 +2118,59 @@ fn a_conversion_off_the_code_points_has_no_value_and_reads_nothing() {
             "{application}: default"
         );
         assert_stops_at_blocking(&definition, "go{}()");
+    }
+}
+
+/// The applications whose `total` claim a run noted contradicted by their own hook
+/// (`ContradictingAxiom::Hook`), each with whether the record is ground; a claim of any other
+/// kind fails the test.
+fn hook_contradictions(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<(Term, bool)> {
+    result
+        .contradicted_claims
+        .iter()
+        .map(|claim| {
+            let total = claim.total().expect("only total claims are contradicted");
+            let k_rust_backend::simplify::ContradictingAxiom::Hook(hook) = &total.axiom else {
+                panic!("an equation's record: {total:#?}");
+            };
+            assert_eq!(total.rule_id, format!("builtin:{hook}"));
+            assert_eq!(total.undefined_term, total.application);
+            (total.application.clone(), claim.ground)
+        })
+        .collect()
+}
+
+/// A `total` symbol whose hook's settled answer is `\bottom` at defined arguments, reached
+/// through a `total` equation `viaChr(X) = totalChrChar(X)`: the hook's record is the innermost
+/// contradiction and the only one named; `viaChr`'s equation is not, its result being undefined
+/// only because `totalChrChar`'s two axioms contradict each other (kk:t340, kk:t174).
+#[test]
+fn a_total_hook_stating_no_value_is_the_contradiction_named_not_the_equation_reaching_it() {
+    let via = r#"
+  symbol viaChr{}(SortInt{}) : SortString{} [function{}(), total{}()]
+  axiom{R} \implies{R}(
+    \and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, N:SortInt{}), \top{R}())),
+    \equals{SortString{}, R}(
+      viaChr{}(X0:SortInt{}),
+      \and{SortString{}}(totalChrChar{}(N:SortInt{}), \top{SortString{}}())
+    )
+  ) [label{}("via-chr")]
+"#;
+    let definition = definition(&format!(
+        "{SCALARS}\n{TOTALS}\n{via}\n{}",
+        go("go{}()", "doneS", &format!("viaChr{{}}({})", int(-1)))
+    ));
+    for mode in MODES {
+        let result = run(&definition, "go{}()", mode);
+        assert_eq!(
+            hook_contradictions(&result),
+            [(
+                internal_term(&definition, &format!("totalChrChar{{}}({})", int(-1))),
+                true
+            )],
+            "{mode:?} {:#?}",
+            result.contradicted_claims
+        );
     }
 }
 
