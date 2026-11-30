@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3572-condnfnarrow-nojunk-bears-through-read.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts A, D and K; constants a and b of A, d1 and d2 of D, c of K; k from A to K; p from D
+#   to K carrying function, and no other attribute on any symbol; the one-value axioms of a, b, d1, d2,
+#   c and k(X); the apart axiom \not(\and(c, k(X))); the equalities p(d1) = k(a) and p(d2) = k(b); the
+#   no-junk sentence \or{D}(d1, \bottom{D}()) [constructor{}()], at D; and the rewrite axiom k(a) => c.
+#   The start is k(b).
+#   The theory. The no-junk sentence denotes what d1 denotes, at every valuation, so it holds only where
+#   d1 denotes all of D: D has the one element d1 is. d2 is one element of D, so it is d1's: d1 and d2
+#   denote one set, p(d1) and p(d2) do, and by the two equalities k(a) and k(b) do: k(b) is k(a)'s
+#   element. The text has a model (A = D = {0}, K = {0, 1}, k(0) = p(0) = 0, c = 1), so this is no
+#   vacuous end. Both readings of kk:t400-ctor-functional's point keep this (the constants and k carry no
+#   attribute, so its reader's test selects them, [ruling.kore] (3)): under one-value each is one
+#   element by the written axioms; under at-least-one the at-most part is an erratum ((1), (4)), and
+#   d1 still has a value, which is all of D, d2's value lies in D, and the step below needs only that
+#   k(b) and k(a) share an element, which p's equalities then give. The attribute constructor{}() on
+#   the sentence states nothing beyond its pattern (kk:t396-ctor-attribute-alone (3)); d1 carries no
+#   attribute, so no reading of t396 adds a law of it. So no reading parts the end.
+#   The step at k(b). k(b) is k(a)'s element, so k(a) => c applies (kk:t02-step-successors [ruling.kore]
+#   (1) and (2)) and k(b) steps to c's element. At c no rule applies: c is apart from every k-term
+#   (written), so from k(a). So c is final, and the end is {c} in every model.
+#   Without the no-junk sentence the fact is open, as at
+#   native/controls/c1222-ksplitgate4-t423-unread-bears-through-read: the model with A = D = {0, 1},
+#   K = {0, 1, 2}, a = d1 = {0}, b = d2 = {1}, k and p the identity on {0, 1} and c = {2} satisfies every
+#   other sentence, and there k(b) is final. So the sentence decides the fact, although it applies none
+#   of k, a and b and is written at D, a sort of none of their terms, and D has a base (d1, a valued
+#   nullary symbol): it bears through the count it puts on D, carried by p's read equalities.
+#   What this control kills. kore.k reads p's equalities and not the no-junk sentence. Rule
+#   [t423-condnf-nojunk-apart] sets a no-junk sentence aside only where it meets nothing of the fact's
+#   element closure; p(d1) = k(a) applies k and a, so it brings p, d1 and D in, the sentence at D meets
+#   it, stays in the gate's List, and meets [t423-condnf-closure]'s set as well ([t423-condnf-unread]):
+#   the ticket stands, kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's
+#   waiver). The mutation t423-condnf-nojunk-own-sorts-taken (MUTATIONS.toml) tests the sentence against
+#   k(a)'s and k(b)'s own symbols and sorts, not closed over the read sentences (CONDNFNARROW's task
+#   wording, a sort with no subsort or injection relation to the terms' sorts): D is none of theirs and
+#   has a base, the sentence is set aside, the split on whether k(b) is k(a)'s element is made, and the
+#   answer is the conditioned list of k(b) cut by k(a) and c under their meet, not the end {c}.
+
+[inputs]
+DEF = { "$file" = "c3572-condnfnarrow-nojunk-bears-through-read.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3572-CONDNFNARROW-NOJUNK-BEARS-THROUGH-READ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
