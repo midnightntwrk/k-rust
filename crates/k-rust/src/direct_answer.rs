@@ -142,6 +142,14 @@ pub mod tickets {
     /// one that states none, a final is the start, and denotes exactly its states, whatever its
     /// definedness).
     pub const UNDECIDED: &str = "KK-KRUST-L3-UNDECIDED";
+    /// A match met a free constructor against a hand-written `anywhere{}()` symbol's application
+    /// at which no equation applies: the attribute adds nothing (kk:t490), and no sentence
+    /// states the two apart, so krust withholds the pair (ruling a8 on rigid heads, case (d)).
+    pub const UNSTATED_APARTNESS: &str = "KK-KRUST-L3-UNSTATED-APARTNESS";
+    /// A match met a free constructor against a kompiled production under an anywhere rule,
+    /// left unreduced: no entry decides whether the two are apart yet (provisional, until
+    /// kk:t818's row `kore-anywhere-apart` lands), so krust withholds the pair.
+    pub const ANYWHERE_APARTNESS: &str = "KK-KRUST-L3-ANYWHERE-APARTNESS";
     /// A hook the backend does not evaluate, or one that failed, so an application stays
     /// unevaluated.
     pub const HOOK: &str = "KK-KRUST-L3-HOOK";
@@ -168,7 +176,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 17] = [
+    pub const ALL: [&str; 19] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -179,6 +187,8 @@ pub mod tickets {
         DECLARATION,
         LOAD,
         UNDECIDED,
+        UNSTATED_APARTNESS,
+        ANYWHERE_APARTNESS,
         HOOK,
         CYCLE,
         CHOSEN_VALUE,
@@ -460,6 +470,9 @@ pub fn failure_reason<K>(failure: &SearchFailureOutput<K>) -> Reason {
         // the wire does not tell apart from the build's reservation.
         SearchFailureOutput::StackExhausted => Reason::HostDependent,
         SearchFailureOutput::EvaluationCycle { .. } => Reason::Unsupported(tickets::CYCLE),
+        SearchFailureOutput::UnstatedApartness { entry, .. } => {
+            Reason::Unsupported(apartness_ticket(entry))
+        }
         SearchFailureOutput::Builtin { .. }
         | SearchFailureOutput::InvalidBuiltinResultSymbol { .. }
         | SearchFailureOutput::UnsupportedHook { .. } => Reason::Unsupported(tickets::HOOK),
@@ -475,6 +488,25 @@ pub fn failure_reason<K>(failure: &SearchFailureOutput<K>) -> Reason {
         | SearchFailureOutput::Concreteness { .. }
         | SearchFailureOutput::Remainder { .. }
         | SearchFailureOutput::UndecidedPremise { .. } => Reason::Unsupported(tickets::UNDECIDED),
+    }
+}
+
+/// The ticket of a match withheld because no sentence states a constructor apart from an
+/// unvalued head (ruling a8 on rigid heads), by the entry that governs the head's value there
+/// (`term::head::UnvaluedHead::entry`): an `anywhere{}()` head names its ticket, a hand-written
+/// symbol's ([`tickets::UNSTATED_APARTNESS`]) or a kompiled production's
+/// ([`tickets::ANYWHERE_APARTNESS`]). Under kk:t14-total-no-equation,
+/// kk:t296-total-silent-hook and kk:t13-fn-no-equation's row
+/// `function-application-without-equation` the head has a value the text does not name, or may
+/// have none, so the step is one krust does not decide ([`tickets::UNDECIDED`]).
+fn apartness_ticket(entry: &str) -> &'static str {
+    use k_rust_backend::term::head::UnvaluedHead;
+    if entry == UnvaluedHead::UnstatedAnywhereApartness.entry() {
+        tickets::UNSTATED_APARTNESS
+    } else if entry == UnvaluedHead::KompiledAnywhereApartness.entry() {
+        tickets::ANYWHERE_APARTNESS
+    } else {
+        tickets::UNDECIDED
     }
 }
 
@@ -846,6 +878,15 @@ fn failure_cause<K>(failure: &SearchFailureOutput<K>) -> String {
             format!("predicate-iteration-limit {limit}")
         }
         SearchFailureOutput::EvaluationCycle { steps, .. } => format!("evaluation-cycle {steps}"),
+        SearchFailureOutput::UnstatedApartness {
+            head,
+            constructor,
+            entry,
+            ..
+        } => format!(
+            "unstated-apartness of an application of {head} and of the constructor \
+             {constructor} ({entry})"
+        ),
         SearchFailureOutput::UnstatedDefinedness { .. }
         | SearchFailureOutput::StackExhausted
         | SearchFailureOutput::SurvivingMacroOrAlias { .. }
@@ -880,6 +921,7 @@ fn failure_kind<K>(failure: &SearchFailureOutput<K>) -> &'static str {
         SearchFailureOutput::InvalidBuiltinResultSymbol { .. } => "invalid-builtin-result-symbol",
         SearchFailureOutput::UnsupportedHook { .. } => "unsupported-hook",
         SearchFailureOutput::Match { .. } => "match",
+        SearchFailureOutput::UnstatedApartness { .. } => "unstated-apartness",
         SearchFailureOutput::Instantiation { .. } => "instantiation",
         SearchFailureOutput::Requires { .. } => "requires",
         SearchFailureOutput::Concreteness { .. } => "concreteness",
