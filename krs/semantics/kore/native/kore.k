@@ -10215,7 +10215,7 @@ module KORE-NATIVE
   // MInt2Unsigned, at the widths kore.k writes as sorts; elsewhere ticketMIntHostWidth.
   rule hookSig("BYTES.lengthMInt") => msig(ListItem("BYTES.Bytes"), "MINT.MInt")
   rule hookValue("BYTES.lengthMInt", L) => hAtWidth("BYTES.lengthMInt", L)
-  rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(B))) => bLenMInt(W, lengthBytes(B), B)
+  rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(B))) => bLenMInt(W, lengthBytes(B)::Int, B)
     requires W ==Int 8 orBool W ==Int 64 orBool W ==Int 256
   rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(_))) => hTicket(ticketMIntHostWidth())
     requires notBool (W ==Int 8 orBool W ==Int 64 orBool W ==Int 256)
@@ -11562,7 +11562,7 @@ module KORE-NATIVE
     => evStop(unsupported(ticketHook()))   // a result sort other than the list's
     requires notBool (F in_keys(cxSy(Cx)) andBool sameAsFirst({cxSy(Cx)::Map [ F ]}:>SymDecl))
   rule listVal("LIST.range", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => rangeAt(idxOf(cxAt(Cx), "LIST.range", A), idxOf(cxAt(Cx), "LIST.range", B), size(Es), Cx, resultAt(cxSy(Cx), F), standTerm(collList, Cx, Sg, Stk, Th, L))
+    => rangeAt(idxOf(cxAt(Cx), "LIST.range", A), idxOf(cxAt(Cx), "LIST.range", B), size(Es)::Int, Cx, resultAt(cxSy(Cx), F), standTerm(collList, Cx, Sg, Stk, Th, L))
     requires sameFirstAt(cxSy(Cx), F)
   rule listVal("LIST.range", Cx, _, _, _, F:KoreSymbolId, _, _, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)))
     => evStop(unsupported(ticketHook()))   // a result sort other than the list's, as at LIST.update
@@ -12511,7 +12511,7 @@ module KORE-NATIVE
   // A Set member with a bound that is no Int: removeAll is none of kk:t806-rangemap-non-int-arguments's
   // hooks, so it keeps the argument's ticket.
   rule rmRemOne(_, _, rrNonInt, _, _) => evStop(unsupported(ticketRangeArg()))
-  rule [t736-size]: rmSizeBy(R:KoreSort, decItems(L)) => vals(ListItem(intDv(R, size(L))))
+  rule [t736-size]: rmSizeBy(R:KoreSort, decItems(L)) => vals(ListItem(intDv(R, size(L)::Int)))
   rule rmSizeBy(_, D) => rmDecEnd(D) [owise]
   syntax EvRes ::= rmDecEnd(Dec) [function, total, symbol(rmDecEnd)]
   rule rmDecEnd(decStop(E)) => E
