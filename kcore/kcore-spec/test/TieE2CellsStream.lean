@@ -304,13 +304,12 @@ def classes : List (String × List Nat) :=
       2703, 2704, 2706, 2737, 2738, 2739, 2740, 2746, 2747, 2748, 2749, 2750, 2751, 2752, 2753,
       2754]),
    ("collection law", [2677, 2678, 2679, 2681, 2682, 2683, 2684, 2686, 2687]),
-   ("library", [2787, 2788, 2789, 2790, 2791, 2792, 2793, 2794, 2795, 2796, 2797, 2798, 2799, 2800, 2801,
-      2802, 2803, 2804, 2805, 2806, 2807, 2808, 2809, 2810, 2823, 2824, 2825, 2826, 2827, 2829,
-      2830, 2831, 2832, 2833, 2834, 2835, 2836, 2837, 2838, 2839, 2840, 2841, 2842, 2843, 2844,
-      2845, 2846, 2847, 2848, 2849, 2850, 2851, 2852, 2853, 2854, 2855, 2856, 2857, 2858, 2859,
-      2860, 2861, 2862, 2863, 2864, 2866, 2867, 2868, 2869, 2870, 2871, 2872, 2873, 2874, 2875,
-      2876, 2877, 2878, 2879, 2880, 2881, 2882, 2883, 2884, 2885, 2886, 2888, 2889, 2956, 2957,
-      2958, 2959, 2991, 2992, 2993, 2994, 2995, 2996, 2997, 2998, 2999]),
+   ("library", [2787, 2788, 2789, 2790, 2791, 2792, 2793, 2794, 2795, 2796, 2797, 2798, 2799, 2800, 2801, 2802, 2803, 2804, 2805,
+      2806, 2807, 2808, 2809, 2810, 2823, 2824, 2825, 2826, 2827, 2829, 2830, 2831, 2832, 2833, 2834, 2835, 2836, 2837,
+      2838, 2839, 2840, 2841, 2842, 2843, 2844, 2845, 2846, 2847, 2848, 2849, 2850, 2851, 2852, 2853, 2854, 2855, 2856,
+      2857, 2858, 2859, 2860, 2861, 2862, 2863, 2864, 2866, 2867, 2868, 2869, 2870, 2871, 2872, 2873, 2874, 2875, 2876,
+      2877, 2878, 2879, 2880, 2881, 2882, 2883, 2884, 2885, 2886, 2887, 2888, 2889, 2954, 2955, 2956, 2957, 2958, 2959,
+      2991, 2992, 2993, 2994, 2995, 2996, 2997, 2998, 2999]),
    ("set idempotence", [2685]),
    ("set-variable lemma", [2782, 2783, 2784, 2785, 2786, 3000]),
    ("function law", []),
@@ -320,10 +319,9 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", []),
    ("user lemma", []),
    ("user lemma at values", []),
-   ("no direction", [2603, 2604, 2613, 2614, 2615, 2616, 2621, 2622, 2653, 2658, 2660, 2697, 2699, 2705, 2736,
-      2755, 2756, 2811, 2812, 2813, 2814, 2828, 2865, 2887, 2890, 2891, 2892, 2893, 2894, 2895,
-      2896, 2954, 2955, 2960, 2961, 2962, 2963, 2964, 2965, 2966, 2967, 2968, 2969, 2970, 2971,
-      2972, 2973, 2974, 2975, 2977, 2978, 2979, 2980, 2981, 2982, 2983, 2984, 2985, 2986, 2987,
+   ("no direction", [2603, 2604, 2613, 2614, 2615, 2616, 2621, 2622, 2653, 2658, 2660, 2697, 2699, 2705, 2736, 2755, 2756, 2811, 2812,
+      2813, 2814, 2828, 2865, 2890, 2891, 2892, 2893, 2894, 2895, 2896, 2960, 2961, 2962, 2963, 2964, 2965, 2966, 2967,
+      2968, 2969, 2970, 2971, 2972, 2973, 2974, 2975, 2977, 2978, 2979, 2980, 2981, 2982, 2983, 2984, 2985, 2986, 2987,
       2988, 2989, 2990])]
 
 /-- The indices of a class. -/
@@ -345,7 +343,7 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 
 /-- The class sizes. -/
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
-    [("function equation", 58), ("rewrite rule", 8), ("priority equation", 0), ("constructor functional", 91), ("subsort", 37), ("injectivity", 16), ("distinctness", 2491), ("no junk", 25), ("function functional", 29), ("hooked functional", 61), ("collection law", 9), ("library", 101), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 1), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 63)] := by
+    [("function equation", 58), ("rewrite rule", 8), ("priority equation", 0), ("constructor functional", 91), ("subsort", 37), ("injectivity", 16), ("distinctness", 2491), ("no junk", 25), ("function functional", 29), ("hooked functional", 61), ("collection law", 9), ("library", 104), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 1), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 60)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -1055,7 +1053,7 @@ def unmapped : List (Nat × String) :=
    (2820, "rewrite rule"), (2821, "rewrite rule"), (2822, "rewrite rule"), (2823, "library"),
    (2824, "library"), (2825, "library"), (2826, "library"), (2844, "library"), (2848, "library"),
    (2851, "library"), (2852, "library"), (2855, "library"), (2885, "library"), (2886, "library"),
-   (2887, "no direction"), (2888, "library"), (2890, "no direction"), (2891, "no direction"),
+   (2887, "library"), (2888, "library"), (2890, "no direction"), (2891, "no direction"),
    (2892, "no direction"), (2893, "no direction"), (2894, "no direction"), (2895, "no direction"),
    (2896, "no direction"), (2899, "function equation"), (2900, "function equation"),
    (2901, "function equation"), (2902, "function equation"), (2911, "function equation"),
