@@ -3515,12 +3515,17 @@ export function parseKoreSentences(source: string): KoreSentenceSequence {
  */
 export interface ExpectedEnd {
   assignment: Record<string, string> | null
-  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported'
+  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable'
   /**
    * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
-   * `refused`; the ticket of `unsupported`; none for `finals`.
+   * `refused`; the ticket of `unsupported`; the `entry` of `unwritable`; none for `finals`.
    */
   ids: string[]
+  /**
+   * The `sort` of an `unwritable` end exactly as written (KORE text, checked as a string only;
+   * compare it through the binding, never as text); absent on every other end.
+   */
+  sort?: string
   /** The number of patterns of a `finals` end, each parsed as a KORE pattern; 0 otherwise. */
   finals: number
   /**
@@ -3590,6 +3595,8 @@ export interface ControlEnd {
   hypotheses: string[] | null
   kind: ExpectedEnd['kind']
   ids: string[]
+  /** As `ExpectedEnd.sort`: on an `unwritable` end only. */
+  sort?: string
   finals: number
 }
 

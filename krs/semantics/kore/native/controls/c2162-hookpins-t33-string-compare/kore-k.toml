@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2162-hookpins-t33-string-compare.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and the one
+#   values of same and before, which the stated values are; none names another value.
+#   The text: a sort T declared with hook{}("STRING.String") and a sort B with hook{}("BOOL.Bool");
+#   symbols same and before declared with hook{}("STRING.eq") and hook{}("STRING.lt") at (T, T) : B;
+#   constants go and c of six arguments at B; the one-value axioms of go and of every c-term; the apart
+#   axiom \not(\and(go, c(X0, .., X5))); and the rewrite axiom go => c(same("a", "a"), same("a", "b"),
+#   before("a", "b"), before("b", "a"), before("a", "ab"), before("a", "a")), each argument a \dv{T}. No
+#   name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. K's text states STRING.eq and STRING.lt at (String, String) : Bool (domains.md:1865,
+#   1869); the argument sorts are declared with STRING.String's sort hook and the result sort with
+#   BOOL.Bool's, so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test, and the theory holds the
+#   hook's value, one element, at every argument (t405 [ruling.kore] (2)).
+#   The strings. Each \dv{T} holds its string literal decoded by KORE's escapes, here none
+#   (kk:t405-hook-attribute (12)): "a", "b" and "ab", strings of Basic Latin characters.
+#   The values, by kk:t33-string-bool-compare, settled, its points: "a" ==String "a" = true, "a" ==String
+#   "b" = false, "a" <String "b" = true, "b" <String "a" = false, "a" <String "ab" = true (a proper
+#   prefix) and "a" <String "a" = false (the order is strict). Each value is the element its Bool
+#   literal denotes (t405 [ruling] (D); domains.md:1084, 1093-1094).
+#   The step. go steps to c(true, false, true, false, true, false), one element by c's one-value axiom,
+#   and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the
+#   apart axiom, so it is final (kk:t06-final-configuration).
+#   The end: that finals pattern, each value its Bool literal. No unsettled entry bears: the end is the
+#   same in every model, and no ticket is answered, both hooks being total and stated at every two
+#   strings.
+
+[inputs]
+DEF = { "$file" = "c2162-hookpins-t33-string-compare.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2162-HOOKPINS-T33-STRING-COMPARE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))))" } }]

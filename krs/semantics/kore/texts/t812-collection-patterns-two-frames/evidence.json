@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t812-collection-patterns-two-frames.k": "0bd0a11579e7d0322a517041354a70846c31238185b410292c13df4f3fe47adb"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t812-collection-patterns-two-frames.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "4b44cd06d0c2ab363cb35d777d3ae2054e23ac82ec80c6821dc1399651c51bc4",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}
