@@ -1798,6 +1798,8 @@ fn assert_reads_with_beside(
             start
         }
     };
+    // A leaf lists its readings by parameter.
+    readings.sort_unstable();
     assert_eq!(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
         [(end, readings, None)],
@@ -2055,58 +2057,211 @@ fn a_machine_integer_division_by_zero_is_the_point_mint_division_by_zero() {
     }
 }
 
-/// kk:t174-chr-off-range's instances: `chrChar(1114112)`, `chrChar(-1)` and `ordChar("ab")`
-/// (and `ordChar("")`), each the open point chr-ord-off-range, whose default `no-value` a
-/// default-mode run takes; a strict run stops there.
+/// kk:t174-chr-off-range's instances, settled: `chrChar(1114112)`, `chrChar(-1)` and
+/// `ordChar("ab")` (and `ordChar("")`) have no value, which the hook gives with no reading in
+/// either mode. The step's rule then applies with no value on its right-hand side, which is
+/// rule-blocks-with-undefined-result's point and no other: a default-mode run records its
+/// `applied-blocks` alone, and a strict run stops there, at that row, not at the hook. Moved: a
+/// default-mode run recorded `no-value` at kk:t174's registry row and a strict run stopped at
+/// that row (cause: CHRROWS, kk:t174 settled). At the `total` `totalChrChar` and
+/// `totalOrdChar` the declaration contradicts the text there, and the application is `\bottom`
+/// as the text states; the declaration states the right-hand side defined, so no reading of
+/// rule-blocks-with-undefined-result is taken either: the run in either mode ends at `go()`,
+/// reading nothing and stopping at no point. Moved: there the application was left
+/// unevaluated, defined, reading nothing, the declaration excluding the row's `no-value`, and
+/// the step applied (cause: CHRROWS).
 #[test]
-fn a_conversion_off_the_code_points_is_the_point_chr_ord_off_range() {
-    let point = OpenPoint::CHR_ORD_OFF_RANGE;
-    for number in [1_114_112, -1] {
-        assert_reads_beside(
-            SCALARS,
-            "doneS",
-            &format!("chrChar{{}}({})", int(number)),
-            point,
-            "no-value",
-            Pick::NoValue,
+fn a_conversion_off_the_code_points_has_no_value_and_reads_nothing() {
+    let applications = [1_114_112, -1]
+        .map(|number| ("doneS", format!("{{}}({})", int(number))))
+        .into_iter()
+        .chain(["ab", ""].map(|text| {
+            (
+                "doneI",
+                format!(r#"{{}}(\dv{{SortString{{}}}}("{text}"))"#),
+            )
+        }))
+        .flat_map(|(wrap, arguments)| {
+            let (partial, total) = if wrap == "doneS" {
+                ("chrChar", "totalChrChar")
+            } else {
+                ("ordChar", "totalOrdChar")
+            };
+            [partial, total].map(|symbol| (wrap, format!("{symbol}{arguments}")))
+        });
+    for (wrap, application) in applications {
+        let definition = totals_definition(wrap, &application);
+        let start = format!("{:?}", internal_term(&definition, "go{}()"));
+        if application.starts_with("total") {
+            for mode in MODES {
+                let result = run(&definition, "go{}()", mode);
+                assert_eq!(
+                    leaves(&result),
+                    [(start.clone(), vec![], None)],
+                    "{application}: {mode:?} {:?}",
+                    result
+                        .leaves
+                        .iter()
+                        .map(|leaf| &leaf.halt_reason)
+                        .collect::<Vec<_>>()
+                );
+                assert_eq!(
+                    hook_contradictions(&result),
+                    [(internal_term(&definition, &application), true)],
+                    "{application}: {mode:?} {:#?}",
+                    result.contradicted_claims
+                );
+            }
+            continue;
+        }
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+            [(start.clone(), vec![APPLIED_BLOCKS], None)],
+            "{application}: default"
         );
+        assert_stops_at_blocking(&definition, "go{}()");
     }
-    for text in ["ab", ""] {
-        assert_reads_beside(
-            SCALARS,
-            "doneI",
-            &format!(r#"ordChar{{}}(\dv{{SortString{{}}}}("{text}"))"#),
-            point,
-            "no-value",
-            Pick::NoValue,
+}
+
+/// The applications whose `total` claim a run noted contradicted by their own hook
+/// (`ContradictingAxiom::Hook`), each with whether the record is ground; a claim of any other
+/// kind fails the test.
+fn hook_contradictions(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<(Term, bool)> {
+    result
+        .contradicted_claims
+        .iter()
+        .map(|claim| {
+            let total = claim.total().expect("only total claims are contradicted");
+            let k_rust_backend::simplify::ContradictingAxiom::Hook(hook) = &total.axiom else {
+                panic!("an equation's record: {total:#?}");
+            };
+            assert_eq!(total.rule_id, format!("builtin:{hook}"));
+            assert_eq!(total.undefined_term, total.application);
+            (total.application.clone(), claim.ground)
+        })
+        .collect()
+}
+
+/// A `total` symbol whose hook's settled answer is `\bottom` at defined arguments, reached
+/// through a `total` equation `viaChr(X) = totalChrChar(X)`: the hook's record is the innermost
+/// contradiction and the only one named; `viaChr`'s equation is not, its result being undefined
+/// only because `totalChrChar`'s two axioms contradict each other (kk:t340, kk:t174).
+#[test]
+fn a_total_hook_stating_no_value_is_the_contradiction_named_not_the_equation_reaching_it() {
+    let via = r#"
+  symbol viaChr{}(SortInt{}) : SortString{} [function{}(), total{}()]
+  axiom{R} \implies{R}(
+    \and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, N:SortInt{}), \top{R}())),
+    \equals{SortString{}, R}(
+      viaChr{}(X0:SortInt{}),
+      \and{SortString{}}(totalChrChar{}(N:SortInt{}), \top{SortString{}}())
+    )
+  ) [label{}("via-chr")]
+"#;
+    let definition = definition(&format!(
+        "{SCALARS}\n{TOTALS}\n{via}\n{}",
+        go("go{}()", "doneS", &format!("viaChr{{}}({})", int(-1)))
+    ));
+    for mode in MODES {
+        let result = run(&definition, "go{}()", mode);
+        assert_eq!(
+            hook_contradictions(&result),
+            [(
+                internal_term(&definition, &format!("totalChrChar{{}}({})", int(-1))),
+                true
+            )],
+            "{mode:?} {:#?}",
+            result.contradicted_claims
         );
     }
 }
 
-/// kk:t712-chrchar-surrogate's instances: `chrChar(55296)` and `chrChar(57343)`, a surrogate's
-/// number, each the open point chrchar-surrogate-number, whose default is `no-value`. At the
-/// partial `chrChar` a default-mode run takes the default, records it, and the step has no
-/// successor; a strict run stops there. Moved: `no-value` was krust's own pick at a row decided
-/// `rest`, and is now the row's default, the same value (cause: KCore's rel51). At
-/// the `total` `totalChrChar` the declaration excludes `no-value`: the step applies, and a run
-/// in either mode leaves the application unevaluated, a value the declaration states and the
-/// definition does not determine, taking no reading and stopping nowhere, as at every decided
-/// reading a `total` declaration excludes (`builtin::at_open_point`). Moved: at
-/// `totalChrChar` a default-mode run recorded the pick `unspecified` and a strict run stopped;
-/// before that the default-mode run recorded nothing (cause: KCore's rel51 makes `no-value` the
-/// row's default, which is no pick).
+/// A hook route record cites the entry that settles its own hook's no value at the
+/// application, not one entry for every hook: `chrChar(-1)` is kk:t174-chr-off-range's,
+/// `String2Int("abc")` and `String2Base("g", 16)` (off the radix's digits) are
+/// kk:t466-string-int-conversions-off-syntax's, and `String2Base("12", 37)` (a radix outside
+/// `2..36`) is kk:t173-string2base-sign's. Moved: every hook route record cited
+/// kk:t174-chr-off-range (cause: the CHRROWS, PENDROWS co-land, String2Int off INT's syntax
+/// settled as no value).
 #[test]
-fn a_surrogate_number_is_the_point_chrchar_surrogate_number_where_krust_picks_no_value() {
-    let point = OpenPoint::CHRCHAR_SURROGATE_NUMBER;
-    assert!(point.parameter().choice.admits("no-value"));
-    assert!(!point.parameter().krust_pick("no-value"));
+fn a_contradicted_total_hook_cites_the_entry_that_settles_its_no_value() {
+    let conversions = r#"
+  hooked-symbol totalString2Int{}(SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.string2int")]
+  hooked-symbol totalString2Base{}(SortString{}, SortInt{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.string2base")]
+"#;
+    let string = |text: &str| format!(r#"\dv{{SortString{{}}}}("{text}")"#);
+    for (wrap, application, entry) in [
+        (
+            "doneS",
+            format!("totalChrChar{{}}({})", int(-1)),
+            "kk:t174-chr-off-range",
+        ),
+        (
+            "doneI",
+            format!("totalString2Int{{}}({})", string("abc")),
+            "kk:t466-string-int-conversions-off-syntax",
+        ),
+        (
+            "doneI",
+            format!("totalString2Base{{}}({}, {})", string("g"), int(16)),
+            "kk:t466-string-int-conversions-off-syntax",
+        ),
+        (
+            "doneI",
+            format!("totalString2Base{{}}({}, {})", string("12"), int(37)),
+            "kk:t173-string2base-sign",
+        ),
+    ] {
+        let definition = definition(&format!(
+            "{SCALARS}\n{TOTALS}\n{conversions}\n{}",
+            go("go{}()", wrap, &application)
+        ));
+        for mode in MODES {
+            let result = run(&definition, "go{}()", mode);
+            assert_eq!(
+                hook_contradictions(&result),
+                [(internal_term(&definition, &application), true)],
+                "{application}: {mode:?} {:#?}",
+                result.contradicted_claims
+            );
+            let entries = result
+                .contradicted_claims
+                .iter()
+                .map(|claim| claim.total().and_then(|total| total.hook_entry()))
+                .collect::<Vec<_>>();
+            assert_eq!(entries, [Some(entry)], "{application}: {mode:?}");
+        }
+    }
+}
+
+/// kk:t712-chrchar-surrogate's instances: `chrChar(55296)` and `chrChar(57343)`, a surrogate's
+/// number, each the open point string-surrogate-code-points (kk:t802-string-surrogate-characters,
+/// whose readings t712's are), default `scalar-values-only`, under which no character has the
+/// number. At the partial `chrChar` a default-mode run takes the default, records it, and the
+/// step has no successor; a strict run stops there. Moved: the point was kk:t712's own row,
+/// default `no-value`, now an alias of `scalar-values-only`, the same value (cause: CHRROWS).
+/// Moved: `no-value` was krust's own pick at a row decided `rest` before (cause: KCore's
+/// rel51). At the `total` `totalChrChar` the declaration excludes the default's no value: the
+/// step applies, and a run in either mode leaves the application unevaluated, a value the
+/// declaration states and the definition does not determine, taking no reading and stopping
+/// nowhere, as at every decided reading a `total` declaration excludes
+/// (`builtin::at_open_point`). Moved: at `totalChrChar` a default-mode run recorded the pick
+/// `unspecified` and a strict run stopped; before that the default-mode run recorded nothing
+/// (cause: KCore's rel51).
+#[test]
+fn a_surrogate_number_is_the_point_string_surrogate_code_points() {
+    let point = OpenPoint::STRING_SURROGATE_CODE_POINTS;
+    assert!(point.parameter().choice.admits("scalar-values-only"));
+    assert!(!point.parameter().krust_pick("scalar-values-only"));
     for number in [0xd800, 0xdfff] {
         assert_reads_beside(
             SCALARS,
             "doneS",
             &format!("chrChar{{}}({})", int(number)),
             point,
-            "no-value",
+            "scalar-values-only",
             Pick::NoValue,
         );
         let application = format!("totalChrChar{{}}({})", int(number));
@@ -3981,7 +4136,7 @@ fn float(text: &str) -> String {
 /// float-nan-sign-after-negation (`sign-kept`) and rangemap-choice-which-key (`least-first`).
 ///
 /// Moved: the sites were also those of find-negative-index, rfind-below-zero,
-/// search-at-length, count-empty-needle, replace-empty-needle, chrchar-surrogate-number and
+/// search-at-length, count-empty-needle, replace-empty-needle, kk:t712's former row and
 /// replaceat-empty-off-range, rows decided `rest` with krust's pick; none gives `rest` now, so
 /// none is a site of this test (cause: KCore's rel51, which drops find-negative-index and makes
 /// krust's value each other row's default, and KCore's rel44a, which decides
@@ -4819,10 +4974,9 @@ fn a_total_declaration_excludes_a_chosen_reading_that_gives_no_value() {
     let pair = list(&[1, 2]);
     let one = r#"\dv{SortFloat{}}("1.0")"#;
     let quotient = format!("{}, {}", mint("7p8"), mint("0p8"));
-    let ab = r#"\dv{SortString{}}("ab")"#;
     // (wrap, the application at the total symbol, at the partial one, the point, the reading
     // the partial symbol's run records)
-    let cases: [(&str, String, String, OpenPoint, &str); 9] = [
+    let cases: [(&str, String, String, OpenPoint, &str); 8] = [
         (
             "doneK",
             format!("totalGet{{}}({pair}, {})", int(2)),
@@ -4873,19 +5027,15 @@ fn a_total_declaration_excludes_a_chosen_reading_that_gives_no_value() {
             OpenPoint::COLLECTION_ORDER_AND_CHOICE,
             "empty-no-value",
         ),
+        // Moved: `chrChar(-1)` and `ordChar("ab")` were sites, kk:t174's registry row giving
+        // `no-value`; settled, they read nothing and have no value at the `total` symbols too
+        // (`a_conversion_off_the_code_points_has_no_value_and_reads_nothing`; cause: CHRROWS).
         (
             "doneS",
-            format!("totalChrChar{{}}({})", int(-1)),
-            format!("chrChar{{}}({})", int(-1)),
-            OpenPoint::CHR_ORD_OFF_RANGE,
-            "no-value",
-        ),
-        (
-            "doneI",
-            format!("totalOrdChar{{}}({ab})"),
-            format!("ordChar{{}}({ab})"),
-            OpenPoint::CHR_ORD_OFF_RANGE,
-            "no-value",
+            format!("totalChrChar{{}}({})", int(0xd800)),
+            format!("chrChar{{}}({})", int(0xd800)),
+            OpenPoint::STRING_SURROGATE_CODE_POINTS,
+            "scalar-values-only",
         ),
     ];
     let declarations = format!("{SCALARS}\n{TOTALS}");

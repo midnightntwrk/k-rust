@@ -72,6 +72,11 @@ use crate::support::{
 /// A term node's hookless-literal mark (`hookless_literal` in its attributes, one line) was added
 /// after that. Its unmarked line is left out: no term these fixtures build holds a domain value
 /// of a sort without a hook, so it is `false` on every node; a marked node still moves the pin.
+/// A contradicted `total` record's equation attributes (`ContradictedTotal::attributes`) became
+/// `ContradictedTotal::axiom`, `Equation(..)` around the same attributes, when a hook's stated
+/// no value became a second way to contradict the claim (`ContradictingAxiom::Hook`). The pins
+/// T8, T9, T13 and T16, whose records are all `dead`'s equation, were re-taken with it: their
+/// renderings, with that one field mapped back to the old shape, give the old digests.
 fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
     let rendered = format!("{value:#?}");
     // The facts written sentences state of a symbol (`SymbolAttributes::stated_facts`) were
@@ -4563,7 +4568,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "8fc756cade33ff27ac9a9af28db2b042f5a1d3ee5c746e77b2bf74723a5d2b72",
+        "804cea92004f17fde91267715afe8205fa840f803dca91793bdef31b2ad1f8ed",
     );
 }
 
@@ -4633,7 +4638,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "81136d015a8ffe8f6ac3384bedce5cf1931191be1dc91e1b360271c14856735c",
+        "60c26f7fa566588943a4ea2ea28fa7e62c4dcc110dfeb4867258d80712cd7ffe",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -4847,7 +4852,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "bd3722aa1b1b07d22bed1080b13901cf7dd76428d431aac3c3e801b4db44f534",
+        "6f9a082bb755c284e0fcd9ffae0134234687b2ac762ad4663821e538f3a2ba03",
     );
 }
 
@@ -4972,7 +4977,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "831ab2d9db4e5f2cf9b73994fdf71cbe8736b85c22a69117dba2a0565ac5ec2a",
+        "ea6d7a2c394a6cecd37e05822bba3cb603e62231021428a6031dbf48f5058784",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());

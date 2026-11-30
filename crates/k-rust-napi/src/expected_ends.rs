@@ -41,16 +41,21 @@ pub enum EndKind {
     /// the value is settled, only its writing is missing. Its entry is the end's one id and its
     /// sort is [`ExpectedEnd::sort`].
     Unwritable,
+    /// `undetermined = { entry }`: the text's models disagree on the finals, so the text
+    /// determines no finals list; `entry` states the disagreement. A terminal end: no finals list
+    /// is the expected one. Its entry is the end's one id.
+    Undetermined,
 }
 
 impl EndKind {
-    const ALL: [EndKind; 6] = [
+    const ALL: [EndKind; 7] = [
         EndKind::Finals,
         EndKind::Nomodel,
         EndKind::Open,
         EndKind::Refused,
         EndKind::Unsupported,
         EndKind::Unwritable,
+        EndKind::Undetermined,
     ];
 
     /// The end's key in `entry.toml`, which is also its `kind` in the JSON.
@@ -62,6 +67,7 @@ impl EndKind {
             EndKind::Refused => "refused",
             EndKind::Unsupported => "unsupported",
             EndKind::Unwritable => "unwritable",
+            EndKind::Undetermined => "undetermined",
         }
     }
 
@@ -77,7 +83,7 @@ pub struct ExpectedEnd {
     pub assignment: Option<BTreeMap<String, String>>,
     pub kind: EndKind,
     /// An open end's ids in written order; the one id of `nomodel` and `refused`; the ticket of
-    /// `unsupported`; the `entry` of `unwritable`; none for `finals`.
+    /// `unsupported`; the `entry` of `unwritable` and `undetermined`; none for `finals`.
     pub ids: Vec<String>,
     /// The `sort` of an `unwritable` end, exactly as written (a KORE sort's text, which this
     /// reader checks only as a string); `None` for the other forms.
@@ -584,7 +590,7 @@ fn read_end(
         }
         let kind = EndKind::of_key(key).ok_or_else(|| {
             format!(
-                "{entry}: {name} has the unknown key {key:?}; an end is one of finals, nomodel, open, refused, unsupported, unwritable"
+                "{entry}: {name} has the unknown key {key:?}; an end is one of finals, nomodel, open, refused, unsupported, unwritable, undetermined"
             )
         })?;
         keys.push((kind, value));
@@ -607,6 +613,7 @@ fn read_end(
             sort = Some(written_sort);
             (vec![id], Vec::new())
         }
+        EndKind::Undetermined => (vec![read_undetermined(entry, name, value)?], Vec::new()),
     };
     Ok(ExpectedEnd {
         assignment,
@@ -647,6 +654,25 @@ fn read_unwritable(
         string(entry, name, &format!("unwritable.{key}"), value)
     };
     Ok((field("sort")?, field("entry")?))
+}
+
+/// The `entry` of an `undetermined` end: a table of exactly that one key, a string.
+fn read_undetermined(entry: &str, name: &str, value: &toml::Value) -> Result<String, String> {
+    let toml::Value::Table(table) = value else {
+        return Err(format!(
+            "{entry}: {name} undetermined is a {}, not a table of entry",
+            value.type_str()
+        ));
+    };
+    if let Some(key) = table.keys().find(|key| key.as_str() != "entry") {
+        return Err(format!(
+            "{entry}: {name} undetermined has the unknown key {key:?}; its one key is entry"
+        ));
+    }
+    let value = table
+        .get("entry")
+        .ok_or_else(|| format!("{entry}: {name} undetermined has no entry"))?;
+    string(entry, name, "undetermined.entry", value)
 }
 
 fn string(entry: &str, name: &str, key: &str, value: &toml::Value) -> Result<String, String> {

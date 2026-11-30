@@ -21,7 +21,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-pub const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/k/");
+/// This directory, in the checkout the test reads (`kink_patch::repo`).
+pub fn dir() -> std::path::PathBuf {
+    kink_patch::repo::kink_root().join("testdata/k")
+}
 
 /// The definitions of this directory that load but that k-rust refuses to compile, with the
 /// native compilation stage and two fragments of the detail. Tests that walk the directory pin the
@@ -88,7 +91,7 @@ pub fn load(name: &str) -> Baseline {
         .strip_suffix(".k")
         .expect("a .k file")
         .to_ascii_uppercase();
-    load_path(&Path::new(DIR).join(name), &main_module)
+    load_path(&dir().join(name), &main_module)
 }
 
 pub fn load_path(path: &Path, main_module: &str) -> Baseline {

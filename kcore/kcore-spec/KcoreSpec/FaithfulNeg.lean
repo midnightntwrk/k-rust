@@ -1043,7 +1043,7 @@ theorem consSort_shape {s : Srt} (hs : s ∈ consSorts c) {w : GroundTerm} (hw :
     | bool _ => simp only [dvOK, hcs] at hok; exact hb (beq_iff_eq.mp hok)
     | tok t =>
       simp only [dvOK, hcs, Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem, Bool.and_eq_true] at hok
-      rcases hok with ((h | h) | h) | ⟨h | h, -⟩
+      rcases hok with ((h | h) | ⟨h, -⟩) | ⟨h | h, -⟩
       · exact hk h
       · exact (genWf_lit hg hs).1 h
       · exact ht h
@@ -1623,7 +1623,7 @@ theorem apartSort_of_sorted (hg : genWf c = true) [OvlOK c] {v : GroundTerm} {s 
       rw [hok.1]; exact apart_of_distinct float_distinct
     | tok t =>
       simp only [dvOK, hcs, Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem, Bool.and_eq_true] at hok
-      rcases hok with ((h | h) | h) | ⟨h | h, -⟩
+      rcases hok with ((h | h) | ⟨h, -⟩) | ⟨h | h, -⟩
       · rw [h]; exact genWf_kcv
       · rw [h]; exact apart_of_distinct string_distinct
       · exact apart_of_distinct (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))))

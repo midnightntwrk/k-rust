@@ -946,7 +946,7 @@ theorem value_E_eq (hctor : c.ctorSigs.all (·.result != E) = true) (hovl : c.ov
     | bool _ => simp only [dvOK, plus_lib, hcs, beq_iff_eq] at hd; exact absurd hd hb
     | float _ _ _ => simp only [dvOK, plus_lib, hcs, Bool.and_eq_true, beq_iff_eq] at hd; exact absurd hd.1 hf
     | tok t =>
-      simp only [dvOK, plus_lib, hcs, ht, hbs, Bool.or_false, Bool.and_eq_true, Bool.or_eq_true,
+      simp only [dvOK, plus_lib, hcs, ht, hbs, Bool.false_and, Bool.or_false, Bool.and_eq_true, Bool.or_eq_true,
         beq_iff_eq] at hd
       rcases hd with (hd | hd) | ⟨hd, -⟩
       · exact absurd hd hk

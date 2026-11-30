@@ -715,7 +715,7 @@ theorem shape_or_distinct_own [OvlOK c] {v : GroundTerm} {s : Srt} (hv : c.sortO
       rw [hok.1]; exact float_distinct
     | tok t =>
       simp only [dvOK, hcs, Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem, Bool.and_eq_true] at hok
-      rcases hok with ((h | h) | h) | ⟨h | h, -⟩
+      rcases hok with ((h | h) | ⟨h, -⟩) | ⟨h | h, -⟩
       · rw [h]; exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (by simp)))
       · rw [h]; exact string_distinct
       · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h)))

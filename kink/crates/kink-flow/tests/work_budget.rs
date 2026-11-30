@@ -51,7 +51,7 @@ fn fixture(test: &str, factor: u64) -> PathBuf {
         .join(test);
     let _ = fs::remove_dir_all(&dir);
     copy_dir(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/loop"),
+        &kink_patch::repo::kink_root().join("testdata/flow/loop"),
         &dir,
     );
     let manifest = dir.join("FLOW-search.toml");
@@ -260,8 +260,7 @@ mod kink_tier {
         // Under the fixture's clock and a factor so large that the clock fires first, the watchdog
         // stops countdown: a timeout, which depends on the host's load, so it is not written and
         // the next command runs it again (twice's agreement is cached under this context).
-        let clocked =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/loop/FLOW-search.toml");
+        let clocked = kink_patch::repo::kink_root().join("testdata/flow/loop/FLOW-search.toml");
         let dir = manifest.parent().unwrap().with_file_name("loop-clock");
         let _ = fs::remove_dir_all(&dir);
         copy_dir(clocked.parent().unwrap(), &dir);
@@ -301,7 +300,7 @@ mod kink_tier {
             .join(format!("kink-flow-work-{}", std::process::id()))
             .join(test);
         let _ = fs::remove_dir_all(&dir);
-        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/diamonds");
+        let from = kink_patch::repo::kink_root().join("testdata/flow/diamonds");
         copy_dir(
             &if unguarded {
                 from.join("unguarded")

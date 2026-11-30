@@ -189,7 +189,7 @@ mod kink_tier {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/a1/refusals.k"),
+            kink_patch::repo::kink_root().join("testdata/k/a1/refusals.k"),
             dir.join("refusals.k"),
         )
         .unwrap();
