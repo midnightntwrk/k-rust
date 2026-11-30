@@ -1196,7 +1196,9 @@ module KORE-NATIVE
   // kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1): axiom{} \or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)),
   // \bottom{Y}()), up to renaming V, inj the symbol declared with sortInjection{}(), Y a cell
   // collection's sort and C its instance sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's
-  // test (instanceSort).
+  // test (instanceSort): Y hooked SET.Set, MAP.Map or LIST.List, C the element's argument sort for
+  // SET.Set and LIST.List and its second for MAP.Map (t446 (1)'s conditions; a List collection's
+  // since 2026-11-30, kk:t813-list-cell-collection [ruling.kore] (3), rule t405-cell-test-list).
   rule erratumOf(errCx(Sy, At, Cs), axiom { Vs:KoreSortVars } \or { Y:KoreSort } ( `kore'Patterns`(
                   \exists { Y } ( `kore'ElemVar`(V:KoreId, C:KoreSort) , `kore'App`(I:KoreSymbolId, `kore'Sorts`(C, `kore'Sorts`(Y, .KoreSorts)), `kore'Patterns`(`kore'ElemVar`(V, C), .KorePatterns)) ),
                   `kore'Patterns`(\bottom { Y } ( ), .KorePatterns)) ) _:KoreAttrs)
@@ -1268,12 +1270,19 @@ module KORE-NATIVE
   rule declSSS(_, _) => false [owise]
 
   // kk:t405-hook-attribute [ruling.kore] (5)'s reader's test, from the written text alone. A sort S
-  // with no sort parameter declared with hook{}("SET.Set") or hook{}("MAP.Map") is a cell
-  // collection's sort where (a) S is the argument sort of a symbol declared with cell{}() (read as
-  // one argument, S: a reading this lane added from (a)'s "the argument sort", which states no
-  // number of arguments; not settled, KERR Q2), and (b) the symbol S's element{}() attribute names is declared at (C) for SET.Set,
-  // at (K, C) for MAP.Map, C the result sort of a symbol declared with cell{}() (the instance) and,
-  // for MAP.Map, K that symbol's first argument sort. instanceSort gives C, or noSort where S fails.
+  // with no sort parameter declared with hook{}("SET.Set"), hook{}("MAP.Map") or hook{}("LIST.List")
+  // is a cell collection's sort where (a) S is the argument sort of a symbol declared with cell{}()
+  // (read as one argument, S: a reading this lane added from (a)'s "the argument sort", which states no
+  // number of arguments; not settled, KERR Q2), and (b) the symbol S's element{}() attribute names is
+  // declared at (C) for SET.Set and for LIST.List, at (K, C) for MAP.Map, C the result sort of a symbol
+  // declared with cell{}() (the instance) and, for MAP.Map, K that symbol's first argument sort.
+  // instanceSort gives C, or noSort where S fails. The test tells a List cell collection's sort
+  // (kk:t813-list-cell-collection's YCellList), and its readers here are t446's erratum (above) and
+  // t35's (which no LIST.List sort reaches: c1Sym admits SET.concat at a SET.Set sort only). The
+  // convention (5) states at a sort that passes is a SET or MAP collection's alone: what the LIST
+  // hooks state at a List collection's sort is kk:t207-hook-result-sort (6)'s point (t405
+  // [ruling.kore] (5)), so the convention's reader, cellSort (section 12), is never asked of a
+  // List collection (cellSym admits no collList) and keeps the gate's ticket there.
   syntax MaybeSort ::= instanceSort(Map, Map, List, KoreSort)     [function, total, symbol(instanceSort)]
                      | instanceBy(Map, List, KoreSort, String, ElemOf) [function, total, symbol(instanceBy)]
                      | instanceAt(List, KoreSort, String, SymDecl) [function, total, symbol(instanceAt)]
@@ -1283,6 +1292,10 @@ module KORE-NATIVE
   rule instanceSort(Sy, At, Cs, `kore'Sort'App`(N:KoreId, .KoreSorts))
     => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "MAP.Map", elemOf({At:Map [ N ]}:>List, noElem))
     requires N in_keys(At) andBool hookIs(At, N, "MAP.Map") andBool notBool hookIs(At, N, "SET.Set")   // exclusive of the rule above as written, so the pair joins
+  rule [t405-cell-test-list]: instanceSort(Sy, At, Cs, `kore'Sort'App`(N:KoreId, .KoreSorts))
+    => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "LIST.List", elemOf({At:Map [ N ]}:>List, noElem))
+    requires N in_keys(At) andBool hookIs(At, N, "LIST.List") andBool notBool hookIs(At, N, "SET.Set")
+             andBool notBool hookIs(At, N, "MAP.Map")   // exclusive of the two rules above as written
   rule instanceSort(_, _, _, _) => noSort [owise]
   rule instanceBy(Sy, Cs, S:KoreSort, H, elemIs(E:KoreSymbolId)) => instanceAt(Cs, S, H, {Sy:Map [ E ]}:>SymDecl) requires E in_keys(Sy)
   rule instanceBy(_, _, _, _, _) => noSort [owise]
@@ -1290,6 +1303,9 @@ module KORE-NATIVE
     requires collCell(Cs, S) andBool keyedInst(Cs, noSort, C)
   rule instanceAt(Cs, S:KoreSort, "MAP.Map", sym(_, `kore'Sorts`(K:KoreSort, `kore'Sorts`(C:KoreSort, .KoreSorts)), _, _)) => someSort(C)
     requires collCell(Cs, S) andBool keyedInst(Cs, someSort(K), C)
+  // (b) for LIST.List, as for SET.Set: the element at (C) alone (t405 [ruling.kore] (5); t813 kore.txt:36, 30).
+  rule instanceAt(Cs, S:KoreSort, "LIST.List", sym(_, `kore'Sorts`(C:KoreSort, .KoreSorts), _, _)) => someSort(C)
+    requires collCell(Cs, S) andBool keyedInst(Cs, noSort, C)
   rule instanceAt(_, _, _, _) => noSort [owise]
   // (a): a cell symbol at (S), one argument by the lane's reading above; (b): a cell symbol of result
   // C, and of first argument K where K is given.
@@ -12091,12 +12107,15 @@ module KORE-NATIVE
   rule rangeSort() => `kore'Sort'App`(#token("SortRange", "KoreId"), .KoreSorts)
 
   // A cell collection's unit, element and concatenation (slice C3, node COLLSLICE). By
-  // kk:t405-hook-attribute [ruling.kore] (5), a sort S declared with hook{}("SET.Set") or
-  // hook{}("MAP.Map") is a cell collection's sort when (a) S is the argument sort of a symbol declared
-  // with cell{}() and (b) the symbol S's element{}() attribute names is declared at (C) for SET.Set,
-  // at (K, C) for MAP.Map, C the result sort of a symbol declared with cell{}() and K that symbol's
-  // first argument sort: instanceSort (section 3, "errata"), over the cell declarations in scope
-  // (cellsIn). It reads declarations and attributes alone, never a name. At such an S, (5) states
+  // kk:t405-hook-attribute [ruling.kore] (5), a sort S declared with hook{}("SET.Set"),
+  // hook{}("MAP.Map") or hook{}("LIST.List") is a cell collection's sort when (a) S is the argument
+  // sort of a symbol declared with cell{}() and (b) the symbol S's element{}() attribute names is
+  // declared at (C) for SET.Set and LIST.List, at (K, C) for MAP.Map, C the result sort of a symbol
+  // declared with cell{}() and K that symbol's first argument sort: instanceSort (section 3,
+  // "errata"), over the cell declarations in scope (cellsIn). It reads declarations and attributes
+  // alone, never a name. (5)'s convention is stated at a SET or MAP collection's sort only; at a List
+  // collection's what the LIST hooks state is kk:t207-hook-result-sort (6)'s point, so cellSym admits
+  // no collList and cellSort is asked of collSet and collMap alone. At a SET or MAP such S, (5) states
   // the symbols at S hooked with the unit, element and concatenation hooks of S's own domain: the
   // unit at () : S, the concatenation at (S, S) : S, and the element at S's element's own places,
   // (C) or (K, C), where (2)'s test has SortKItem{}. One predicate, cellSort, read once per symbol,
@@ -14616,7 +14635,8 @@ module KORE-NATIVE
   // reads there (cellSort, section 12), so an end writes a cell collection in the form c1Sym's
   // values have; (5) states the values of S as the finite collections of its instances, a Set's or
   // a Map's (kk:t34-collection-values at S), whose elements have no order of their own either. A
-  // List cell collection is kk:t207-hook-result-sort's open point, not (5)'s, and is not read here.
+  // List cell collection's sort, which (5)'s test tells, has no values (5) states: what the LIST
+  // hooks state there is kk:t207-hook-result-sort (6)'s point, and it is not read here.
   // A symbol whose K production says assoc or comm is no collection here (kompile writes no
   // comm{}(): SCHEMA 2.3).
   //
