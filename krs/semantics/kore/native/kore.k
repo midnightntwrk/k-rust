@@ -1371,11 +1371,13 @@ module KORE-NATIVE
   //         carry the missing fact as a condition (the start inside the left side, or outside it);
   //         section 5b computes it in CONDNF's normal form (../SCHEMA.md 2.3) where its argument
   //         holds, and the ticket is the interim answer elsewhere, among it where a symbol of the
-  //         two is hooked and the hook's equations, not read, may state it ([t423-condnf-read]);
+  //         two is hooked and the hook's equations, not read, may state it ([t423-condnf-read]),
+  //         or where a sentence no reader takes may bear on it ([t423-condnf-unread]);
   //       one way: the same end: whether L and T meet is then a fact the theory does not decide,
   //         \ceil(\and(L, T)), whatever symbol's injectivity it turns on, and section 5b splits on
   //         it (since KDC26 at a shared head), except where the symbol is hooked, whose hook's
-  //         equations, not read, may state the fact ([t423-condnf-read]);
+  //         equations, not read, may state the fact ([t423-condnf-read]), or where a sentence no
+  //         reader takes may bear on it ([t423-condnf-unread]);
   //       one value: t423 (7) rules that a text leaving a result's one value unstated has no end of
   //         that kind, and no entry rules what it has: the ticket stands for that point.
   // A term of a sort that no rule has is final whatever its symbols state, so a text with no
@@ -4132,8 +4134,9 @@ module KORE-NATIVE
   // is not split on (openVerdicts, splitCount), or beside W3's, or beside a left side with
   // variables; a left side with variables whose right side names one of them; a requires (but
   // W3's); a verdict that rests on a fact of a hooked symbol ([t423-condnf-read]: the hook's
-  // equations, which kore.k does not read for it, may state it; c1784, r|->'s one-way fact);
-  // and a verdict that rests on another fact (a one-value fact, an overload family's ticket
+  // equations, which kore.k does not read for it, may state it; c1784, r|->'s one-way fact); a
+  // verdict a sentence no reader takes may bear on ([t423-condnf-unread]; c1881 and c1940, the
+  // overload axiom of a family with a function production); and a verdict that rests on another fact (a one-value fact, an overload family's ticket
   // KK-OVL-UNCOVERED). A one-way fact no sentence states is split on as an apart fact is (KDC26,
   // below a shared head). The current state's conditions ride in the readings as pCond, which
   // only this section reads; a run where no split was made never holds it.
@@ -4269,6 +4272,7 @@ module KORE-NATIVE
   rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
     requires condTaken(L) andBool condRhsOk(L, R)
      andBool splitRead(Cx, lhsTerm(L), T)
+     andBool notBool unreadBears(cxSens(Cx), cxAt(Cx), cxSy(Cx), symsIn(lhsTerm(L)) |Set symsIn(T), factSorts(cxSy(Cx), lhsTerm(L)) |Set factSorts(cxSy(Cx), T))
   rule splitWhere(_, _, _, _, _) => noSplit [owise]
   // The split's ground is a fact the theory does not decide (kk:t423-unstated-fact-conditional-end
   // (6)(ii)); a verdict undecided because kore.k does not read a sentence that states the fact is
@@ -4287,11 +4291,8 @@ module KORE-NATIVE
   // only the comparison is read. Its limits: it supplies the facts one way only (apart, one way),
   // so a verdict a hook would decide by equating two terms (p(h(a)) against p(h(b)), p with no
   // one-way fact, where h's hook made h(a) and h(b) one element) is the same term under both and
-  // is split on; and it gates no other source kore.k does not read: a stated sentence no reader
-  // takes (cxUnread, section 6), which may state a fact of the symbols it applies (supplied
-  // likewise, the test would keep the ticket also where such a sentence does not bear, as at
-  // c1660's k(c) = a, which states nothing of k at a and b), and the overload axiom kore.k does not
-  // invert at a function (c1881 and c1940, whose waivers' tickets 5b's split now replaces).
+  // is split on. The other source kore.k does not read, a stated sentence no reader takes, is gated
+  // by its own rule below ([t423-condnf-unread]).
   syntax Bool ::= splitRead(Ctx, KorePattern, KorePattern) [function, total, symbol(splitRead)]
   syntax Facts ::= readSupplied(Facts, List, List) [function, total, symbol(readSupplied)]   // the unread symbols, the symbols of L and T
   syntax List ::= symsList(KorePattern)         [function, total, symbol(symsList)]   // the symbols a pattern applies, as symsIn's Set, listed (repeats kept)
@@ -4320,6 +4321,74 @@ module KORE-NATIVE
   rule apartOne(F:KoreSymbolId, ListItem(G:KoreSymbolId) Ls)
     => #if G =/=K F #then ListItem(dpair(F, G)) ListItem(dpair(G, F)) #else .List #fi apartOne(F, Ls)
   rule apartOne(F:KoreSymbolId, ListItem(_) Ls) => apartOne(F, Ls) [owise]
+  // The other source kore.k does not read: a stated sentence no reader takes (unreadSens, section
+  // 6; at c1881 and c1940 the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)), which no fact
+  // reader takes and from which kore.k does not invert dblInt). Such a sentence may state the fact
+  // the verdict rests on, so where it may bear on it the split is not taken and the ticket stands
+  // (kk:t423-unstated-fact-conditional-end (6)(ii): the split's ground is a fact the theory does
+  // not decide; k-rust-a8's ruling of 2026-11-30, SPLITGATE2: an unread sentence blocks the split
+  // where it could bear on the fact, per sentence, by a test that may block where nothing bears and
+  // never splits where something could). Whether a sentence decides a fact is a question about
+  // every model of the theory, which kore.k does not answer; the test over-approximates it from
+  // the sentence's form. A sentence can bear on the fact that T meets L only by constraining the
+  // value of a symbol at the elements L and T denote, or the elements of a sort they are of. So it
+  // is counted as bearing where (rule [t423-condnf-unread]):
+  //   (i)   it applies a symbol L or T applies (symsIn);
+  //   (ii)  a sort it is written at is a sort of L's or T's terms (factSorts: every sort written in
+  //         them, a binder's variable's, an injection's, a \dv's, and each applied symbol's
+  //         declared argument and result sorts), the sentence's sorts taken the same way (a
+  //         binder's and its variable's, a connective's, an equality's two, an injection's
+  //         arguments, each applied symbol's declared ones), \forall X:S. X = a among them; a sort
+  //         variable counts as every sort, since the sentence holds at every instance of it;
+  //   (iii) it is a subsort or injection axiom at one of those sorts: it carries subsort{S1, S2}()
+  //         with S1 or S2 one of them, or applies a symbol declared with sortInjection{}() whose
+  //         sort argument is one of them (or a sort variable).
+  // A sentence none of the three meets applies none of L's or T's symbols, at none of their sorts,
+  // so it constrains no value the fact reads. (iii)'s sorts are among (ii)'s (an attribute's are
+  // the body's, an injection's sort arguments are written in the sentence): it is stated for its own
+  // sake, and no answer rests on it alone.
+  syntax Bool ::= unreadBears(List, Map, Map, Set, Set) [function, total, symbol(unreadBears)]   // the unread sentences, the attributes, the symbols, L's and T's symbols, their sorts
+                | sortsTouch(Map, KorePattern, Set)  [function, total, symbol(sortsTouch)]
+                | injTouch(Map, KorePattern, List, Set) [function, total, symbol(injTouch)]
+                | unreadInjAll(Map, List, Set)      [function, total, symbol(unreadInjAll)]
+                | unreadInj(Map, KorePattern, Set)  [function, total, symbol(unreadInj)]
+                | sortsHit(List, Set)               [function, total, symbol(sortsHit)]   // KoreSort items: one a sort variable or in the Set
+                | subsortHit(List, Set)             [function, total, symbol(subsortHit)]  // attributes
+  syntax Set ::= factSorts(Map, KorePattern)        [function, total, symbol(factSorts)]   // symbols, a term
+               | factSortsAll(Map, List)            [function, total, symbol(factSortsAll)]
+               | declSorts(Map, KorePattern)        [function, total, symbol(declSorts)]
+  rule unreadBears(.List, _, _, _, _) => false
+  rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, As)) Us, At, Sy, Fs, Ss)
+    => intersectSet(symsIn(P), Fs) =/=K .Set
+       orBool sortsTouch(Sy, P, Ss)
+       orBool injTouch(At, P, As, Ss)
+       orBool unreadBears(Us, At, Sy, Fs, Ss)
+  rule unreadBears(ListItem(_) Us, At, Sy, Fs, Ss) => unreadBears(Us, At, Sy, Fs, Ss) [owise]
+  rule sortsTouch(Sy, P:KorePattern, Ss) => patSortVars(P) =/=K .Set orBool intersectSet(factSorts(Sy, P), Ss) =/=K .Set
+  rule injTouch(At, P:KorePattern, As, Ss) => subsortHit(As, Ss) orBool unreadInj(At, P, Ss)
+  rule unreadInj(At, `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ps:KorePatterns), Ss)
+    => (symHasNamed(At, F, #token("sortInjection", "KoreId")) andBool sortsHit(sortList(Fs), Ss)) orBool unreadInjAll(At, patList(Ps), Ss)
+  rule unreadInj(At, P:KorePattern, Ss) => unreadInjAll(At, subPatterns(P), Ss) [owise]
+  rule unreadInjAll(_, .List, _) => false
+  rule unreadInjAll(At, ListItem(P:KorePattern) L, Ss) => unreadInj(At, P, Ss) orBool unreadInjAll(At, L, Ss)
+  rule unreadInjAll(At, ListItem(_) L, Ss) => unreadInjAll(At, L, Ss) [owise]
+  rule sortsHit(.List, _) => false
+  rule sortsHit(ListItem(S:KoreSort) L, Ss) => sortVarsOf(S) =/=K .Set orBool S in Ss orBool sortsHit(L, Ss)
+  rule sortsHit(ListItem(_) L, Ss) => sortsHit(L, Ss) [owise]
+  rule subsortHit(.List, _) => false
+  rule subsortHit(ListItem(`kore'App`(N:KoreSymbolId, Fs:KoreSorts, _:KorePatterns)) L, Ss)
+    => (N ==K #token("subsort", "KoreId") andBool sortsHit(sortList(Fs), Ss)) orBool subsortHit(L, Ss)
+  rule subsortHit(ListItem(_) L, Ss) => subsortHit(L, Ss) [owise]
+  rule factSorts(Sy, P:KorePattern) => listSet(sortsHere(P)) |Set declSorts(Sy, P) |Set factSortsAll(Sy, subPatterns(P))
+  rule factSortsAll(_, .List) => .Set
+  rule factSortsAll(Sy, ListItem(P:KorePattern) L) => factSorts(Sy, P) |Set factSortsAll(Sy, L)
+  rule factSortsAll(Sy, ListItem(_) L) => factSortsAll(Sy, L) [owise]
+  rule declSorts(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => declSortsOf({Sy [ F ]}:>SymDecl)
+    requires F in_keys(Sy)
+  rule declSorts(_, _) => .Set [owise]
+  syntax Set ::= declSortsOf(SymDecl) [function, total, symbol(declSortsOf)]
+  rule declSortsOf(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => listSet(sortList(As) ListItem(R))
+  rule declSortsOf(_) => .Set [owise]
   // Not decided by the state's conditions, and T no residual the readings mark defined (residMatch
   // reads that one): the match rests on the apart fact of two heads alone, or on an unnamed value,
   // at T or below a head T shares with L (c26: g(b) against g(f(c)) asks which element f(c) is),
@@ -4836,29 +4905,39 @@ module KORE-NATIVE
   rule symsInAll(.List) => .Set
   rule symsInAll(ListItem(P:KorePattern) L) => symsIn(P) |Set symsInAll(L)
 
+  // The sentences unreadSyms takes the symbols of, each the Held it is (section 5b's split reads
+  // them, rule [t423-condnf-unread]).
+  syntax List ::= unreadSens(List, Map) [function, total, symbol(unreadSens)]   // stated, attributes
+  rule unreadSens(.List, _) => .List
+  rule unreadSens(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, At) => ListItem(stated(Vs, P, As)) unreadSens(L, At)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool readAxiom(P, At)
+  rule unreadSens(ListItem(_) L, At) => unreadSens(L, At) [owise]
+
   // The evaluation's context: the facts (section 3, which hold the attributes and the symbols),
-  // each function symbol's equation axioms, its equalities, and the symbols sentences not read
-  // apply.
-  syntax Ctx ::= ectx(Facts, Map, Map, Set) [symbol(ectx)]
+  // each function symbol's equation axioms, its equalities, the symbols sentences not read
+  // apply, and those sentences.
+  syntax Ctx ::= ectx(Facts, Map, Map, Set, List) [symbol(ectx)]
   syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
   // The facts' first Set starts with t493's criterion's items (equatedOf, section 3, "the decided
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
   // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
   rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At))
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
   syntax List  ::= cxEqs(Ctx, KoreSymbolId)        [function, total, symbol(cxEqs)]
                  | cxEqualities(Ctx, KoreSymbolId) [function, total, symbol(cxEqualities)]
   syntax Bool  ::= cxUnread(Ctx, KoreSymbolId)     [function, total, symbol(cxUnread)]
-  rule cxFa(ectx(Fa, _, _, _)) => Fa
-  rule cxAt(ectx(facts(_, _, _, At, _), _, _, _)) => At
-  rule cxSy(ectx(facts(_, _, _, _, Sy), _, _, _)) => Sy
-  rule cxEqs(ectx(_, E, _, _), F:KoreSymbolId) => eqsAt(E, F)
-  rule cxEqualities(ectx(_, _, Q, _), F:KoreSymbolId) => eqsAt(Q, F)
-  rule cxUnread(ectx(_, _, _, U), F:KoreSymbolId) => F in U
+  syntax List  ::= cxSens(Ctx)                     [function, total, symbol(cxSens)]
+  rule cxFa(ectx(Fa, _, _, _, _)) => Fa
+  rule cxAt(ectx(facts(_, _, _, At, _), _, _, _, _)) => At
+  rule cxSy(ectx(facts(_, _, _, _, Sy), _, _, _, _)) => Sy
+  rule cxEqs(ectx(_, E, _, _, _), F:KoreSymbolId) => eqsAt(E, F)
+  rule cxEqualities(ectx(_, _, Q, _, _), F:KoreSymbolId) => eqsAt(Q, F)
+  rule cxUnread(ectx(_, _, _, U, _), F:KoreSymbolId) => F in U
+  rule cxSens(ectx(_, _, _, _, Us)) => Us
 
   // A function symbol the evaluation reads: declared with no sort parameters and not hooked,
   // carrying function and no hook attribute. A term the step and the start read applies these and
@@ -10624,7 +10703,7 @@ module KORE-NATIVE
   rule [t355-concat-disjoint-one-value]: rmShownBy(W, Fa, roleConcat, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => rmCat(rmShown(W, Fa, A), rmShown(W, Fa, B))
   rule rmShownBy(W, _, _, _) => decStop(evStop(whyAnswer(W))) [owise]
-  rule rmFactsCx(Fa) => ectx(Fa, .Map, .Map, .Set)
+  rule rmFactsCx(Fa) => ectx(Fa, .Map, .Map, .Set, .List)
   // The items of a collection term (the keys of a map's pairs), read by the hooks of its unit,
   // element and concatenation symbols at c1Sym's signature; itemsNone at any other pattern (a
   // variable, an unnamed value, a symbol of another hook), where no item is known.
@@ -14844,7 +14923,7 @@ module KORE-NATIVE
   syntax Facts ::= injCxFacts(Ctx) [function, total, symbol(injCxFacts)]
   syntax List ::= injAll(Facts, KorePattern, List) [function, total, symbol(injAll)]
   syntax KorePattern ::= injOne(Facts, KorePattern, KorePattern) [function, total, symbol(injOne)]
-  rule injCxFacts(ectx(Fa, _, _, _)) => Fa
+  rule injCxFacts(ectx(Fa, _, _, _, _)) => Fa
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => injVals(injCxFacts(Cx), P, ev(Cx, Sg, Stk, Th, injArg(P)))
     requires injApp(cxSy(Cx), cxAt(Cx), P)
   // KEQSLICE: KEQUAL.ite at a passing instance, wherever it stands, as every hook is applied since
@@ -15417,7 +15496,7 @@ module KORE-NATIVE
                    | overloadNamed(KoreSymbolId)   [symbol(overloadNamed)]
   syntax Ctx   ::= convCtx(Ctx, List)              [function, total, symbol(convCtx)]     // the axioms of the scope, Held items
   syntax Facts ::= convFacts(Facts, List)          [function, total, symbol(convFacts)]
-  rule convCtx(ectx(Fa, E, Q, U), Hs) => ectx(convFacts(Fa, Hs), E, Q, U)
+  rule convCtx(ectx(Fa, E, Q, U, Us), Hs) => ectx(convFacts(Fa, Hs), E, Q, U, Us)
   rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
     => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs))
   // The written pairs Ps, their closure, and section 16's items read along it (injItems): the
