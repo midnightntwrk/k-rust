@@ -16426,8 +16426,9 @@ module KORE-NATIVE
   // interpretation), and no sentence states which datum, so none states its sign bit (t296 (5):
   // the entry rules where no sentence and no prose states a value). So signFloat there has one
   // value and none is named: the unnamed application (hUnnamed, as at t145-mixed-formats-some-value),
-  // which headGuard reads as one element. A tie (fSome of ticketFloatRound) is no such literal:
-  // which value it has is open, with no one-value fact, so it keeps its ticket. Since KDT90 a
+  // which headGuard reads as one element. A literal midway between two data is no such literal:
+  // t90 (3) settles it to the datum of even significand (t90-midway-ties-to-even), a number or a
+  // zero, read above. Since KDT90 a
   // past-range literal is fSome only under t90's reading rest (t90-out-of-range-literal-rest-taken):
   // kore.k reads it at a hook as the infinity it names (fArg), so this rule and its kin at isNaN,
   // --Float and absFloat are that mutant's, and their probes are retired (PREMISES, KDT90B).
@@ -16647,7 +16648,8 @@ module KORE-NATIVE
   // (1608), so by kk:t296-total-silent-hook it has one value there; the literal names one datum no
   // sentence names (t90's rest), so neither is the value of its magnitude named: the unnamed
   // application, as fSign's, decided with no host read (under t90's rest only since KDT90, as
-  // fSign's note says). A tie keeps its ticket, as at fSign.
+  // fSign's note says). A literal midway between two data is no such literal: t90 (3) settles it to
+  // the datum of even significand (t90-midway-ties-to-even), a number or a zero, read above.
   rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
   rule fAbs(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fAbs(fMaybe(T)) => hTicket(T)
@@ -17224,8 +17226,8 @@ module KORE-NATIVE
   // format's range (fOvf): the infinity of its sign and format, kk:t90-float-literal-forms's decided
   // overflow-to-infinity, written as that token (hInf, as fArg reads it at a hook; rule
   // t470-string2float-above-range-infinity), never the host's above-range term. The token Infinity:
-  // the token itself, hInf. A NaN literal, a tie, a field of 0 and a format the host does not compute
-  // keep their tickets (fTk).
+  // the token itself, hInf. A NaN literal, a field of 0 and a format the host does not compute keep
+  // their tickets (fTk); a string midway between two data is read as its literal is, ties to even.
   rule [t471-string2float-round-trip]: fS2fBack(fVal(F)) => hFloat(F)
   rule fS2fBack(D) => hTicket(fTk(D)) [owise]
   rule [t470-string2float-off-syntax-none]: fS2fStr(dvLitNone, _) => hNoValue
