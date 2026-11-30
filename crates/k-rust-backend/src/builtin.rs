@@ -4881,6 +4881,37 @@ fn reads_as_builtin(sort: &Sort, builtin: BuiltinSort, kind: DomainKind) -> bool
         })
 }
 
+/// Whether a domain value of `sort` is known to be no Int, in the definition under evaluation
+/// ([`HookSorts`]): `sort` is a builtin domain by its hook other than `Int`, and shares no subsort
+/// with any sort of the definition that is `Int`'s (by its hook, or by `SortInt`'s name), so no
+/// injection of one of its values into a common supersort is an Int's (kk:t401-inj-ctor-distinct
+/// (2)). `false` outside such a scope, at a sort of no builtin domain, and wherever the order
+/// does not decide an overlap.
+pub(super) fn domain_apart_from_int(sort: &Sort, graph: &SortGraph) -> bool {
+    if sort.is_builtin(BuiltinSort::Int) {
+        return false;
+    }
+    HOOK_SORTS.with_borrow(|sorts| {
+        let Some(sorts) = sorts.as_ref() else {
+            return false;
+        };
+        if !crate::definition::domain_kind_in(sorts, sort)
+            .is_some_and(|kind| kind != DomainKind::Int)
+        {
+            return false;
+        }
+        sorts
+            .iter()
+            .filter(|(_, info)| info.parameters.is_empty())
+            .map(|(name, _)| Sort::simple(name.clone()))
+            .filter(|other| {
+                other.is_builtin(BuiltinSort::Int)
+                    || crate::definition::has_domain_in(sorts, other, DomainKind::Int)
+            })
+            .all(|int| graph.known_overlap(sort, &int) == Some(false))
+    })
+}
+
 pub(super) fn read_bool(term: &Term) -> Option<bool> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
