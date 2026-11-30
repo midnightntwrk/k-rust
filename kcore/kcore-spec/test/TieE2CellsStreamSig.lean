@@ -8,7 +8,6 @@
   Measured alone (LEAN_NUM_THREADS=1, `lake env lean -j1`, a 12G memory scope): 411 s, peak
   10.6 GiB.
 -/
-import KcoreTests.TieSignatureNames
 import KcoreSpec
 
 set_option autoImplicit false
@@ -38,54 +37,42 @@ theorem tieAllE_range {α : Type} {l : List α} {p : α → Bool} {a n : Nat}
 theorem tieAllE_whole {α : Type} {l : List α} {p : α → Bool} (h : (l.drop 0).all p = true) :
     l.all p = true := h
 
-/-- The item of Γ's signature is a declaration's item, a declared instance's arity, or a surplus item. -/
+/-- The item of Γ's signature is a declaration's item of the text, or a surplus one. -/
 noncomputable def sigFrom (it : Item) : Bool :=
-  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it || KoreAML.instItem kore it
+  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it
 
-/-- The text's signature entails the arity at the instance sort. -/
-theorem sig_instance_entailed (it : Item) (h : KoreAML.instItem kore it = true) :
-    itemsPremises (Theory.ofDefinition kore).signature ⊧ it.pat := KoreAML.instItem_sound h
+theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFrom = true := by decide +kernel
+theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_47 : (((sigItems c).drop 47).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_60 : (((sigItems c).drop 60).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_73 : (((sigItems c).drop 73).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_86 : (((sigItems c).drop 86).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_99 : (((sigItems c).drop 99).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_112 : (((sigItems c).drop 112).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_125 : (((sigItems c).drop 125).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_138 : (((sigItems c).drop 138).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_151 : (((sigItems c).drop 151).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_164 : (((sigItems c).drop 164).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_203 : (((sigItems c).drop 203).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_216 : (((sigItems c).drop 216).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_229 : (((sigItems c).drop 229).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_242 : (((sigItems c).drop 242).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_255 : (((sigItems c).drop 255).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_268 : (((sigItems c).drop 268).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_281 : (((sigItems c).drop 281).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_294 : (((sigItems c).drop 294).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_307 : (((sigItems c).drop 307).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_320 : ((sigItems c).drop 320).all sigFrom = true := by decide +kernel
 
-tie_signature_names names for kore from "f2-examples/e2-cells-stream.kompile.kore"
+theorem sig_sizes : (sigItems c).length = 323 := by decide +kernel
 
-local macro "decide_sig" : tactic =>
-  `(tactic| (
-    delta sigFrom
-    simp only [surplusItem, Parse.Names.sortNameOf, names.sorts_eq, names.syms_eq]
-    decide +kernel))
-
-theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFrom = true := by decide_sig
-theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFrom = true := by decide_sig
-theorem sigE_47 : (((sigItems c).drop 47).take 13).all sigFrom = true := by decide_sig
-theorem sigE_60 : (((sigItems c).drop 60).take 13).all sigFrom = true := by decide_sig
-theorem sigE_73 : (((sigItems c).drop 73).take 13).all sigFrom = true := by decide_sig
-theorem sigE_86 : (((sigItems c).drop 86).take 13).all sigFrom = true := by decide_sig
-theorem sigE_99 : (((sigItems c).drop 99).take 13).all sigFrom = true := by decide_sig
-theorem sigE_112 : (((sigItems c).drop 112).take 13).all sigFrom = true := by decide_sig
-theorem sigE_125 : (((sigItems c).drop 125).take 13).all sigFrom = true := by decide_sig
-theorem sigE_138 : (((sigItems c).drop 138).take 13).all sigFrom = true := by decide_sig
-theorem sigE_151 : (((sigItems c).drop 151).take 13).all sigFrom = true := by decide_sig
-theorem sigE_164 : (((sigItems c).drop 164).take 13).all sigFrom = true := by decide_sig
-theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFrom = true := by decide_sig
-theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFrom = true := by decide_sig
-theorem sigE_203 : (((sigItems c).drop 203).take 13).all sigFrom = true := by decide_sig
-theorem sigE_216 : (((sigItems c).drop 216).take 13).all sigFrom = true := by decide_sig
-theorem sigE_229 : (((sigItems c).drop 229).take 13).all sigFrom = true := by decide_sig
-theorem sigE_242 : (((sigItems c).drop 242).take 13).all sigFrom = true := by decide_sig
-theorem sigE_255 : (((sigItems c).drop 255).take 13).all sigFrom = true := by decide_sig
-theorem sigE_268 : (((sigItems c).drop 268).take 13).all sigFrom = true := by decide_sig
-theorem sigE_281 : (((sigItems c).drop 281).take 13).all sigFrom = true := by decide_sig
-theorem sigE_294 : (((sigItems c).drop 294).take 13).all sigFrom = true := by decide_sig
-theorem sigE_307 : (((sigItems c).drop 307).take 13).all sigFrom = true := by decide_sig
-theorem sigE_320 : ((sigItems c).drop 320).all sigFrom = true := by decide_sig
-
-theorem sig_sizes : (sigItems c).length = 325 := by decide +kernel
-
-/-- **Every item of Γ's signature has its origin**: the item of a declaration of the text, a declared instance's arity, or the
+/-- **Every item of Γ's signature has its origin**: the item of a declaration of the text, or the
 sort constant of a registry sort or the arity of an interpreted hooked symbol that the text does not
 declare at that shape. -/
 theorem sig_origin : (sigItems c).all (fun it =>
-    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it || KoreAML.instItem kore it) = true :=
+    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it) = true :=
   tieAllE_whole (p := sigFrom) <|
     tieAllE_range (a := 0) (n := 34) sigE_0 <|
     tieAllE_range (a := 34) (n := 13) sigE_34 <|
