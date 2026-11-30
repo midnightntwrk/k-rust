@@ -496,8 +496,9 @@ fn k_rust_backend() -> PathBuf {
 /// marks, so such a run is no longer excluded and takes the determined undefinedness; at a term
 /// JSON's syntax has no string for `JSON2String` reads the decided point
 /// json2string-non-json-term (kk:t795, `converted`), recorded and marked `json-text`; a refused
-/// application (a named ticket, a nesting deeper than 512, no definition) stays unsupported, on
-/// the run's `unsupportedHooks`.
+/// application (a named ticket, a nesting deeper than 512; for `String2JSON`, no definition)
+/// stays unsupported, on the run's `unsupportedHooks`, while `JSON2String` with no definition is
+/// not applicable.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
