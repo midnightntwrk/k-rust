@@ -6,7 +6,7 @@
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   KSHAPE3: plus's added one-value axiom holds at elements and names no element of \dv{N}("7.0"), so
-#   the ticket stands.
+#   it states no one value of plus there.
 #   The text: c29-h0-int-add's, with the rewrite axiom go => c(plus(\dv{N}("1"), \dv{N}("7.0"))).
 #   plus is INT.add at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as
 #   in c29-h0-int-add.
@@ -16,11 +16,17 @@
 #   [ruling.kore] (3): such a \dv has none of the literal sentences). So no sentence the entries state
 #   names an element of \dv{N}("7.0"), and the value of plus there, and with it go's successors, is
 #   not what any entry rules.
-#   The end: unsupported("KK-WAVE0-S2-ADD-LIT"), the interim answer of the hook slices
-#   (native/HOOK-PLAN.md section 4 (a)): a \dv whose string is no literal of its hooked sort answers a
-#   ticket, and no host operation is applied to it. No catalogue end is stated for this point, so the
-#   ticket stands until one is. Since H0b the ticket is the construct's own, INT.add at a text that is
-#   no literal of Int or holds a backslash (native/TICKETS.toml).
+#   The text is valid (t405 (11), settled; kk:t815-dv-outside-domain (2)), and no host operation applies
+#   to plus there: kore.k holds the application itself (KDADDLIT, rule t815-hook-held).
+#   The step. The result restriction asks that the result c(plus(\dv{N}("1"), \dv{N}("7.0"))) denote
+#   one element (kk:t02-step-successors [ruling.kore] (3)). c's and plus's one-value axioms hold at
+#   elements; no sentence says whether \dv{N}("7.0") denotes an element, so the fact the step needs of
+#   the result is written nowhere, as at c44-h1-bool-not-literal.
+#   The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a result's one value is left
+#   unstated: kk:t423-unstated-fact-conditional-end (7) rules that such a text has no end of the
+#   conditioned kind, and no entry rules what it has. t405 settles the \dv at Int, so no open point of
+#   kk:t815-dv-outside-domain bears, and the end is strict. (Before KDADDLIT kore.k answered INT.add's
+#   literal ticket here, KK-WAVE0-S2-ADD-LIT, now retired.)
 
 [inputs]
 DEF = { "$file" = "c30-h0-int-not-literal.kore" }
@@ -29,4 +35,4 @@ MODULE = "C30-H0-INT-NOT-LITERAL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
