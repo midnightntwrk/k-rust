@@ -32,5 +32,5 @@ t468-any-member-taken-atan2 (the unnamed application) the run gives {d}.
 open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
 
 [default_end]
-finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblat2{}(\dv{SortF{}}("1.0"), \dv{SortF{}}("NaN"))))']
+finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblat2{}(\dv{SortF{}}("1.0p53x11"), \dv{SortF{}}("NaN"))))']
 defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }

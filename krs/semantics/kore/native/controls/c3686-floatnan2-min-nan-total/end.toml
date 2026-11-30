@@ -24,4 +24,4 @@ has no successor, {}. c3685, whose text declares maxFloat as K does, ends at t46
 '''
 
 [[end]]
-finals = ['Lblc{}(Lblmn{}(\dv{SortF{}}("2.0"), \dv{SortF{}}("NaN")))']
+finals = ['Lblc{}(Lblmn{}(\dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("NaN")))']
