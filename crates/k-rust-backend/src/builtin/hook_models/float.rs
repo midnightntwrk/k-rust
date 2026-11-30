@@ -730,6 +730,15 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
         _ => panic!("{hook} takes two Floats: {arguments:?}"),
     };
     let binary = |operation: &dyn Fn(Format, u64, u64) -> u64| {
+        // kk:t145-float-arith-two-formats: a hook its ruling names (`MIXED_FORMAT_HOOKS`) at two
+        // formats has a value of a format the text does not name (some-value): the hook leaves
+        // the application unevaluated, `Unspecified`.
+        if let [Float(left_format, _), Float(right_format, _)] = arguments
+            && left_format != right_format
+            && super::super::MIXED_FORMAT_HOOKS.contains(&hook)
+        {
+            return Spec::unspecified();
+        }
         let (format, left, right) = common();
         Spec::value(float(format, operation(format, left, right)))
     };

@@ -72,7 +72,7 @@ module MAIN
   rule choiceMap(N) => done(choice((N |-> 0) (N +Int 1 |-> 0)))
   rule choiceSet(N) => done(choice(SetItem(N) SetItem(N +Int 1)))
   rule choiceOne(N) => done(choice(N |-> 0))
-  rule mixed(F) => done(F +Float 2.0)
+  rule mixed(F) => done(minFloat(F, 2.0))
   rule nan(F) => done(signFloat(F /Float F))
   rule sg(F) => done(signFloat(F))
   rule b2s(I) => done(Base2String(I, 16))

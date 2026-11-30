@@ -303,7 +303,8 @@ impl BinaryOperation {
 }
 
 /// The operands of a binary Float operation of which one is binary32 and the other binary64, in
-/// their argument order.
+/// their argument order (a hook of [`MIXED_FORMAT_HOOKS`] at two formats is the registry's open
+/// point float-arith-mixed-formats instead, [`mixed_formats`]).
 ///
 /// `domains.md` names no format for such an operation's result. IEEE 754 defines an operation as
 /// its exact result rounded once to a destination format and leaves the destination of operands
@@ -350,15 +351,20 @@ impl MixedPair {
 
 /// The binary32 and binary64 operands of `hook` applied to `arguments`, when `hook` is one of the
 /// Float-valued binary hooks the backend evaluates (`+Float`, `-Float`, `*Float`, `/Float`,
-/// `minFloat`, `maxFloat`) and the evaluator reads its two arguments as one binary32 and one
-/// binary64 value; `None` otherwise.
+/// `minFloat`, `maxFloat`) but those of [`MIXED_FORMAT_HOOKS`], and the evaluator reads its two
+/// arguments as one binary32 and one binary64 value; `None` otherwise.
 ///
 /// The arguments are read exactly as the evaluator reads them (`read_operands`), and the pair is
 /// the one the evaluator widens (`KFloat::binary`), so every application on which the evaluator
-/// takes the binary64 reading is named here, whatever spelling its operands use. Comparisons are
-/// not named: they need no destination format.
+/// takes the binary64 reading is named here, whatever spelling its operands use. A hook of
+/// [`MIXED_FORMAT_HOOKS`] is not named: at two formats it is the open point
+/// float-arith-mixed-formats, a registry reading ([`mixed_formats`]), and the evaluator widens
+/// nothing there. Comparisons are not named: they need no destination format.
 pub(crate) fn mixed_destination(hook: &str, arguments: &[Term]) -> Option<MixedPair> {
     BinaryOperation::of(hook)?;
+    if MIXED_FORMAT_HOOKS.contains(&hook) {
+        return None;
+    }
     let Ok(Some((Operand::Computed(left), Operand::Computed(right)))) =
         read_operands(hook, arguments)
     else {
@@ -1851,6 +1857,9 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
     let Some((left, right)) = read_operands(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    if MIXED_FORMAT_HOOKS.contains(&hook) && left.format() != right.format() {
+        return mixed_formats(hook, &left.format(), &right.format(), &arguments[1]);
+    }
     let (Operand::Computed(left), Operand::Computed(right)) = (&left, &right) else {
         // `+Float`, `-Float`, `*Float` and `/Float` round their exact result to the format;
         // `minFloat` and `maxFloat` are exact, but not yet computed there either.
@@ -1880,6 +1889,53 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
     }
     at_zero_operand_signs(&operands, result, |operands| {
         binary_value(hook, operation, operands[0], operands[1])
+    })
+}
+
+/// The hooks whose application to operands of two different formats is the open point
+/// float-arith-mixed-formats ([`mixed_formats`]): exactly those kk:t145-float-arith-two-formats'
+/// ruling names (its `hook` list, today `FLOAT.add` alone). Every site that asks whether a hook
+/// is at that point reads this list: the evaluator ([`binary`]), the class `float-destination`
+/// ([`mixed_destination`], which names the other binary hooks), and the load's warning. A hook
+/// the entry adds is added here, and evaluated where its operands are read: one the evaluator
+/// already reads through [`binary`] needs nothing more; another (`%Float`, `^Float`,
+/// `atan2Float`) asks [`mixed_formats`] after reading its two operands.
+pub const MIXED_FORMAT_HOOKS: &[&str] = &["FLOAT.add"];
+
+/// A hook of [`MIXED_FORMAT_HOOKS`] (`hook`) over operands of the two different formats
+/// `left` and `right`: the open point float-arith-mixed-formats
+/// (kk:t145-float-arith-two-formats), read as `super::at_open_point` says, at the second operand
+/// `at`. No sentence names the format of such a result, nor says there is none. The registry's
+/// decided reading `some-value` states that the application has a value, a Float of a format
+/// the text does not name: one value, which no text names, so krust leaves the application
+/// unevaluated, defined wherever its arguments are (a default-mode run takes the reading and
+/// records it); a strict run stops at the application, and work that holds in every reading
+/// withholds. `rest` states nothing (some Float or none, as each interpretation gives), so the
+/// application is left unevaluated with its definedness unknown there. Whether either format is
+/// one the backend computes is not read: no reading needs a value computed.
+fn mixed_formats(
+    hook: &str,
+    left: &FloatFormat,
+    right: &FloatFormat,
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::SOME_VALUE;
+    let point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || match reading? {
+        SOME_VALUE => Some(super::Stated::Answer(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "{hook} of a Float of the format {left} and one of the format {right} is at \
+                     the open point {point}, whose reading some-value gives it a value of a \
+                     format the text does not name (kk:t145-float-arith-two-formats)"
+                ),
+                defined: super::arguments_defined(),
+                defined_at_defined_arguments: true,
+                point: Some(point),
+            },
+        ))),
+        _ => None,
     })
 }
 
@@ -2642,6 +2698,106 @@ mod tests {
                 Err(own),
                 "{hook}({left}, {right}) strict"
             );
+        }
+    }
+
+    /// A hook of `MIXED_FORMAT_HOOKS` (`+Float`, the hook kk:t145-float-arith-two-formats names)
+    /// at operands of two different formats, of formats the backend computes or not, in either
+    /// order, is the open point float-arith-mixed-formats. A default-mode run takes the
+    /// registry's default `some-value`, records it and leaves the application unevaluated, a
+    /// value of a format no text names, defined at defined arguments; a strict run stops there;
+    /// a strict run granted `some-value` takes it; work in no scope withholds, recording
+    /// nothing. The other binary hooks at two formats, and `+Float` at one format, read no part
+    /// of this point.
+    #[test]
+    fn arithmetic_at_two_formats_reads_float_arith_mixed_formats() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            NamedReadings, ParameterReading, ReadingMode, ReadingScope, SOME_VALUE,
+        };
+        let point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
+        let some_value = |result: &BuiltinResult| {
+            matches!(
+                result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    point: Some(found),
+                    defined_at_defined_arguments: true,
+                    ..
+                }) if *found == point
+            )
+        };
+        let granted =
+            NamedReadings::from_ids(&["kk:t145-float-arith-two-formats#some-value"]).unwrap();
+        for hook in MIXED_FORMAT_HOOKS {
+            for (left, right) in [
+                ("1.0f", "1.0"),
+                ("1.0", "1.0f"),
+                ("0.1f", "0.0"),
+                ("NaNf", "Infinity"),
+                ("1.0p113x15", "1.0"),
+                ("1.0p2x2", "1.0p3x2"),
+            ] {
+                let arguments = [float(left), float(right)];
+                let evaluation = || evaluate(hook, &arguments);
+                match in_mode(ReadingMode::Default, evaluation) {
+                    Ok((result, readings)) => {
+                        assert!(some_value(&result), "{hook}({left}, {right}): {result:?}");
+                        assert_eq!(
+                            readings,
+                            [ParameterReading::of(point, SOME_VALUE)],
+                            "{hook}({left}, {right})"
+                        );
+                    }
+                    Err(stopped) => panic!("{hook}({left}, {right}): default stopped at {stopped}"),
+                }
+                assert_eq!(
+                    in_mode(ReadingMode::Strict, evaluation).err(),
+                    Some(point),
+                    "{hook}({left}, {right}) strict"
+                );
+                let run = ReadingScope::enter_named(ReadingMode::Strict, granted.clone());
+                match in_mode(ReadingMode::Strict, evaluation) {
+                    Ok((result, readings)) => {
+                        assert!(some_value(&result), "{hook}({left}, {right}) granted");
+                        assert_eq!(readings, [ParameterReading::of(point, SOME_VALUE)]);
+                    }
+                    Err(stopped) => panic!("{hook}({left}, {right}) granted stopped at {stopped}"),
+                }
+                drop(run);
+                let result = evaluation().expect("work in no scope");
+                assert!(
+                    matches!(
+                        result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            point: Some(found),
+                            defined: false,
+                            ..
+                        }) if found == point
+                    ),
+                    "{hook}({left}, {right}) in no scope: {result:?}"
+                );
+            }
+        }
+        // The other binary hooks at two formats, and `+Float` at one, read nothing of it.
+        for (hook, left, right) in [
+            ("FLOAT.sub", "0.1f", "2.0"),
+            ("FLOAT.mul", "2.0", "0.1f"),
+            ("FLOAT.div", "0.1f", "2.0"),
+            ("FLOAT.min", "0.1f", "2.0"),
+            ("FLOAT.max", "2.0", "0.1f"),
+            ("FLOAT.add", "1.0f", "1.0f"),
+        ] {
+            let arguments = [float(left), float(right)];
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let (_, readings) = in_mode(mode, || evaluate(hook, &arguments))
+                    .unwrap_or_else(|stop| panic!("{hook}({left}, {right}) stopped at {stop}"));
+                assert!(
+                    readings
+                        .iter()
+                        .all(|reading| reading.parameter != point.parameter_name()),
+                    "{hook}({left}, {right}): {readings:?}"
+                );
+            }
         }
     }
 
@@ -3422,7 +3578,7 @@ mod tests {
         let above = [float("1.0e400"), float("-1.0e400")];
         assert!(!float2int_tie(&above[..1]));
         assert!(!signed_zeros("FLOAT.min", &above));
-        assert!(mixed_destination("FLOAT.add", &[float("1.0e400"), float("1.0f")]).is_none());
+        assert!(mixed_destination("FLOAT.min", &[float("1.0e400"), float("1.0f")]).is_none());
         // MAX, and a spelling between MAX and the threshold, are values.
         for token in ["1.7976931348623157e308", "1.7976931348623158e308"] {
             assert_eq!(computed(&float(token)).as_f64(), f64::MAX, "{token}");
@@ -3859,22 +4015,30 @@ mod tests {
     }
 
     /// `mixed_destination` names exactly the pairs the evaluator reads as one binary32 and one
-    /// binary64 operand: every spelling of each format, in both orders, for the six Float-valued
-    /// binary hooks; not one format, not a comparison, not a symbolic operand, and not a format
-    /// the evaluator does not read.
+    /// binary64 operand: every spelling of each format, in both orders, for the Float-valued
+    /// binary hooks but those of `MIXED_FORMAT_HOOKS`; not one format, not a comparison, not a
+    /// symbolic operand, and not a format the evaluator does not read. A hook of
+    /// `MIXED_FORMAT_HOOKS` is not named (moved: `+Float` was; at two formats it is the
+    /// registry's point float-arith-mixed-formats, decided `some-value`, and the evaluator
+    /// widens nothing there).
     #[test]
     fn mixed_destination_names_exactly_the_pairs_the_evaluator_widens() {
         let binary32 = ["0.1f", "0.1F", "0.1p24x8", "0.1p024x008", "0.1P24X8"];
         let binary64 = ["2.0", "2.0d", "2.0D", "2.0p53x11", "2.0p053x0011"];
-        let hooks = [
-            "FLOAT.add",
+        assert_eq!(MIXED_FORMAT_HOOKS, ["FLOAT.add"]);
+        for hook in MIXED_FORMAT_HOOKS {
+            assert!(
+                mixed_destination(hook, &[float("0.1f"), float("2.0")]).is_none(),
+                "{hook}"
+            );
+        }
+        for hook in [
             "FLOAT.sub",
             "FLOAT.mul",
             "FLOAT.div",
             "FLOAT.min",
             "FLOAT.max",
-        ];
-        for hook in hooks {
+        ] {
             for single in binary32 {
                 for double in binary64 {
                     for (left, right) in [(single, double), (double, single)] {
