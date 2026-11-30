@@ -19,9 +19,14 @@
 #   out-of-range-literal, whose readings both have the value some: in each interpretation the literal
 #   names one datum of its format (under rest none named; under overflow-to-infinity, the registry's
 #   decided default, parameter float-literal-above-range, KCore's rel51, binary32's positive infinity,
-#   T included). So L is one element, held as written, with no hook read. c's one-value axiom gives the
-#   c-term one value and nothing applies to c-terms, so the end is {c(L)} under both readings, the
-#   strict end.
+#   T included). So L is one element, with no hook read. c's one-value axiom gives the c-term one
+#   value and nothing applies to c-terms, so the end is {c(L)} under both readings, the strict end.
+#   The end's spelling (KDFLOATCANON, a8's ruling with e1, from kk:t90 (2)-(3)): every reading of
+#   out-of-range-literal is a function of the literal's rational value and its format, never of its
+#   spelling, and the entry rules spelling-distinct senses out, so the end writes L in the one spelling
+#   of that pair, the form a number is written in: the rational's exact decimal, then pNxM,
+#   340282356779733661637539395458142568448.0p24x8 (T at binary32). An end-shape change only: what L
+#   denotes, and so the end's value, is as before.
 #   What this control tells. A reader that leaves T out of the point (mutation
 #   float-literal-range-threshold-excluded) reads L as a mantissa midway between two data, whose value
 #   which tie rule picks is open with no one-value fact, and answers KK-WAVE0-S2-FLOAT-ROUND: no end,
@@ -35,4 +40,4 @@ MODULE = "C836-KDFLOAT10-THRESHOLD-ONE-VALUE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"340282356779733661637539395458142568448.0f\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"340282356779733661637539395458142568448.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
