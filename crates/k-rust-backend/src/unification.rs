@@ -508,7 +508,9 @@ impl Unifier<'_> {
         // `X := t` reads `t` as at most one element, which a term holding a constructor no
         // written sentence states one value of is only under kk:t400-ctor-functional's
         // `one-value` (`Term::constructor_resting_on_one_value`): asked here; not read, the
-        // equation is kept, which holds in every reading.
+        // equation is kept, which holds in every reading. The answer depends on the count
+        // because it is an equation: where `t` denotes several elements, `X = t` holds of none,
+        // and the substitution reads every occurrence of `X` as one element.
         if term
             .constructor_resting_on_one_value()
             .is_some_and(|symbol| !symbol.attributes.constructor_one_value_read())

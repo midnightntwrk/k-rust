@@ -1500,20 +1500,22 @@ pub(super) fn rewrite_step_all(
     let result = with_blocking_reading(result, blocking);
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
-    let result = with_order_readings(definition, pattern, result);
-    with_successor_count(
-        definition,
-        pattern,
-        simplification_options,
-        solver,
-        io,
-        result,
-    )
+    // The successor count is not asked here: an ordinary step's answer does not depend on it
+    // (ruling a8, which sites ask t400; [`with_successor_count`]).
+    with_order_readings(definition, pattern, result)
 }
 
 /// `result`, a step from `pattern`, once its answer is settled, with the count of each
 /// candidate's successor asked where the candidate's right side as written applies symbols
 /// kk:t400-ctor-functional's reader's test selects (`AppliedRule::written_count`).
+///
+/// No step calls this now (ruling a8, which sites ask t400). A site asks t400 only where its
+/// answer differs between `one-value` and `at-least-one`. An ordinary step carries each element
+/// of its built successor independently, and the pattern it answers, which states where every
+/// successor lies, is the same under both readings. What follows holds only for a decision
+/// that claims each element of the built successor is reached: one that counts the states or
+/// claims a single end. No such site calls this yet, and placing it is left to a8. Until then
+/// it is kept, unused.
 ///
 /// A rewrite axiom states that each element of its left side has a successor among the elements
 /// of its right side, not that every one of them is: such an application denotes exactly one
@@ -1557,6 +1559,10 @@ pub(super) fn rewrite_step_all(
 /// work no run answers with (no scope, or a withholding one) takes the step as built: the term
 /// states where every successor lies, the weaker statement, and only the claim that each of its
 /// elements is reached rests on the reading.
+#[expect(
+    dead_code,
+    reason = "kept for the state-counting site ruling a8 has yet to place"
+)]
 fn with_successor_count(
     definition: &BackendDefinition,
     pattern: &Pattern,
@@ -2477,15 +2483,9 @@ pub(super) fn rewrite_step_any(
     let result = with_blocking_reading(result, blocking);
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
-    let result = with_order_readings(definition, pattern, result);
-    with_successor_count(
-        definition,
-        pattern,
-        simplification_options,
-        solver,
-        io,
-        result,
-    )
+    // The successor count is not asked here: an ordinary step's answer does not depend on it
+    // (ruling a8, which sites ask t400; [`with_successor_count`]).
+    with_order_readings(definition, pattern, result)
 }
 
 /// How the sequential step answers `rule-blocks-with-undefined-result` as it ends the priority
