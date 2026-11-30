@@ -5549,7 +5549,9 @@ module KORE-NATIVE
     => reqSplitBy(reqInst(Th, Q), stateSort(cxSy(Cx), T), jdg(Cx, Sg, .List, Th, Q), condsOf(Sg))
   rule reqSplitWhere(_, _, _, _, _) => noSplit [owise]
   rule [t14-condreq-verdict]: reqSplitBy(reqEq(S2:KoreSort, P:KorePattern), condSortOf(S:KoreSort), jStop(evStop(A:Answer)), C) => splitReq(P, S, A)
-    requires S2 ==K S andBool A ==K unsupported(ticketDvMatch()) andBool notBool condReqKnown(C, S, P)
+    requires S2 ==K S andBool (A ==K unsupported(ticketDvMatch()) orBool A ==K silentAnswer()) andBool notBool condReqKnown(C, S, P)
+  // silentAnswer too (lane UNNAMEDDATA): a hook's unnamed value against the literal answers it since
+  // t423-unnamed-inspected-which, the verdict resting on which element the value is, as at t14's.
   rule reqSplitBy(_, _, _, _) => noSplit [owise]
   syntax Bool ::= condReqKnown(CondSet, KoreSort, KorePattern) [function, total, symbol(condReqKnown)]
   rule condReqKnown(conds(_, Ps, _, _), S:KoreSort, P:KorePattern) => listHas(Ps, P) orBool listHas(Ps, \not { S } ( P ))
