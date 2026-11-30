@@ -283,7 +283,8 @@ argument is no instance of `L` throws `unreduced`, naming the symbol. `<generate
 what the text's `initGeneratedCounterCell` equation states. `readings` lists the registry readings
 the start takes, each `{parameter, reading}` named exactly as the registry names it
 (`start-counter`, `initializer-value`), for a caller to record as they are; a run of `start`
-passes them unchanged as its request's `startReadings` (`execute`, `search`, `searchPaths`), so
+passes them unchanged as its request's `startReadings` (`execute` and every search: `search`,
+`searchPaths`, `searchPattern`, `searchPatternPaths` and their `*Observed` forms), so
 the run records `initializer-value` on every path in default mode and stops at the start, at
 `open(start-counter)`, in strict mode, as krun's run of the same start does. Where no start is
 built it throws a `KompiledStartError` whose `refusal.cause` names the cause: `program-text`,
@@ -351,7 +352,8 @@ path that takes that reading, the definition's load read the parameter by anothe
 step at it computes by another reading), `answer` is `could-not-apply`, with `cause` and
 `parameter` (the registry parameter's name) and `readings` `[]`. A malformed list (an id that
 names no open point or no reading of it, an entry of several points named without its point, two
-readings of one point) throws. A search's options take the same list as `readings`.
+readings of one point) throws. Every search's options take the same list as `readings`, a
+pattern search's included.
 
 `koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
 each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's
