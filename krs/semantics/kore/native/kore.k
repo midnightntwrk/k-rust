@@ -4905,13 +4905,17 @@ module KORE-NATIVE
   rule symsInAll(.List) => .Set
   rule symsInAll(ListItem(P:KorePattern) L) => symsIn(P) |Set symsInAll(L)
 
-  // The sentences unreadSyms takes the symbols of, each the Held it is (section 5b's split reads
-  // them, rule [t423-condnf-unread]).
-  syntax List ::= unreadSens(List, Map) [function, total, symbol(unreadSens)]   // stated, attributes
-  rule unreadSens(.List, _) => .List
-  rule unreadSens(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, At) => ListItem(stated(Vs, P, As)) unreadSens(L, At)
+  // The sentences no reader takes, each the Held it is (section 5b's split reads them, rule
+  // [t423-condnf-unread]): those unreadSyms takes the symbols of, less the overload axioms
+  // section 3b reads (ovlAxiom, recorded by factsOf through ovlRecord: the matcher reads them,
+  // rules [t197-overload-equal] and [t407-overload-equal-covered-only-uncovered]). unreadSyms
+  // keeps them (its readers ask whether a sentence other than an equation applies a symbol).
+  syntax List ::= unreadSens(List, Map, Map) [function, total, symbol(unreadSens)]   // stated, attributes, symbols
+  rule unreadSens(.List, _, _) => .List
+  rule unreadSens(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, At, Sy) => ListItem(stated(Vs, P, As)) unreadSens(L, At, Sy)
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool readAxiom(P, At)
-  rule unreadSens(ListItem(_) L, At) => unreadSens(L, At) [owise]
+     andBool notBool ovlAxiom(facts(.Set, .Set, .Set, At, Sy), P, As)
+  rule unreadSens(ListItem(_) L, At, Sy) => unreadSens(L, At, Sy) [owise]
 
   // The evaluation's context: the facts (section 3, which hold the attributes and the symbols),
   // each function symbol's equation axioms, its equalities, the symbols sentences not read
@@ -4923,7 +4927,7 @@ module KORE-NATIVE
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
   // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
   rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At))
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
