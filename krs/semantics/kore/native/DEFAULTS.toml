@@ -145,13 +145,20 @@ parameter = "constructor-attribute-meaning"
 reading = "kk:t396-ctor-attribute-alone#constructors-unless-equated"
 labels = ["KORE-NATIVE.t396-one-way", "KORE-NATIVE.t396-apart"]
 
-# kore.k section 3 (oneValueWhy) and section 7 (uncoveredBy). Alternative stated-laws-only:
-# t397-stated-laws-only-taken (c131-kd400-t397-functional-unselected).
+# kore.k section 3 (oneValueWhy), section 7 (uncoveredBy) and, at a declaration with sort
+# parameters, oneValueAt's rule t397-functional-instance (T397INST, k-rust-a8's ruling of
+# 2026-11-30). Alternative stated-laws-only: t397-stated-laws-only-taken
+# (c131-kd400-t397-functional-unselected) at a symbol applied at no sort arguments, and
+# t397-functional-instance-unread (c1259-kdt397inst-t397-functional-instance) at an instance;
+# t397-functional-instance-off-relation-inj-unread
+# (c1258-kdt397inj-t397-functional-inj-off-relation; c1264-kdt397inj-t397-functional-inj-several
+# where the text declares several injection symbols) at an injection's instance off the subsort
+# relation (T397INJ).
 [[default]]
 entry = "kk:t397-functional-attribute-alone"
 parameter = "functional-attribute-meaning"
 reading = "kk:t397-functional-attribute-alone#functional-axiom"
-labels = ["KORE-NATIVE.t397-functional-attribute-meaning", "KORE-NATIVE.t397-functional-uncovered"]
+labels = ["KORE-NATIVE.t397-functional-attribute-meaning", "KORE-NATIVE.t397-functional-uncovered", "KORE-NATIVE.t397-functional-instance"]
 
 # kore.k section 3, oneValueStated. Alternative at-least-one: t400-at-least-one-taken
 # (c84-kplain-one-value-unstated).
@@ -905,6 +912,18 @@ parameter = "float-format-nonpositive-field"
 reading = "kk:t442-float-nonpositive-format-field#no-value"
 labels = ["KORE-NATIVE.t442-float-format-nonpositive-field"]
 
+# FLOATMIN11 (kore.k, fMinTk): minValueFloat(1, 1), at p1x1, whose finite data are its two zeros, has
+# no value, given under fField's format ticket, which says only that the host is not asked.
+# Alternatives: some-value, t525-min-no-positive-datum-some-value-taken; rest,
+# t525-min-no-positive-datum-rest-taken; both killed by
+# native/controls/c1333-float-minvalue-t525-p1x1.
+[[default]]
+entry = "kk:t525-float-bounds-no-positive-datum"
+parameter = "float-min-value-off-domain"
+point = "min-no-positive-datum"
+reading = "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#no-value"
+labels = ["KORE-NATIVE.t525-min-no-positive-datum-no-value"]
+
 # TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
 # with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded
 # string. Alternatives: unconstrained, t440-unconstrained-taken (c360-tokslice-hookless-value,
@@ -941,27 +960,35 @@ reading = "kk:t206-collection-order-choice#empty-no-value"
 labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
 
 # kore.k section 12b. value-order takes one total order on KItem and names none, so its
-# interpretations are the total orders; at two or more members (keys) apart, which dec has decided,
-# some order gives each member first. So since lane KKCOLLQ2b (k-rust-a8's ruling, 2026-11-29,
-# option (a); ../SCHEMA.md 2.3, the refused row's last case, as kk:t409-priority-not-numeral's
-# classes) SET.choice and MAP.choice at two or more members (rule t451-choice-order-refused), and
-# Set2List, keys_list and values at two or more entries whose listing an order fixes (rule
-# t451-list-order-refused), answer refused("kk:t451-collection-member-order"): the request has no end
-# the same in every model of the default. What every interpretation agrees on is computed: none or
-# one member, and values at bindings whose values are pairwise one element. Before KKCOLLQ2b kore.k
-# chose and listed by ../SCHEMA.md 2.3's order of patterns (NDHOOKS, KDCOLL4, KDCOLLQ2), one
-# interpretation's end given as the default's. Alternatives: rest, t451-rest-taken (c422 to c425, c780,
-# c781) and t451-rest-taken-lists (c1131, c1132, c1133); least-first and greatest-first at integer
-# members, t451-least-first-taken and t451-greatest-first-taken (c780), t451-least-first-taken-lists
-# and t451-greatest-first-taken-lists (c1131); probes, no reading: nd-choice-least-in-kore-order,
-# t451-lists-in-kore-order and nd-choice-first-written (a choice or listing where the default
-# refuses), and t451-values-refuses-when-one-value (a refusal where every order agrees, c1130).
+# interpretations are the total orders; at two or more entries apart, which dec has decided, some
+# order lists each first. So since lane KKCOLLQ2b (k-rust-a8's ruling, 2026-11-29, option (a);
+# ../SCHEMA.md 2.3, the refused row's last case, as kk:t409-priority-not-numeral's classes) Set2List,
+# keys_list and values at two or more entries whose listing an order fixes (rule
+# t451-list-order-refused) answer refused("kk:t451-collection-member-order"). What every
+# interpretation agrees on is computed: none or one member, and values at bindings whose values are
+# pairwise one element. Before KKCOLLQ2b kore.k listed by ../SCHEMA.md 2.3's order of patterns
+# (KDCOLLQ2), one interpretation's end given as the default's.
+# SET.choice and MAP.choice at two or more members are no choice of the default since lane CHOICERES
+# (k-rust-a8's re-ruling of 2026-11-30, reversing KKCOLLQ2b there): every reading of t451 states that
+# the choice is exactly one member, the same at every occurrence, so the text states one value and
+# names none, and the end holds the unnamed application ch(C) itself (../SCHEMA.md 2.3, "A value the
+# text names none of"; rule t451-choice-unnamed-member), the same under value-order and every other
+# reading. least-first and greatest-first do name a member at integers, so their mutants at choice
+# remain departures from value-order, which names none.
+# Alternatives: rest, t451-rest-taken-lists (c1131, c1132, c1133); least-first and greatest-first at
+# integer members, t451-least-first-taken and t451-greatest-first-taken (c780: a named member where
+# the default names none), t451-least-first-taken-lists and t451-greatest-first-taken-lists (c1131);
+# probes, no reading: t451-lists-in-kore-order (a listing where the default refuses) and
+# t451-values-refuses-when-one-value (a refusal where every order agrees, c1130). At choice, where no
+# reading of t451 parts the end, t451-rest-taken (a ticket), nd-choice-least-in-kore-order and
+# nd-choice-first-written (a named member) and nd-choice-refused-at-two (the KKCOLLQ2b refusal) are
+# killed by c422 to c425, c780 and c781.
 # t451's readings are value-order, least-first, greatest-first and rest.
 [[default]]
 entry = "kk:t451-collection-member-order"
 parameter = "collection-member-order"
 reading = "kk:t451-collection-member-order#value-order"
-labels = ["KORE-NATIVE.t451-choice-order-refused", "KORE-NATIVE.t451-list-order-refused"]
+labels = ["KORE-NATIVE.t451-list-order-refused"]
 
 # KDSTRLAG's STRING search points (kore.k section 11, STRSLICE), each answered by one labelled rule
 # that every hook meeting the point shares. The controls are read in each control's end argument.
@@ -1292,3 +1319,16 @@ entry = "kk:t307-req-predicate-at-bool"
 parameter = "requires-predicate-at-bool"
 reading = "kk:t307-req-predicate-at-bool#can-evaluate-to-true"
 labels = ["KORE-NATIVE.t307-req-predicate-default"]
+
+# T764VAL (kore.k section 4, match; k-rust-a8's ruling, 2026-11-30): at kk:t764-array-sort's pair,
+# arr(.List, 2, 0) and arr(ListItem(0), 2, 0), the instance of arr's no-confusion axiom is held open
+# under rest, so the matcher leaves the two undecided and ==K at them stays applied (keqArgs). Only
+# the pair: the class of one length, one default and one value below the length is not read.
+# Alternative representations: t764-representations-taken (c1250-kdt764val-t764-rest-pair,
+# c(false, false) taken against the applied ==K). maps has no model in every text importing ARRAY
+# (t764 [ruling.kore] (4)), not at the pair, and is no edit of the rule.
+[[default]]
+entry = "kk:t764-array-sort"
+parameter = "array-value-identity"
+reading = "kk:t764-array-sort#rest"
+labels = ["KORE-NATIVE.t764-rest-pair-open"]
