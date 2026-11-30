@@ -934,36 +934,37 @@ parameter = "collection-order-and-choice"
 reading = "kk:t206-collection-order-choice#empty-no-value"
 labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
 
-# kore.k section 12b. value-order takes one total order on KItem and names none, so its
-# interpretations are the total orders; at two or more entries apart, which dec has decided, some
-# order lists each first. So since lane KKCOLLQ2b (k-rust-a8's ruling, 2026-11-29, option (a);
-# ../SCHEMA.md 2.3, the refused row's last case, as kk:t409-priority-not-numeral's classes) Set2List,
-# keys_list and values at two or more entries whose listing an order fixes (rule
-# t451-list-order-refused) answer refused("kk:t451-collection-member-order"). What every
-# interpretation agrees on is computed: none or one member, and values at bindings whose values are
-# pairwise one element. Before KKCOLLQ2b kore.k listed by ../SCHEMA.md 2.3's order of patterns
-# (KDCOLLQ2), one interpretation's end given as the default's.
-# SET.choice and MAP.choice at two or more members are no choice of the default since lane CHOICERES
-# (k-rust-a8's re-ruling of 2026-11-30, reversing KKCOLLQ2b there): every reading of t451 states that
-# the choice is exactly one member, the same at every occurrence, so the text states one value and
-# names none, and the end holds the unnamed application ch(C) itself (../SCHEMA.md 2.3, "A value the
-# text names none of"; rule t451-choice-unnamed-member), the same under value-order and every other
-# reading. least-first and greatest-first do name a member at integers, so their mutants at choice
-# remain departures from value-order, which names none.
-# Alternatives: rest, t451-rest-taken-lists (c1131, c1132, c1133); least-first and greatest-first at
-# integer members, t451-least-first-taken and t451-greatest-first-taken (c780: a named member where
-# the default names none), t451-least-first-taken-lists and t451-greatest-first-taken-lists (c1131);
-# probes, no reading: t451-lists-in-kore-order (a listing where the default refuses) and
-# t451-values-refuses-when-one-value (a refusal where every order agrees, c1130). At choice, where no
-# reading of t451 parts the end, t451-rest-taken (a ticket), nd-choice-least-in-kore-order and
-# nd-choice-first-written (a named member) and nd-choice-refused-at-two (the KKCOLLQ2b refusal) are
-# killed by c422 to c425, c780 and c781.
+# kore.k section 12b. value-order takes one total order on KItem and names none. Since lanes
+# CHOICERES (SET.choice and MAP.choice) and LISTRES (Set2List, keys_list and values), k-rust-a8's
+# re-rulings of 2026-11-30 reversing KKCOLLQ2b: every reading of t451 states that a choice at two or
+# more members is exactly one member, and a listing at two or more entries exactly one list (Set2List
+# total, domains.md:1069; t34), so where the default names none the text states one value and names
+# none, and the end holds the unnamed application itself, ch(C), Set2List(S), keys_list(M) or
+# values(M) (../SCHEMA.md 2.3, "A value the text names none of"; rules t451-choice-unnamed-member and
+# t451-list-unnamed). These two rules compute the default's end: under value-order no member or
+# listing is named, and they answer the application. They are not the default alone (rest's end is
+# the same, and so is least-first's and greatest-first's away from integers), but at integers
+# least-first and greatest-first name one, and those departures are the mutants below that edit these
+# rules: the row cites them for that reason (LISTRES's judgement; before, KKCOLLQ2b's refusal rules
+# t451-choice-order-refused and t451-list-order-refused, both gone). What every reading agrees on is
+# computed: none or one member, and values at bindings whose values are pairwise one element. Before
+# KKCOLLQ2b kore.k chose and listed by ../SCHEMA.md 2.3's order of patterns (NDHOOKS, KDCOLL4,
+# KDCOLLQ2), one interpretation's end given as the default's.
+# Alternatives: least-first and greatest-first at integer members, t451-least-first-taken and
+# t451-greatest-first-taken (c780: a named member where the default names none),
+# t451-least-first-taken-lists and t451-greatest-first-taken-lists (c1131: a named listing where the
+# default names none). Where no reading of t451 parts the end: at choice t451-rest-taken (a ticket),
+# nd-choice-least-in-kore-order and nd-choice-first-written (a named member) and
+# nd-choice-refused-at-two (the KKCOLLQ2b refusal), killed by c422 to c425, c780 and c781; at the
+# listings t451-rest-taken-lists (a ticket), t451-lists-in-kore-order (a named listing) and
+# t451-lists-refused-at-two (the KKCOLLQ2b refusal), killed by c1131, c1132 and c1133; and
+# t451-values-refuses-when-one-value (a refusal where every order agrees, c1130).
 # t451's readings are value-order, least-first, greatest-first and rest.
 [[default]]
 entry = "kk:t451-collection-member-order"
 parameter = "collection-member-order"
 reading = "kk:t451-collection-member-order#value-order"
-labels = ["KORE-NATIVE.t451-list-order-refused"]
+labels = ["KORE-NATIVE.t451-choice-unnamed-member", "KORE-NATIVE.t451-list-unnamed"]
 
 # KDSTRLAG's STRING search points (kore.k section 11, STRSLICE), each answered by one labelled rule
 # that every hook meeting the point shares. The controls are read in each control's end argument.
