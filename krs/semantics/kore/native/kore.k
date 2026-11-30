@@ -4458,7 +4458,7 @@ module KORE-NATIVE
   // sentences kore.k reads (factRel, rule [t423-condnf-closure]; k-rust-a8's ruling of 2026-11-30,
   // SPLITGATE4): bearing travels through read sentences. With p(d1) = k(a) and p(d2) = k(b) read
   // and d1 = d2 unread (read since READCTOR, and counted here among the unread, rule
-  // [t423-condnf-ctor-combined], since READCTOR3), at a sort D no term of k(a) or k(b) is written
+  // [t423-condnf-ctor-combined], since READCTOR3 and READCTOR4), at a sort D no term of k(a) or k(b) is written
   // at, d1 = d2 gives p(d1) = p(d2), so k(a) = k(b), which decides whether k(b) meets k(a); d1 = d2
   // applies none of k, a and b and is at none of their sorts, and it bears all the same (c1222). So the set starts
   // from L's and T's symbols and sorts and takes in the symbols and sorts of each read sentence that
@@ -4469,8 +4469,8 @@ module KORE-NATIVE
   // fact's, through any chain of read sentences, and the sentences that meet it are themselves apart
   // from the fact. The read sentences are the context's stated sentences unreadSens does not take
   // (readSens: no simplification axiom, each read as an equation, an equality, a fact or an overload
-  // axiom, less a constructor equation another read sentence combines with, which the gate counts
-  // as unread, rule [t423-condnf-ctor-combined]), held in the same List as readSen(P) items, which
+  // axiom, less the constructor equations, which the gate counts as unread, rule
+  // [t423-condnf-ctor-combined]), held in the same List as readSen(P) items, which
   // unreadBears passes over. (i) stays
   // beside (ii): a parametric symbol's application contributes its sort arguments (sortsHere), not
   // its declared sorts (declSorts reads an unparameterised declaration only), so only (i) meets an
@@ -5044,8 +5044,9 @@ module KORE-NATIVE
   // The alternative, the sentence not read (mutation t12-ctor-equation-unread-taken, an edit of
   // rule [t12-ctor-equation-read]: false), is kore.k before READCTOR: no equality held, and the
   // sentence among those no reader takes (readAxiom, unreadSyms). Read, it is still counted among
-  // the unread by section 5b's split gate where another read sentence applies one of its symbols
-  // (rule [t423-condnf-ctor-combined], READCTOR3): that changes the gate only, not the evaluation.
+  // the unread by section 5b's split gate, which keeps the ticket where it applies a symbol or is
+  // written at a sort of the gate's closed set (rule [t423-condnf-ctor-combined], READCTOR3 and
+  // READCTOR4): that changes the gate only, not the evaluation.
   syntax Map ::= ctorEquality(Map, Map, Map, Int, KorePattern, KorePattern, KorePattern, List) [function, total, symbol(ctorEquality)]   // equalities, symbols, attributes, the place, premise, A, B, ..
                | ctorHold(Map, Int, KorePattern, KorePattern, KorePattern, List)              [function, total, symbol(ctorHold)]
   syntax Bool ::= ctorEqRead()                                                    [function, total, symbol(ctorEqRead)]
@@ -5127,56 +5128,51 @@ module KORE-NATIVE
   // section 3b reads (ovlAxiom, recorded by factsOf through ovlRecord: the matcher reads them,
   // rules [t197-overload-equal] and [t407-overload-equal-covered-only-uncovered]). unreadSyms
   // keeps them (its readers ask whether a sentence other than an equation applies a symbol).
-  // One exception, in the gate's two Lists only (rule [t423-condnf-ctor-combined]): a read
-  // constructor equation that another read sentence combines with is among the unread ones.
-  syntax List ::= unreadSens(List, Map, Map)                [function, total, symbol(unreadSens)]     // stated, attributes, symbols
-                | unreadSensAt(List, Int, List, Map, Map)   [function, total, symbol(unreadSensAt)]   // to visit, its place, stated, attributes, symbols
-  rule unreadSens(St, At, Sy) => unreadSensAt(St, 0, St, At, Sy)
-  rule unreadSensAt(.List, _, _, _, _) => .List
-  rule unreadSensAt(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, I, St, At, Sy) => ListItem(stated(Vs, P, As)) unreadSensAt(L, I +Int 1, St, At, Sy)
-    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool gateRead(P, As, St, I, At, Sy)
-  rule unreadSensAt(ListItem(_) L, I, St, At, Sy) => unreadSensAt(L, I +Int 1, St, At, Sy) [owise]
+  // One exception, in the gate's two Lists only (rule [t423-condnf-ctor-combined]): every read
+  // constructor equation is among the unread ones.
+  syntax List ::= unreadSens(List, Map, Map) [function, total, symbol(unreadSens)]   // stated, attributes, symbols
+  rule unreadSens(.List, _, _) => .List
+  rule unreadSens(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, At, Sy) => ListItem(stated(Vs, P, As)) unreadSens(L, At, Sy)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool gateRead(P, As, At, Sy)
+  rule unreadSens(ListItem(_) L, At, Sy) => unreadSens(L, At, Sy) [owise]
   // The others but the simplification axioms, those a reader takes, each as readSen(P) (section 5b's
   // closure reads them, rule [t423-condnf-closure]): every stated sentence of the theory is in one
   // of the two Lists, one test (gateRead) dividing them.
-  syntax List ::= readSens(List, Map, Map)                  [function, total, symbol(readSens)]       // stated, attributes, symbols
-                | readSensAt(List, Int, List, Map, Map)     [function, total, symbol(readSensAt)]     // to visit, its place, stated, attributes, symbols
-  rule readSens(St, At, Sy) => readSensAt(St, 0, St, At, Sy)
-  rule readSensAt(.List, _, _, _, _) => .List
-  rule readSensAt(ListItem(stated(_, P:KorePattern, As)) L, I, St, At, Sy) => ListItem(readSen(P)) readSensAt(L, I +Int 1, St, At, Sy)
-    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool gateRead(P, As, St, I, At, Sy)
-  rule readSensAt(ListItem(_) L, I, St, At, Sy) => readSensAt(L, I +Int 1, St, At, Sy) [owise]
-  // A read constructor equation in the gate (k-rust-a8's ruling (b) of 2026-11-30, READCTOR3). The
-  // gate's promise (section 5b, rules [t423-condnf-unread] and [t423-condnf-closure]) is about what
-  // kore.k uses to decide the split's fact, not about what it parses. kore.k holds a written
-  // equation between constructor terms (section 6, ctorEquality) as an equality of its left head and
-  // uses it for one thing: the value of an application of that head (section 7, writtenVal). It
-  // derives nothing from it together with another sentence: from p(d1) = k(a), p(d2) = k(b) and
-  // d1 = d2 the theory has k(a) = k(b), and the matcher, asked whether k(b) meets k(a), never
-  // evaluates p or d1 there (c1222). So where another read sentence applies one of the equation's
-  // symbols, what the two state together may decide the fact while kore.k decides it without them,
-  // and the equation counts in the gate as a sentence kore.k does not read: it is in unreadSens, and
-  // rule [t423-condnf-unread] tests it against the closed set as any other. It stays in use for
-  // evaluating terms: ctorEquality, readAxiom and unreadSyms (cxUnread, the evaluation's test) are
-  // unchanged. Where no other read sentence applies any of its symbols, nothing kore.k reads
-  // combines with it, and it stays in readSens, where the closure takes in its symbols and sorts.
-  // The test is total and reads the sentences' form only: a shared symbol is what the ruling asks.
-  // "Another" is by place in the stated List, so a sentence written twice combines with its copy;
-  // "read" is readAxiom's and ovlAxiom's, before this exception, so the test reads no List it
-  // builds. An overload axiom (symbol-overload{}()) is no such equation (ctorEquality holds none).
-  // Its limit: an equation nothing combines with can alone decide the fact where it equates the
-  // left side's term with the state's: k(a) = e the only sentence, k(a) => c at the start e, e is
-  // k(a)'s element in every model (each one value by kk:t400-ctor-functional's default), and kore.k,
-  // which evaluates the state and never the left side, splits on it and answers a conditioned list
-  // (krust krun, READCTOR3's hand-back). The ruling does not gate that case; it is reported, not
-  // closed here.
-  syntax Bool ::= gateRead(KorePattern, List, List, Int, Map, Map) [function, total, symbol(gateRead)]     // the sentence, its attributes, stated, its place, attributes, symbols
-                | baseRead(KorePattern, List, Map, Map)            [function, total, symbol(baseRead)]     // the sentence, its attributes, attributes, symbols
+  syntax List ::= readSens(List, Map, Map) [function, total, symbol(readSens)]   // stated, attributes, symbols
+  rule readSens(.List, _, _) => .List
+  rule readSens(ListItem(stated(_, P:KorePattern, As)) L, At, Sy) => ListItem(readSen(P)) readSens(L, At, Sy)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool gateRead(P, As, At, Sy)
+  rule readSens(ListItem(_) L, At, Sy) => readSens(L, At, Sy) [owise]
+  // A read constructor equation in the gate (k-rust-a8's rulings (b) of 2026-11-30, READCTOR3, and
+  // its widening, READCTOR4). The gate's promise (section 5b, rules [t423-condnf-unread] and
+  // [t423-condnf-closure]) is about what kore.k uses to decide the split's fact, not about what it
+  // parses. kore.k holds a written equation between constructor terms (section 6, ctorEquality) as
+  // an equality of its left head and uses it for one thing: the value of an application of that
+  // head at a term the evaluation builds (section 7, writtenVal). It derives nothing from it at a
+  // term the step does not evaluate, nor together with another sentence. Two ways it decides the
+  // fact a split rests on while kore.k does not use it there: with another read sentence, as
+  // p(d1) = k(a), p(d2) = k(b) and d1 = d2 give k(a) = k(b), and the matcher, asked whether k(b)
+  // meets k(a), never evaluates p or d1 (c1222); and alone, through the split's own terms, as
+  // k(a) = e the only sentence, k(a) => c at the start e: e is k(a)'s element in every model, and
+  // kore.k evaluates the state e, never the left side k(a) (c1287; k(a) = k(b) at the start k(b) is
+  // the same, c1286). Both are one condition: the equation applies a symbol, or is written at a
+  // sort, in the gate's closed set, which starts from L's and T's symbols and sorts and grows by the
+  // read sentences (factRel, relClose). So the equation is counted in the gate as a sentence kore.k
+  // does not read: it is in unreadSens, and rule [t423-condnf-unread] tests it against the closed
+  // set as any other sentence there, (i) and (ii). Being out of readSens, it no longer grows the
+  // set, and that changes no verdict: on a chain of read sentences from L and T, the first
+  // constructor equation the chain reaches meets the set the sentences before it built, which lies
+  // within the set built without it, and so it already bears there. Where it meets nothing of the
+  // set, no symbol or sort it constrains is one the fact reads, through any chain of read
+  // sentences, and it decides nothing of the fact. It stays in use for evaluating terms:
+  // ctorEquality, readAxiom and unreadSyms (cxUnread, the evaluation's test) are unchanged. The test
+  // reads the sentence's form only. An overload axiom (symbol-overload{}()) is no such equation
+  // (ctorEquality holds none).
+  syntax Bool ::= gateRead(KorePattern, List, Map, Map)            [function, total, symbol(gateRead)]     // the sentence, its attributes, attributes, symbols
                 | ctorEqAx(KorePattern, List, Map, Map)            [function, total, symbol(ctorEqAx)]
                 | ctorEqShape(KorePattern, Map, Map)               [function, total, symbol(ctorEqShape)]
-                | ctorCombined(List, Int, Int, Set, Map, Map)      [function, total, symbol(ctorCombined)] // stated, the equation's place, the place visited, its symbols, ..
-  rule gateRead(P:KorePattern, As, St, I, At, Sy) => baseRead(P, As, At, Sy) andBool notBool (ctorEqAx(P, As, At, Sy) andBool ctorCombined(St, I, 0, symsIn(P), At, Sy))
-  rule baseRead(P:KorePattern, As, At, Sy) => readAxiom(P, At, Sy) orBool ovlAxiom(facts(.Set, .Set, .Set, At, Sy), P, As)
+  rule [t423-condnf-ctor-combined]: gateRead(P:KorePattern, As, At, Sy)
+    => (readAxiom(P, At, Sy) orBool ovlAxiom(facts(.Set, .Set, .Set, At, Sy), P, As)) andBool notBool ctorEqAx(P, As, At, Sy)
   rule ctorEqAx(P:KorePattern, As, At, Sy) => notBool hasNamed(As, #token("symbol-overload", "KoreId")) andBool ctorEqShape(P, At, Sy)
   // readAxiom's three forms, each by ctorEqForm alone (a function's equality is not one).
   rule ctorEqShape(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)
@@ -5187,12 +5183,6 @@ module KORE-NATIVE
                      \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ), At, Sy)
     => ctorEqForm(Sy, At, \equals { S , R } ( X , C ), A, B)
   rule ctorEqShape(_, _, _) => false [owise]
-  rule ctorCombined(.List, _, _, _, _, _) => false
-  rule [t423-condnf-ctor-combined]: ctorCombined(ListItem(stated(_, P:KorePattern, As)) L, I, J, Fs, At, Sy)
-    => (J =/=Int I andBool notBool hasNamed(As, #token("simplification", "KoreId"))
-        andBool intersectSet(symsIn(P), Fs) =/=K .Set andBool baseRead(P, As, At, Sy))
-       orBool ctorCombined(L, I, J +Int 1, Fs, At, Sy)
-  rule ctorCombined(ListItem(_) L, I, J, Fs, At, Sy) => ctorCombined(L, I, J +Int 1, Fs, At, Sy) [owise]
 
   // The evaluation's context: the facts (section 3, which hold the attributes and the symbols),
   // each function symbol's equation axioms, its equalities, the symbols sentences not read
@@ -5512,12 +5502,14 @@ module KORE-NATIVE
   // derive). The alternative, the term standing at an undecided verdict (mutation
   // t12-ctor-equation-undecided-stands-taken, kore.k from READCTOR to READCTOR2), gives the step the
   // term Q(Vs) as if the equation said nothing of it.
-  // Stop or stand where nothing combines (k-rust-a8's question of 2026-11-30, READCTOR3). Since
-  // READCTOR3 an equation another read sentence combines with is unread in section 5b's split gate
-  // (rule [t423-condnf-ctor-combined]), so there the gate keeps the ticket whichever rule is here.
-  // What is left is an equation no other read sentence shares a symbol with; it was asked whether
-  // there the term may stand, the conditioned end then denoting exactly where the equation's match
-  // or premise holds. It does not. The end's condition is W2's predicate \ceil(\and(L, T)) and W1's
+  // Stop or stand (k-rust-a8's question of 2026-11-30, READCTOR3; its ruling, READCTOR4). Since
+  // READCTOR4 every constructor equation is unread in section 5b's split gate, which keeps the
+  // ticket where the equation meets its closed set (rule [t423-condnf-ctor-combined]); a standing
+  // Q(Vs) is within the state of every split it reaches, so Q is among the split's terms, and there
+  // the gate keeps the ticket whichever rule is here (c1286, c1287, c1660: krust krun of this
+  // rule's mutant, READCTOR4). It was asked whether the term may stand, the conditioned end then
+  // denoting exactly where the equation's match or premise holds. It does not. The end's condition
+  // is W2's predicate \ceil(\and(L, T)) and W1's
   // cut, which denote where the state meets the rule's left side (../SCHEMA.md 2.3, CONDNF), not
   // where the equation applies: in c1660's model k(0) = k(1) = k(2) = {0}, k(b) is k(a)'s element and
   // b is not c. Standing, Q(Vs) still denotes its own element in every model, so each final denotes
@@ -5526,9 +5518,9 @@ module KORE-NATIVE
   // verdict at the left side, which the step never evaluates: with k(a) = k(b) the only sentence, a,
   // b, c and k one value each by kk:t400-ctor-functional's default, and k(a) => c at the start k(b),
   // k(b) is k(a)'s element in every model and the step is decided, while standing, k(b) is split on
-  // against k(a) and the end is a conditioned list (krust krun of this rule's mutant, READCTOR3's
-  // hand-back). So the term does not stand there either, and the evaluation stops on the verdict's
-  // reason wherever it is undecided.
+  // against k(a) and the end is a conditioned list (c1286; krust krun of this rule's mutant over
+  // 8f18c3c0ae's gate, READCTOR3), which the gate since READCTOR4 refuses too. So the term does not
+  // stand there either, and the evaluation stops on the verdict's reason wherever it is undecided.
   syntax EqAx ::= written(EqAx) [symbol(written)]
   syntax List ::= ovlEqsOnly(List)  [function, total, symbol(ovlEqsOnly)]
                 | writtenOnly(List) [function, total, symbol(writtenOnly)]

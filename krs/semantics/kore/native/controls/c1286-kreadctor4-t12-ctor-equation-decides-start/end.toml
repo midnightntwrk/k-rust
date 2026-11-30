@@ -1,0 +1,59 @@
+# The end the native kore.k must give the control c1286-kreadctor4-t12-ctor-equation-decides-start
+# (README.md, "Controls", "A control's default-mode end"; READCTOR4, k-rust-a8's ruling of
+# 2026-11-30): the module whose theory is read, the ends, and the argument for them from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C1286-KREADCTOR4-T12-CTOR-EQUATION-DECIDES-START"
+argument = '''
+The text: one sort S; constants a, b and c, and k from S to S, no symbol carrying an attribute; the
+axiom \equals{S, R}(k(a), k(b)), which carries no attribute; and the rewrite axiom k(a) => c. No
+other sentence is written. The start is k(b).
+The equation. k(a) = k(b) is a sentence of the theory as written (kk:t12-eq-priority-owise
+[ruling.kore], 3rd bullet: an equality that is no equation axiom is a sentence of the theory), and
+\equals{S, R}(k(a), k(b)) states that k(a) and k(b) denote one set at every valuation
+(introduction-to-matching-logic.tex:880-885). So the start denotes k(a)'s element.
+The step at the start. Under kk:t400-ctor-functional's default one-value (below) each of a, b, c
+and k(X) has exactly one value. k(a)'s rule applies at k(a)'s element (kk:t02-step-successors
+[ruling.kore] (1) and (2)), so the start steps to c's element in every model. No split is made
+there: the verdict of k(a)'s left side at k(b) is decided by the equation.
+The step at c. Whether k(a)'s rule applies at c is whether c is k(a)'s element, which no sentence
+decides: in the model S = {0}, every symbol 0, c is k(a)'s element; in the model S = {0, 1, 2},
+a = 0, b = 1, c = 2 and k(x) = 0 at every x, it is not; both satisfy every written sentence. That
+is kk:t423-unstated-fact-conditional-end's kind (its reason (6)(ii); k-rust-a8's ruling of
+2026-11-30, CONDEND2: t423 (6)(ii) rules the end form where the missing fact is a pattern of the
+text's own symbols and (7)'s limit is not met), the facts beside it (t423 (7)) being c and k(a) one
+element each, t400's default. So the end is one conditioned list (../SCHEMA.md 2.3, CONDNF):
+- where c shares no element with k(a), c is final, W1's \and{SortS{}}(c, \not{SortS{}}(k(a)));
+- where it is k(a)'s element (W2's predicate \ceil{SortS{}, SortS{}}(\and{SortS{}}(k(a), c))), it
+  steps to c again under the same condition, a state seen, with no final.
+In the first model above the final denotes nothing (c loops), in the second {2}, c's element.
+t400's point. a, b, c and k carry no attribute and are declared by symbol sentences at S, so the
+reader's test selects all four ([ruling.kore] (3)). Under one-value the end is the list above.
+Under at-least-one no sentence gives an upper bound, and t423 (7)'s limit is met: the result c is
+no longer one element. Two models with S = {0, 1, 2, 3}, a = b = {0}, k(0) = {1}, k(x) = {0} at
+every other x, c = {2, 3}: in one 1 steps to 2 alone, in the other to 3 alone, and nothing else
+steps. Each satisfies every written sentence (k(a) = k(b) = {1}; the rewrite axiom: 1, all of k(a),
+has a successor in c). From the start the finals are {2} in one and {3} in the other (neither is
+k(a)'s element), while every pattern without \next or \rewrites denotes the same set in both, c
+denoting {2, 3}. So under at-least-one no end of t423 (5)'s kind exists, t423 (7) rules no other
+form, and none is stated here: the strict end is open on t400, and in default mode it is the
+conditioned list, the [default_end] below.
+What this control tells apart (k-rust-a8's ruling of 2026-11-30, READCTOR4: why an undecided
+equation must stop). kore.k reads k(a) = k(b) as an equality of k (rule [t12-ctor-equation-read]).
+At the start its verdict at k(b), a against b, is undecided (no sentence states a and b apart or
+one), so the evaluation stops on that verdict's reason (rule [t12-ctor-equation-undecided]): the
+answer is unsupported("KK-WAVE0-L3-UNSTATED"), which FLOW.toml waives. The mutation
+t12-ctor-equation-undecided-stands-taken (MUTATIONS.toml) leaves k(b) standing, as if the equation
+said nothing of it; the step then rests on whether k(b) is k(a)'s element, which the equation
+decides and kore.k does not derive. Split there, the end would be a conditioned list that cuts the
+start by k(a), a fact the theory decides: the claim of a conditioned list the equation decides.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(Lblc{}(), \not{SortS{}}(Lblk{}(Lbla{}())))''',
+]
+defaults = { constructor-term-value-count = "one-value" }

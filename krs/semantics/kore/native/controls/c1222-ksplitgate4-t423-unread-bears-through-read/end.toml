@@ -27,9 +27,9 @@ a and b and is written at D, a sort of none of their terms.
 What this control kills. kore.k reads p's equalities (equalitiesOf, each an equality of p) and,
 since READCTOR, d1 = d2 as an equality of d1 (rule [t12-ctor-equation-read]), used only for the
 value of d1's application; it derives nothing from d1 = d2 together with p's equalities, so its
-split gate counts d1 = d2 among the sentences it does not read, p(d1) = k(a) applying d1 (rule
-[t423-condnf-ctor-combined]; k-rust-a8's ruling (b) of 2026-11-30, READCTOR3: the gate is about
-what kore.k uses to decide the split's fact, not what it parses). Rule [t423-condnf-closure] closes
+split gate counts d1 = d2 among the sentences it does not read (rule
+[t423-condnf-ctor-combined]; k-rust-a8's rulings of 2026-11-30, READCTOR3 and READCTOR4: the gate
+is about what kore.k uses to decide the split's fact, not what it parses). Rule [t423-condnf-closure] closes
 the split's set over the read sentences: p(d1) = k(a) applies k and a, so it brings in p, d1 and
 D, and d1 = d2 then meets the set ([t423-condnf-unread]) and the ticket stands: kore.k answers the
 interim unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's waiver). From READCTOR to READCTOR3 the
