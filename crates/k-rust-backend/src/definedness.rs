@@ -1061,7 +1061,7 @@ impl<'a, 't> KeyGroups<'a, 't> {
             {
                 self.reading_group_apart(definition, left, right)
             } else {
-                elements_are_apart(definition, left, right)
+                elements_are_apart_read(definition, left, right)
             };
             // R-def: this list states both elements' definedness obligations, so an apart
             // pair's disequality is implied wherever the list holds.
@@ -1147,7 +1147,7 @@ pub(crate) fn collection_disequalities(
     } else {
         for (position, left) in keys.iter().enumerate() {
             for right in &keys[position + 1..] {
-                if !elements_are_apart(definition, left, right) {
+                if !elements_are_apart_read(definition, left, right) {
                     after.push(Predicate::Not(Arc::new(Predicate::Equals(
                         (*left).clone(),
                         (*right).clone(),
@@ -1231,6 +1231,25 @@ pub(crate) fn elements_are_apart(
     right: &Term,
 ) -> bool {
     elements_apart(definition, left, right).is_some()
+}
+
+/// [`elements_are_apart`] for work that states the pair's disequality only where it answers
+/// no, and so uses each yes it gets: a pair whose route rests on a free constructor's clash or
+/// decomposition that only `constructor{}()` states, no written sentence
+/// (`head::ConstructorGround::AttributeOnly`), is apart only where the work takes
+/// kk:t396-ctor-attribute-alone's `constructors-unless-equated`
+/// (`open_point::rests_on_constructors_unless_equated`: recorded in default mode, a stop in
+/// strict mode). Answering no states the disequality, which holds in every reading. A route
+/// through written no-confusion sentences, `kseq` and `dotk`, or no constructor reads nothing.
+pub(crate) fn elements_are_apart_read(
+    definition: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> bool {
+    elements_apart(definition, left, right).is_some_and(|apart| {
+        apart.constructor_ground() != Some(ConstructorGround::AttributeOnly)
+            || crate::open_point::rests_on_constructors_unless_equated()
+    })
 }
 
 /// Which of [`elements_are_apart`]'s disjuncts separated two elements.

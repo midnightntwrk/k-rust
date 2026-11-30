@@ -324,12 +324,17 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
     sink(&text);
 }
 
+/// Whether `KINK_FLOW_PROGRESS` is set to anything but empty or `0`: stderr progress lines
+/// without `--progress`.
+pub(crate) fn progress_enabled() -> bool {
+    std::env::var_os("KINK_FLOW_PROGRESS").is_some_and(|v| !v.is_empty() && v != "0")
+}
+
 /// `work` (a live definition baseline of program `id`), with a line on stderr when it starts and
 /// when it ends with its wall time where `KINK_FLOW_PROGRESS` is set (to anything but empty or
 /// `0`), so a run that never ends names the program it is on.
 pub fn timed_baseline<R>(id: &str, work: impl FnOnce() -> R) -> R {
-    let on = std::env::var_os("KINK_FLOW_PROGRESS").is_some_and(|v| !v.is_empty() && v != "0");
-    if !on {
+    if !progress_enabled() {
         return work();
     }
     eprintln!("kink-flow progress: baseline {id} start");

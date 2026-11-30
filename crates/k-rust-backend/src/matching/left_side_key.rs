@@ -35,6 +35,14 @@
 //!    a variable or a function application, since the refutation reads the sort `p` has and not
 //!    its value.
 //!
+//! 4. Written grounds only. Facts 1 and 2 hold of a constructor by its no confusion, which a
+//!    written sentence states (F3 for a decomposition, F2 for two constructors;
+//!    `head::ConstructorGround`) or `kseq`/`dotk` have reading-free. Where only
+//!    `constructor{}()`'s reading states it (`ConstructorGround::AttributeOnly`), the key does
+//!    not refute: a left-hand side applying a constructor of no written injectivity keys
+//!    nothing, and two constructors apart only by the attribute are not refuted, so the matcher,
+//!    which records the reading kk:t396 where it is taken, decides the pair.
+//!
 //! A subject argument whose root does not fix its value this way (a variable, a function
 //! application, an equation head, a conjunction, a collection) is never read as a refutation:
 //! it may denote a value the left-hand side's argument matches, so the equation stays offered.
@@ -59,7 +67,10 @@ use std::sync::Arc;
 use super::{MatchFailed, SortGraph, SortOrder};
 use crate::{
     definition::{BackendDefinition, OverloadGraph},
-    term::{HeadRole, Name, Sort, Sorts, Term, TermKind, head::Shape},
+    term::{
+        HeadRole, Name, Sort, Sorts, Symbol, Term, TermKind,
+        head::{ConstructorGround, Shape},
+    },
 };
 
 /// What the arguments of an equation's left-hand side state about the roots of a matching
@@ -82,7 +93,7 @@ enum ArgumentKey {
     /// Nothing the subject's root decides.
     Open,
     /// An application of this free constructor, which is in no overload relation.
-    Constructor(Name),
+    Constructor(Arc<Symbol>),
     /// An injection from `source` into `target`, both closed sorts, of an operand with the key
     /// `operand`.
     Injection {
@@ -105,10 +116,14 @@ impl LeftSideKey {
         else {
             return Self::default();
         };
+        // Fact 4: a left-hand side that applies a free constructor whose injectivity no
+        // sentence states keys nothing.
         if !compares_arguments(
             symbol.attributes.head_role(),
             symbol.attributes.is_computed(),
-        ) {
+        ) || ConstructorGround::of_decompositions_within(lhs)
+            == Some(ConstructorGround::AttributeOnly)
+        {
             return Self::default();
         }
         let arguments = arguments
@@ -175,13 +190,13 @@ fn compares_arguments(role: HeadRole, computed: bool) -> bool {
 
 /// The name of the free constructor `term` is an application of, when that constructor is in no
 /// overload relation: the root of every value `term` denotes.
-fn free_constructor<'t>(overloads: &OverloadGraph, term: &'t Term) -> Option<&'t Name> {
+fn free_constructor<'t>(overloads: &OverloadGraph, term: &'t Term) -> Option<&'t Arc<Symbol>> {
     let TermKind::Application { symbol, .. } = term.kind() else {
         return None;
     };
     (term.shape() == Shape::Application(HeadRole::FreeConstructor)
         && !overloads.is_overloaded(&symbol.name))
-    .then_some(&symbol.name)
+    .then_some(symbol)
 }
 
 impl ArgumentKey {
@@ -197,7 +212,7 @@ impl ArgumentKey {
                 operand: Box::new(Self::of(overloads, term)),
             },
             _ => free_constructor(overloads, pattern)
-                .map_or(Self::Open, |name| Self::Constructor(name.clone())),
+                .map_or(Self::Open, |symbol| Self::Constructor(symbol.clone())),
         }
     }
 
@@ -206,8 +221,14 @@ impl ArgumentKey {
     fn refutes(&self, sorts: &SortGraph, overloads: &OverloadGraph, subject: &Term) -> bool {
         match self {
             Self::Open => false,
-            Self::Constructor(name) => {
-                free_constructor(overloads, subject).is_some_and(|subject| subject != name)
+            // Two constructors of the argument's sort: apart by a written no-confusion sentence
+            // or reading-free only; on `constructor{}()` alone the matcher decides and records.
+            Self::Constructor(symbol) => {
+                free_constructor(overloads, subject).is_some_and(|subject| {
+                    subject.name != symbol.name
+                        && ConstructorGround::of_differing_root_symbols(Some(symbol), Some(subject))
+                            != Some(ConstructorGround::AttributeOnly)
+                })
             }
             Self::Injection {
                 source,
