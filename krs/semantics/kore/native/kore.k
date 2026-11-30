@@ -10158,41 +10158,44 @@ module KORE-NATIVE
   // kore.k's guards were judged at), so the call and the guards read one integer. At a width
   // kore.k does not write as a sort, ticketMIntHostWidth.
   syntax HVal ::= bMIntCall(String, List) [function, total, symbol(bMIntCall)]   // the MInt hook, the held arguments
-  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(8, I))) => hMInt(8, MInt2Unsigned(B:Bytes[mi8(I)]))
+  // The argument lists are written in prefix form, `_List_`(..), the term the juxtaposition
+  // ListItem(..) ListItem(..) .. denotes, nested to the left: juxtaposition has more than one parse,
+  // and with the parametric MInt productions of these rules the no-Z3 frontend does not choose (NOZ3).
+  rule bMIntCall("BYTES.getMInt", `_List_`(ListItem(hBytes(B)), ListItem(hMInt(8, I)))) => hMInt(8, MInt2Unsigned(B:Bytes[mi8(I)]))
     requires MInt2Unsigned(mi8(I)) ==Int I
-  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(64, I))) => hMInt(64, MInt2Unsigned(B:Bytes[mi64(I)]))
+  rule bMIntCall("BYTES.getMInt", `_List_`(ListItem(hBytes(B)), ListItem(hMInt(64, I)))) => hMInt(64, MInt2Unsigned(B:Bytes[mi64(I)]))
     requires MInt2Unsigned(mi64(I)) ==Int I
-  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(256, I))) => hMInt(256, MInt2Unsigned(B:Bytes[mi256(I)]))
+  rule bMIntCall("BYTES.getMInt", `_List_`(ListItem(hBytes(B)), ListItem(hMInt(256, I)))) => hMInt(256, MInt2Unsigned(B:Bytes[mi256(I)]))
     requires MInt2Unsigned(mi256(I)) ==Int I
-  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(8, I)) ListItem(hMInt(8, V))) => hBytes(B:Bytes[mi8(I) <- mi8(V)])
+  rule bMIntCall("BYTES.updateMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(8, I))), ListItem(hMInt(8, V)))) => hBytes(B:Bytes[mi8(I) <- mi8(V)])
     requires MInt2Unsigned(mi8(I)) ==Int I andBool MInt2Unsigned(mi8(V)) ==Int V
-  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(64, I)) ListItem(hMInt(64, V))) => hBytes(B:Bytes[mi64(I) <- mi64(V)])
+  rule bMIntCall("BYTES.updateMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(64, I))), ListItem(hMInt(64, V)))) => hBytes(B:Bytes[mi64(I) <- mi64(V)])
     requires MInt2Unsigned(mi64(I)) ==Int I andBool MInt2Unsigned(mi64(V)) ==Int V
-  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(256, I)) ListItem(hMInt(256, V))) => hBytes(B:Bytes[mi256(I) <- mi256(V)])
+  rule bMIntCall("BYTES.updateMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(256, I))), ListItem(hMInt(256, V)))) => hBytes(B:Bytes[mi256(I) <- mi256(V)])
     requires MInt2Unsigned(mi256(I)) ==Int I andBool MInt2Unsigned(mi256(V)) ==Int V
-  rule bMIntCall("BYTES.substrMInt", ListItem(hBytes(B)) ListItem(hMInt(8, X)) ListItem(hMInt(8, Y))) => hBytes(substrBytes(B, mi8(X), mi8(Y)))
+  rule bMIntCall("BYTES.substrMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(8, X))), ListItem(hMInt(8, Y)))) => hBytes(substrBytes(B, mi8(X), mi8(Y)))
     requires MInt2Unsigned(mi8(X)) ==Int X andBool MInt2Unsigned(mi8(Y)) ==Int Y
-  rule bMIntCall("BYTES.substrMInt", ListItem(hBytes(B)) ListItem(hMInt(64, X)) ListItem(hMInt(64, Y))) => hBytes(substrBytes(B, mi64(X), mi64(Y)))
+  rule bMIntCall("BYTES.substrMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(64, X))), ListItem(hMInt(64, Y)))) => hBytes(substrBytes(B, mi64(X), mi64(Y)))
     requires MInt2Unsigned(mi64(X)) ==Int X andBool MInt2Unsigned(mi64(Y)) ==Int Y
-  rule bMIntCall("BYTES.substrMInt", ListItem(hBytes(B)) ListItem(hMInt(256, X)) ListItem(hMInt(256, Y))) => hBytes(substrBytes(B, mi256(X), mi256(Y)))
+  rule bMIntCall("BYTES.substrMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(256, X))), ListItem(hMInt(256, Y)))) => hBytes(substrBytes(B, mi256(X), mi256(Y)))
     requires MInt2Unsigned(mi256(X)) ==Int X andBool MInt2Unsigned(mi256(Y)) ==Int Y
-  rule bMIntCall("BYTES.replaceAtMInt", ListItem(hBytes(D)) ListItem(hMInt(8, I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, mi8(I), S))
+  rule bMIntCall("BYTES.replaceAtMInt", `_List_`(`_List_`(ListItem(hBytes(D)), ListItem(hMInt(8, I))), ListItem(hBytes(S)))) => hBytes(replaceAtBytes(D, mi8(I), S))
     requires MInt2Unsigned(mi8(I)) ==Int I
-  rule bMIntCall("BYTES.replaceAtMInt", ListItem(hBytes(D)) ListItem(hMInt(64, I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, mi64(I), S))
+  rule bMIntCall("BYTES.replaceAtMInt", `_List_`(`_List_`(ListItem(hBytes(D)), ListItem(hMInt(64, I))), ListItem(hBytes(S)))) => hBytes(replaceAtBytes(D, mi64(I), S))
     requires MInt2Unsigned(mi64(I)) ==Int I
-  rule bMIntCall("BYTES.replaceAtMInt", ListItem(hBytes(D)) ListItem(hMInt(256, I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, mi256(I), S))
+  rule bMIntCall("BYTES.replaceAtMInt", `_List_`(`_List_`(ListItem(hBytes(D)), ListItem(hMInt(256, I))), ListItem(hBytes(S)))) => hBytes(replaceAtBytes(D, mi256(I), S))
     requires MInt2Unsigned(mi256(I)) ==Int I
-  rule bMIntCall("BYTES.padLeftMInt", ListItem(hBytes(B)) ListItem(hMInt(8, N)) ListItem(hMInt(8, V))) => hBytes(padLeftBytes(B, mi8(N), mi8(V)))
+  rule bMIntCall("BYTES.padLeftMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(8, N))), ListItem(hMInt(8, V)))) => hBytes(padLeftBytes(B, mi8(N), mi8(V)))
     requires MInt2Unsigned(mi8(N)) ==Int N andBool MInt2Unsigned(mi8(V)) ==Int V
-  rule bMIntCall("BYTES.padLeftMInt", ListItem(hBytes(B)) ListItem(hMInt(64, N)) ListItem(hMInt(64, V))) => hBytes(padLeftBytes(B, mi64(N), mi64(V)))
+  rule bMIntCall("BYTES.padLeftMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(64, N))), ListItem(hMInt(64, V)))) => hBytes(padLeftBytes(B, mi64(N), mi64(V)))
     requires MInt2Unsigned(mi64(N)) ==Int N andBool MInt2Unsigned(mi64(V)) ==Int V
-  rule bMIntCall("BYTES.padLeftMInt", ListItem(hBytes(B)) ListItem(hMInt(256, N)) ListItem(hMInt(256, V))) => hBytes(padLeftBytes(B, mi256(N), mi256(V)))
+  rule bMIntCall("BYTES.padLeftMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(256, N))), ListItem(hMInt(256, V)))) => hBytes(padLeftBytes(B, mi256(N), mi256(V)))
     requires MInt2Unsigned(mi256(N)) ==Int N andBool MInt2Unsigned(mi256(V)) ==Int V
-  rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(8, N)) ListItem(hMInt(8, V))) => hBytes(padRightBytes(B, mi8(N), mi8(V)))
+  rule bMIntCall("BYTES.padRightMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(8, N))), ListItem(hMInt(8, V)))) => hBytes(padRightBytes(B, mi8(N), mi8(V)))
     requires MInt2Unsigned(mi8(N)) ==Int N andBool MInt2Unsigned(mi8(V)) ==Int V
-  rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(64, N)) ListItem(hMInt(64, V))) => hBytes(padRightBytes(B, mi64(N), mi64(V)))
+  rule bMIntCall("BYTES.padRightMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(64, N))), ListItem(hMInt(64, V)))) => hBytes(padRightBytes(B, mi64(N), mi64(V)))
     requires MInt2Unsigned(mi64(N)) ==Int N andBool MInt2Unsigned(mi64(V)) ==Int V
-  rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(256, N)) ListItem(hMInt(256, V))) => hBytes(padRightBytes(B, mi256(N), mi256(V)))
+  rule bMIntCall("BYTES.padRightMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(256, N))), ListItem(hMInt(256, V)))) => hBytes(padRightBytes(B, mi256(N), mi256(V)))
     requires MInt2Unsigned(mi256(N)) ==Int N andBool MInt2Unsigned(mi256(V)) ==Int V
   rule bMIntCall(_, _) => hTicket(ticketMIntHostWidth()) [owise]
   // lengthBytes at MInt{Width} (BYTES.lengthMInt, domains.md:2201-2206), function and total, read
