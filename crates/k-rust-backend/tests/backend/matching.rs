@@ -742,8 +742,19 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
                 same,
                 MatchResult::Success(Substitution::from([(variable.clone(), value.clone())]))
             );
+            // Ruling a8, case (d): `rigidAnywhereHead` is a hand-written `anywhere{}()` symbol
+            // at which no equation applies; no sentence states its value apart from
+            // `constructorHead`'s, so the clash is withheld naming the ticket, not refuted.
             assert!(
-                matches!(other, MatchResult::Failed(FailReason::DifferentSymbols(..))),
+                matches!(
+                    &other,
+                    MatchResult::Undecided(k_rust_backend::matching::UndecidedReason::UnstatedFact(
+                        k_rust_backend::matching::MissingFact::Apartness {
+                            ground: k_rust_backend::term::head::UnvaluedHead::UnstatedAnywhereApartness,
+                            ..
+                        }
+                    ))
+                ),
                 "{other:?}"
             );
         } else {

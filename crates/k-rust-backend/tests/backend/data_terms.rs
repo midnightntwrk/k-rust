@@ -605,9 +605,14 @@ fn pair_finding<'h>(heads: &'h DataHeads, label: &str) -> &'h k_rust_backend::da
 
 /// S2B-T3 (KEVM `Cgascap`'s shape): `p(V) = one` beside `p(V) = cap(V)`, where `cap` is a
 /// declared total function whose only equation does not match `one`. At `p(one)` both apply, and
-/// the reducts are the two normal forms `one` and the stuck total application `cap(one)`.
+/// the reducts are `one` and the total application `cap(one)`, at which no equation applies.
+///
+/// Ruling a8, case (c): kk:t14-total-no-equation gives `cap(one)` one value the text does not
+/// name, and no sentence states it apart from `one`, so `p(one)` is no instance with two
+/// different results; the finding stays undecided. (The old pin read "no equation applies" as
+/// "a normal form apart from every constructor", which no sentence states.)
 #[test]
-fn a_stuck_total_application_against_a_constructor_is_genuine() {
+fn a_stuck_total_application_against_a_constructor_stays_undecided() {
     let definition = with_sentences(&format!(
         "{CAP}\n    symbol p{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]\n{}{}",
         equation("p", "SortVal{}", "one{}()", r"\top{R}()", "p-one"),
@@ -621,21 +626,7 @@ fn a_stuck_total_application_against_a_constructor_is_genuine() {
     ));
     let heads = definition.data_heads();
     let finding = pair_finding(&heads, "p-one");
-    let instance = finding.instance().expect("a genuine finding");
-    assert_eq!(
-        instance.overlap,
-        term(&definition, "p{}(one{}())"),
-        "{instance:?}"
-    );
-    let values = [&instance.values.0, &instance.values.1];
-    assert!(
-        values.contains(&&term(&definition, "one{}()")),
-        "{values:?}"
-    );
-    assert!(
-        values.contains(&&term(&definition, "cap{}(one{}())")),
-        "{values:?}"
-    );
+    assert!(!finding.is_genuine(), "kk:t14: {:?}", finding.instance());
 }
 
 /// S2B-T3 (KEVM's Merkle splitter's shape): `s(V) = failed` beside `s(V) = bound(nb(V))`, where
@@ -954,10 +945,12 @@ fn an_undefined_value_against_a_stuck_total_value_is_genuine() {
     );
 }
 
-/// Review N1: two different stuck total values are two normal forms: at `p(one)`, `cap(one)`
-/// and `cap2(one)`.
+/// Review N1, re-pinned under ruling a8, case (c): at `p(one)`, `cap(one)` and `cap2(one)` are
+/// total applications at which no equation applies, each with one value the text does not name
+/// (kk:t14-total-no-equation). No sentence states the two values apart, so they may coincide:
+/// `p(one)` is no instance with two different results, and the finding stays undecided.
 #[test]
-fn two_different_stuck_total_values_are_genuine() {
+fn two_different_stuck_total_values_stay_undecided() {
     let definition = with_sentences(&format!(
         "{CAP}{CAP2}\n    symbol p{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]\n{}{}",
         equation(
@@ -976,20 +969,8 @@ fn two_different_stuck_total_values_are_genuine() {
         ),
     ));
     let heads = definition.data_heads();
-    let instance = pair_finding(&heads, "p-cap")
-        .instance()
-        .expect("a genuine finding")
-        .clone();
-    assert_eq!(
-        instance.overlap,
-        term(&definition, "p{}(one{}())"),
-        "{instance:?}"
-    );
-    assert_eq!(
-        instance.stuck,
-        (Some(Stuck::Total), Some(Stuck::Total)),
-        "{instance:?}"
-    );
+    let finding = pair_finding(&heads, "p-cap");
+    assert!(!finding.is_genuine(), "kk:t14: {:?}", finding.instance());
 }
 
 /// Review N1: an undefined item makes its collection undefined: `l(V) = .List` beside `l(V) =
