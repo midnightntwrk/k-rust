@@ -8803,19 +8803,21 @@ module KORE-NATIVE
                 | findDom(List)    [function, total, symbol(findDom)]
                 | replaceDom(List) [function, total, symbol(replaceDom)]
                 | countDom(List)   [function, total, symbol(countDom)]
-  // kk:t174-chr-off-range, parameter chr-ord-off-range, decided default no-value: chrChar has no
-  // value at a number that is no code point, ordChar none at a string that is not one code point.
-  // The alternatives: some-value (t174-some-value-taken: a value no sentence names, which kore.k
-  // does not carry, ticketStrUnnamed) and rest (t174-rest-taken: the point's ticket, ticketChrOrd).
-  // A surrogate's number is a code point, no point of t174's: chrChar there is kk:t712-chrchar-surrogate's
-  // point, parameter chrchar-surrogate-number, decided default no-value. Under string-surrogate-code-points'
-  // decided scalar-values-only (kk:t802-string-surrogate-characters's point) no String holds a surrogate, so no character has the
-  // number: chrChar is not total, and no string of one code point of that number exists, so it has no
-  // value there (no-value; row chrchar-surrogate-number decided so by a8's ruling on KCore's rel51,
-  // 2026-11-29; h2None, no host call). Alternatives: rest, t712-rest-taken (the application a
-  // residual, the decision this replaces, as t176-rest-taken leaves one); fffd-substitution,
-  // t712-fffd-substitution (an implementation's U+FFFD). surrogate-string stands only
-  // with t802's surrogates-are-characters, a String no host value holds (native/UNMUTATED.toml).
+  // kk:t174-chr-off-range, settled by the text (a8's re-read, 2026-11-30): chrChar has no value at
+  // a number that is no code point (below 0 or above 0x10FFFF), ordChar none at a string that is not
+  // one code point (its reasons (4) and (5)). No registry row decides it, and no reading stands
+  // beside it. Evidence mutants, no readings: t174-some-value-evidence (a value no sentence names,
+  // which kore.k does not carry, ticketStrUnnamed) and t174-rest-evidence (each interpretation's
+  // choice, which its reason (3) makes no reading; ticketChrOrd).
+  // A surrogate's number is a code point, no point of t174's. chrChar there is
+  // kk:t712-chrchar-surrogate, whose readings are aliases of kk:t802-string-surrogate-characters's
+  // (a8, 2026-11-30): t712's point is t802's, decided by row string-surrogate-code-points,
+  // scalar-values-only. No String then holds a surrogate, so no character has the number, and
+  // chrChar, not total, has no value there (t712's no-value, t174 (5)'s argument; h2None, no host
+  // call). Alternatives: rest, t802-rest-taken (the application a residual; t712's readings, aliases
+  // of t802's, carry no mutant); t712-fffd-substitution-evidence (an implementation's
+  // U+FFFD, no reading). surrogates-are-characters (t712's surrogate-string) is a String no host
+  // value holds (native/UNMUTATED.toml).
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111
   rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V >=Int 55296 andBool V <=Int 57343
   rule chrDom(_) => h2In [owise]
@@ -9311,11 +9313,11 @@ module KORE-NATIVE
   rule digitOf(C) => maxInt(findString("0123456789abcdefghijklmnopqrstuvwxyz", C, 0), findString("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", C, 0))
 
   // The tickets of the STRING points (native/TICKETS.toml).
-  syntax String ::= ticketChrOrd()         [function, total, symbol(ticketChrOrd)]          // t174's point, under its rest
+  syntax String ::= ticketChrOrd()         [function, total, symbol(ticketChrOrd)]          // t174's settled point, only under t174-rest-evidence
                   | ticketReplaceNeg()     [function, total, symbol(ticketReplaceNeg)]      // t175's point, under its rest
                   | ticketStrUnnamed()     [function, total, symbol(ticketStrUnnamed)]      // a value no sentence names, under some-value
   // KK-WAVE0-S2-STR-SURROGATE is retired (KDDEFCITE): chrChar at a surrogate's number is computed
-  // under its decided default no-value ([t712-chrchar-surrogate-no-value]).
+  // as no value under t802's decided scalar-values-only ([t712-chrchar-surrogate-no-value]).
   rule ticketChrOrd()         => "KK-WAVE0-S2-CHR-ORD"
   rule ticketReplaceNeg()     => "KK-WAVE0-S2-REPLACE-NEG"
   rule ticketStrUnnamed()     => "KK-WAVE0-S2-STR-UNNAMED"

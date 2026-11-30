@@ -191,10 +191,11 @@ t397-functional-instance-unread = ["defaults"]
 t397-functional-instance-off-relation-inj-unread = ["defaults"]
 t400-at-least-one-taken = ["defaults"]
 # kk:t174-chr-off-range is settled by the text, no value off the code points and off one code point
-# (its reason (4) and (5); re-read at a8's request, 2026-11-30): its probes break a STRING hook's
-# settled value, as t184's do, so `hooks`.
-t174-some-value-taken = ["hooks"]
-t174-rest-taken = ["hooks"]
+# (its reason (4) and (5); re-read at a8's request, 2026-11-30): its two evidence mutants (its
+# reason (6)'s probes, no readings) break a STRING hook's settled value, as t184's mutants do, so
+# `hooks`.
+t174-some-value-evidence = ["hooks"]
+t174-rest-evidence = ["hooks"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
 # t466-base2string-letter-case-uppercase-taken: removed on kdhostrev with its mutant (Base2String
@@ -291,9 +292,12 @@ t790-by-kywd-taken-range = ["defaults"]
 t790-rest-taken-range = ["defaults"]
 t790-by-kywd-taken-json = ["defaults"]
 t790-rest-taken-json = ["defaults"]
-t712-rest-taken = ["defaults"]
+# kk:t712-chrchar-surrogate's readings are aliases of kk:t802-string-surrogate-characters's (a8,
+# 2026-11-30) and carry no mutant of their own: t802-rest-taken is the edit of t802's rest, and the
+# evidence mutant t712-fffd-substitution-evidence (an implementation's U+FFFD) departs from t802's
+# decided scalar-values-only; each against row string-surrogate-code-points, so `defaults`.
 t802-rest-taken = ["defaults"]
-t712-fffd-substitution = ["defaults"]
+t712-fffd-substitution-evidence = ["defaults"]
 t450-description-taken = ["defaults"]
 t450-rest-taken = ["defaults"]
 t445-rest-taken = ["defaults"]

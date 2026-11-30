@@ -1562,13 +1562,14 @@ misunderstanding = "kk:t400-ctor-functional's reading at-least-one is taken: a s
   find = '''=> oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy orBool totalAtLeastOne(At, F)'''
   replace = '''=> oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy orBool totalAtLeastOne(At, F) orBool ctorSelected(Sy, At, F)'''
 
-# --- the decided defaults at STRING.chr, STRING.ord and STRING.replace (STRSLICE; HOOK-PLAN 6.1 (c))
-# Each find starts after the rule's label (t174-chr-no-value, t174-ord-no-value,
-# t175-replace-no-value), so a mutant keeps the label of the choice rule it edits.
+# --- STRING.chr and STRING.ord off their domains (t174, settled) and the decided default at
+# STRING.replace (STRSLICE; HOOK-PLAN 6.1 (c)). Each find starts after the rule's label
+# (t174-chr-no-value, t174-ord-no-value, t175-replace-no-value), so a mutant keeps the label of the
+# choice rule it edits.
 
 [[mutation]]
-id = "t174-some-value-taken"
-misunderstanding = "kk:t174-chr-off-range's reading some-value is taken: chrChar has some value at a number that is no code point, and ordChar some value at a string that is not one code point, neither named; kore.k carries no value no sentence names, so it answers KK-WAVE0-S2-STR-UNNAMED there (against the registry's decided default, parameter chr-ord-off-range, default no-value: neither has a value there). Two edits, one per rule of the parameter. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: under the default chr(-1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-STR-UNNAMED. native/controls/c202-strslice-t174-ord-no-value kills it at ordChar, ord(\"ab\"), the same way"
+id = "t174-some-value-evidence"
+misunderstanding = "An evidence mutant of kk:t174-chr-off-range, no reading of its text: chrChar has some value at a number that is no code point, and ordChar some value at a string that is not one code point, neither named. kk:t174-chr-off-range is settled (a8's re-read, 2026-11-30): chrChar(1114112), chrChar(-1) and ordChar(\"ab\") have no value (its reasons (4) and (5)), and its reason (6) names some value there a probe, a string or an integer no sentence names; the entry records no implementation that gives one. kore.k carries no value no sentence names, so the edit answers KK-WAVE0-S2-STR-UNNAMED there. Two edits, one per rule of t174. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: with no value at chr(-1), go's rule, whose right side has none, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED). native/controls/c202-strslice-t174-ord-no-value kills it at ordChar, ord(\"ab\"), the same way (both measured by krust krun of the mutant's own kcompile and answer.ts --expect, CHRKRS)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111'''
@@ -1579,24 +1580,16 @@ misunderstanding = "kk:t174-chr-off-range's reading some-value is taken: chrChar
   replace = '''ordDom(ListItem(hStr(S))) => h2Open(ticketStrUnnamed()) requires lengthString(S) =/=Int 1'''
 
 [[mutation]]
-id = "t712-rest-taken"
-misunderstanding = "kk:t712-chrchar-surrogate's reading rest is taken: chrChar at a surrogate's number (55296 to 57343) is each interpretation's own String or none, so the application stays a residual of unknown definedness (h2Rest), the registry row chrchar-surrogate-number's decision before a8's ruling on KCore's rel51 (against the decided default no-value: under string-surrogate-code-points' scalar-values-only no character has the number, and chrChar, not total, has no value there). The edit is at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom). native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: go => c(chr(55296)) beside go => d, under no-value {d}; taken, {c(chr(55296)), d}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None'''
-  replace = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2Rest'''
-
-[[mutation]]
 id = "t802-rest-taken"
-misunderstanding = "kk:t802-string-surrogate-characters's reading rest is taken: the text does not choose whether a surrogate code point (U+D800 to U+DFFF) is a character of a String, so each interpretation decides whether chrChar(55296) names a character, and kore.k can state no value there: the application stays a residual of unknown definedness (h2Rest) (against the registry's decided default, row string-surrogate-code-points, scalar-values-only: no String holds a surrogate, so no character has a surrogate's number and chrChar, not total, has no value there, t712's no-value). The edit is t712-rest-taken's, at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom), the one rule both points meet: one kore.k behaviour reached from two readings. native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: go => c(chr(55296)) beside go => d, under the defaults {d}; taken, {c(chr(55296)), d}"
+misunderstanding = "kk:t802-string-surrogate-characters's reading rest is taken: the text does not choose whether a surrogate code point (U+D800 to U+DFFF) is a character of a String, so each interpretation decides whether chrChar(55296) names a character, and kore.k can state no value there: the application stays a residual of unknown definedness (h2Rest) (against the registry's decided default, row string-surrogate-code-points, scalar-values-only: no String holds a surrogate, so no character has a surrogate's number and chrChar, not total, has no value there, t712's no-value). The edit is at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom), where t802's point meets chrChar. It is the one edit of this reading: kk:t712-chrchar-surrogate's readings are aliases of t802's (a8, 2026-11-30) and carry no mutant of their own. native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: go => c(chr(55296)) beside go => d, under the defaults {d}; taken, {c(chr(55296)), d}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None'''
   replace = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2Rest'''
 
 [[mutation]]
-id = "t712-fffd-substitution"
-misunderstanding = "A probe, no reading: chrChar at a surrogate's number (55296 to 57343) gives the String of the one code point U+FFFD, the replacement character. That is the Haskell backend's measured behaviour (PROBE10 cases 062 and 063, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129), an implementation alternative and no reading of kk:t712-chrchar-surrogate: no sentence of K's text names U+FFFD at chrChar (the registry row chrchar-surrogate-number names it fffd-substitution, a mutant beside the decided default no-value). The edits are at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom), which lets the host compute there, and at the host rule of STRING.chr, which computes chrChar(65533) at such a number. native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: under no-value {d}; under the edit c of the one-character String U+FFFD stands beside d (c820 measured it against the former rest, KDPREMEX)"
+id = "t712-fffd-substitution-evidence"
+misunderstanding = "An evidence mutant of kk:t712-chrchar-surrogate, no reading of its text: chrChar at a surrogate's number (55296 to 57343) gives the String of the one code point U+FFFD, the replacement character. That is the Haskell backend's measured behaviour (PROBE10 cases 062 and 063, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129), an implementation alternative and no reading: no sentence of K's text names U+FFFD at chrChar (t712 (3)), and under t802's decided scalar-values-only (row string-surrogate-code-points) chrChar has no value there. The edits are at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom), which lets the host compute there, and at the host rule of STRING.chr, which computes chrChar(65533) at such a number. native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: under no-value {d}; under the edit c of the one-character String U+FFFD stands beside d, {c(\"\\ufffd\"), d}; c820 kills it too, {} against {c(\"\\ufffd\")} (both measured by krust krun of the mutant's own kcompile and answer.ts --expect, CHRKRS)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None'''
@@ -1607,8 +1600,8 @@ misunderstanding = "A probe, no reading: chrChar at a surrogate's number (55296 
   replace = '''rule h2Value(h2In, "STRING.chr", ListItem(hInt(V))) => hStr(chrChar(#if V >=Int 55296 andBool V <=Int 57343 #then 65533 #else V #fi))'''
 
 [[mutation]]
-id = "t174-rest-taken"
-misunderstanding = "kk:t174-chr-off-range's reading rest is taken: the text does not choose, each interpretation giving chrChar at a number that is no code point, and ordChar at a string that is not one code point, some value or none, so the point's readings cannot all be run to an end and kore.k answers its ticket KK-WAVE0-S2-CHR-ORD (against the registry's decided default, parameter chr-ord-off-range, default no-value). Two edits, one per rule of the parameter. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: under the default chr(-1) has no value, go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-CHR-ORD. native/controls/c202-strslice-t174-ord-no-value kills it at ordChar the same way"
+id = "t174-rest-evidence"
+misunderstanding = "An evidence mutant of kk:t174-chr-off-range, no reading of its text: chrChar at a number that is no code point, and ordChar at a string that is not one code point, are left to each interpretation, some value or none, and kore.k answers the point's ticket KK-WAVE0-S2-CHR-ORD. Its support is the prelude's plain wording at an undefined input, \"the behavior is undefined\" and an interpreter \"may crash\" (domains.md:14-17), which t174's reason (3) reads as loosening what an implementation must do, grounding no reading; kk:t174-chr-off-range is settled (a8's re-read, 2026-11-30), no value at chrChar(1114112), chrChar(-1) and ordChar(\"ab\"). Two edits, one per rule of t174. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: with no value at chr(-1), go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, unsupported(KK-WAVE0-S2-CHR-ORD). native/controls/c202-strslice-t174-ord-no-value kills it at ordChar the same way"
   [[mutation.edit]]
   file = "kore.k"
   find = '''chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111'''
@@ -1646,7 +1639,7 @@ misunderstanding = "kk:t175-replace-negative-count's reading rest is taken: the 
 # decided answer is one labelled rule of substrDom, and each alternative reading a -taken mutant of
 # that rule; each find starts after the label, so a mutant keeps the label of the rule it edits.
 # substrString is total, so rest states one value no sentence names, which kore.k does not carry:
-# KK-WAVE0-S2-STR-UNNAMED, as t174-some-value-taken answers.
+# KK-WAVE0-S2-STR-UNNAMED, as t174-some-value-evidence answers.
 
 [[mutation]]
 id = "t170-rest-taken"
@@ -3640,7 +3633,7 @@ misunderstanding = "An evidence mutant of kk:t796-binder-middle-nonterminals, no
 # binder-middle-variable-position, default variable-last). Which argument of T[A / B] is the KVar is
 # chosen once per application, in substOneBy, before the walk meets any binder, so a binder of three
 # nonterminals meets the same rule as one of two: each mutant is t476's edit under t796's name, one
-# kore.k behaviour reached from two readings (as t802-rest-taken is t712-rest-taken's).
+# kore.k behaviour reached from two readings.
 [[mutation]]
 id = "t796-kvar-position-variable-first-taken"
 misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading variable-first: at a binder of three nonterminals, in T[A / B] the argument before the slash, A, is the KVar replaced, so (let x = x in x)[y / x] is let x = x in x (against the registry's decided default, parameter binder-middle-variable-position, default variable-last: B is the KVar replaced, as row substitution-variable-position reads it, the operation's argument order not turning on the binder it meets). The edit is t476-kvar-position-variable-first-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1782-kdfollowc-t796-let-substone kills it at a binder of three nonterminals: go => c((let x = x in x)[y / x]) ends {c(let x = y in x)} under variable-last; taken, {c(let x = x in x)} (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC). native/controls/c1490-kdsubst-t476-substone kills it at a binder of two: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
