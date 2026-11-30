@@ -280,6 +280,7 @@ module M
   symbol Lblb{}() : SortS{} [constructor{}()]
   symbol Lblwrap{}(SortL{}) : SortS{} [constructor{}()]
   hooked-symbol Lblmake{}(SortInt{}, SortInt{}) : SortL{} [function{}(), total{}(), hook{}("LIST.make")]
+  hooked-symbol Lblsize{}(SortL{}) : SortInt{} [function{}(), total{}(), hook{}("LIST.size")]
   RULE
 endmodule []
 "#;
@@ -399,7 +400,9 @@ fn a_run_that_builds_a_list_of_hooked_roles_answers_its_finals() {
 }
 
 /// No role hooked and no hooked symbol of the sort applied: nothing builds a list, and the run
-/// answers its finals.
+/// answers its finals. `SortL` is a list sort of `SortInt` by its hook and its `element{}()` key
+/// (kk:t794-collection-sort-keys (3)) though no symbol plays a role, so the load takes
+/// `LIST.make` into it and `LIST.size` from it as declarations that denote values of their sorts.
 #[test]
 fn a_run_that_builds_no_list_at_unhooked_keys_answers_its_finals() {
     match answer(&hooked(BUILDS_NO_LIST, &[]), "M", "Lbla{}()") {

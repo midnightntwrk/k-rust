@@ -496,6 +496,11 @@ pub struct SortInfo {
     pub hook: Option<Name>,
     pub has_domain_values: bool,
     collection: Option<CollectionSort>,
+    /// At a collection sort, the collection it is and of what (`attach_collection_metadata`),
+    /// whichever symbols play its roles: the sort's hook makes it a collection sort, and the
+    /// argument sorts of the symbol its `element{}()` key names are its element sorts
+    /// (kk:t794-collection-sort-keys (3)), hooked or not.
+    collection_description: Option<CollectionMetadata>,
     /// At a sort hooked `RANGEMAP.RangeMap`, the unit, element and concatenation symbols its
     /// `unit`, `element` and `concat` attributes name ([`BackendDefinition::range_map_symbols`]).
     /// A range map has no other term: it is written with these symbols, its normal form.
@@ -3813,6 +3818,7 @@ impl BackendDefinition {
                     has_domain_values: attributes.has(KoreAttribute::HasDomainValues),
                     collection,
                     range_map,
+                    collection_description: None,
                     cell_collection: None,
                     instance_of: None,
                 };
@@ -3947,7 +3953,7 @@ impl BackendDefinition {
             }
         }
 
-        attach_collection_metadata(definition, &sorts, &mut symbols)?;
+        attach_collection_metadata(definition, &mut sorts, &mut symbols)?;
         attach_cell_collections(definition, &mut sorts, &mut symbols);
         // Before any axiom is internalized through a role symbol, which builds a value of the
         // collection sort wherever it is applied.
@@ -4139,7 +4145,7 @@ impl BackendDefinition {
                     .mark_cell_collection(cell_collection.instance, Sort::simple(name.clone()));
             }
         }
-        reject_collection_hook_misfits(ordered, &symbols, &sort_graph)?;
+        reject_collection_hook_misfits(ordered, &sorts, &symbols, &sort_graph)?;
         for (greater, lesser) in &overloads {
             if !symbols.contains_key(greater) {
                 return Err(DefinitionError::UnknownSymbol(greater.to_string()));
@@ -6720,14 +6726,16 @@ fn played_roles(
 /// shape is constructed, and gives it to the sort's unit, element and concatenation symbols
 /// (`collection`) and to every hooked symbol whose result sort is that sort
 /// (`result_collection`): a value of the sort is built from its own symbols, whatever computes it.
+/// The sort keeps its description (`SortInfo::collection_description`) whether or not any symbol
+/// plays a role.
 fn attach_collection_metadata(
     definition: &kore::Definition,
-    sorts: &BTreeMap<Name, SortInfo>,
+    sorts: &mut BTreeMap<Name, SortInfo>,
     symbols: &mut BTreeMap<Name, Arc<Symbol>>,
 ) -> Result<(), DefinitionError> {
     let mut metadata = BTreeMap::new();
     let mut by_sort = BTreeMap::new();
-    for (sort_name, info) in sorts {
+    for (sort_name, info) in sorts.iter() {
         let Some(collection) = &info.collection else {
             continue;
         };
@@ -6826,6 +6834,11 @@ fn attach_collection_metadata(
             && let Some(collection) = by_sort.get(name)
         {
             Arc::make_mut(symbol).attributes.result_collection = Some(collection.clone());
+        }
+    }
+    for (sort_name, collection) in by_sort {
+        if let Some(info) = sorts.get_mut(&sort_name) {
+            info.collection_description = Some(collection);
         }
     }
     Ok(())
@@ -7019,28 +7032,21 @@ fn declared_position(
 /// Rejects a symbol hooked to a collection hook under whose declaration the hook gives no value
 /// of the symbol's result sort (`builtin::collection_hook_misfit`): the declaration has no model
 /// in which the hook computes the symbol. Reported where the symbol is declared.
+///
+/// Which sorts are collections, and of what, is each sort's own description
+/// (`SortInfo::collection_description`), not read off the symbols that play its roles: whether a
+/// symbol plays a role decides how the collection's values are written
+/// (kk:t794-collection-sort-keys), not whether the sort is a collection sort.
 fn reject_collection_hook_misfits(
     ordered: &[&kore::Module],
+    sorts: &BTreeMap<Name, SortInfo>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
     sort_graph: &SortGraph,
 ) -> Result<(), DefinitionError> {
-    let collections = symbols
-        .values()
-        .filter_map(|symbol| symbol.attributes.collection.as_ref())
-        .map(|collection| {
-            let sort = match collection {
-                CollectionMetadata::List(definition) | CollectionMetadata::Set(definition) => {
-                    &definition.list_sort
-                }
-                CollectionMetadata::Map(definition) => &definition.map_sort,
-            };
-            (sort.clone(), collection)
-        })
-        .collect::<BTreeMap<_, _>>();
     let collection = |sort: &Sort| match sort.node() {
-        SortNode::Application { name, arguments } if arguments.is_empty() => {
-            collections.get(name).copied()
-        }
+        SortNode::Application { name, arguments } if arguments.is_empty() => sorts
+            .get(name)
+            .and_then(|info| info.collection_description.as_ref()),
         SortNode::Application { .. } | SortNode::Variable(_) => None,
     };
     let facts = crate::builtin::LoadedSorts {
