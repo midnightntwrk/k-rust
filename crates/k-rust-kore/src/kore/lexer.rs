@@ -292,9 +292,10 @@ impl<'a> Lexer<'a> {
                         _ => return Err(error(self.offset, "unknown escape")),
                     }
                 }
-                character if character.is_control() => {
-                    return Err(error(self.offset, "non-printable character in string"));
-                }
+                // Any other character stands for itself, a control character (a line break
+                // included, which does not end the literal) or one outside ASCII too: the grammar
+                // admits only printable ASCII so, but each has one reading, so the literal is read
+                // and the text's validity names the fault (kk:t807, kk:t492).
                 _ => {
                     self.bump();
                 }

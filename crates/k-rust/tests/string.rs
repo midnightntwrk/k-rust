@@ -114,12 +114,22 @@ fn rejects_unknown_escapes() {
     }
 }
 
+/// A raw control character is read as its code point and recorded where it stood: the literal is
+/// invalid KORE, which validity names (kk:t807-string-literal-control-character), not a lexical
+/// fault. `quote` writes the code point's escape, the valid text of the same value.
 #[test]
-fn rejects_raw_control_characters() {
-    for input in ["\"a\nb\"", "\"a\rb\"", "\"a\tb\""] {
-        let error = unquote(input).expect_err("raw control characters must be rejected");
-        assert_eq!(error.offset, 1, "input: {input:?}");
-        assert_eq!(error.message, "non-printable character in string");
+fn reads_and_records_raw_control_characters() {
+    for (input, raw, escaped) in [
+        ("\"a\nb\"", '\n', r#""a\nb""#),
+        ("\"a\rb\"", '\r', r#""a\rb""#),
+        ("\"a\tb\"", '\t', r#""a\tb""#),
+        ("\"a\0b\"", '\0', r#""a\x00b""#),
+        ("\"a\u{7f}b\"", '\u{7f}', r#""a\x7fb""#),
+    ] {
+        let value = unquote(input).unwrap_or_else(|error| panic!("{input:?}: {error}"));
+        assert_eq!(value, KoreString::from(format!("a{raw}b")), "input: {input:?}");
+        assert_eq!(value.raw_written(), &[(1, raw)], "input: {input:?}");
+        assert_eq!(quote(&value), escaped, "input: {input:?}");
     }
 }
 

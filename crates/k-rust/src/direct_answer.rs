@@ -377,7 +377,9 @@ pub fn start_reason(condition: Condition) -> Reason {
         | Condition::OperandSort
         | Condition::BinderSort => Reason::Refused(START_NOT_VALID_PATTERN),
         Condition::UnlistedSortVariable => Reason::Unsupported(tickets::START),
-        Condition::RawCharacterInLiteral => Reason::Refused(condition.entry()),
+        Condition::RawCharacterInLiteral | Condition::ControlCharacterInLiteral => {
+            Reason::Refused(condition.entry())
+        }
         Condition::DuplicateModule
         | Condition::DifferingDuplicate
         | Condition::IdenticalDuplicate
