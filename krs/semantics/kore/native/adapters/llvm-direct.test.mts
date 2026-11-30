@@ -40,7 +40,7 @@ import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
-  HYPOTHESIS, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, rejection, ReplayBackend, runCrashed, runLeg, runSignalled,
+  HYPOTHESIS, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
   RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
   type Answer, type Binding, type BuildReply, type Form, type RunReply, type ShapeQueries, type Transcript,
 } from "./llvm-direct.mts";
@@ -259,43 +259,53 @@ describe("step 0: the text's form", () => {
   });
 });
 
-describe("step -1: inputs that are no valid request are rejected", () => {
+describe("the request: what the adapter cannot ask the backend is adapter-refused, never rejected", () => {
   // Each case's DEF, PGM and MODULE as its kore-k.toml names them (TOML structure only).
   const request = (dir: string) => {
     const at = path.join(native, dir);
     const doc = Bun.TOML.parse(fs.readFileSync(path.join(at, "kore-k.toml"), "utf8")) as { inputs: { DEF: { $file: string }; PGM: { $file: string }; MODULE: string } };
     return { def: fs.readFileSync(path.join(at, doc.inputs.DEF.$file), "utf8"), pgm: fs.readFileSync(path.join(at, doc.inputs.PGM.$file), "utf8"), module: doc.inputs.MODULE };
   };
-  const cases: [string, string][] = [
-    ["../texts/t412-ill-sorted-application", "DEF is no valid KORE definition"],
-    ["../texts/t463-start-not-valid-pattern", "PGM is no valid pattern of module"],
-    ["controls/c82-mainmod-t462-module-absent", "names none of DEF's modules"],
-    ["../malformed/n22-ill-unimported", "DEF is no valid KORE definition"],
-    ["../malformed/n23-dup-module", "DEF is no valid KORE definition"],
-    ["../malformed/n23-dup-symbol", "DEF is no valid KORE definition"],
-  ];
-  test("t412, t463, c82 and the two-module malformed texts answer rejected with the binding's diagnostic, no refused, no reason, no class", () => {
-    for (const [dir, says] of cases) {
-      const r = request(dir);
-      const answer = rejection(binding, binding.parseKoreDefinitionNative(r.def), r.module, r.pgm);
-      expect(answer).not.toBeNull();
-      expect(answer!.end).toBe("rejected");
-      if (answer!.end === "rejected") expect(answer!.message).toContain(says);
-      expect(Object.keys(answer!).sort()).toEqual(["end", "message", "readings"]);
-      expect(answer!.readings).toEqual([]);
+  const refusalOf = (dir: string) => {
+    const r = request(dir);
+    return requestRefusal(binding, binding.parseKoreDefinitionNative(r.def), r.module, r.pgm);
+  };
+  test("c82 (MODULE names no module), n23-dup-module (MODULE declared twice) and t463 (PGM does not read) are adapter-refused, saying which", () => {
+    for (const [dir, says] of [
+      ["controls/c82-mainmod-t462-module-absent", "names none of DEF's modules"],
+      ["../malformed/n23-dup-module", "names 2 of DEF's modules"],
+      ["../texts/t463-start-not-valid-pattern", "PGM does not read against module T463-START-NOT-VALID-PATTERN"],
+    ]) {
+      const answer = refusalOf(dir);
+      expect(answer?.end).toBe("could-not-apply");
+      if (answer?.end !== "could-not-apply") continue;
+      expect(answer.class).toBe("adapter-refused");
+      expect(answer.reason.startsWith(`${ADAPTER_REFUSED} no request can be formed: `)).toBe(true);
+      expect(answer.reason).toContain(says);
     }
   });
 
-  test("through the leg: no backend call is made, and the form's counts are not added to a rejection", async () => {
-    const r = request("../texts/t463-start-not-valid-pattern");
-    const answer = await runLeg({ binding, object: binding.parseKoreDefinitionNative(r.def), module: r.module, pgm: r.pgm, koreK, backend: new ReplayBackend([]), form: formRewrites(binding, c320.def, [c320.pgm]) as Form });
-    expect(Object.keys(answer).sort()).toEqual(["end", "message", "readings"]);
+  test("an invalid DEF is no reason of the adapter's: t412 and n22 form a request (the backend is asked)", () => {
+    for (const dir of ["../texts/t412-ill-sorted-application", "../malformed/n22-ill-unimported"]) {
+      expect(binding.parseKoreDefinitionNative(request(dir).def).validity()).not.toBeNull();
+      expect(refusalOf(dir)).toBeNull();
+    }
   });
 
-  test("a PGM that is no KORE pattern is rejected; a valid request is not", () => {
+  test("a text of two modules is refused at step 0b with the reason that no text the adapter writes keeps MODULE's meaning (n22)", () => {
+    const answer = formRewrites(binding, request("../malformed/n22-ill-unimported").def, []) as Answer;
+    expect(answer.end).toBe("could-not-apply");
+    if (answer.end === "could-not-apply") {
+      expect(answer.class).toBe("adapter-refused");
+      expect(answer.reason).toContain("DEF has 2 modules");
+      expect(answer.reason).toContain("kore_definition::add_module");
+    }
+  });
+
+  test("a PGM that is no KORE pattern is adapter-refused; a valid request is not", () => {
     const object = binding.parseKoreDefinitionNative(c320.def);
-    expect(rejection(binding, object, c320.module, "(")?.end).toBe("rejected");
-    expect(rejection(binding, object, c320.module, c320.pgm)).toBeNull();
+    expect(requestRefusal(binding, object, c320.module, "(")?.end).toBe("could-not-apply");
+    expect(requestRefusal(binding, object, c320.module, c320.pgm)).toBeNull();
   });
 });
 
@@ -438,27 +448,28 @@ describe("codegen's refusal and no answer", () => {
     expect((unread as Failure).code).toBe(1);
   });
 
-  test("an invalid DEF is rejected before anything runs (t412); on a valid DEF a final that does not read gives no answer", async () => {
+  test("a final that does not read is adapter-refused where DEF is invalid by the binding, and no answer where DEF is valid", async () => {
     const t412Dir = path.join(native, "..", "texts", "t412-ill-sorted-application");
-    const t412 = { def: fs.readFileSync(path.join(t412Dir, "t412-ill-sorted-application.kore"), "utf8"), pgm: fs.readFileSync(path.join(t412Dir, "start.kore"), "utf8"), module: "T412-ILL-SORTED-APPLICATION" };
+    const t412 = { def: fs.readFileSync(path.join(t412Dir, "t412-ill-sorted-application.kore"), "utf8"), module: "T412-ILL-SORTED-APPLICATION" };
     const invalid = binding.parseKoreDefinitionNative(t412.def);
     expect(invalid.validity()).not.toBeNull();
-    // No backend call is made: the replay holds none.
-    const refused = await runLeg({ binding, object: invalid, module: t412.module, pgm: t412.pgm, koreK, backend: new ReplayBackend([]), form: formRewrites(binding, c320.def, [c320.pgm]) as Form });
-    expect(refused.end).toBe("rejected");
-    if (refused.end === "rejected") expect(refused.message).toContain("ArgumentSort");
-    // c320's run, with PGM read as written and every final given t412's violation (FinalUnread).
+    // c320's run, with PGM read as written (the request's check and step 1) and every final given
+    // t412's violation (FinalUnread); DEF's validity is t412's (invalid) or c320's own (valid).
     const valid = binding.parseKoreDefinitionNative(c320.def);
-    expect(valid.validity()).toBeNull();
     let calls = 0;
-    const stub = {
+    const stub = (validity: () => string | null) => ({
       moduleNames: () => valid.moduleNames(),
       patternViolation: (m: string, j: string, s?: string) => (calls++ < 2 ? valid.patternViolation(m, j, s) : JSON.stringify({ sort: null, violation: { condition: "ArgumentSort" } })),
       normalizeEnd: (s: string, f: string[]) => valid.normalizeEnd(s, f),
       toJson: (p?: boolean) => valid.toJson(p),
-      validity: () => valid.validity(),
-    };
-    const failed = await runLeg({ binding, object: stub, module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form }).catch((e) => e);
+      validity,
+    });
+    const refused = await runLeg({ binding, object: stub(() => invalid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form });
+    expect(refused.end === "could-not-apply" && refused.class).toBe("adapter-refused");
+    if (refused.end === "could-not-apply") expect(refused.reason).toContain("ArgumentSort");
+    expect(valid.validity()).toBeNull();
+    calls = 0;
+    const failed = await runLeg({ binding, object: stub(() => valid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form }).catch((e) => e);
     expect((failed as Failure).code).toBe(1);
   });
 

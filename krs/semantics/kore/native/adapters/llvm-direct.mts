@@ -74,23 +74,21 @@
 //   NON-FUNCTION SYMBOL IS A FREE CONSTRUCTOR. Where a text states those facts, the hypothesis
 //   agrees with the text; where a text leaves them unstated, a split between this leg and the
 //   others is read as the hypothesis, not as a defect of kore.k. It is the decided hypothesis of
-//   every answer this leg gives, so every answer but `unavailable` and `rejected` lists it as
+//   every answer this leg gives, so every answer but `unavailable` lists it as
 //   `assumes: ["free-constructors"]` (ASSUMES; the name agreed with kink, whose protocol carries
 //   `assumes` beside the catalogue reading ids of `readings`). No catalogue reading states it, so
 //   HYPOTHESIS, the readings it would add, stays empty. The count of skipped axioms is the metric
 //   `llvm-stated-facts-skipped`.
 //
-// The inputs (step -1, before step 0; rejection()): DEF that is no KORE definition or no valid
-// one by the binding (validity(), any violation: kore.k refuses every invalid text), MODULE that
-// names none of DEF's modules, and PGM that is no KORE pattern or no valid pattern of MODULE, are
-// no request a definition can answer, and the answer is `rejected` (as kore.k's refused(R) is),
-// with the binding's diagnostic as `message` and no `refused`: which refused end and which reason
-// the definition gives is kore.k's to state, and kink compares a refusal only on the parts the
-// answer states. Nothing is compiled or run, so the answer rests on no reading and no hypothesis.
-// So an invalid text with two modules (malformed/n22, n23) is rejected before step 0b refuses it.
+// The request (requestRefusal, before step 0): the adapter forms a request of the backend only
+// where MODULE names exactly one module of DEF and PGM is a KORE pattern that reads against it;
+// otherwise it answers could-not-apply, adapter-refused, saying which. It judges nothing else of
+// DEF: a text that is no valid KORE definition by k-rust's checker is handed to the backend as any
+// other, and the answer is what the backend gives (that checker is k-rust's judgement, not the
+// backend's, and an answer resting on it would agree with kore.k by construction).
 //
 // The run:
-//   1. PGM, read by the binding (step -1), and its sort in MODULE.
+//   1. PGM, read by the binding against DEF's MODULE (requestRefusal), and its sort there.
 //   2. Codegen: llvm-kompile-matching on the text of step 0 with heuristic qbaL and threshold 0 (the
 //      decision trees), then llvm-kompile of the text and those trees as object type `search`, the
 //      interpreter that collects every final. Acceptance is codegen's: the interpreter is built
@@ -168,8 +166,8 @@
 //      is the evidence line's `float_spelling_refused` (with `floats` and the raw end); then finals-answer.mts
 //      reads each against MODULE at the start's sort, takes the end's normal form and builds
 //      `done(..)`. A search with no bound always ends with at least one final, so an end with none
-//      is no answer (exit 1), as is a final that does not read (DEF is valid, step -1), with one
-//      exception, an adapter-refused could-not-apply:
+//      is no answer (exit 1), as is a final that does not read, with two exceptions, each an
+//      adapter-refused could-not-apply:
 //        - the end is a KORE pattern (parseKoreNative reads it) and both readers refuse it: the
 //          binding cannot write it as kore.k's answer, e.g. a Float \dv with no canonical text
 //          (c460 `0.100000000e1p24x1`, no format of exponent width 1; c464 `..p24x0`); the reason
@@ -178,19 +176,24 @@
 //          Floats named, `..p24x0` names no element (a format field of 0) and `..p24x1` a value of
 //          a format k-rust does not compute (a field of 1); the binding reports both as
 //          `unreadable`, telling them apart only in its message's text, which this adapter does
-//          not read, so both stay adapter-refused (reported to the owner).
+//          not read, so both stay adapter-refused (reported to the owner);
+//        - a final does not read against MODULE (FinalUnread) and DEF itself is no valid KORE text
+//          by the binding (validity(), not null): the backend ran a text the binding refuses
+//          (t412-ill-sorted-application), so the adapter writes no end of it; the reason names
+//          the binding's violation of DEF and the final's. The adapter cannot tell from this
+//          whether the backend's final follows from the ill-sorted text or is ill-sorted of its own;
+//          on a valid DEF an unread final stays no answer (exit 1).
 //
 // The answer:
 //   final            {"end": "final", "cells": {"answer": done(..)}, "readings": [..], "metrics"}
-//   rejected         {"end": "rejected", "message": .., "readings": []}: step -1
 //   could-not-apply  the reason starts with exactly one prefix of REASON_PREFIXES: `adapter-refused:`
-//                    a form step the binding refuses (0i, 0a, 0b), or an end the binding cannot
-//                    write (4);
+//                    DEF that does not read, a request it cannot form (MODULE not one module of
+//                    DEF, PGM no pattern of MODULE), a form step the binding refuses (0i, 0a,
+//                    0b), an end the binding cannot write, or an unread final of an invalid DEF (4);
 //                    `backend-refused:` codegen's refusal, or the matching step's refusal by
 //                    signature (2); `backend-internal-error:` codegen's death by a signal (2),
 //                    or the interpreter's crash on the start (3); after it the reason as given, kept raw.
-// `assumes`: ["free-constructors"] on every answer but `unavailable` and `rejected` (header, "The
-// hypothesis"; a rejection runs nothing).
+// `assumes`: ["free-constructors"] on every answer but `unavailable` (header, "The hypothesis").
 // `readings`: HYPOTHESIS on every answer from step 0c on, and START_READING
 // (`kk:t439-kompiled-start#initializer-value`, as reference-k-direct lists it) on every answer
 // that rests on the start (the run's).
@@ -455,8 +458,10 @@ function addPrelude(binding: Binding & ShapeQueries, text: string): { text: stri
       }
     });
   }
+  const modules = json.definition.modules.length;
+  const several = modules === 1 ? "" : `; DEF has ${modules} modules: the binding writes the prelude into a text of one module only, and the backend reads every module's sentences into one definition (llvm-backend lib/ast/definition.cpp, kore_definition::add_module), which is MODULE's theory only where MODULE imports every other module, so no text this adapter can write gives the backend MODULE's meaning`;
   const refused = (e: unknown) => {
-    const why = read.length === 0 ? "" : `; DEF declares ${read.join("; ")}, which LLVM reads as that sort's category, while the prelude's SortK and SortKItem carry none and the backend's own sentences take them as plain sorts of terms (step 0b), so the text cannot be compiled with its own declaration in the prelude's place`;
+    const why = several + (read.length === 0 ? "" : `; DEF declares ${read.join("; ")}, which LLVM reads as that sort's category, while the prelude's SortK and SortKItem carry none and the backend's own sentences take them as plain sorts of terms (step 0b), so the text cannot be compiled with its own declaration in the prelude's place`);
     return couldNotApply(`${ADAPTER_REFUSED} DEF's form: the prelude's SortK, SortKItem and inj could not be added: ${message(e)}${why}`, []);
   };
   let result: { text: string; applied: SentenceAdded[] };
@@ -510,7 +515,7 @@ export function markSkips(binding: Binding, text: string, prelude: SentenceAdded
 }
 
 function recordForm(a: Answer, form: Form | undefined): Answer {
-  if (!form || a.end === "unavailable" || a.end === "rejected") return a;
+  if (!form || a.end === "unavailable") return a;
   const counts = formMetrics(form);
   if (a.end === "final") return { ...a, metrics: { ...counts, ...a.metrics } };
   const said = Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ");
@@ -543,33 +548,34 @@ export function fail(code: number, msg: string): never {
 
 export type Answer =
   | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number>; assumes?: string[] }
-  | { end: "rejected"; message: string; readings: string[] }
   | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[]; assumes?: string[]; class?: string };
 
-// Step -1, the inputs (header, "The inputs"): the `rejected` answer where DEF is no valid KORE
-// definition or MODULE names none of its modules, or PGM is no valid pattern of MODULE; null where
-// the three are a valid request. Read by the binding alone, in this order: DEF's validity first, as
-// no module of an invalid text has a theory to ask about, then MODULE, then PGM. The answer states
-// no `refused`: what refused end and reason the definition gives is kore.k's to say (kink compares
-// a `rejected` answer's refusal only on the parts it states), and `message` is this leg's own
-// diagnostic, never compared. It rests on no reading and on no hypothesis: nothing has run.
-export function rejection(binding: Binding, object: ObjectDefinition, module: string, pgm: string): Answer | null {
-  const rejected = (message: string): Answer => ({ end: "rejected", message, readings: [] });
-  const violation = object.validity();
-  if (violation !== null) return rejected(`DEF is no valid KORE definition: ${violation}`);
-  if (!object.moduleNames().includes(module)) return rejected(`MODULE ${JSON.stringify(module)} names none of DEF's modules (${object.moduleNames().map((m) => JSON.stringify(m)).join(", ")})`);
+// The request (header, "The request"): could-not-apply, adapter-refused, where the adapter cannot
+// form a request of the backend: MODULE names no module of DEF or more than one (a text that
+// declares that name twice), or PGM is no KORE pattern or does not read against MODULE; null where
+// it can. DEF's validity is not asked here: that is the backend's to show.
+export function requestRefusal(binding: Binding, object: ObjectDefinition, module: string, pgm: string): Answer | null {
+  const declared = object.moduleNames().filter((m) => m === module).length;
+  if (declared !== 1) {
+    return couldNotApply(`${ADAPTER_REFUSED} no request can be formed: MODULE ${JSON.stringify(module)} names ${declared === 0 ? "none" : `${declared}`} of DEF's modules (${object.moduleNames().map((m) => JSON.stringify(m)).join(", ")}), not exactly one`, []);
+  }
   let start: { json: string };
   try {
     start = binding.parseKoreNative(pgm);
   } catch (e) {
-    return rejected(`PGM is no KORE pattern: ${message(e)}`);
+    return couldNotApply(`${ADAPTER_REFUSED} no request can be formed: PGM is no KORE pattern: ${message(e)}`, []);
   }
-  const reading = JSON.parse(object.patternViolation(module, start.json)) as { violation: unknown };
-  if (reading.violation !== null) return rejected(`PGM is no valid pattern of module ${module} of DEF: ${JSON.stringify(reading.violation)}`);
+  let reading: { violation: unknown };
+  try {
+    reading = JSON.parse(object.patternViolation(module, start.json));
+  } catch (e) {
+    return couldNotApply(`${ADAPTER_REFUSED} no request can be formed: PGM cannot be read against module ${module} of DEF: ${message(e)}`, []);
+  }
+  if (reading.violation !== null) return couldNotApply(`${ADAPTER_REFUSED} no request can be formed: PGM does not read against module ${module} of DEF: ${JSON.stringify(reading.violation)}`, []);
   return null;
 }
 
-// Every answer of this leg but `unavailable` and `rejected` lists the hypothesis its free-constructor reading
+// Every answer of this leg but `unavailable` lists the hypothesis its free-constructor reading
 // takes (header, "The hypothesis"), as `assumes`, by the name agreed with kink.
 export const FREE_CONSTRUCTORS = "free-constructors";
 export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
@@ -584,9 +590,9 @@ export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 //                           of an uncaught exception other than an allocation failure (step 3,
 //                           runCrashed), or by SIGABRT or SIGSEGV under the adapter's fixed
 //                           limits: the guard scope and the 1 GiB stack (step 3, runSignalled);
-//   adapter-refused:        a form step the binding refuses (0i, 0a, 0b), or an end the binding
-//                           cannot write (step 4). An input that is no valid request is no
-//                           could-not-apply but `rejected` (step -1).
+//   adapter-refused:        DEF that does not read, a request the adapter cannot form
+//                           (requestRefusal), a form step the binding refuses (0i, 0a, 0b), an end
+//                           the binding cannot write, or an unread final of an invalid DEF (step 4).
 export const BACKEND_REFUSED = "backend-refused:";
 export const BACKEND_INTERNAL_ERROR = "backend-internal-error:";
 export const ADAPTER_REFUSED = "adapter-refused:";
@@ -857,10 +863,10 @@ export interface Run {
   floats?: (f: FloatSpelled[], refused: string | null, rawEnd: string) => void;
 }
 
-// PGM's sort in MODULE; step -1 has found that it reads there.
+// PGM's sort in MODULE; requestRefusal has found that it reads there.
 function sortAgainst(r: Run, json: string): unknown {
   const reading = JSON.parse(r.object.patternViolation(r.module, json)) as { sort: unknown; violation: unknown };
-  if (reading.violation !== null) fail(1, `PGM does not read against module ${r.module} after step -1 found it did`);
+  if (reading.violation !== null) fail(1, `PGM does not read against module ${r.module} after requestRefusal found it did`);
   return reading.sort;
 }
 
@@ -869,9 +875,9 @@ export async function runLeg(r: Run): Promise<Answer> {
 }
 
 async function runOnForm(r: Run): Promise<Answer> {
-  // Step -1 (respond has already asked it; runLeg may be given any request).
-  const rejected = rejection(r.binding, r.object, r.module, r.pgm);
-  if (rejected) return rejected;
+  // The request (respond has already asked it; runLeg may be given any request).
+  const refused = requestRefusal(r.binding, r.object, r.module, r.pgm);
+  if (refused) return refused;
   // Step 1: PGM.
   let init: { text: string; json: string };
   try {
@@ -942,9 +948,11 @@ async function runOnForm(r: Run): Promise<Answer> {
       metrics: { "llvm-floats-canonicalised": end.floats.length }, assumes: [...ASSUMES],
     };
   } catch (e) {
-    // DEF is valid (step -1), so a final that does not read against it is the end reader's gap.
-    if (e instanceof FinalUnread) fail(1, e.message);
-    throw e;
+    if (!(e instanceof FinalUnread)) throw e;
+    // A final of a text the binding finds invalid: the backend ran a text the binding refuses.
+    const violation = r.object.validity();
+    if (violation !== null) return couldNotApply(`${ADAPTER_REFUSED} DEF is no valid KORE text (${violation}), and ${e.message}`, [...HYPOTHESIS, START_READING]);
+    fail(1, e.message);
   }
 }
 
@@ -1116,13 +1124,12 @@ async function respond(stdin: string): Promise<Answer> {
     try {
       object = binding.parseKoreDefinitionNative(defText);
     } catch (e) {
-      // No KORE definition at all: step -1's rejection, before any other reading.
-      return { end: "rejected", message: `DEF is no KORE definition: ${message(e)}`, readings: [] };
+      return couldNotApply(`${ADAPTER_REFUSED} DEF does not read as a KORE definition: ${message(e)}`, []);
     }
     const pgm = inputs.get("PGM")!;
-    const rejected = rejection(binding, object, inputs.get("MODULE")!, pgm);
-    if (rejected) return rejected;
-    // PGM, which reads (step -1), is given to the alias step.
+    const refused = requestRefusal(binding, object, inputs.get("MODULE")!, pgm);
+    if (refused) return refused;
+    // PGM, which reads (requestRefusal), is given to the alias step.
     const rewritten = formRewrites(binding, defText, [pgm]);
     if ("end" in rewritten) return rewritten;
     form = rewritten;
