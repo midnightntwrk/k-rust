@@ -3,7 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Deliberately unmarked (KK-KSHAPE; as c2278-kdside1-t234-lhs-ceil-defined, whose text this is).
+#   A hand-written text, not passed through tools/kshape.ts, as c2278-kdside1-t234-lhs-ceil-defined, whose
+#   text this is; the derivation below uses only the sentences written here.
 #   The text: c2278-kdside1-t234-lhs-ceil-defined's. At sort S go of one Int argument and the constants b
 #   and c, each term stated to denote exactly one element and any two of them apart; Int the hooked sort
 #   INT.Int, and tdiv the hook INT.tdiv at (Int, Int) : Int, declared function and not total.
