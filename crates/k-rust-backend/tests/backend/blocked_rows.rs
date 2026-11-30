@@ -92,18 +92,22 @@
 //!    each can pass its start's readings as an execute or search request's `startReadings`), and
 //!    at a pattern search (`searchPattern`, `searchPatternPaths`), whose request takes no
 //!    `startReadings`; ticket krust-start-counter-reading.
-//! 8. `literal-two-token-productions`, `literal-keyword-and-token-production`,
-//!    `literal-own-prec-below-regex`, `literal-equal-prec-regex` and
-//!    `literal-own-prec-in-rule-view`: per-production, per-production-token and literal-first in
-//!    the frontend's kompile-time rule, context, claim and configuration parses. The parse now
-//!    records the readings it took on the sentence (k-rust's `inner::parse_readings`; a
-//!    context's heating and cooling rules and a configuration's initializer rules carry them;
-//!    `a_rule_like_parse_resting_on_a_literal_row_keeps_its_reading`), as a program parse
-//!    records them on its answer, but the KORE does not list them: the rows are frontend rows
-//!    (`registry_rows::FRONTEND_ROWS`), and `kRustAxiomReadings`, `kRustClaimReadings` and a
-//!    start's readings name backend parameters only, so no run asks them and a strict run does
-//!    not stop. A refusal at emission naming the reading is drafted on branch
-//!    `krust-literal-views-refusal`, not landed; ticket krust-literal-rows-rule-view.
+//! 8. (`literal-two-token-productions`, `literal-keyword-and-token-production`,
+//!    `literal-equal-prec-regex` and `literal-own-prec-in-rule-view`, per-production,
+//!    per-production-token and literal-first in the frontend's kompile-time rule, context, claim
+//!    and configuration parses, are recorded: the parse keeps the readings it took on the
+//!    sentence (k-rust's `inner::parse_readings`; a context's heating and cooling rules and a
+//!    configuration's initializer rules carry them), and the KORE lists them, a rule's or an
+//!    equation's in its `kRustAxiomReadings`, a claim's in its `kRustClaimReadings`, the
+//!    initializers' in theirs, which krun's admitted start takes as its start's readings. By a8's
+//!    ruling (A) a frontend row is a reading those lists may carry
+//!    (`open_point::FRONTEND_PARAMETERS`) and nothing else: a run asks, records, stops at and
+//!    grants it as any listed reading, and no step resolves or branches on it
+//!    (`open_points`' `the_frontend_rows_are_listed_readings_no_step_resolves` and
+//!    `a_frontend_rows_listed_reading_is_asked_recorded_and_granted_and_decides_nothing`;
+//!    k-rust's `module_to_kore` and `cli` tests). `literal-own-prec-below-regex` is the program
+//!    view's row, recorded on a program parse's answer. Left open: the sentences a macro
+//!    expands into do not carry the macro rule's readings; ticket krust-literal-rows-rule-view.)
 //! 9. The same rows, literal-first: in a program parse beside the lexemes a private import
 //!    brings (`ID-SYNTAX`'s or `KVAR-SYNTAX`'s, whose view is not ruled), and in the parse of a
 //!    context alias, which no lexing walk judges. Both read the literal (`kw(abc)` is a `Kw`) and

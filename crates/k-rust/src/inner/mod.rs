@@ -87,3 +87,26 @@ pub fn parse_readings(attributes: &Attributes) -> Vec<(String, String)> {
         })
         .collect()
 }
+
+/// [`parse_readings`], each as the registry row's reading a KORE list carries
+/// (`k_rust_backend::open_point::Parameter::listed`): what an emitted axiom's
+/// `kRustAxiomReadings`, a claim's `kRustClaimReadings` and a start's readings list of the
+/// sentence's parse. Every pair is one the parse wrote from a row's own reading
+/// ([`record_parse_readings`]), so each names one.
+pub(crate) fn listed_parse_readings(attributes: &Attributes) -> Vec<ParameterReading> {
+    parse_readings(attributes)
+        .iter()
+        .filter_map(|(parameter, reading)| {
+            let row = k_rust_backend::open_point::Parameter::listed(parameter);
+            let listed = row.and_then(|row| {
+                let reading = row.readings.iter().copied().find(|known| known == reading)?;
+                Some(ParameterReading {
+                    parameter: row.name,
+                    reading,
+                })
+            });
+            debug_assert!(listed.is_some(), "{parameter}={reading} names a registry reading");
+            listed
+        })
+        .collect()
+}
