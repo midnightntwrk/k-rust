@@ -8613,20 +8613,32 @@ module KORE-NATIVE
   //     another format, is apart (==Float parts a zero from a nonzero number, and the formats part as
   //     above); against a NaN literal, apart (isNaN); against a zero of its own format, undecided
   //     (which zero, the sign, is what no sentence names).
-  // Any other value or literal keeps ticketDvMatch. A literal kore.k does not compute (fSome, fMaybe,
-  // fOvf, a token) is not read here: its value is not held, so no class verdict is drawn against it.
+  //   - [t423-unnamed-inspected-which]: where the class leaves the verdict to which member the value
+  //     is (a NaN against a NaN literal of its format, a zero against a zero of its format), or the
+  //     value is an unnamed one of no narrower class (isUnnHVal: hUnnamed, t296's) against a literal
+  //     kore.k reads (litWhy noWhy), the verdict rests on which element the unnamed value is, as
+  //     kk:t14-total-no-equation's value does: silentAnswer, which section 5b splits on (the end
+  //     conditioned on the step's left side meeting the state, kk:t423-unstated-fact-conditional-end,
+  //     ../SCHEMA.md 2.3, "A value the text names none of") and ==K reads as an unnamed value's
+  //     (unnLeafAnswer, t296-keq-unnamed).
+  // Any other value (no unnamed one: a residual, an application kore.k does not compute) or literal (a
+  // literal kore.k does not compute, fSome, fMaybe, fOvf, a token, an escape) keeps ticketDvMatch:
+  // the value or the literal is not held, so no verdict is drawn.
   syntax Match ::= unnClassMatch(HVal, DvLit) [function, total, symbol(unnClassMatch)]
+                 | unnWhich(Bool)             [function, total, symbol(unnWhich)]   // the verdict rests on which member an unnamed value is
   rule [t143-unnamed-nan-class-apart]: unnClassMatch(hNaNAny(N, M), dvLitFloat(D)) => unnNaNVs(N, M, D)
   rule [t143-unnamed-zero-class-apart]: unnClassMatch(hZeroAny(N, M), dvLitFloat(D)) => unnZeroVs(N, M, D)
-  rule unnClassMatch(_, _) => undecided(unsupported(ticketDvMatch())) [owise]
+  rule unnClassMatch(V, X) => unnWhich(isUnnHVal(V) andBool litWhy(X) ==K noWhy) [owise]
+  rule [t423-unnamed-inspected-which]: unnWhich(true) => undecided(silentAnswer())
+  rule unnWhich(false) => undecided(unsupported(ticketDvMatch()))
   syntax Match ::= unnNaNVs(Int, Int, FDat)  [function, total, symbol(unnNaNVs)]
                  | unnZeroVs(Int, Int, FDat) [function, total, symbol(unnZeroVs)]
   rule unnNaNVs(_, _, fVal(_)) => apart
-  rule unnNaNVs(N, M, fNaN(N2, M2)) => #if N ==Int N2 andBool M ==Int M2 #then undecided(unsupported(ticketDvMatch())) #else apart #fi
-  rule unnNaNVs(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]
-  rule unnZeroVs(N, M, fVal(F)) => #if F ==Float 0.0 andBool precisionFloat(F) ==Int N andBool exponentBitsFloat(F) ==Int M #then undecided(unsupported(ticketDvMatch())) #else apart #fi
+  rule unnNaNVs(N, M, fNaN(N2, M2)) => #if N ==Int N2 andBool M ==Int M2 #then unnWhich(true) #else apart #fi
+  rule unnNaNVs(_, _, _) => unnWhich(false) [owise]
+  rule unnZeroVs(N, M, fVal(F)) => #if F ==Float 0.0 andBool precisionFloat(F) ==Int N andBool exponentBitsFloat(F) ==Int M #then unnWhich(true) #else apart #fi
   rule unnZeroVs(_, _, fNaN(_, _)) => apart
-  rule unnZeroVs(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]
+  rule unnZeroVs(_, _, _) => unnWhich(false) [owise]
   rule dvMatchBy(true, _, _) => matched(.Map)
   rule dvMatchBy(false, X:DvLit, Y:DvLit) => litMatch(worse(litWhy(X), litWhy(Y)), X, Y)
   rule litMatch(why(A:Answer), _, _) => undecided(A)
