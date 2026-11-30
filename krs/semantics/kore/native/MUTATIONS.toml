@@ -691,10 +691,10 @@ misunderstanding = "a simplification axiom of the equation form is an equation a
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
-    requires symHasNamed(At, F, #token("function", "KoreId"))
+    requires fnAttr(At, F)
              andBool notBool hasNamed(As, #token("simplification", "KoreId"))'''
   replace = '''    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
-    requires symHasNamed(At, F, #token("function", "KoreId"))'''
+    requires fnAttr(At, F)'''
 
 [[mutation]]
 id = "t214-outside-order-taken"
@@ -742,9 +742,9 @@ misunderstanding = "an equality that is no equation axiom (a bare or mirrored \\
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
-    requires symHasNamed(At, F, #token("function", "KoreId"))'''
+    requires fnAttr(At, F)'''
   replace = '''    => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
-    requires symHasNamed(At, F, #token("function", "KoreId")) andBool false'''
+    requires fnAttr(At, F) andBool false'''
 
 # --- the silent point and commuting operands (KK-EQ-SILENT) --------------------------------------
 
@@ -1436,7 +1436,7 @@ id = "t464-states-nothing-taken"
 misunderstanding = "kk:t464-total-attribute-alone's reading states-nothing is taken: total{}() on a symbol without function{}() states nothing, so a \\ceil of its application rests on a one-value fact no sentence writes (against the registry's decided default at-least-one, parameter total-attribute-meaning: the attribute states \\ceil(f(X)) at every argument, as though written). native/controls/c134-kd400-t464-total-unselected kills it: c115's text with f also carrying anywhere{}(), so that kk:t400-ctor-functional's reader's test does not select f and its default one-value gives f no one value (at c115's f, a plain symbol the test selects, f(a) is one element under t400's default and so not empty, and c115 no longer tells the two readings apart); its premise \\ceil(f(a)) holds under the default and the end is {b}; taken, kore.k answers KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t464-at-least-one]: totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))'''
+  find = '''rule [t464-at-least-one]: totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool fnAttr(At, F)'''
   replace = '''rule [t464-at-least-one]: totalAtLeastOne(_, _:KoreSymbolId) => false'''
 
 [[mutation]]
@@ -1445,12 +1445,12 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading unique-output is
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t493-unless-equated-no-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
-  replace = '''rule [t493-unless-equated-no-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
+  replace = '''rule [t493-unless-equated-no-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
-       andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+       andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t493-unless-equated-one-way]: injectiveOneWay(_, _, _:KoreSymbolId) => false'''
 
@@ -1461,7 +1461,7 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading attribute-only i
   file = "kore.k"
   find = '''rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
-       andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+       andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t493-unless-equated-one-way]: injectiveOneWay(_, _, _:KoreSymbolId) => false'''
 
@@ -1472,11 +1472,11 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axio
   file = "kore.k"
   find = '''rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
-       andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+       andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t493-unless-equated-one-way]: injectiveOneWay(_, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
-       andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
+       andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
 
 [[mutation]]
 id = "t396-constructors-for-sort-taken"
@@ -1519,12 +1519,20 @@ misunderstanding = "kk:t801-injective-function-symbol's reading injective-word i
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""'''
+
+[[mutation]]
+id = "t811-exact-pattern-taken"
+misunderstanding = "kk:t811-function-attribute-arguments's reading exact-pattern is taken: only the pattern function{}() is the function attribute, and a function head written with a sort parameter or an argument (function{}(\"x\"), function{SortA{}}()) is another attribute, which states nothing (against the registry's decided default by-name, parameter function-attribute-with-arguments, KCore: an attribute is read by its head's name, so such an attribute is the function attribute). The edit is kore.k's one predicate of the function attribute, rule [t811-by-name] (fnAttr, section \"attributes by name\"), which every reader of the attribute reads: taken, it reads the form function{}() alone (symHas), so a symbol carrying function{}(\"x\") alone is no function symbol, is selected by kk:t400-ctor-functional's reader's test, and its equation axioms are no equations (the pre-FNARGS split's exact-pattern side, made consistent). native/controls/c2201-fnread-string-bottom kills it: h carries function{}(\"x\") alone and e states h(a) = \\bottom, the rule d => h(a); under the default h is a function symbol, h(a) denotes nothing, d's rule applies with no result (kk:t03-applied-rule-blocks's applied-blocks) and the end is {}; taken, h is a symbol t400's test selects, e no equation of it, and the end is MEASURED. c2200-fnargs-string-total and c2202-fnargs-bare-beside do not tell the two readings apart: there h(a) is exactly one element under both (t465 under by-name; t400 with t464, or function{}() beside, under exact-pattern)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t811-by-name]: fnAttr(At, F:KoreSymbolId) => symHasNamed(At, F, #token("function", "KoreId"))'''
+  replace = '''rule [t811-by-name]: fnAttr(At, F:KoreSymbolId) => symHas(At, F, #token("function", "KoreId"))'''
 
 [[mutation]]
 id = "t493-criterion-unit-law-unread"
@@ -3741,11 +3749,11 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading injective
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
        andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool (hookOf(At, F) ==String "" andBool notBool equatedSym(F) in Fu))'''
 
