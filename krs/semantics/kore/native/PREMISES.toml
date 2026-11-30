@@ -117,6 +117,8 @@ t423-condnf-unread-sort-dropped = ["ends"]
 # (rule t423-condnf-closure: L's and T's symbols and sorts alone).
 t423-condnf-unread-closure-dropped = ["ends"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
+# NOMUT-MISC: c11's any-member, t13-any-member-taken's edit at c11's text (its digest twin).
+c11-any-member-taken = ["defaults"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]
 int-value-signed-spelling = ["hooks"]
@@ -310,6 +312,8 @@ t459-no-value-taken-end = ["defaults"]
 t459-no-value-taken-off = ["defaults"]
 t459-rest-taken = ["defaults"]
 t181-rest-taken = ["defaults"]
+# NOMUT-MISC: t181's at-least, its own answer: the padding one unnamed Bytes (hUnnamed inside t181's domain).
+t181-at-least-taken = ["defaults"]
 t461-rest-taken = ["defaults"]
 t143-abs-zero-rest-taken = ["defaults"]
 t728-field-taken = ["defaults"]
@@ -499,9 +503,9 @@ t778-free-rest-unread = ["hooks"]
 # kk:t740-io-logtofile-trace-unit; IO.traceTerm unnamed is a probe, no reading claimed.
 t740-traceterm-unnamed-unread = ["hooks"]
 # JSONK (kore.k section 11): kk:t795-json2string-non-json-term's reading syntax, off the registry's
-# decided default converted (json2string-non-json-term). Its reading rest is no mutant: at
-# c1531-jsonk-t795-converted it ends as converted does (krust krun, answer.ts), the residual written
-# as the application where nothing inspects it, so no control tells the two apart yet.
+# decided default converted (json2string-non-json-term). Its reading rest, t795-rest-taken below,
+# ends as converted does at c1531-jsonk-t795-converted (nothing inspects the residual there); c1880
+# tells the two apart.
 t795-syntax-taken = ["defaults"]
 # JSONK (kore.k section 11): kk:t803-json-sort-subsort-only's reading inherited-constructors, off the
 # registry's decided default own-sort-productions (json-subsort-extension, rel55). Its reading rest is
@@ -510,6 +514,9 @@ t803-inherited-constructors-taken = ["defaults"]
 # JSONK (kore.k section 11, kdjsoninj): t795's reading syntax at an injected term of t803's sort, off
 # converted (json2string-non-json-term) under own-sort-productions; killed by c1880.
 t795-syntax-taken-injected = ["defaults"]
+# JSONK (kore.k section 11, NOMUT-MISC): t795's reading rest, the residual at both of t795's sites,
+# off converted (json2string-non-json-term); c1880 tells it apart, where c(X) => d drops it.
+t795-rest-taken = ["defaults"]
 # RANGEBUF2 (kore.k section 12 (d)): the registry's decided defaults of kk:t469 (empty-range-element,
 # contiguous-split-writing) and kk:t355, each alternative reading a -taken mutant.
 t469-empty-range-element-empty-range-unit-taken = ["defaults"]
@@ -640,6 +647,9 @@ hook-eq-coll-map-unread-taken = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
+# COLLHIDE2: two ground Set or Map values compared at their written positions, as lists, against
+# kk:t34-collection-values [ruling.kore] (2)(c)'s "whatever their order".
+t34-set-written-order-taken = ["collections"]
 # KDCOLL: misreadings of kk:t38-collection-patterns (settled, no readings) at the Map matcher (kore.k
 # section 12) and the step (section 5): one successor only, a frame of one pair, no empty frame.
 t38-one-substitution-taken = ["collections"]

@@ -3330,7 +3330,9 @@ module KORE-NATIVE
   // "matching a collection pattern"). matchedAll(Ths): every element of T is in L at each valuation
   // of Ths, a List of at least two Maps (one alternative each; two alternatives with one valuation
   // give one successor twice, which the seen set keeps once); one valuation is matched, none apart.
-  // Only a pattern holding a variable has alternatives (collPat, section 12), so a match of two
+  // Only a collection pattern has alternatives (collPat, section 12), and a ground one's are each the
+  // empty valuation (rule t38-cell-ground-pattern-value): at most one successor. Two ground values
+  // have pairwise apart items, so each element pattern takes one item at most, and a match of two
   // ground terms never answers matchedAll.
   // Below a head the alternatives are accs(As), one acc for each, each read as an acc is (its own
   // valuation, flags and Why), and their verdicts joined (mAdd, mDone): the valuations of the
@@ -3463,7 +3465,10 @@ module KORE-NATIVE
   // no frame with a collection (collMatch: same length, each item against its own), never argument by
   // argument as two applications, which would ask a one-way fact of the concatenation, no one-way
   // symbol ((A B) C and A (B C) are one list). Ground, the pattern binds no variable, so no two
-  // occurrences meet and collMatch's one-way Why is never read. Not here: a cell collection's sort.
+  // occurrences meet and collMatch's one-way Why is never read. P may be a rule's left side: the gate
+  // reads a ground library collection there as a value (rule t34-ground-library-lhs-value, section 12,
+  // lane COLLHIDE2), and this rule compares it with T. Not here: a cell collection's sort, whose ground
+  // terms the rule above takes to collMatch (rule t38-cell-ground-pattern-value).
   rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]
   // Two buffer terms (section 12 (e)): one element where their contents are one string (kk:t474-stringbuffer-modules (3)), read through their contents, not their spelling; tried before the rules above.
   rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]
@@ -3910,7 +3915,8 @@ module KORE-NATIVE
   // final is false: done of the empty set names that no state exists, a decided end.
   // A final holds an element no datum names where it holds, at any depth, an application that is
   //   - marked a residual in the readings (pResid, section 7, residual: [t13-rest], a hook's rest
-  //     through hookRestBy, t409's classes), of either definedness; or
+  //     through hookRestBy, t409's classes), whatever its mark (resUnnamed's value is one no
+  //     sentence names); or
   //   - an unnamed value: of a function symbol the evaluation reads (unnamedSym, as match reads it,
   //     section 4: a value holds no other application of one), or of an H1 hook whose value at
   //     these arguments is hUnnamed (hookUnnamedAt, as headValueWhy reads it, section 12).
@@ -4257,7 +4263,7 @@ module KORE-NATIVE
   rule dropAt(ListItem(R) Rs, I) => ListItem(R) dropAt(Rs, I) [owise]
 
   rule <k> stepped(Cx, _, Sg, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(steppedWhy(cxFa(Cx), Sg, T, Us)))) ... </k>
-    requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy
+    requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy andBool notBool dropStated(Cx, Sg, T, Us)
   rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
     requires steppedWhy(cxFa(Cx), Sg, T, Us) ==K noWhy andBool notBool pCond in_keys(Sg)
   // A step from T to the successors Us passes where T and each successor is read so (stepValuesWhy,
@@ -4267,13 +4273,14 @@ module KORE-NATIVE
   // successors are the states reached only where R has a value. A successor U holding R denotes
   // nothing exactly where R does, so U is those states in every model. A successor U that does not
   // hold R (a rule c(X) => d whose match binds X to R and whose right side drops X) denotes its
-  // states in every model, also where R has none and no state was reached: the end would be
-  // conditioned on R's definedness, silentAnswer's until the end writer writes that form. So for
-  // go => c(1.0 /Float 0.0), c(X) => d (control c741) the end is {d} where the quotient has a value
-  // and, where it has none, {} under t03's applied-blocks (go's rule applies and gives no
-  // successor, and go is no final configuration, stepEmpty above) and {go} under
-  // undefined-rhs-does-not-block (go's rule failed, no other applies, go is final). Where the
-  // residual stays in every successor nothing changes; a defined residual (resDefined) and an
+  // states in every model, also where R has none and no state was reached: U is reached exactly
+  // where R has a value, the state U under the predicate \ceil(R). Section 5b writes that
+  // conditioned state (rule [t13-rest-dropped]); silentAnswer stands where the condition cannot be
+  // stated (dropStated). So for go => c(root(2.0, 2)), c(X) => d (control c741) the end is {d}
+  // where the root has a value and, where it has none, {} under t03's applied-blocks (go's rule
+  // applies and gives no successor, and go is no final configuration, stepEmpty above) and {go}
+  // under undefined-rhs-does-not-block (go's rule failed, no other applies, go is final). Where the
+  // residual stays in every successor nothing changes; a defined residual (resDefined, resUnnamed) and an
   // unnamed value (hUnnamed, one element by a fact) are not read here. A residual that a right side
   // takes and drops within itself does not reach this point: an equation's argument that is a
   // residual falls to its gap or ticket (apply, termsValuesWhy), an H1 hook's to argTicket, KEQUAL.eq's
@@ -4336,6 +4343,9 @@ module KORE-NATIVE
   rule stepValuesInAll(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(stepValuesIn(Fa, Sg, P), stepValuesInAll(Fa, Sg, Ps))
   rule residStepBy(true, _) => noWhy
   rule residStepBy(false, resDefined(_)) => noWhy
+  // A residual marked resUnnamed is one element in every model (section 7, residual): the
+  // successor holding it denotes one state in every model, and nothing turns on its definedness.
+  rule residStepBy(false, resUnnamed) => noWhy
   rule residStepBy(false, resUnknown) => why(silentAnswer())
   rule residStepBy(_, _) => why(unsupported(ticketUnbuilt())) [owise]
 
@@ -4699,8 +4709,9 @@ module KORE-NATIVE
   syntax Set ::= declSortsOf(SymDecl) [function, total, symbol(declSortsOf)]
   rule declSortsOf(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => listSet(sortList(As) ListItem(R))
   rule declSortsOf(_) => .Set [owise]
-  // Not decided by the state's conditions, and T no residual the readings mark defined (residMatch
-  // reads that one): the match rests on the apart fact of two heads alone, or on an unnamed value,
+  // Not decided by the state's conditions, and T no residual the readings mark defined by its values
+  // (resDefined(Ls): residMatch reads that one; a residual marked resUnnamed names no value, and is
+  // split on as an unnamed value is): the match rests on the apart fact of two heads alone, or on an unnamed value,
   // at T or below a head T shares with L (c26: g(b) against g(f(c)) asks which element f(c) is),
   // or, at two heads an overload axiom relates (section 3b), on what the family's decided policy
   // leaves unstated (rule [t407-overload-equal-covered-only-uncovered], c640); splitVerdict keeps
@@ -4710,7 +4721,8 @@ module KORE-NATIVE
   rule splitTest(Fa, Sg, `kore'App`(G:KoreSymbolId, .KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
     => splitVerdict(`kore'App`(G, .KoreSorts, Gp), S, match(Fa, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts)))
     requires notBool condKnown(condsOf(Sg), S, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts))
-     andBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
+     andBool ((Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
+              orBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnnamed)
   rule splitTest(_, _, _, _, _) => noSplit [owise]
   rule [t423-condnf-verdict]: splitVerdict(L:KorePattern, S:KoreSort, undecided(A:Answer)) => split(L, S, A)
     requires A ==K silentAnswer() orBool A ==K unsupported(ticketUnstated())
@@ -4800,7 +4812,7 @@ module KORE-NATIVE
   syntax KorePattern ::= condMeet(KoreSort, KorePattern, KorePattern) [function, total, symbol(condMeet)]
                        | condAnd(KoreSort, List)                       [function, total, symbol(condAnd)]
                        | condAndOf(KoreSort, Ops, List)                [function, total, symbol(condAndOf)]
-                       | condFinal(Map, Map, CondSet, KorePattern)     [function, total, symbol(condFinal)]
+                       | condFinal(Set, Map, Map, CondSet, KorePattern) [function, total, symbol(condFinal)]
                        | canonState(Canon, KorePattern)                [function, total, symbol(canonState)]
   syntax KorePatterns ::= condPats(List) [function, total, symbol(condPats)]
   syntax List ::= condAdd(KorePattern, List)       [function, total, symbol(condAdd)]
@@ -4854,57 +4866,117 @@ module KORE-NATIVE
   rule condNots(S:KoreSort, ListItem(_) Ns) => condNots(S, Ns) [owise]
 
   // The final of a state under conditions ([t423-condnf-final]): the state in the canonical form
-  // (section 13), cut by each left side it is cut by (W1), under its predicates (W2).
-  rule condFinal(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAlpha(condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) Ps))
-  rule condFinal(_, _, _, T:KorePattern) => T [owise]
-  // The variables of a conditioned final, named in the end normal form's way (k-rust-kore's
-  // normalizeEnd, crates/k-rust-napi/README.md: each final's variables renamed on its own; SCHEMA
-  // 2.3 rules the laws, not the names): VarAlpha0, VarAlpha1, .. in order of first occurrence, the
-  // pattern walked in preorder and a binder before its body, one new name per name and sort. A final's variables are those condBound binds (it has no free one), so the renaming
-  // changes no denotation; a ground final is left as it is.
-  syntax KorePattern ::= condAlpha(KorePattern)            [function, total, symbol(condAlpha)]
-                       | alphaApply(Map, KorePattern)      [function, total, symbol(alphaApply)]
-  syntax KorePatterns ::= alphaApplyAll(Map, KorePatterns) [function, total, symbol(alphaApplyAll)]
-  syntax List ::= alphaVars(KorePattern, List)             [function, total, symbol(alphaVars)]
-                | alphaVarsAll(KorePatterns, List)         [function, total, symbol(alphaVarsAll)]
-  syntax Map ::= alphaNames(List, Int, Map)                [function, total, symbol(alphaNames)]
-  rule condAlpha(P:KorePattern) => alphaApply(alphaNames(alphaVars(P, .List), 0, .Map), P)
-  rule alphaNames(.List, _, M) => M
-  rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M)
-    => alphaNames(Vs, N +Int 1, M [ `kore'ElemVar`(X, V) <- `kore'ElemVar`(koreIdOf("VarAlpha" +String Int2String(N)), V) ])
-  rule alphaNames(ListItem(_) Vs, N:Int, M) => alphaNames(Vs, N, M) [owise]
-  rule alphaVars(`kore'ElemVar`(X:KoreId, V:KoreSort), Vs) => Vs requires listHas(Vs, `kore'ElemVar`(X, V))
-  rule alphaVars(`kore'ElemVar`(X:KoreId, V:KoreSort), Vs) => Vs ListItem(`kore'ElemVar`(X, V)) requires notBool listHas(Vs, `kore'ElemVar`(X, V))
-  rule alphaVars(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), Vs) => alphaVarsAll(Ps, Vs)
-  rule alphaVars(\and { _:KoreSort } ( Ps:KorePatterns ), Vs) => alphaVarsAll(Ps, Vs)
-  rule alphaVars(\not { _:KoreSort } ( P:KorePattern ), Vs) => alphaVars(P, Vs)
-  rule alphaVars(\ceil { _:KoreSort , _:KoreSort } ( P:KorePattern ), Vs) => alphaVars(P, Vs)
-  rule alphaVars(\equals { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ), Vs) => alphaVars(Q, alphaVars(P, Vs))
-  rule alphaVars(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ), Vs) => alphaVars(P, alphaVars(`kore'ElemVar`(X, V), Vs))
-  rule alphaVars(_, Vs) => Vs [owise]
-  rule alphaVarsAll(.KorePatterns, Vs) => Vs
-  rule alphaVarsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs) => alphaVarsAll(Ps, alphaVars(P, Vs))
-  rule alphaApply(M, `kore'ElemVar`(X:KoreId, V:KoreSort)) => `kore'ElemVar`(alphaId(M [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V)
-  rule alphaApply(M, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, alphaApplyAll(M, Ps))
-  rule alphaApply(M, \and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( alphaApplyAll(M, Ps) )
-  rule alphaApply(M, \not { S:KoreSort } ( P:KorePattern )) => \not { S } ( alphaApply(M, P) )
-  rule alphaApply(M, \ceil { S1:KoreSort , S2:KoreSort } ( P:KorePattern )) => \ceil { S1 , S2 } ( alphaApply(M, P) )
-  rule alphaApply(M, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern )) => \equals { S1 , S2 } ( alphaApply(M, P) , alphaApply(M, Q) )
-  rule alphaApply(M, \exists { S:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ))
-    => \exists { S } ( `kore'ElemVar`(alphaId(M [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V) , alphaApply(M, P) )
-  rule alphaApply(_, P:KorePattern) => P [owise]
-  rule alphaApplyAll(_, .KorePatterns) => .KorePatterns
-  rule alphaApplyAll(M, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(alphaApply(M, P), alphaApplyAll(M, Ps))
-  // The new name of a binder's variable, the map's value (alphaVars named every one), else its own.
+  // (section 13), cut by each left side it is cut by (W1), under its predicates (W2) less those it
+  // absorbs (condAbsorbed) (condBody), its local variables renamed (condAlpha). Xs: the names of the
+  // start's free variables.
+  rule condFinal(Xs, Sy, At, C, T:KorePattern) => condAlpha(Xs, condBody(Sy, At, C, T))
+  rule condBody(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) condAbsorbed(T, Ps))
+  rule condBody(_, _, _, T:KorePattern) => T [owise]
+  // Absorption (../SCHEMA.md 2.3, CONDNF, law 5): a predicate \ceil(R) that a dropped residual left
+  // ([t13-rest-dropped]) is not written beside a state that holds R again under applications, where
+  // the state already denotes nothing wherever R does; so the written final stays a fixed point of
+  // the normal form. No other predicate is a \ceil of a term the state holds (W2's is of an \and).
+  syntax List ::= condAbsorbed(KorePattern, List) [function, total, symbol(condAbsorbed)]
+  rule condAbsorbed(_, .List) => .List
+  rule condAbsorbed(T:KorePattern, ListItem(\ceil { _:KoreSort , _:KoreSort } ( R:KorePattern )) Ps) => condAbsorbed(T, Ps)
+    requires heldIn(R, T)
+  rule condAbsorbed(T:KorePattern, ListItem(P) Ps) => ListItem(P) condAbsorbed(T, Ps) [owise]
+  // The variables of a conditioned final, renamed where the renaming keeps what the end denotes
+  // (k-rust-a8's ruling of 2026-11-30, NONGROUND/CONDALPHA). An end of a start with free variables
+  // is read at each valuation of them (../SCHEMA.md 2.3, the finals row): a free variable of the
+  // start is one variable across all of the end's finals, fixed by the one valuation of the start,
+  // so renaming it in one final and not in another would change what the list denotes. A variable
+  // local to one final, bound in it, may be renamed in that final alone: the renaming is
+  // alpha-equivalence there. So only bound variables are renamed, and only inside their binders:
+  //   - the binders' variables, each (name, sort) once, in order of first occurrence, the pattern
+  //     walked in preorder and a binder before its body (alphaBound), take VarAlpha0, VarAlpha1, ..
+  //     one number counted per new name; a number whose VarAlpha<n> is the name of a free variable
+  //     of the start is passed over (alphaNames), so no new name is a start variable's;
+  //   - a binder's new name is applied at the binder and in its body (alphaApply's scope, the
+  //     second Map), never to a free occurrence outside it, so a free start variable that shares a
+  //     name and sort with a binder of the final keeps its name.
+  // A final has no other free variable: a variable a rule's right side introduces is bound within
+  // its final, so a final's free variables are among the start's ([t423-condnf-final-unbound]
+  // refuses one that is not). condBound's binders' bodies are left sides, which hold no start
+  // variable, so no renamed binder captures one. A final of a ground start, every variable of which
+  // condBound binds, is renamed as before the ruling; a final with no binder is left as it is.
+  syntax KorePattern ::= condAlpha(Set, KorePattern)            [function, total, symbol(condAlpha)]
+                       | condBody(Map, Map, CondSet, KorePattern) [function, total, symbol(condBody)]
+                       | alphaApply(Map, Map, KorePattern)      [function, total, symbol(alphaApply)]
+  syntax KorePatterns ::= alphaApplyAll(Map, Map, KorePatterns) [function, total, symbol(alphaApplyAll)]
+  syntax List ::= alphaBound(KorePattern, List)                 [function, total, symbol(alphaBound)]
+                | alphaBoundAll(KorePatterns, List)             [function, total, symbol(alphaBoundAll)]
+  syntax Map ::= alphaNames(List, Int, Map, Set)                [function, total, symbol(alphaNames)]
+  rule condAlpha(Xs, P:KorePattern) => alphaApply(alphaNames(alphaBound(P, .List), 0, .Map, Xs), .Map, P)
+  rule alphaNames(.List, _, M, _) => M
+  rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M, Xs)
+    => alphaNames(Vs, N +Int 1, M [ `kore'ElemVar`(X, V) <- `kore'ElemVar`(koreIdOf("VarAlpha" +String Int2String(N)), V) ], Xs)
+    requires notBool koreIdOf("VarAlpha" +String Int2String(N)) in Xs
+  rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M, Xs)
+    => alphaNames(ListItem(`kore'ElemVar`(X, V)) Vs, N +Int 1, M, Xs)
+    requires koreIdOf("VarAlpha" +String Int2String(N)) in Xs
+  rule alphaNames(ListItem(_) Vs, N:Int, M, Xs) => alphaNames(Vs, N, M, Xs) [owise]
+  // A binder's variable, collected at the binder; a free occurrence is not.
+  rule alphaBound(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), Vs) => alphaBoundAll(Ps, Vs)
+  rule alphaBound(\and { _:KoreSort } ( Ps:KorePatterns ), Vs) => alphaBoundAll(Ps, Vs)
+  rule alphaBound(\not { _:KoreSort } ( P:KorePattern ), Vs) => alphaBound(P, Vs)
+  rule alphaBound(\ceil { _:KoreSort , _:KoreSort } ( P:KorePattern ), Vs) => alphaBound(P, Vs)
+  rule alphaBound(\equals { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ), Vs) => alphaBound(Q, alphaBound(P, Vs))
+  rule alphaBound(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ), Vs) => alphaBound(P, Vs)
+    requires listHas(Vs, `kore'ElemVar`(X, V))
+  rule alphaBound(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ), Vs) => alphaBound(P, Vs ListItem(`kore'ElemVar`(X, V)))
+    requires notBool listHas(Vs, `kore'ElemVar`(X, V))
+  rule alphaBound(_, Vs) => Vs [owise]
+  rule alphaBoundAll(.KorePatterns, Vs) => Vs
+  rule alphaBoundAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs) => alphaBoundAll(Ps, alphaBound(P, Vs))
+  // alphaApply(G, M, P): G the new names of the final's binders' variables, M those of the binders
+  // P is under (the scope); a variable takes its new name only in M.
+  rule alphaApply(_, M, `kore'ElemVar`(X:KoreId, V:KoreSort)) => `kore'ElemVar`(alphaId(M [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V)
+  rule alphaApply(G, M, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, alphaApplyAll(G, M, Ps))
+  rule alphaApply(G, M, \and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( alphaApplyAll(G, M, Ps) )
+  rule alphaApply(G, M, \not { S:KoreSort } ( P:KorePattern )) => \not { S } ( alphaApply(G, M, P) )
+  rule alphaApply(G, M, \ceil { S1:KoreSort , S2:KoreSort } ( P:KorePattern )) => \ceil { S1 , S2 } ( alphaApply(G, M, P) )
+  rule alphaApply(G, M, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern )) => \equals { S1 , S2 } ( alphaApply(G, M, P) , alphaApply(G, M, Q) )
+  rule alphaApply(G, M, \exists { S:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ))
+    => \exists { S } ( `kore'ElemVar`(alphaId(G [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V) ,
+                       alphaApply(G, M [ `kore'ElemVar`(X, V) <- G [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V) ], P) )
+  rule alphaApply(_, _, P:KorePattern) => P [owise]
+  rule alphaApplyAll(_, _, .KorePatterns) => .KorePatterns
+  rule alphaApplyAll(G, M, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(alphaApply(G, M, P), alphaApplyAll(G, M, Ps))
+  // The names of a pattern's free variables (freeVars's walk, the names alone).
+  syntax Set ::= freeNames(KorePattern, Set)          [function, total, symbol(freeNames)]
+               | freeNamesAt(VarAt, KorePattern, Set) [function, total, symbol(freeNamesAt)]
+               | freeNamesAll(List, Set)              [function, total, symbol(freeNamesAll)]
+  rule freeNames(P:KorePattern, B) => freeNamesAt(varAt(P), P, B)
+  rule freeNamesAt(isVar(X:KItem, _), _, B) => SetItem(X) requires notBool X in B
+  rule freeNamesAt(isVar(X:KItem, _), _, B) => .Set requires X in B
+  rule freeNamesAt(bindsVar(X:KItem, _), P:KorePattern, B) => freeNamesAll(subPatterns(P), B |Set SetItem(X))
+  rule freeNamesAt(notVar, P:KorePattern, B) => freeNamesAll(subPatterns(P), B)
+  rule freeNamesAll(.List, _) => .Set
+  rule freeNamesAll(ListItem(P:KorePattern) L, B) => freeNames(P, B) |Set freeNamesAll(L, B)
+  // The new name of a variable, the map's value, else its own.
   syntax KoreId ::= alphaId(KItem, KoreId) [function, total, symbol(alphaId)]
   rule alphaId(`kore'ElemVar`(Y:KoreId, _:KoreSort), _) => Y
   rule alphaId(_, X:KoreId) => X [owise]
   rule canonState(canonOk(P:KorePattern), _) => P
   rule canonState(_, T:KorePattern) => T [owise]
   rule [t423-condnf-final]: <k> judged(Cx, Rs, Sg, St:KorePattern, Res, noLeast, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(Sy, At, condsOf(Sg), St))) ... </k>
-       <symbols> Sy </symbols> <attrs> At </attrs>
+        => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>
+       <symbols> Sy </symbols> <attrs> At </attrs> <start> P0:KorePattern </start>
     requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool pCond in_keys(Sg)
+     andBool freeVars(condBody(Sy, At, condsOf(Sg), St), .Set) <=Set freeVars(P0, .Set)
+  // A final whose free variables are not among the start's (k-rust-a8's ruling of 2026-11-30,
+  // NONGROUND/CONDALPHA): a variable a rule's right side introduces is bound within its final, so
+  // a free one outside the start's is an unbound name, of no valuation the end is read at
+  // (../SCHEMA.md 2.3, the finals row). No such end is written: the run answers the ticket
+  // KK-END-UNBOUND-NAME, which names the guard (TICKETS.toml). No decided input reaches it: a start
+  // with a free variable is the gate's ticket (KK-WAVE0-S2-NONGROUND) and a right side's variable
+  // its left side lacks is the rules gate's (KK-WAVE0-S2-RHS-VAR), so every state is ground.
+  rule [t423-condnf-final-unbound]: <k> judged(_, _, Sg, St:KorePattern, Res, noLeast, _, _, _, _)
+        => ended(stopEnd(unsupported(ticketUnboundName()))) ... </k>
+       <symbols> Sy </symbols> <attrs> At </attrs> <start> P0:KorePattern </start>
+    requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool pCond in_keys(Sg)
+     andBool notBool freeVars(condBody(Sy, At, condsOf(Sg), St), .Set) <=Set freeVars(P0, .Set)
 
   // The successors of a state under conditions carry its predicates ([t13-condnf-successors]); a
   // cut state's carry each of its cuts as the predicate \not{S}(\ceil{S, S}(\and{S}(L, T))) beside
@@ -4955,6 +5027,83 @@ module KORE-NATIVE
   rule condCutPreds(_, .List, _, Ps) => Ps
   rule condCutPreds(S:KoreSort, ListItem(L:KorePattern) Ns, T:KorePattern, Ps) => condCutPreds(S, Ns, T, condAdd(\not { S } ( condMeet(S, L, T) ), Ps))
   rule condCutPreds(S:KoreSort, ListItem(_) Ns, T:KorePattern, Ps) => condCutPreds(S, Ns, T, Ps) [owise]
+
+  // A residual a step drops ([t13-rest-dropped]; kk:t13-fn-no-equation's rest, the registry's decided
+  // default of function-application-without-equation, and a hook's rest, which reads the same; the
+  // conditioned end of kk:t423-unstated-fact-conditional-end (5) and ../SCHEMA.md 2.3, CONDNF).
+  // Take d => e(f(c)), e(X) => g, f declared function{}() alone and c uncovered (native/controls/
+  // c2080-dropres-residual-dropped). The state T = e(f(c)) holds the residual R = f(c), of unknown
+  // definedness: in each interpretation R is one element or none. Where it is none, T denotes
+  // nothing (an application whose argument denotes nothing denotes nothing), so no state T is
+  // reached. Where it is one element, T is one state, and e(X) => g matches it at X := R without
+  // reading which element R is, so T steps to g. g does not hold R, so g alone would denote g's
+  // element also in the models where no state T is reached: the successor is g under the predicate
+  // \ceil(R), which holds exactly where R has a value (introduction-to-matching-logic.tex:836-845),
+  // and the end is \and{S}(g, \ceil{S', S}(R)), the step's result conditioned on the dropped
+  // application's definedness, one list in every model while what it denotes varies (t423 (5)).
+  // Absorption (CONDNF law 5) does not apply, since g does not hold R; a successor that holds R gets
+  // no \ceil of it, which absorption would drop (c182: e(f(c)) final stays the residual alone).
+  // What the condition rests on. That T is reached only where R has a value holds whichever
+  // reading of kk:t03-applied-rule-blocks the run is under: under undefined-rhs-does-not-block the
+  // step that built T from d already answers silentAnswer (residStepBy), so only applied-blocks and
+  // a start that holds R reach here. Under kk:t13-fn-no-equation's closure-none R has no value and
+  // the run never reaches T; under any-member R is one unnamed element in every model, which kore.k
+  // reads as resting on a one-value fact (t13-any-member-taken, KK-WAVE0-L3-UNSTATED); both part
+  // from this end, so it is the default's end (control c2080's [default_end]).
+  // When it is written: every successor's step values pass (stepValuesWhy), some successor drops an
+  // unknown residual T holds (residsKeptWhy's silentAnswer), T's sort is a state sort the conditions
+  // can be written at, and each dropped residual's head has a declared result sort, the \ceil's
+  // operand sort (stateSort of R). Otherwise the ticket KK-EQ-SILENT stands (the rule above in
+  // section 8). A successor U gets one \ceil per residual of T it does not hold (dropsAt), beside
+  // the predicates and carried cuts of T's own conditions (condCarry); the first condition of a run
+  // makes its queue states under conditions as the first split does (condQueue, condSeen).
+  // This builds the ticket KK-RESID-DROPPED-CONDITIONED-END (native/TICKETS.toml, lane DROPRES).
+  syntax Bool ::= dropStated(Ctx, Map, KorePattern, List) [function, total, symbol(dropStated)]
+                | dropSorted(Map, List, List)             [function, total, symbol(dropSorted)]
+                | residSortedAll(Map, List)               [function, total, symbol(residSortedAll)]
+                | condSortKnown(CondSort)                    [function, total, symbol(condSortKnown)]
+  syntax List ::= dropsAt(List, KorePattern)              [function, total, symbol(dropsAt)]
+                | dropSuccs(Map, List, CondSet, List)     [function, total, symbol(dropSuccs)]
+                | dropCeils(Map, KoreSort, List, List)    [function, total, symbol(dropCeils)]
+  syntax KorePattern ::= residCeil(CondSort, KoreSort, KorePattern) [function, total, symbol(residCeil)]
+  syntax KItem ::= droppedAt(CondSort, Ctx, List, Map, KorePattern, List, List, Set, Set, List) [symbol(droppedAt)]
+  rule dropStated(Cx, Sg, T:KorePattern, Us)
+    => steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy
+       andBool stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us) ==K noWhy
+       andBool condSortKnown(stateSort(cxSy(Cx), T))
+       andBool dropSorted(cxSy(Cx), unknownResids(Sg, T), Us)
+  rule dropSorted(_, _, .List) => true
+  rule dropSorted(Sy, Ds, ListItem(U:KorePattern) Us) => residSortedAll(Sy, dropsAt(Ds, U)) andBool dropSorted(Sy, Ds, Us)
+  rule dropSorted(Sy, Ds, ListItem(_) Us) => dropSorted(Sy, Ds, Us) [owise]
+  rule residSortedAll(_, .List) => true
+  rule residSortedAll(Sy, ListItem(R:KorePattern) Rs) => condSortKnown(stateSort(Sy, R)) andBool residSortedAll(Sy, Rs)
+  rule residSortedAll(_, _) => false [owise]
+  rule condSortKnown(condSortOf(_)) => true
+  rule condSortKnown(_) => false [owise]
+  rule dropsAt(.List, _) => .List
+  rule dropsAt(ListItem(R:KorePattern) Ds, U:KorePattern) => #if heldIn(R, U) #then dropsAt(Ds, U) #else ListItem(R) dropsAt(Ds, U) #fi
+  rule dropsAt(ListItem(_) Ds, U:KorePattern) => dropsAt(Ds, U) [owise]
+  rule dropSuccs(_, _, _, .List) => .List
+  rule dropSuccs(Sy, Ds, conds(S:KoreSort, Ps, Ns, A:Answer), ListItem(U:KorePattern) Us)
+    => ListItem(cst(U, conds(S, dropCeils(Sy, S, dropsAt(Ds, U), Ps), .List, A))) dropSuccs(Sy, Ds, conds(S, Ps, Ns, A), Us)
+  rule dropSuccs(Sy, Ds, C, ListItem(X) Us) => ListItem(X) dropSuccs(Sy, Ds, C, Us) [owise]
+  rule dropCeils(_, _, .List, Ps) => Ps
+  rule dropCeils(Sy, S:KoreSort, ListItem(R:KorePattern) Rs, Ps) => dropCeils(Sy, S, Rs, condAdd(residCeil(stateSort(Sy, R), S, R), Ps))
+  rule dropCeils(Sy, S:KoreSort, ListItem(_) Rs, Ps) => dropCeils(Sy, S, Rs, Ps) [owise]
+  rule residCeil(condSortOf(S2:KoreSort), S:KoreSort, R:KorePattern) => \ceil { S2 , S } ( R )
+  // Not reached: dropStated requires each dropped residual's sort (residSortedAll).
+  rule residCeil(_, S:KoreSort, _) => \top { S } ( ) [owise]
+  rule [t13-rest-dropped]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
+        => droppedAt(stateSort(cxSy(Cx), St), Cx, Rs, Sg, St, Us, Q, Seen, Fs, FL) ... </k>
+    requires dropStated(Cx, Sg, St, Us)
+  rule <k> droppedAt(condSortOf(S:KoreSort), Cx, Rs, Sg, St:KorePattern, Us, Q, _, Fs, FL)
+        => explore(Cx, Rs, Sg, condQueue(S, silentAnswer(), Q) unseen(dropSuccs(cxSy(Cx), unknownResids(Sg, St), conds(S, .List, .List, silentAnswer()), Us), listSet(condQueue(S, silentAnswer(), Q))),
+                   listSet(condQueue(S, silentAnswer(), Q)) |Set listSet(dropSuccs(cxSy(Cx), unknownResids(Sg, St), conds(S, .List, .List, silentAnswer()), Us)), Fs, FL) ... </k>
+    requires notBool pCond in_keys(Sg)
+  rule <k> droppedAt(condSortOf(_), Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, Q unseen(dropSuccs(cxSy(Cx), unknownResids(Sg, St), condCarry(condsOf(Sg), St), Us), Seen),
+                   Seen |Set listSet(dropSuccs(cxSy(Cx), unknownResids(Sg, St), condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>
+    requires pCond in_keys(Sg)
 
   // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
   // the end. Every fork is of one reading, a mark (evNeeds is made by residual's pResid and by
@@ -5059,21 +5208,31 @@ module KORE-NATIVE
   // readings the run is under (pResid, section 8): resUnknown where each interpretation gives none
   // or one element (kk:t13-fn-no-equation's rest, rule [t13-rest], section 7), resDefined(Ls) where
   // every class of a decided default's interpretations gives one element, Ls their values (built
-  // for no default yet). The mark is set by a fork of one reading, which runs the state again with
-  // it (begun, stepAt); apply then gives the residual itself (section 7). The readers that read it:
+  // for no default yet), resUnnamed where the application is defined and its one value is one no
+  // sentence names (kk:t13-fn-no-equation's reading any-member; produced under no decided default,
+  // only by the mutations t13-any-member-taken and c11-any-member-taken at [t13-rest]). resUnnamed
+  // is not resDefined(.List): that would say the value is one of no values, a set with no element,
+  // which no defined application has. The mark is set by a fork of one reading, which runs the state
+  // again with it (begun, stepAt); apply then gives the residual itself (section 7). Of the marks,
+  // resUnnamed is read as defined (no \ceil condition, no split on its definedness: residStepBy,
+  // unknownResids) and as naming no value (namesNone; residMatch has no values to compare, so a
+  // match against it stays undecided and section 5b splits on which element it is, splitTest, as it
+  // does at an unnamed value). The readers that read it:
   //   - stepped (stepValuesWhy): a successor holding a residual of unknown definedness under t03's
   //     applied-blocks denotes nothing exactly where the residual does, and there the rule applies
   //     and gives no successor, so the pattern is the successors in every model and passes; under
   //     undefined-rhs-does-not-block whether the state is final turns on the residual's definedness,
-  //     a conditioned end: silentAnswer. A defined residual passes.
+  //     a conditioned end: silentAnswer. A defined residual (resDefined, resUnnamed) passes.
   //   - stepped (residsKeptWhy): a step from a configuration holding a residual of unknown
   //     definedness to a successor that does not hold it (a match binding dropped by the right
   //     side) gives a state reached only where the residual has a value: silentAnswer.
   //   - every other reader reads it as the application of a symbol with no one-value fact, so a
   //     match against a left side whose head is another symbol (unnamedApart), a \ceil and an
-  //     \equals of it, and an equation's argument fall to their gap or ticket, never to a value.
+  //     \equals of it, and an equation's argument fall to their gap or ticket, never to a value;
+  //     at resUnnamed too, whose one-value fact no sentence writes.
   syntax ResDef ::= "resUnknown"      [symbol(resUnknown)]
                   | resDefined(List)  [symbol(resDefined)]
+                  | "resUnnamed"      [symbol(resUnnamed)]
   syntax EvRes ::= residual(KoreSymbolId, KorePatterns, ResDef) [function, total, symbol(residual)]
   rule residual(F:KoreSymbolId, Vs:KorePatterns, D:ResDef) => evNeeds(pResid(`kore'App`(F, .KoreSorts, Vs)), ListItem(D))
 
@@ -6991,6 +7150,7 @@ module KORE-NATIVE
                   | ticketAddEq()     [function, total, symbol(ticketAddEq)]      // INT.add applied by a sentence of the text
                   | ticketDvMatch()   [function, total, symbol(ticketDvMatch)]    // a \dv matched against an application
                   | ticketUnbuilt()   [function, total, symbol(ticketUnbuilt)]    // a case no rule builds
+                  | ticketUnboundName() [function, total, symbol(ticketUnboundName)] // a final's free variable the start lacks
   rule ticketFixpoint()  => "KK-WAVE0-S2-FIXPOINT"
   rule ticketAssoc()     => "KK-WAVE0-S2-ASSOC"
   rule ticketString()    => "KK-WAVE0-S2-STRING"
@@ -7025,6 +7185,7 @@ module KORE-NATIVE
   rule ticketAddEq()     => "KK-WAVE0-S2-ADD-EQ"
   rule ticketDvMatch()   => "KK-WAVE0-S2-DV-MATCH"
   rule ticketUnbuilt()   => "KK-WAVE0-S2-UNBUILT"
+  rule ticketUnboundName() => "KK-END-UNBOUND-NAME"
   // SUBSTSLICE (section 16): a SUBSTITUTION hook's argument holding a value the substitution walk does
   // not read (an unnamed or residual application, a collection term, a binder of fewer than two
   // arguments or with no KVar \dv first), or a KVar it cannot decide.
@@ -8550,8 +8711,8 @@ module KORE-NATIVE
   // same value. So both classes give the unnamed application itself, one element (unnamedValue, as
   // kk:t14-total-no-equation's shape gives an uncovered function: hUnnamed, rules
   // [t475-json2string-unnamed] and [t795-json2string-converted]). syntax, t795's text-reading mutant
-  // t795-syntax-taken, gives no value at t795's class (hNoValue). rest (a residual, hRest) is no
-  // mutant: where nothing inspects the application its end is converted's (measured at c1531).
+  // t795-syntax-taken, gives no value at t795's class (hNoValue). rest, t795-rest-taken, is a residual
+  // (hRest): converted's end where nothing inspects it (c1531), told apart where a step drops it (c1880).
   // A text whose only addition to the JSON sort is a subsort production from a sort with a constructor
   // of its own, syntax JSON ::= Foo with syntax Foo ::= foo(), is kk:t803-json-sort-subsort-only's
   // point: a subsort production is no constructor production of result sort JSON (t803 (2)), and the
@@ -10747,7 +10908,22 @@ module KORE-NATIVE
   // library's by t405 [ruling.kore] (2), or a cell collection's by its (5): c1Sym), or at the
   // library's Set sort (KDCOLLSET, below) or a Set cell collection's (KDCELLSETDEF, below), a pattern of the
   // sort's unit, element and concatenation symbols (lhsRole) over element patterns and frame
-  // variables that holds a variable (collPat); a ground one is read as before, by its ticket.
+  // variables that holds a variable (collPat), or, at a cell collection's sort, a ground one whose
+  // every part is a unit, element or concatenation term (rule t38-cell-ground-pattern-value, below).
+  //   - A ground pattern (lane COLLHIDE). It holds no variable, so it denotes one collection at every
+  //     valuation, the one value its terms give (kk:t34-collection-values [ruling.kore] (2)(b), (c),
+  //     (3) at a library sort; kk:t405-hook-attribute A and D, every reading of kk:t207-hook-result-sort,
+  //     at a cell collection's, its one open point (5) decided as below), and the left side denotes T
+  //     exactly where T is that collection (kk:t38-collection-patterns [ruling] reason (2), said of any
+  //     left side): T matched as a value, item by item, which is what the matcher computes at a pattern
+  //     of element patterns and no frame (t38-no-frame-exact-size), the valuation empty. So collPat
+  //     admits it and collHide reads it through its element patterns' arguments, as any collection
+  //     pattern, where before its unit or element answered the gate's ticket KK-WAVE0-S2-HOOK-LHS
+  //     (cases/c131-set-overlap-library-and-cell's .XCellSet). At a library sort a ground term is a
+  //     value of kk:t34-collection-values, and matching it compares values: collPat does not admit it
+  //     there (libSig); the gate reads it by collValueSA (collRead, rule t34-ground-library-lhs-value,
+  //     lane COLLHIDE2) and the match reaches t34-collection-values-compared (section 4). Leaving
+  //     either on the gate's ticket is kore.k's old gap, no reading, so no mutant.
   //   - The valuations. t38 [ruling.kore] (2) and (3): a concatenation of element patterns E1 .. En
   //     and frames M1 .. Mk denotes the map m exactly at the valuations where each Ei denotes a pair
   //     of m, no two the same pair (a concatenation whose operands have a key in common has no
@@ -10773,8 +10949,10 @@ module KORE-NATIVE
   syntax Bool ::= collPat(Facts, KorePattern)       [function, total, symbol(collPat)]
                 | collPatSA(Map, Map, KorePattern)  [function, total, symbol(collPatSA)]
   rule collPat(Fa, P:KorePattern) => collPatSA(cxSyOf(Fa), cxAtOf(Fa), P)
-  rule collPatSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
-    => lhsRole(Sy, At, G) =/=K roleOther andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set andBool c1Sym(Sy, At, G)
+  rule [t38-cell-ground-pattern-value]: collPatSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => lhsRole(Sy, At, G) =/=K roleOther andBool c1Sym(Sy, At, G)
+       andBool (freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set
+                orBool (notBool libSig(Sy, At, G) andBool collWhole(patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))))
        andBool framesRuled(collKindOf(hookOf(At, G)), patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))   // each operand total
   rule collPatSA(_, _, _) => false [owise]
   // Two collection values (HOOKEQC2, rule t34-collection-values-compared, section 4): both ground, at
@@ -10899,7 +11077,18 @@ module KORE-NATIVE
   syntax KorePatterns ::= collHideAll(Map, Map, KorePatterns)        [function, total, symbol(collHideAll)]
   syntax List ::= elsArgs(List)          [function, total, symbol(elsArgs)]
                 | patsList(KorePatterns) [function, total, symbol(patsList)]
-  rule collHide(Sy, At, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => collHideBy(collPatSA(Sy, At, `kore'App`(G, Ss, Ps)), Sy, At, `kore'App`(G, Ss, Ps))
+  rule collHide(Sy, At, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => collHideBy(collRead(Sy, At, `kore'App`(G, Ss, Ps)), Sy, At, `kore'App`(G, Ss, Ps))
+  // What the gate reads as a collection: a collection pattern (collPatSA), or a ground collection
+  // value at a library sort (collValueSA, lane COLLHIDE2). A ground library term on a left side denotes
+  // one collection at every valuation, the value kk:t34-collection-values gives it ([ruling.kore] (2)(b),
+  // (2)(c), (3); kk:t405-hook-attribute D: such a sort "has the values kk:t34-collection-values rules,
+  // and no other"), and by kk:t38-collection-patterns [ruling] reason (2) the left side denotes T exactly
+  // where T is that value: a comparison of two values, which rule t34-collection-values-compared
+  // (section 4) makes. So the gate reads it through its element terms' arguments, as a pattern, and the
+  // match reaches t34's rule (collPat does not admit it: libSig). The two disjuncts are disjoint
+  // (collValueSA requires libSig, collPatSA's ground branch notBool libSig).
+  syntax Bool ::= collRead(Map, Map, KorePattern) [function, total, symbol(collRead)]
+  rule [t34-ground-library-lhs-value]: collRead(Sy, At, P:KorePattern) => collPatSA(Sy, At, P) orBool collValueSA(Sy, At, P)
   rule collHide(Sy, At, \and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( collHideAll(Sy, At, Ps) )
   rule collHide(_, _, P:KorePattern) => P [owise]
   rule collHideBy(true, Sy, At, P:KorePattern) => hideParts(Sy, At, patParts(Sy, At, P), P)
