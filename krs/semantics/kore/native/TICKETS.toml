@@ -768,12 +768,12 @@ construct = "Bytes2String and String2Bytes"
 function = "ticketBytesStringMap (only under the mutation t461-rest-taken)"
 prose = "No unmutated run answers it: the registry decides kk:t461-bytes-string-char-map (latin1), which kore.k takes from the host's hooks (rules t461-bytes2string-latin1, t461-string2bytes-latin1). Under rest no string and no Bytes is every reading's at any argument, rest's answer under the mutation (killed by c545)."
 
-[[ticket]]
-ticket = "KK-WAVE0-S2-HOST-CHOSEN-WAIT"
-family = "KK-WAVE0-S2"
-construct = "Base2String at a radix in 2 to 36 (and so, through the sign rule, at a negative integer too)"
-function = "ticketHostChosenWait (h2Value STRING.base2string)"
-prose = "The value is decided by a KCore row and kore.k's call is guarded to its domain, but the host's Base2String is on kink-native's implementation-chosen lists (STRING.base2string, a k-rust class), and kink-flow excludes a run that reads a class value; waits on kink honouring decided rows (a8, 2026-11-28, route (a)). The row: base2string-letter-case (kk:t466-string-int-conversions-off-syntax, lowercase). The guards stay: Base2String at a radix outside 2 to 36 has no value (t466-base2string-radix-no-value), and at a negative integer the sign rule (t466-base2string-negative-signed) writes \"-\" before the numeral of -I, which this ticket answers, so the application answers the ticket whole. Control c770-strslice-t466-base2string-values ends at it. Answered by kdhostdec's Base2String half once route (a) lands. Bytes2String and String2Bytes no longer wait here: kink judges them per run since its fix at main 74114333b7, so t461's rules call the host again (c545 at its value)."
+# No row (KDB2SCASE, a8 2026-11-30): KK-WAVE0-S2-HOST-CHOSEN-WAIT is retired. Its last site was
+# Base2String at a radix in 2 to 36, whose one open point, the letter case, KCore's row
+# base2string-letter-case decides (lowercase; kore.k's rule t466-base2string-lowercase over the host's
+# numeral, c770); at a radix outside 2 to 36 kk:t466-string-int-conversions-off-syntax (6) settles no
+# value in the text column (rule t466-base2string-radix-no-value; c773, c2031, c2032), and the host is not
+# asked. Bytes2String and String2Bytes left it earlier (t461's rules, c545).
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-PAD-AT-LEAST"

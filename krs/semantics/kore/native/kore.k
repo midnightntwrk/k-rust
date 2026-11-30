@@ -9420,8 +9420,10 @@ module KORE-NATIVE
   //     row's; the host is the means: krust's Base2String writes lower-case letters (krust krun of a
   //     scratch definition, KDSTR6: Base2String(255, 16) = "ff", Base2String(10, 11) = "a"), so the
   //     decided case is its result unchanged, and c770 holds that. Leading zeros are no point ((9)).
-  //     On kdhostrev the value rules below answer KK-WAVE0-S2-HOST-CHOSEN-WAIT instead, and b2sCase
-  //     and its rule are removed (see the note at the rules; kdhostdec restores them).
+  //     So every argument of Base2String is ruled, and none waits on the host: inside the domain the
+  //     row decides the one open point, the case; outside it, a radix off 2 to 36, (6) settles no
+  //     value in the text column, and the host is never asked there (c773 at 37, c2031 at 1, c2032 at
+  //     1 of -5, the radix guard read before the sign rule).
   //     (intDv, kore.k's one spelling of an Int value in a pattern, is the end writer's, and no value
   //     of this hook.)
   syntax HDom ::= string2IntDom(List)               [function, total, symbol(string2IntDom)]
@@ -9435,6 +9437,7 @@ module KORE-NATIVE
                 | allRadix(String, Int)     [function, total, symbol(allRadix)]
   syntax Int ::= digitOf(String)            [function, total, symbol(digitOf)]       // one character's digit value, either case; -1 where none
                | radixSign(String)          [function, total, symbol(radixSign)]     // a sign character's: -1 at -, 1 else
+  syntax String ::= b2sCase(String)              [function, total, symbol(b2sCase)]       // the host's numeral in the decided letter case
   rule string2IntDom(ListItem(hStr(S))) => string2IntBy(intLit(S))
   rule string2IntDom(_) => h2In [owise]
   rule string2IntBy(intVal(I)) => h2Val(I)
@@ -9444,18 +9447,15 @@ module KORE-NATIVE
   rule radixIn(N) => N >=Int 2 andBool N <=Int 36
   rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)
   rule base2StringDom(_) => h2In [owise]
-  // (kdhostrev, a8's ruling of 2026-11-28, route (c): the host's Base2String is on kink-native's
-  // implementation-chosen lists (K_RUST_IMPLEMENTATION_CHOSEN_HOOKS), so until kink honours the
-  // decided row the numeral at I >= 0 and a radix in 2 to 36 answers KK-WAVE0-S2-HOST-CHOSEN-WAIT
-  // instead of the host's value in the decided case. The radix guard above still gives no value, and
-  // the sign rule still writes "-" before the numeral of -I: a ticket there stops the whole answer
-  // (encodeH), so the application answers the ticket, never a string of "-" alone. The branch
-  // kdhostdec restores the host call, b2sCase and the rule t466-base2string-lowercase.)
-  syntax HVal ::= b2sSigned(HVal) [function, total, symbol(b2sSigned)]   // "-" before the numeral of -I, a ticket kept whole
-  rule h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(_))) => hTicket(ticketHostChosenWait()) requires I >=Int 0
-  rule [t466-base2string-negative-signed]: h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => b2sSigned(h2Value(h2In, "STRING.base2string", ListItem(hInt(0 -Int I)) ListItem(hInt(N)))) requires I <Int 0
-  rule b2sSigned(hStr(S)) => hStr("-" +String S)
-  rule b2sSigned(H) => H [owise]
+  // Inside the radix guard (a radix in 2 to 36) the host is asked at I >= 0 only, and its numeral
+  // passes through b2sCase, the one site of the letter case registry row base2string-letter-case
+  // decides (lowercase): the host's numeral unchanged, since the host writes lower case (above; the
+  // uppercase mutant edits this rule alone); at I < 0 the sign rule writes "-" before that numeral
+  // of -I. The radix guard above is reached first, so no
+  // radix off 2 to 36 reaches the host.
+  rule h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => hStr(b2sCase(Base2String(I, N))) requires I >=Int 0
+  rule [t466-base2string-negative-signed]: h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => hStr("-" +String b2sCase(Base2String(0 -Int I, N))) requires I <Int 0
+  rule [t466-base2string-lowercase]: b2sCase(S) => S
   rule [t173-string2base-radix-no-value]: string2BaseDom(ListItem(hStr(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)
   rule string2BaseDom(ListItem(hStr(S)) ListItem(hInt(N))) => string2BaseBy(radixSign(substrString(S, 0, 1)), suffixFrom(S, 1), N) requires radixIn(N) andBool hasSign(S)
   rule string2BaseDom(ListItem(hStr(S)) ListItem(hInt(N))) => string2BaseBy(0, S, N) requires radixIn(N) andBool notBool hasSign(S)
@@ -10147,15 +10147,6 @@ module KORE-NATIVE
   // open until krust evaluates that hook (native/TICKETS.toml).
                   | ticketMemsetHost()       [function, total, symbol(ticketMemsetHost)]
                   | ticketBytes2HexHost()    [function, total, symbol(ticketBytes2HexHost)]
-  // The host-chosen wait (a8's ruling, 2026-11-28, route (c) now, route (a) to come): a value a
-  // KCore row decides, at arguments kore.k's guards keep inside the row's domain, where the host hook
-  // that computes it is on kink-native's implementation-chosen lists: STRING.base2string alone, a
-  // k-rust class, which kink-flow judges per run (a run that reads a class value is excluded). So
-  // kore.k answers this ticket there until kink honours the decided row (native/TICKETS.toml; the
-  // branch kdhostdec restores the host call). Bytes2String and String2Bytes, judged per run as well
-  // since kink's fix at main 74114333b7, are the host's again (t461's rules, BYTESSLICE).
-                  | ticketHostChosenWait()   [function, total, symbol(ticketHostChosenWait)]
-  rule ticketHostChosenWait()   => "KK-WAVE0-S2-HOST-CHOSEN-WAIT"
   rule ticketMemsetHost()       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
   rule ticketBytes2HexHost()    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
   rule ticketBytesEnd()         => "KK-WAVE0-S2-BYTES-END"

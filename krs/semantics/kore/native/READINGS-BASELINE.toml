@@ -259,8 +259,8 @@ strict = false
 "kk:t461-bytes-string-char-map#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t464-total-attribute-alone#at-least-one" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t464-total-attribute-alone#states-nothing" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase" = { status = "uncovered", waits_on = "KDEFAULTS", point_ticket = ["KK-WAVE0-S2-HOST-CHOSEN-WAIT"], reason = "kore.k meets this point itself (h2Value STRING.base2string) and answers KK-WAVE0-S2-HOST-CHOSEN-WAIT at every Base2String inside its guards: the registry row base2string-letter-case decides lowercase, but the host's Base2String is on kink-native's implementation-chosen lists (a8, 2026-11-28, route (c)); kdhostdec restores b2sCase's rule t466-base2string-lowercase." }
-"kk:t466-string-int-conversions-off-syntax/base2string-letter-case#uppercase" = { status = "uncovered", waits_on = "KDEFAULTS", point_ticket = ["KK-WAVE0-S2-HOST-CHOSEN-WAIT"], reason = "kore.k meets this point itself (h2Value STRING.base2string) and answers KK-WAVE0-S2-HOST-CHOSEN-WAIT at every Base2String inside its guards, so no case tells uppercase and its mutant t466-base2string-letter-case-uppercase-taken is removed (a8, 2026-11-28, route (c)); kdhostdec restores it." }
+"kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t466-string-int-conversions-off-syntax/base2string-letter-case#uppercase" = { status = "uncovered", waits_on = "MUTCOV" }
 # KKWORLD (2026-11-29): kore.k reads INT.rand, INT.srand and STRING.uuid (section 11, KKWORLD), and the
 # world hooks of t775, t781, t787, t788 and t789 below, rest by each entry's own row since rel32
 # (rule t468-world-rest, t789's t789-unification-rest); closure-none's mutant

@@ -8,9 +8,11 @@ use k_rust_kore::kore::printer::Printer;
 
 /// Every sentence kind, hooked and plain declarations, sort parameters, an alias, a claim, set
 /// and element variables, every connective, a domain value and string with escapes, an
-/// associative application, and attributes on the definition, a module and sentences.
+/// associative application, and attributes on the definition, a module and sentences. The text is
+/// valid KORE, so U+00E9 is written as its escape: a raw one is a spelling of the text, which
+/// definition JSON does not keep (`a_raw_character_is_a_spelling_json_does_not_keep`).
 const EVERY_SHAPE: &str = r#"
-[topAttribute{}("definition \"quoted\" é")]
+[topAttribute{}("definition \"quoted\" \xe9")]
 module FIRST
   sort SortNat{} [hasDomainValues{}()]
   hooked-sort SortMap{} [hook{}("MAP.Map")]
@@ -52,6 +54,23 @@ fn round_trip(text: &str) {
 #[test]
 fn every_sentence_and_pattern_shape_round_trips() {
     round_trip(EVERY_SHAPE);
+}
+
+/// Definition JSON holds a literal's code points, not its spelling: a text with a raw U+00E9 and
+/// one with `\xe9` give one AST and one JSON document, which prints as the valid text. The raw
+/// character is a fact of the KORE text, which the text's own printing keeps.
+#[test]
+fn a_raw_character_is_a_spelling_json_does_not_keep() {
+    let text = |literal: &str| format!("[note{{}}(\"a{literal}b\")]\nmodule M\nendmodule []\n");
+    let raw = parse_definition(&text("\u{e9}")).unwrap();
+    let escaped = parse_definition(&text(r"\xe9")).unwrap();
+    assert_eq!(raw, escaped);
+    let json = definition_to_string(&raw, false);
+    assert_eq!(json, definition_to_string(&escaped, false));
+    let printed = |definition| Printer::pretty(100).print_definition(definition);
+    let read = definition_from_str(&json).unwrap();
+    assert_eq!(printed(&read), printed(&escaped));
+    assert_ne!(printed(&raw), printed(&escaped));
 }
 
 #[test]

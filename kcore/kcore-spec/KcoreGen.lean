@@ -1783,6 +1783,13 @@ end {ns}
 ")
   stageMods := stageMods.push s!"{ns}.Tie.Assemble"
   let mapAll := fun (lenFact join l f : String) => if join.isEmpty then s!"(by kernel_rfl : {l}.mapM ({f}) = .ok [])" else s!"(KCore.Parse.MapIs.all {lenFact} {join})"
+  -- Keep the small definitional-equality certificates on canonical inputs.
+  let pinned := decide (k.modules.dropLast = preludeModules)
+  let preludeFact :=
+    if pinned then "theorem prelude_eq : kore.modules.dropLast = KCore.preludeModules := by kernel_rfl"
+    else "theorem prelude_agrees : KCore.Parse.SamePrelude kore.modules.dropLast KCore.preludeModules := by decide +kernel"
+  let parseOfScan := if pinned then "parse_of_scan valid last_module prelude_eq"
+    else "parse_of_scan_samePrelude valid last_module prelude_agrees"
   o ← o.write s!"{ns}.Tie.Parse" (s!"import KcoreSpec.Parse\nimport KcoreSpec.Kore.KernelRfl\nimport {ns}.Core\n" ++ String.join ((scanMods ++ stageMods).toList.map (s!"import " ++ · ++ "\n")) ++ hdr "`defn` is the kernel's `parse` of the KORE term: the scan, the names, the productions and the rules, each checked in blocks, then the assembly." ++ s!"
 namespace {ns}
 
@@ -1801,7 +1808,7 @@ theorem finish_defn : KCore.Parse.finish (kore.modules.getLastD default) scanAll
     {mapAll "rewrites_length" rulesJoin "scanAll.rewrites" "KCore.Parse.ruleOf stage.env.N stage.env.src"}
     assemble_defn
 
-theorem prelude_eq : kore.modules.dropLast = KCore.preludeModules := by kernel_rfl
+{preludeFact}
 
 theorem refused_nil : scanAll.refused = [] := by kernel_rfl
 
@@ -1809,7 +1816,7 @@ theorem refused_nil : scanAll.refused = [] := by kernel_rfl
 theorem valid : Kore.valid kore = .ok () := by kernel_rfl
 
 theorem parse_defn : KCore.Parse.parse kore = .ok defn :=
-  KCore.Parse.parse_of_scan valid last_module prelude_eq (by kernel_rfl) scan_eq refused_nil finish_defn
+  KCore.Parse.{parseOfScan} (by kernel_rfl) scan_eq refused_nil finish_defn
 
 end {ns}
 ")
@@ -1844,7 +1851,7 @@ theorem segs_perm : {reprStr (σs.flatten)}.isPerm (List.range kore.segs.length)
 
 theorem attrs_eq : defn.emit.attributes = kore.attributes := by kernel_rfl
 
-theorem modules_eq : kore.modules = preludeModules ++ [kore.modules.getLastD default] := by kernel_rfl
+theorem modules_eq : kore.modules = {if pinned then "preludeModules" else "kore.modules.dropLast"} ++ [kore.modules.getLastD default] := by kernel_rfl
 
 theorem name_eq : (userModule defn.sem defn.pres).name = (kore.modules.getLastD default).name := by kernel_rfl
 
@@ -1853,7 +1860,7 @@ theorem mattrs_eq : (userModule defn.sem defn.pres).attributes = (kore.modules.g
 theorem emit_defn : KoreAML.Reordered defn.emit kore :=
   reordered_of_blocks attrs_eq modules_eq name_eq mattrs_eq rfl blocks_length
     {joined}
-    segs_perm
+    segs_perm{if pinned then "" else " (by decide +kernel)"}
 
 end {ns}
 ")
@@ -2019,7 +2026,7 @@ def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs :
       for r in rs do IO.eprintln s!"  {r.toText} [{r.reason.kind.name}, {r.reason.ticket}]"
       jsonLines rs
       -- the definition of the sentences read, when their stages pass, accounted for all the same
-      if k.modules.dropLast = preludeModules ∧ Parse.prefixInScope k = true then
+      if Parse.SamePrelude k.modules.dropLast preludeModules ∧ Parse.prefixInScope k = true then
         if let some m := k.modules.getLast? then
           if let .ok d := Parse.finish m (Parse.scan m.sentences) then
             let _ ← reportUnconsumed d
@@ -2889,13 +2896,13 @@ def account (koreFile : String) : IO UInt32 := do
       IO.println s!"read {d.names.sorts.length} sort declarations and {d.names.symbols.length} symbol declarations"
       for it in d.items do IO.println s!"  {it.rule}  {it.label}"
     return 0
-  if k.modules.dropLast = preludeModules ∧ Parse.prefixInScope k = false then
+  if Parse.SamePrelude k.modules.dropLast preludeModules ∧ Parse.prefixInScope k = false then
     for r in Parse.refusals k do IO.println r.toText
     return 0
   let off := Parse.preludeLength k
   -- where the modules before the last differ from the prelude, the refusal is the reader's own
   -- (`Parse.parse`'s prelude arm), not a second test of the same condition
-  let preludeLine := if k.modules.dropLast = preludeModules then "agrees" else
+  let preludeLine := if Parse.SamePrelude k.modules.dropLast preludeModules then "agrees" else
     match Parse.parse k with
     | .error r => "differs: " ++ r.toText
     | .ok _ => "differs, and Parse.parse reads the text all the same"
