@@ -358,7 +358,7 @@ theorem shape_float {c : Semantics} (h : c.floatShapeOK = true) {v : GroundTerm}
     | tok t =>
       simp only [dvOK, Lib.carrier_int, Lib.carrier_bool, Lib.carrier_float, Lib.carrier_string, Lib.carrier_bytes, Lib.carrier_kconfigVar, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
       simp only [List.contains_append, Bool.or_eq_false_iff] at htok
-      rcases hok with ((h1 | h1) | h1) | ⟨h1 | h1, -⟩
+      rcases hok with ((h1 | h1) | ⟨h1, -⟩) | ⟨h1 | h1, -⟩
       · exact absurd h1 (by decide)
       · exact absurd h1 (by decide)
       · rw [htok.1] at h1; cases h1

@@ -75,7 +75,7 @@ mutual
       else pure (.ctor f vs)
     | .dv s l => do
       let a ← names.sortOf? s
-      return .dv a (← Parse.lit? (c.lib.carrier a) l)
+      return .dv a (← Parse.lit? (c.lib.carrier a) l (c.lib.isKVar a))
     | _ => none
     termination_by structural p => p
   def groundList : List Kore.Pattern → Option (List GroundTerm)

@@ -41,6 +41,21 @@ def s2kName : String := "LblString2KVar'LParUndsRParUnds'KVAR-COMMON'Unds'KVar'U
 
 /-- A String outside the KVar identifier syntax. -/
 def str1x : GroundTerm := .dv Srt.string (.tok "1x")
+
+private noncomputable abbrev kvarSort := (paramNamed c s2kName).sig.result
+
+/-- The domain of the fixture's hooked sort (kk:t742), including the string built by freshKVar(-1). -/
+theorem kvar_literals :
+    ["a", "_", "_5", "Z_9"].all (fun t => c.sortOf (.dv kvarSort (.tok t)) == some kvarSort) ∧
+    ["1x", "_-1", "x-y", "", "é"].all (fun t => (c.sortOf (.dv kvarSort (.tok t))).isNone) := by
+  decide +kernel
+
+/-- The term reader refuses an off-syntax KVar at the same point as an off-syntax Int. -/
+example : (let N : Parse.Names := { sorts := c.sortNames, syms := [], kvarSorts := c.lib.kvarSorts }
+    match Parse.term N [] (.dv (KoreAML.srt "KVar") "1x") with
+    | .error e => e.reason == .literal
+    | .ok _ => false) = true := by decide +kernel
+
 /-- The KVar `x`: a token of String2KVar's result sort. -/
 noncomputable def kvarX : GroundTerm := .dv (paramNamed c s2kName).sig.result (.tok "x")
 /-- The KVar `y`. -/

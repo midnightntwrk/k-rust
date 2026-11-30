@@ -1156,6 +1156,8 @@ structure Names where
   /-- the definition's sorts hooked to a library carrier and the carrier's name (`scanCarrier`):
   their literals are read as the carrier's -/
   carriers : List (String × String) := []
+  /-- Own token sorts whose hook declares the KVar identifier domain. -/
+  kvarSorts : List Srt := []
   /-- the symbols a `functional` axiom of the text states single-valued, each with whether at every
   instance of its sort arguments (`Scan.fnls`, `singleValued`) -/
   fnlSyms : List (String × Bool) := []
@@ -1382,11 +1384,11 @@ def floatLit? (text : String) : Option Lit := do
   pure (.float p e bits)
 
 /-- A literal of sort `s`, read from its text. -/
-def lit? (s : Srt) (text : String) : Option Lit :=
+def lit? (s : Srt) (text : String) (kvar : Bool := false) : Option Lit :=
   if s == Srt.int then (Spec.intTok? text).map .int
   else if s == Srt.bool then (boolLit? text).map .bool
   else if s == Srt.float then floatLit? text
-  else some (.tok text)
+  else if kvar && !kvarText text then none else some (.tok text)
 
 /-! ## Terms -/
 
@@ -1505,7 +1507,7 @@ mutual
     | .dv s text => do
       let b := ((N.carriers.find? (fun p => some p.1 == sortName? s)).bind fun p => regSortNames.idxOf? p.2)
       let s ← N.sortE s
-      pure (.dv s (← need (lit? (b.getD s) text) .literal text), vs)
+      pure (.dv s (← need (lit? (b.getD s) text (N.kvarSorts.contains s)) .literal text), vs)
     -- a quantifier or a `\floor` of a term over a sort other than Bool: which elements the sort
     -- has decides its truth, and the reader does not decide it (`openExtent`)
     | .forall s x p => match sortName? x.sort with
@@ -6635,9 +6637,8 @@ def libSortHookOwnTok (h : String) : Bool :=
 without sort parameters and no sentence of the library's (`kBuiltinModule?`), declared with domain
 values and as a token sort (`hasDomainValues{}()`, `token{}()`), with no other attribute besides
 its place, its `label`s and a hook (`hook{}("…")`) that no library sort has (`libSortHookOwnTok`).
-No text the reader holds gives that hook a meaning, so it states nothing of the sort's values; the
-rest of the declaration says that they are the sort's literals, as a user's `syntax X [token]`
-does. Its name, `Sort` dropped (`KVAR-SYNTAX`'s `syntax KVar [token, hook(KVAR.KVar)]`). -/
+KVAR.KVar bounds its domain by the identifier syntax (kk:t742); the other such hooks
+leave the declared token domain unrestricted. Its name, `Sort` dropped (`KVAR-SYNTAX`'s `syntax KVar [token, hook(KVAR.KVar)]`). -/
 def ownTokenHookedSort? : Kore.Sentence → Option String
   | .hookedSort s =>
     if hasAttr s.attributes "token" && hasAttr s.attributes "hasDomainValues" && s.sortVars.isEmpty &&
@@ -8177,6 +8178,14 @@ def envRead (m : Kore.Module) (S : Scan) : Rd Env := do
                       syms := ownSortNames.map KoreAML.isLabel ++ RCell.symsList rconfig ++ ctorNames ++ fnNames ++
                         -- the generated functions after the productions' (`coreOf`), before the parameters
                         genFnNames ++ paramNames }
+  let kvarSorts := m.sentences.filterMap fun
+    | .hookedSort d => do
+      guard (attrStr? d.attributes "hook" == some "KVAR.KVar")
+      let name ← dropPrefix? "Sort" d.sort.ident.name
+      guard (S.tokenSorts.contains name)
+      N₀.srt? name
+    | _ => none
+  let N₀ := { N₀ with kvarSorts }
   -- the names applied that are numbered from their use: `ite` at its sorts, and the generated
   -- functions the KORE declares that have no number yet
   let extra := (heads.flatten).eraseDups.filter fun n => (N₀.sym? n).isNone
@@ -8698,7 +8707,7 @@ def coreBase (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × Rul
   let pgm ← pgmSortOf E.N S.initializers S.eqs
   let lib := libOf E.imports
   let core : Semantics :=
-       { lib := { lib with tokenSorts := lib.tokenSorts ++ E.tokenSorts, carriers := E.carriers }, sortNames := E.N.sorts, symNames := E.N.syms
+       { lib := { lib with tokenSorts := lib.tokenSorts ++ E.tokenSorts, kvarSorts := E.N.kvarSorts, carriers := E.carriers }, sortNames := E.N.sorts, symNames := E.N.syms
          userSorts := Cell.topSorts E.config ++ E.userSorts
          ctors := Cell.topSigs E.config ++ ctors.map (·.1), fns := fns.map (·.1)
          userSubsorts := Cell.topSubs E.config ++ prods.filterMap fun | .subsort a b => some (a, b) | _ => none

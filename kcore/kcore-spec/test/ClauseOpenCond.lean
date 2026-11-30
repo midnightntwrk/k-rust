@@ -385,7 +385,7 @@ theorem no_E (v : GroundTerm) : c.sortOf v ≠ some 33 := by
     | float _ _ _ => simp only [dvOK, hcs, Bool.and_eq_true, beq_iff_eq] at hd; exact absurd hd.1 (by decide)
     | tok t =>
       simp only [dvOK, hcs, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hd
-      rcases hd with ((hd | hd) | hd) | ⟨hd | hd, -⟩
+      rcases hd with ((hd | hd) | ⟨hd, -⟩) | ⟨hd | hd, -⟩
       · exact absurd hd (by decide)
       · exact absurd hd (by decide)
       · exact absurd hd (by decide +kernel)

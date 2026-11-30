@@ -60,7 +60,7 @@ theorem literal_of_scalarValueShape {v : GroundTerm} (h : scalarValueShape c s =
   | tok t =>
     simp only [dvOK, Spec.litOf, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hl ⊢
     simp only [Bool.or_eq_true, beq_iff_eq, Bool.not_eq_true'] at htok hbyte
-    rcases hl with ((he | he) | hm) | ⟨he | hm, hb⟩
+    rcases hl with ((he | he) | ⟨hm, -⟩) | ⟨he | hm, hb⟩
     · rw [he] at ht
       exact absurd ht (by decide)
     · exact Or.inl he
