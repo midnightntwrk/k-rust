@@ -508,32 +508,12 @@ cites = "kk:t13-fn-no-equation"
 ticket = "KK-EQ-SILENT"
 reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, q(a) under the definedness of the residual f(c) that MAP.choice drops (end.toml's argument, KDREVB); kore.k writes no such condition and answers KK-EQ-SILENT at choice's value"
 
-# A \dv at a sort with no hook, in a start no rule applies to (INTEG-D): the start is final as
-# written, a \dv of no domain. kore.k's gate answers the construct ticket of a \dv of a sort not
-# hooked INT.Int or BOOL.Bool there today (TICKETS.toml, KK-WAVE0-S2-DV; unverified by a run when
-# written, the record step confirms it).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c80-h1-unhooked-sortint/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
-cites = "kk:t06-final-configuration"
-ticket = "KK-WAVE0-S2-DV"
-reason = "a configuration no rule applies to is final: the start, a \\dv of a sort with no hook and no rule, ends as written; kore.k's gate answers the \\dv's construct ticket"
-
-# A survivor that rests on the expectation waiver above alone (kink-flow's README, "Every survivor
-# is accounted for"): h1-domain-sort-by-name reads a sort named SortInt as INT.Int's domain, and
-# c80 is the one program of the corpus that declares a sort of that name. c80's expectation does
-# not hold while KK-WAVE0-S2-DV stands, so it counts towards no kill. This waiver stands and falls
-# with c80's: drop both together when KK-WAVE0-S2-DV is built. `while_waived` ties them: once
-# c80's expectation waiver goes, this waiver lapses (status 1, expectation-restored) unless c80
-# kills the mutant, and the mutant must then be killed or waived afresh.
-[[waiver]]
-check = "mutation"
-mutation = "h1-domain-sort-by-name"
-while_waived = ["native/controls/c80-h1-unhooked-sortint/kore-k.toml"]
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-S2-DV"
-reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAVE0-S2-DV) and expires with it: c80, the one program with a sort named SortInt, kills the mutant once its expectation holds, and until then counts towards no kill; by t405 [ruling.kore] (1) to (3) a sort is a hook's domain by its sort hook, never its name"
+# c80-h1-unhooked-sortint had an expectation waiver here (INTEG-D, ticket KK-WAVE0-S2-DV: the gate
+# read out a \dv of a sort with no hook), and h1-domain-sort-by-name a mutation waiver tied to it
+# (while_waived). KDADDLIT dropped both: kk:t815-dv-outside-domain's decided default no-sentence
+# reads a \dv of a sort with neither hook nor hasDomainValues (kore.k, bareSort, rules
+# t815-no-sentence-bare-sort and t815-no-sentence-held), so c80 ends in its start, and c80, the one
+# program with a sort named SortInt, kills h1-domain-sort-by-name ({\dv{SortInt{}}("7")} there).
 
 # t396-stated-laws-only-taken-apart (t396-stated-laws-only-apart before KDINTEG Q1's rename) had a
 # mutation waiver here (ticket NOMODEL): no program could kill it while kore.k did not detect a
@@ -921,6 +901,128 @@ reason = "t475 settles no value at String2JSON(\"NaN\"), so go's rule (1) gives 
 # c1821's waiver (KDS2F2, KK-WAVE0-S2-FLOAT-INFINITY) is gone since KDINF: kore.k's matcher decides a
 # token Infinity against a past-range literal by t90's overflow-to-infinity (rule
 # t90-out-of-range-match-token) and reaches the default end {e}, measured by krust krun.
+
+# An unconstrained held \dv's one value (ADDLIT3, k-rust-a8's ruling, 2026-11-30): the step asks the
+# one value of a result holding a \dv no sentence of the text constrains (t405 (11)-(13) at Int and
+# Bool, t815's decided no-sentence at Float), which may denote no element, one or several; at several
+# the step's successor is any one of them, so the text's models disagree on the finals and no list
+# states them, kk:t423-unstated-fact-conditional-end (7): the end is undetermined (../SCHEMA.md 2.3;
+# each end.toml argues the three cases). kore.k keeps KK-WAVE0-L3-UNSTATED there (rule
+# t423-held-dv-one-value-unstated): litWhy, where the one value is asked, sees neither which site asks
+# it, nor whether the successor is final in every model, nor whether the context above the \dv
+# depends on it, each of which undetermined needs. `reaches` is kore.k's answer by krust krun of this
+# branch's kore.k plus answer.ts (ADDLIT3, 2026-11-30).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c30-h0-int-not-literal/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "\\dv{N}(\"7.0\") is no Int literal and no sentence constrains it (t405 (11)), so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c32-h0b-int-empty/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "\\dv{N}(\"\") is no Int literal and no sentence constrains it (t405 (11)), so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c44-h1-bool-not-literal/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "\\dv{B}(\"True\") is no Bool literal and no sentence constrains it (t405 (13)), so it may denote none, one or both elements and the finals differ across the text's models under every reading of t03, which bears at the empty \\dv (end.toml's argument): undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c51-h2-int-hook-lit/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "\\dv{N}(\"7.0\") under INT.tdiv is no Int literal and no sentence constrains it (t405 (11)), so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c460-floatslice-suffix-no-x/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "under t815's decided no-sentence the Float \\dv is constrained by no sentence, so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c461-floatslice-suffix-x-first/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "under t815's decided no-sentence the Float \\dv is constrained by no sentence, so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c462-floatslice-empty-body/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "under t815's decided no-sentence the Float \\dv is constrained by no sentence, so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c463-floatslice-empty-exponent/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "under t815's decided no-sentence the Float \\dv is constrained by no sentence, so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c464-floatslice-suffix-empty-exponent-width/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "under t815's decided no-sentence the Float \\dv is constrained by no sentence, so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c465-floatslice-exponent-first/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "under t815's decided no-sentence the Float \\dv is constrained by no sentence, so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c466-floatslice-point-alone/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "under t815's decided no-sentence the Float \\dv is constrained by no sentence, so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c500-floatslice-empty-text/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "under t815's decided no-sentence the Float \\dv is constrained by no sentence, so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c501-floatslice-signed-nan/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "under t815's decided no-sentence the Float \\dv is constrained by no sentence, so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+[[waiver]]
+check = "mutation"
+mutation = "t423-held-dv-one-value-taken"
+while_waived = ["native/controls/c30-h0-int-not-literal/kore-k.toml", "native/controls/c32-h0b-int-empty/kore-k.toml", "native/controls/c44-h1-bool-not-literal/kore-k.toml", "native/controls/c51-h2-int-hook-lit/kore-k.toml", "native/controls/c460-floatslice-suffix-no-x/kore-k.toml", "native/controls/c461-floatslice-suffix-x-first/kore-k.toml", "native/controls/c462-floatslice-empty-body/kore-k.toml", "native/controls/c463-floatslice-empty-exponent/kore-k.toml", "native/controls/c464-floatslice-suffix-empty-exponent-width/kore-k.toml", "native/controls/c465-floatslice-exponent-first/kore-k.toml", "native/controls/c466-floatslice-point-alone/kore-k.toml", "native/controls/c500-floatslice-empty-text/kore-k.toml", "native/controls/c501-floatslice-signed-nan/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on the held-\\dv controls' waived expectations: taken, the held \\dv is one element, the step goes on and each answers its plain finals (c30: {c(plus(1, 7.0))}), against the end undetermined; measured killed by value directly (krust krun of the mutant's kcompile plus answer.ts --expect, ADDLIT3), and once kore.k answers undetermined there and the waivers go, kink kills it again"
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell

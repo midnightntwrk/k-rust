@@ -1434,6 +1434,20 @@ parameter = "array-value-identity"
 reading = "kk:t764-array-sort#rest"
 labels = ["KORE-NATIVE.t764-rest-pair-open", "KORE-NATIVE.t764-rest-keeps-models"]
 
+# KDADDLIT (kore.k section 11, dvNone; section 16, bareSort): a \dv whose decoded text is no literal
+# of its sort, at a sort kk:t405-hook-attribute (11)-(13) does not settle (a hooked sort other than
+# Int, Bool and Bytes, FLOAT.Float's "f" among them, and an MInt sort's text of no MInt literal's
+# form at all, which t815 (2b) takes into the open point as of 0c057dd122; a sort with neither hook
+# nor hasDomainValues), is valid and held as written, a pattern only the text's own sentences constrain; a hook at it is
+# the application itself (rule t815-hook-held, shared with t405's settled sorts). Alternative
+# not-valid: t815-not-valid-taken (the \dv refused naming t815), killed by
+# c80-h1-unhooked-sortint (the start {\dv{SortInt{}}("+007")} against refused).
+[[default]]
+entry = "kk:t815-dv-outside-domain"
+parameter = "dv-outside-domain"
+reading = "kk:t815-dv-outside-domain#no-sentence"
+labels = ["KORE-NATIVE.t815-no-sentence-held", "KORE-NATIVE.t815-no-sentence-bare-sort"]
+
 # NONGROUND (kore.k section 4b, cycleIn): at a start with free variables, a variable met twice by a
 # left side at a variable Y and a subterm holding Y below the family's constructors (t710), or below
 # them and injections along the written subsort relation (t711), takes the two apart: under

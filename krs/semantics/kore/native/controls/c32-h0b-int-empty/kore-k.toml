@@ -5,8 +5,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
-#   KSHAPE3: plus's added one-value axiom holds at elements and names no element of \dv{N}(""), so the
-#   ticket stands.
+#   KSHAPE3: plus's added one-value axiom holds at elements and names no element of \dv{N}(""), so it
+#   states no one value of plus there.
 #   The text: c29-h0-int-add's, with the rewrite axiom go => c(plus(\dv{N}(""), \dv{N}("35"))).
 #   plus is INT.add at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as in
 #   c29-h0-int-add.
@@ -16,10 +16,19 @@
 #   [ruling.kore] (3): such a \dv has none of the literal sentences; native/HOOK-PLAN.md section 4 (a)
 #   names "" among them). So no sentence the entries state names an element of \dv{N}(""), and the
 #   value of plus there, and with it go's successors, is not what any entry rules.
-#   The end: unsupported("KK-WAVE0-S2-ADD-LIT"), the interim answer of the hook slices
-#   (native/HOOK-PLAN.md section 4 (a)): a \dv whose string is no literal of its hooked sort answers a
-#   ticket, and no host operation is applied to it, as at c30-h0-int-not-literal. No catalogue end is
-#   stated for this point, so the ticket stands until one is.
+#   The text is valid (t405 (11), settled; kk:t815-dv-outside-domain (2)), and plus(\dv{N}(""),
+#   \dv{N}("35")) is a pattern whose value is what plus's sentences and the \dv's give: no host
+#   operation applies to it, and kore.k holds the application itself (KDADDLIT, rule t815-hook-held).
+#   The step. go is go's left side. The result restriction asks that the result
+#   c(plus(\dv{N}(""), \dv{N}("35"))) denote one element (kk:t02-step-successors [ruling.kore] (3)).
+#   c's and plus's one-value axioms hold at elements; at an argument that may denote none they state
+#   nothing, and no sentence says whether \dv{N}("") denotes an element. So the one-value fact the step
+#   needs of the result is written nowhere, as at c44-h1-bool-not-literal.
+#   The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a result's one value is left
+#   unstated: kk:t423-unstated-fact-conditional-end (7) rules that such a text has no end of the
+#   conditioned kind, and no entry rules what it has. t405 settles the \dv at Int, so no open point of
+#   kk:t815-dv-outside-domain bears, and the end is strict. (Before KDADDLIT kore.k answered the hook's
+#   own ticket here, KK-WAVE0-S2-ADD-LIT, now retired.)
 
 [inputs]
 DEF = { "$file" = "c32-h0b-int-empty.kore" }
@@ -28,4 +37,4 @@ MODULE = "C32-H0B-INT-EMPTY"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]

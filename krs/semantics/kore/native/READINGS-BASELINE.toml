@@ -374,8 +374,12 @@ strict = false
 "kk:t90-float-literal-forms/out-of-range-literal#overflow-to-infinity" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t537-rat2float-nearest/above-range#nearest-finite" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t537-rat2float-nearest/above-range#overflow-to-infinity" = { status = "uncovered", waits_on = "FLOATSLICE" }
-"kk:t815-dv-outside-domain#no-sentence" = { status = "uncovered", waits_on = "KDEFAULTS" }
-"kk:t815-dv-outside-domain#not-valid" = { status = "uncovered", waits_on = "KDEFAULTS" }
+# KDADDLIT: the registry decides t815 (row dv-outside-domain, default no-sentence) and kore.k
+# computes it (rules t815-no-sentence-held, t815-no-sentence-bare-sort); not-valid is the mutant
+# t815-not-valid-taken, killed at c80-h1-unhooked-sortint by krust krun. Both rows wait on MUTCOV
+# until the batch's kink-flow run records the kill in kink.lock, as t90's out-of-range rows do.
+"kk:t815-dv-outside-domain#no-sentence" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t815-dv-outside-domain#not-valid" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t824-float-log-tan-asin-acos-operands#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t824-float-log-tan-asin-acos-operands#unnamed-or-none" ={ status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t825-float-exponent-subnormal#exponent-emin" = { status = "uncovered", waits_on = "FLOATSLICE" }

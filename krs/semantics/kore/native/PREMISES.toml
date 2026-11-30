@@ -762,3 +762,9 @@ t764-maps-taken = ["defaults"]
 t794-role-by-sort-key-taken = ["collections"]
 # KDSMALL2 (a8's addition): an undeclared unit attribute read as naming a unit at t100 (4)'s erratum condition.
 unit-undeclared-marks-erratum = ["errata"]
+# KDADDLIT: kk:t815-dv-outside-domain's not-valid taken, a \dv with no literal of its sort refused
+# outside Int, Bool and Bytes, against the decided default no-sentence (registry row dv-outside-domain).
+t815-not-valid-taken = ["defaults"]
+# ADDLIT3: an unconstrained held \dv taken as one element, plain finals against the end undetermined
+# (k-rust-a8's ruling, 2026-11-30; kk:t423-unstated-fact-conditional-end (7)).
+t423-held-dv-one-value-taken = ["ends"]
