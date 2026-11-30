@@ -1206,6 +1206,21 @@ parameter = "constructor-overloading-function"
 reading = "kk:t330-ovl-fun-ctor#overload-equal"
 labels = ["KORE-NATIVE.t330-overload-equal", "KORE-NATIVE.t330-overload-equal-read"]
 
+# T332READ (kore.k section 3b, ovlInvRecord; section 4, rules [t332-overload-preimage] and
+# [t332-terms-only]): a pattern of a constructor overloading a function against an injected integer
+# is matched by inverting the function's equation (narrow case: P(X) = c *Int X, c a non-zero literal);
+# where no injected integer is taken to the term, terms-only (every element of the sort an injected
+# integer, read from its no-junk sentence naming the constructor and the injection alone) makes it
+# apart. Alternative: rest, t332-rest-taken (c2137-t332fix-odd-rest-splits; at c1940 it answers a
+# ticket, Pgm's unread no-junk sentence keeping it unsplit). Control of no reading:
+# c1881 (run(inj(4)), {done(0)} under both); the departing column owise-at-every-integer is
+# t332-owise-at-every-integer-taken (c1881).
+[[default]]
+entry = "kk:t332-ovl-fun-lhs-int"
+parameter = "overloading-constructor-in-left-side"
+reading = "kk:t332-ovl-fun-lhs-int#terms-only"
+labels = ["KORE-NATIVE.t332-terms-only"]
+
 # KDNANK: t90's nan-literal-sign (named nan-literal-identity before KCore's rel65 settled the
 # literal's identity in t90 (3), which c931 and c932 control), decided one-positive-nan (control
 # c930), and t143's nan-sign-after-negation, decided rest (control c933).

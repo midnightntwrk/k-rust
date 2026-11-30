@@ -201,22 +201,6 @@ reason = "the ruling refuses a start that is no valid pattern in the module's sc
 # measured through the binding from krust krun's depth-0 state (--config-file DEF=; 2.0M polls, 42
 # steps); kore.k's Set holds the two finals in the other order than the expectation writes them.
 
-# An overload axiom pairing a constructor with a function, its right side result-injected
-# (kdjsoninj, 2026-11-29): t332's text at an even n, run(inj(4)) against run(dblExp(V)) beside an
-# owise rule. The text settles {done(0)} under both of t332's readings: dblExp(inj(2)) = inj(dblInt(2))
-# = inj(4) (end.toml's argument). Reaching it needs the matcher to find V through dblInt's equation,
-# inverting the function, which kore.k's matcher does not do: section 3b does not read a family with a
-# function production, and the result-injected overload axiom is no fact (TICKETS.toml, the overload
-# prose). `reaches` is kore.k's answer by krust krun of this branch's kore.k plus answer.ts
-# (2026-11-29); run(inj(3)), the odd n, answers the same ticket.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1881-kdjsoninj-t332-even-inverts/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "at an even n t332's text settles done(0): the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) makes run(dblExp(inj(2))) denote run(inj(4)) (end.toml's argument); kore.k's matcher cannot invert dblInt to find V, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(4))"
-
 # FINFOLLOW (2026-11-30): c2194's text, s(T) : T the one constructor of a sort hooked BOOL.Bool, has a
 # model under every reading once the domain values are generators (kk:t396-ctor-attribute-alone (13)):
 # s the identity or the swap, so the end is go's finals. kore.k decides no constructor with an argument
@@ -247,19 +231,13 @@ reason = "the five written apart pairs form an odd cycle among one-element const
 # Y, rule ng-split-verdict-varies, krust krun of this branch's kore.k plus answer.ts --expect), and
 # their expectation waivers (FINFOLLOW3, SMALL4) are removed.
 
-# The odd n of the same text (KDV2, 2026-11-30): run(inj(3)), where t332's readings part. Its default
-# end is {done(1)} under the registry's overloading-constructor-in-left-side = terms-only (rel51: under
-# constructor-terms-finite's generated every element of Exp is an injected integer, none taken by
-# dblExp to inj(3)). kore.k answers the same ticket as at c1881 (krust krun of the KDV2 branch's
-# kore.k plus answer.ts, 2026-11-30): section 3b does not read the family, so its matcher cannot decide
-# whether run(dblExp(V)) meets run(inj(3)).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1940-kdv2-t332-odd-terms-only/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "at an odd n t332's decided default terms-only gives done(1): every element of Exp is an injected integer, so none is taken by dblExp to inj(3) and the owise rule applies (end.toml's argument); kore.k does not read the overload family's restriction at the function, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(3))"
+# t332's text (c1881-kdjsoninj-t332-even-inverts, c1940-kdv2-t332-odd-terms-only) has no waiver since
+# T332READ: kore.k's matcher inverts dblInt at an injected integer (kore.k section 3b, ovlInvRecord; section 4,
+# rules t332-overload-preimage and t332-terms-only) and both controls reach their ends, {done(0)} and
+# c1940's default {done(1)}, measured by krust krun of the branch's kore.k and answer.ts --expect (2026-11-30).
+# Nor do T332FIX's c2136-t332fix-q-at-unnamed-int (a Q-pattern against inj(g()), section 5b's
+# conditioned end, strict) and c2137-t332fix-odd-rest-splits (c1940 without Pgm's no-junk sentence,
+# {done(1)}, t332-rest-taken's killer): both reach their ends, measured the same way (2026-11-30).
 
 # A sentence no reader takes beside the split (SPLITGATE2, k-rust-a8's ruling (B) of 2026-11-30):
 # since rule t423-condnf-unread kore.k keeps the ticket where a stated sentence it does not read
