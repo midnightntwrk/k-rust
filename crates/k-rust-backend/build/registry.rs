@@ -219,7 +219,12 @@ fn generate(repository: &Path, inputs: &mut Vec<PathBuf>) -> Result<String> {
                     .get("picks")
                     .ok_or_else(|| format!("{at_row}: policy {policy} has no picks"))?;
                 let picks = strings(picks, "picks", &at_row)?;
-                chosen_readings(&picks, &readings, &format!("policy {policy}'s pick"), &context)?;
+                chosen_readings(
+                    &picks,
+                    &readings,
+                    &format!("policy {policy}'s pick"),
+                    &context,
+                )?;
                 format!(
                     "Choice::Policy {{ name: {policy:?}, picks: {} }}",
                     list(&picks)

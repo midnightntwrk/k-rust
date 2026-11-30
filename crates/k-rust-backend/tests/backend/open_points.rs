@@ -3,7 +3,8 @@
 //! the crate's `build.rs`), so krust carries no copy of the registry to hold equal to it. These
 //! tests hold the generated rows and krust's own lists to the files: the rows are the registry's
 //! but the frontend rows, in its order; every default and policy pick is one of its entry's
-//! readings at its point, `rest` included, on a departure as on any row; the frontend and pending rows are what their lists say; and no name is a catalogue id. That
+//! readings at its point, `rest` included, on a departure as on any row; the frontend and
+//! pending rows are what their lists say; and no name is a catalogue id. That
 //! the rows, readings and policies krust's code names are a row's is checked in `open_point`, at
 //! compile time (`OpenPoint::at`, the one constructor of a point, and `ParameterReading::at`, in
 //! a named constant wherever a reading is named by constants), and by the module's tests.

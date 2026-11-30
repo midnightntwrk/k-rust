@@ -1567,7 +1567,8 @@ pub(crate) use parameter_reading;
 impl ParameterReading {
     /// `reading` of the parameter `point` names, checked when the constant it defines is
     /// evaluated, at compile time: the row names `reading` (one of its entry's readings, its
-    /// default or a policy pick, or a departure's `rest` or column mutant id), so a registry or
+    /// default or a policy pick, `rest` among them only as its entry's reading, or a departure's
+    /// column mutant id), so a registry or
     /// catalogue release that drops a reading krust's code names fails the build there, in one
     /// line naming the row, its entry file and the reading ([`Check`]).
     pub const fn at(point: OpenPoint, reading: &'static str) -> Self {
@@ -3768,7 +3769,8 @@ mod tests {
     }
 
     /// Every reading name krust's code spells as a bare constant is one some registry row names
-    /// (a reading of its entry, its default or a pick, a departure's `rest` or mutant id), or
+    /// (a reading of its entry, `rest` included, its default or a pick, a departure's mutant
+    /// id), or
     /// krust's own pick at a row whose choice gives `rest` ([`Parameter::krust_pick`]).
     #[test]
     fn every_reading_constant_is_named_by_a_row_or_is_a_krust_pick() {
