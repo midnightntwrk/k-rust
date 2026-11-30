@@ -323,10 +323,10 @@ mod document;
 mod entries;
 mod grammar;
 mod kill;
+mod progress;
 mod projections;
 mod session;
 mod waived;
-mod progress;
 
 pub(crate) use decisions::*;
 pub use document::*;
