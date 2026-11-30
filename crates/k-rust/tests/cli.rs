@@ -16794,7 +16794,7 @@ fn claim_report(output: &str, spec: &str, claim: &str) -> Vec<String> {
 /// (`builtin::withheld_in_proof`) says so in kprove's report: one `open value` line per hook and
 /// class, at the leaf's other reasons, naming the hook and the class, followed by one
 /// occurrence. The application is found in the leaf's configuration (a `Float2Int` tie,
-/// `float-rounding`; `String2Int` off its syntax, `outside-domain`) and in its path condition
+/// `float-rounding`; `decodeBytes` off its encoding, `outside-domain`) and in its path condition
 /// (`cond-tie`, whose configuration holds none). Two applications of one hook and class make one
 /// line (`two-ties`). Only the report changes: a proven claim (`f2i-near`), a certified disproof
 /// (`f2i-wrong`), a claim whose leaves hold only determined values (`fnd-wrong`) and one whose
@@ -16811,7 +16811,10 @@ fn claim_report(output: &str, spec: &str, claim: &str) -> Vec<String> {
 /// contrasts. Moved: `fnd-past` read find-past-end's `not-found`, recorded (cause: findString
 /// past the length is -1 with no reading); `rfnd-past`, formerly `rfnd-outside`, was undecided,
 /// `outside-domain` (cause: KCore's row rfind-direction, default `at-or-before`, recorded where
-/// the last occurrence at or before the start and the last at or after it differ).
+/// the last occurrence at or before the start and the last at or after it differ). Moved:
+/// `s2i-outside`, `String2Int("x")`, was the `outside-domain` case; off INT's syntax it has no
+/// value in every model (kk:t466-string-int-conversions-off-syntax, point string2int-off-syntax,
+/// settled), no class, so `dec-outside`, `decodeBytes("UTF-8", b"\xff")`, takes its place.
 #[test]
 fn kprove_names_the_open_values_a_not_proven_leaf_holds() {
     let source = r#"
@@ -16819,13 +16822,13 @@ module NAMED
   imports DOMAINS
   imports FLOAT
   syntax Pgm ::= f2i(Float) | two(Float, Float) | fnd(String, Int) | rfnd(String, Int) | g(Float)
-               | s2i(String) | r(KItem)
+               | dec(Bytes) | r(KItem)
   configuration <k> $PGM:Pgm </k>
   rule f2i(F) => r(Float2Int(F))
   rule two(F, G) => r(Float2Int(F) +Int Float2Int(G))
   rule fnd(S, I) => r(findString(S, "b", I))
   rule rfnd(S, I) => r(rfindString(S, "b", I))
-  rule s2i(S) => r(String2Int(S))
+  rule dec(B) => r(decodeBytes("UTF-8", B))
   rule g(F) => r(1) requires Float2Int(F) ==Int 2
   rule g(F) => r(2) requires Float2Int(F) =/=Int 2
 endmodule
@@ -16834,7 +16837,7 @@ module NAMED-SPEC
   imports NAMED
   claim [f2i-tie]: <k> f2i(2.5) => r(2) </k>
   claim [two-ties]: <k> two(2.5, 3.5) => r(6) </k>
-  claim [s2i-outside]: <k> s2i("x") => r(1) </k>
+  claim [dec-outside]: <k> dec(b"\xff") => r("a") </k>
   claim [rfnd-past]: <k> rfnd("abc", 5) => r(1) </k>
   claim [fnd-past]: <k> fnd("abc", 5) => r(-1) </k>
   claim [cond-tie]: <k> g(2.5) => r(1) </k>
@@ -16870,10 +16873,10 @@ endmodule
             "LblFloat2Int",
         ),
         (
-            "s2i-outside",
-            "STRING.string2int",
+            "dec-outside",
+            "BYTES.decodeBytes",
             "outside-domain",
-            "LblString2Int",
+            "LbldecodeBytes",
         ),
         (
             "cond-tie",
@@ -16939,10 +16942,14 @@ endmodule
 /// A partial hook whose description covers only some arguments says nothing of the others, so
 /// `\bottom` and every value of its sort are models there (class `outside-domain`): no claim is
 /// proven from k-rust's `\bottom`. Each `owise` claim holds only in the models that take the
-/// application as undefined, and stays undecided at every scoped site (`String2Int` and
-/// `String2Base` off their syntax, either radix hook outside `2..36`, `decodeBytes` of an
-/// invalid sequence, a partial `String2Token` naming no element). So do the claims that hold
-/// only vacuously, from a `requires` that holds such an application, even under
+/// application as undefined, and stays undecided at every scoped site (`decodeBytes` of an
+/// invalid sequence, a partial `String2Token` naming no element). `String2Int` and
+/// `String2Base` off their syntax and either radix hook outside `2..36` are no scoped site: the
+/// text states their domains, and off them they have no value in every model
+/// (kk:t466-string-int-conversions-off-syntax, kk:t173-string2base-sign), so their `owise`
+/// claims are proven in both modes, as `div-owise` is (moved: undecided, `outside-domain`). The
+/// claims that hold only vacuously, from a `requires` that holds an application at a scoped
+/// site, stay undecided too, even under
 /// `--allow-vacuous`. `replaceAtBytes` at a negative index whose end is an index is the open
 /// point bytes-negative-start (kk:t447-replaceat-memset-negative-start), default `no-value`: a
 /// default-mode proof takes it and proves `rpl-negative` and `vac-rpl`, and a strict one leaves
@@ -17127,15 +17134,24 @@ endmodule
     {
         assert_undecided(&strict, claim, &strict_output);
     }
-    for claim in [
-        "s2i-owise",
-        "s2base-owise",
-        "s2base-radix",
-        "b2s-radix",
-        "dec-owise",
-        "tok-owise",
-    ] {
+    for claim in ["dec-owise", "tok-owise"] {
         assert_undecided(&verdicts, claim, &output);
+    }
+    // Moved: these were undecided, `outside-domain`; off the domains their sentences state the
+    // conversions have no value in every model (kk:t466-string-int-conversions-off-syntax,
+    // kk:t173-string2base-sign, settled), a determined `\bottom` as `/Int` by zero is, so the
+    // `owise` claims are proven in both modes, reading nothing.
+    for claim in ["s2i-owise", "s2base-owise", "s2base-radix", "b2s-radix"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "proven",
+            "{claim}: {output}"
+        );
+        assert_eq!(
+            claim_verdict(&strict, claim, &strict_output),
+            "proven",
+            "{claim}: {strict_output}"
+        );
     }
     assert!(!output.contains("find-past-end"), "{output}");
     for claim in [

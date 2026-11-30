@@ -713,15 +713,20 @@ fn string_to_base(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(base) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Scoped (GAP K2), both sites: "This radix can be anywhere between 2 and 36" bounds the
-    // inputs the conversion is described for, and the text describes the `String` it reads by
-    // the digits of the radix; a radix outside the bounds, or a text off that syntax, is an
-    // input the description does not cover, and nothing there excludes a value.
+    // No value, both sites, in every model (`Stated`). "This radix can be anywhere between 2
+    // and 36" (domains.md:1826) states the radix domain, and a radix outside it falls outside
+    // (kk:t173-string2base-sign, settled). The digits that "will be used" at each radix
+    // (:1826-1828) state the strings' domain: a string holding a character that is no digit of
+    // the radix falls outside it (kk:t466-string-int-conversions-off-syntax (8)(a), point
+    // string2base-off-digits). On the premise that the parenthetical of :1820-1822 reaches the
+    // radix conversions, which t173 takes for the optional sign, its "nonempty" places `""`
+    // outside too (t466 (8)(b), string2base-empty). Off a domain a function that is not total is
+    // "not defined" (:14-15): no value. Leading zeros are no point (t466 (9)): they are digits.
     let Some(base) = read_base(&base) else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
     Ok(parse_integer(value, base).map(int_term).map_or(
-        BuiltinResult::Bottom(Undefinedness::Undescribed),
+        BuiltinResult::Bottom(Undefinedness::Stated),
         BuiltinResult::Value,
     ))
 }
@@ -752,10 +757,14 @@ fn base_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(base) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Scoped (GAP K2): "This radix can be anywhere between 2 and 36" bounds the inputs the
-    // conversion is described for; outside them the text says nothing.
+    // No value in every model (`Stated`): "This radix can be anywhere between 2 and 36"
+    // (domains.md:1826) states the radix domain, and off it a function that is not total is "not
+    // defined" (:14-15) (kk:t466-string-int-conversions-off-syntax (6), point
+    // base2string-radix-off-range). A negative integer is inside the domain, and on the reach
+    // premise of :1820-1823 it is written with its sign (t466 (7), base2string-negative):
+    // `Base2String(-5, 2)` is "-101".
     let Some(base) = read_base(&base) else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
     let text = value.to_str_radix(base);
     if !text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
@@ -778,11 +787,14 @@ fn string_to_int(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(value) = read_string(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Scoped (GAP K2): "The String will be represented in the syntax of the `INT` module"
-    // describes the strings the conversion reads; a text off that syntax is an input the
-    // description does not cover, and nothing there excludes a value.
+    // No value in every model (`Stated`): "The String will be represented in the syntax of the
+    // `INT` module (i.e., a nonempty sequence of digits optionally prefixed by a sign)"
+    // (domains.md:1820-1822) states the strings of the conversion, a domain, and off it a
+    // function that is not total is "not defined" (:14-15)
+    // (kk:t466-string-int-conversions-off-syntax (5), point string2int-off-syntax). Leading
+    // zeros are digits of that syntax: "+007" is 7 (t466 (2), (9)).
     Ok(parse_integer(value, 10).map(int_term).map_or(
-        BuiltinResult::Bottom(Undefinedness::Undescribed),
+        BuiltinResult::Bottom(Undefinedness::Stated),
         BuiltinResult::Value,
     ))
 }
@@ -1393,8 +1405,137 @@ mod tests {
         }
         assert_eq!(
             evaluate("STRING.string2int", vec![string_term("4x")]),
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
+            BuiltinResult::Bottom(Undefinedness::Stated)
         );
+    }
+
+    /// kk:t466-string-int-conversions-off-syntax and kk:t173-string2base-sign, the settled points
+    /// of `String2Int`, `String2Base` and `Base2String`: off the domain a sentence states, no
+    /// value in every model (`Stated`, so no `outside-domain` class), and inside it the value the
+    /// text gives, in either reading mode with no reading taken. String2Int off INT's syntax
+    /// (t466 (5)), Base2String at a radix outside 2 to 36 (6), String2Base off the radix's digits
+    /// (8)(a), of the empty string (8)(b) and at a radix outside 2 to 36 (t173); Base2String of a
+    /// negative integer is the signed numeral (t466 (7)); a leading 0 is a digit (t466 (2), (9)).
+    ///
+    /// Moved: each no-value case was `Undescribed`, one model's `\bottom` of class
+    /// `outside-domain`, at the pending rows string-to-int-off-syntax and
+    /// radix-conversion-off-domain (cause: the catalogue settles their points, so no row comes).
+    #[test]
+    fn the_settled_integer_conversion_points_give_the_texts_answer_and_no_class() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::builtin::{HookOutcome, chosen_value};
+        use crate::open_point::ReadingMode;
+        let no_value = [
+            ("STRING.string2int", vec![string_term("abc")]),
+            ("STRING.string2int", vec![string_term("")]),
+            ("STRING.string2int", vec![string_term(" 7")]),
+            ("STRING.string2int", vec![string_term("7.0")]),
+            (
+                "STRING.base2string",
+                vec![int_term(5.into()), int_term(1.into())],
+            ),
+            (
+                "STRING.base2string",
+                vec![int_term(5.into()), int_term(37.into())],
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("12"), int_term(2.into())],
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("g"), int_term(16.into())],
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term(""), int_term(10.into())],
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("1"), int_term(1.into())],
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("1"), int_term(37.into())],
+            ),
+        ];
+        let values = [
+            (
+                "STRING.base2string",
+                vec![int_term((-5).into()), int_term(2.into())],
+                string_term("-101"),
+            ),
+            (
+                "STRING.base2string",
+                vec![int_term(5.into()), int_term(2.into())],
+                string_term("101"),
+            ),
+            (
+                "STRING.string2int",
+                vec![string_term("7")],
+                int_term(7.into()),
+            ),
+            (
+                "STRING.string2int",
+                vec![string_term("+007")],
+                int_term(7.into()),
+            ),
+            (
+                "STRING.string2int",
+                vec![string_term("-0")],
+                int_term(0.into()),
+            ),
+            (
+                "STRING.string2int",
+                vec![string_term("-12")],
+                int_term((-12).into()),
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("-10"), int_term(2.into())],
+                int_term((-2).into()),
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("0101"), int_term(2.into())],
+                int_term(5.into()),
+            ),
+        ];
+        let cases =
+            no_value
+                .into_iter()
+                .map(|(hook, arguments)| {
+                    (
+                        hook,
+                        arguments,
+                        BuiltinResult::Bottom(Undefinedness::Stated),
+                    )
+                })
+                .chain(values.into_iter().map(|(hook, arguments, value)| {
+                    (hook, arguments, BuiltinResult::Value(value))
+                }));
+        for (hook, arguments, expected) in cases {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let (result, readings) =
+                    in_mode(mode, || super::evaluate(hook, &arguments, declared(None)))
+                        .unwrap_or_else(|point| {
+                            panic!("{hook} {arguments:?} {mode:?}: stopped at {point:?}")
+                        });
+                assert_eq!(result, expected, "{hook} {arguments:?} {mode:?}");
+                assert!(readings.is_empty(), "{hook} {arguments:?} {mode:?}");
+            }
+            let outcome = match &expected {
+                BuiltinResult::Value(value) => HookOutcome::Value(value),
+                _ => HookOutcome::Bottom(Undefinedness::Stated),
+            };
+            for total in [false, true] {
+                assert_eq!(
+                    chosen_value(hook, &arguments, outcome, total),
+                    None,
+                    "{hook} {arguments:?} total={total}"
+                );
+            }
+        }
     }
 
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: a result of
@@ -2503,8 +2644,10 @@ mod tests {
     }
 
     /// The radix "can be anywhere between 2 and 36" (`domains.md`), and both hooks are partial:
-    /// outside that range the description covers no conversion, in either direction, and the
-    /// evaluator's answer is `\bottom`, one model's (`Undescribed`; GAP K2).
+    /// that sentence states the radix domain, and outside it, in either direction, the
+    /// application has no value in every model (`Stated`; kk:t173-string2base-sign,
+    /// kk:t466-string-int-conversions-off-syntax (6)). Moved: it was `Undescribed`, one model's
+    /// `\bottom` (GAP K2), before the catalogue settled the points.
     #[test]
     fn bases_outside_two_through_thirty_six_are_undefined() {
         for (hook, value) in [
@@ -2514,7 +2657,7 @@ mod tests {
             for base in [-2_i64, 0, 1, 37, 1 << 40] {
                 assert_eq!(
                     evaluate(hook, vec![value.clone(), int_term(base.into())]),
-                    BuiltinResult::Bottom(Undefinedness::Undescribed),
+                    BuiltinResult::Bottom(Undefinedness::Stated),
                     "{hook} base {base}"
                 );
             }
@@ -2531,7 +2674,9 @@ mod tests {
     }
 
     /// `String2Int` reads an optional sign and decimal digits, and `String2Base` the digits of
-    /// its base in either case; a `_` separator is neither, so such strings are undefined.
+    /// its base in either case; a `_` separator is neither, so such strings have no value in
+    /// every model (`Stated`; kk:t466-string-int-conversions-off-syntax (5), (8)). Moved: they
+    /// were `Undescribed` before the catalogue settled the points.
     #[test]
     fn integer_conversions_accept_only_signed_digits() {
         let to_int = |text: &str| evaluate("STRING.string2int", vec![string_term(text)]);
@@ -2550,17 +2695,17 @@ mod tests {
         for text in ["1_0", "1_", "_1", "-_1", "", "+", "-", "+-1", " 1", "1e3"] {
             assert_eq!(
                 to_int(text),
-                BuiltinResult::Bottom(Undefinedness::Undescribed),
+                BuiltinResult::Bottom(Undefinedness::Stated),
                 "{text:?}"
             );
         }
         assert_eq!(
             to_base("f_f", 16),
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
+            BuiltinResult::Bottom(Undefinedness::Stated)
         );
         assert_eq!(
             to_base("12", 2),
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
+            BuiltinResult::Bottom(Undefinedness::Stated)
         );
         // A radix numeral carries the sign of `String2Int`'s syntax, so that `String2Base` reads
         // back every `Base2String`, negative ones included.
@@ -2575,7 +2720,7 @@ mod tests {
         for text in ["+", "-", "+-1", "--1", "1-"] {
             assert_eq!(
                 to_base(text, 16),
-                BuiltinResult::Bottom(Undefinedness::Undescribed),
+                BuiltinResult::Bottom(Undefinedness::Stated),
                 "{text:?}"
             );
         }

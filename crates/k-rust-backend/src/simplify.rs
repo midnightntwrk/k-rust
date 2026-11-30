@@ -15203,6 +15203,8 @@ mod tests {
                     [function{}(), hook{}("STRING.base2string")]
                 hooked-symbol string2int{}(SortString{}) : SortInt{}
                     [function{}(), hook{}("STRING.string2int")]
+                hooked-symbol decodeBytes{}(SortString{}, SortBytes{}) : SortString{}
+                    [function{}(), hook{}("BYTES.decodeBytes")]
                 hooked-symbol substOne{}(SortExp{}, SortExp{}, SortKVar{}) : SortExp{}
                     [function{}(), hook{}("SUBSTITUTION.substOne")]
                 axiom{R}
@@ -15221,7 +15223,13 @@ mod tests {
             BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
         let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
         let pow = |base: &str, exponent: &str| format!("pow{{}}({}, {})", int(base), int(exponent));
+        // Moved: `String2Int("abc")` stood for the `\bottom` outside the inputs a description
+        // covers, of unknown definedness; off INT's syntax it has no value in every model now
+        // (kk:t466-string-int-conversions-off-syntax, point string2int-off-syntax, settled), a
+        // stated `\bottom` in both modes, and `decodeBytes` of a byte its encoding does not
+        // decode stands for that class.
         let not_a_number = r#"string2int{}(\dv{SortString{}}("abc"))"#;
+        let undecodable = r#"decodeBytes{}(\dv{SortString{}}("UTF-8"), \dv{SortBytes{}}("\xff"))"#;
         let too_large = pow("2", &(1_u64 << 40).to_string());
         let letter_digit = format!("base2string{{}}({}, {})", int("255"), int("16"));
         let evaluator_classes = [
@@ -15237,7 +15245,7 @@ mod tests {
                 HookDefinedness::Defined,
             ),
             (
-                not_a_number.to_owned(),
+                undecodable.to_owned(),
                 EvaluationMode::Proof,
                 HookDefinedness::Unknown,
             ),
@@ -15247,9 +15255,19 @@ mod tests {
                 HookDefinedness::Undefined,
             ),
             (
-                not_a_number.to_owned(),
+                undecodable.to_owned(),
                 EvaluationMode::Execution,
                 HookDefinedness::Unknown,
+            ),
+            (
+                not_a_number.to_owned(),
+                EvaluationMode::Proof,
+                HookDefinedness::Undefined,
+            ),
+            (
+                not_a_number.to_owned(),
+                EvaluationMode::Execution,
+                HookDefinedness::Undefined,
             ),
         ];
         // Each literal case reaches the evaluator class it stands for.
@@ -15291,6 +15309,9 @@ mod tests {
             classes[5],
             BuiltinResult::Bottom(Undefinedness::Undescribed)
         );
+        for stated in &classes[6..] {
+            assert_eq!(*stated, BuiltinResult::Bottom(Undefinedness::Stated));
+        }
         let symbolic = [
             ("digest{}(B:SortBytes{})", HookDefinedness::Defined),
             (

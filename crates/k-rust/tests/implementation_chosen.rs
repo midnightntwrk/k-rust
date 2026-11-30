@@ -866,21 +866,23 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
     // (`the_registered_hook_points_are_readings_not_marks`).
     assert_marked(OUTSIDE_BOTTOM, r#"ord("ab")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"ord("a")"#, &[]);
-    assert_marked(OUTSIDE_BOTTOM, r#"s2i("x")"#, &outside("STRING.string2int"));
-    assert_marked(OUTSIDE_BOTTOM, r#"s2i("-7")"#, &[]);
-    assert_marked(
-        OUTSIDE_BOTTOM,
+    // Moved: `String2Int("x")`, `String2Base("12", 2)`, `String2Base("1", 37)` and
+    // `Base2String(1, 1)` were `outside-domain` marks; off the domains their sentences state
+    // they have no value in every model (kk:t466-string-int-conversions-off-syntax,
+    // kk:t173-string2base-sign, settled), a determined `\bottom`, unmarked as `div(0)` is.
+    // `Base2String(-5, 2)` is the signed numeral (t466 (7)), unmarked.
+    for settled in [
+        r#"s2i("x")"#,
         r#"s2b("12", 2)"#,
-        &outside("STRING.string2base"),
-    );
-    assert_marked(
-        OUTSIDE_BOTTOM,
         r#"s2b("1", 37)"#,
-        &outside("STRING.string2base"),
-    );
+        "b2s(1, 1)",
+    ] {
+        assert_marked(OUTSIDE_BOTTOM, settled, &[]);
+    }
+    assert_marked(OUTSIDE_BOTTOM, r#"s2i("-7")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"s2b("ff", 16)"#, &[]);
-    assert_marked(OUTSIDE_BOTTOM, "b2s(1, 1)", &outside("STRING.base2string"));
     assert_marked(OUTSIDE_BOTTOM, "b2s(9, 10)", &[]);
+    assert_marked(OUTSIDE_BOTTOM, "b2s(-5, 2)", &[]);
     assert_marked(
         OUTSIDE_BOTTOM,
         r#"dec(b"\xff")"#,

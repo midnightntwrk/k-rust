@@ -660,8 +660,9 @@ endmodule []"#;
 /// sequence (`domains.md` declares it `total`, and the settled kk:t461-bytes-string-char-map
 /// states its value at every `Bytes`, latin1). `String2Bytes` at a
 /// partial symbol stays undecided: no reading names a value of a string holding a code point
-/// above 255 (the pending row string-to-bytes-wide-char). A `total` symbol is defined by its
-/// declaration. Undecided too: a
+/// above 255 (one `Bytes` no sentence names, kk:t461-bytes-string-char-map (3); moved: the
+/// cause was the pending row string-to-bytes-wide-char, now dropped). A `total` symbol is
+/// defined by its declaration. Undecided too: a
 /// digest declared over a `String`, which no text describes, and the BN128 sum, described on
 /// points only (`builtin::defined_on_every_argument`). Before the A1 fix round `isValidPoint` and
 /// the byte conversions had lost the `defined` flag of their former classes, and before K9 the
@@ -934,8 +935,9 @@ endmodule []"#,
     );
 }
 
-/// GAP K2: partial and `total` symbols hooked at a scoped site (`String2Int`), at the settled
-/// no value of kk:t174-chr-off-range (`ordChar`, `chrChar`), and `replaceAtBytes`.
+/// GAP K2: partial and `total` symbols hooked at a scoped site (`decodeBytes`), at the settled
+/// point string2int-off-syntax (`String2Int`), at the settled no value of kk:t174-chr-off-range
+/// (`ordChar`, `chrChar`), and `replaceAtBytes`.
 const OUTSIDE_BOTTOMS: &str = r#"[]
 module MAIN
   sort SortK{} []
@@ -952,20 +954,32 @@ module MAIN
   hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
   hooked-symbol rep{}(SortBytes{}, SortInt{}, SortBytes{}) : SortBytes{}
     [function{}(), hook{}("BYTES.replaceAt")]
+  hooked-symbol dec{}(SortString{}, SortBytes{}) : SortString{}
+    [function{}(), hook{}("BYTES.decodeBytes")]
+  hooked-symbol totalDec{}(SortString{}, SortBytes{}) : SortString{}
+    [function{}(), total{}(), hook{}("BYTES.decodeBytes")]
 endmodule []"#;
 
 /// GAP K2: where a partial hook's description covers only some arguments, `\bottom` and every
-/// value are models outside them, so the `\ceil` of `String2Int("x")` is neither true nor false
-/// outside an execution, and false in one, which takes k-rust's `\bottom`. At a `total` symbol
-/// the application is defined on every route: `\bottom` is no model there. Before K2 every route
-/// took the `\bottom`.
+/// value are models outside them, so the `\ceil` of `decodeBytes("UTF-8", "\xff")` is neither
+/// true nor false outside an execution, and false in one, which takes k-rust's `\bottom`. At a
+/// `total` symbol the application is defined on every route: `\bottom` is no model there. Before
+/// K2 every route took the `\bottom`.
+///
+/// Moved: `String2Int("x")` was the scoped site here, its `\ceil` neither true nor false in a
+/// proof; off INT's syntax it has no value in every model
+/// (kk:t466-string-int-conversions-off-syntax, point string2int-off-syntax, settled), so its
+/// `\ceil` is false in both evaluation modes, and `decodeBytes` stands for the scoped site.
 ///
 /// `ordChar("ab")` and `chrChar(-1)` have no value (kk:t174-chr-off-range, settled), so their
 /// `\ceil` is false on every route, at the `total` `totalOrd` too, whose declaration the text
 /// contradicts there. Moved: they were kk:t174's registry row, whose `\ceil` outside a run's
 /// reading scope was neither true nor false, and `totalOrd("ab")` stood for the defined
-/// `total` application at a scoped site, which `totalS2i("x")` stands for now (cause:
-/// CHRROWS). `replaceAtBytes` at the end of its `Bytes` is the open point
+/// `total` application at a scoped site (cause: CHRROWS). `totalS2i("x")` stood for it next;
+/// with string2int-off-syntax settled its no value is stated, so the `total` declaration is
+/// contradicted there too and its `\ceil` is false on every route, and the `total`
+/// `totalDec("UTF-8", "\xff")` stands for the defined application at the scoped site (cause:
+/// the CHRROWS, PENDROWS co-land). `replaceAtBytes` at the end of its `Bytes` is the open point
 /// replaceat-end-bound (kk:t178-replaceat-end-bound): outside a run's reading scope, as here,
 /// it takes no reading, and its `\ceil` is neither true nor false in either evaluation mode
 /// (the end bound was true by AM-7). `replaceAtBytes` at a negative index
@@ -1021,7 +1035,22 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
             );
         }
     }
-    let scoped = [format!("s2i{{}}({})", string("x"))];
+    for settled in [
+        format!("s2i{{}}({})", string("x")),
+        format!("totalS2i{{}}({})", string("x")),
+    ] {
+        for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+            assert_eq!(
+                definedness(&definition, &settled, mode),
+                Predicate::False,
+                "{settled} {mode:?}"
+            );
+        }
+    }
+    let scoped = [format!(
+        r#"dec{{}}({}, \dv{{SortBytes{{}}}}("\xff"))"#,
+        string("UTF-8")
+    )];
     for source in &scoped {
         let proof = definedness(&definition, source, EvaluationMode::Proof);
         assert!(
@@ -1034,7 +1063,10 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
             "{source}"
         );
     }
-    let total = format!("totalS2i{{}}({})", string("x"));
+    let total = format!(
+        r#"totalDec{{}}({}, \dv{{SortBytes{{}}}}("\xff"))"#,
+        string("UTF-8")
+    );
     for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
         assert_eq!(
             definedness(&definition, &total, mode),
