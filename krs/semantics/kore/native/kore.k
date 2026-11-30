@@ -1101,7 +1101,9 @@ module KORE-NATIVE
   // A compiler erratum is a written sentence that the K text does not state, ruled by its exact
   // form; the theory read leaves it out whoever wrote the text, by the id of the entry that rules
   // it. Three entries rule one: kk:t100-ctor-unit [ruling.kore] (4), kk:t35-set-concat-overlap
-  // [ruling.kore] (4) and kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1).
+  // [ruling.kore] (4) and kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1). A held-open
+  // sentence, no erratum, is left out the same way, by the id of the entry that holds it open:
+  // kk:t207-hook-result-sort [ruling.kore] (3)'s first form (rule t207-held-open-cell-set-idem).
   // The shape test is one function, erratumOf. It reads an axiom's sort variables and its pattern,
   // never the axiom's attributes (each entry: "the sentence is the form"), and gives the id of the
   // entry whose form the sentence has, or "" where it has none, or ticketUnitUndeclared() where it
@@ -1117,7 +1119,8 @@ module KORE-NATIVE
   // theory as written, a fact where section 3 reads one: a variant of t100's form with an
   // exchanged inner pair, or whose symbols are applied with sort arguments, t100's sentences at a
   // symbol carrying no unit{}(e{}()), the idempotency axiom under a premise or at a sort that fails
-  // t35's test. t100's form with the axiom's sort parameters is no fact: its ticket (above).
+  // both t35's test and t207's first form (t207's second form, at a signature of its (7), is not
+  // read here: it stays, and a step that applies its f answers f's ticket). t100's form with the axiom's sort parameters is no fact: its ticket (above).
 
   syntax ErrCx    ::= errCx(Map, Map, List)         [symbol(errCx)]     // symbols, attributes, the cell declarations in scope
   syntax CellDecl ::= cellDecl(KoreSorts, KoreSort) [symbol(cellDecl)]  // a symbol declared with cell{}(): argument sorts, result sort
@@ -1174,6 +1177,22 @@ module KORE-NATIVE
     => "kk:t35-set-concat-overlap"
     requires hookOf(At, F) ==String "SET.concat" andBool c1Sym(Sy, At, F) andBool sigSSS(Sy, F, S)
              andBool instanceSort(Sy, At, Cs, S) ==K noSort
+  // kk:t207-hook-result-sort [ruling.kore] (3), its first form: the same shape, f declared with
+  // hook{}("SET.concat") at (S, S) : S, S declared with hook{}("SET.Set") and a cell collection's sort
+  // by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (instanceSort gives its instance), so
+  // apart from t35's rule above by instanceSort alone. It is no erratum but a held-open sentence:
+  // whether K's text states it is t207 (5)'s open point, so a text that writes it is read with it held
+  // out, under t207's name. No reading removes it from what the theory states at f: under hook-carries
+  // (the registry's decided default, hook-at-declared-sort) and rest it is not added back; dedup adds it
+  // back, and there it is true of dedup's union at every K (f(K, K) is the collection of K's instances,
+  // which is K), so the theory at f is the reading's own either way (t207 [ruling.kore] (3)). Left out
+  // here, it no longer stands on f's list of sentences (plainHook), where it answered KK-WAVE0-S2-HOOK-EQ.
+  rule [t207-held-open-cell-set-idem]: erratumOf(errCx(Sy, At, Cs), axiom { `kore'SortVars`(R:KoreId, .KoreSortVars) } \equals { S:KoreSort , R } (
+                  `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(K:KoreId, S), `kore'Patterns`(`kore'ElemVar`(K, S), .KorePatterns))) ,
+                  `kore'ElemVar`(K, S) ) _:KoreAttrs)
+    => "kk:t207-hook-result-sort"
+    requires hookOf(At, F) ==String "SET.concat" andBool sigSSS(Sy, F, S) andBool domainSort(At, S, "SET.Set")
+             andBool instanceSort(Sy, At, Cs, S) =/=K noSort
   // kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1): axiom{} \or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)),
   // \bottom{Y}()), up to renaming V, inj the symbol declared with sortInjection{}(), Y a cell
   // collection's sort and C its instance sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's
@@ -2134,6 +2153,19 @@ module KORE-NATIVE
     => isPred(E) andBool litOf(At, S, L) ==K dvLitBool(true)
   rule reqAtBool(_, _) => false [owise]
 
+  // ctorSym(Sy, At, F): F is a non-function head, matched structurally. It is declared by a symbol
+  // sentence without sort parameters and carries neither function{}() nor a hook, so no equation of
+  // a function evaluates its application: the application is the term of its arguments' values (evApp's
+  // ctorKind; only an overload equation of section 3b gives it another value), and a match reads it
+  // head by head. The test reads no constructor{}(): a symbol with no attribute at all passes it.
+  // Admission states no fact of F. Each fact the step asks of a head comes from a written sentence or
+  // a recorded reading, never from this test: one value (oneValueWhy: a written sentence,
+  // kk:t400-ctor-functional's default one-value at the symbols its reader's test selects, which reads
+  // no constructor{}() either, or functional{}() under kk:t397-functional-attribute-alone's default);
+  // apart (apartWhy: a written sentence, or t396-apart, which needs constructor{}() at both symbols;
+  // apartAt: kk:t401-inj-ctor-distinct (1) against an injection); one way (oneWayWhy: a written
+  // sentence, no argument, or the injective{}() or constructor{}() rules); acyclicity (cycFam:
+  // t396-one-way's constructor{}()). The name is kept from before; it says nothing of constructor{}().
   syntax Bool ::= ctorSym(Map, Map, KoreSymbolId)            [function, total, symbol(ctorSym)]
                 | ctorTerm(Map, Map, KorePattern, Bool)      [function, total, symbol(ctorTerm)]   // variables allowed
                 | ctorTerms(Map, Map, KorePatterns, Bool)    [function, total, symbol(ctorTerms)]
@@ -2517,8 +2549,8 @@ module KORE-NATIVE
   // every test below reads the written text and the declarations alone.
   //
   // What is read: an axiom of exactly that form, the attribute naming exactly Q and P, Q and P two
-  // symbols the step reads as constructors (ctorSym: declared without sort parameters, carrying
-  // neither function{}() nor a hook) of one result sort, the signatures different, and no
+  // non-function heads the step matches structurally (ctorSym: declared without sort parameters,
+  // carrying neither function{}() nor a hook) of one result sort, the signatures different, and no
   // simplification attribute (a claim). It records ovlPair(Q, P) and ovlMember of each in the apart
   // pairs' Set (ovlRecord). A family with a function production among them (kk:t330-ovl-fun-ctor,
   // kk:t332-ovl-fun-lhs-int: t407 rules constructor families only) records no pair or member here:
@@ -2616,7 +2648,7 @@ module KORE-NATIVE
   // A constructor overloading a function (kk:t330-ovl-fun-ctor, KCore's registry row
   // constructor-overloading-function, default overload-equal). The overload axiom of such a pair:
   //   axiom{R} \equals{S_Q, R}(Q{}(A1, .., An), B) [symbol-overload{}(Q{}(), P{}())]
-  // with Q a symbol the step reads as a constructor (ctorSym), P a function symbol the evaluation
+  // with Q a non-function head the step matches structurally (ctorSym), P a function symbol the evaluation
   // reads (fnSym, section 6), the signatures different, each Ai Ki or inj{S_pi, S_qi}(Ki) as in
   // section 3b's form (ovlArgs), the Ki element variables pairwise different, no simplification
   // attribute (a claim), and B either P{}(K1, .., Kn), P of Q's result sort, or
@@ -3121,8 +3153,11 @@ module KORE-NATIVE
   // sort, and t396 states it within one result sort only (its reason (6)). At a symbol with unit{}()
   // the unit law (kk:t100-ctor-unit [ruling.kore] (2)) heads an equation with c (unitEquated), so
   // neither fact holds of c and the text keeps a model (t396 [ruling.kore] (4)); "no model under the
-  // unit law" (below) then meets only written facts at c. No junk is read by no rule (an uncovered
-  // application stays kk:t13-fn-no-equation's point). The facts were openAt(t396) before KDEFAULTS.
+  // unit law" (below) then meets only written facts at c. No junk is read by one rule only,
+  // t710-generated-no-base (FINCOUNT, FINFOLLOW, below: with t710's generated, a sort with no hook
+  // and no domain values, no sort below it, and every constructor taking it, has no element);
+  // elsewhere an uncovered application stays kk:t13-fn-no-equation's point. The facts were
+  // openAt(t396) before KDEFAULTS.
   // The alternatives:
   //   - constructors-for-sort (mutation t396-constructors-for-sort-taken, the default until rel53):
   //     both facts at every symbol that carries the attribute, whatever sentences stand; the edit
@@ -3135,8 +3170,11 @@ module KORE-NATIVE
   //     equation whose other side is headed by a symbol without constructor{}() (a function symbol,
   //     native/controls/c1753-kdt396-t396-function-side), and where c's equation speaks of one pair
   //     only.
-  //   - no-confusion states what the default states but no junk, which no rule here reads, so it
-  //     changes no rule and has no mutation (native/UNMUTATED.toml).
+  //   - no-confusion states what the default states but no junk. Without no junk there is no
+  //     finiteness (kk:t710-ctor-terms-finite (5)), so its in-place edit makes both t710 rules give
+  //     false, t710-generated-acyclic and t710-generated-no-base: exactly t710-one-step-taken's two
+  //     edits, a duplicate of that mutant, so it has no mutation of its own (native/UNMUTATED.toml;
+  //     since FINFOLLOW the edit is killed, at a sort with no hook, by native/controls/c2198).
   syntax Bool ::= ctorOneWay(Set, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // the facts' first Set, attributes
                 | ctorApart(Set, Map, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ctorApart)]
   rule [t396-one-way]: ctorOneWay(Fu, At, F:KoreSymbolId)
@@ -3240,6 +3278,380 @@ module KORE-NATIVE
   rule unitSameResult(_, _) => false [owise]
   syntax String ::= unitLawEntry() [function, total, symbol(unitLawEntry)]
   rule unitLawEntry() => "kk:t100-ctor-unit"
+  //
+  // ---- no model at a finite hooked carrier (FINCARRIER)
+  //
+  // kk:t405-hook-attribute's D (settled) fixes the carrier of a sort declared with
+  // hook{}("BOOL.Bool") with no sort parameter as exactly the two values true and false, distinct
+  // ([ruling.kore] (3): "no other element" is the finite disjunction \or{S}(\dv{S}("true"),
+  // \dv{S}("false")), a sentence of the theory). It is the one finite carrier D fixes: Int, String,
+  // Float, Bytes and the collections are unbounded, and MINT.MInt is left out of t405 (its reason
+  // (12)), kk:t427-mint-literal-width (1) leaving open whether MInt{N} has an element besides its
+  // machine integers; so no rule here reads an MInt sort. The facts of this section meet that
+  // carrier, whatever source each fact has (a written sentence, or a decided default). At a symbol
+  // c : S1, ..., Sn -> S, declared with no sort parameter, S such a sort and some Si being S itself,
+  // where
+  //   - c is one way (oneWayWhy: a written sentence, or kk:t396-ctor-attribute-alone's default
+  //     constructors-unless-equated, c carrying constructor{}() and heading no equation; the
+  //     other readings of t396 state it too where no sentence equates c's terms),
+  //   - c's term has a value at every argument (valuedAt: a written one-value sentence, the
+  //     defaults of kk:t400-ctor-functional or kk:t397-functional-attribute-alone, or total{}()'s
+  //     at least one), and
+  //   - another symbol d of S whose term has a value is apart from c (apartValued: written, or
+  //     t396's apart fact, both carrying constructor{}() and neither heading an equation),
+  // the theory has no model. Fix each argument of c other than the i-th at an element (no carrier
+  // is empty) and choose for each element x of S an element g(x) of c(..., x, ...), which has one.
+  // Different x have different g(x), c being one way, so g is one to one from the finite set S
+  // into itself, hence onto. d's term has an element (at some argument, the carriers not being
+  // empty); it is some g(x), an element of c's term, which the apart fact denies. Put as a count:
+  // d's element, c applied to it, c applied twice, ... are pairwise distinct, more elements than
+  // two. The argument reads no generation and no acyclicity, so it holds under every reading of
+  // kk:t710-ctor-terms-finite and kk:t711-ctor-cycle-through-inj. Where it holds the run answers
+  // nomodel(kk:t405-hook-attribute) (finCarrierEntry), the settled entry whose carrier the facts
+  // meet, before any step, as "no model under the unit law" does (modelOf, section 5): a theory
+  // has a model or not whatever the start (k-rust-a8's ruling of 2026-11-30: where the readings
+  // are jointly unsatisfiable over the hook's carrier, the answer is no model, never a value).
+  // Control: native/controls/c2185 (the start check(Y, s(Y)) at a sort hooked BOOL.Bool; without
+  // this check kore.k read the cycle and answered {other}, an end of a theory with no model).
+  // Undecided (finOpen): a symbol of such a sort that carries constructor{}() and takes an
+  // argument, where the facts above and FINCOUNT's count below (which reads a one-way constructor
+  // from a larger sort) do not decide it, and kore.k decides no other meeting: the run answers
+  // KK-NOMODEL-FINITE-CARRIER (ticketFinCarrier, modelOf), never a value. The library's hooked
+  // operations at Bool, which carry no constructor{}(), are not read by it. Since FINCOUNT the
+  // count of pairwise distinct elements its constructors force (finCountNoModel, below) reads such
+  // a sort too; an injection into such a sort along the written subsort relation, which the count
+  // does not read, answers the ticket too (finInjOpen). A sort all of whose constructors take it is
+  // no meeting here: the domain values are generators (kk:t396-ctor-attribute-alone (13)), so such
+  // a sort has a base (FINFOLLOW, "A sort all of whose constructors take it", below), and c2194's
+  // text answers this ticket. Since FINFOLLOW a written apart pair at such a sort answers a ticket
+  // of its own, KK-NOMODEL-FINITE-APART (finApartOpen, below).
+  syntax Bool ::= finNoModel(Facts)                       [function, total, symbol(finNoModel)]
+                | finNoModelIn(Facts, List)               [function, total, symbol(finNoModelIn)]
+                | finClash(Bool, Facts, KoreSymbolId)     [function, total, symbol(finClash)]
+                | finRec(Map, Map, KoreSymbolId)          [function, total, symbol(finRec)]
+                | finRecDecl(Map, SymDecl)                [function, total, symbol(finRecDecl)]
+                | finSort(Map, KoreSort)                  [function, total, symbol(finSort)]
+                | sortAmong(KoreSort, KoreSorts)          [function, total, symbol(sortAmong)]
+                | finOpen(Facts)                          [function, total, symbol(finOpen)]
+                | finOpenIn(Map, Map, List)               [function, total, symbol(finOpenIn)]
+                | finCtorAt(Map, Map, KoreSymbolId)       [function, total, symbol(finCtorAt)]
+                | finArgDecl(Map, SymDecl)                [function, total, symbol(finArgDecl)]
+  rule finNoModel(facts(Fu, Di, In, At, Sy)) => finNoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule finNoModelIn(_, .List) => false
+  rule finNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(C:KoreSymbolId) L)
+    => finClash(finRec(Sy, At, C), facts(Fu, Di, In, At, Sy), C)
+       orBool finCountNoModel(facts(Fu, Di, In, At, Sy), C, "BOOL.Bool")
+       orBool finNoModelIn(facts(Fu, Di, In, At, Sy), L)
+  rule finNoModelIn(Fa, ListItem(_) L) => finNoModelIn(Fa, L) [owise]
+  // The facts are read only at a symbol finRec selects (Bool-dispatched), so a text with no such
+  // symbol computes none of them.
+  rule [t405-finite-carrier-no-model]: finClash(true, facts(Fu, Di, In, At, Sy), C:KoreSymbolId)
+    => oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy andBool valuedAt(facts(Fu, Di, In, At, Sy), C)
+       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, C, keys_list(Sy))))
+  rule finClash(false, _, _) => false
+  rule finRec(Sy, At, C:KoreSymbolId) => finRecDecl(At, {Sy:Map [ C ]}:>SymDecl) requires C in_keys(Sy)
+  rule finRec(_, _, _) => false [owise]
+  rule finRecDecl(At, sym(.KoreSortVars, As:KoreSorts, S:KoreSort, _)) => finSort(At, S) andBool sortAmong(S, As)
+  rule finRecDecl(_, _) => false [owise]
+  rule finSort(At, S:KoreSort) => domainSort(At, S, "BOOL.Bool")
+  rule sortAmong(_, .KoreSorts) => false
+  rule sortAmong(S:KoreSort, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => S ==K A orBool sortAmong(S, As)
+  rule finOpen(facts(Fu, _, _, At, Sy)) => finOpenIn(At, Sy, keys_list(Sy)) orBool finInjOpen(Fu, Sy, keys_list(Sy), finBoolSorts(At, Sy, keys_list(Sy), .List))
+  rule finOpenIn(_, _, .List) => false
+  rule finOpenIn(At, Sy, ListItem(C:KoreSymbolId) L) => finCtorAt(At, Sy, C) orBool finOpenIn(At, Sy, L)
+  rule finOpenIn(At, Sy, ListItem(_) L) => finOpenIn(At, Sy, L) [owise]
+  rule finCtorAt(At, Sy, C:KoreSymbolId) => symHas(At, C, #token("constructor", "KoreId")) andBool finArgDecl(At, {Sy:Map [ C ]}:>SymDecl)
+    requires C in_keys(Sy)
+  rule finCtorAt(_, _, _) => false [owise]
+  rule finArgDecl(At, sym(.KoreSortVars, `kore'Sorts`(_:KoreSort, _:KoreSorts), S:KoreSort, _)) => finSort(At, S) orBool domainSort(At, S, "MINT.MInt")
+  // FINCOUNT: at a sort hooked MINT.MInt whose width is no literal (or above the count's bound), a
+  // constructor of no argument is not counted either (finCapOf gives 0).
+  rule finArgDecl(At, sym(.KoreSortVars, .KoreSorts, S:KoreSort, _)) => domainSort(At, S, "MINT.MInt") andBool finCapOf(At, S) ==Int 0
+  rule finArgDecl(_, _) => false [owise]
+  //
+  // ---- the count at a finite hooked carrier (FINCOUNT)
+  //
+  // At a sort S hooked BOOL.Bool the carrier has exactly two elements (kk:t405-hook-attribute D,
+  // settled). Pairwise distinct elements of S that the facts force are counted against it: three or
+  // more leave the theory no model (pigeonhole), whatever else the text holds, and the run answers
+  // nomodel(kk:t405-hook-attribute) (finCarrierEntry) before any step, as the check above does.
+  // What is counted (finCount, capped at 3, the bound that matters):
+  //   - the heads: symbols D of result sort S that carry constructor{}() and whose terms have a
+  //     value at every argument (valuedAt: a written one-value sentence, the defaults of
+  //     kk:t400-ctor-functional or kk:t397-functional-attribute-alone, or total{}()'s at least
+  //     one); the argument carriers are not empty, so each such term has an element;
+  //   - a set of heads pairwise apart (apartWhy: written, or kk:t396-ctor-attribute-alone's
+  //     constructors-unless-equated default, rule t396-apart): their terms share no element, so
+  //     the elements each gives are distinct from every other's. The set is the largest of those
+  //     built greedily from each head in turn (finBest, finPick): under t396's default the heads
+  //     that head no equation are pairwise apart and one that heads an equation is apart from none,
+  //     so starting from each head finds the set of those that head none;
+  //   - each head gives one element (finWeight), or, where it is one way (oneWayWhy: t396's
+  //     no confusion with itself, written or by its default; a nullary symbol trivially), one
+  //     element per tuple of distinct argument elements (an element of c(x) and of c(x') is in
+  //     c(x and x'), empty unless x is x'): the product over its argument sorts of each one's
+  //     lower bound (finArgLb): 2 at a sort hooked BOOL.Bool (true and false, distinct, D), 3 at
+  //     one hooked INT.Int or STRING.String (infinitely many distinct literals, D), else 1 (no
+  //     carrier is empty). So three pairwise apart valued nullary constructors give three
+  //     elements, a one-way valued constructor c : S -> S beside a valued head apart from it gives
+  //     2 + 1, and c : Int -> S one way gives three.
+  // Every reading of t396 states the apart and one-way facts at symbols that head no equation
+  // (t396 (4)) and their at least one value (t396 (5)), so where those are the facts read the
+  // count holds under every reading. A domain value \dv{S}("true") or \dv{S}("false") is no symbol
+  // and carries no constructor{}(), so t396 states no apartness of a head from it (t396 (6)): the
+  // literals are the carrier's two elements, which the heads' elements must be among, not further
+  // elements; no junk there reads as every element a constructor term or a domain value, and a
+  // nullary constructor may be true or false (kk:t396-ctor-attribute-alone (13)), so only pairwise
+  // apart heads outnumbering the elements leave no model. Exactly two apart heads (each true or false) and one head leave the count below
+  // three. Where the count is below three a constructor with an argument at such a sort still
+  // answers KK-NOMODEL-FINITE-CARRIER (finOpen), never a value; so does an injection into such a
+  // sort along the written subsort relation (finInjOpen: kk:t399-inj-coherence-convention's
+  // injectivity and kk:t401-inj-ctor-distinct's apartness are not counted here). The count reads
+  // a set of pairwise apart heads, and apart sentences written of symbols (with constructor{}() or
+  // not) may need more elements than the carrier without such a set: five valued constants apart
+  // around a cycle need three at Bool, an odd cycle having no two-colouring, though no three are
+  // pairwise apart. kore.k decides no such graph: where a written apart pair (dpair, a written
+  // \not(\and(f(..), g(..))) at distinct variables) has a side of result sort hooked BOOL.Bool or
+  // MINT.MInt and the checks above give no model, the run answers KK-NOMODEL-FINITE-APART
+  // (finApartOpen, ticketFinApart; control c2251), never a value (FINFOLLOW, k-rust-a8's ruling (c),
+  // 2026-11-30). It is a sufficient test for the ticket, not a decision: two apart valued constants
+  // at Bool have a model, and still answer it.
+  // A sort hooked MINT.MInt: kk:t810-mint-carrier (settled) states that MInt{N} at a width N has
+  // exactly the 2^N machine integers of N bits, distinct, and no other element, as t405 D states
+  // Bool's two. Where the sort writes a literal width N (resultWidth: kk:t800-mint-kore-width's
+  // decided by-name, the parameter Sort<N>), the count is read against 2^N (finCapOf, Cap 2^N + 1,
+  // N at most 4096; an argument at MInt{M} gives min(2^M, Cap)), and so is the one-way valued
+  // recursive constructor beside a valued head apart from it (finMintClash: an injection of the
+  // finite carrier into itself is onto, as at Bool): nomodel(kk:t810-mint-carrier) (finMint,
+  // finMintEntry). Where the width is no literal, or above that bound, a constructor of the sort is
+  // undecided and answers KK-NOMODEL-FINITE-CARRIER (finOpen); so does a constructor with an
+  // argument there that the checks do not decide, and an injection into the sort (finInjOpen).
+  // Controls: native/controls/c2190 (three nullary constructors: nomodel), c2191 (two: the run),
+  // c2192 (three, an equation equating two: the run), c2193 (c2190 at MInt{1}: nomodel by t810).
+  //
+  // A sort all of whose constructors take it (finNoBase; FINCOUNT, widened by FINFOLLOW, k-rust-a8's
+  // ruling (b), 2026-11-30; controls c2198, c2199). kk:t710-ctor-terms-finite, parameter
+  // constructor-terms-finite, default generated (KCore's registry), with
+  // kk:t396-ctor-attribute-alone's default constructors-unless-equated, which states no junk at the
+  // symbols of a sort that carry constructor{}() (every element of S built by one of them, an
+  // equation withholding only no confusion): every element of S is the value of a finite term of
+  // the family's generators, whose leaves are elements of argument sorts outside the family. Where
+  // S's generators are its constructors alone and each takes S, every term at S has a subterm at S:
+  // there is no finite term at S, and S would have no element. No carrier is empty
+  // (introduction-to-matching-logic.tex:704-707; kk:t192-sort-no-constructor (1), settled), so the
+  // theory has no model (rule t710-generated-no-base), and the run answers
+  // nomodel(kk:t710-ctor-terms-finite) (finBaseEntry, the entry whose reading's statement meets the
+  // carrier) before any step. The argument reads neither the count nor a hook, and holds at every
+  // sort whose generators are so; the rule reads it at a sort S with no sort parameter where
+  //   - S's declaration carries neither hook{}() nor hasDomainValues{}() (finPlainSort). At a sort
+  //     with a hook or a token sort the domain values are generators (kk:t396-ctor-attribute-alone
+  //     (13), k-rust-a8's ruling of 2026-11-30: at a sort with a sort hook no junk reads as every
+  //     element being a constructor term or a domain value), and they are finite terms,
+  //     so S has a base and no-base never applies: at c2194's sort hooked BOOL.Bool, true and false
+  //     are generators, s the identity or the swap is a model under every reading, and the run
+  //     answers KK-NOMODEL-FINITE-CARRIER (finOpen; before FINFOLLOW this rule read that text and
+  //     answered nomodel(kk:t710-ctor-terms-finite), an end of a theory that has models);
+  //   - no sort lies below S in the written subsort relation's closure (sortHasBelow, section 18):
+  //     an injection into S is a generator of no constructor, and t710 (7) leaves a construction
+  //     through it out;
+  //   - no symbol that carries constructor{}() has a sort variable as its result (a generator at
+  //     every sort, S among them; finAllTake gives false there).
+  // A sort with no constructor at all is outside it: t396 states no junk only at the symbols that
+  // carry the attribute, and such a sort has an element in every model, which no term denotes
+  // (kk:t192-sort-no-constructor (1), kk:t351-unbound-empty-sort (2)). Not read: sorts whose
+  // constructors take each other with no base (T's only constructor taking U and U's taking T); the
+  // run reads them as before. The alternative one-step (mutation t710-one-step-taken, its second
+  // edit: the rule gives false) states no finiteness: at c2198's sort an element e with s(e) = e
+  // meets no junk and no confusion, a model, and the run answers c2198's start. So do t396's
+  // no-confusion and stated-laws-only, which state no no junk at all.
+  syntax Bool ::= finCountNoModel(Facts, KoreSymbolId, String)  [function, total, symbol(finCountNoModel)]
+                | finHookedCtor(Map, Map, KoreSymbolId, String) [function, total, symbol(finHookedCtor)]
+                | finHookedDecl(Map, SymDecl, String)           [function, total, symbol(finHookedDecl)]
+                | finApartAll(Facts, KoreSymbolId, List)        [function, total, symbol(finApartAll)]
+                | finBaseAny(Facts)                             [function, total, symbol(finBaseAny)]
+                | finBaseIn(Facts, List)                        [function, total, symbol(finBaseIn)]
+                | finNoBase(Facts, KoreSymbolId)                [function, total, symbol(finNoBase)]
+                | finNoBaseAt(Bool, Map, Map, KoreSymbolId)     [function, total, symbol(finNoBaseAt)]
+                | finPlainCtor(Set, Map, Map, KoreSymbolId)     [function, total, symbol(finPlainCtor)]
+                | finPlainDecl(Set, Map, SymDecl)               [function, total, symbol(finPlainDecl)]
+                | finPlainSort(Map, KoreSort)                   [function, total, symbol(finPlainSort)]
+                | finPlainAttrs(List)                           [function, total, symbol(finPlainAttrs)]
+                | finVarResult(SymDecl)                         [function, total, symbol(finVarResult)]
+                | finAllTake(Map, Map, KoreSort, List)          [function, total, symbol(finAllTake)]
+                | finTakes(SymDecl, KoreSort)                   [function, total, symbol(finTakes)]
+                | finApartOpen(Facts)                           [function, total, symbol(finApartOpen)]
+                | finApartIn(Set, Map, Map, List)               [function, total, symbol(finApartIn)]
+                | finApartAt(Bool, Set, KoreSymbolId, List)     [function, total, symbol(finApartAt)]
+                | finApartAny(Set, KoreSymbolId, List)          [function, total, symbol(finApartAny)]
+                | finFiniteSym(Map, Map, KoreSymbolId)          [function, total, symbol(finFiniteSym)]
+                | finFiniteDecl(Map, SymDecl)                   [function, total, symbol(finFiniteDecl)]
+                | finMint(Facts)                                [function, total, symbol(finMint)]
+                | finMintIn(Facts, List)                        [function, total, symbol(finMintIn)]
+                | finMintClash(Facts, KoreSymbolId)             [function, total, symbol(finMintClash)]
+                | finInjOpen(Set, Map, List, List)              [function, total, symbol(finInjOpen)]
+                | finInjInto(Set, KoreSorts, List)              [function, total, symbol(finInjInto)]
+                | finBelowAny(Set, KoreSort, List)              [function, total, symbol(finBelowAny)]
+  syntax List ::= finHeads(Facts, KoreSort, List)               [function, total, symbol(finHeads)]
+                | finPick(Facts, List, List)                    [function, total, symbol(finPick)]
+                | finBoolSorts(Map, Map, List, List)            [function, total, symbol(finBoolSorts)]
+                | finAddSorts(Map, KoreSorts, List)             [function, total, symbol(finAddSorts)]
+  syntax KoreSorts ::= finDeclSorts(SymDecl)                    [function, total, symbol(finDeclSorts)]
+                     | finDeclArgs(SymDecl)                     [function, total, symbol(finDeclArgs)]
+  syntax Bool ::= finCountAt(Facts, KoreSort, Int)              [function, total, symbol(finCountAt)]
+  syntax Int ::= finCount(Facts, KoreSort, Int)                 [function, total, symbol(finCount)]
+               | finCountOf(Facts, List, Int)                   [function, total, symbol(finCountOf)]
+               | finBest(Facts, List, List, Int, Int)           [function, total, symbol(finBest)]
+               | finSum(Facts, List, Int)                       [function, total, symbol(finSum)]
+               | finWeight(Facts, KoreSymbolId, Int)            [function, total, symbol(finWeight)]
+               | finProd(Map, KoreSorts, Int)                   [function, total, symbol(finProd)]
+               | finArgLb(Map, KoreSort, Int)                   [function, total, symbol(finArgLb)]
+               | finCap(Int, Int)                               [function, total, symbol(finCap)]
+               | finCapOf(Map, KoreSort)                        [function, total, symbol(finCapOf)]
+               | finMintCap(WidthRd)                            [function, total, symbol(finMintCap)]
+               | finMintLb(WidthRd, Int)                        [function, total, symbol(finMintLb)]
+  // The count is computed only at a constructor of a sort with the hook (Bool-dispatched).
+  // Cap is one more than the carrier's elements (finCapOf): 3 at Bool; 2^N + 1 at MInt{N} with a
+  // literal width N (resultWidth, t800's by-name), 0 where the width is no literal or above 4096,
+  // which is not counted (finOpen answers the ticket there).
+  rule finCountNoModel(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, H:String)
+    => finCountAt(facts(Fu, Di, In, At, Sy), resultOf({Sy:Map [ C ]}:>SymDecl), finCapOf(At, resultOf({Sy:Map [ C ]}:>SymDecl)))
+    requires finHookedCtor(At, Sy, C, H)
+  rule finCountNoModel(_, _, _) => false [owise]
+  rule finCountAt(Fa, S:KoreSort, Cap:Int) => finCount(Fa, S, Cap) >=Int Cap requires Cap >Int 0
+  rule finCountAt(_, _, _) => false [owise]
+  rule finCapOf(At, S:KoreSort) => #if domainSort(At, S, "BOOL.Bool") #then 3 #else finMintCap(resultWidth(S)) #fi
+  rule finMintCap(rwN(N:Int)) => (2 ^Int N) +Int 1 requires N >Int 0 andBool N <=Int 4096
+  rule finMintCap(_) => 0 [owise]
+  rule finMintLb(rwN(M:Int), Cap:Int) => #if M >Int 4097 #then Cap #else minInt(2 ^Int M, Cap) #fi requires M >Int 0
+  rule finMintLb(_, _) => 1 [owise]
+  rule finHookedCtor(At, Sy, C:KoreSymbolId, H:String) => symHas(At, C, #token("constructor", "KoreId")) andBool finHookedDecl(At, {Sy:Map [ C ]}:>SymDecl, H)
+    requires C in_keys(Sy)
+  rule finHookedCtor(_, _, _, _) => false [owise]
+  rule finHookedDecl(At, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _), H:String) => domainSort(At, S, H)
+  rule finHookedDecl(_, _, _) => false [owise]
+  rule finCount(facts(Fu, Di, In, At, Sy), S:KoreSort, Cap:Int) => finCountOf(facts(Fu, Di, In, At, Sy), finHeads(facts(Fu, Di, In, At, Sy), S, keys_list(Sy)), Cap)
+  rule finCountOf(Fa, Hs, Cap:Int) => finBest(Fa, Hs, Hs, 0, Cap)
+  rule finHeads(_, _, .List) => .List
+  rule finHeads(facts(Fu, Di, In, At, Sy), S:KoreSort, ListItem(D:KoreSymbolId) L) => ListItem(D) finHeads(facts(Fu, Di, In, At, Sy), S, L)
+    requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S) andBool valuedAt(facts(Fu, Di, In, At, Sy), D)
+  rule finHeads(Fa, S:KoreSort, ListItem(_) L) => finHeads(Fa, S, L) [owise]
+  rule finBest(_, L:List, _, B:Int, Cap:Int) => B requires B >=Int Cap orBool L ==K .List
+  rule finBest(Fa, ListItem(D) L, Hs, B:Int, Cap:Int) => finBest(Fa, L, Hs, maxInt(B, finSum(Fa, finPick(Fa, Hs, ListItem(D)), Cap)), Cap)
+    requires B <Int Cap
+  rule finPick(_, .List, Ch) => Ch
+  rule finPick(Fa, ListItem(E:KoreSymbolId) L, Ch) => finPick(Fa, L, Ch ListItem(E))
+    requires notBool E in Ch andBool finApartAll(Fa, E, Ch)
+  rule finPick(Fa, ListItem(_) L, Ch) => finPick(Fa, L, Ch) [owise]
+  rule finApartAll(_, _, .List) => true
+  rule finApartAll(Fa, E:KoreSymbolId, ListItem(D:KoreSymbolId) L) => apartWhy(Fa, E, D) ==K noWhy andBool finApartAll(Fa, E, L)
+  rule finApartAll(_, _, _) => false [owise]
+  rule finSum(_, .List, _) => 0
+  rule finSum(Fa, ListItem(D:KoreSymbolId) L, Cap:Int) => finCap(finWeight(Fa, D, Cap) +Int finSum(Fa, L, Cap), Cap)
+  rule finSum(Fa, ListItem(_) L, Cap:Int) => finSum(Fa, L, Cap) [owise]
+  rule finWeight(facts(Fu, Di, In, At, Sy), D:KoreSymbolId, Cap:Int) => finProd(At, finDeclArgs({Sy:Map [ D ]}:>SymDecl), Cap)
+    requires D in_keys(Sy) andBool oneWayWhy(facts(Fu, Di, In, At, Sy), D) ==K noWhy
+  rule finWeight(_, _, _) => 1 [owise]
+  rule finProd(_, .KoreSorts, _) => 1
+  rule finProd(At, `kore'Sorts`(A:KoreSort, As:KoreSorts), Cap:Int) => finCap(finArgLb(At, A, Cap) *Int finProd(At, As, Cap), Cap)
+  rule finArgLb(At, A:KoreSort, Cap:Int)
+    => #if domainSort(At, A, "BOOL.Bool") #then minInt(2, Cap)
+       #else #if domainSort(At, A, "INT.Int") orBool domainSort(At, A, "STRING.String") #then Cap
+       #else #if domainSort(At, A, "MINT.MInt") #then finMintLb(resultWidth(A), Cap) #else 1 #fi #fi #fi
+  rule finCap(N:Int, Cap:Int) => minInt(N, Cap)
+  rule finDeclArgs(sym(_, As:KoreSorts, _, _)) => As
+  rule finDeclArgs(_) => .KoreSorts [owise]
+  rule finDeclSorts(sym(_, As:KoreSorts, R:KoreSort, _)) => `kore'Sorts`(R, As)
+  rule finDeclSorts(_) => .KoreSorts [owise]
+  // A sort all of whose constructors take it (Bool-dispatched on a constructor C that takes its own
+  // result sort S, S with no sort parameter, no hook, no domain values and no sort below it).
+  rule finBaseAny(facts(Fu, Di, In, At, Sy)) => finBaseIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule finBaseIn(_, .List) => false
+  rule finBaseIn(Fa, ListItem(C:KoreSymbolId) L) => finNoBase(Fa, C) orBool finBaseIn(Fa, L)
+  rule finBaseIn(Fa, ListItem(_) L) => finBaseIn(Fa, L) [owise]
+  rule finNoBase(facts(Fu, _, _, At, Sy), C:KoreSymbolId) => finNoBaseAt(finPlainCtor(Fu, At, Sy, C), At, Sy, C)
+  rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), keys_list(Sy))
+  rule finNoBaseAt(false, _, _, _) => false
+  rule finPlainCtor(Fu, At, Sy, C:KoreSymbolId)
+    => symHas(At, C, #token("constructor", "KoreId")) andBool finTakes({Sy:Map [ C ]}:>SymDecl, resultOf({Sy:Map [ C ]}:>SymDecl))
+       andBool finPlainDecl(Fu, At, {Sy:Map [ C ]}:>SymDecl)
+    requires C in_keys(Sy)
+  rule finPlainCtor(_, _, _, _) => false [owise]
+  rule finPlainDecl(Fu, At, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _)) => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu
+  rule finPlainDecl(_, _, _) => false [owise]
+  rule finPlainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => finPlainAttrs({At:Map [ N ]}:>List) requires N in_keys(At)
+  rule finPlainSort(_, _) => false [owise]
+  rule finPlainAttrs(.List) => true
+  rule finPlainAttrs(ListItem(A:KoreApp) L)
+    => notBool (attrNamed(A, #token("hook", "KoreId")) orBool attrNamed(A, #token("hasDomainValues", "KoreId"))) andBool finPlainAttrs(L)
+  rule finPlainAttrs(ListItem(_) L) => finPlainAttrs(L) [owise]
+  rule finAllTake(_, _, _, .List) => true
+  rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L) => finTakes({Sy:Map [ D ]}:>SymDecl, S) andBool finAllTake(At, Sy, S, L)
+    requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S)
+  // A constructor whose result is a sort variable is a generator at S too, and takes no S.
+  rule finAllTake(At, Sy, _:KoreSort, ListItem(D:KoreSymbolId) _:List) => false
+    requires symHas(At, D, #token("constructor", "KoreId")) andBool D in_keys(Sy) andBool finVarResult({Sy:Map [ D ]}:>SymDecl)
+  rule finAllTake(At, Sy, S:KoreSort, ListItem(_) L) => finAllTake(At, Sy, S, L) [owise]
+  rule finVarResult(sym(_, _, _:KoreId, _)) => true
+  rule finVarResult(_) => false [owise]
+  rule finTakes(sym(_, As:KoreSorts, _, _), S:KoreSort) => sortAmong(S, As)
+  rule finTakes(_, _) => false [owise]
+  // A written apart pair at a sort hooked BOOL.Bool or MINT.MInt (Bool-dispatched on a symbol of
+  // such a result sort): the ticket KK-NOMODEL-FINITE-APART (k-rust-a8's ruling (c), 2026-11-30).
+  rule finApartOpen(facts(_, Di, _, At, Sy)) => finApartIn(Di, At, Sy, keys_list(Sy))
+  rule finApartIn(_, _, _, .List) => false
+  rule finApartIn(Di, At, Sy, ListItem(F:KoreSymbolId) L) => finApartAt(finFiniteSym(At, Sy, F), Di, F, keys_list(Sy)) orBool finApartIn(Di, At, Sy, L)
+  rule finApartIn(Di, At, Sy, ListItem(_) L) => finApartIn(Di, At, Sy, L) [owise]
+  rule finApartAt(true, Di, F:KoreSymbolId, Gs) => finApartAny(Di, F, Gs)
+  rule finApartAt(false, _, _, _) => false
+  rule finApartAny(_, _, .List) => false
+  rule finApartAny(Di, F:KoreSymbolId, ListItem(G:KoreSymbolId) L) => dpair(F, G) in Di orBool finApartAny(Di, F, L)
+  rule finApartAny(Di, F:KoreSymbolId, ListItem(_) L) => finApartAny(Di, F, L) [owise]
+  rule finFiniteSym(At, Sy, F:KoreSymbolId) => finFiniteDecl(At, {Sy:Map [ F ]}:>SymDecl) requires F in_keys(Sy)
+  rule finFiniteSym(_, _, _) => false [owise]
+  rule finFiniteDecl(At, sym(_, _, S:KoreSort, _)) => domainSort(At, S, "BOOL.Bool") orBool domainSort(At, S, "MINT.MInt")
+  rule finFiniteDecl(_, _) => false [owise]
+  // MINT.MInt at a literal width: the count and the one-way recursive shape, as at Bool.
+  rule finMint(facts(Fu, Di, In, At, Sy)) => finMintIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule finMintIn(_, .List) => false
+  rule finMintIn(Fa, ListItem(C:KoreSymbolId) L)
+    => finMintClash(Fa, C) orBool finCountNoModel(Fa, C, "MINT.MInt") orBool finMintIn(Fa, L)
+  rule finMintIn(Fa, ListItem(_) L) => finMintIn(Fa, L) [owise]
+  rule finMintClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId)
+    => oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy andBool valuedAt(facts(Fu, Di, In, At, Sy), C)
+       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, C, keys_list(Sy))))
+    requires finHookedCtor(At, Sy, C, "MINT.MInt") andBool finTakes({Sy:Map [ C ]}:>SymDecl, resultOf({Sy:Map [ C ]}:>SymDecl))
+             andBool finCapOf(At, resultOf({Sy:Map [ C ]}:>SymDecl)) >Int 0
+  rule finMintClash(_, _) => false [owise]
+  // An injection into a sort hooked BOOL.Bool: some sort of a declaration lies below it in the
+  // written subsort relation's closure (subBelow, section 18).
+  rule finBoolSorts(_, _, .List, Acc) => Acc
+  rule finBoolSorts(At, Sy, ListItem(D:KoreSymbolId) L, Acc) => finBoolSorts(At, Sy, L, finAddSorts(At, finDeclSorts({Sy:Map [ D ]}:>SymDecl), Acc))
+    requires D in_keys(Sy)
+  rule finBoolSorts(At, Sy, ListItem(_) L, Acc) => finBoolSorts(At, Sy, L, Acc) [owise]
+  rule finAddSorts(_, .KoreSorts, Acc) => Acc
+  rule finAddSorts(At, `kore'Sorts`(X:KoreSort, Xs:KoreSorts), Acc) => finAddSorts(At, Xs, Acc ListItem(X))
+    requires (domainSort(At, X, "BOOL.Bool") orBool domainSort(At, X, "MINT.MInt")) andBool notBool X in Acc
+  rule finAddSorts(At, `kore'Sorts`(_:KoreSort, Xs:KoreSorts), Acc) => finAddSorts(At, Xs, Acc) [owise]
+  rule finInjOpen(_, _, _, .List) => false
+  rule finInjOpen(_, _, .List, Bs) => false requires Bs =/=K .List
+  rule finInjOpen(Fu, Sy, ListItem(D:KoreSymbolId) L, Bs) => finInjInto(Fu, finDeclSorts({Sy:Map [ D ]}:>SymDecl), Bs) orBool finInjOpen(Fu, Sy, L, Bs)
+    requires D in_keys(Sy) andBool Bs =/=K .List
+  rule finInjOpen(Fu, Sy, ListItem(_) L, Bs) => finInjOpen(Fu, Sy, L, Bs) [owise]
+  rule finInjInto(_, .KoreSorts, _) => false
+  rule finInjInto(Fu, `kore'Sorts`(X:KoreSort, Xs:KoreSorts), Bs) => finBelowAny(Fu, X, Bs) orBool finInjInto(Fu, Xs, Bs)
+  rule finBelowAny(_, _, .List) => false
+  rule finBelowAny(Fu, X:KoreSort, ListItem(B:KoreSort) L) => (X =/=K B andBool subBelow(X, B) in Fu) orBool finBelowAny(Fu, X, L)
+  rule finBelowAny(Fu, X:KoreSort, ListItem(_) L) => finBelowAny(Fu, X, L) [owise]
+  syntax String ::= finCarrierEntry()  [function, total, symbol(finCarrierEntry)]
+                  | ticketFinCarrier() [function, total, symbol(ticketFinCarrier)]
+                  | finBaseEntry()      [function, total, symbol(finBaseEntry)]
+                  | finMintEntry()      [function, total, symbol(finMintEntry)]
+                  | ticketFinApart()    [function, total, symbol(ticketFinApart)]
+  rule finCarrierEntry() => "kk:t405-hook-attribute"
+  rule ticketFinCarrier() => "KK-NOMODEL-FINITE-CARRIER"
+  rule ticketFinApart() => "KK-NOMODEL-FINITE-APART"
+  rule finBaseEntry() => "kk:t710-ctor-terms-finite"
+  rule finMintEntry() => "kk:t810-mint-carrier"
   //
   // kk:t464-total-attribute-alone, parameter total-attribute-meaning, default at-least-one. The
   // reading's statement: total{}() on a symbol that carries no function{}() "states that every
@@ -3709,7 +4121,7 @@ module KORE-NATIVE
     => mergeSub(Fa, acc(Th, B, C, worse(W, valuesIn(Fa, {Th:Map [ V ]}:>KorePattern))), Th2, Vs)
     requires V in_keys(Th) andBool Th:Map [ V ] ==K Th2:Map [ V ]
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs)
-    => mergeSub(Fa, conflict(acc(Th, B, C, W), match(Fa, {Th:Map [ V ]}:>KorePattern, {Th2:Map [ V ]}:>KorePattern)), Th2, Vs)
+    => mergeSub(Fa, conflict(acc(Th, B, C, W), sameAt(Fa, {Th:Map [ V ]}:>KorePattern, {Th2:Map [ V ]}:>KorePattern)), Th2, Vs)
     requires V in_keys(Th) andBool Th:Map [ V ] =/=K Th2:Map [ V ]
   rule conflict(acc(Th, B, _, W), apart) => acc(Th, B, true, W)
   rule conflict(acc(Th, B, C, W), undecided(A:Answer)) => acc(Th, B, C, worse(W, why(A)))
@@ -3774,6 +4186,203 @@ module KORE-NATIVE
   rule subst(_, P:KorePattern) => P [owise]
   rule substAll(_, .KorePatterns) => .KorePatterns
   rule substAll(Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(subst(Th, P), substAll(Th, Ps))
+
+  // ---------------------------------------------------------------- 4b. a start with free variables (NONGROUND)
+  //
+  // A start that holds element variables, built of non-function heads matched structurally (ctorSym,
+  // with or without constructor{}()) and injections (injApp) over them and nothing else (ngStart): no
+  // function, hook, domain value or connective, so no evaluation reads a variable. At each valuation each variable denotes one element
+  // (kk:t750-element-variable (2)), and the start one state there. What kore.k reads of it, and only
+  // that, is the part of its run that is the same at every valuation and in every model:
+  //   - a left side's variable binds any subterm, a variable among them, at every valuation alike;
+  //   - a variable met twice by a left side (mergeSub) at two subterms U and W of the start: where
+  //     both are ground, they are compared as before (match); where one is a variable Y and the other
+  //     holds Y below the family's constructors, with or without injections along the written subsort
+  //     relation between them (cycleIn), every sort on the path with no sort hook, the two are apart
+  //     at every valuation (rules t710-generated-acyclic and t711-injection-inclusion, below; at a
+  //     hooked sort the cycle is possible, FINFOLLOW2); any other pair is undecided,
+  //     KK-WAVE0-S2-NONGROUND, as is a left side's application or domain value met at a variable
+  //     (the match is that variable's value, which varies by valuation);
+  //   - the state steps only where no verdict that bears is undecided, no rule of the run's sort
+  //     with a requires matches (its requires would be judged at a valuation holding the variable),
+  //     a rule matches, and every successor is ground or built as the start is over the start's
+  //     variables (ngSteps); such a successor is read as the start is, by the same guards. A state
+  //     with a free variable no rule applies to (a final holding one), and every other case,
+  //     answers KK-WAVE0-S2-NONGROUND: its end would hold a free variable, or vary by valuation.
+  //     Such an end is ruled (k-rust-a8's ruling of 2026-11-30, ../SCHEMA.md 2.3, the finals row:
+  //     it is read at each valuation of the start's free variables, a conditioned list over them
+  //     where the step varies), and kore.k does not
+  //     build it yet: section 5b's split admits no verdict undecided by valuation, its finals are
+  //     written with every variable renamed as a bound one (condAlpha), and a state under
+  //     conditions is judged without ngSteps's guards.
+  syntax Bool ::= ngStart(Map, Map, KorePattern)   [function, total, symbol(ngStart)]
+                | ngCtor(Map, Map, KorePattern)    [function, total, symbol(ngCtor)]
+                | ngCtors(Map, Map, KorePatterns)  [function, total, symbol(ngCtors)]
+  rule ngStart(Sy, At, P:KorePattern) => fnTerm(Sy, At, P, true) andBool ngCtor(Sy, At, P)
+  rule ngCtor(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule ngCtor(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => ctorSym(Sy, At, F) andBool ngCtors(Sy, At, Ps)
+  rule ngCtor(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns))
+    => injApp(Sy, At, `kore'App`(F, `kore'Sorts`(S, Ss), Ps)) andBool ngCtors(Sy, At, Ps)
+  rule ngCtor(_, _, _) => false [owise]
+  rule ngCtors(_, _, .KorePatterns) => true
+  rule ngCtors(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ngCtor(Sy, At, P) andBool ngCtors(Sy, At, Ps)
+
+  // The start's valuation: each free variable its own element (begin, section 5).
+  syntax Map ::= startVals(KorePattern)          [function, total, symbol(startVals)]
+               | selfVals(KorePattern, Map)      [function, total, symbol(selfVals)]
+               | selfValsAll(KorePatterns, Map)  [function, total, symbol(selfValsAll)]
+  rule startVals(P:KorePattern) => selfVals(P, .Map)
+  rule selfVals(`kore'ElemVar`(X:KoreId, S:KoreSort), M) => M [ `kore'ElemVar`(X, S) <- `kore'ElemVar`(X, S) ]
+  rule selfVals(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), M) => selfValsAll(Ps, M)
+  rule selfVals(_, M) => M [owise]   // ngStart admits no other form that holds a variable
+  rule selfValsAll(.KorePatterns, M) => M
+  rule selfValsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), M) => selfValsAll(Ps, selfVals(P, M))
+
+  // A state the step reads with a free variable (explore, ngJudged): no undecided verdict that
+  // bears, no requires, a least matched number, and every successor of that number read as the
+  // start is (ngSucc). Such a successor U is subst(Th, R) for a matched rule: Th binds each
+  // variable of the left side to a subterm of the state, so U's free variables are the state's,
+  // hence the start's (a rule whose right side has a variable its left side lacks is not read,
+  // allFormed). At each valuation of the start's variables U then denotes one element
+  // where it is built as ngStart admits a start, constructor heads and injections over variables
+  // (kk:t750-element-variable (2); its one-value facts are checked at the step, steppedWhy), and
+  // the run goes on from it as from the start: explore reads it again here, its verdicts by the
+  // same guards, so a verdict that varies by valuation keeps the ticket (k-rust-a8's per-valuation
+  // ruling of 2026-11-30, ../SCHEMA.md 2.3's finals row: at every valuation the run steps the
+  // start's element to U's). A ground successor is read as before. A successor that holds a
+  // variable not the start's, or holds one below a function, a domain value or a connective (its
+  // value would be computed from the variable's), stops the step at the ticket.
+  // A state with a free variable that no rule of the least number reaches (noLeast) is a final
+  // holding a free variable of the start: the ruling admits it, but its end form, a final written
+  // over the start's variables and alpha-renamed with the conditioned ends' bound ones, is ENDNORM's
+  // and CONDALPHA's, not yet landed; until then such a run answers the ticket (ngSteps false).
+  syntax Bool ::= ngSteps(Map, Map, Set, List, Least)  [function, total, symbol(ngSteps)]
+                | ngPend(List)                         [function, total, symbol(ngPend)]
+                | ngSuccs(Map, Map, Set, List, Int)    [function, total, symbol(ngSuccs)]
+                | ngSucc(Map, Map, Set, KorePattern)   [function, total, symbol(ngSucc)]
+  rule ngSteps(Sy, At, Vs, Res, least(I)) => relevantWhy(Res, least(I)) ==K noWhy andBool notBool ngPend(Res) andBool ngSuccs(Sy, At, Vs, Res, I)
+  rule ngSteps(_, _, _, _, noLeast) => false
+  rule ngPend(.List) => false
+  rule ngPend(ListItem(pend(_, _, _, _)) _) => true
+  rule ngPend(ListItem(_) Rs) => ngPend(Rs) [owise]
+  rule ngSuccs(_, _, _, .List, _) => true
+  rule ngSuccs(Sy, At, Vs, ListItem(res(J, matched(Th), R:KorePattern)) Rs, I) => ngSucc(Sy, At, Vs, subst(Th, R)) andBool ngSuccs(Sy, At, Vs, Rs, I)
+    requires J ==Int I
+  rule ngSuccs(Sy, At, Vs, ListItem(_) Rs, I) => ngSuccs(Sy, At, Vs, Rs, I) [owise]
+  rule ngSucc(Sy, At, Vs, U:KorePattern) => freeVars(U, .Set) ==K .Set orBool (freeVars(U, .Set) <=Set Vs andBool ngStart(Sy, At, U))
+
+  // A left side's application or domain value at a variable of the state: whether the variable's
+  // element is in it varies by valuation. Tried before the collection, buffer and t764 rules.
+  rule match(_, `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), `kore'ElemVar`(_:KoreId, _:KoreSort))
+    => undecided(unsupported(ticketNonGround())) [priority(25)]
+  rule match(_, \dv { _:KoreSort } ( _:KoreString ), `kore'ElemVar`(_:KoreId, _:KoreSort))
+    => undecided(unsupported(ticketNonGround())) [priority(25)]
+
+  // Two subterms of the state a variable met twice binds (mergeSub): ground, compared by match;
+  // with a variable, apart where one is a variable on a cycle the family's finiteness excludes
+  // (cycleIn), else undecided.
+  syntax Match ::= sameAt(Facts, KorePattern, KorePattern)             [function, total, symbol(sameAt)]
+                 | sameAtBy(Bool, Facts, KorePattern, KorePattern)     [function, total, symbol(sameAtBy)]
+                 | cycleVerdict(Bool)                                  [function, total, symbol(cycleVerdict)]
+  rule sameAt(Fa, U:KorePattern, W:KorePattern) => sameAtBy(freeVars(U, .Set) ==K .Set andBool freeVars(W, .Set) ==K .Set, Fa, U, W)
+  rule sameAtBy(true, Fa, U:KorePattern, W:KorePattern) => match(Fa, U, W)
+  rule sameAtBy(false, Fa, U:KorePattern, W:KorePattern) => cycleVerdict(cycleIn(Fa, U, W) orBool cycleIn(Fa, W, U))
+  rule cycleVerdict(true) => apart
+  rule cycleVerdict(false) => undecided(unsupported(ticketNonGround()))
+
+  // cycleIn(Fa, Y, T): Y is a variable that T holds strictly below a path of symbols each of which is
+  // a constructor of a family (cycFam) or an injection along the written subsort relation (cycInj),
+  // at least one a constructor, and no constructor's result sort or injection's target sort on it
+  // carries a sort hook (cycUnhooked, below). Then Y = T has no solution:
+  //   - kk:t710-ctor-terms-finite, parameter constructor-terms-finite, default generated (KCore's
+  //     registry): every element of each sort of a family is the value of a finite term of the
+  //     family's constructors, and with no confusion no element is a proper subterm of itself, so an
+  //     equation X = c(..., X, ...) at a constructor c of the family has no solution (the reading's
+  //     consequence). Generation is this reading's own statement, a decided default taken (native/
+  //     DEFAULTS.toml): kk:t396-ctor-attribute-alone's constructors-unless-equated states no junk,
+  //     "every element of the sort built by one of the symbols", the one-step pattern, which gives
+  //     no acyclicity. A constructor of the family is one the constructors property holds of, under
+  //     kk:t396-ctor-attribute-alone's default constructors-unless-equated a symbol that carries
+  //     constructor{}() and heads no equation (ctorOneWay), not of SortK{} (ctorDecl: K's sequences'
+  //     finiteness is kk:t104-kseq-attributes's point (c)). No confusion is what gives acyclicity
+  //     (t710 (1)), so the sort of each constructor on the path must hold no symbol that carries
+  //     constructor{}() and heads an equation (cycSortClean): such a symbol's terms may share an
+  //     element with another constructor's, and finiteness alone excludes no cycle there. The
+  //     alternative one-step (mutation t710-one-step-taken: the rule gives false) states neither
+  //     finiteness nor acyclicity: the verdict is undecided.
+  //   - kk:t711-ctor-cycle-through-inj, parameter constructor-cycle-through-injection, default
+  //     injection-inclusion (KCore's registry): under generated the finite construction passes
+  //     through an injection inj{A,B} along the written subsort relation, the closure of the subsort
+  //     axioms (subBelow, section 18), inj{A,B}(v) being v taken as an element of B, so the cycle
+  //     X = c(..., inj{A,B}(... X ...), ...) has no solution where c is a constructor of the family.
+  //     An injection at an unwritten pair, and a cycle through injections alone, are outside it (t711
+  //     (7)): the path holds a constructor, and the pair is in the closure. The alternative
+  //     injection-leaf (mutation t711-injection-leaf-taken: the rule gives false) stops the
+  //     construction at the injection: the verdict is undecided.
+  // A cycle below a function, a collection, a domain value or a connective is not read (t711 (7)).
+  syntax Bool ::= cycleIn(Facts, KorePattern, KorePattern)                 [function, total, symbol(cycleIn)]
+                | cycBelow(Facts, KorePattern, KorePattern, Bool)            [function, total, symbol(cycBelow)]
+                | cycAt(Bool, Bool, Facts, KorePattern, KorePatterns, Bool)  [function, total, symbol(cycAt)]
+                | cycArgs(Facts, KorePattern, KorePatterns, Bool)            [function, total, symbol(cycArgs)]
+                | cycFam(Facts, KoreSymbolId)                                [function, total, symbol(cycFam)]
+                | cycInj(Facts, KoreSymbolId, KoreSorts)                     [function, total, symbol(cycInj)]
+                | cycSortClean(List, Set, Map, Map, KoreSort)                [function, total, symbol(cycSortClean)]
+                | cycResIs(Map, KoreSymbolId, KoreSort)                      [function, total, symbol(cycResIs)]
+  rule cycleIn(Fa, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => cycBelow(Fa, `kore'ElemVar`(X, S), T, false)
+  rule cycleIn(_, _, _) => false [owise]
+  rule cycBelow(_, Y:KorePattern, `kore'ElemVar`(X:KoreId, S:KoreSort), C:Bool) => C andBool Y ==K `kore'ElemVar`(X, S)
+  rule cycBelow(Fa, Y:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), C:Bool)
+    => cycAt(cycFam(Fa, F) andBool Ss ==K .KoreSorts, cycInj(Fa, F, Ss), Fa, Y, Ps, C)
+  rule cycBelow(_, _, _, _) => false [owise]
+  rule [t710-generated-acyclic]: cycAt(true, _, Fa, Y:KorePattern, Ps:KorePatterns, _) => cycArgs(Fa, Y, Ps, true)
+  rule [t711-injection-inclusion]: cycAt(false, true, Fa, Y:KorePattern, Ps:KorePatterns, C:Bool) => cycArgs(Fa, Y, Ps, C)
+  rule cycAt(false, false, _, _, _, _) => false
+  rule cycArgs(_, _, .KorePatterns, _) => false
+  rule cycArgs(Fa, Y:KorePattern, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), C:Bool) => cycBelow(Fa, Y, P, C) orBool cycArgs(Fa, Y, Ps, C)
+  rule cycFam(facts(Fu, _, _, At, Sy), F:KoreSymbolId)
+    => ctorOneWay(Fu, At, F) andBool ctorDecl({Sy:Map [ F ]}:>SymDecl)
+       andBool cycSortClean(keys_list(Sy), Fu, At, Sy, resultOf({Sy:Map [ F ]}:>SymDecl))
+       andBool cycUnhooked(At, resultOf({Sy:Map [ F ]}:>SymDecl))
+    requires F in_keys(Sy)
+  rule cycFam(_, _) => false [owise]
+  rule cycInj(facts(Fu, _, _, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
+    => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(keys_list(Sy), Fu, At, Sy, B)
+       andBool cycUnhooked(At, B)
+  rule cycInj(_, _, _) => false [owise]
+  // A sort with a sort hook is outside both rules, at a constructor's result sort (cycFam) and at an
+  // injection's target sort (cycInj) (FINFOLLOW2, k-rust-a8's ruling Q2 of 2026-11-30, on
+  // kk:t396-ctor-attribute-alone (13)). The acyclicity above rests on every element of each sort on
+  // the path being the value of one finite term of the family's constructors, so that Y = T, Y held
+  // properly in T, would make a term its own proper subterm, of smaller size. At a sort with no hook
+  // that holds: the constructors are the sort's only generators. At a sort with a sort hook the
+  // domain values are generators too (t396 (13): no junk reads as every element being a constructor
+  // term or a domain value; kk:t405-hook-attribute's D gives them), and nothing makes a
+  // constructor's terms apart from the domain values: at a sort hooked INT.Int with s(T) : T, both
+  // s(n) = n + 1 and s the identity meet no junk, s's no confusion and generated (each integer is a
+  // domain value, a finite term), and the identity is cyclic. So the cycle is possible there under
+  // every reading of t396, t710 and t711, and the verdict stays undecided: KK-WAVE0-S2-NONGROUND,
+  // whose end is the list conditioned on the start's variables that section 4b does not build yet
+  // (native/controls/c2094, c2184, c2252). Not read: a written sentence, no erratum, that makes the
+  // constructor's terms apart from the domain values, which would bring the acyclicity back (the
+  // ruling's exception); kore.k keeps the ticket there too. A sort with hasDomainValues{}() and no
+  // hook is read as before, and a sort variable as a result or target sort is outside both rules.
+  // Before FINFOLLOW2 both rules read a hooked sort as any other (kore.k at ea56b28f88, where c2094
+  // and c2184 answered {other}). The run never reaches a cycle at a finite hooked carrier under a
+  // recursive constructor with a base apart from it: that theory has no model, and modelOf answers
+  // nomodel before any step (section 3, "no model at a finite hooked carrier"; c2185); a constructor
+  // with an argument at such a carrier that check does not decide answers its ticket there too
+  // (finOpen).
+  syntax Bool ::= cycUnhooked(Map, KoreSort)  [function, total, symbol(cycUnhooked)]
+  rule cycUnhooked(At, `kore'Sort'App`(N:KoreId, _:KoreSorts)) => notBool symHasNamed(At, N, #token("hook", "KoreId"))
+  rule cycUnhooked(_, _) => false [owise]
+  // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols) of result sort S carries
+  // constructor{}() and heads an equation (equatedSym, the facts' first Set).
+  rule cycSortClean(.List, _, _, _, _) => true
+  rule cycSortClean(ListItem(G:KoreSymbolId) L, Fu, At, Sy, S:KoreSort)
+    => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool equatedSym(G) in Fu andBool cycResIs(Sy, G, S)) andBool cycSortClean(L, Fu, At, Sy, S)
+  rule cycSortClean(ListItem(_) L, Fu, At, Sy, S:KoreSort) => cycSortClean(L, Fu, At, Sy, S) [owise]
+  rule cycResIs(Sy, G:KoreSymbolId, S:KoreSort) => resultOf({Sy:Map [ G ]}:>SymDecl) ==K S requires G in_keys(Sy)
+  rule cycResIs(_, _, _) => false [owise]
 
   // ---------------------------------------------------------------- 5. the search
   //
@@ -4056,12 +4665,14 @@ module KORE-NATIVE
   syntax KItem ::= "stepFrom"                                        [symbol(stepFrom)]
                  | sortChecked(SortOf, KorePattern)                  [symbol(sortChecked)]
                  | groundChecked(Bool, KoreSort, KorePattern)        [symbol(groundChecked)]
+                 | ngChecked(Bool, KoreSort, KorePattern)            [symbol(ngChecked)]
                  | prepared(Prep, Ctx, KorePattern)                  [symbol(prepared)]
                  | begin(Ctx, List, Map, KorePattern)                [symbol(begin)]     // context, rules, readings, the start
                  | begun(Ctx, List, Map, KorePattern, EvRes)         [symbol(begun)]
                  | explore(Ctx, List, Map, List, Set, Set, List)     [symbol(explore)]   // context, rules, readings, to visit, seen, finals (Set, List)
                  | judging(Ctx, List, Map, KorePattern, List, List, Set, Set, List)       [symbol(judging)]
                  | judged(Ctx, List, Map, KorePattern, List, Least, List, Set, Set, List) [symbol(judged)]
+                 | ngJudged(Ctx, List, Map, KorePattern, List, List, Set, Set, List)      [symbol(ngJudged)]
                  | stepAt(Ctx, List, Map, KorePattern, List, Int, StepEv, List, Set, Set, List) [symbol(stepAt)]
                  | stepped(Ctx, List, Map, KorePattern, List, List, Set, Set, List)       [symbol(stepped)]
                  | ended(RunEnd)                                     [symbol(ended)]
@@ -4087,7 +4698,14 @@ module KORE-NATIVE
        <answer> _ => unsupported(ticketUnruled()) </answer>
     [owise]
 
-  rule <k> groundChecked(false, _, P:KorePattern) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
+  // A start the ground gate refuses may still be read where its only departure from it is element
+  // variables, and it is built of non-function heads and injections over them (ngStart, section 4b,
+  // NONGROUND): at each valuation such a start denotes one element, its variables theirs
+  // (kk:t750-element-variable (2)), and section 4b reads it. Any other start answers the gate's
+  // ticket, KK-WAVE0-S2-NONGROUND at a variable among them.
+  rule <k> groundChecked(false, S:KoreSort, P:KorePattern) => ngChecked(ngStart(Sy, At, P), S, P) </k> <symbols> Sy </symbols> <attrs> At </attrs>
+  rule <k> ngChecked(true, S:KoreSort, P:KorePattern) => groundChecked(true, S, P) </k>
+  rule <k> ngChecked(false, _, P:KorePattern) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
        <answer> _ => unsupported(gateTicket(rhsGate(Sy, At, P, false))) </answer>
   // A theory the unit law leaves no model (section 3, "no model under the unit law") has no end
   // in a model: nomodel, before the rules of S are read (prepare) and before the start is. The check
@@ -4132,22 +4750,51 @@ module KORE-NATIVE
   // Then ARRAY's arrays (section 4, "the whole-text check of kk:t764-array-sort's point"), which reads
   // the facts alone, as the unit law's and t770's checks do: under t764's decided rest it leaves every
   // theory its models, and the run goes on; maps (the mutation t764-maps-taken) leaves a text that
-  // imports ARRAY none, nomodel of t764's reading maps, by its reading id. Each of these checks answers
-  // nomodel of a text that has none, so their order names which reason a text with two of them is
-  // answered by, and changes no other answer.
+  // imports ARRAY none, nomodel of t764's reading maps, by its reading id. Each of the nomodel checks
+  // from here to finMintBy answers nomodel of a text that has none, so their order names which reason
+  // a text with two of them is answered by, and changes no other answer; the two tickets after them
+  // (finOpenBy, finApartBy) come last, so a text one of these checks finds with no model is answered
+  // nomodel, not a ticket.
   syntax KItem ::= arrayMapsBy(Bool, Ctx, KoreSort, KorePattern) [symbol(arrayMapsBy)]
   rule <k> arrayMapsBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(t764MapsReading()) </answer>
   rule <k> arrayMapsBy(false, Cx, S:KoreSort, P:KorePattern) => cellCollBy(t260NoModel(cxFa(Cx)), Cx, S, P) </k>
   // Then a cell below its collection (section 18, "a cell below its collection"), which reads the
   // facts alone, as the unit law's and t770's checks do: under t260's decided one-cell-collection it
-  // leaves every theory a model, and the run goes on. Each of these checks answers nomodel of a text
-  // that has none, so their order names which reason a text with two of them is answered by, and
-  // changes no other answer.
+  // leaves every theory a model, and the run goes on. It is one of the nomodel checks above, so it
+  // too comes before the two tickets.
   syntax KItem ::= cellCollBy(Bool, Ctx, KoreSort, KorePattern) [symbol(cellCollBy)]
   rule <k> cellCollBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(t260ClashEntry()) </answer>
-  rule <k> cellCollBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> cellCollBy(false, Cx, S:KoreSort, P:KorePattern) => finResultBy(finNoModel(cxFa(Cx)), Cx, S, P) </k>
+  // Then the facts against a finite hooked carrier (section 3, "no model at a finite hooked
+  // carrier"), which read the facts alone too: nomodel(kk:t405-hook-attribute) where they meet it,
+  // the ticket where a constructor of such a sort is read by neither (finOpen), else the run.
+  syntax KItem ::= finResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finResultBy)]
+                 | finOpenBy(Bool, Ctx, KoreSort, KorePattern)   [symbol(finOpenBy)]
+  rule <k> finResultBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(finCarrierEntry()) </answer>
+  rule <k> finResultBy(false, Cx, S:KoreSort, P:KorePattern) => finBaseBy(finBaseAny(cxFa(Cx)), Cx, S, P) </k>
+  // Then a sort with no hook and no domain values all of whose constructors take it (FINCOUNT,
+  // FINFOLLOW, rule t710-generated-no-base): nomodel(kk:t710-ctor-terms-finite); then the count and
+  // the one-way recursive shape at a sort hooked MINT.MInt of a literal width:
+  // nomodel(kk:t810-mint-carrier); then the two tickets, finOpen's and a written apart pair's at a
+  // finite hooked carrier (finApartOpen, KK-NOMODEL-FINITE-APART).
+  syntax KItem ::= finBaseBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finBaseBy)]
+                 | finMintBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finMintBy)]
+  rule <k> finBaseBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(finBaseEntry()) </answer>
+  rule <k> finBaseBy(false, Cx, S:KoreSort, P:KorePattern) => finMintBy(finMint(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> finMintBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(finMintEntry()) </answer>
+  rule <k> finMintBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> finOpenBy(true, _, _, _) => .K </k>
+       <answer> _ => unsupported(ticketFinCarrier()) </answer>
+  rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => finApartBy(finApartOpen(cxFa(Cx)), Cx, S, P) </k>
+  syntax KItem ::= finApartBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finApartBy)]
+  rule <k> finApartBy(true, _, _, _) => .K </k>
+       <answer> _ => unsupported(ticketFinApart()) </answer>
+  rule <k> finApartBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
@@ -4273,8 +4920,10 @@ module KORE-NATIVE
 
   // The start is evaluated (kk:t10-fn-innermost); one element is where the search starts. A start
   // that denotes nothing has no element, so no configuration is reached from it and the finals are
-  // none (kk:t07-undefined-initial-term).
-  rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, .Map, P)) ... </k>
+  // none (kk:t07-undefined-initial-term). A start's free variable (section 4b) is evaluated at the
+  // valuation that gives it its own element (kk:t750-element-variable (2)): it stands as itself
+  // (startVals; .Map at a ground start).
+  rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, startVals(P), P)) ... </k>
   rule <k> begun(Cx, Rs, Sg, _, vals(ListItem(V:KorePattern))) => explore(Cx, Rs, Sg, ListItem(V), SetItem(V), .Set, .List) ... </k>
   rule <k> begun(_, _, _, _, vals(.List)) => ended(finalsEnd(.Set, .List)) ... </k>
   rule <k> begun(_, _, _, _, E) => ended(endOfEv(E)) ... </k>
@@ -4286,6 +4935,20 @@ module KORE-NATIVE
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
     requires notBool pCond in_keys(Sg)   // a run with no conditioned state (section 5b)
+     andBool freeVars(T, .Set) ==K .Set  // a ground state; a state with a free variable is section 4b's (ngJudged)
+  // A state with a free variable (the start, or a successor that holds the start's variables,
+  // section 4b): stepped only where its step is the same at every valuation, and every successor
+  // read as the start is (ngSteps); else KK-WAVE0-S2-NONGROUND, the ticket of an end kore.k does not
+  // build yet (section 4b).
+  rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
+        => ngJudged(Cx, Rs, Sg, T, results(Cx, Sg, Rs, T), Q, Seen, Fs, FL) ... </k>
+    requires notBool pCond in_keys(Sg) andBool freeVars(T, .Set) =/=K .Set
+  rule <k> ngJudged(Cx, Rs, Sg, T:KorePattern, Res, Q, Seen, Fs, FL) => judged(Cx, Rs, Sg, T, Res, leastBound(Res), Q, Seen, Fs, FL) ... </k>
+       <symbols> Sy </symbols> <attrs> At </attrs> <start> P:KorePattern </start>
+    requires ngSteps(Sy, At, freeVars(P, .Set), Res, leastBound(Res))
+  rule <k> ngJudged(_, _, _, _, Res, _, _, _, _) => ended(stopEnd(unsupported(ticketNonGround()))) ... </k>
+       <symbols> Sy </symbols> <attrs> At </attrs> <start> P:KorePattern </start>
+    requires notBool ngSteps(Sy, At, freeVars(P, .Set), Res, leastBound(Res))
   // The verdicts, the requires judged as far as a number bears (judgeReqs, above), once; then the
   // least number they bound (leastBound).
   rule <k> judging(Cx, Rs, Sg, T:KorePattern, Res, Q, Seen, Fs, FL) => judged(Cx, Rs, Sg, T, Res, leastBound(Res), Q, Seen, Fs, FL) ... </k>
@@ -4360,7 +5023,11 @@ module KORE-NATIVE
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K true
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
-    requires (Sg[pBlocks] orDefault blocksDefault()) ==K false
+    requires (Sg[pBlocks] orDefault blocksDefault()) ==K false andBool freeVars(T, .Set) ==K .Set
+  // A state with a free variable (section 4b): the next number's verdicts are read as its first were.
+  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
+        => ngJudged(Cx, Rs, Sg, T, dropAt(Res, I), Q, Seen, Fs, FL) ... </k>
+    requires (Sg[pBlocks] orDefault blocksDefault()) ==K false andBool freeVars(T, .Set) =/=K .Set
   // The decided default (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27): kk:t03-applied-rule-blocks,
   // parameter rule-blocks-with-undefined-result, reading applied-blocks. Its statement: "Whether a
   // rule applies is decided by its left side and its requires": a rule whose left side matches and
@@ -4546,7 +5213,13 @@ module KORE-NATIVE
         => judging(Cx, Rs, Sg [ pCond <- C ], T, judgeReqs(Cx, Sg [ pCond <- C ], condResults(Cx, Sg [ pCond <- C ], Rs, T)), Q, Seen, Fs, FL) ... </k>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => explore(Cx, Rs, Sg, ListItem(cst(T, condsOf(Sg))) Q, Seen, Fs, FL) ... </k>
-    requires pCond in_keys(Sg)
+    requires pCond in_keys(Sg) andBool freeVars(T, .Set) ==K .Set
+  // A queued state that holds a free variable of the start (section 4b: a successor read as the start
+  // is) once a ground state has split the run: its verdicts would be judged without ngSteps's guards
+  // and its finals written with the start's variables renamed as bound ones (condAlpha), so the end,
+  // conditioned both on the split and on the valuation, is not built: KK-WAVE0-S2-NONGROUND.
+  rule <k> explore(_, _, Sg, ListItem(T:KorePattern) _, _, _, _) => ended(stopEnd(unsupported(ticketNonGround()))) ... </k>
+    requires pCond in_keys(Sg) andBool freeVars(T, .Set) =/=K .Set
 
   // The verdicts at a state under conditions: a ground left side with no requires that the state's
   // predicates say it meets is matched ([t14-condnf-decided]), one it is cut by, or whose cut a
@@ -5982,7 +6655,7 @@ module KORE-NATIVE
   rule consArg(E, argVals(_)) => argStop(E) requires notBool isValue(E)
   rule consArg(E1, argStop(E2)) => argStop(worseEv(E1, E2)) requires notBool isValue(E1)
 
-  // An application: of a constructor-like symbol (ctorSym), the term of its arguments' values; of
+  // An application: of a non-function head (ctorSym), the term of its arguments' values; of
   // a function symbol (fnSym), its value (apply); of any other symbol, unsupported. ctorSym and
   // fnSym exclude each other (function), and one test chooses.
   syntax SymKind ::= "ctorKind"  [symbol(ctorKind)]
@@ -7404,11 +8077,20 @@ module KORE-NATIVE
   // its variables at the places the law names (the same variable where the law repeats one), and its
   // unit and inner concatenation by their hooks and sorts, not by name or by the sentence's
   // attributes. A premise is not read: an implication whose conclusion holds at every valuation holds.
+  // At a Set or a Map cell collection's sort S, F the symbol at S hooked with S's own domain's concat
+  // hook, the same sentences are read the same way (rule t405-hook-eq-order-cell-sort, below):
+  // kk:t405-hook-attribute [ruling.kore] (5) states kk:t34-collection-values's [ruling.kore] (2) at S
+  // (t34 [ruling.kore] (4)), its order sentences (b) included, and at a SET collection it states them
+  // "whichever answer the point below gets", kk:t207-hook-result-sort (5)'s shared instance: so under
+  // each of t207's readings the units and associativity at S are sentences the hook convention already
+  // states, and the written ones state nothing beside them. A List cell collection's sort is not read
+  // here (c1Sym's cellSym admits none: t207 (6)'s point).
   // Not decided here, and kept on F's eqTicket: a sentence of another form, Set's and Map's
-  // commutativity among them (which kompile 7.1.337 does not write), and every sentence at a cell
-  // collection's sort (kk:t405-hook-attribute [ruling.kore] (5), kk:t207-hook-result-sort (5)).
+  // commutativity among them (which kompile 7.1.337 does not write).
   // Set's idempotency sentence at the library's Set sort is no sentence of the theory
-  // (kk:t35-set-concat-overlap [ruling.kore] (4); erratumOf, section 3), so it never reaches here.
+  // (kk:t35-set-concat-overlap [ruling.kore] (4); erratumOf, section 3), nor at a Set cell
+  // collection's sort, where it is held open (kk:t207-hook-result-sort [ruling.kore] (3), rule
+  // t207-held-open-cell-set-idem, section 3): neither reaches here.
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax Map ::= ccKeep(Map, Map, Map)                       [function, total, symbol(ccKeep)]   // f |-> its eqn List, attributes, symbols
                | ccKeepKeys(Map, Map, Map, List)             [function, total, symbol(ccKeepKeys)]
@@ -7433,8 +8115,10 @@ module KORE-NATIVE
   rule ccUnitHook("SET.concat")  => "SET.unit"
   rule ccUnitHook("MAP.concat")  => "MAP.unit"
   rule ccUnitHook(_) => "" [owise]
-  // F at the library's signature (c1Sig alone: a cell collection's sort is not read here).
-  rule ccConcat(Sy, At, F:KoreSymbolId) => ccConcatHook(hookOf(At, F)) andBool c1Sig(Sy, At, {Sy:Map [ F ]}:>SymDecl, cSigOf(hookOf(At, F)))
+  // F at the library's signature (c1Sig), or at a Set or a Map cell collection's sort with its own
+  // domain's concat hook (c1Or's cellSym, as c1Sym reads it; kk:t405-hook-attribute [ruling.kore] (5),
+  // kk:t34-collection-values [ruling.kore] (4)).
+  rule [t405-hook-eq-order-cell-sort]: ccConcat(Sy, At, F:KoreSymbolId) => ccConcatHook(hookOf(At, F)) andBool c1Or(c1Sig(Sy, At, {Sy:Map [ F ]}:>SymDecl, cSigOf(hookOf(At, F))), Sy, At, F)
     requires F in_keys(Sy)
   rule ccConcat(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule ccKeep(E, At, Sy) => ccKeepKeys(E, At, Sy, keys_list(E))
@@ -14976,12 +15660,11 @@ module KORE-NATIVE
   // A token Infinity is one element (KDFLOAT7): under both of kk:t144-float-comparisons's readings
   // it names one value of its suffix's format in each interpretation (ends: the value above, or
   // below, every other; rest: some value of the format), as t90 (3) reads the token, and the
-  // registry decides ends (parameter float-infinity-token-order). A match of a token keeps the
-  // ticket it had (fInfMatchWhy, below), and only the one-value fact changes: kore.k does not
-  // decide when a token and a literal of other text name one datum (two spellings of one token,
-  // Infinity and +Infinity, or Infinityf and Infinityp24x8; a token against a number), which no
-  // registry row reads. A token against a past-range literal is t90's decided point instead
-  // (t90-out-of-range-match-token, below).
+  // registry decides ends (parameter float-infinity-token-order). A match of a token against a
+  // literal of other text is decided where the literal is a token (t90-infinity-token-spellings-one,
+  // below), a number (t144-infinity-token-number-apart) or a past-range literal
+  // (t90-out-of-range-match-token); against a NaN literal or a literal kore.k does not compute it
+  // keeps the ticket it had (fInfMatchWhy, below).
   rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => noWhy
   // A literal at or above its format's overflow threshold (fcRange, below; KDFLOAT8, KDT90):
   // kk:t90-float-literal-forms's point out-of-range-literal, ruled overflow-to-infinity (a8, KDT90;
@@ -15000,14 +15683,50 @@ module KORE-NATIVE
   // fVal); a match of one \dv text is matched before (dvMatchBy(true, ..)). Under rest a past-range
   // literal names a datum the text leaves open, so it is neither stated one with a number nor apart
   // from it (the reading's consequence: no point that depends on which datum is stated). A token
-  // against a past-range literal under overflow-to-infinity (fOvf) is not this rule's: it is decided
-  // below (t90-out-of-range-match-token), so the side condition leaves that pair out, either order.
+  // against another token, a number or a past-range literal under overflow-to-infinity (fOvf) is not
+  // this rule's: each pair is decided below (fInfMet), so the side condition leaves those pairs out,
+  // either order. What stays here at a token: a NaN literal, and a literal kore.k does not compute
+  // (KK-WAVE0-S2-FLOAT-INFINITY against that literal's ticket).
   syntax Why ::= fInfMatchWhy(FDat) [function, total, symbol(fInfMatchWhy)]
   rule fInfMatchWhy(fInf(_, _, _)) => why(unsupported(ticketFloatInfinity()))
   rule fInfMatchWhy(fSome(T)) => why(unsupported(T)) requires T ==String ticketFloatRange()
   rule fInfMatchWhy(D) => litWhy(dvLitFloat(D)) [owise]
   rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
-    requires (isFInf(A) andBool notBool isFOvf(B)) orBool (isFInf(B) andBool notBool isFOvf(A)) orBool isFRange(A) orBool isFRange(B) [priority(40)]
+    requires (isFInf(A) andBool notBool fInfMet(B)) orBool (isFInf(B) andBool notBool fInfMet(A)) orBool isFRange(A) orBool isFRange(B) [priority(40)]
+  // The literals a token's match is decided against (SMALL3, KK-WAVE0-S2-FLOAT-INFINITY's token part):
+  // another token, a number (fVal) and a past-range literal under overflow-to-infinity (fOvf).
+  syntax Bool ::= fInfMet(FDat) [function, total, symbol(fInfMet)]
+  rule fInfMet(fInf(_, _, _)) => true
+  rule fInfMet(fVal(_)) => true
+  rule fInfMet(fOvf(_, _, _, _, _)) => true
+  rule fInfMet(_) => false [owise]
+  // Two tokens Infinity of other text (SMALL3, a8's ruling of 2026-11-30): kk:t90-float-literal-forms
+  // (3) reads the second production (domains.md:1496-1497) as naming, by its optional sign and its
+  // suffix, the infinite value of that sign in the suffix's format, and domains.md:1541 gives a format
+  // its infinite values, one of each sign. The reader holds a token by its sign and its suffix's
+  // format alone (fInf(Neg, N, M): no sign and + are one sign; no suffix, d, D and p53x11 one format,
+  // 1484-1490), so its spelling is never read. So two tokens of one sign and one format are one
+  // datum, whatever their spelling (Infinity, +Infinity and Infinityd at binary64; Infinityf and
+  // +InfinityP24X8 at binary32), and apart where the signs or the formats differ (signFloat, a
+  // function, tells the two infinities of a format apart, 1532-1536; precisionFloat or
+  // exponentBitsFloat two formats, 1511, 1519), as t90-nan-literal-spellings-one reads a NaN literal.
+  // Alternative, a probe with no reading: t90-infinity-token-spelling-distinct-taken (each spelling
+  // its own datum).
+  rule [t90-infinity-token-spellings-one]: dvMatchBy(false, dvLitFloat(fInf(G1, N1, M1)), dvLitFloat(fInf(G2, N2, M2)))
+    => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
+  // A token Infinity against a number (fVal), either order (SMALL3, a8's ruling of 2026-11-30): a
+  // number is a literal of the first production whose rational lies below its format's rounding
+  // threshold T (t90 (2), (3): at or above T the reader holds fOvf, matched by
+  // t90-out-of-range-match-token), so it names a finite datum of its format, while the token names an
+  // infinite value by kk:t144-float-comparisons's decided ends (parameter float-infinity-token-order;
+  // as at fArg): isInfiniteFloat, a function (1541), tells the two apart, of one format or two. One
+  // rule per order of the pair, each handing to the one choice rule. Alternative: t144's reading rest
+  // (mutation t144-infinity-token-number-rest-taken: the token names some value of its format, a
+  // finite one among them, so whether it is the number's datum is open per interpretation).
+  syntax Match ::= fInfNum() [function, total, symbol(fInfNum)]
+  rule dvMatchBy(false, dvLitFloat(fInf(_, _, _)), dvLitFloat(fVal(_))) => fInfNum() [priority(40)]
+  rule dvMatchBy(false, dvLitFloat(fVal(_)), dvLitFloat(fInf(_, _, _))) => fInfNum() [priority(40)]
+  rule [t144-infinity-token-number-apart]: fInfNum() => apart
   // A token Infinity against a past-range literal of other text (KDINF, a8's ruling (a), 2026-11-29):
   // kk:t90-float-literal-forms's out-of-range-literal, decided overflow-to-infinity (registry parameter
   // float-literal-above-range; KCore's rel51), whose consequence is that such a literal "is ==K the
@@ -15056,9 +15775,10 @@ module KORE-NATIVE
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
   rule encodeH(R:KoreSort, hInf(Neg, N, M)) => vals(ListItem(fTextDv(R, #if Neg #then "-Infinity" #else "Infinity" #fi +String fSuf(N, M))))
-  // A Float \dv as a value: a number and a past-range literal in their one spelling; any other held as written (a token's
-  // other spelling would assert an identity the text leaves open; a NaN literal is held as written
-  // too, its spellings of one format matched as one element by t90-nan-literal-spellings-one).
+  // A Float \dv as a value: a number and a past-range literal in their one spelling; any other held as written (a token,
+  // its spellings of one sign and format matched as one element by t90-infinity-token-spellings-one;
+  // a NaN literal, its spellings of one format matched as one element by t90-nan-literal-spellings-one;
+  // a canonical spelling of either is not written yet).
   rule dvValue(dvLitFloat(fVal(F)), R:KoreSort, _) => floatDv(R, F)
   // A literal at or above its format's overflow threshold (fOvf; a8's ruling with e1, KDFLOATCANON,
   // from kk:t90-float-literal-forms (2)-(3)): every reading of the point out-of-range-literal is a

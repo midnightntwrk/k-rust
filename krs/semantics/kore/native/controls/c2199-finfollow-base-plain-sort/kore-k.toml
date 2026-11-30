@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2199-finfollow-base-plain-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c2198's, with z of no argument and result T, carrying constructor{}(): a sort T with no
+#   attribute and the constructors z and s(T); a sort P with go. No sentence is an axiom. The start is go.
+#   Under every reading of kk:t396-ctor-attribute-alone and kk:t710-ctor-terms-finite the theory has a
+#   model: T the numerals z, s(z), s(s(z)), ..., all distinct, with s one way and z apart from s (t396
+#   (4)), meets no junk in both of t710's senses (every element a finite term of z and s, and so in the
+#   image of z or s) and every reading's no confusion and at least one value (t396 (5)); P = {go}. No
+#   rewrite axiom stands, so go is final in every model (kk:t06-final-configuration), and no point
+#   bears: the end is go's finals.
+#   What kore.k reaches. Its no-base check (section 3, finNoBase, rule t710-generated-no-base) reads T,
+#   and z takes no T, so the rule gives false; T has no hook, so the finite carrier checks do not read
+#   it, and the run answers go's finals. This is c2198's near miss: the rule reads a sort's every
+#   constructor, not one.
+
+[inputs]
+DEF = { "$file" = "c2199-finfollow-base-plain-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2199-FINFOLLOW-BASE-PLAIN-SORT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

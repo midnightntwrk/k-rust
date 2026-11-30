@@ -1,0 +1,9 @@
+[]
+module C2199-FINFOLLOW-BASE-PLAIN-SORT
+  // c2198's text with a base: z is a constructor of T that takes no T
+  sort SortT{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortT{} [constructor{}()]
+  symbol Lbls{}(SortT{}) : SortT{} [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+endmodule []
