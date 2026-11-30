@@ -523,15 +523,15 @@ function = "none: not a kore.k point"
 # K text, not a native control), so no MUTATIONS.toml row or control is added for it here.
 prose = "kk:t491-anywhere-production-value (KCore's registry row anywhere-production-value, default is-value; the entry's [default]): an application of a K production that carries no function attribute and has anywhere rules, which no equation reduces, is a value of its sort. The row rules the K-level point, how such a production is translated to KORE. At the KORE level the point is decided by a written sentence: kompile writes functional{}() with its explicit functional axiom for the symbol (t491 kompile.txt, [ruling.kore] (2)), so kore.k has no choice rule here, and a kore.k mutation making the application not defined would ignore a written sentence; it is no kore.k candidate (a8, 2026-11-27). The mutant t491-anywhere-value-not-defined, of the reading kk:t491-anywhere-production-value#may-denote-nothing (the registry row's one alternative to is-value), is a mutant of the K-to-KORE translation: a frontend that emits no functional axiom for such a production. It is caught by comparing krust-from-source with kompile on t491's run, not by a MUTATIONS.toml row, so MUTCHECK does not look for it in kore.k. Noted for KCore's row: krust's frontend today emits function{}() and a value production for such a symbol where kompile emits functional{}() and injective{}(); the row explains that difference. No kore.k function produces this ticket."
 
-# A work ticket (KCORE-LEG, a8's ruling of 2026-11-27): written before it is built. No run answers
-# its name, and no function of kore.k produces it: it names work on the root flow's KCore leg.
-
-[[ticket]]
-ticket = "KCORE-LEG-6"
-family = "KCORE-LEG"
-construct = "KCore's leg in the root flow at kink-implementation/6"
-function = "none: not a kore.k point"
-prose = "NOT BUILT; no run answers this name. KCore's adapter tools/kcore.py speaks kink-implementation/5 and answers without readings, so under /6 every answer would be malformed. a8's ruling (2026-11-27): the leg must name the readings KCore's run assumed, taken from KCore's own output, never [] (an empty list claims the answer holds under every reading). That is KCore's fix plus KPYPORT (TS over the binding), or a plumbing-only pass-through of readings KCore emits. kink has no leg-level incomplete (an [[implementation]] takes no incomplete key; incomplete is a property of a refused [[end]] only), so the leg, with the projection kore-text that only its view named, is removed from the root FLOW (../FLOW.toml) until then. Restore it when KCore says so. tools/test_expect.py:101 builds a /5 request; it is blob-pinned, so PYPORT ports it. Whether kink adds leg-level incomplete is kink's call."
+# No row: KCORE-LEG-6 (a work ticket, a8's ruling of 2026-11-27) is retired, done by KLEG6 (landed
+# 2026-11-28, q-kleg6 f1c40b33b5, main 3bec94eec5; KCore's word, 2026-11-30). tools/kcore.py is gone;
+# tools/kcore.mts (Bun over the binding) speaks kink-implementation/6, and every answer carries the
+# readings taken from KCore's own record, never [] (finals, rejected and could-not-apply alike;
+# kcore.mts with kcore-readings.json). It is the [[implementation]] "kcore" of native/FLOW.toml; at
+# that land the native compare was 241 equal, 0 different, 0 failed (KCORE-LEG-MEM: peak 78.6 MB).
+# The root FLOW (../FLOW.toml) is the retired encoded flow, so the leg is not restored there.
+# Still open, a separate node and no ticket here: KLEG6R, answering under a nonempty READINGS
+# assignment (c75/c77), blocked on KREADSCOPE stage 1.
 
 # A work ticket (RENDER-2's follow-up (a), landed 433e13cbb7): written before it is built. No run
 # answers its name, and no function of kore.k produces it: it names work on krs-cli's kink renderer
