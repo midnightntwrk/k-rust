@@ -3255,18 +3255,18 @@ fn apply_rhs_alternative(
     // term, hold in every reading, so work no run answers with (no scope, or a withholding one)
     // takes the step as built: the term states where every successor lies, the weaker
     // statement, and only the claim that each of its elements is reached rests on the reading.
-    if rhs_term
-        .written_application_counted_by_constructor_reading()
-        .is_some()
-        && crate::open_point::answer(
-            crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
-            &[crate::open_point::ONE_VALUE],
-        ) == crate::open_point::Answer::Open
+    // Where each such application is of a symbol also written `functional{}()`, kk:t397's
+    // `functional-axiom` fixes the count as well, and is asked first
+    // (`open_point::written_successor_count_stop`).
+    if let Some(count) = rhs_term.written_selected_count()
+        && let Some(point) = crate::open_point::written_successor_count_stop(
+            count == crate::term::WrittenSelectedCount::FunctionalAttribute,
+        )
     {
         return Ok(RhsAlternativeAttempt::Indeterminate(
             IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
-                point: crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                point,
             },
         ));
     }

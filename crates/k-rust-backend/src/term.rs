@@ -226,6 +226,17 @@ pub enum OneValue {
     AtMost,
 }
 
+/// What fixes how many elements the applications a rewrite rule's right side writes of symbols
+/// kk:t400-ctor-functional's reader's test selects denote ([`Term::written_selected_count`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum WrittenSelectedCount {
+    /// Each is of a symbol also written `functional{}()`: kk:t397's `functional-axiom` fixes it
+    /// to one, and so does t400's `one-value`.
+    FunctionalAttribute,
+    /// Some is of a symbol written without `functional{}()`: t400's `one-value` alone fixes it.
+    ConstructorReading,
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum FunctionType {
     Partial,
@@ -526,10 +537,18 @@ pub struct SymbolAttributes {
     /// at least one, a written one-value sentence of it then stating its at-least part alone
     /// ([ruling.kore] (1), (4)). So how many elements such an application denotes is the
     /// reading's, and a step whose right side writes one reaches all of them only under
-    /// `one-value` (`Term::written_application_counted_by_constructor_reading`). Not part of the
-    /// declaration: it is read from the definition's sentences once every symbol is known, so it
-    /// is false until then.
+    /// `one-value` (`Term::written_selected_count`), or, at a symbol also written
+    /// `functional{}()` ([`Self::t400_functional`]), under kk:t397's `functional-axiom`. Not
+    /// part of the declaration: it is read from the definition's sentences once every symbol is
+    /// known, so it is false until then.
     pub(crate) t400_selected: bool,
+    /// The symbol is [`Self::t400_selected`] and its symbol sentence writes `functional{}()`.
+    /// Under kk:t397-functional-attribute-alone's `functional-axiom` the attribute states
+    /// exactly one value at every argument, as though that sentence were written, so the count
+    /// of its application is fixed whatever kk:t400 reads; under `stated-laws-only` it states
+    /// nothing beyond the written laws, and the count is t400's again. Read with
+    /// `t400_selected`, false until then.
+    pub(crate) t400_functional: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -605,6 +624,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             injective_unequated: false,
             constructor_equated: false,
             t400_selected: false,
+            t400_functional: false,
         }
     }
 }
@@ -641,6 +661,7 @@ impl SymbolAttributes {
             injective_unequated: false,
             constructor_equated: false,
             t400_selected: false,
+            t400_functional: false,
         }
     }
 
@@ -1177,6 +1198,8 @@ impl SymbolAttributes {
             // Read from the definition's sentences by kk:t400's reader's test, not declared by
             // this symbol.
             t400_selected: _,
+            // Read with `t400_selected`.
+            t400_functional: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -2908,26 +2931,31 @@ impl Term {
         None
     }
 
-    /// The first application in this term, in pre-order, of a symbol kk:t400-ctor-functional's
-    /// reader's test selects (`SymbolAttributes::t400_selected`), asking nothing. Read of a
-    /// rewrite rule's right side as written, not of its instance: a variable there denotes one
-    /// element at each match, whatever the term the match bound it to, so only an application
-    /// the rule writes adds a count of its own to the successor.
+    /// What fixes the count of the applications in this term of symbols kk:t400-ctor-functional's
+    /// reader's test selects (`SymbolAttributes::t400_selected`), asking nothing: `None` where it
+    /// holds none, [`WrittenSelectedCount::FunctionalAttribute`] where each is of a symbol also
+    /// written `functional{}()` (`SymbolAttributes::t400_functional`), and
+    /// [`WrittenSelectedCount::ConstructorReading`] where some is not. Read of a rewrite rule's
+    /// right side as written, not of its instance: a variable there denotes one element at each
+    /// match, whatever the term the match bound it to, so only an application the rule writes
+    /// adds a count of its own to the successor. Every application is read, not the first: one
+    /// application whose count kk:t397 does not fix leaves the successor's count t400's.
     #[must_use]
-    pub(crate) fn written_application_counted_by_constructor_reading(
-        &self,
-    ) -> Option<&Arc<Symbol>> {
+    pub(crate) fn written_selected_count(&self) -> Option<WrittenSelectedCount> {
+        let mut count = None;
         let mut pending = vec![self];
         while let Some(term) = pending.pop() {
             if let TermKind::Application { symbol, .. } = term.kind()
                 && symbol.attributes.t400_selected
             {
-                return Some(symbol);
+                if !symbol.attributes.t400_functional {
+                    return Some(WrittenSelectedCount::ConstructorReading);
+                }
+                count = Some(WrittenSelectedCount::FunctionalAttribute);
             }
-            let children = immediate_children(term.kind());
-            pending.extend(children.into_iter().rev());
+            pending.extend(immediate_children(term.kind()));
         }
-        None
+        count
     }
 
     /// Whether work that reads this term as at most one element (a key seen twice, a binding

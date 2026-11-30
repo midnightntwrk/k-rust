@@ -72,9 +72,45 @@ endmodule []
 "#;
 
 fn definition() -> BackendDefinition {
-    let syntax = parse_definition(TEXT).expect("the definition parses");
+    definition_of(TEXT)
+}
+
+fn definition_of(text: &str) -> BackendDefinition {
+    let syntax = parse_definition(text).expect("the definition parses");
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
+
+/// kk:t397-functional-attribute-alone's `functional-axiom`, as a leaf records it.
+const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functional-axiom");
+
+/// Every symbol is selected by t400's test. `g` and `m` are written `functional{}()` beside
+/// `constructor{}()`, `h` `injective{}()` beside it, `b` neither. `q => g` writes a functional
+/// application alone; `r => h` an injective one; `s => m(b)` a functional one over `b`.
+const FUNCTIONAL_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  symbol q{}() : SortS{} [constructor{}()]
+  symbol r{}() : SortS{} [constructor{}()]
+  symbol s{}() : SortS{} [constructor{}()]
+  symbol b{}() : SortS{} [constructor{}()]
+  symbol g{}() : SortS{} [constructor{}(), functional{}()]
+  symbol m{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol h{}() : SortS{} [constructor{}(), injective{}()]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(q{}(), \top{SortS{}}()),
+      \and{SortS{}}(g{}(), \top{SortS{}}())
+  ) [label{}("functional")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(r{}(), \top{SortS{}}()),
+      \and{SortS{}}(h{}(), \top{SortS{}}())
+  ) [label{}("injective")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(s{}(), \top{SortS{}}()),
+      \and{SortS{}}(m{}(b{}()), \top{SortS{}}())
+  ) [label{}("mixed")]
+endmodule []
+"#;
 
 /// Each leaf of the run from `start` in `mode` under `named`: its term, its readings, and the
 /// open point it stopped at, if any.
@@ -123,9 +159,100 @@ fn leaves(
 }
 
 fn one_value(readings: &[(String, String)]) -> bool {
+    has(readings, ONE_VALUE)
+}
+
+fn has(readings: &[(String, String)], wanted: (&str, &str)) -> bool {
     readings
         .iter()
-        .any(|(parameter, reading)| (parameter.as_str(), reading.as_str()) == ONE_VALUE)
+        .any(|(parameter, reading)| (parameter.as_str(), reading.as_str()) == wanted)
+}
+
+fn named(ids: &[&str]) -> NamedReadings {
+    NamedReadings::from_ids(ids).expect("the readings are named")
+}
+
+/// `q => g` with `g` written `functional{}()`: kk:t397's `functional-axiom` fixes `g()`'s count
+/// to one whatever t400 reads (TEST.md item 4), so kk:t397 is asked first and t400 is not asked
+/// where it reads. Default mode ends at `g` recording `functional-axiom` and not `one-value`;
+/// strict mode with no named reading stops at the step, at kk:t397, the end being open on both;
+/// a strict run under either named reading ends at `g`, recording that reading alone (under
+/// `one-value`, kk:t397's stop is withdrawn).
+#[test]
+fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_first() {
+    let definition = definition_of(FUNCTIONAL_TEXT);
+    let g = internal_term(&definition, "g{}()");
+    let run = |mode, ids: &[&str]| leaves(&definition, "q{}()", mode, named(ids));
+    type Leaf = (
+        k_rust_backend::term::Term,
+        Vec<(String, String)>,
+        Option<String>,
+    );
+    let ends_at_g_with = |leaves: &[Leaf], wanted: (&str, &str), other: (&str, &str)| {
+        matches!(leaves, [(term, readings, None)]
+            if *term == g && has(readings, wanted) && !has(readings, other))
+    };
+    let default = run(ReadingMode::Default, &[]);
+    assert!(
+        ends_at_g_with(&default, FUNCTIONAL_AXIOM, ONE_VALUE),
+        "{default:#?}"
+    );
+    let strict = run(ReadingMode::Strict, &[]);
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term != g && readings.is_empty() && point == "functional-attribute-meaning"),
+        "{strict:#?}"
+    );
+    let t397 = run(
+        ReadingMode::Strict,
+        &["kk:t397-functional-attribute-alone#functional-axiom"],
+    );
+    assert!(
+        ends_at_g_with(&t397, FUNCTIONAL_AXIOM, ONE_VALUE),
+        "{t397:#?}"
+    );
+    let t400 = run(ReadingMode::Strict, &["kk:t400-ctor-functional#one-value"]);
+    assert!(ends_at_g_with(&t400, ONE_VALUE, FUNCTIONAL_AXIOM), "{t400:#?}");
+    // krust has no code path under `stated-laws-only`: no run is named it.
+    assert!(matches!(
+        NamedReadings::from_ids(&["kk:t397-functional-attribute-alone#stated-laws-only"]),
+        Err(k_rust_backend::open_point::NamedReadingError::NoCodePath { .. })
+    ));
+}
+
+/// `injective{}()` states no value count (kk:t493's `injectivity-unless-equated`), so `r => h`
+/// rests on t400's `one-value`; and `s => m(b)` writes `b` beside the functional `m`, whose
+/// count kk:t397 does not fix, so it too rests on `one-value` alone. Each ends at its final in
+/// default mode recording `one-value` and not `functional-axiom`, and a strict run stops at
+/// `constructor-term-value-count`.
+#[test]
+fn an_injective_term_and_a_mixed_right_side_rest_on_one_value() {
+    let definition = definition_of(FUNCTIONAL_TEXT);
+    for (start, end) in [("r{}()", "h{}()"), ("s{}()", "m{}(b{}())")] {
+        let end = internal_term(&definition, end);
+        let default = leaves(
+            &definition,
+            start,
+            ReadingMode::Default,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(default.as_slice(), [(term, readings, None)]
+                if *term == end && one_value(readings) && !has(readings, FUNCTIONAL_AXIOM)),
+            "{start}: {default:#?}"
+        );
+        let strict = leaves(
+            &definition,
+            start,
+            ReadingMode::Strict,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(strict.as_slice(), [(term, _, Some(point))]
+                if *term != end && point == POINT),
+            "{start}: {strict:#?}"
+        );
+    }
 }
 
 /// `a => b` with `b` selected: default mode ends at `b` recording `one-value`; strict mode stops

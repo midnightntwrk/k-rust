@@ -160,10 +160,11 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // Its empty line is left out: no axiom of these pins' definitions lists
                         // one.
                         | "frontend_readings: [],"
-                        // `SymbolAttributes::t400_selected`, added later (kk:t400's reader's
-                        // test): its unset line is left out, so a pin whose symbols the test
-                        // selects none of keeps its digest.
+                        // `SymbolAttributes::t400_selected` and `t400_functional`, added later
+                        // (kk:t400's reader's test): their unset lines are left out, so a pin
+                        // whose symbols the test selects none of keeps its digest.
                         | "t400_selected: false,"
+                        | "t400_functional: false,"
                 )
         })
         .collect::<Vec<_>>()

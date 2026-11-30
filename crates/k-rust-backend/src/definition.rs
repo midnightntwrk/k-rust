@@ -4149,9 +4149,11 @@ impl BackendDefinition {
         // kk:t400-ctor-functional's reader's test selects is marked, so that a step whose right
         // side writes an application of one asks the reading its successor's count rests on
         // (`SymbolAttributes::t400_selected`).
-        for name in t400_scope(ordered, &symbols) {
+        for (name, functional) in t400_scope(ordered, &symbols) {
             if let Some(symbol) = symbols.get_mut(&name) {
-                Arc::make_mut(symbol).attributes.t400_selected = true;
+                let attributes = &mut Arc::make_mut(symbol).attributes;
+                attributes.t400_selected = true;
+                attributes.t400_functional = functional;
             }
         }
         let declared_with = |attribute: KoreAttribute| -> BTreeSet<Name> {
@@ -7042,8 +7044,12 @@ fn t401_scope(
 /// `macro{}()`, `macro-rec{}()`, `alias{}()` and `alias-rec{}()`. The test reads no
 /// `constructor{}()`, no `assoc`, `comm`, `idem` or `unit`, no sort parameter, and no written
 /// one-value sentence: under `at-least-one` such a sentence states its at-least part alone
-/// ([ruling.kore] (1), (4)), so it does not take the symbol out of the reading's reach.
-fn t400_scope(ordered: &[&kore::Module], symbols: &BTreeMap<Name, Arc<Symbol>>) -> Vec<Name> {
+/// ([ruling.kore] (1), (4)), so it does not take the symbol out of the reading's reach. Each is
+/// paired with whether its sentence writes `functional{}()` (`SymbolAttributes::t400_functional`).
+fn t400_scope(
+    ordered: &[&kore::Module],
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> Vec<(Name, bool)> {
     const EXCLUDED: [KoreAttribute; 7] = [
         KoreAttribute::Function,
         KoreAttribute::SortInjection,
@@ -7074,7 +7080,10 @@ fn t400_scope(ordered: &[&kore::Module], symbols: &BTreeMap<Name, Arc<Symbol>>) 
             if declared.result_sort.is_builtin(BuiltinSort::K) {
                 continue;
             }
-            scope.push(Name::from(symbol.name.as_str()));
+            scope.push((
+                Name::from(symbol.name.as_str()),
+                attributes.has(KoreAttribute::Functional),
+            ));
         }
     }
     scope

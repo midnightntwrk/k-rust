@@ -2899,6 +2899,58 @@ pub(crate) fn constructor_one_value_answer(functional: bool) -> Answer {
     read
 }
 
+/// How a rewrite step whose right side as written applies symbols kk:t400-ctor-functional's
+/// reader's test selects answers the count of its successor (`rewrite::apply`): `None` where it
+/// takes the successor as built, the point it stops at where it does not. `functional` says
+/// each such application is of a symbol also written `functional{}()`
+/// (`term::WrittenSelectedCount::FunctionalAttribute`).
+///
+/// The successor built is the step's only where each application denotes exactly one element
+/// (a8's parting test, TEST.md item 3(a)). t400's `one-value` states that of every selected
+/// symbol. At a symbol written `functional{}()`, kk:t397-functional-attribute-alone's
+/// `functional-axiom` (its (1)) states it too: the attribute is the sentence ∀x̄ ∃y. f(x̄) = y,
+/// exactly one value at every argument, as though it were written, a bound outside t400's
+/// erratum that fixes the count whatever t400 reads (TEST.md item 4; kk:t454 (1)). So kk:t397
+/// is asked first there: where it reads
+/// `functional-axiom` that is recorded and t400 is not asked, the count resting on it alone.
+/// Where it does not (`stated-laws-only` states nothing beyond the written laws, and a written
+/// one-value sentence states its at-least part alone under `at-least-one`), the count is
+/// t400's, and t400 is asked as at any other selected symbol (krust has no code path under
+/// `stated-laws-only`, so no run names it). A strict run with no named reading stops: the
+/// end is open on both points (kore.k's c126, [t397, t400]), and the point reported is kk:t397,
+/// the first asked. A named reading of either justifies the successor; where t397's ask stopped
+/// and t400 then reads, the stop is withdrawn ([`withdraw_stops`]), the successor holding under
+/// every reading of kk:t397 once `one-value` is taken. `injective{}()` states no value count
+/// (kk:t493's `injectivity-unless-equated`), so it fixes nothing here.
+///
+/// Both points are asked with [`answer`] directly, as a step asks any point: not through
+/// [`rests_on_functional_axiom`], whose dispatch serves the load's discharge of a rule's
+/// definedness (a withholding scope there stops a strict run, and the load counts what rested on
+/// it), nor through [`constructor_one_value_answer`], whose unread counter a hook's evaluation
+/// reads as a withheld decision of its own. Work no run answers with (no scope, or a
+/// withholding one) takes the step as built, the weaker statement holding in every reading.
+pub(crate) fn written_successor_count_stop(functional: bool) -> Option<OpenPoint> {
+    let mark = stops();
+    let mut stopped = None;
+    if functional {
+        match answer(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, &[FUNCTIONAL_AXIOM]) {
+            Answer::Read => return None,
+            Answer::Open => stopped = Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+            Answer::Withhold => {}
+        }
+    }
+    match answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, &[ONE_VALUE]) {
+        Answer::Read => {
+            if stopped.is_some() {
+                withdraw_stops(mark);
+            }
+            None
+        }
+        Answer::Open => stopped.or(Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        Answer::Withhold => stopped,
+    }
+}
+
 thread_local! {
     /// How many times work on this thread took no reading where it asked
     /// [`rests_on_constructor_one_value`]: it stopped there or withheld the decision.
