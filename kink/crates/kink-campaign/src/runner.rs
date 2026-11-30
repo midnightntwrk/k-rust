@@ -2617,6 +2617,10 @@ pub fn run_mutant_alone(
             {
                 return failed(ExecutionFailureKind::InputGate);
             }
+            // The cell's analyses end by its run's deadline, each within its work bound
+            // ([`cut_cell`]), as a pair's do ([`run_tests_sharing`]).
+            let analysis =
+                kink_native::execution::AnalysisScope::begin(Instant::now() + campaign.budget.time);
             let (mut mutant, _) = mutant_runtime.run_compared(
                 campaign,
                 test,
@@ -2639,6 +2643,9 @@ pub fn run_mutant_alone(
                 &mut mutant_runtime,
             );
             mutant.one_sided_ends = BTreeSet::new();
+            if let Some(cut) = analysis.finish() {
+                cut_cell(&mut mutant, cut);
+            }
             mutant
         })
         .collect();
@@ -4734,6 +4741,11 @@ fn run_tests_sharing(
         let gated = pair.mutant_test.as_ref().is_some_and(|started| {
             validate_test_initial_state(&mut sides.runtime.backend, &started.initial_state).is_err()
         });
+        // The cell's analyses (its run's leaves' feasibility, the judgement of its run and of the
+        // pair's ends) end by the deadline of its run, its start plus the time budget, and each
+        // within its work bound ([`cut_cell`]).
+        let analysis =
+            kink_native::execution::AnalysisScope::begin(Instant::now() + campaign.budget.time);
         let (mut mutant, cache) = match &cached {
             Some(cached) => (
                 cached.evidence.clone(),
@@ -4793,7 +4805,7 @@ fn run_tests_sharing(
                                 baseline_record(baseline),
                             )
                         };
-                        let (made, cache) = match &mutants.cancel {
+                        let (mut made, mut cache) = match &mutants.cancel {
                             Some(cancel) => {
                                 // A test's stop from outside as the run starts: kink-native links
                                 // the run's token already cancelled.
@@ -4816,6 +4828,10 @@ fn run_tests_sharing(
                             });
                             cancelled_test(test, &mut tests, &mut evidence);
                             continue;
+                        }
+                        if let Some(cut) = analysis.cut() {
+                            cut_cell(&mut made, cut);
+                            cache.one_sided.clear();
                         }
                         if let Some(key) = shared.filter(|_| mutants.keep) {
                             mutants.runs.push(StoredMutantRun {
@@ -4907,6 +4923,10 @@ fn run_tests_sharing(
             observations.runtime,
             &mut sides.runtime,
         );
+        if let Some(cut) = analysis.finish() {
+            cut_cell(&mut mutant, cut);
+            one_sided.clear();
+        }
         // CF-16: the kept one-sided terminals, for a reader of the kill (kink-flow `evidence`).
         mutant.one_sided_ends = one_sided
             .iter()
@@ -4971,6 +4991,26 @@ fn run_tests_sharing(
         evidence.push(mutant);
     }
     (tests, evidence, recordings)
+}
+
+/// `evidence`, a mutant cell's, made a failed run by the cut of one of its analyses (kink-native
+/// `AnalysisScope`): the clock's a time limit, as a run the watchdog stopped is (a `timeout`, which
+/// kink-flow never caches and its lock reads as stopped by the clock), the work bound's
+/// [`ExecutionFailureKind::AnalysisBound`]. What the cut analyses answered is dropped with the
+/// ends and payloads they read, since an analysis a stop ended need not give its own answer; so
+/// the cell is never a kill or an agreement on it.
+fn cut_cell(evidence: &mut TestEvidence, cut: kink_native::execution::AnalysisCut) {
+    evidence.run = SideRun::Failed(match cut {
+        kink_native::execution::AnalysisCut::Clock => ExecutionFailureKind::TimeLimit,
+        kink_native::execution::AnalysisCut::Work => ExecutionFailureKind::AnalysisBound,
+    });
+    evidence.ends.clear();
+    evidence.one_sided_ends.clear();
+    evidence.stop_ends.clear();
+    evidence.end_readings.clear();
+    evidence.payloads.clear();
+    evidence.undefined_steps = false;
+    evidence.notes.across = Vec::new();
 }
 
 /// Plans `test` as a run stopped from outside ([`ExecutionFailureKind::Cancelled`],
@@ -5649,8 +5689,21 @@ fn judgement<T>(
             "the backend refused the operation (a unit test's refusal)",
         ));
     }
+    // Within a mutant's cell the judgement is bounded by the cell's deadline and work bound
+    // (kink-native `bounded_analysis`); the cell reads a cut from its scope, not from the answer.
     let (result, record) = k_rust::k_rust_backend::stop::with_operation_record(|| {
-        backend.with_solver(None, operation)
+        kink_native::execution::bounded_analysis(|| {
+            #[cfg(test)]
+            if tests::SPIN_JUDGEMENTS.with(std::cell::Cell::get)
+                && kink_native::execution::analysis_bounded()
+            {
+                while k_rust::k_rust_backend::stop::check()
+                    .map_err(k_rust::k_rust_backend::stop::Stop::into_cause)
+                    .is_ok()
+                {}
+            }
+            backend.with_solver(None, operation)
+        })
     });
     *stack_stopped |= record.stack_stops > 0;
     #[cfg(test)]
@@ -7557,6 +7610,11 @@ mod tests {
         /// ([`judgement`]), as one whose work ran out of native stack does; its answer is the
         /// backend's.
         pub(super) static STACK_STOP_JUDGEMENTS: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
+        /// Whether every judgement kink makes of a run on this thread ([`judgement`]) first polls
+        /// k-rust's interruption point until a stop is raised, as a judgement that does not end
+        /// does: only a mutant cell's analysis bounds (kink-native `AnalysisScope`) end it.
+        pub(super) static SPIN_JUDGEMENTS: std::cell::Cell<bool> =
             const { std::cell::Cell::new(false) };
         /// Whether every mutant load prepared on this thread ([`prepare_mutant`]) reads as one
         /// that met a stack stop (`load_stack_stops`), a definition-level exclusion.
@@ -9730,6 +9788,140 @@ mod tests {
 
     mod kink_tier {
         use super::*;
+
+        /// A mutant cell whose post-run analysis does not end (every judgement kink makes of it
+        /// polls until stopped: `SPIN_JUDGEMENTS`, which leaves a baseline's judgements, made
+        /// outside any cell's scope, as they are) ends by its run's deadline as a `timeout`, or,
+        /// with a deadline far off, by its work bound as `unknown` (`analysis-bound`): never a
+        /// kill and never an agreement, whatever the cut judgements returned. The same campaign
+        /// without the switch judges every cell, and the baseline is the same in all three.
+        #[test]
+        #[ignore = "kink"]
+        fn a_mutant_cell_whose_analysis_does_not_end_is_cut_by_its_deadline_or_work_bound() {
+            use k_rust::kast::{Sort, Term};
+            use kink_patch::{Discovery, Edit, SiteSelector, TermRef, derive_sites, select};
+            std::thread::Builder::new()
+                .stack_size(16 * 1024 * 1024)
+                .spawn(|| {
+                    let validator = NativeValidator::bind(
+                        input_test_support::load("counter.k"),
+                        k_rust::kompile::CompileOptions::default(),
+                    );
+                    let baseline = validator.baseline();
+                    let at = input_test_support::rule(baseline, "COUNTER.branch");
+                    let term_at = TermRef::new(at, [1]);
+                    let discovery = Discovery::empty(baseline, false, false)
+                        .union(
+                            &derive_sites(
+                                baseline,
+                                "site",
+                                &[
+                                    SiteSelector::RuleLabel("COUNTER.branch".into()),
+                                    SiteSelector::Path(vec![1]),
+                                ],
+                            )
+                            .unwrap(),
+                        )
+                        .unwrap();
+                    let patch = Patch::new(vec![Edit::ReplaceTerm {
+                        expected: baseline.term(&term_at).unwrap().clone(),
+                        at: term_at,
+                        replacement: Term::Token {
+                            token: "false".into(),
+                            sort: Sort::new("Bool"),
+                        },
+                    }])
+                    .unwrap();
+                    let generation = select(&discovery, kink_patch::SelectionPolicy::Each, 1)
+                        .unwrap()
+                        .fold("requires-false", |_| patch.clone())
+                        .unwrap();
+                    let z = |b: &str| Pattern::DomainValue {
+                        sort: k_rust::kompile::initial_configuration::kore_sort("SortBool"),
+                        value: b.into(),
+                    };
+                    let tests = ["true", "false"].map(|b| TestCase {
+                        id: format!("choose-{b}"),
+                        initial_state: input_test_support::initial_state(
+                            input_test_support::app("Lblchoose", vec![z(b)]),
+                            "SortControl",
+                        ),
+                        oracles: vec![
+                            OracleDeclaration::new(
+                                CrashPolicy::CompareIdentity,
+                                Projection::State(StateProjection::WholeTerm),
+                            )
+                            .unwrap(),
+                        ],
+                    });
+                    let run = |time: std::time::Duration, spin: bool| {
+                        let campaign = Campaign {
+                            validator: &validator,
+                            module: "COUNTER",
+                            observation: &[],
+                            classify: &|_| ExecutionTerminalKind::Normal,
+                            tests: &tests,
+                            budget: ExecutionBudget {
+                                time,
+                                max_depth: Some(32),
+                                max_simplification_iterations: 1000,
+                                max_breadth: None,
+                            },
+                        };
+                        SPIN_JUDGEMENTS.with(|on| on.set(spin));
+                        let started = Instant::now();
+                        let run = run_campaign(&campaign, &generation, ScheduleMode::Full);
+                        SPIN_JUDGEMENTS.with(|on| on.set(false));
+                        (run.unwrap(), started.elapsed())
+                    };
+                    let runs = |run: &CampaignRun| {
+                        run.mutants[0]
+                            .evidence
+                            .iter()
+                            .map(|evidence| evidence.run.clone())
+                            .collect::<Vec<_>>()
+                    };
+                    let long = std::time::Duration::from_secs(600);
+                    let (judged, _) = run(long, false);
+                    assert_eq!(judged.mutants.len(), 1);
+                    let judged_runs = runs(&judged);
+                    assert_eq!(judged_runs.len(), 2, "{judged_runs:?}");
+                    assert!(
+                        judged_runs
+                            .iter()
+                            .all(|run| matches!(run, SideRun::Sides { .. })),
+                        "{judged_runs:?}"
+                    );
+
+                    // Short enough that the clock cuts before the work bound (10M polls of a spin take longer),
+                    // whether it cuts the run or its analysis: either is a time limit of the cell.
+                    let short = std::time::Duration::from_millis(100);
+                    let (clocked, elapsed) = run(short, true);
+                    assert_eq!(clocked.baseline, judged.baseline);
+                    assert_eq!(
+                        runs(&clocked),
+                        vec![SideRun::Failed(ExecutionFailureKind::TimeLimit); 2]
+                    );
+                    assert_eq!(clocked.mutants[0].report.status, MutantStatus::Timeout);
+                    // Each cell ends by its deadline (with a few seconds' slack for the load, the
+                    // baseline and the mutant's compilation), never after a spin without end.
+                    assert!(
+                        elapsed < short * 2 + std::time::Duration::from_secs(60),
+                        "{elapsed:?}"
+                    );
+
+                    let (bounded, _) = run(long, true);
+                    assert_eq!(bounded.baseline, judged.baseline);
+                    assert_eq!(
+                        runs(&bounded),
+                        vec![SideRun::Failed(ExecutionFailureKind::AnalysisBound); 2]
+                    );
+                    assert_eq!(bounded.mutants[0].report.status, MutantStatus::Unknown);
+                })
+                .unwrap()
+                .join()
+                .unwrap();
+        }
 
         /// Equal patched KORE does not identify the mutant's claim-free side: an equation metadata
         /// edit still withdraws claims whose support it touched, while the transition-only twin does

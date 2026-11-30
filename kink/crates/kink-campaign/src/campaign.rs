@@ -267,6 +267,13 @@ pub enum ExecutionFailureKind {
     /// limit; no session keeps it, and a session that made one is never adopted
     /// ([`crate::BaselineSession::with_cancel`]).
     Cancelled,
+    /// A post-run analysis of the mutant's run (the feasibility of its leaves, the judgement of
+    /// its ends, or a pair's judgement of the ends across the two definitions) spent its work
+    /// bound (kink-native `ANALYSIS_POLLS`, `AnalysisScope`) before its answer, so the ends the
+    /// comparison would read are not known: unknown, never a kill and never an agreement. The
+    /// cut is a function of the analysis's inputs and of the bound; an analysis the run's
+    /// deadline cut is a [`Self::TimeLimit`] instead, as the clock is the host's.
+    AnalysisBound,
 }
 
 impl ExecutionFailureKind {
@@ -288,7 +295,8 @@ impl ExecutionFailureKind {
             | Self::PassedStop
             | Self::StopCondition
             | Self::InputGate
-            | Self::Cancelled => MutantStatus::Unknown,
+            | Self::Cancelled
+            | Self::AnalysisBound => MutantStatus::Unknown,
             Self::TimeLimit => MutantStatus::Timeout,
             Self::Infrastructure => MutantStatus::Error,
         }
@@ -316,7 +324,8 @@ impl ExecutionFailureKind {
             | Self::Infrastructure
             | Self::StopCondition
             | Self::InputGate
-            | Self::Cancelled => {
+            | Self::Cancelled
+            | Self::AnalysisBound => {
                 return None;
             }
         })
