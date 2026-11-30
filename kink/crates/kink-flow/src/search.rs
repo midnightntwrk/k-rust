@@ -87,7 +87,8 @@
 //!    status `error` with reason `baseline-mismatch:<program id>` (or
 //!    `baseline-count-mismatch`), nothing of that call is written to tier 1, and the run stops
 //!    (under `--full` the records of the row's earlier slices stay, below).
-//! 7. After a verdict (under `--full`, after each slice's call, below), every live test whose
+//! 7. After each slice of the canonical call (first-kill: [`Search::kill_slices`]; `--full`:
+//!    below), and after the verdict for the recorded killer's call alone, every live test whose
 //!    outcome is cacheable (killed, agree, or, since
 //!    CF-33d, an unknown of a judged run, with its cause; [`crate::outcomes::cacheable`]) gets a
 //!    tier-1 record, unless its call's plan carries a mutant-scope failure, and the mutation's
@@ -325,6 +326,7 @@ mod kill;
 mod projections;
 mod session;
 mod waived;
+mod progress;
 
 pub(crate) use decisions::*;
 pub use document::*;
@@ -825,9 +827,16 @@ struct Search<'a, 's> {
     /// The lead made ahead for the mutation now searched (`run --jobs`, [`ahead::Leads`]), until
     /// the call it was made for takes it; `None` otherwise.
     lead: Option<ahead::Lead<'a>>,
-    /// Whether the call now made is a later slice of a full row whose mutant already ran
-    /// unrefused in an earlier slice ([`Search::full_slices`]), so its pool needs no lead.
+    /// Whether the call now made is a later slice of a row whose mutant already ran unrefused
+    /// in an earlier slice ([`Search::full_slices`], [`Search::kill_slices`]), so its pool needs
+    /// no lead: the call's order is the order it is given.
     mutant_ran: bool,
+    /// The most tests of the mutant the call now made runs ([`Search::kill_slices`]: the first
+    /// slice of a first-kill call), its pool queueing no program past them; `None`: every test.
+    call_limit: Option<usize>,
+    /// `run --progress` ([`crate::cli::FrontEnd::progress`]) and the mutation now searched, for
+    /// the lines of its slices and its rate ([`progress::Progress`]).
+    progress: progress::Progress<'a>,
     /// The start of each program's mutant side, by program id, while a grammar mutation's search
     /// runs ([`Search::search_grammar`]): the mutant's own term of each program its grammar
     /// parses to another configuration. Empty otherwise, so every rule mutant runs the
