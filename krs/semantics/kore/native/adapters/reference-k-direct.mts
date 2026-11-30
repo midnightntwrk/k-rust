@@ -18,6 +18,17 @@
 //           the init application; a native text's start as written; README.md, "Readings").
 //   MODULE  the module whose theory runs (CASE, or the native text's module).
 //
+// Rejected inputs. Before anything is rewritten or run, the request is read as an input, through
+// the binding: DEF must be a valid KORE definition (its validity(), kore-syntax.md's conditions),
+// MODULE must be declared exactly once in it (its moduleNames()), and PGM must read against MODULE
+// (patternViolation). A request that fails one states no program of the text: n21, n22, n26, n31
+// and n23-dup-module are no valid definitions, c82-mainmod-t462-module-absent names no module of
+// DEF, t463-start-not-valid-pattern's PGM is ill-sorted. That is the adapter's own observation of
+// the request, made before any backend runs, so the answer is `rejected` (definitionRefusal and programRefusal, below),
+// never a could-not-apply, which would say this leg cannot apply a program the text has. A DEF
+// the binding does not parse at all stays could-not-apply (adapter-refused): the parser's refusal
+// may be of a form it does not read, which is no observation that the text is invalid.
+//
 // The run (L2-DESIGN, "Rulings (a8, 2026-11-26)" and "Hold check"):
 //   0. DEF's form (a8, 2026-11-29, "Haskell answers on hand-written cases"). The server and
 //      kore-exec are given DEF after two rewrites of its form, each made by the binding
@@ -54,7 +65,7 @@
 //      kink and compared by no view here), the reason of every other answer given after them ends
 //      with the same counts, and the evidence line (below) holds the lists in full.
 //   1. PGM is read by the binding (parseKoreNative) and against DEF's MODULE (patternViolation);
-//      one that does not read is no request this leg can apply (could-not-apply).
+//      one that does not read is rejected (Rejected inputs, above), as it is before step 0.
 //   2. The start: the reference RPC server, the plain Haskell backend's kore-rpc over DEF (as
 //      step 0 rewrote it) and MODULE, `simplify` on PGM; its result is the start. The server is kore-rpc and not
 //      kore-rpc-booster because the booster's loader takes only definitions whose every symbol is
@@ -69,11 +80,22 @@
 //   3. A FINAL search from the start by kore-exec over DEF and MODULE, at DEPTH steps, for
 //      `\and{S}(X:S, \top{S}())`, S the start's sort (kore-exec reads a search pattern only as a
 //      conjunction, GlobalMain.hs mainParseSearchPattern). Its result is read by the binding
-//      (searchSolutionsNative). A solution under a predicate is a constrained final that `done`
-//      cannot hold as a configuration: it is never dropped, and the answer is could-not-apply,
-//      `adapter-cannot-hold-constrained-final: ..`, a limit of this adapter's answer vocabulary
-//      and no refusal of the backend (c182, c246). Extending the answer protocol to constrained
-//      finals is the work ticket REFERENCE-K-DIRECT-CONSTRAINED-FINAL (TICKETS.toml).
+//      (searchSolutionsNative), each solution a configuration C, bare or under a predicate P.
+//      A bare one is the state C, as kore-exec gave it. One under P is the state \and{S}(C, P):
+//      a predicate denotes every element of its sort or none, so the conjunction denotes C's
+//      elements where P holds and nothing elsewhere, which is what the solution states. It is a
+//      conditioned final, one term under conditions, which finals-answer.mts's doneAnswer takes
+//      and brings to the end's normal form (../../SCHEMA.md 2.3, CONDNF), as kore.k writes its
+//      conditioned ends (kk:t423). The conjunction is built as KORE JSON from the binding's two
+//      documents, as the search pattern is, and read against MODULE at S before any backend is
+//      given it (one that does not read fails the run, exit 1). P stands at the sort of the
+//      solution's own conjunction, which kore-exec writes at the search pattern's sort S; a P at
+//      another sort would denote the same, but writing it at S would rewrite the sort of every
+//      connective in it, for which the binding has no means, so that is could-not-apply
+//      `adapter-cannot-hold-constrained-final:`, the adapter's limit (no case is known). c182
+//      (\ceil(f(c)), which CONDNF absorbs into e(f(c))) and predicate-alone (a fixture: b where
+//      p(c) is true, a where it is not) are such finals (ticket
+//      REFERENCE-K-DIRECT-CONSTRAINED-FINAL, closed).
 //      kore-exec's own report of an internal error (exit 1, its `Error (ErrorException)` entry and
 //      its bug-report archive; internalError, below) is could-not-apply,
 //      `backend-internal-error: kore-exec: <its stderr, scrubbed>`: e.g. `Expected function-like
@@ -82,12 +104,15 @@
 //      node of out-degree 0, and a node cut at the bound is one, so a cut leaf comes back as a
 //      solution with no warning. So each solution is given to the server's `execute` at
 //      max-depth 1, and it is a final only where the answer is `stuck` at depth 0: no rewrite
-//      applies to it. The server is the kore backend, the engine that ran the search, so the two
+//      applies to it. A solution under a predicate is given as its conjunction (step 3), never as
+//      its bare configuration, since the predicate may rule out a step the configuration alone
+//      takes (predicate-alone: the bare a steps by r, \and(a, \not(p(c) = true)) is stuck). The server is the kore backend, the engine that ran the search, so the two
 //      judge the solution by one implementation. Any other answer (`depth-bound`,
 //      `branching`, ...) means the search was cut there, and the case is `exhausted`. A solution
 //      the server refuses as input (execute answers JSON-RPC Invalid params, code -32602) is
 //      could-not-apply, `backend-internal-error:`: the backend refuses a state of its own making.
-//      The solution is kore-exec's, the same backend's, passed on as it gave it, so the refusal is
+//      The solution is kore-exec's, the same backend's, passed on as it gave it (or, under a
+//      predicate, its two parts conjoined at S and read against MODULE there), so the refusal is
 //      no fault of the adapter's reading or writing: the backend's search produces a configuration
 //      its own server rejects. c820, run twice: kore-exec's solution holds a String \dv of U+FFFD
 //      (its value of chr(55296); a surrogate is no Unicode scalar value, and the backend's text
@@ -132,8 +157,11 @@
 //
 // The answer:
 //   finals F1..Fn        {"end": "final", "cells": {"answer": done(..)}, "readings": [..],
-//                        "metrics": {formMetrics..}, "assumes": ["free-constructors"] where step 0
-//                        marked a symbol}; n = 0 (done(.Set)) where every node is vacuous (step 4);
+//                        "metrics": {formMetrics.., "finals-under-predicate": k}, "assumes":
+//                        ["free-constructors"] where step 0 marked a symbol}; n = 0 (done(.Set))
+//                        where every node is vacuous (step 4); k the finals that came from a
+//                        solution under a predicate (FINALS_UNDER_PREDICATE), a mark for a reader
+//                        that the end's conditions are the backend's, compared by no view;
 //   could-not-apply      {"end": "could-not-apply", "reason": ..}, the reason starting with exactly
 //                        one prefix of REASON_PREFIXES, chosen by the phase that stopped the run,
 //                        never by reading a message: `backend-refused:` the server refused to load
@@ -143,14 +171,24 @@
 //                        backend's search as input (step 4), or the backend's two replies
 //                        disagreeing on the end (UNDECIDED, step 4);
 //                        `adapter-cannot-hold-constrained-final:` a
-//                        constrained solution, the adapter's limit, described without KORE text;
-//                        `adapter-refused:` a DEF or PGM that does not read, a form rewrite the
+//                        solution whose predicate is at another sort than the end's, which the
+//                        adapter has no means to write at it (step 3), described without KORE text;
+//                        `adapter-refused:` a DEF the binding does not parse, a form rewrite the
 //                        binding refuses (step 0), or a start that does not read against MODULE.
 //                        After the prefix the backend's own message is kept raw: never read for
 //                        meaning, because only reading it could tell a refusal of an invalid text
 //                        from one of a form the backend does not take, and that would be a reading
 //                        of this adapter's own. The prefix's word, without its colon, is also the
 //                        answer's `class` member. could-not-apply splits nothing (landing 7);
+//   rejected             {"end": "rejected", "readings": [], "message": .., "refused": {"end":
+//                        "answerRefused"}}: a request that is no valid input (Rejected inputs,
+//                        above). `refused.end` is the flow's declared refused end of an invalid
+//                        text or of a request a valid text cannot answer (INPUT_REFUSED_END); no
+//                        `reason`, since this leg observes no reason of its own (the binding's
+//                        classification of the violation is k-rust's, not the backend's), and kink
+//                        compares a refusal's reason only where both sides state one. `message`
+//                        holds the binding's words, which kink never compares. No `assumes`: the
+//                        rejection is of the request as given, before any hypothesis is taken;
 //   exhausted            {"end": "exhausted", "reason": ..}: a solution with a successor (the
 //                        search's DEPTH cut it), or the GHC heap bound (below): only bounds the
 //                        definition and the adapter's fixed limits decide, so the answer is a
@@ -160,7 +198,7 @@
 // top cell's initializer with the counter at 0, which is that reading of t439 (an input-level
 // hypothesis, kink-flow README "readings"). That is each answer given once the start is built:
 // final, exhausted, and could-not-apply of a start that does not read. An answer given before
-// there is a start (a DEF or PGM that does not read, a load refusal, the server's heap bound while
+// there is a start (a rejected input, a DEF that does not parse, a load refusal, the server's heap bound while
 // loading, a simplify of PGM the backend refuses) rests on no start and lists `[]`.
 // The backend is given no reading of an open parameter.
 //
@@ -206,8 +244,9 @@
 // backend gave it) is written to FILE: the fixtures of reference-k-direct.test.mts are such files.
 //
 // No KORE or K is read, composed or compared here as text: the binding reads and prints every
-// term. The one term built here is the search pattern, as KORE JSON (the binding has no pattern
-// constructor), and the binding prints it.
+// term. The two terms built here are each built as KORE JSON (the binding has no pattern
+// constructor) from documents the binding gave: the search pattern, which the binding prints, and
+// a constrained solution's conjunction (step 3), which the binding reads against MODULE.
 
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
@@ -237,6 +276,8 @@ const repository = path.resolve(native, "../../../..");
 
 export interface ObjectDefinition {
   patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
+  validity(): string | null;
+  moduleNames(): string[];
   normalizeEnd(sortJson: string, finalsJson: string[]): string[];
   normalizeEndKoreSpelling(sortJson: string, finalsJson: string[]): string;
 }
@@ -327,7 +368,9 @@ export function formRewrites(binding: Binding, defText: string): Form | Answer {
 // end of another answer's reason, and `assumes` where step 0c marked a symbol. `unavailable` is a
 // fact of the host, given on no text.
 function recordForm(a: Answer, form: Form | undefined): Answer {
-  if (!form || a.end === "unavailable") return a;
+  // A rejection is of the request as given (header, "Rejected inputs"), before any rewrite or
+  // hypothesis, and has no `reason` to extend.
+  if (!form || a.end === "unavailable" || a.end === "rejected") return a;
   const counts = formMetrics(form);
   const assumes = form.marks.hypothesis !== null ? { assumes: [FREE_CONSTRUCTORS] } : {};
   if (a.end === "final") return { ...a, ...assumes, metrics: { ...a.metrics, ...counts } };
@@ -397,6 +440,7 @@ export function fail(code: number, message: string): never {
 
 export type Answer =
   | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number>; assumes?: string[] }
+  | { end: "rejected"; readings: string[]; message: string; refused: { end: string } }
   | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[]; assumes?: string[]; class?: string };
 
 // The prefix of every could-not-apply reason, one per answer, saying whose limit it is; the rest of
@@ -408,10 +452,13 @@ export type Answer =
 //   backend-internal-error: the backend's own report of an internal error on the text, or the
 //                           backend contradicting itself: its server refuses a solution its own
 //                           search gave, or its two replies disagree on the end (UNDECIDED);
-//   adapter-cannot-hold-constrained-final: a final the answer vocabulary cannot hold;
+//   adapter-cannot-hold-constrained-final: a solution's predicate at another sort than the end's,
+//                           which this adapter cannot write at the end's sort (step 3);
 //   adapter-refused:        the adapter's own reading or rewriting of the request stops it before
-//                           any verdict of the backend on it: DEF or PGM that does not read, a form
-//                           rewrite the binding refuses, a start that does not read against MODULE.
+//                           any verdict of the backend on it: a DEF the binding does not parse, a
+//                           form rewrite the binding refuses, a start that does not read against
+//                           MODULE. (A request that is no valid input is no could-not-apply: it is
+//                           rejected, header "Rejected inputs".)
 export const BACKEND_REFUSED = "backend-refused:";
 export const BACKEND_INTERNAL_ERROR = "backend-internal-error:";
 export const ADAPTER_CONSTRAINED_FINAL = "adapter-cannot-hold-constrained-final:";
@@ -469,6 +516,8 @@ function koreSpelled(r: Run, finals: { json: string }[]): ObjectDefinition {
   const raw = finals.map((f) => r.binding.printKoreNative(f.json));
   return {
     patternViolation: (module, json, sort) => r.object.patternViolation(module, json, sort),
+    validity: () => r.object.validity(),
+    moduleNames: () => r.object.moduleNames(),
     normalizeEnd: (sortJson, finalsJson) => {
       try {
         const out = JSON.parse(r.object.normalizeEndKoreSpelling(sortJson, finalsJson)) as { finals: string[]; floats: unknown[] };
@@ -483,18 +532,59 @@ function koreSpelled(r: Run, finals: { json: string }[]): ObjectDefinition {
   };
 }
 
+// The request as an input (header, "Rejected inputs"): DEF a valid KORE definition, MODULE one of
+// its modules, PGM a pattern that reads against MODULE. Each is a fact of the request alone, which
+// the adapter observes through the binding before any rewrite of DEF and before any backend runs:
+// a request that fails one is no program of the text, so the answer is `rejected`, never a
+// could-not-apply, which would say the program is one this leg cannot apply. `refused.end` names
+// the flow's declared refused end of an input that is not valid or that a valid text cannot
+// answer (INPUT_REFUSED_END); no `reason` is stated, since the only reasons at hand would be the
+// binding's classification of the violation, which is no observation of this leg's backend, and
+// kink compares a reason only where both sides state one. The binding's own words are the
+// `message`, a diagnostic kink never compares.
+export const INPUT_REFUSED_END = "answerRefused";
+const rejected = (message: string): Answer => ({ end: "rejected", readings: [], message, refused: { end: INPUT_REFUSED_END } });
+
+// DEF breaks a condition of kore-syntax.md's validity (the binding's validity(), its first
+// violation): n21, n22, n26, n31, n23-dup-module.
+export function definitionRefusal(object: ObjectDefinition): Answer | null {
+  const violation = object.validity();
+  return violation === null ? null : rejected(`DEF is no valid KORE definition: ${violation}`);
+}
+
+// MODULE is not declared exactly once (c82-mainmod-t462-module-absent), or PGM does not read
+// against it (t463-start-not-valid-pattern). The count is taken from the module names, never from
+// a message.
+export function programRefusal(object: ObjectDefinition, module: string, pgmJson: string): Answer | null {
+  const declared = object.moduleNames().filter((name) => name === module).length;
+  if (declared === 0) return rejected(`DEF declares no module ${module}`);
+  if (declared > 1) return rejected(`DEF declares the module ${module} ${declared} times`);
+  let reading: { violation: unknown };
+  try {
+    reading = JSON.parse(object.patternViolation(module, pgmJson));
+  } catch (e) {
+    return couldNotApply(`${ADAPTER_REFUSED} PGM cannot be read against module ${module} of DEF: ${e instanceof Error ? e.message : e}`);
+  }
+  if (reading.violation !== null) return rejected(`PGM does not read against module ${module} of DEF: ${JSON.stringify(reading.violation)}`);
+  return null;
+}
+
+// PGM, read by the binding; a text that is no KORE pattern is no request of this protocol (exit 2).
+export function readPgm(binding: Binding, pgm: string): { text: string; json: string } {
+  try {
+    return binding.parseKoreNative(pgm);
+  } catch (e) {
+    fail(2, `the request's PGM is no KORE pattern: ${e instanceof Error ? e.message : e}`);
+  }
+}
+
 // PGM, read by the binding and against MODULE.
 type Init = { json: string; text: string };
 
 function readInit(r: Run): Init | Answer {
-  let init: { text: string; json: string };
-  try {
-    init = r.binding.parseKoreNative(r.pgm);
-  } catch (e) {
-    fail(2, `the request's PGM is no KORE pattern: ${e instanceof Error ? e.message : e}`);
-  }
-  const reading = readAgainst(r, init.json, "PGM");
-  if (reading.answer) return reading.answer;
+  const init = readPgm(r.binding, r.pgm);
+  const refusal = programRefusal(r.object, r.module, init.json);
+  if (refusal) return refusal;
   return { json: init.json, text: init.text };
 }
 
@@ -521,6 +611,14 @@ async function start(r: Run, init: Init): Promise<{ json: string; by: "simplify"
 }
 
 export const START_READING = "kk:t439-kompiled-start#initializer-value";
+
+// A final's metric (header, "The answer"): how many of its finals came from a solution kore-exec
+// gave under a predicate (step 3), counted before the normal form. Evidence for a reader, compared
+// by no view: a row that differs from kore.k's and counts some may differ only in how a condition
+// is spelled past CONDNF's laws, which this adapter cannot tell (if it could, the normal form
+// would hold it). It says nothing of the finals the normal form leaves conditioned: CONDNF may
+// absorb a predicate (c182's \ceil(f(c))).
+export const FINALS_UNDER_PREDICATE = "finals-under-predicate";
 
 // The server's answer `vacuous` at depth 0 to execute at max-depth 1: the state's one step was
 // taken and leads to no configuration (a rule applies to it and its result denotes nothing, as in
@@ -579,15 +677,42 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
   } catch (e) {
     fail(1, `kore-exec's search result does not read as solutions for ${SEARCH_VARIABLE}: ${e instanceof Error ? e.message : e}`);
   }
-  // A solution under a predicate is a constrained final, which done(..) cannot hold: the limit is
-  // this adapter's answer vocabulary, not the backend's (ticket REFERENCE-K-DIRECT-CONSTRAINED-FINAL).
-  const constrained = solutions.flatMap((s, i) => (s.predicate !== null ? [i] : []));
-  if (constrained.length > 0) {
-    return couldNotApply(
-      `${ADAPTER_CONSTRAINED_FINAL} kore-exec's FINAL search returned ${solutions.length} solution${solutions.length === 1 ? "" : "s"}, ` +
-        `of which ${constrained.length === 1 ? `solution ${constrained[0]} carries` : `solutions ${constrained.join(", ")} carry`} a predicate; ` +
-        `done(..) holds unconstrained configurations only`,
-    );
+  // Step 3b: each solution as the state it states. A bare binding is its configuration, as
+  // kore-exec gave it. A solution under a predicate P is the configuration C where P holds, which
+  // is the pattern \and{S}(C, P) (a predicate denotes every element of its sort or none, so the
+  // conjunction denotes C's elements where P holds and nothing elsewhere): a conditioned final,
+  // which doneAnswer takes as a term under conditions and brings to CONDNF (../../SCHEMA.md 2.3).
+  // It is built as KORE JSON, as step 3's pattern is, from the two documents the binding gave, and
+  // read against MODULE at S before the server is given it, so that any refusal of it there is the
+  // backend's (step 4). The predicate stands at the sort of the solution's own conjunction
+  // (searchSolutionsNative); one at another sort than S denotes the same, but writing it at S would
+  // rewrite every connective's sort in it, which the binding offers no means for: that is this
+  // adapter's limit, could-not-apply `adapter-cannot-hold-constrained-final:` (no such case is
+  // known: kore-exec writes its result at the search pattern's sort).
+  const states: { json: string; constrained: boolean }[] = [];
+  for (const [i, s] of solutions.entries()) {
+    if (s.predicate === null) {
+      states.push({ json: JSON.stringify(s.configuration), constrained: false });
+      continue;
+    }
+    const sortJson = JSON.stringify(sort);
+    const atSort = JSON.parse(r.object.patternViolation(r.module, JSON.stringify(s.predicate), sortJson)) as { violation: unknown; sortMatches: boolean | null };
+    if (atSort.violation !== null) fail(1, `solution ${i}'s predicate does not read against module ${r.module}: ${JSON.stringify(atSort.violation)}`);
+    if (atSort.sortMatches !== true) {
+      return couldNotApply(
+        `${ADAPTER_CONSTRAINED_FINAL} solution ${i} of kore-exec's FINAL search carries a predicate at another sort than the end's, ` +
+          `and the adapter has no means to write a predicate at another sort`,
+      );
+    }
+    const json = documentOf({
+      format: "KORE", version: 1,
+      term: { tag: "And", sort, patterns: [(s.configuration as { term: unknown }).term, (s.predicate as { term: unknown }).term] },
+    });
+    const reading = JSON.parse(r.object.patternViolation(r.module, json, sortJson)) as { violation: unknown; sortMatches: boolean | null };
+    if (reading.violation !== null || reading.sortMatches !== true) {
+      fail(1, `solution ${i}, its configuration under its predicate, does not read against module ${r.module} at the end's sort: ${JSON.stringify(reading.violation)}`);
+    }
+    states.push({ json, constrained: true });
   }
 
   // An empty search result is explained only by the start itself: kore-exec answers \bottom where
@@ -595,7 +720,7 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
   // c10). So the server is asked what the start's step gives: `stuck` at depth 0 makes it the
   // run's one final; `vacuous` at depth 0 (VACUOUS, below) makes the end one with no final;
   // anything else leaves the empty result unexplained, and it is no answer.
-  const finals: { json: string }[] = [];
+  const finals: { json: string; constrained?: boolean }[] = [];
   if (solutions.length === 0) {
     const next = await r.backend.execute(begun.json, 1);
     if (isHalt(next)) return haltAnswer(next, "the reference's execute of the start at max-depth 1");
@@ -620,14 +745,18 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
 
   // Step 4: each solution has no successor. One whose step leads to nothing (VACUOUS) is no final
   // either and reaches none, so it adds nothing to the end.
-  for (const [i, s] of solutions.entries()) {
-    const json = JSON.stringify(s.configuration);
+  // A constrained solution is executed as its conjunction, never as its bare configuration: the
+  // predicate may rule out a step the configuration alone would take.
+  for (const [i, { json, constrained }] of states.entries()) {
     const next = await r.backend.execute(json, 1);
     if (isHalt(next)) return haltAnswer(next, `the reference's execute of solution ${i} at max-depth 1`);
     // The server refuses, as input, a solution its own backend's search gave (header, step 4: c820).
     if (next.error?.code === INVALID_PARAMS) {
+      const given = constrained
+        ? "its configuration under its predicate, as kore-exec gave both, conjoined at the end's sort and read against MODULE there"
+        : "passed on as kore-exec gave it";
       return couldNotApply(
-        `${BACKEND_INTERNAL_ERROR} the server refuses solution ${i} of kore-exec's own search, passed on as kore-exec gave it: its execute at max-depth 1 answers Invalid params ` +
+        `${BACKEND_INTERNAL_ERROR} the server refuses solution ${i} of kore-exec's own search, ${given}: its execute at max-depth 1 answers Invalid params ` +
           `(${JSON.stringify({ code: next.error.code, message: next.error.message })})`,
       );
     }
@@ -639,7 +768,7 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
         `solution ${i} of the FINAL search at depth ${DEPTH} is no final: execute at max-depth 1 from it answers ${JSON.stringify(reason)} at depth ${JSON.stringify(depth)}, so the search's depth bound cut it`,
       );
     }
-    finals.push({ json });
+    finals.push({ json, constrained });
   }
 
   // Step 5: the finals read against MODULE at the start's sort, then the end's normal form, each
@@ -647,7 +776,7 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
   try {
     const spelled = koreSpelled(r, finals);
     const done = doneAnswer(r.binding, r.koreK(), spelled, { module: r.module, sort: JSON.stringify(sort) }, finals);
-    return { end: "final", cells: { answer: done.text }, readings: [] };
+    return { end: "final", cells: { answer: done.text }, readings: [], metrics: { [FINALS_UNDER_PREDICATE]: finals.filter((f) => f.constrained).length } };
   } catch (e) {
     if (e instanceof FinalUnread) fail(1, e.message);
     throw e;
@@ -901,6 +1030,12 @@ async function respond(stdin: string): Promise<Answer> {
     } catch (e) {
       return couldNotApply(`${ADAPTER_REFUSED} DEF does not read as a KORE definition: ${e instanceof Error ? e.message : e}`);
     }
+    for (const f of ["validity", "moduleNames"] as const) {
+      if (typeof object[f] !== "function") throw new Unavailable(`the binding ${bindingPath}'s definitions have no ${f}`);
+    }
+    // The request as an input, before DEF's form is rewritten (header, "Rejected inputs").
+    const refusal = definitionRefusal(object) ?? programRefusal(object, inputs.get("MODULE")!, readPgm(binding, inputs.get("PGM")!).json);
+    if (refusal) return refusal;
     const rewritten = formRewrites(binding, defText);
     if ("end" in rewritten) return rewritten;
     form = rewritten;
