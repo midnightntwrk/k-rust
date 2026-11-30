@@ -2174,6 +2174,66 @@ fn a_total_hook_stating_no_value_is_the_contradiction_named_not_the_equation_rea
     }
 }
 
+/// A hook route record cites the entry that settles its own hook's no value at the
+/// application, not one entry for every hook: `chrChar(-1)` is kk:t174-chr-off-range's,
+/// `String2Int("abc")` and `String2Base("g", 16)` (off the radix's digits) are
+/// kk:t466-string-int-conversions-off-syntax's, and `String2Base("12", 37)` (a radix outside
+/// `2..36`) is kk:t173-string2base-sign's. Moved: every hook route record cited
+/// kk:t174-chr-off-range (cause: the CHRROWS, PENDROWS co-land, String2Int off INT's syntax
+/// settled as no value).
+#[test]
+fn a_contradicted_total_hook_cites_the_entry_that_settles_its_no_value() {
+    let conversions = r#"
+  hooked-symbol totalString2Int{}(SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.string2int")]
+  hooked-symbol totalString2Base{}(SortString{}, SortInt{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.string2base")]
+"#;
+    let string = |text: &str| format!(r#"\dv{{SortString{{}}}}("{text}")"#);
+    for (wrap, application, entry) in [
+        (
+            "doneS",
+            format!("totalChrChar{{}}({})", int(-1)),
+            "kk:t174-chr-off-range",
+        ),
+        (
+            "doneI",
+            format!("totalString2Int{{}}({})", string("abc")),
+            "kk:t466-string-int-conversions-off-syntax",
+        ),
+        (
+            "doneI",
+            format!("totalString2Base{{}}({}, {})", string("g"), int(16)),
+            "kk:t466-string-int-conversions-off-syntax",
+        ),
+        (
+            "doneI",
+            format!("totalString2Base{{}}({}, {})", string("12"), int(37)),
+            "kk:t173-string2base-sign",
+        ),
+    ] {
+        let definition = definition(&format!(
+            "{SCALARS}\n{TOTALS}\n{conversions}\n{}",
+            go("go{}()", wrap, &application)
+        ));
+        for mode in MODES {
+            let result = run(&definition, "go{}()", mode);
+            assert_eq!(
+                hook_contradictions(&result),
+                [(internal_term(&definition, &application), true)],
+                "{application}: {mode:?} {:#?}",
+                result.contradicted_claims
+            );
+            let entries = result
+                .contradicted_claims
+                .iter()
+                .map(|claim| claim.total().and_then(|total| total.hook_entry()))
+                .collect::<Vec<_>>();
+            assert_eq!(entries, [Some(entry)], "{application}: {mode:?}");
+        }
+    }
+}
+
 /// kk:t712-chrchar-surrogate's instances: `chrChar(55296)` and `chrChar(57343)`, a surrogate's
 /// number, each the open point string-surrogate-code-points (kk:t802-string-surrogate-characters,
 /// whose readings t712's are), default `scalar-values-only`, under which no character has the

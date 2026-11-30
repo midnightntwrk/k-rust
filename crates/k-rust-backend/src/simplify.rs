@@ -277,9 +277,11 @@ impl SimplificationOptions {
 /// as its equations are, and where the text states the application undefined in every model
 /// (`builtin::Undefinedness::Stated`: `#False`, `#Bottom`, "not total" with the inputs named, or
 /// a description no element satisfies, such as kk:t174's `chrChar` off `[0, 0x10FFFF]` and
-/// `ordChar` off one code point), the symbol's `total` declaration contradicts it at defined
+/// `ordChar` off one code point, or a stated domain an argument falls outside, such as kk:t466's
+/// `String2Int` off INT's syntax), the symbol's `total` declaration contradicts it at defined
 /// arguments: the theory has no model there. The application is `\bottom` as the hook states,
-/// and the record names the symbol, the hook and the input. Only the application at which the
+/// and the record names the symbol, the hook and the input, and cites the entry that settles
+/// that hook's no value there ([`ContradictedTotal::hook_entry`]). Only the application at which the
 /// hook was evaluated is checked: a definition whose other sentences imply such an application
 /// elsewhere is not looked for. It is innermost as an equation's record is: a `total` equation
 /// whose result reaches it is not named in its place.
@@ -329,14 +331,6 @@ pub struct ContradictedTotal {
     pub undefined_term: Term,
 }
 
-/// The kk entry a record of the hook route cites ([`ContradictingAxiom::Hook`]), with the
-/// symbol's `total` declaration: kk:t174-chr-off-range settles `chrChar` off `[0, 0x10FFFF]` and
-/// `ordChar` off one code point as no value, and a `total` declaration against a settled no
-/// value leaves the whole text no model (a8's ruling, t340; t296-total-silent-hook covers only
-/// arguments where the text is silent). The step is `\bottom` and the contradiction is noted.
-/// The one place the hook route names its ruling.
-pub const HOOK_CONTRADICTS_TOTAL_ENTRY: &str = "kk:t174-chr-off-range";
-
 /// What a [`ContradictedTotal`] names as contradicting the `total` claim.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ContradictingAxiom {
@@ -355,6 +349,25 @@ impl ContradictedTotal {
             TermKind::Application { symbol, .. } => symbol.name.as_ref(),
             _ => unreachable!("a contradicted total is recorded only for an application"),
         }
+    }
+
+    /// The kk entry a record of the hook route cites ([`ContradictingAxiom::Hook`]) beside the
+    /// symbol's `total` declaration: the entry that settles the no value the hook states at this
+    /// application's arguments (kk:t174-chr-off-range for `chrChar` and `ordChar` off the
+    /// characters, kk:t466-string-int-conversions-off-syntax and kk:t173-string2base-sign for the
+    /// integer conversions off their domains; `builtin::stated_no_value_entry`). A `total`
+    /// declaration against a settled no value leaves the whole text no model (a8's ruling,
+    /// kk:t340; kk:t296-total-silent-hook covers only arguments where the text is silent). The
+    /// step is `\bottom` and the contradiction is noted. `None` for an equation's record, and for
+    /// a hook whose stated no value no kk entry settles: its own text states it.
+    pub fn hook_entry(&self) -> Option<&'static str> {
+        let ContradictingAxiom::Hook(hook) = &self.axiom else {
+            return None;
+        };
+        let TermKind::Application { arguments, .. } = self.application.kind() else {
+            return None;
+        };
+        crate::builtin::stated_no_value_entry(hook, arguments)
     }
 
     fn new(application: Term, rule: &RewriteRule, undefined_term: Term) -> Box<Self> {

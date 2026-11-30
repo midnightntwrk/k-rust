@@ -1058,6 +1058,37 @@ fn read_base(base: &BigInt) -> Option<u32> {
     base.to_u32().filter(|base| (2..=36).contains(base))
 }
 
+/// The kk entry that settles the no value a `STRING` hook states at `arguments`
+/// (`Undefinedness::Stated`), the one each producing site above cites: kk:t174-chr-off-range
+/// for `chrChar` off the code points and `ordChar` off one code point
+/// ([`off_the_characters`]); kk:t466-string-int-conversions-off-syntax for `String2Int` off
+/// INT's syntax, `String2Base` off its radix's digits and `Base2String` at a radix outside
+/// `2..36` (its points string2int-off-syntax, string2base-off-digits, string2base-empty and
+/// base2string-radix-off-range); kk:t173-string2base-sign for `String2Base` at a radix outside
+/// `2..36` (its point string2base-radix-off-range). `None` for any other hook. Only read where
+/// the hook stated no value at those arguments (a `total` symbol's contradicted claim,
+/// `simplify::ContradictedTotal::hook_entry`).
+pub(crate) fn stated_no_value_entry(hook: &str, arguments: &[Term]) -> Option<&'static str> {
+    match hook {
+        "STRING.chr" | "STRING.ord" => Some("kk:t174-chr-off-range"),
+        "STRING.string2int" | "STRING.base2string" => {
+            Some("kk:t466-string-int-conversions-off-syntax")
+        }
+        "STRING.string2base" => {
+            let radix_off_range = arguments
+                .get(1)
+                .and_then(read_int)
+                .is_some_and(|base| read_base(&base).is_none());
+            Some(if radix_off_range {
+                "kk:t173-string2base-sign"
+            } else {
+                "kk:t466-string-int-conversions-off-syntax"
+            })
+        }
+        _ => None,
+    }
+}
+
 fn saturating_i64(value: &BigInt) -> i64 {
     value.to_i64().unwrap_or_else(|| {
         if value.sign() == Sign::Minus {

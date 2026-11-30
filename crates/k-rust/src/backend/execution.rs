@@ -232,8 +232,8 @@ fn contradicted_attribute(contradicted: &ContradictedTotal) -> String {
 }
 
 /// The equation or hook that contradicts a `total` attribute, at the application it reduced to
-/// bottom. A hook's record names the entry that rules such a text has no model
-/// (`k_rust_backend::simplify::HOOK_CONTRADICTS_TOTAL_ENTRY`).
+/// bottom. A hook's record names the entry that settles the hook's no value at that application
+/// (`k_rust_backend::simplify::ContradictedTotal::hook_entry`), when one does.
 fn contradicting_equation(contradicted: &ContradictedTotal) -> String {
     let application =
         KorePrinter::compact().print_pattern(&externalize::term(&contradicted.application));
@@ -246,10 +246,15 @@ fn contradicting_equation(contradicted: &ContradictedTotal) -> String {
                 equation = attributes.diagnostic_name(k_label),
             )
         }
-        ContradictingAxiom::Hook(hook) => format!(
-            "its hook {hook} states {application} undefined ({entry}), against the `total` declaration, so the text has no model",
-            entry = k_rust_backend::simplify::HOOK_CONTRADICTS_TOTAL_ENTRY,
-        ),
+        ContradictingAxiom::Hook(hook) => {
+            let entry = contradicted
+                .hook_entry()
+                .map(|entry| format!(" ({entry})"))
+                .unwrap_or_default();
+            format!(
+                "its hook {hook} states {application} undefined{entry}, against the `total` declaration, so the text has no model",
+            )
+        }
     }
 }
 
