@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3634-kdhours3-t405-int-ctor-rhs-named.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3630's (a sort N declared with hook{}("INT.Int"); a constant c() : N declared with no
+#   attribute; plus declared with hook{}("INT.add") at (N, N) : N, function{}() and total{}(), with its
+#   one-value axiom written; go and k of one argument at N, the one-value axioms of go and every k-term,
+#   go and k apart; the one rewrite axiom go => k(plus(c(), 1))), and one sentence more, the equation
+#   5 = c(), c on its right side. The run starts at go.
+#   The value of c(). \equals{N, R}(5, c()) holds in a model exactly where the two operands denote the same
+#   set of elements (the matching-logic equality), so c() denotes the one integer 5 in every model of the
+#   theory. That holds whatever c's count would be without the sentence: under kk:t400-ctor-functional's
+#   at-least-one as under its one-value, the equation leaves c() no other element and no fewer; and N's
+#   carrier being the integers (kk:t405-hook-attribute's D) is not needed, the literal 5 already being one.
+#   So no open point parts this value: c() is 5.
+#   The value of plus(c(), 1). plus is INT.add by its hook at N (t405's D), total with its one value written,
+#   so plus(c(), 1) is plus(5, 1), the integer 6 (kk:t296-total-silent-hook (1): a sentence names it).
+#   The steps. go's rule gives go the one successor k(6), whose right side has a value in every model
+#   (kk:t03-applied-rule-blocks's point is not met); no left side holds a k-term, so it is final
+#   (kk:t06-final-configuration). The end is {k(6)} in every model, a strict end.
+#   What this control tells (k-rust-a8's soundness ruling of 2026-11-30 on rule t405-int-ctor-unnamed).
+#   c() counts as unnamed only where no sentence of the theory mentions c apart from its declaration and
+#   its one-value sentence; here one does, with c off an equation's left side. kore.k does not read what
+#   that sentence says of c and does not take the unnamed reading: it answers a ticket (FLOW.toml's
+#   expectation waiver names which). The mutation t405-int-ctor-lhs-only-taken tests "named" as c heading
+#   an equation's left side alone, as kore.k did before the ruling; it takes c() as the unnamed integer
+#   here and gives the end {k(plus(c(), 1))}, which states that no sentence names the sum, against 6.
+
+[inputs]
+DEF = { "$file" = "c3634-kdhours3-t405-int-ctor-rhs-named.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3634-KDHOURS3-T405-INT-CTOR-RHS-NAMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"6\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
