@@ -524,6 +524,13 @@ pub struct SymbolAttributes {
     /// [`Self::constructor_equated`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) constructor_equated: bool,
+    /// The symbol heads the left side of an equation that carries the axiom attribute
+    /// `anywhere{}()` (the test of `definition::equation_left_heads` on such an axiom), and
+    /// every such equation it heads has no requires clause: the scope of
+    /// kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` (its (7)). Read by
+    /// [`Self::anywhere_production`]. Read from the definition's axioms as
+    /// `injective_unequated` is, false until then.
+    pub(crate) anywhere_equated: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -598,6 +605,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            anywhere_equated: false,
         }
     }
 }
@@ -633,6 +641,7 @@ impl SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            anywhere_equated: false,
         }
     }
 
@@ -1078,6 +1087,24 @@ impl SymbolAttributes {
         self.constructor_equated
     }
 
+    /// The symbol is what kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of:
+    /// declared with neither `function{}()` nor `constructor{}()`, an equation head
+    /// ([`HeadRole::EquationHead`], so no algebraic attribute), heading the left side of
+    /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause
+    /// (`anywhere_equated`). The declaration's `anywhere{}()` is not the key: it states nothing
+    /// (kk:t490-anywhere-symbol-attribute). Under the row's default `congruence-apart` (K's
+    /// sentence that such a production is a constructor modulo its anywhere rules' axioms,
+    /// kk:t816-anywhere-production-apart, settled at the K level) a normal-form application
+    /// shares no element with a free constructor's application of its sort; the matcher reads
+    /// the row where a refutation rests on it.
+    #[must_use]
+    pub(crate) fn anywhere_production(&self) -> bool {
+        self.anywhere_equated
+            && !self.declared_function
+            && !self.declared_constructor
+            && self.head_role() == HeadRole::EquationHead
+    }
+
     /// An [`HeadRole::EquationHead`] whose normal forms are rigid: a normal-form application
     /// denotes a value apart from every other normal form, so its root and arguments decide
     /// equality. The role is operational (the head's equations fire, the critical-pair check
@@ -1166,6 +1193,8 @@ impl SymbolAttributes {
             injective_unequated: _,
             // Read from the definition's axioms, not declared by this symbol.
             constructor_equated: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            anywhere_equated: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,

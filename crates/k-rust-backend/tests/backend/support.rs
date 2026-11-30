@@ -143,6 +143,29 @@ pub const FUNCTIONAL_AXIOM: k_rust_backend::open_point::ParameterReading =
         reading: "functional-axiom",
     };
 
+/// kk:t818-kore-anywhere-apart's reading `congruence-apart`, as a scope records it: the
+/// default of row `kore-anywhere-apart`, under which a free constructor's application is apart
+/// from the normal form of a production with neither `function{}()` nor `constructor{}()` that
+/// heads equations carrying the axiom attribute `anywhere{}()` (kk:t816-anywhere-production-
+/// apart settles the K text's case).
+pub const CONGRUENCE_APART: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading {
+        parameter: "kore-anywhere-apart",
+        reading: "congruence-apart",
+    };
+
+/// Whether `result` is a match left open on kk:t818-kore-anywhere-apart's row alone (a free
+/// constructor against an anywhere production's normal form, outside a run that takes the row's
+/// reading): under `written-only` the two may share an element.
+pub fn open_on_anywhere_row(result: &k_rust_backend::matching::MatchResult) -> bool {
+    matches!(
+        result,
+        k_rust_backend::matching::MatchResult::Undecided(
+            k_rust_backend::matching::UndecidedReason::ReadingPair(point),
+        ) if *point == k_rust_backend::open_point::OpenPoint::KORE_ANYWHERE_APART
+    )
+}
+
 /// A default-mode reading scope, for a test whose answer rests on the one value or the rigid
 /// normal forms of a head declared `functional{}()` alone: outside every run that answer
 /// withholds (it must hold in every reading, ticket `krust-load-claims-carry-readings`), and a

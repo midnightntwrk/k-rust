@@ -1530,6 +1530,29 @@ fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     equated_body_left_heads(body, heads);
 }
 
+/// Whether the equation `pattern` (an axiom's pattern, its `\forall` prefix read through as
+/// [`equation_left_heads`] reads it) states its equality under a condition beyond the sorts of
+/// its arguments: the premise of its `\implies`, read as a conjunction, has a conjunct other
+/// than `\top` and a membership `\in`. kompile writes an equation with no requires clause with
+/// `\top` there beside the arguments' memberships. An equation that is no `\implies` has none.
+fn equation_has_requires(pattern: &kore::Pattern) -> bool {
+    fn conditions(premise: &kore::Pattern) -> bool {
+        match premise {
+            kore::Pattern::Top { .. } | kore::Pattern::In { .. } => false,
+            kore::Pattern::And { arguments, .. } => arguments.iter().any(conditions),
+            _ => true,
+        }
+    }
+    let mut body = pattern;
+    while let kore::Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    match body {
+        kore::Pattern::Implies { left, .. } => conditions(left),
+        _ => false,
+    }
+}
+
 /// [`equation_left_heads`] below the axiom's `\forall` prefix.
 fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     match pattern {
@@ -4188,6 +4211,10 @@ impl BackendDefinition {
         // it, the sentences read as stated facts, whose forms (`k_rust_kore::kore::stated_facts`)
         // equate no two applications of a symbol, and the simplifications.
         let mut equated = BTreeSet::new();
+        // The heads of the equations that carry the axiom attribute `anywhere{}()`, and those of
+        // such equations with a requires clause (kk:t818-kore-anywhere-apart's scope, its (7)).
+        let mut anywhere_heads = BTreeSet::new();
+        let mut conditioned_anywhere_heads = BTreeSet::new();
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
@@ -4202,12 +4229,22 @@ impl BackendDefinition {
                     && !attributes.has(KoreAttribute::Simplification)
                 {
                     equation_left_heads(pattern, &mut equated);
+                    if attributes.has(KoreAttribute::Anywhere) {
+                        if equation_has_requires(pattern) {
+                            equation_left_heads(pattern, &mut conditioned_anywhere_heads);
+                        } else {
+                            equation_left_heads(pattern, &mut anywhere_heads);
+                        }
+                    }
                 }
             }
         }
         for (name, symbol) in &mut symbols {
             if symbol.attributes.declares_injective() && !equated.contains(name) {
                 Arc::make_mut(symbol).attributes.injective_unequated = true;
+            }
+            if anywhere_heads.contains(name) && !conditioned_anywhere_heads.contains(name) {
+                Arc::make_mut(symbol).attributes.anywhere_equated = true;
             }
             if symbol.attributes.declares_constructor()
                 && symbol.attributes.is_constructed()

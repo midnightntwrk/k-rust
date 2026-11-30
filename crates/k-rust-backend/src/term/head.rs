@@ -1408,14 +1408,13 @@ pub enum UnvaluedHead {
     /// default `rest`: either no value or one value): a function not declared total where no
     /// equation applies. Not kk:t10's no value, so never a refutation.
     FunctionWithoutEquation,
-    /// A hand-written `anywhere{}()` symbol (kk:t490: the attribute adds nothing) where no
-    /// equation applies: no sentence states its value apart from the constructor's. Ticket
+    /// An `anywhere{}()` symbol (kk:t490: the declaration's attribute adds nothing) where no
+    /// equation applies, outside kk:t818-kore-anywhere-apart's scope
+    /// ([`super::SymbolAttributes::anywhere_production`]: it heads no equation carrying the
+    /// axiom attribute `anywhere{}()`, or one with a requires clause, or it carries
+    /// `constructor{}()`): no sentence states its value apart from the constructor's. Ticket
     /// KK-KRUST-L3-UNSTATED-APARTNESS (approved by a8).
     UnstatedAnywhereApartness,
-    /// A kompiled K production under an anywhere rule, left unreduced, against another
-    /// constructor of its sort: no entry decides it yet. Provisional ticket
-    /// KK-KRUST-L3-ANYWHERE-APARTNESS.
-    KompiledAnywhereApartness,
 }
 
 impl UnvaluedHead {
@@ -1429,7 +1428,6 @@ impl UnvaluedHead {
                 "kk:t13-fn-no-equation (registry row function-application-without-equation)"
             }
             Self::UnstatedAnywhereApartness => "KK-KRUST-L3-UNSTATED-APARTNESS",
-            Self::KompiledAnywhereApartness => "KK-KRUST-L3-ANYWHERE-APARTNESS",
         }
     }
 
@@ -1455,30 +1453,54 @@ impl UnvaluedHead {
             (false, true) => (right, left),
             _ => return None,
         };
-        let case = Self::of_head(&head.attributes, &constructor.attributes)?;
+        let case = Self::of_head(&head.attributes)?;
         Some((head.name.clone(), case, constructor.name.clone()))
     }
+}
 
-    /// The case of the non-constructor `head` against the free constructor `constructor`, for a
-    /// reader that keeps only the symbols (a pre-filter): `None` where `head` is neither a
-    /// function nor an `anywhere{}()` symbol.
-    pub(crate) fn of_head(
-        head: &super::SymbolAttributes,
-        constructor: &super::SymbolAttributes,
-    ) -> Option<Self> {
+/// Whether two roots that differ are a free constructor's application and an application of a
+/// production kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of
+/// ([`super::SymbolAttributes::anywhere_production`]), at which no equation applies. Which side
+/// is which does not matter. Under the row's default `congruence-apart` the two share no
+/// element: the congruence the anywhere equations generate relates the production's normal
+/// form to no other normal form, and so to no constructor's term (kk:t816-anywhere-production-
+/// apart settles it for the K text, which is a constructor modulo its anywhere rules); under
+/// `written-only` nothing states it. So a refutation resting on the pair rests on that row, and
+/// on nothing of kk:t396 at its leaf (no reading of kk:t396 reaches a symbol without
+/// `constructor{}()`, kk:t818 (4)); the matcher reads the row there.
+pub(crate) fn anywhere_production_clash(left: &Term, right: &Term) -> bool {
+    fn symbol(term: &Term) -> Option<&super::Symbol> {
+        match term.kind() {
+            TermKind::Application { symbol, .. } => Some(symbol),
+            _ => None,
+        }
+    }
+    let (Some(left), Some(right)) = (symbol(left), symbol(right)) else {
+        return false;
+    };
+    let free = |symbol: &super::Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
+    let production = |symbol: &super::Symbol| symbol.attributes.anywhere_production();
+    (free(left) && production(right)) || (production(left) && free(right))
+}
+
+impl UnvaluedHead {
+
+    /// The case of the non-constructor `head` against a free constructor, for a reader that
+    /// keeps only the symbols (a pre-filter): `None` where `head` is neither a function nor an
+    /// `anywhere{}()` symbol, and where kk:t818-kore-anywhere-apart's row decides the pair
+    /// ([`anywhere_production_clash`]).
+    pub(crate) fn of_head(head: &super::SymbolAttributes) -> Option<Self> {
         match head.head_role() {
             HeadRole::Function { .. } | HeadRole::EquationHead => {}
             HeadRole::Plain if head.anywhere => {}
             _ => return None,
         }
+        if head.anywhere_production() {
+            // kk:t818-kore-anywhere-apart's row decides the pair ([`anywhere_production_clash`]).
+            return None;
+        }
         Some(if head.anywhere && !head.declared_function {
-            // kompile writes form F2 for every pair of a sort's constructors; a hand-written
-            // text without those sentences writes none.
-            if constructor.stated_facts().states_some_apartness() {
-                Self::KompiledAnywhereApartness
-            } else {
-                Self::UnstatedAnywhereApartness
-            }
+            Self::UnstatedAnywhereApartness
         } else if head.is_total_function() {
             if head.hook.is_some() {
                 Self::TotalSilentHook

@@ -331,10 +331,11 @@ pub(super) struct UnifierTally {
     pub(super) deferred: usize,
     /// Deferrals on an equation-head application of the pattern (documented partial).
     pub(super) deferred_heads: usize,
-    /// Matches withheld on a free constructor against a kompiled anywhere production left
-    /// unreduced (ruling a8, KK-KRUST-L3-ANYWHERE-APARTNESS): no entry decides the pair yet.
-    /// TODO(kore-anywhere-apart, e5's t818 KORE point): once KCore's row lands, the matcher
-    /// answers its default (congruence-apart) and records it, and these become failures again.
+    /// Matches withheld on a free constructor against an anywhere head's normal form outside
+    /// kk:t818-kore-anywhere-apart's scope (the head is under an anywhere equation with a
+    /// requires clause, kk:t818 (7)): no sentence states the two apart (ruling a8, case (d),
+    /// KK-KRUST-L3-UNSTATED-APARTNESS). Within the scope the matcher takes the row's default
+    /// `congruence-apart`, and its refutations are checked as every other failure is.
     pub(super) withheld_anywhere_apartness: usize,
     /// A sample of the deferrals.
     pub(super) deferrals: Vec<String>,
@@ -601,11 +602,11 @@ pub(super) fn run_matcher(cases: u64, seed: u64) -> UnifierTally {
                     }
                 }
             }
-            // A free constructor against a kompiled anywhere production at which no equation
-            // applies: withheld, never refuted, until the row deciding it lands (ruling a8).
+            // A free constructor against an anywhere head at which no equation applies, outside
+            // kk:t818's scope: withheld, never refuted (ruling a8).
             MatchResult::Undecided(crate::matching::UndecidedReason::UnstatedFact(
                 crate::matching::MissingFact::Apartness {
-                    ground: crate::term::head::UnvaluedHead::KompiledAnywhereApartness,
+                    ground: crate::term::head::UnvaluedHead::UnstatedAnywhereApartness,
                     ..
                 },
             )) => {
@@ -682,7 +683,7 @@ fn the_matcher_agrees_with_the_axioms_on_normal_form_subjects() {
         let seed = super::environment("KRUST_DEFINEDNESS_ORACLE_SEED", super::DEFAULT_SEED);
         let tally = run_matcher(cases * 200, seed);
         eprintln!(
-            "matcher (seed {seed:#x}): {} matches, {} deferred on an equation-head application of the pattern, {} withheld under KK-KRUST-L3-ANYWHERE-APARTNESS, {} other deferrals, {} failures",
+            "matcher (seed {seed:#x}): {} matches, {} deferred on an equation-head application of the pattern, {} withheld outside kk:t818's scope (KK-KRUST-L3-UNSTATED-APARTNESS), {} other deferrals, {} failures",
             tally.matches,
             tally.deferred_heads,
             tally.withheld_anywhere_apartness,

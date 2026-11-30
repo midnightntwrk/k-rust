@@ -953,18 +953,18 @@ fn left_open_at(result: &RewriteResult, rule: &str) -> bool {
 /// holds an application of a kompiled anywhere production at which no equation applies (`box(E)`
 /// or `heat(HOLE, K1)` at the rigid heads), against a free constructor of the subject. Only an
 /// equation decides such a head's value and none applies, so no sentence states it apart from
-/// the constructor: the step names KK-KRUST-L3-ANYWHERE-APARTNESS and is neither refuted nor
-/// taken.
+/// the constructor: the step names the unstated apartness and is neither refuted nor taken.
+/// TODO(RIGIDROUTE-5): where `box` and `heat` head anywhere equations with no requires clause,
+/// kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` now decides these pairs (a default
+/// run refutes them and records `congruence-apart`); re-pin the callers by that meaning once a
+/// run shows the step's result.
 fn withheld_as_anywhere_apartness_at(result: &RewriteResult, rule: &str) -> bool {
     matches!(
         result,
         RewriteResult::Indeterminate {
             reason: IndeterminateReason::UnstatedFact {
                 rule_id,
-                fact: k_rust_backend::matching::MissingFact::Apartness {
-                    ground: k_rust_backend::term::head::UnvaluedHead::KompiledAnywhereApartness,
-                    ..
-                },
+                fact: k_rust_backend::matching::MissingFact::Apartness { .. },
             },
             ..
         } if rule_id == rule

@@ -283,10 +283,12 @@ pub enum UndecidedReason {
     /// (a)), or it binds a variable twice to one term holding such a literal (at most one
     /// element), and the scope stopped there or withholds the point (`crate::hookless`).
     HooklessLiteral,
-    /// The match fails only at two Float values whose separation rests on the reading of this
-    /// point (`head::ReadingPair`: two zero tokens of one format, or an above-range side), and
+    /// The match fails only at a pair whose separation rests on the reading of this point, and
     /// the work took none: the scope stopped there or withholds the point, or no reading
-    /// separates the pair.
+    /// separates the pair. The pair is two Float values (`head::ReadingPair`: two zero tokens of
+    /// one format, or an above-range side), or a free constructor's application against the
+    /// normal form of a production kk:t818-kore-anywhere-apart speaks of
+    /// (`OpenPoint::KORE_ANYWHERE_APART`, `head::anywhere_production_clash`).
     ReadingPair(crate::open_point::OpenPoint),
     /// The match fails only through the no confusion of a free constructor that
     /// `constructor{}()` alone states, no written sentence (`head::ConstructorGround::AttributeOnly`:
@@ -1821,6 +1823,12 @@ struct Matcher<'a> {
     /// nothing. Matching goes on past it, and a later refutation that rests on no such pair
     /// wins; otherwise the match is undecided and names the fact ([`MissingFact::Apartness`]).
     unvalued_clash: Option<MissingFact>,
+    /// The first refutation that is a clash of a free constructor's application with the normal
+    /// form of a production kk:t818-kore-anywhere-apart speaks of
+    /// ([`crate::term::head::anywhere_production_clash`]). It refutes the problem only under
+    /// the row's `congruence-apart`, asked when the match concludes; matching goes on past it,
+    /// as past `attribute_clash`.
+    anywhere_clash: Option<FailReason>,
     /// The weakest ground of the free-constructor decompositions the match has made
     /// ([`ConstructorGround::of_decomposition`]). A refutation below a decomposition rests on that
     /// constructor's injectivity; the matcher keeps no path per pair, so every refutation after a
@@ -1989,6 +1997,7 @@ impl<'a> Matcher<'a> {
             float_clash: None,
             attribute_clash: None,
             unvalued_clash: None,
+            anywhere_clash: None,
             constructor_decomposed: None,
             split_writings: None,
             hookless_shared: false,
@@ -2174,6 +2183,27 @@ impl<'a> Matcher<'a> {
                 )
             };
         }
+        // A constructor against the normal form of a production kk:t818-kore-anywhere-apart
+        // speaks of refutes the problem under its row's `congruence-apart` (the decided default;
+        // kk:t816-anywhere-production-apart settles the K text's case): default mode records it,
+        // strict mode stops there, and work no run answers with leaves the pair open, as under
+        // `written-only` the two may share an element. The refutation rests also on every
+        // free-constructor decomposition above the pair.
+        if let Some(reason) = self.anywhere_clash.take() {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            return if crate::open_point::rests_on_congruence_apart() {
+                self.refuted_below_decompositions(reason)
+            } else {
+                (
+                    MatchResult::Undecided(UndecidedReason::ReadingPair(
+                        crate::open_point::OpenPoint::KORE_ANYWHERE_APART,
+                    )),
+                    Bindings::Forced,
+                )
+            };
+        }
         // A constructor against a function or `anywhere{}()` application at which no equation
         // applies refutes nothing (ruling a8 on rigid heads): the match is undecided and names
         // the entry that governs the head's value there.
@@ -2280,7 +2310,12 @@ impl<'a> Matcher<'a> {
         {
             if let Err(reason) = self.match_one(pattern, subject) {
                 let overload_row = self.separated_by_overload_row(&reason);
-                if let Some(fact) = unvalued_head_clash(&reason).filter(|_| !overload_row) {
+                let anywhere_production = !overload_row
+                    && matches!(&reason, FailReason::DifferentSymbols(clash)
+                        if crate::term::head::anywhere_production_clash(clash.left(), clash.right()));
+                if anywhere_production {
+                    self.anywhere_clash.get_or_insert(reason);
+                } else if let Some(fact) = unvalued_head_clash(&reason).filter(|_| !overload_row) {
                     self.unvalued_clash.get_or_insert(fact);
                 } else if self.refutes_on_attribute_alone(&reason, overload_row) {
                     self.attribute_clash.get_or_insert(reason);

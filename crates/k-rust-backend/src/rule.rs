@@ -1039,6 +1039,10 @@ pub enum KeptSeparation {
     /// heads): the matcher withholds it, naming the entry
     /// ([`crate::term::head::UnvaluedHead`]).
     ConstructorAgainstUnvaluedHead(crate::term::head::UnvaluedHead),
+    /// A free constructor against an application of a production kk:t818-kore-anywhere-apart's
+    /// row speaks of (`term::SymbolAttributes::anywhere_production`): apart under the row's
+    /// default `congruence-apart`, which the matcher reads and records.
+    ConstructorAgainstAnywhereProduction,
     /// Two free constructors of one sort with no written no-confusion sentence between them:
     /// apart by `constructor{}()` alone, kk:t396's point.
     ConstructorsWithoutApartness { rule: Name, subject: Name },
@@ -1096,10 +1100,14 @@ impl KeptSeparation {
                     }
                     (false, false) => None,
                 };
-                if let Some(case) = pair.and_then(|(head, constructor)| {
-                    crate::term::head::UnvaluedHead::of_head(&head.attributes, &constructor.attributes)
-                }) {
-                    return Self::ConstructorAgainstUnvaluedHead(case);
+                if let Some((head, _)) = pair {
+                    if head.attributes.anywhere_production() {
+                        return Self::ConstructorAgainstAnywhereProduction;
+                    }
+                    if let Some(case) = crate::term::head::UnvaluedHead::of_head(&head.attributes)
+                    {
+                        return Self::ConstructorAgainstUnvaluedHead(case);
+                    }
                 }
             }
             _ => {}
