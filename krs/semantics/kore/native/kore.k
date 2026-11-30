@@ -8342,7 +8342,11 @@ module KORE-NATIVE
   rule declGate(true, _, _, H, _) => notRead(H)
   rule declGate(false, _, sym(_, _, _, true), H, _) => notRead(H)
   rule declGate(false, true, sym(_, _, _, false), _, Fn) => notRead(Fn)
-  rule declGate(false, false, sym(_, _, _, false), _, _) => notRead(ticketParam())
+  rule declGate(false, false, sym(`kore'SortVars`(_:KoreId, _:KoreSortVars), _, _, false), _, _) => notRead(ticketParam())
+  // PARAM2 (one construct, one ticket): a symbol declared without sort parameters, hook{}() or
+  // function{}() is ctorSym's (section 4), which the gate reads before symGate, so none reaches here;
+  // it is no sort-parameter construct, and answers the ticket of a case no rule builds.
+  rule declGate(false, false, sym(.KoreSortVars, _, _, false), _, _) => notRead(ticketUnbuilt())
   rule declGate(false, _, ali(_, _, _), _, _) => notRead(ticketAlias())
 
   // ================================================================ 11. hooks: the H1 table, the values of a domain, the literal facts (H1)
@@ -17468,8 +17472,8 @@ module KORE-NATIVE
   // roundMInt (hsig, two width parameters) is read at an instance too since PARAM1 (rule
   // t454-round-instance): its result's width is the instance's result sort's, by mint-kore-width's
   // pick where no literal reaches it (t800, decided by-name), as at a declaration without sort
-  // parameters (MINTHOST). Not read here, each keeping the gate's ticketParam: LIST's MInt variants,
-  // a MINT hook the table does not read, an instance that fails the test, and the symbol in a left side.
+  // parameters (MINTHOST). LIST's getMInt and updateMInt are read at an instance by PARAM2, below.
+  // Not read here, each keeping the gate's ticketParam: LIST.sizeMInt, a MINT hook the table does not read, an instance that fails the test, and the symbol in a left side.
   syntax Bool ::= mintParamApp(Map, Map, KorePattern)                       [function, total, symbol(mintParamApp)]
                 | mintParamSig(HookSig)                                     [function, total, symbol(mintParamSig)]
                 | mintParamDecl(Map, HookSig, SymDecl, KoreSorts)           [function, total, symbol(mintParamDecl)]
@@ -17533,6 +17537,51 @@ module KORE-NATIVE
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => mintParamAt(Cx, Sg, P, evArgs(Cx, Sg, Stk, Th, iteArgs(P)))
     requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), P) andBool notBool silentParamApp(cxSy(Cx), cxAt(Cx), P)
              andBool notBool substApp(cxSy(Cx), cxAt(Cx), P) andBool mintParamApp(cxSy(Cx), cxAt(Cx), P)
+
+  // ---------------------------------------------------------------- PARAM2: LIST's MInt variants at an instance
+  //
+  // LIST.getMInt and LIST.updateMInt, as the library declares them at {Width} (domains.md:969, 979:
+  // List "[" MInt{Width} "]" and List "[" MInt{Width} "<-" KItem "]"). kk:t454-sort-parametric-hook-
+  // signature (1): the instance F{S} is the symbol a declaration without sort parameters at the
+  // instance's sorts is; t454 [ruling.kore] (2), settled: t405 [ruling.kore] (2)'s test is passed or
+  // failed by each instance at its sorts. So F{S}(A1, ..., An) is read where the instance, each sort
+  // parameter replaced by its sort, passes the test section 12 applies at a declaration without sort
+  // parameters (c1Sig at cSigOf's csig: the list place a sort hooked LIST.List, the MInt place a sort
+  // hooked MINT.MInt at one parameter, t454 (4), collMInt), rule t454-list-mint-instance, and its
+  // value is section 12's (KDLIST: listAt, listVal, mGetAt, mUpdAt, with kk:t456-list-mint-variants-
+  // off-range's rules and decided policy unchanged). The index's width and unsigned reading are its
+  // literal's (t454 reason (6), kk:t427-mint-literal-width (4)); nothing is read from the instance's
+  // sort beyond the test, as at a declaration without sort parameters. Neither hook's value writes the
+  // symbol: getMInt's is an item of the list, updateMInt's the list's own term. Not read here, each
+  // keeping the gate's ticketParam: an instance that fails the test (kk:t207-hook-result-sort's point),
+  // another number of sort arguments (paramCount), and the symbol in a left side.
+  syntax Bool ::= listMIntParamApp(Map, Map, KorePattern)                       [function, total, symbol(listMIntParamApp)]
+                | listMIntParamHook(String)                                     [function, total, symbol(listMIntParamHook)]
+                | listMIntParamDecl(Map, Map, String, SymDecl, KoreSorts)       [function, total, symbol(listMIntParamDecl)]
+                | listMIntParamInst(Map, Map, String, Inst, KoreSorts, KoreSort) [function, total, symbol(listMIntParamInst)]
+  rule listMIntParamApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns))
+    => listMIntParamHook(hookOf(At, F)) andBool listMIntParamDecl(Sy, At, hookOf(At, F), {Sy:Map [ F ]}:>SymDecl, Ss)
+    requires F in_keys(Sy)
+  rule listMIntParamApp(_, _, _) => false [owise]
+  rule listMIntParamHook(H) => H ==String "LIST.getMInt" orBool H ==String "LIST.updateMInt"
+  rule listMIntParamDecl(Sy, At, H, sym(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), As:KoreSorts, R:KoreSort, _), Ss:KoreSorts)
+    => listMIntParamInst(Sy, At, H, instOf(`kore'SortVars`(V, Vs), Ss, .Map), As, R)
+  rule listMIntParamDecl(_, _, _, _, _) => false [owise]   // no sort parameters (section 12 reads it), or an alias
+  rule [t454-list-mint-instance]: listMIntParamInst(Sy, At, H, theta(Th), As:KoreSorts, R:KoreSort)
+    => c1Sig(Sy, At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), cSigOf(H))
+  rule listMIntParamInst(_, _, _, _, _, _) => false [owise]   // another number of sort arguments (paramCount)
+  // The gate and the value, beside the blocks above, disjoint from each by its condition (the hook).
+  rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool notBool silentParamApp(Sy, At, P)
+             andBool notBool substApp(Sy, At, P) andBool notBool mintParamApp(Sy, At, P) andBool listMIntParamApp(Sy, At, P)
+  rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool notBool silentParamApp(Sy, At, P)
+             andBool notBool substApp(Sy, At, P) andBool notBool mintParamApp(Sy, At, P) andBool listMIntParamApp(Sy, At, P)
+  rule evParam(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
+    requires notBool injApp(cxSy(Cx), cxAt(Cx), `kore'App`(F, Ss, Ps)) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), `kore'App`(F, Ss, Ps))
+             andBool notBool silentParamApp(cxSy(Cx), cxAt(Cx), `kore'App`(F, Ss, Ps)) andBool notBool substApp(cxSy(Cx), cxAt(Cx), `kore'App`(F, Ss, Ps))
+             andBool notBool mintParamApp(cxSy(Cx), cxAt(Cx), `kore'App`(F, Ss, Ps)) andBool listMIntParamApp(cxSy(Cx), cxAt(Cx), `kore'App`(F, Ss, Ps))
 
   // One value at sort arguments: the one-value sentence (section 3) of a symbol applied at sorts,
   // either side of the equality.
