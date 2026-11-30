@@ -8,16 +8,32 @@
 #   the tool adds nothing).
 #   The text: as c1982-kdcollset-t38-set-empty-frame's, but the rewrite axiom a(concat(F1, F2)) => b(F1), F1
 #   and F2 element variables of T, the library's Set sort (kk:t405-hook-attribute [ruling.kore] (2)'s test,
-#   as in c1981-kdcollset-t38-set-elem-beside-frame). The start is a(concat(elem(1), elem(2))).
-#   The point. kk:t38-collection-patterns rules a collection pattern of element patterns and one frame
-#   variable ([ruling], whose reason (6) reads it at the library's Set sort), and a pattern of two frame
-#   variables at Map only ([ruling.kore] (3)). No entry rules what a Set pattern of two frames denotes, so
-#   kore.k gives no meaning to the left side here, and its [ruling.kore] (4) states the answer of an executor
-#   that does not match a pattern of several frames: unsupported, with a ticket that names the construct,
-#   never refused. The construct is a hooked symbol, SET.concat, in a rule's left side, kore.k's ticket
-#   KK-WAVE0-S2-HOOK-LHS (native/TICKETS.toml), as for every collection pattern before lane KDCOLL.
-#   The end: unsupported("KK-WAVE0-S2-HOOK-LHS"), the interim answer of a point not ruled; the text is valid
-#   and is not refused. It changes when an entry rules two Set frames.
+#   as in c1981-kdcollset-t38-set-elem-beside-frame). The start is a(concat(elem(1), elem(2))): elem(1) and
+#   elem(2) are the sets of the one item 1 and of the one item 2, with no item in common, 1 and 2 being apart
+#   (kk:t405-hook-attribute [ruling.kore] (3)), so concat gives t, the set of both
+#   (kk:t35-set-concat-overlap [ruling]), and the start is a(t).
+#   The point. A Set pattern of two frame variables is a form K's text does not allow on a left side, but a
+#   KORE text holding it is valid and has one meaning (kk:t812-collection-patterns-two-frames [ruling] and
+#   [ruling.kore] (5)): the text here is KORE written by hand, at the library's Set sort, so [ruling.kore]
+#   rules it. Its concat carries no idem{}() attribute, so kk:t35-set-concat-overlap's erratum is not met.
+#   The match. The rewrite axiom holds at every valuation of F1 and F2. By a's no-confusion axiom the left
+#   side denotes a(t) exactly where concat(F1, F2) denotes t. By kk:t812-collection-patterns-two-frames
+#   [ruling.kore] (3), in the models of kk:t34-collection-values [ruling.kore] (3) the Set sort is the
+#   finite sets and concat the union of two sets with no item in common, with no value where they have
+#   one (kk:t35-set-concat-overlap [ruling]); so concat(F1, F2) denotes a set m exactly where F1 is a subset
+#   of m and F2 the set of m's other items, the 2^n splits of m into two disjoint sets. At t, n = 2: F1 =
+#   .Set, the set 1, the set 2 or t, F2 the rest. Elsewhere the left side denotes another set or nothing,
+#   and the axiom states nothing at a(t).
+#   The step. a(t) has a successor at each valuation, b(.Set), b(the set 1), b(the set 2) and b(t), each one
+#   element by b's one-value axiom, and no other (t812 [ruling.kore] (4), kk:t02-step-successors
+#   [ruling.kore] (2) and (3)); t812 [ruling.kore] (4) gives these four at s(SetItem(1) SetItem(2)). No
+#   b-term is an a-term by the apart axiom, so each is final (kk:t06-final-configuration).
+#   The end: the finals b(unit), b(elem(1)), b(elem(2)) and b(concat(elem(1), elem(2))), each set in
+#   ../SCHEMA.md 2.3's normal form of a library collection (a convention, not a ruling). No unsettled entry
+#   bears: t812, kk:t34-collection-values, kk:t35-set-concat-overlap and kk:t405-hook-attribute are settled,
+#   unit and elem are one element each by their hooks (kk:t405-hook-attribute [ruling] (A)) and by their
+#   written sentences, a and b by their written sentences, and every right side has a value. The end is the
+#   same in every model.
 
 [inputs]
 DEF = { "$file" = "c1983-kdcollset-t38-set-two-frames.kore" }
@@ -26,4 +42,4 @@ MODULE = "C1983-KDCOLLSET-T38-SET-TWO-FRAMES"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LHS\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblunit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`_Set_`(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`_Set_`(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblconcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

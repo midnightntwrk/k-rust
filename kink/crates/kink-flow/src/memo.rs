@@ -42,8 +42,10 @@
 //! - the mutation's edits, in order, every field ([`mutation_entry`]: `file`, `rule`,
 //!   `production` where an edit has one, `line`, `find`/`replace` or `delete`). Its `id` only names the row and its `note` is never read by
 //!   resolution;
-//! - kink's build (`kink_build`, which also fixes the linked k-rust, the load options and every
-//!   algorithm with or without a version) and its semantics identity (`kink`);
+//! - kink's code (`evaluation`, `crate::evaluation`, which also fixes the linked k-rust, the
+//!   load options and every algorithm with or without a version; `kink_build` until 2026-11-30,
+//!   when the versions became resolution v6, census v3, connection v2 and evidence v3) and its
+//!   semantics identity (`kink`);
 //! - under the Z3 profile, the solver (`smt`, the result key's: kink-native `solver_value` of
 //!   `[budget]`, the units, the retries and the Z3 build). k-rust's load infers the sorts of a
 //!   term the portable inference does not support by asking Z3, with neither a clock nor a unit
@@ -89,7 +91,7 @@
 //! `declaration_census`, the VI-T13 admission gate), a function of the compiled baseline and of
 //! kink's build (its reference prelude, the hooks k-rust implements). The compiled baseline is
 //! the compile of the admitted load under fixed options, so the key is the specification digest,
-//! `kink_build`, `kink` and, under the Z3 profile, the solver `smt` ([`census_key`]); the premise
+//! `evaluation`, `kink` and, under the Z3 profile, the solver `smt` ([`census_key`]); the premise
 //! is compile determinism (C-12), the one every kill rests on.
 //!
 //! Both are off where tier 1 is (`search::tier1_refusal`: under the Z3 profile with a solver the
@@ -120,20 +122,20 @@ use std::{fs, path::Path};
 /// rule mutation that edits a macro rule has its cases parsed again (PJ-35) and its facts are
 /// never memoised (its `generation` refuses, as a grammar mutation's does), so a v4 record of its
 /// facts, which a run from the specification's configurations decided, is not read.
-pub const RESOLUTION_MEMO_VERSION: &str = "kink-flow/resolution-memo/v5";
+pub const RESOLUTION_MEMO_VERSION: &str = "kink-flow/resolution-memo/v6";
 /// The format and meaning of a census memo record (its key's `version` and its digest's domain).
 /// v2 since the memo is read and written under the Z3 profile too, its key naming the solver
 /// (`smt`).
-pub const CENSUS_MEMO_VERSION: &str = "kink-flow/census-memo/v2";
+pub const CENSUS_MEMO_VERSION: &str = "kink-flow/census-memo/v3";
 /// The format and meaning of a connection memo record (its key's `version` and its digest's
 /// domain): the answer of one connection question of a waived item's invariant
 /// ([`connection_key`]).
-pub const CONNECTION_MEMO_VERSION: &str = "kink-flow/connection-memo/v1";
+pub const CONNECTION_MEMO_VERSION: &str = "kink-flow/connection-memo/v2";
 /// The format and meaning of an evidence memo record (its key's `version` and its digest's
 /// domain): what one program's evidence run read of an invariant ([`evidence_key`]). v2 since an
 /// undefined step's pre-step configuration is one of the run's ends, read as any end is (kink
 /// R1-UNDEF-REVERT), where a v1 record left such a run undecided.
-pub const EVIDENCE_MEMO_VERSION: &str = "kink-flow/evidence-memo/v2";
+pub const EVIDENCE_MEMO_VERSION: &str = "kink-flow/evidence-memo/v3";
 /// The memos' directory in the cache directory: `memo/resolutions/<spec digest>/<entry
 /// digest>.json`, `memo/census/<spec digest>.json`, `memo/connections/<key digest>.json` and
 /// `memo/evidence/<key digest>.json`.
@@ -339,7 +341,7 @@ pub fn resolution_key(
     with_solver(
         json!({
             "version": RESOLUTION_MEMO_VERSION,
-            "kink_build": build.to_string(),
+            "evaluation": build.to_string(),
             "kink": kink_campaign::kink_identity(),
             "spec": spec.to_string(),
             "mutation": mutation_entry(mutation),
@@ -354,7 +356,7 @@ pub fn census_key(spec: Sha256Digest, build: Sha256Digest, budget: Budget) -> Va
     with_solver(
         json!({
             "version": CENSUS_MEMO_VERSION,
-            "kink_build": build.to_string(),
+            "evaluation": build.to_string(),
             "kink": kink_campaign::kink_identity(),
             "spec": spec.to_string(),
         }),
@@ -391,7 +393,7 @@ pub fn connection_key(
     with_solver(
         json!({
             "version": CONNECTION_MEMO_VERSION,
-            "kink_build": build.to_string(),
+            "evaluation": build.to_string(),
             "kink": kink_campaign::kink_identity(),
             "execution": execution,
             "axiom": axiom,

@@ -1,0 +1,52 @@
+# The end the native kore.k must give the control c3236-kdmultiframe-t812-set-two-frames-three-items
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane MULTIFRAME); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file. It carries kk:t812-collection-patterns-two-frames
+# [ruling.kore] (3) at a Set pattern of two frame variables at the library's Set sort, both shown in the
+# right side, at a set of three items: a successor at each split into two disjoint parts, eight.
+module = "C3236-KDMULTIFRAME-T812-SET-TWO-FRAMES-THREE-ITEMS"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+the tool adds nothing).
+The text: as c1983-kdcollset-t38-set-two-frames's, but b of two arguments at (T, T), its one-value,
+no-confusion, apart and no-junk axioms accordingly, and the rewrite axiom a(concat(F1, F2)) => b(F1, F2),
+F1 and F2 element variables of T, the library's Set sort (kk:t405-hook-attribute [ruling.kore] (2)'s
+test, as in c1981-kdcollset-t38-set-elem-beside-frame). Its concat carries no idem{}() attribute, so
+kk:t35-set-concat-overlap's erratum is not met. The start is a(concat(elem(1), concat(elem(2),
+elem(3)))): the items 1, 2 and 3 are pairwise apart (kk:t405-hook-attribute [ruling.kore] (3)), so each
+concat is of two sets with no item in common and gives their union (kk:t35-set-concat-overlap [ruling]),
+and the start is a(t), t the set of the three items.
+The point. A Set pattern of two frame variables is a form K's text does not allow on a left side, but a
+KORE text holding it is valid and has one meaning (kk:t812-collection-patterns-two-frames [ruling] and
+[ruling.kore] (5)); the text here is KORE written by hand, so [ruling.kore] rules it.
+The match. The rewrite axiom holds at every valuation of F1 and F2. By a's no-confusion axiom the left
+side denotes a(t) exactly where concat(F1, F2) denotes t. By t812 [ruling.kore] (3), in the models of
+kk:t34-collection-values [ruling.kore] (3) the Set sort is the finite sets and concat the union of two
+sets with no item in common, with no value where they have one (kk:t35-set-concat-overlap [ruling]); so
+concat(F1, F2) denotes a set m exactly where F1 is a subset of m and F2 the set of m's other items: each
+item of m in exactly one frame, 2^n splits at n items. At t, n = 3: F1 each of the eight subsets of t, F2
+the rest. A valuation where F1 and F2 share an item gives concat no value, and the left side denotes
+nothing there. Elsewhere it denotes another set, and the axiom states nothing at a(t).
+The step. a(t) has a successor at each of the eight valuations, b(F1, F2), each one element by b's
+one-value axiom, and no other (t812 [ruling.kore] (4), kk:t02-step-successors [ruling.kore] (2) and
+(3)). No b-term is an a-term by the apart axiom, so each is final (kk:t06-final-configuration).
+The end: the eight finals b(F1, F2), each set in ../SCHEMA.md 2.3's normal form of a library collection
+(a convention, not a ruling): .Set as unit, one item as its elem term, several right-nested under concat
+in the items' order. No unsettled entry bears: t812, kk:t34-collection-values, kk:t35-set-concat-overlap
+and kk:t405-hook-attribute are settled, unit and elem are one element each by their hooks
+(kk:t405-hook-attribute [ruling] (A)) and by their written sentences, a and b by their written
+sentences, and every right side has a value. The end is the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(Lblunit{}(), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3")))))''',
+  '''Lblb{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3"))))''',
+  '''Lblb{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("3"))))''',
+  '''Lblb{}(Lblelem{}(\dv{SortKItem{}}("3")), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("2"))))''',
+  '''Lblb{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("2"))), Lblelem{}(\dv{SortKItem{}}("3")))''',
+  '''Lblb{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("3"))), Lblelem{}(\dv{SortKItem{}}("2")))''',
+  '''Lblb{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3"))), Lblelem{}(\dv{SortKItem{}}("1")))''',
+  '''Lblb{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3")))), Lblunit{}())''',
+]

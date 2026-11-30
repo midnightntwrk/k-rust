@@ -656,7 +656,7 @@ mod tests {
             digest: kink_patch::sha256(b"definition"),
         };
         let outcome = json!({
-            "kink_build": "b",
+            "evaluation": "b",
             "kink": {"one_sided": 5},
             "profile": "portable",
             "execution_digest": {"kind": "x", "digest": "with result cells"},
@@ -676,7 +676,7 @@ mod tests {
             context,
             json!({
                 "ends_schema": MUTANT_ENDS_SCHEMA,
-                "kink_build": "b",
+                "evaluation": "b",
                 "kink": {"one_sided": 5},
                 "profile": "portable",
                 "execution_digest": execution.value(),

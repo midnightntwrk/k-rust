@@ -451,9 +451,9 @@ fn a_context_without_a_stop_is_the_context_before_stops() {
         [
             "budget",
             "classifier",
+            "evaluation",
             "execution_digest",
             "kink",
-            "kink_build",
             "oracles",
             "profile",
         ]
@@ -486,9 +486,9 @@ fn a_context_without_a_stop_is_the_context_before_stops() {
         keys(&key),
         [
             "budget",
+            "evaluation",
             "execution",
             "kink",
-            "kink_build",
             "program",
             "schema_version"
         ]
