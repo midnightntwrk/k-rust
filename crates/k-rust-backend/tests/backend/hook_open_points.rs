@@ -272,7 +272,9 @@ fn assert_refused(wrap: &str, application: &str, hook: &str) {
 fn assert_refused_in(sentences: &str, wrap: &str, application: &str, hook: &str) {
     let definition = definition(&format!("{sentences}\n{}", go("go{}()", wrap, application)));
     for mode in MODES {
-        let result = run(&definition, "go{}()", mode);
+        // Unnamed in both modes: the step is refused, so nothing would rest on its count, and an
+        // ungranted strict run does not stop at it.
+        let result = run_naming(&definition, "go{}()", mode, NamedReadings::default());
         let [leaf] = result.leaves.as_slice() else {
             panic!(
                 "{application} {mode:?}: expected one leaf, found {:#?}",
@@ -297,18 +299,9 @@ fn assert_refused_in(sentences: &str, wrap: &str, application: &str, hook: &str)
             "{application} {mode:?}: {:#?}",
             leaf.halt_reason
         );
-        // No successor exists, so nothing rests on the step's count: no reading is recorded,
-        // but a strict run lists the one it is named ([`step_count`]), as every path of a run
-        // under named readings does.
-        let listed: &[(&str, &str)] = match mode {
-            ReadingMode::Strict => &[ONE_VALUE],
-            _ => &[],
-        };
+        // No successor exists, so nothing rests on the step's count: no reading is recorded.
         assert!(
-            leaf.readings()
-                .iter()
-                .map(|reading| (reading.parameter, reading.reading))
-                .eq(listed.iter().copied()),
+            leaf.readings().is_empty(),
             "{application} {mode:?}: {:#?}",
             leaf.readings()
         );
@@ -349,12 +342,18 @@ fn assert_splits_on_definedness(
 /// instances not refuted with a right-hand side that has no value, where the readings of the
 /// parameter differ (kk:t03-applied-rule-blocks, kk:t06-final-configuration).
 fn assert_stops_at_blocking(definition: &BackendDefinition, start: &str) {
-    // No step is taken; the run lists only the reading it is named ([`step_count`]).
+    // No step is taken, so nothing rests on its count: the run is not named the count's reading
+    // and takes none.
     assert_eq!(
-        leaves(&run(definition, start, ReadingMode::Strict)),
+        leaves(&run_naming(
+            definition,
+            start,
+            ReadingMode::Strict,
+            NamedReadings::default()
+        )),
         [(
             format!("{:?}", internal_term(definition, start)),
-            vec![ONE_VALUE],
+            vec![],
             Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
         )],
         "{start}: strict"
@@ -525,7 +524,11 @@ fn assert_range_value(wrap: &str, application: &str, value: &str) {
         // Granted: the strict run would otherwise stop at the step's count, not the value.
         assert_eq!(
             leaves(&run(&definition, "go{}()", mode)),
-            [(printed(&format!("{wrap}{{}}({value})")), vec![ONE_VALUE], None)],
+            [(
+                printed(&format!("{wrap}{{}}({value})")),
+                vec![ONE_VALUE],
+                None
+            )],
             "{application} {mode:?}"
         );
     }
@@ -854,7 +857,11 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
         let default = execution(&definition, "go{}()", ReadingMode::Default);
         assert_eq!(
             leaves(&default),
-            [(printed(&format!("doneL{{}}({value})")), vec![ONE_VALUE], None)],
+            [(
+                printed(&format!("doneL{{}}({value})")),
+                vec![ONE_VALUE],
+                None
+            )],
             "{application}: default"
         );
         let [chosen] = default.implementation_chosen_values.as_slice() else {
@@ -1849,11 +1856,15 @@ fn assert_reads_with_beside(
     let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
     let start = printed("go{}()");
     // The strict run stops at the point before the step, so no successor exists and nothing
-    // rests on its count: it reports the point, and lists only the reading it is named
-    // ([`step_count`]), as every path of a run under named readings does.
+    // rests on its count: unnamed, it reports the point, not the count, and takes no reading.
     assert_eq!(
-        leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
-        [(start.clone(), vec![ONE_VALUE], Some(point))],
+        leaves(&run_naming(
+            &definition,
+            "go{}()",
+            ReadingMode::Strict,
+            NamedReadings::default()
+        )),
+        [(start.clone(), vec![], Some(point))],
         "{application}: strict"
     );
     // A successor rests on the step's count; where the application has no value there is none.
@@ -3122,7 +3133,11 @@ fn a_discarded_listing_is_no_step_at_collection_member_order() {
     for mode in MODES {
         assert_eq!(
             leaves(&execution(&definition, "go{}()", mode)),
-            [(printed(&format!("doneI{{}}({})", int(7))), vec![ONE_VALUE], None)],
+            [(
+                printed(&format!("doneI{{}}({})", int(7))),
+                vec![ONE_VALUE],
+                None
+            )],
             "{mode:?}"
         );
     }
