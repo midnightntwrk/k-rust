@@ -693,10 +693,10 @@ misunderstanding = "a simplification axiom of the equation form is an equation a
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
-    requires symHasNamed(At, F, #token("function", "KoreId"))
+    requires fnAttr(At, F)
              andBool notBool hasNamed(As, #token("simplification", "KoreId"))'''
   replace = '''    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
-    requires symHasNamed(At, F, #token("function", "KoreId"))'''
+    requires fnAttr(At, F)'''
 
 [[mutation]]
 id = "t214-outside-order-taken"
@@ -744,9 +744,9 @@ misunderstanding = "an equality that is no equation axiom (a bare or mirrored \\
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
-    requires symHasNamed(At, F, #token("function", "KoreId"))'''
+    requires fnAttr(At, F)'''
   replace = '''    => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
-    requires symHasNamed(At, F, #token("function", "KoreId")) andBool false'''
+    requires fnAttr(At, F) andBool false'''
 
 # --- the silent point and commuting operands (KK-EQ-SILENT) --------------------------------------
 
@@ -1239,8 +1239,8 @@ id = "d1-comm-order-reversed"
 misunderstanding = "a Set's or a Map's operands in an end are listed in the reverse of the order ../SCHEMA.md 2.3 states, each operand after every operand less than it, so {k(9), k(10)} is written cat(el(k(9)), el(k(10))) and {p |-> w, q |-> v} merge(bind(q, v), bind(p, w)) (against SCHEMA 2.3's normal form of a library collection, the one order it states: an end is matched through it as a term, and kink compares the answer cell as a term, so another order is another end; kk:t34-collection-values [ruling.kore] (2)(b) makes every order denote the same value, so only the convention fixes it). native/controls/c67-d1-set-order, c68-d1-map-order and c69-d1-set-and-map kill it (and c83-sameends-set-orders), unwaived since GUARD built KK-GUARDED-FACT: cat's and merge's one value at disjoint operands is read from the hook, so the collection values reach the end (confirmed by GUARD's scratch run, killed_by all four)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(P, Q))'''
-  replace = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(Q, P))'''
+  find = '''rule opsInsert(K, P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(K, P, Q, L, patOrder(ordKey(K, P), ordKey(K, Q)))'''
+  replace = '''rule opsInsert(K, P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(K, P, Q, L, patOrder(ordKey(K, Q), ordKey(K, P)))'''
 
 [[mutation]]
 id = "t34-list-ordered-as-set-taken"
@@ -1253,7 +1253,7 @@ misunderstanding = "a List's items in an end are listed in ../SCHEMA.md 2.3's or
 [[mutation]]
 id = "ends-compared-before-order"
 expect = "survive"
-misunderstanding = "Equivalent (k-rust-a8's ruling, graph v86), so expect = \"survive\": the edit is reachable (a fork's end is written through endsInOrder) and no end kore.k gives tells it from kore.k, by the argument below. Before KDRESID3 that rested on the one fork that could tell it, a t409 equation fork whose readings' right sides are one Set in two operand orders, answering KK-EQ-S1 before any end was compared, and the mutant was to reopen when KK-EQ-S1 lifted; since KDRESID3 it rests on the one-reading argument and endInOrder's idempotence at the end of this text. The reading: the ends of a fork's readings are compared as built, before their finals are written in the canonical form, so two readings that give one Set in two operand orders give two ends a match cannot tell the same (against kk:t34-collection-values [ruling.kore] (2)(b): the order of a collection's operands is no part of its value, so the two ends are one, and ../SCHEMA.md 2.3, `open`: a point is open only where its readings give different ends; INTEG-C, a defect a8 confirmed). Restated for KD-FORKCTL: no program kills it now. native/controls/c83-sameends-set-orders, its killer before (unwaived since GUARD built KK-GUARDED-FACT), forked on t03's point, which the registry now decides (applied-blocks): its strict run takes that reading alone and compares no ends, so the mutant also ends done({r(cat(el(a), el(b)))}) (KD-FORKCTL's scratch run). A t409 equation fork does not replace it: every such fork has a tie reading (e1 at its sibling's 50), where both equations hold, so ends that agree need right sides that denote one element, and with right sides r(cat(el(a), el(b))) and r(cat(el(b), el(a))), one Set in two operand orders, kore.k answers KK-EQ-S1 (KD-FORKCTL's scratch run), no end; a tie of \\bottom beside a one-element value, the other way to part the readings, has no model (kk:t128-eq-rhs-bottom: the application denotes nothing there, and the sibling states one element), so the readings' ends differ and the point is open. Until a fork with no tie reading carries it, it survives. What c83 told under the fork: t03's readings end in r(cat(el(a), el(b))) and r(cat(el(b), el(a))), one final; the mutant does not end with that one final. c83 writes a one-value sentence for el and none for cat (a8's final ruling: the cat-term's one value at disjoint operands is the hook's, t35, t405 (A), read as the guarded fact), and no one-way sentence for el: compared as built, el(a) against el(b) stays undecided, and the mutant does not end with the one final. Its t03 point is a rule of number 10 whose right side f(a) has no value (f(a) = \\bottom), not an overlap of cat's operands. Since KDRESID3 every fork is of one reading (residual's pResid, classesLive's pNarrow), so endsOf compares no ends, and the answer's end is written by endInOrder at ended whatever endsOf received: the mutant (written once) differs from kore.k (written before endsOf and again at ended) only where endInOrder(endInOrder(x)) differs from endInOrder(x). That fact holds of the writer, by three steps of kore.k's code (section 13; k-rust-a8 asked it written out). (1) endInOrder writes each final of a finals end by canonP and rebuilds the finals Set from that List (listSet: K's Set merges a repeated final, the List keeps it); every other end, a stopEnd among them, it returns as it is. canonP writes every child of an application first (canonPs), then at a Set or Map concatenation flattens the nest of its own symbol (nfFlat), drops the units (nfKept), and sorts the rest by a stable insertion sort (opsSort, opsInsert: an operand goes before the first that is not less than it) under SCHEMA 2.3's order (patOrder); it never merges or drops a repeated element or key (kk:t35-set-concat-overlap), and a List keeps its order. On a final, a ground tree of applications and domain values, patOrder is a total order: ranks, names and texts compare by <Int and <String, sorts and children lexicographically, and ordEq holds only of one term (nothing is bound, so no renaming arises); it stops (ordStop) only at an unranked variant or at two different domain-value texts one of which holds a backslash, a test symmetric in its two arguments. (2) A list sorted under that order is left as it is by opsSort: by induction its tail is, and its head is not greater than the tail's first, so it goes before it (ordLt or ordEq). A second run compares only adjacent operands of the written list. Every adjacent pair of an insertion sort's output was compared in that run: an insertion (opsInsert) compares the new element with each element it moves past, the last of them its left neighbour, and with the first that is not less than it, its right neighbour; a pair adjacent in the output was adjacent when the later of the two was inserted, nothing being inserted between them after, so that insertion compared them. So the second run's comparisons are among the first run's, and none of them stops. The written operands are no units and no nest of the symbol, so flattening and dropping units again change nothing; a lone operand or the least unit, written in place of the nest, is itself in the form. (3) No step merges, so none merges again; listSet of the same List is the same Set. canonP recurses into every application's children, a collection's elements and a map's values among them, so (2) holds at each level, inside out, by induction on the term. So endInOrder(endInOrder(x)) = endInOrder(x) at every end, and the mutant, which writes the one reading's end once where kore.k writes it twice, is equivalent. Instances checked: native/controls/c69-d1-set-and-map runs the writer at a final built out of order, x, and states its output y; native/controls/c183-endinorder-fixed-point starts at y with no rule applying, and states y again (KDRESID4: both answers one term by kastFirstDifference); native/controls/c184-endinorder-nested-fixed-point starts at a final with a set inside a map's value, both in the form, and states it again (k-rust-a8). By that argument and the one-reading argument the mutant is equivalent"
+misunderstanding = "Equivalent (k-rust-a8's ruling, graph v86), so expect = \"survive\": the edit is reachable (a fork's end is written through endsInOrder) and no end kore.k gives tells it from kore.k, by the argument below. Before KDRESID3 that rested on the one fork that could tell it, a t409 equation fork whose readings' right sides are one Set in two operand orders, answering KK-EQ-S1 before any end was compared, and the mutant was to reopen when KK-EQ-S1 lifted; since KDRESID3 it rests on the one-reading argument and endInOrder's idempotence at the end of this text. The reading: the ends of a fork's readings are compared as built, before their finals are written in the canonical form, so two readings that give one Set in two operand orders give two ends a match cannot tell the same (against kk:t34-collection-values [ruling.kore] (2)(b): the order of a collection's operands is no part of its value, so the two ends are one, and ../SCHEMA.md 2.3, `open`: a point is open only where its readings give different ends; INTEG-C, a defect a8 confirmed). Restated for KD-FORKCTL: no program kills it now. native/controls/c83-sameends-set-orders, its killer before (unwaived since GUARD built KK-GUARDED-FACT), forked on t03's point, which the registry now decides (applied-blocks): its strict run takes that reading alone and compares no ends, so the mutant also ends done({r(cat(el(a), el(b)))}) (KD-FORKCTL's scratch run). A t409 equation fork does not replace it: every such fork has a tie reading (e1 at its sibling's 50), where both equations hold, so ends that agree need right sides that denote one element, and with right sides r(cat(el(a), el(b))) and r(cat(el(b), el(a))), one Set in two operand orders, kore.k answers KK-EQ-S1 (KD-FORKCTL's scratch run), no end; a tie of \\bottom beside a one-element value, the other way to part the readings, has no model (kk:t128-eq-rhs-bottom: the application denotes nothing there, and the sibling states one element), so the readings' ends differ and the point is open. Until a fork with no tie reading carries it, it survives. What c83 told under the fork: t03's readings end in r(cat(el(a), el(b))) and r(cat(el(b), el(a))), one final; the mutant does not end with that one final. c83 writes a one-value sentence for el and none for cat (a8's final ruling: the cat-term's one value at disjoint operands is the hook's, t35, t405 (A), read as the guarded fact), and no one-way sentence for el: compared as built, el(a) against el(b) stays undecided, and the mutant does not end with the one final. Its t03 point is a rule of number 10 whose right side f(a) has no value (f(a) = \\bottom), not an overlap of cat's operands. Since KDRESID3 every fork is of one reading (residual's pResid, classesLive's pNarrow), so endsOf compares no ends, and the answer's end is written by endInOrder at ended whatever endsOf received: the mutant (written once) differs from kore.k (written before endsOf and again at ended) only where endInOrder(endInOrder(x)) differs from endInOrder(x). That fact holds of the writer, by three steps of kore.k's code (section 13; k-rust-a8 asked it written out). (1) endInOrder writes each final of a finals end by canonP and rebuilds the finals Set from that List (listSet: K's Set merges a repeated final, the List keeps it); every other end, a stopEnd among them, it returns as it is. canonP writes every child of an application first (canonPs), then at a Set or Map concatenation flattens the nest of its own symbol (nfFlat), drops the units (nfKept), and sorts the rest by a stable insertion sort (opsSort, opsInsert: an operand goes before the first that is not less than it) under SCHEMA 2.3's order (patOrder); it never merges or drops a repeated element or key (kk:t35-set-concat-overlap), and a List keeps its order. On a final, a ground tree of applications and domain values, patOrder is a total order: ranks, names and texts compare by <Int and <String, sorts and children lexicographically, and ordEq holds only of one term (nothing is bound, so no renaming arises); it stops (ordStop) only at two patterns of one variant it has no fields for (none in such a final; since lane ORDERVAR every variant is ranked) or at two different domain-value texts one of which holds a backslash, a test symmetric in its two arguments. (2) A list sorted under that order is left as it is by opsSort: by induction its tail is, and its head is not greater than the tail's first, so it goes before it (ordLt or ordEq). A second run compares only adjacent operands of the written list. Every adjacent pair of an insertion sort's output was compared in that run: an insertion (opsInsert) compares the new element with each element it moves past, the last of them its left neighbour, and with the first that is not less than it, its right neighbour; a pair adjacent in the output was adjacent when the later of the two was inserted, nothing being inserted between them after, so that insertion compared them. So the second run's comparisons are among the first run's, and none of them stops. The written operands are no units and no nest of the symbol, so flattening and dropping units again change nothing; a lone operand or the least unit, written in place of the nest, is itself in the form. (3) No step merges, so none merges again; listSet of the same List is the same Set. canonP recurses into every application's children, a collection's elements and a map's values among them, so (2) holds at each level, inside out, by induction on the term. So endInOrder(endInOrder(x)) = endInOrder(x) at every end, and the mutant, which writes the one reading's end once where kore.k writes it twice, is equivalent. Instances checked: native/controls/c69-d1-set-and-map runs the writer at a final built out of order, x, and states its output y; native/controls/c183-endinorder-fixed-point starts at y with no rule applying, and states y again (KDRESID4: both answers one term by kastFirstDifference); native/controls/c184-endinorder-nested-fixed-point starts at a final with a set inside a map's value, both in the form, and states it again (k-rust-a8). By that argument and the one-reading argument the mutant is equivalent"
   [[mutation.edit]]
   file = "kore.k"
   find = '''endsInOrder(Sy, At, Es ListItem(E))'''
@@ -1446,7 +1446,7 @@ id = "t464-states-nothing-taken"
 misunderstanding = "kk:t464-total-attribute-alone's reading states-nothing is taken: total{}() on a symbol without function{}() states nothing, so a \\ceil of its application rests on a one-value fact no sentence writes (against the registry's decided default at-least-one, parameter total-attribute-meaning: the attribute states \\ceil(f(X)) at every argument, as though written). native/controls/c134-kd400-t464-total-unselected kills it: c115's text with f also carrying anywhere{}(), so that kk:t400-ctor-functional's reader's test does not select f and its default one-value gives f no one value (at c115's f, a plain symbol the test selects, f(a) is one element under t400's default and so not empty, and c115 no longer tells the two readings apart); its premise \\ceil(f(a)) holds under the default and the end is {b}; taken, kore.k answers KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t464-at-least-one]: totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))'''
+  find = '''rule [t464-at-least-one]: totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool fnAttr(At, F)'''
   replace = '''rule [t464-at-least-one]: totalAtLeastOne(_, _:KoreSymbolId) => false'''
 
 [[mutation]]
@@ -1455,12 +1455,12 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading unique-output is
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t493-unless-equated-no-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
-  replace = '''rule [t493-unless-equated-no-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
+  replace = '''rule [t493-unless-equated-no-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
-       andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+       andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t493-unless-equated-one-way]: injectiveOneWay(_, _, _:KoreSymbolId) => false'''
 
@@ -1471,7 +1471,7 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading attribute-only i
   file = "kore.k"
   find = '''rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
-       andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+       andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t493-unless-equated-one-way]: injectiveOneWay(_, _, _:KoreSymbolId) => false'''
 
@@ -1482,11 +1482,11 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axio
   file = "kore.k"
   find = '''rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
-       andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+       andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t493-unless-equated-one-way]: injectiveOneWay(_, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
-       andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
+       andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
 
 [[mutation]]
 id = "t396-constructors-for-sort-taken"
@@ -1546,12 +1546,20 @@ misunderstanding = "kk:t801-injective-function-symbol's reading injective-word i
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""'''
+
+[[mutation]]
+id = "t811-exact-pattern-taken"
+misunderstanding = "kk:t811-function-attribute-arguments's reading exact-pattern is taken: only the pattern function{}() is the function attribute, and a function head written with a sort parameter or an argument (function{}(\"x\"), function{SortA{}}()) is another attribute, which states nothing (against the registry's decided default by-name, parameter function-attribute-with-arguments, KCore: an attribute is read by its head's name, so such an attribute is the function attribute). The edit is kore.k's one predicate of the function attribute, rule [t811-by-name] (fnAttr, section \"attributes by name\"), which every reader of the attribute reads: taken, it reads the form function{}() alone (symHas), so a symbol carrying function{}(\"x\") alone is no function symbol, is selected by kk:t400-ctor-functional's reader's test, and its equation axioms are no equations (the pre-FNARGS split's exact-pattern side, made consistent). native/controls/c2201-fnread-string-bottom is where the readings part by meaning: h carries function{}(\"x\") alone and e states h(a) = \\bottom, the rule d => h(a); under the default h is a function symbol, h(a) denotes nothing, d's rule applies with no result (kk:t03-applied-rule-blocks's applied-blocks) and the end is {}; under exact-pattern h is a symbol t400's test selects, one value at a, which e contradicts: no model. Measured (FNREAD, krust krun of the mutant's own kcompile and answer.ts): the mutant answers unsupported(KK-WAVE0-L3-UNSTATED) there, a ticket against the default's {}, so no kill by value yet (also without the text's no-junk axiom, measured); kore.k computes the default's {}. c2200-fnargs-string-total and c2202-fnargs-bare-beside do not tell the two readings apart: there h(a) is exactly one element under both (t465 under by-name; t400 with t464, or function{}() beside, under exact-pattern)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t811-by-name]: fnAttr(At, F:KoreSymbolId) => symHasNamed(At, F, #token("function", "KoreId"))'''
+  replace = '''rule [t811-by-name]: fnAttr(At, F:KoreSymbolId) => symHas(At, F, #token("function", "KoreId"))'''
 
 [[mutation]]
 id = "t801-injective-gloss-taken"
@@ -1559,7 +1567,7 @@ misunderstanding = "kk:t801-injective-function-symbol's reading injective-gloss 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, _, _:KoreSymbolId) => false'''
@@ -1570,7 +1578,7 @@ misunderstanding = "kk:t801-injective-function-symbol's reading unique-output is
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, _, _:KoreSymbolId) => false'''
@@ -1578,7 +1586,7 @@ misunderstanding = "kk:t801-injective-function-symbol's reading unique-output is
   file = "kore.k"
   find = '''rule [t493-unless-equated-no-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
   replace = '''rule [t493-unless-equated-no-value]: injectiveOneValue(At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""'''
 
 [[mutation]]
@@ -2467,6 +2475,30 @@ misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is tak
   replace = '''rule fRoundAt(fldNone, _, _, _) => hRest'''
 
 [[mutation]]
+id = "t442-productions-taken"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading productions is taken: a zero field names a format of the literal syntax (kk:t90-float-literal-forms read at its productions), whose finite data no sentence states, so the value at a zero field, and at a negative field, which names no format under either reading, is as rest leaves it (t442 (4), (7); the reading's value some-or-none): maxValueFloat and Int2Float at a field not positive are a residual of unknown definedness (hRest), against the registry's decided default no-value (parameter float-format-nonpositive-field). kore.k holds no fact that a zero field names a format (fField gives fldNone at every field not positive), so the reading moves kore.k's answer only through its value, and its edits are t442-rest-taken's: at fMaxAt's and fI2fAt's rules for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides, one edit per rule. native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default maxv(-1, 11) has no value and the end is {}; taken, the residual c(maxv(-1, 11))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMaxAt(fldNone, _, _) => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fI2fAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fI2fAt(fldNone, _, _, _) => hRest'''
+
+[[mutation]]
+id = "t442-prose-form-taken"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading prose-form is taken: N and M are positive (kk:t90-float-literal-forms read at its prose), so a zero field names no format, as a negative field names none, and the value at either is as rest leaves it (t442 (4), (5), (7); the reading's value some-or-none): maxValueFloat and Int2Float at a field not positive are a residual of unknown definedness (hRest), against the registry's decided default no-value (parameter float-format-nonpositive-field). kore.k already reads a zero field as the negative field's point (fField gives fldNone at both), so the reading moves kore.k's answer only through its value, and its edits are t442-rest-taken's: at fMaxAt's and fI2fAt's rules for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides, one edit per rule. native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default maxv(-1, 11) has no value and the end is {}; taken, the residual c(maxv(-1, 11))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMaxAt(fldNone, _, _) => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fI2fAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fI2fAt(fldNone, _, _, _) => hRest'''
+
+[[mutation]]
 id = "t525-min-no-positive-datum-some-value-taken"
 misunderstanding = "kk:t525-float-bounds-no-positive-datum's reading some-value is taken (FLOATMIN11): minValueFloat(1, 1), at p1x1, whose finite data are its two zeros, has some value, a Float no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed), against the registry's decided default no-value (parameter float-min-value-off-domain). The edit is at the rule t525-min-no-positive-datum-no-value (kore.k, fMinTk). native/controls/c1333-float-minvalue-t525-p1x1 kills it: under the default mv(1, 1) has no value and the end is {d}; taken, {c(mv(1, 1)), d} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30)"
   [[mutation.edit]]
@@ -2863,6 +2895,62 @@ misunderstanding = "kk:t144-float-comparisons's reading rest is taken at floatFo
     => hTicket(ticketFloatInfinity())'''
 
 [[mutation]]
+id = "t797-digit-1-taken"
+misunderstanding = "kk:t797-floatformat-hex-binary's reading digit-1 is taken (T797REST): under a and A, at every nonzero real value, the exponent puts the first hexadecimal digit in [1, 2), so Float2String at \"%Ra\" of a positive power of two 2^K is \"0x1p\", the exponent's sign and K in decimal (\"0X1P\" under \"%RA\", \"-\" first at a negative value; t797 (4), the reading's answer \"0x1p+4\" at 16.0), against the registry's decided default rest (parameter floatformat-hex-leading-digit), each interpretation's choice among the four exponents, one string none names, the unnamed application. The edit is at the rule t797-floatformat-hex-leading-digit-rest (kore.k, FLOATREST, fFmtHexAt). native/controls/c2001-string-floatformat-hex-t797-rest kills it: under the default the end is {c(ff(16.0, \"%Ra\"))}; taken, {c(\"0x1p+4\")} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30). Since KDFLOATFMT the rule covers every nonzero number; the edit writes the reading's string where |F| is 2^K (no digit after the point), the one shape it computes, and leaves rest's unnamed application at any other nonzero number."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed'''
+  replace = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, F, K, S) => #if absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)) #then hStr(#if signFloat(F) #then "-" #else "" #fi +String #if S ==String "%RA" #then "0X1P" #else "0x1p" #fi +String #if K >=Int 0 #then "+" #else "" #fi +String Int2String(K)) #else hUnnamed #fi'''
+
+[[mutation]]
+id = "t797-digit-2-taken"
+misunderstanding = "kk:t797-floatformat-hex-binary's reading digit-2 is taken (T797REST): under a and A, at every nonzero real value, the exponent puts the first hexadecimal digit in [2, 4), so Float2String at \"%Ra\" of a positive power of two 2^K is \"0x2p\", the sign of K - 1 and K - 1 in decimal (\"0X2P\" under \"%RA\", \"-\" first at a negative value; t797 (4), the reading's answer \"0x2p+3\" at 16.0), against the registry's decided default rest (parameter floatformat-hex-leading-digit), each interpretation's choice among the four exponents, one string none names, the unnamed application. The edit is at the rule t797-floatformat-hex-leading-digit-rest (kore.k, FLOATREST, fFmtHexAt). native/controls/c2001-string-floatformat-hex-t797-rest kills it: under the default the end is {c(ff(16.0, \"%Ra\"))}; taken, {c(\"0x2p+3\")} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30). Since KDFLOATFMT the rule covers every nonzero number; the edit writes the reading's string where |F| is 2^K (no digit after the point), the one shape it computes, and leaves rest's unnamed application at any other nonzero number."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed'''
+  replace = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, F, K, S) => #if absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)) #then hStr(#if signFloat(F) #then "-" #else "" #fi +String #if S ==String "%RA" #then "0X2P" #else "0x2p" #fi +String #if K -Int 1 >=Int 0 #then "+" #else "" #fi +String Int2String(K -Int 1)) #else hUnnamed #fi'''
+
+[[mutation]]
+id = "t797-digit-4-taken"
+misunderstanding = "kk:t797-floatformat-hex-binary's reading digit-4 is taken (T797REST): under a and A, at every nonzero real value, the exponent puts the first hexadecimal digit in [4, 8), so Float2String at \"%Ra\" of a positive power of two 2^K is \"0x4p\", the sign of K - 2 and K - 2 in decimal (\"0X4P\" under \"%RA\", \"-\" first at a negative value; t797 (4), the reading's answer \"0x4p+2\" at 16.0), against the registry's decided default rest (parameter floatformat-hex-leading-digit), each interpretation's choice among the four exponents, one string none names, the unnamed application. The edit is at the rule t797-floatformat-hex-leading-digit-rest (kore.k, FLOATREST, fFmtHexAt). native/controls/c2001-string-floatformat-hex-t797-rest kills it: under the default the end is {c(ff(16.0, \"%Ra\"))}; taken, {c(\"0x4p+2\")} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30). Since KDFLOATFMT the rule covers every nonzero number; the edit writes the reading's string where |F| is 2^K (no digit after the point), the one shape it computes, and leaves rest's unnamed application at any other nonzero number."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed'''
+  replace = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, F, K, S) => #if absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)) #then hStr(#if signFloat(F) #then "-" #else "" #fi +String #if S ==String "%RA" #then "0X4P" #else "0x4p" #fi +String #if K -Int 2 >=Int 0 #then "+" #else "" #fi +String Int2String(K -Int 2)) #else hUnnamed #fi'''
+
+[[mutation]]
+id = "t797-digit-8-taken"
+misunderstanding = "kk:t797-floatformat-hex-binary's reading digit-8 is taken (T797REST): under a and A, at every nonzero real value, the exponent puts the first hexadecimal digit in [8, 16), so Float2String at \"%Ra\" of a positive power of two 2^K is \"0x8p\", the sign of K - 3 and K - 3 in decimal (\"0X8P\" under \"%RA\", \"-\" first at a negative value; t797 (4), the reading's answer \"0x8p+1\" at 16.0), against the registry's decided default rest (parameter floatformat-hex-leading-digit), each interpretation's choice among the four exponents, one string none names, the unnamed application. The edit is at the rule t797-floatformat-hex-leading-digit-rest (kore.k, FLOATREST, fFmtHexAt). native/controls/c2001-string-floatformat-hex-t797-rest kills it: under the default the end is {c(ff(16.0, \"%Ra\"))}; taken, {c(\"0x8p+1\")} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30). Since KDFLOATFMT the rule covers every nonzero number; the edit writes the reading's string where |F| is 2^K (no digit after the point), the one shape it computes, and leaves rest's unnamed application at any other nonzero number."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed'''
+  replace = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, F, K, S) => #if absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)) #then hStr(#if signFloat(F) #then "-" #else "" #fi +String #if S ==String "%RA" #then "0X8P" #else "0x8p" #fi +String #if K -Int 3 >=Int 0 #then "+" #else "" #fi +String Int2String(K -Int 3)) #else hUnnamed #fi'''
+
+[[mutation]]
+id = "t472-input-precision-rest-taken"
+misunderstanding = "kk:t472-floatformat-mpfr-precision's reading rest of its point input-precision (6) is taken: the mpfr_t that carries a Float to mpfr_printf has some precision p per interpretation, so Float2String(F, \"%Re\") and Float2String(F, \"%RE\"), whose digits after the point are ceil(p log(2)/log(10)) (t472 (4)(b)), are each one string no sentence names, the unnamed application, against the registry's decided own-precision (parameter floatformat-input-precision: p is the Float's own N, 16 digits at binary64 and 8 at binary32). The edit is at the rule t472-floatformat-own-precision (kore.k, FLOATREST, fFmtEBy, T472PREC). native/controls/c2061-string-floatformat-t472-own-precision kills it: c(\"1.5000000000000000e+00\", \"1.00000000e+00\") under the default; taken, c(ff(1.5p53x11, \"%Re\"), ff(1.0p24x8, \"%Re\")) (krust krun of the mutant's own kcompile, T472PREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t472-floatformat-own-precision]: fFmtEBy(true, F, S) => hStr(fFmtEText(F, fSigAt(F, fUlpOf(F)), fUlpOf(F), fDig10(precisionFloat(F), 0), S ==String "%RE"))'''
+  replace = '''rule [t472-floatformat-own-precision]: fFmtEBy(true, _, _) => hUnnamed'''
+
+[[mutation]]
+id = "t472-exponent-digits-minimal-taken"
+misunderstanding = "kk:t472-floatformat-mpfr-precision's reading minimal of its point exponent-digits (5)(d) is taken: the exponent under e and E is written as the manual's instance '8e+1' writes it, with as many digits as it needs and no leading zero, against the registry's decided two-digit (parameter floatformat-exponent-digits: printf's sentence, at least two digits, more only as needed). The edit is at the rule t472-floatformat-exponent-two-digit (kore.k, FLOATREST, fFmtEOut, T472PREC). native/controls/c2061-string-floatformat-t472-own-precision kills it: c(\"1.5000000000000000e+00\", \"1.00000000e+00\") under the default; taken, c(\"1.5000000000000000e+0\", \"1.00000000e+0\") (krust krun of the mutant's own kcompile, T472PREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => fPad(Int2String(X), 2)'''
+  replace = '''rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => Int2String(X)'''
+
+[[mutation]]
+id = "t472-zero-sign-negative-value-taken"
+misunderstanding = "kk:t472-floatformat-mpfr-precision's reading negative-value of its point zero-sign (5)(e) is taken: with no + flag a conversion begins with a sign only where the value is less than zero (N1570's + sentence read alone), so the negative zero is written with no sign, against the registry's decided negative-sign (parameter floatformat-negative-zero-sign: a minus sign where the value's sign is negative, the negative zero among them). The edit is at the rule t472-floatformat-negative-sign (kore.k, FLOATREST, fFmtSign, T472PREC): the sign read from the significand I, negative exactly at a value less than zero. native/controls/c2062-string-floatformat-t472-zero-sign kills it: c(\"-0.0000000000000000e+00\", \"0.0000000000000000E+00\") under the default; taken, c(\"0.0000000000000000e+00\", \"0.0000000000000000E+00\") (krust krun of the mutant's own kcompile, T472PREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t472-floatformat-negative-sign]: fFmtSign(F, _) => #if signFloat(F) #then "-" #else "" #fi'''
+  replace = '''rule [t472-floatformat-negative-sign]: fFmtSign(_, I) => #if I <Int 0 #then "-" #else "" #fi'''
+
+[[mutation]]
 id = "t90-out-of-range-one-value-unread"
 misunderstanding = "A probe, no reading: a Float literal at or above its format's overflow threshold is not read as one element, so a term that holds it has no one-value fact (the literal's ticket, as before KDFLOAT8), against kk:t90-float-literal-forms's point out-of-range-literal, whose readings both have the value some: the literal sentence rounds the literal to a value of its format (domains.md:1481-1483), one datum in each interpretation (under overflow-to-infinity, ruled by a8 at KDT90, the infinity of its sign and format). The edit is at the rule t90-out-of-range-one-value (kore.k, FLOATSLICE, litWhy). native/controls/c831-kdfloat8-range-one-value kills it: c(1.0e39f, -1.0e309) under kore.k (written since KDFLOATCANON in their one spelling, the exact decimal and pNxM); unread, KK-WAVE0-S2-FLOAT-RANGE"
   [[mutation.edit]]
@@ -2939,6 +3027,22 @@ misunderstanding = "kk:t440-hookless-token-dv's reading every-string-one-element
   file = "kore.k"
   find = '''=> tokLit(true, true, decodeLit(unquote(kstring(L))))'''
   replace = '''=> tokLit(true, false, decodeLit(unquote(kstring(L))))'''
+
+[[mutation]]
+id = "t529-no-model-taken"
+misunderstanding = "kk:t529-string2token-hooked-sort's reading no-model is taken: at a string that is no literal of the sort's token syntax, STRING.string2token gives the token of that text, which the sort's description says is no element, and the production is total, so the text's sentences have no model at the point (against the registry's decided default unnamed-element, parameter string-to-token-no-element: one element of the sort that no sentence names). The edit is at the labelled rule t529-unnamed-element (kore.k section 17, STR2TOK, tokEv at hTokOff), whose right side becomes evNoModel, the theory with no model at the application (noModelAnswer, the interim unsupported(\"KK-EQ-NO-MODEL\"): t529 is unsettled, so no settled entry's nomodel(Id) is the end). Not modelled: under the reading the theory has no model wherever the declaration stands, since its totality speaks at every string (t529 (4), the KVar bullet), whatever a run reaches; the edit gives the no-model answer only where a run applies the symbol off the literals. native/controls/c1261-str2tok-t529-hooked-values kills it: under the default go ends {c(7, 7, s2n(\"abc\"), true, s2b(\"maybe\"), x1, s2v(\"1x\"))}; taken, unsupported(\"KK-EQ-NO-MODEL\") (krust krun of the mutant's own kcompile, answer.ts --expect: differs). c362-tokslice-token-hooks does not: its sort is hookless"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evHookUnnamed'''
+  replace = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evNoModel'''
+
+[[mutation]]
+id = "t529-rest-taken"
+misunderstanding = "kk:t529-string2token-hooked-sort's reading rest is taken: the text does not choose, the value at a string that is no literal of the sort's token syntax being one unnamed element of the sort or the point having no model, per interpretation, so only what holds under both is a consequence, and off the literals nothing does (against the registry's decided default unnamed-element, parameter string-to-token-no-element). The edit is at the labelled rule t529-unnamed-element (kore.k section 17, STR2TOK, tokEv at hTokOff), whose right side becomes the point named open there, evStop(openAt(SetItem(\"kk:t529-string2token-hooked-sort\"))): the end under one interpretation is the finals, under the other no model, so the point parts the end. A residual of unknown definedness (hRest, as t207-free-off-sort-rest-taken writes a some-or-none rest) would not express the reading: with the one-value fact written the residual is one element, and its ends are the default's (measured: krust krun of that edit's kcompile on c1261 answered the default's end), so the no-model interpretation would be dropped. native/controls/c1261-str2tok-t529-hooked-values kills it: under the default go ends {c(7, 7, s2n(\"abc\"), true, s2b(\"maybe\"), x1, s2v(\"1x\"))}, the three off-literal applications unnamed values; taken, unsupported(\"KK-EQ-OPEN-SET-PARTIAL\"), the point named open with no fork run to its ends (krust krun of the mutant's own kcompile, answer.ts --expect: differs)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evHookUnnamed'''
+  replace = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evStop(openAt(SetItem("kk:t529-string2token-hooked-sort")))'''
 
 [[mutation]]
 id = "t766-only-dvs-taken"
@@ -3032,19 +3136,19 @@ misunderstanding = "kk:t451-collection-member-order's reading greatest-first is 
 
 [[mutation]]
 id = "t451-rest-taken-lists"
-misunderstanding = "kk:t451-collection-member-order's reading rest is taken at (2) for the listings: K's text names no order of Set2List, keys_list or values at a Set or Map of two or more members (keys), each interpretation giving its own, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order, whose interpretations, the total orders on KItem, list two members apart two ways, so the default-mode end is refused naming the entry; k-rust-a8's ruling, 2026-11-29). Where the readings agree it still gives the value: at one member or none, and values at bindings whose values are pairwise one element (t451 (3)), which reach no order. The edit is at listOut's rule for two or more entries (rule t451-list-order-refused, kore.k section 12b). native/controls/c1132-kdcollq2b-t451-keys-list-two-keys kills it (refused under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c1131-kdcollq2-t451-set2list-integers and c1133-kdcollq2b-t451-values-apart"
+misunderstanding = "kk:t451-collection-member-order's reading rest is taken at (2) for the listings as if it left the listing open: K's text names no order of Set2List, keys_list or values at a Set or Map of two or more members (keys), each interpretation giving its own, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there. rest, like every reading of t451, states that each listing is exactly one list of the collection, the same for the same collection (Set2List total, domains.md:1069; t34), so the text states that one value exists and names none, and the end holds the unnamed application itself, Set2List(S), keys_list(M) or values(M), which denotes that list in every model (../SCHEMA.md 2.3, \"A value the text names none of\"; k-rust-a8's re-ruling, 2026-11-30). Where the readings agree on a named list it still gives it: at one member or none, and values at bindings whose values are pairwise one element (t451 (3)). The edit is at listOut's rule for two or more entries (rule t451-list-unnamed, kore.k section 12b). native/controls/c1132-kdcollq2b-t451-keys-list-two-keys kills it (r(kl(..)) as due; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c1131-kdcollq2-t451-set2list-integers and c1133-kdcollq2b-t451-values-apart"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))'''
-  replace = '''rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(unsupported(ticketHook()))'''
+  find = '''rule [t451-list-unnamed]: listOut(_, _, _, A:KorePattern, ListItem(_) ListItem(_) _) => vals(ListItem(A))'''
+  replace = '''rule [t451-list-unnamed]: listOut(_, _, _, _:KorePattern, ListItem(_) ListItem(_) _) => evStop(unsupported(ticketHook()))'''
 
 [[mutation]]
 id = "t451-least-first-taken-lists"
-misunderstanding = "kk:t451-collection-member-order's reading least-first is taken at (2) for the listings: Set2List of a set of integers lists them in increasing order by the integers' order, and keys_list, values and Set2List at members not all integers are as rest leaves them, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order, whose interpretations, the total orders on KItem, list two members apart two ways, so the default-mode end is refused naming the entry; least-first's listing is one instance among them). An integer member is an application with sort arguments (an injection) of one argument, a \\dv of a sort hooked INT.Int. The edits are two rules of kore.k section 12b, each kept one rule: listOut's rule for two or more entries (rule t451-list-order-refused), at SET.set2list where the first two members are integers, lists with those two in the integers' order (String2Int of each literal's text) and the rest as dec read them, which is least-first's listing at two members and at the control's three; and listOut's rule for one entry, made the [owise] rule of every non-empty list, answers the hook ticket, as rest does, at two or more entries otherwise. native/controls/c1131-kdcollq2-t451-set2list-integers kills it (refused under the default; taken, ListItem(9) ListItem(10) ListItem(11)), and so do c1132-kdcollq2b-t451-keys-list-two-keys and c1133-kdcollq2b-t451-values-apart (taken, unsupported(KK-WAVE0-S2-HOOK))"
+misunderstanding = "kk:t451-collection-member-order's reading least-first is taken at (2) for the listings: Set2List of a set of integers lists them in increasing order by the integers' order, and keys_list, values and Set2List at members not all integers are as rest leaves them, one list the text names none of, the unnamed application (against the registry's decided default value-order, parameter collection-member-order, which takes one total order on KItem and names none, so the text names no listing and the end holds the application Set2List(S) at integers too: ../SCHEMA.md 2.3, \"A value the text names none of\"; k-rust-a8's re-ruling, 2026-11-30; least-first's listing is one instance of value-order's among them). An integer member is an application with sort arguments (an injection) of one argument, a \\dv of a sort hooked INT.Int. The edits are two rules of kore.k section 12b, each kept one rule: listOut's rule for two or more entries (rule t451-list-unnamed), at SET.set2list where the first two members are integers, lists with those two in the integers' order (String2Int of each literal's text) and the rest as dec read them, which is least-first's listing at two members and at the control's three; and listOut's rule for one entry, made the [owise] rule of every non-empty list, answers the application, as rest does, at two or more entries otherwise. native/controls/c1131-kdcollq2-t451-set2list-integers kills it (r(s2l(..)) as due; taken, ListItem(9) ListItem(10) ListItem(11)); c1132-kdcollq2b-t451-keys-list-two-keys and c1133-kdcollq2b-t451-values-apart, at keys that are no integers, answer the application under it as under the default"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))'''
-  replace = '''rule [t451-list-order-refused]: listOut(H, Cx, R:KoreSort, ListItem(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
+  find = '''rule [t451-list-unnamed]: listOut(_, _, _, A:KorePattern, ListItem(_) ListItem(_) _) => vals(ListItem(A))'''
+  replace = '''rule [t451-list-unnamed]: listOut(H, Cx, R:KoreSort, _:KorePattern, ListItem(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
                                                 ListItem(`kore'App`(J:KoreSymbolId, Ts:KoreSorts, `kore'Patterns`(\dv { T:KoreSort } ( L2:KoreString ), .KorePatterns))) Is)
     => collOut(Cx, collList, R, #if String2Int(unquote(kstring(L2))) <Int String2Int(unquote(kstring(L)))
                                 #then ListItem(`kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns))) ListItem(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns)))
@@ -3052,16 +3156,16 @@ misunderstanding = "kk:t451-collection-member-order's reading least-first is tak
     requires H ==String "SET.set2list" andBool Ss =/=K .KoreSorts andBool Ts =/=K .KoreSorts andBool domainSort(cxAt(Cx), S, "INT.Int") andBool domainSort(cxAt(Cx), T, "INT.Int")'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule listOut(_, Cx, R:KoreSort, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))'''
-  replace = '''rule listOut(_, Cx, R:KoreSort, ListItem(I) Is) => #if Is ==K .List #then collOut(Cx, collList, R, ListItem(I)) #else evStop(unsupported(ticketHook())) #fi [owise]'''
+  find = '''rule listOut(_, Cx, R:KoreSort, _, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))'''
+  replace = '''rule listOut(_, Cx, R:KoreSort, A:KorePattern, ListItem(I) Is) => #if Is ==K .List #then collOut(Cx, collList, R, ListItem(I)) #else vals(ListItem(A)) #fi [owise]'''
 
 [[mutation]]
 id = "t451-greatest-first-taken-lists"
-misunderstanding = "kk:t451-collection-member-order's reading greatest-first is taken at (2) for the listings: Set2List of a set of integers lists them in decreasing order by the integers' order, and keys_list, values and Set2List at members not all integers are as rest leaves them, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order, whose interpretations, the total orders on KItem, list two members apart two ways, so the default-mode end is refused naming the entry; greatest-first's listing is one instance among them). An integer member is an application with sort arguments (an injection) of one argument, a \\dv of a sort hooked INT.Int. The edits are two rules of kore.k section 12b, each kept one rule: listOut's rule for two or more entries (rule t451-list-order-refused), at SET.set2list where the first two members are integers, lists with those two in the reverse of the integers' order and the rest as dec read them, which is greatest-first's listing at two members (at three, only the first two places are so ordered: one rule writes no sort); and listOut's rule for one entry, made the [owise] rule of every non-empty list, answers the hook ticket, as rest does, at two or more entries otherwise. native/controls/c1131-kdcollq2-t451-set2list-integers kills it (refused under the default; taken, ListItem(10) ListItem(9) ListItem(11)), and so do c1132-kdcollq2b-t451-keys-list-two-keys and c1133-kdcollq2b-t451-values-apart (taken, unsupported(KK-WAVE0-S2-HOOK))"
+misunderstanding = "kk:t451-collection-member-order's reading greatest-first is taken at (2) for the listings: Set2List of a set of integers lists them in decreasing order by the integers' order, and keys_list, values and Set2List at members not all integers are as rest leaves them, one list the text names none of, the unnamed application (against the registry's decided default value-order, parameter collection-member-order, which takes one total order on KItem and names none, so the text names no listing and the end holds the application Set2List(S) at integers too: ../SCHEMA.md 2.3, \"A value the text names none of\"; k-rust-a8's re-ruling, 2026-11-30; greatest-first's listing is one instance of value-order's among them). An integer member is an application with sort arguments (an injection) of one argument, a \\dv of a sort hooked INT.Int. The edits are two rules of kore.k section 12b, each kept one rule: listOut's rule for two or more entries (rule t451-list-unnamed), at SET.set2list where the first two members are integers, lists with those two in the reverse of the integers' order and the rest as dec read them, which is greatest-first's listing at two members (at three, only the first two places are so ordered: one rule writes no sort); and listOut's rule for one entry, made the [owise] rule of every non-empty list, answers the application, as rest does, at two or more entries otherwise. native/controls/c1131-kdcollq2-t451-set2list-integers kills it (r(s2l(..)) as due; taken, ListItem(10) ListItem(9) ListItem(11)); c1132-kdcollq2b-t451-keys-list-two-keys and c1133-kdcollq2b-t451-values-apart, at keys that are no integers, answer the application under it as under the default"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))'''
-  replace = '''rule [t451-list-order-refused]: listOut(H, Cx, R:KoreSort, ListItem(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
+  find = '''rule [t451-list-unnamed]: listOut(_, _, _, A:KorePattern, ListItem(_) ListItem(_) _) => vals(ListItem(A))'''
+  replace = '''rule [t451-list-unnamed]: listOut(H, Cx, R:KoreSort, _:KorePattern, ListItem(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
                                                 ListItem(`kore'App`(J:KoreSymbolId, Ts:KoreSorts, `kore'Patterns`(\dv { T:KoreSort } ( L2:KoreString ), .KorePatterns))) Is)
     => collOut(Cx, collList, R, #if String2Int(unquote(kstring(L2))) >Int String2Int(unquote(kstring(L)))
                                 #then ListItem(`kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns))) ListItem(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns)))
@@ -3069,24 +3173,32 @@ misunderstanding = "kk:t451-collection-member-order's reading greatest-first is 
     requires H ==String "SET.set2list" andBool Ss =/=K .KoreSorts andBool Ts =/=K .KoreSorts andBool domainSort(cxAt(Cx), S, "INT.Int") andBool domainSort(cxAt(Cx), T, "INT.Int")'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule listOut(_, Cx, R:KoreSort, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))'''
-  replace = '''rule listOut(_, Cx, R:KoreSort, ListItem(I) Is) => #if Is ==K .List #then collOut(Cx, collList, R, ListItem(I)) #else evStop(unsupported(ticketHook())) #fi [owise]'''
+  find = '''rule listOut(_, Cx, R:KoreSort, _, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))'''
+  replace = '''rule listOut(_, Cx, R:KoreSort, A:KorePattern, ListItem(I) Is) => #if Is ==K .List #then collOut(Cx, collList, R, ListItem(I)) #else vals(ListItem(A)) #fi [owise]'''
 
 [[mutation]]
 id = "t451-lists-in-kore-order"
-misunderstanding = "A probe, no reading: Set2List, keys_list and values at two or more entries list by an order kore.k names, ../SCHEMA.md 2.3's order of patterns (k(1) before k(2), 10 before 9), as kore.k did before k-rust-a8's ruling of 2026-11-29. value-order, the registry's decided default of kk:t451-collection-member-order, takes one total order on KItem and names none; its interpretations are the total orders, and two entries apart are listed both ways among them, so the default-mode end is refused naming the entry (../SCHEMA.md 2.3's refused row): the order of patterns gives one interpretation's end as the default's. The edit is listOut's rule for two or more entries (rule t451-list-order-refused, kore.k section 12b), kept one rule: it lists with the first two entries in the order of patterns and the rest as dec read them (at two entries, the listing by that order; values are ordered by themselves, not by their keys). native/controls/c1132-kdcollq2b-t451-keys-list-two-keys kills it (refused under the default; taken, r(ListItem(k(1)) ListItem(k(2)))), and so do c1133-kdcollq2b-t451-values-apart (r(ListItem(k(0)) ListItem(k(9)))) and c1131-kdcollq2-t451-set2list-integers (ListItem(10) ListItem(9) ListItem(11))"
+misunderstanding = "A probe, no reading: Set2List, keys_list and values at two or more entries list by an order kore.k names, ../SCHEMA.md 2.3's order of patterns (k(1) before k(2), 10 before 9), as kore.k did before k-rust-a8's ruling of 2026-11-29. value-order, the registry's decided default of kk:t451-collection-member-order, takes one total order on KItem and names none, and every reading states one listing and no reading names it there, so the end holds the unnamed application (../SCHEMA.md 2.3, \"A value the text names none of\"; k-rust-a8's re-ruling, 2026-11-30): the order of patterns gives one interpretation's listing as the text's. The edit is listOut's rule for two or more entries (rule t451-list-unnamed, kore.k section 12b), kept one rule: it lists with the first two entries in the order of patterns and the rest as dec read them (at two entries, the listing by that order; values are ordered by themselves, not by their keys). native/controls/c1132-kdcollq2b-t451-keys-list-two-keys kills it (r(kl(..)) as due; taken, r(ListItem(k(1)) ListItem(k(2)))), and so do c1133-kdcollq2b-t451-values-apart (r(ListItem(k(0)) ListItem(k(9)))) and c1131-kdcollq2-t451-set2list-integers (ListItem(10) ListItem(9) ListItem(11))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))'''
-  replace = '''rule [t451-list-order-refused]: listOut(_, Cx, R:KoreSort, ListItem(I:KorePattern) ListItem(J:KorePattern) Is) => collOut(Cx, collList, R, #if patOrder(J, I) ==K ordLt #then ListItem(J) ListItem(I) #else ListItem(I) ListItem(J) #fi Is)'''
+  find = '''rule [t451-list-unnamed]: listOut(_, _, _, A:KorePattern, ListItem(_) ListItem(_) _) => vals(ListItem(A))'''
+  replace = '''rule [t451-list-unnamed]: listOut(_, Cx, R:KoreSort, _:KorePattern, ListItem(I:KorePattern) ListItem(J:KorePattern) Is) => collOut(Cx, collList, R, #if patOrder(J, I) ==K ordLt #then ListItem(J) ListItem(I) #else ListItem(I) ListItem(J) #fi Is)'''
+
+[[mutation]]
+id = "t451-lists-refused-at-two"
+misunderstanding = "A probe, no reading: Set2List, keys_list and values at two or more entries whose listing an order fixes are refused naming kk:t451-collection-member-order, as kore.k did from lane KKCOLLQ2b (k-rust-a8's ruling of 2026-11-29) to a8's re-ruling of 2026-11-30, on the argument that value-order's interpretations, the total orders on KItem, list two apart entries two ways, so no list of patterns denotes the finals in every model (../SCHEMA.md 2.3's refused row, its last case). That argument forgets the patterns that apply the listing itself: every reading of t451 states that each listing is exactly one list of the collection, the same for the same collection (Set2List total, domains.md:1069; t34), so the text states that one value exists and names none, and the unnamed application Set2List(S), keys_list(M) or values(M) denotes it in every model and is the end where nothing inspects it (../SCHEMA.md 2.3, \"A value the text names none of\"). The edit is listOut's rule for two or more entries (rule t451-list-unnamed, kore.k section 12b), which refuses. native/controls/c1131-kdcollq2-t451-set2list-integers kills it (r(s2l(..)) as due; taken, refused(kk:t451-collection-member-order)), and so do c1132-kdcollq2b-t451-keys-list-two-keys and c1133-kdcollq2b-t451-values-apart"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t451-list-unnamed]: listOut(_, _, _, A:KorePattern, ListItem(_) ListItem(_) _) => vals(ListItem(A))'''
+  replace = '''rule [t451-list-unnamed]: listOut(_, _, _, _:KorePattern, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))'''
 
 [[mutation]]
 id = "t451-values-refuses-when-one-value"
 misunderstanding = "values at a map refuses naming kk:t451-collection-member-order whatever its values are, as if every listing of two or more entries were one the order fixes. Where every binding's value is one element with the first, the listing is the same under every order of the keys: values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5) under every reading and every interpretation (t451 (3)), so the end is that list, and refusing it would refuse an end every model shares (../SCHEMA.md 2.3's refused row asks that the interpretations give different ends). The edit is valuesOut's rule for values pairwise one element (kore.k section 12b), which refuses. native/controls/c1130-kdcollq2-t451-lists-value-order kills it (r(.., ListItem(k(5)) ListItem(k(5)), ..) as due; taken, refused(kk:t451-collection-member-order))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule valuesOut(Cx, R:KoreSort, kSame, Vs) => collOut(Cx, collList, R, Vs)'''
-  replace = '''rule valuesOut(_, _, kSame, _) => evStop(refused(memberOrder()))'''
+  find = '''rule valuesOut(Cx, R:KoreSort, _, kSame, Vs) => collOut(Cx, collList, R, Vs)'''
+  replace = '''rule valuesOut(_, _, _, kSame, _) => evStop(refused(memberOrder()))'''
 
 [[mutation]]
 id = "t197-distinct-taken"
@@ -3660,6 +3772,26 @@ misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at
   replace = '''rule [t468-undescribed-rest]: undRest(undMInt) => hNoValue'''
 
 [[mutation]]
+id = "t468-closure-none-taken-foreign"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at a hook string that names no hook of K's library, declared a function and not total in an object text (kk:t405-hook-attribute reason (14), \"or a string that names no hook of the library\"; LIBHOOK): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-foreign-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest at undForeign); the id is t468's reading's mutant name with the site word foreign. native/controls/c2308-libhook-t405-foreign-rest kills it: under rest go's one final is c(fx(5)), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-foreign-rest]: undRest(undForeign) => hRest'''
+  replace = '''rule [t468-foreign-rest]: undRest(undForeign) => hNoValue'''
+
+[[mutation]]
+id = "t468-any-member-taken-foreign"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at a hook string that names no hook of K's library, declared a function and not total in an object text (kk:t405-hook-attribute reason (14); LIBHOOK): the application has one element at each argument, the same at every occurrence, none named, so it is the unnamed application (hUnnamed, as rule t296-undescribed-unnamed gives where a one-value fact is written); the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results): a residual of unknown definedness. Two edits, each inside one rule, as t793-any-member-taken's: the value, at the labelled rule t468-foreign-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest at undForeign), and the head's one value, which section 12 reads from the same answer (hookUnnamedBy): its owise rule, false at every other HArgs as before, reads undRest's answer at hargsUndRest, which no rule of kore.k makes hUnnamed but this edit's first, so the second edit alone changes nothing. native/controls/c2310-libhook-t405-foreign-defined kills it: go => c(fx(\"A\")), c(X) => d ends in the conditioned final d where fx(\"A\") is defined under rest; taken, {d}. c2308-libhook-t405-foreign-rest does not: there the application stands in the end as the same term c(fx(5)) under both"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-foreign-rest]: undRest(undForeign) => hRest'''
+  replace = '''rule [t468-foreign-rest]: undRest(undForeign) => hUnnamed'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookUnnamedBy(_, _) => false [owise]'''
+  replace = '''rule hookUnnamedBy(H, A) => A ==K hargsUndRest andBool undRest(undClass(H)) ==K hUnnamed [owise]'''
+
+[[mutation]]
 id = "t468-closure-none-taken-world"
 misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at t468's own world-dependent hooks that are not total and have no stated value, those the registry row random-and-uuid-results decides at the rule t468-world-rest: INT.rand, INT.srand and STRING.uuid (wRand), and IO.remove where a text declares it without its one-value fact (wRemove; kk:t771-io-world-hooks (13); kk:t787-io-world-results's class wIo is every IO hook but remove): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The IO, KREFLECTION, TIMER and FFI hooks the same rule answers have rows of their own (io-world-results, kreflection-world-results, timer-results, ffi-world-results; rel32), whose closure-none is t787-, t775-, t781- and t788-closure-none-taken, so this edit leaves their classes at rest. The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the classes wRand and wRemove alone; the id is t468's reading's mutant name with the site word world (it was t468-world-closure-none-taken, a name off the rule). native/controls/c1126-world-t468-rand-srand-uuid-rest kills it: under rest go's one final is c(rand(5), srand(1), uuid()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {} (krust krun of the mutant's own kcompile, kdrel32, 2026-11-29). The family controls c995, c1120, c1122, c1124, c1125 and c1430 hold no hook of these classes, and their ends are unchanged by it"
   [[mutation.edit]]
@@ -3869,11 +4001,11 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading injective
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
-    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+    => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
        andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
        andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool (hookOf(At, F) ==String "" andBool notBool equatedSym(F) in Fu))'''
 
@@ -4490,13 +4622,13 @@ misunderstanding = "a BOOL hook's own equation axiom is judged as written, its n
 
 [[mutation]]
 id = "hook-eq-equality-rank-blind"
-misunderstanding = "a hooked function's equation axiom held also as an equality of its right side's head (kore.k section 6, equalitiesOf, eqDefines) is judged there as written, with no number, though it is one axiom, an equation axiom of f by its form, and enters the theory restricted by f's number (kk:t12-eq-priority-owise [ruling.kore], the form is the key and the priority restriction of equations). The edit is at ctxBy (kore.k, section 6): the equalities are read beside no equation axioms. native/controls/c1995-kdrankbool-hook-eq-ranked-equality kills it: f(true, Y) = Y [priority 40] and \\implies(\\top, f(X0, X1) = h(X0, X0)) unmarked, f and h BOOL.and, false of the hooks only at (true, false); the run go => c(h(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
+misunderstanding = "a hooked function's equation axiom held also as an equality of its right side's head (kore.k section 6, equalitiesOf, eqDefines) is judged there as written, with no number, though it is one axiom, an equation axiom of f by its form, and enters the theory restricted by f's number (kk:t12-eq-priority-owise [ruling.kore], the form is the key and the priority restriction of equations). The edit is at ctxWith (kore.k, section 6): the equalities are read beside no equation axioms. native/controls/c1995-kdrankbool-hook-eq-ranked-equality kills it: f(true, Y) = Y [priority 40] and \\implies(\\top, f(X0, X1) = h(X0, X0)) unmarked, f and h BOOL.and, false of the hooks only at (true, false); the run go => c(h(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule ctxBy(St, At, Sy, Ex)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
-  replace = '''rule ctxBy(St, At, Sy, Ex)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), .Map, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
+  find = '''rule ctxWith(St, At, Sy, Ex, E)
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
+  replace = '''rule ctxWith(St, At, Sy, Ex, E)
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), .Map, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
 
 [[mutation]]
 id = "hook-eq-coll-order-ticket-kept"
@@ -4767,6 +4899,24 @@ misunderstanding = "kk:t711-ctor-cycle-through-inj's reading injection-leaf is t
   file = "kore.k"
   find = '''rule [t711-injection-inclusion]: cycAt(false, true, Fa, Y:KorePattern, Ps:KorePatterns, C:Bool) => cycArgs(Fa, Y, Ps, C)'''
   replace = '''rule [t711-injection-inclusion]: cycAt(false, true, _, _, _, _) => false'''
+
+[[mutation]]
+id = "t244-step-bound-dropped"
+misunderstanding = "The bound function{}() carries (kk:t244-eq-many-valued-no-functional [ruling.kore] (1) and (5): a function symbol has at most one value at every argument) is read only in equation evaluation and never in the step's one-value fact, against k-rust-a8's ruling of 2026-11-30 (route (a)): where a function f's one unconditioned equation states f(X1, .., Xn) = G(X1, .., Xn), G(P1, .., Pn) denotes what f(P1, .., Pn) denotes, so it is at most one element, and where G carries total{}() and no function{}() it is at least one (kk:t464-total-attribute-alone's default at-least-one), so exactly one. The edit is at the labelled rule t244-function-bound-step (kore.k section 12, headGuard, 'the function's bound at an equated term'), which then keeps oneValueWhy's answer. native/controls/c1255-kdt244step-fn-equated-anywhere-total kills it (measured by krust krun of the mutant's own kcompile and answer.ts, T244STEP2): go() => done(f(a())), f function{}() with f(X) = g(X), g anywhere{}() and total{}(), ends {done(g(a()))} under kore.k; dropped, the step's successor check answers unsupported(KK-WAVE0-L3-UNSTATED) [premise: equations]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t244-function-bound-step]: headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
+    => unnamedBy(fnBoundSome(W, someHead(true, facts(Fu, Di, In, At, Sy), F, Ps)), hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))'''
+  replace = '''rule [t244-function-bound-step]: headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
+    => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))'''
+
+[[mutation]]
+id = "t260-apart-taken"
+misunderstanding = "kk:t260-cell-collection-subsort's reading apart is taken: a cell and its collection are apart, XCell not read below XCellSet, and a cell's injection into KItem is the injection into KItem of no collection (against the registry's decided default one-cell-collection, parameter cell-below-its-collection: inj{C, Y}(c) is the collection of the one instance c, as the K text's cell written where its collection stands is). The edit is at the labelled rule t260-cell-below-its-collection (kore.k section 18, a cell below its collection), whose right side becomes the chains t260Chains computes: a written subsort pair (C, Y), Y a cell collection's sort whose instance sort is C by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (instanceSort), with SortKItem{} in Y's cone of the closed relation; there the subsort sentence and the triangle at C < Y < SortKItem{}, in the text's theory by kk:t399-inj-coherence-convention, state that a cell's injection into KItem is the collection inj{C, Y}(c)'s, which the reading denies, so under the reading the theory has no model and the run answers nomodel(kk:t399-inj-coherence-convention), the triangle's instance the reading refutes, before any step (cellCollBy). Not modelled: the reading's run on a text read without the subsort and no-junk sentences (its answer's second sentence), where isXCellSet of a cell's injection is false: the closure keeps the pair, and the whole-text answer comes first; and a chain to a sort other than SortKItem{}, which the reading does not name. native/controls/c2051-kdt260apart-cell-meets-collection kills it: w(inj{XS,KItem}(M)) => ok() at w(inj{XCell,KItem}(x(1))), XS a Set cell collection's sort with instance sort XCell; under one-cell-collection the left side matches by the triangle at M = inj{XCell,XS}(x(1)), the end {ok()}; taken, nomodel(kk:t399-inj-coherence-convention) (krust krun of the mutant's own kcompile, answer.ts) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t260-cell-below-its-collection]: t260Items(_:Map, _:Map, _:List) => .Set'''
+  replace = '''rule [t260-cell-below-its-collection]: t260Items(Sy:Map, At:Map, Ps:List) => t260Chains(Sy, At, cellsIn(At), Ps, supersOf(Ps, .Map))'''
 
 [[mutation]]
 id = "t562-round-same-width-identity-taken"

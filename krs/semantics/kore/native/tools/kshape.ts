@@ -88,11 +88,11 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c797-kd790-t790-sign-swapped": "as c796: b2i's added one-value axiom gives b2i(<FF FE>, BE, LblsignedBytes) a value, which t790's reading rest leaves possibly none",
   "c798-kd790-t790-id-renamed": "as c796: i2b's added one-value axiom gives i2b(2, 258, le) a value, which t790's reading rest leaves possibly none",
   "c799-kd790-t790-kywd-renamed": "as c796: i2b's added one-value axiom gives i2b(2, 258, LbllittleEndianBytes) a value, which t790's reading rest leaves possibly none",
-  // FNARGS (2026-11-30): the text's point is a function attribute written with arguments, whose meaning
-  // no entry rules (KK-FUNCTION-ATTR-ARGS-UNRULED); kompileShape reads it as one meaning.
-  "c2200-fnargs-string-total": "kompileShape reads h's function{}(\"x\") as function{}() and adds h's functional mark and one-value axiom, a reading of the attribute no entry rules, the point the control is written at",
-  "c2201-fnargs-string-total-anywhere": "kompileShape refuses the text: h carries anywhere{}() beside total{}() and a function attribute",
-  "c2202-fnargs-bare-beside": "as c2200: kompileShape adds h's functional mark and one-value axiom, reading its function attributes as function{}()",
+  // FNARGS, FNREAD (2026-11-30): h carries a function attribute written with an argument (by-name,
+  // kk:t811-function-attribute-arguments) beside total{}(); as c27 and c28, the added one-value axiom
+  // removes the point their interim end names (KK-EQ-TOTAL-ATTR, kk:t465-total-with-function's reader).
+  "c2200-fnargs-string-total": "as c27: kompileShape adds h's functional mark and one-value axiom, which states what kk:t465-total-with-function reads from h's attributes and removes the point the interim end names",
+  "c2202-fnargs-bare-beside": "as c2200: kompileShape adds h's functional mark and one-value axiom",
 };
 
 const args = process.argv.slice(2);

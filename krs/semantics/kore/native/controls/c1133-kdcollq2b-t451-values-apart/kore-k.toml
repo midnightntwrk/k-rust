@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1133-kdcollq2b-t451-values-apart.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane KKCOLLQ2b: MAP.values at a map of two keys whose values are apart (the n1 CASEPLAN group
@@ -15,23 +14,28 @@
 #   default). merge joins two maps with no key in common (kk:t36-map-concat not reached). The start is
 #   r(vals(merge(bind(k(2), k(0)), bind(k(1), k(9))))).
 #   The point. values lists each key's value once (kk:t451-collection-member-order (3)): k(0) and k(9),
-#   and (2) names no order: the text admits ListItem(k(9)) ListItem(k(0)) and ListItem(k(0))
-#   ListItem(k(9)). The strict end. Under rest each interpretation gives its own listing, so no one end
-#   follows from the text: open on kk:t451-collection-member-order.
-#   The end under the registry's decided default value-order (parameter collection-member-order,
-#   kcore/open-points.toml): values lists each key's value in keys_list's order, keys_list in increasing
-#   order under one total order on KItem that the reading takes and names none of. Its interpretations
-#   are the total orders: one puts k(1) before k(2) and lists ListItem(k(9)) ListItem(k(0)), another puts
-#   k(2) first and lists ListItem(k(0)) ListItem(k(9)). k(0) and k(9) are apart, so the two finals r(..)
-#   are two elements, and no list of patterns denotes the finals in every model of the default: the
-#   default-mode end is refused, naming the entry (../SCHEMA.md 2.3, the refused row's last case;
-#   k-rust-a8's ruling, 2026-11-29, option (a), as at kk:t409-priority-not-numeral,
-#   c185-t409-rule-orders-differ). Where the two values are one element both orders give one list
-#   (c1130's third argument), and that end is computed.
-#   It kills the mutants that list where the default refuses: t451-rest-taken-lists
+#   one list of the map, the same for the same map (t34), and (2) names no order: the text admits
+#   ListItem(k(9)) ListItem(k(0)) and ListItem(k(0)) ListItem(k(9)). Re-argued in lane LISTRES
+#   (k-rust-a8's re-ruling of 2026-11-30, reversing its KKCOLLQ2b ruling of 2026-11-29 for the listings as
+#   CHOICERES did for choice; ../SCHEMA.md 2.3, "A value the text names none of").
+#   Every reading of t451 states that vals of the map is exactly one of the two lists: value-order, the
+#   registry's decided default, each key's value in keys_list's order, keys_list increasing under one
+#   total order on KItem it names none of; rest one of the two; least-first and greatest-first, the keys
+#   being no integers, as rest. So the text states that one value exists and names none, and the end
+#   holds the unnamed application itself, r(vals(..)) (SCHEMA 2.3), which denotes that one list in every
+#   model. No rule inspects it (r is a constructor and the text has no axiom over it), so the state is
+#   final (kk:t06-final-configuration), the one pattern denotes the finals in every model under every
+#   reading, and the end is settled, strict and default alike. It is written in the normal form, the
+#   map's bindings ordered (k(1)'s before k(2)'s), which changes no meaning. Where the two values are one
+#   element both orders give one named list (c1130's third argument), and that list is computed.
+#   The refusal before (KKCOLLQ2b) argued that the two listings are two elements, so no list of patterns
+#   denotes the finals under every total order; it forgot the patterns that apply vals itself.
+#   It kills the mutants that name a listing or none: t451-rest-taken-lists
 #   (unsupported(KK-WAVE0-S2-HOOK)), t451-lists-in-kore-order (the values in their own order of patterns,
-#   r(ListItem(k(0)) ListItem(k(9)))), and t451-least-first-taken-lists and
-#   t451-greatest-first-taken-lists (values as rest leaves them, unsupported(KK-WAVE0-S2-HOOK)).
+#   r(ListItem(k(0)) ListItem(k(9)))) and the probe t451-lists-refused-at-two
+#   (refused(kk:t451-collection-member-order)). t451-least-first-taken-lists and
+#   t451-greatest-first-taken-lists answer the application here, as rest leaves values at keys that are
+#   no integers, so this control does not part them from the default (c1131 does).
 
 [inputs]
 DEF = { "$file" = "c1133-kdcollq2b-t451-values-apart.kore" }
@@ -40,4 +44,4 @@ MODULE = "C1133-KDCOLLQ2B-T451-VALUES-APART"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t451-collection-member-order\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblvals\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblmerge\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
