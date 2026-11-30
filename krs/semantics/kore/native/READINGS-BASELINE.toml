@@ -380,7 +380,7 @@ strict = false
 "kk:t815-dv-outside-domain#no-sentence" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t815-dv-outside-domain#not-valid" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t824-float-log-tan-asin-acos-operands#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE" }
-"kk:t824-float-log-tan-asin-acos-operands#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t824-float-log-tan-asin-acos-operands#unnamed-or-none" ={ status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t825-float-exponent-subnormal#exponent-emin" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t825-float-exponent-subnormal#exponent-leading-bit" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t825-float-exponent-subnormal#field" = { status = "uncovered", waits_on = "FLOATSLICE" }
