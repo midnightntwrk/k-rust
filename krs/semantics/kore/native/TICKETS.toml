@@ -765,7 +765,7 @@ prose = "No unmutated run answers it: the registry decides kk:t461-bytes-string-
 # Base2String at a radix in 2 to 36, whose one open point, the letter case, KCore's row
 # base2string-letter-case decides (lowercase; kore.k's rule t466-base2string-lowercase over the host's
 # numeral, c770); at a radix outside 2 to 36 kk:t466-string-int-conversions-off-syntax (6) settles no
-# value in the text column (rule t466-base2string-radix-no-value; c773, c2031), and the host is not
+# value in the text column (rule t466-base2string-radix-no-value; c773, c2031, c2032), and the host is not
 # asked. Bytes2String and String2Bytes left it earlier (t461's rules, c545).
 
 [[ticket]]

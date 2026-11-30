@@ -9177,7 +9177,8 @@ module KORE-NATIVE
   //     decided case is its result unchanged, and c770 holds that. Leading zeros are no point ((9)).
   //     So every argument of Base2String is ruled, and none waits on the host: inside the domain the
   //     row decides the one open point, the case; outside it, a radix off 2 to 36, (6) settles no
-  //     value in the text column, and the host is never asked there (c773 at 37, c2031 at 1).
+  //     value in the text column, and the host is never asked there (c773 at 37, c2031 at 1, c2032 at
+  //     1 of -5, the radix guard read before the sign rule).
   //     (intDv, kore.k's one spelling of an Int value in a pattern, is the end writer's, and no value
   //     of this hook.)
   syntax HDom ::= string2IntDom(List)               [function, total, symbol(string2IntDom)]

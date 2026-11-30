@@ -7,26 +7,22 @@ argument = '''
 Text K-shaped as native/tools/kshape.ts shapes c773 (kompileShape's marks, no-confusion and no-junk
 axioms); the derivation below uses only the hand-written sentences, which the shaped text keeps.
 Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
-SortS{} alone; b2s is not total and gains nothing, so neither b2s(5, 1) nor b2s(-5, 1) is given a
-value or named.
+SortS{} alone; b2s is not total and gains nothing, so b2s(5, 1) is neither given a value nor named.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); b2s
 declared with hook{}("STRING.base2string") at (N, N) : T, function{}() and no total{}(); constants
-go and c of two arguments at T; the one-value axioms of go and of every c-term; the apart axiom
-\not(\and(go, c(X0, X1))); and the one rewrite axiom go => c(b2s(5, 1), b2s(-5, 1)). The run starts
-at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and
-N Int's by their sort hooks, and b2s passes t405 (2)'s test at the sorts K's text states
-STRING.base2string at, (Int, Int) : String (domains.md:1836).
-The values of b2s(5, 1) and b2s(-5, 1). "This radix can be anywhere between 2 and 36" (1826), said
-of both conversions in a radix (1825), states the radix domain, and 1 falls below it; the digit
-sentences are said of 2 <= N <= 10 and 11 <= N <= 36 (1826-1828), and no sentence names digits at 1.
+go and c of one argument at T; the one-value axioms of go and of every c-term; the apart axiom
+\not(\and(go, c(X0))); and the one rewrite axiom go => c(b2s(5, 1)). The run starts at go. No name
+is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's by their
+sort hooks, and b2s passes t405 (2)'s test at the sorts K's text states STRING.base2string at,
+(Int, Int) : String (domains.md:1836).
+The value of b2s(5, 1). "This radix can be anywhere between 2 and 36" (1826), said of both
+conversions in a radix (1825), states the radix domain, and 1 falls below it; the digit sentences
+are said of 2 <= N <= 10 and 11 <= N <= 36 (1826-1828), and no sentence names digits at 1.
 kk:t466-string-int-conversions-off-syntax (6) settles the point base2string-radix-off-range in its
 text column, naming Base2String(5, 1) itself: the prelude's "not defined" (14-15) reads as no value,
-and 16-17 ground no other reading. The integer's sign changes nothing there: (7)'s signed numeral is
-said of an integer converted in a radix the sentences describe, and at radix 1 there is no numeral
-of 5 for a sign to precede, so b2s(-5, 1) has no value either. kore.k computes both by the radix
-guard, read before any value rule and so before the sign rule (rule t466-base2string-radix-no-value);
-the host is not asked. So c(b2s(5, 1), b2s(-5, 1)) denotes nothing (kk:t10-fn-innermost;
-kk:t07-undefined-initial-term reason (2)).
+and 16-17 ground no other reading. kore.k computes it by the radix guard, read before any value rule
+(rule t466-base2string-radix-no-value); the host is not asked. So b2s(5, 1) has no value, and
+c(b2s(5, 1)) denotes nothing (kk:t10-fn-innermost; kk:t07-undefined-initial-term reason (2)).
 The step at go. The rule's left side holds go and its right side has no value:
 kk:t03-applied-rule-blocks's point, which the registry decides (parameter
 rule-blocks-with-undefined-result, default applied-blocks, which kore.k computes in the strict run).
@@ -36,10 +32,11 @@ The strict end. Under t03's other reading, undefined-rhs-does-not-block, go's ru
 fails and no other rule stands, so go is final and the end is {go}: the strict end is open on
 kk:t03-applied-rule-blocks. The default end {} follows from the registry's decided reading (row
 rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
-What this control tells. It holds the radix domain's lower side, which c773 (37) does not reach,
-at a negative integer too. A Base2String with some value at radix 1 (a probe, t466 (10); the mutant
+What this control tells. It holds the radix domain's lower side, which c773 (37) does not reach. A
+Base2String with some value at radix 1 (a probe, t466 (10); the mutant
 t466-base2string-radix-some-value-taken) is a string no sentence names, which kore.k does not carry,
-and a kore.k that left the radix waiting on the host answers a ticket: neither is {}.
+and a kore.k that left the radix waiting on the host answers a ticket: neither is {}. c2032 holds
+the same radix at a negative integer.
 '''
 
 [[end]]
