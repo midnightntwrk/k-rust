@@ -4600,13 +4600,15 @@ module KORE-NATIVE
 
   // A requires instantiated (W3): \equals{S1, S2}(A, B) at the valuation Th, its two sides in SCHEMA
   // 2.3's order (E1, patOrder; an order it does not tell keeps the written one), S2 the rule's
-  // sort. Another form (\top, the owise rule's) is none.
+  // sort. Another form (\top, the owise rule's) is none. The sides are terms, which bind nothing, so
+  // each is its own key (noKey), and a free variable of the start in one is ordered by its name
+  // (lane ORDERVAR: \equals(X, Y) and \equals(Y, X) are one predicate).
   syntax ReqEq ::= reqEq(KoreSort, KorePattern) [symbol(reqEq)]
                  | "noReqEq"                    [symbol(noReqEq)]
   syntax ReqEq ::= reqInst(Map, KorePattern)                                    [function, total, symbol(reqInst)]
                  | reqEqBy(KoreSort, KoreSort, Ops, KorePattern, KorePattern)   [function, total, symbol(reqEqBy)]
   rule reqInst(Th, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ))
-    => reqEqBy(S1, S2, opsSort(ListItem(subst(Th, A)) ListItem(subst(Th, B))), subst(Th, A), subst(Th, B))
+    => reqEqBy(S1, S2, opsSort(noKey, ListItem(subst(Th, A)) ListItem(subst(Th, B))), subst(Th, A), subst(Th, B))
   rule reqInst(_, _) => noReqEq [owise]
   rule reqEqBy(S1:KoreSort, S2:KoreSort, opsOk(ListItem(X:KorePattern) ListItem(Y:KorePattern)), _, _) => reqEq(S2, \equals { S1 , S2 } ( X , Y ))
   rule reqEqBy(S1:KoreSort, S2:KoreSort, _, A:KorePattern, B:KorePattern) => reqEq(S2, \equals { S1 , S2 } ( A , B )) [owise]
@@ -4950,7 +4952,7 @@ module KORE-NATIVE
 
   // W2's predicate, the start meets L: \ceil{S, S}(\and{S}(L, T)), the \and's operands in order.
   syntax KorePattern ::= condMeet(KoreSort, KorePattern, KorePattern) [function, total, symbol(condMeet)]
-                       | condAnd(KoreSort, List)                       [function, total, symbol(condAnd)]
+                       | condAnd(OrdKey, KoreSort, List)               [function, total, symbol(condAnd)]
                        | condAndOf(KoreSort, Ops, List)                [function, total, symbol(condAndOf)]
                        | condFinal(Set, Map, Map, CondSet, KorePattern) [function, total, symbol(condFinal)]
                        | canonState(Canon, KorePattern)                [function, total, symbol(canonState)]
@@ -4959,7 +4961,7 @@ module KORE-NATIVE
                 | condAddBy(Ops, KorePattern, List) [function, total, symbol(condAddBy)]
                 | condNots(KoreSort, List)          [function, total, symbol(condNots)]
                 | condSuccs(CondSet, List)          [function, total, symbol(condSuccs)]
-  rule condMeet(S:KoreSort, L:KorePattern, T:KorePattern) => \ceil { S , S } ( condAnd(S, ListItem(condBound(S, L)) ListItem(T)) )
+  rule condMeet(S:KoreSort, L:KorePattern, T:KorePattern) => \ceil { S , S } ( condAnd(noKey, S, ListItem(condBound(S, L)) ListItem(T)) )
   // A left side as the conditions write it ([t423-condnf-bound], ../SCHEMA.md 2.3, W1: "L with its
   // variables bound by \exists inside the \not where it has any"): L itself where it is ground,
   // else \exists{S}(X1, .. \exists{S}(Xn, L)), X1 .. Xn its variables in order of first occurrence
@@ -4987,9 +4989,10 @@ module KORE-NATIVE
   rule termVarsAll(.KorePatterns, Vs) => Vs
   rule termVarsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs) => termVarsAll(Ps, termVars(P, Vs))
   // A4, A5 and A6: the operands sorted by SCHEMA 2.3's order (a stable insertion sort, section 13),
-  // none repeated by construction, one alone written as itself. An order the sort does not tell (an
-  // operand patOrder does not rank) keeps the written order.
-  rule condAnd(S:KoreSort, Os) => condAndOf(S, opsSort(Os), Os)
+  // each compared by its key K (ordKey, section 13), none repeated by construction, one alone
+  // written as itself. An order the sort does not tell (two operands of a variant patFields has no
+  // row for) keeps the written order.
+  rule condAnd(K:OrdKey, S:KoreSort, Os) => condAndOf(S, opsSort(K, Os), Os)
   rule condAndOf(_, opsOk(ListItem(P:KorePattern)), _) => P
   rule condAndOf(S:KoreSort, opsOk(Os), _) => \and { S } ( condPats(Os) ) [owise]
   rule condAndOf(S:KoreSort, opsStop(_), Os) => \and { S } ( condPats(Os) )
@@ -4998,7 +5001,7 @@ module KORE-NATIVE
   rule condPats(ListItem(_) Os) => condPats(Os) [owise]
   // A predicate added once, in order (so that one state under one set of predicates is one item).
   rule condAdd(P:KorePattern, Ps) => Ps requires listHas(Ps, P)
-  rule condAdd(P:KorePattern, Ps) => condAddBy(opsInsert(P, Ps), P, Ps) requires notBool listHas(Ps, P)
+  rule condAdd(P:KorePattern, Ps) => condAddBy(opsInsert(noKey, P, Ps), P, Ps) requires notBool listHas(Ps, P)
   rule condAddBy(opsOk(Os), _, _) => Os
   rule condAddBy(_, P:KorePattern, Ps) => Ps ListItem(P) [owise]
   rule condNots(_, .List) => .List
@@ -5009,9 +5012,15 @@ module KORE-NATIVE
   // (section 13), cut by each left side it is cut by (W1), under its predicates (W2) less those it
   // absorbs (condAbsorbed) (condBody), its local variables renamed (condAlpha). Xs: the names of the
   // start's free variables.
-  rule condFinal(Xs, Sy, At, C, T:KorePattern) => condAlpha(Xs, condBody(Sy, At, C, T))
-  rule condBody(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) condAbsorbed(T, Ps))
-  rule condBody(_, _, _, T:KorePattern) => T [owise]
+  // The operands are sorted before the final's renaming, each compared by its own key, its bound
+  // variables renamed on it alone and the start's free variables kept by name (keyFixing(Xs),
+  // section 13), so the order reads no name a binder's writer chose (lane ORDERVAR). Sorting after
+  // the renaming instead would not do: condAlpha numbers the binders in the order the operands
+  // stand in, so the names would carry the written order into the sort; renaming last, as here,
+  // numbers them in the sorted order, a function of the end alone.
+  rule condFinal(Xs, Sy, At, C, T:KorePattern) => condAlpha(Xs, condBody(Xs, Sy, At, C, T))
+  rule condBody(Xs, Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAnd(keyFixing(Xs), S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) condAbsorbed(T, Ps))
+  rule condBody(_, _, _, _, T:KorePattern) => T [owise]
   // Absorption (../SCHEMA.md 2.3, CONDNF, law 5): a predicate \ceil(R) that a dropped residual left
   // ([t13-rest-dropped]) is not written beside a state that holds R again under applications, where
   // the state already denotes nothing wherever R does; so the written final stays a fixed point of
@@ -5041,7 +5050,7 @@ module KORE-NATIVE
   // variable, so no renamed binder captures one. A final of a ground start, every variable of which
   // condBound binds, is renamed as before the ruling; a final with no binder is left as it is.
   syntax KorePattern ::= condAlpha(Set, KorePattern)            [function, total, symbol(condAlpha)]
-                       | condBody(Map, Map, CondSet, KorePattern) [function, total, symbol(condBody)]
+                       | condBody(Set, Map, Map, CondSet, KorePattern) [function, total, symbol(condBody)]
                        | alphaApply(Map, Map, KorePattern)      [function, total, symbol(alphaApply)]
   syntax KorePatterns ::= alphaApplyAll(Map, Map, KorePatterns) [function, total, symbol(alphaApplyAll)]
   syntax List ::= alphaBound(KorePattern, List)                 [function, total, symbol(alphaBound)]
@@ -5104,7 +5113,7 @@ module KORE-NATIVE
         => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs> <start> P0:KorePattern </start>
     requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool pCond in_keys(Sg)
-     andBool freeVars(condBody(Sy, At, condsOf(Sg), St), .Set) <=Set freeVars(P0, .Set)
+     andBool freeVars(condBody(freeNames(P0, .Set), Sy, At, condsOf(Sg), St), .Set) <=Set freeVars(P0, .Set)
   // A final whose free variables are not among the start's (k-rust-a8's ruling of 2026-11-30,
   // NONGROUND/CONDALPHA): a variable a rule's right side introduces is bound within its final, so
   // a free one outside the start's is an unbound name, of no valuation the end is read at
@@ -5116,7 +5125,7 @@ module KORE-NATIVE
         => ended(stopEnd(unsupported(ticketUnboundName()))) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs> <start> P0:KorePattern </start>
     requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool pCond in_keys(Sg)
-     andBool notBool freeVars(condBody(Sy, At, condsOf(Sg), St), .Set) <=Set freeVars(P0, .Set)
+     andBool notBool freeVars(condBody(freeNames(P0, .Set), Sy, At, condsOf(Sg), St), .Set) <=Set freeVars(P0, .Set)
 
   // The successors of a state under conditions carry its predicates ([t13-condnf-successors]); a
   // cut state's carry each of its cuts as the predicate \not{S}(\ceil{S, S}(\and{S}(L, T))) beside
@@ -13941,21 +13950,27 @@ module KORE-NATIVE
   //   - at Set and Map only, the operands are listed in the order below, by a stable insertion sort
   //     that never merges or drops a repeated element or Map key (kk:t35-set-concat-overlap: whether
   //     a repeat matters is what the end denotes, not its spelling); a rest variable comes after
-  //     every element, two in their written order. A List keeps its written order.
+  //     every element, and two by the order too (a rest is a free variable of the start, a name, so
+  //     its name orders it; lane ORDERVAR, before which two kept their written order). A List keeps
+  //     its written order.
   // The order (SCHEMA 2.3): two patterns compare by the first of these that differs: the variant's
   // rank; the variant's own fields; the children, left to right; their number. SCHEMA's ranks are,
   // from the least: string literal, variable, application, \top, \bottom, \and, \or, \not, \next,
   // \implies, \iff, \rewrites, \exists, \forall, \mu, \nu, \ceil, \floor, \equals, \in, \dv, the
-  // associative application. A final is a ground tree of applications with no sort parameter whose
-  // leaves may be \dv (README.md, "The interface", (c)), so the application (rank 3) and the \dv
-  // (rank 21) are the variants ranked here, and a rest variable never meets the order (nfSorted).
-  // An application's fields are its symbol's name, byte by byte, then its sort parameters; a \dv's
-  // its sort, then its string's code points. Sorts compare one by one, a sort variable before a sort
-  // application, then by name, then by the arguments left to right; then by their count. A name is
-  // ASCII (kore-syntax.k:33-35), so its bytes are its code points, and <String is the natural
-  // lexicographic order of strings (domains.md:1860-1862), a string being its sequence of code
-  // points (kk:t405-hook-attribute [ruling] (D)). A pattern of another variant is no final's, and
-  // meeting one in the order answers ticketUnbuilt. A \dv whose text holds a backslash holds an
+  // associative application. A final of a ground start is a ground tree of applications with no
+  // sort parameter whose leaves may be \dv (README.md, "The interface", (c)); a final of a start
+  // with free variables holds them (../SCHEMA.md 2.3, the finals row), and a conditioned final's
+  // conditions hold binders (section 5b). Every variant is ranked (patRank). An application's
+  // fields are its symbol's name, byte by byte, then its sort parameters; a \dv's its sort, then
+  // its string's code points; a variable's its kind, its name, then its sort; an \exists's its
+  // sort, then its bound variable's fields, before its body. Sorts compare one by one, a sort
+  // variable before a sort application, then by name, then by the arguments left to right; then by
+  // their count. A name is ASCII (kore-syntax.k:33-35), so its bytes are its code points, and
+  // <String is the natural lexicographic order of strings (domains.md:1860-1862), a string being
+  // its sequence of code points (kk:t405-hook-attribute [ruling] (D)). Two patterns of one other
+  // variant are in no final kore.k writes, and comparing them answers ticketUnbuilt. A variable
+  // bound in an operand is compared through the operand's key (ordKey, below), never by the name
+  // its binder's writer gave it. A \dv whose text holds a backslash holds an
   // escape no decoder here reads, so its code points are not known: where the order reads the
   // strings of two \dv that are not one token and one holds a backslash, the answer is ticketDv.
   // Two stops met as commuting operands give the lesser ticket (lesserTicket), as everywhere.
@@ -13964,6 +13979,7 @@ module KORE-NATIVE
   // (kk:t405-hook-attribute [ruling] (A); user_manual.md:620-625).
   syntax String ::= idString(KoreId)         [function, total, hook(STRING.token2string), symbol(idString)]
                   | slashString(KoreSlashId) [function, total, hook(STRING.token2string), symbol(slashString)]
+                  | setVarString(KoreSetVarId) [function, total, hook(STRING.token2string), symbol(setVarString)]
                   | symString(KoreSymbolId)  [function, total, symbol(symString)]
   rule symString(F:KoreId) => idString(F)
   rule symString(F:KoreSlashId) => slashString(F)
@@ -14103,31 +14119,58 @@ module KORE-NATIVE
   rule nfRest(ListItem(_) L, B) => nfRest(L, B) [owise]
 
   // The operands of a Set or a Map in the order: the elements by a stable insertion sort (an operand
-  // goes before the first that is not less than it), then the rest variables as written.
+  // goes before the first that is not less than it), then the rest variables, sorted so too.
+  // The sort compares operands by their keys (ordKey, below): an operand with each variable bound
+  // in it renamed, so that the order reads no name a binder's writer chose. Where no compared operand
+  // holds a binder the key is the operand itself (noKey): a Set's or a Map's operand is a term
+  // (applications, \dv, variables), and so are the two sides of a requires (reqInst, section 5b).
   syntax Ops ::= nfSorted(List)                           [function, total, symbol(nfSorted)]
-               | opsAppend(Ops, List)                       [function, total, symbol(opsAppend)]
-               | opsSort(List)                              [function, total, symbol(opsSort)]
-               | opsInsertInto(KorePattern, Ops)            [function, total, symbol(opsInsertInto)]
-               | opsInsert(KorePattern, List)               [function, total, symbol(opsInsert)]
-               | opsInsertBy(KorePattern, KorePattern, List, Ord) [function, total, symbol(opsInsertBy)]
+               | opsJoin(Ops, Ops)                          [function, total, symbol(opsJoin)]
+               | opsSort(OrdKey, List)                      [function, total, symbol(opsSort)]
+               | opsInsertInto(OrdKey, KorePattern, Ops)    [function, total, symbol(opsInsertInto)]
+               | opsInsert(OrdKey, KorePattern, List)       [function, total, symbol(opsInsert)]
+               | opsInsertBy(OrdKey, KorePattern, KorePattern, List, Ord) [function, total, symbol(opsInsertBy)]
                | opsCons(KorePattern, Ops)                  [function, total, symbol(opsCons)]
-  rule nfSorted(L) => opsAppend(opsSort(nfRest(L, false)), nfRest(L, true))
-  rule opsAppend(opsOk(L1), L2) => opsOk(L1 L2)
-  rule opsAppend(opsStop(T), _) => opsStop(T)
-  rule opsSort(.List) => opsOk(.List)
-  rule opsSort(ListItem(P:KorePattern) L) => opsInsertInto(P, opsSort(L))
-  rule opsSort(ListItem(_) L) => opsSort(L) [owise]
-  rule opsInsertInto(_, opsStop(T)) => opsStop(T)
-  rule opsInsertInto(P:KorePattern, opsOk(L)) => opsInsert(P, L)
-  rule opsInsert(P:KorePattern, .List) => opsOk(ListItem(P))
-  rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(P, Q))
-  rule opsInsert(P:KorePattern, ListItem(_) L) => opsInsert(P, L) [owise]
-  rule opsInsertBy(P:KorePattern, Q:KorePattern, L, ordGt) => opsCons(Q, opsInsert(P, L))
-  rule opsInsertBy(P:KorePattern, Q:KorePattern, L, ordLt) => opsOk(ListItem(P) ListItem(Q) L)
-  rule opsInsertBy(P:KorePattern, Q:KorePattern, L, ordEq) => opsOk(ListItem(P) ListItem(Q) L)
-  rule opsInsertBy(_, _, _, ordStop(T)) => opsStop(T)
+  rule nfSorted(L) => opsJoin(opsSort(noKey, nfRest(L, false)), opsSort(noKey, nfRest(L, true)))
+  rule opsJoin(opsOk(L1), opsOk(L2)) => opsOk(L1 L2)
+  rule opsJoin(opsStop(T), opsOk(_)) => opsStop(T)
+  rule opsJoin(opsOk(_), opsStop(T)) => opsStop(T)
+  rule opsJoin(opsStop(T1), opsStop(T2)) => opsStop(lesserTicket(T1, T2))
+  rule opsSort(_, .List) => opsOk(.List)
+  rule opsSort(K, ListItem(P:KorePattern) L) => opsInsertInto(K, P, opsSort(K, L))
+  rule opsSort(K, ListItem(_) L) => opsSort(K, L) [owise]
+  rule opsInsertInto(_, _, opsStop(T)) => opsStop(T)
+  rule opsInsertInto(K, P:KorePattern, opsOk(L)) => opsInsert(K, P, L)
+  rule opsInsert(_, P:KorePattern, .List) => opsOk(ListItem(P))
+  rule opsInsert(K, P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(K, P, Q, L, patOrder(ordKey(K, P), ordKey(K, Q)))
+  rule opsInsert(K, P:KorePattern, ListItem(_) L) => opsInsert(K, P, L) [owise]
+  rule opsInsertBy(K, P:KorePattern, Q:KorePattern, L, ordGt) => opsCons(Q, opsInsert(K, P, L))
+  rule opsInsertBy(_, P:KorePattern, Q:KorePattern, L, ordLt) => opsOk(ListItem(P) ListItem(Q) L)
+  rule opsInsertBy(_, P:KorePattern, Q:KorePattern, L, ordEq) => opsOk(ListItem(P) ListItem(Q) L)
+  rule opsInsertBy(_, _, _, _, ordStop(T)) => opsStop(T)
   rule opsCons(Q:KorePattern, opsOk(L)) => opsOk(ListItem(Q) L)
   rule opsCons(_, opsStop(T)) => opsStop(T)
+
+  // An operand's order key (../SCHEMA.md 2.3, A4 and E1, and the collection order). An end is read
+  // at each valuation of its start's free variables, so a free variable of the start is a name: two
+  // operands that hold different ones, or hold one at different places, say different things, and
+  // their keys keep those names. A variable bound in an operand is a place: the operand denotes the
+  // same set under any injective renaming of it, so the order may not read its written name. The
+  // key keyFixing(Xs), Xs the names of the start's free variables, is the operand with its bound
+  // variables renamed as condAlpha renames a final's (section 5b), on the operand alone: in order
+  // of first binder, a binder before its body, VarAlpha0, VarAlpha1, .., a number whose name is in
+  // Xs passed over, the new name applied under its binder only. So two operands that differ only in
+  // the names of the variables they bind have one key, and keep their written order (the sort is
+  // stable), while the key keeps every free variable, the start's, by its name. A key is a key to
+  // order by, never a form to keep. noKey is the operand itself: where no operand compared holds a
+  // binder (above), where a binder-holding operand meets only terms, which its rank decides
+  // (condMeet's, section 5b), and in a state's list of predicates (condAdd), which no end reads as
+  // ordered: the final's operands are sorted again by their keys (condBody).
+  syntax OrdKey ::= "noKey"        [symbol(noKey)]
+                  | keyFixing(Set) [symbol(keyFixing)]
+  syntax KorePattern ::= ordKey(OrdKey, KorePattern) [function, total, symbol(ordKey)]
+  rule ordKey(noKey, P:KorePattern) => P
+  rule ordKey(keyFixing(Xs), P:KorePattern) => condAlpha(Xs, P)
 
   // SCHEMA 2.3's order of two patterns (above).
   syntax Ord ::= "ordLt"         [symbol(ordLt)]
@@ -14158,10 +14201,37 @@ module KORE-NATIVE
   rule patRank(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => ranked(17)
   rule patRank(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => ranked(19)
   // \exists, the binder a condition writes over a left side with variables (section 5b,
-  // condBound): ranked so that a state's term sorts before it inside W2's \and. Two \exists are
-  // not compared by their fields (patFields has no row: the order of several such operands is not
-  // told, and the written one is kept).
+  // condBound): ranked so that a state's term sorts before it inside W2's \and. Two \exists compare
+  // by their fields, the sort and the bound variable, then by the body (patFields, below); since
+  // lane ORDERVAR they are read through each operand's key (ordKey), and before it the order of
+  // several such operands was not told and the written one was kept.
   rule patRank(\exists { _:KoreSort } ( _:KoreElemVar , _:KorePattern )) => ranked(13)
+  // A variable (lane ORDERVAR): a final of a start with free variables holds them by name, and a
+  // condition's binder binds one (above). Ranked as SCHEMA 2.3 lists it, after a string literal and
+  // before an application; its fields: its kind (an element variable before a set variable), its
+  // name, then its sort. By the time the order reads it a variable is either a free variable of the
+  // start, compared by its own name, or one bound in the operand, which the operand's key has
+  // renamed VarAlpha<n> by its first binder (ordKey, above), so the name compared is the key's.
+  rule patRank(`kore'ElemVar`(_:KoreId, _:KoreSort)) => ranked(2)
+  rule patRank(`kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => ranked(2)
+  // Every other variant, ranked as SCHEMA 2.3 lists it, so that a variable, and every pattern, is
+  // ordered against each form by rank; two patterns of one of these variants have no fields here
+  // (patFields), as no final kore.k writes holds one, and their order stops at ticketUnbuilt.
+  rule patRank(_:KoreString) => ranked(1)
+  rule patRank(\top { _:KoreSort } ( )) => ranked(4)
+  rule patRank(\bottom { _:KoreSort } ( )) => ranked(5)
+  rule patRank(\or { _:KoreSort } ( _:KorePatterns )) => ranked(7)
+  rule patRank(\next { _:KoreSort } ( _:KorePattern )) => ranked(9)
+  rule patRank(\implies { _:KoreSort } ( _:KorePattern , _:KorePattern )) => ranked(10)
+  rule patRank(\iff { _:KoreSort } ( _:KorePattern , _:KorePattern )) => ranked(11)
+  rule patRank(\rewrites { _:KoreSort } ( _:KorePattern , _:KorePattern )) => ranked(12)
+  rule patRank(\forall { _:KoreSort } ( _:KoreElemVar , _:KorePattern )) => ranked(14)
+  rule patRank(\mu { } ( _:KoreSetVar , _:KorePattern )) => ranked(15)
+  rule patRank(\nu { } ( _:KoreSetVar , _:KorePattern )) => ranked(16)
+  rule patRank(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => ranked(18)
+  rule patRank(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => ranked(20)
+  rule patRank(\left-assoc { } ( _:KoreApp )) => ranked(22)
+  rule patRank(\right-assoc { } ( _:KoreApp )) => ranked(22)
   rule patRank(_) => unranked [owise]
   rule patOrder(P:KorePattern, Q:KorePattern) => ordThen(ordRank(patRank(P), patRank(Q)), patFields(P, Q))
   rule ordRank(ranked(I), ranked(J)) => ordInt(I, J)
@@ -14178,6 +14248,17 @@ module KORE-NATIVE
     => ordThen(ordSort(S1, T1), ordThen(ordSort(S2, T2), patOrder(P, Q)))
   rule patFields(\equals { S1:KoreSort , S2:KoreSort } ( P1:KorePattern , P2:KorePattern ), \equals { T1:KoreSort , T2:KoreSort } ( Q1:KorePattern , Q2:KorePattern ))
     => ordThen(ordSort(S1, T1), ordThen(ordSort(S2, T2), ordKids(`kore'Patterns`(P1, `kore'Patterns`(P2, .KorePatterns)), `kore'Patterns`(Q1, `kore'Patterns`(Q2, .KorePatterns)))))
+  rule patFields(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'ElemVar`(Y:KoreId, T:KoreSort))
+    => ordThen(ordStr(idString(X), idString(Y)), ordSort(S, T))
+  rule patFields(`kore'ElemVar`(_:KoreId, _:KoreSort), `kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => ordLt
+  rule patFields(`kore'SetVar`(_:KoreSetVarId, _:KoreSort), `kore'ElemVar`(_:KoreId, _:KoreSort)) => ordGt
+  rule patFields(`kore'SetVar`(X:KoreSetVarId, S:KoreSort), `kore'SetVar`(Y:KoreSetVarId, T:KoreSort))
+    => ordThen(ordStr(setVarString(X), setVarString(Y)), ordSort(S, T))
+  // Two \exists: the sort, then the bound variable as a variable's fields, then the body (one child).
+  // Compared through their keys (ordKey), the bound variables bear the key's names, so the order
+  // reads where each binder binds, never the name its writer gave it.
+  rule patFields(\exists { S:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ), \exists { T:KoreSort } ( `kore'ElemVar`(Y:KoreId, W:KoreSort) , Q:KorePattern ))
+    => ordThen(ordSort(S, T), ordThen(ordStr(idString(X), idString(Y)), ordThen(ordSort(V, W), patOrder(P, Q))))
   rule patFields(_, _) => ordStop(ticketUnbuilt()) [owise]
   rule ordThen(ordEq, O:Ord) => O
   rule ordThen(O:Ord, _) => O [owise]
