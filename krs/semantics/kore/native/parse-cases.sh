@@ -47,6 +47,11 @@ syn=(kore-syntax.k --module KORE-NATIVE-SYNTAX --output json)
   --batch-case non-ascii-in-string KorePattern '"é"' \
   --batch-case c1-in-string KorePattern "$(printf '"\xc2\x80"')" \
   --batch-case max-in-string KorePattern "$(printf '"\xf4\x8f\xbf\xbf"')" \
+  --batch-case raw-tab-in-string KorePattern "$(printf '"a\tb"')" \
+  --batch-case raw-lf-in-string KorePattern "$(printf '"a\nb"')" \
+  --batch-case raw-cr-in-string KorePattern "$(printf '"a\rb"')" \
+  --batch-case raw-us-in-string KorePattern "$(printf '"a\x1fb"')" \
+  --batch-case raw-del-in-string KorePattern "$(printf '"a\x7fb"')" \
   --batch-case escape-limits KorePattern "\"\\uD7FF\\uE000\\uFFFF\\U0000D7FF\\U0000E000\\U00010000\\U0010FFFF\"" \
   --batch-case comments KorePattern '/* c */ f{} // line
  ( /* x */ )' \
@@ -68,23 +73,25 @@ syn=(kore-syntax.k --module KORE-NATIVE-SYNTAX --output json)
   > /dev/null
 echo "accept: every case parsed"
 
-# A raw character at or above U+0080 in a string literal parses (the accept cases
-# non-ascii-in-string, c1-in-string, max-in-string): KoreString admits it so that kore.k refuses the
-# text naming kk:t492-raw-non-ascii-literal (kore.k section 0; malformed/n33-raw-non-ascii-literal).
-# A raw C0 control or DEL (raw-tab-in-string, raw-del-in-string) is still refused here: no entry
-# rules it (t492 (3); native/TICKETS.toml, KK-READER-RAW-LITERAL).
+# A raw character other than '"' and '\' in a string literal parses (the accept cases above):
+# KoreString admits it so that kore.k refuses the text naming its entry, at or above U+0080
+# (non-ascii-in-string, c1-in-string, max-in-string) kk:t492-raw-non-ascii-literal (kore.k check 0;
+# malformed/n33-raw-non-ascii-literal), a C0 control or DEL (raw-tab-, raw-lf-, raw-cr-, raw-us-,
+# raw-del-in-string) kk:t807-string-literal-control-character (check 0b; its malformed program is
+# held, native/TICKETS.toml, KK-READER-RAW-LITERAL). A raw NUL has no case: an argument cannot
+# carry it.
+# A '"' still ends a literal and a '\' still begins an escape (unknown-escape, raw-quote-in-string).
 "$krust" kast "${syn[@]}" \
   --batch-reject-case plus-in-identifier KorePattern "Lbl'Unds'+Int'Unds'{}()" \
   --batch-reject-case keyword-as-variable KorePattern 'module:S' \
   --batch-reject-case keyword-as-sort KorePattern 'X:sort' \
   --batch-reject-case unknown-escape KorePattern '"\q"' \
-  --batch-reject-case raw-tab-in-string KorePattern "$(printf '"a\tb"')" \
+  --batch-reject-case raw-quote-in-string KorePattern '"a"b"' \
   --batch-reject-case short-hex KorePattern '"\x4"' \
   --batch-reject-case surrogate-u KorePattern '"\uD800"' \
   --batch-reject-case surrogate-u-high KorePattern '"\udfff"' \
   --batch-reject-case surrogate-U KorePattern '"\U0000DBFF"' \
   --batch-reject-case above-10FFFF KorePattern '"\U00110000"' \
-  --batch-reject-case raw-del-in-string KorePattern "$(printf '"a\x7fb"')" \
   --batch-reject-case digit-first KorePattern '1a{}()' \
   --batch-reject-case quote-first KorePattern "'a{}()" \
   --batch-reject-case backslash-at KorePattern '\@X:S' \

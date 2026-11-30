@@ -37,16 +37,21 @@ module KORE-NATIVE-SYNTAX
   syntax KoreSetVarId ::= r"[@][A-Za-z][A-Za-z0-9'\\-]*"       [token]
   // <string-literal>: printable ASCII (U+0020..U+007E) except '"' and '\', or an escape
   // \t \n \f \r \" \\ \xhh \uhhhh \Uhhhhhhhh, where \u and \U denote no surrogate
-  // (U+D800..U+DFFF) and \U nothing above U+10FFFF.
-  // The token also admits, as itself, any character at or above U+0080 (`[^\x00-\x7f]`, a class
-  // of ASCII members only), which no <char> is (kore-syntax.md:17-29): such a literal is no
-  // <string-literal>, so the text is invalid, and kore.k refuses it naming
-  // kk:t492-raw-non-ascii-literal (section 0 of kore.k), rather than the text failing to parse with
-  // no cause named. A raw C0 control or DEL is not admitted: no entry rules it (t492 (3)).
+  // (U+D800..U+DFFF) and \U nothing above U+10FFFF (kore-syntax.md:17-77).
+  // The token admits more: between the quotes, one of those escapes or any character other than
+  // '"' and '\' written as itself (`[^\\\"\\\\]`, which holds printable ASCII). So it also admits,
+  // written as itself, a C0 control U+0000..U+001F (TAB, LF and CR included), DEL U+007F and any
+  // character at or above U+0080. None of these is a <char> (kore-syntax.md:17-29), so a literal
+  // holding one is no <string-literal> and the text is invalid; the token admits them so that
+  // kore.k reads such a text and refuses it naming the entry (section 0 of kore.k:
+  // kk:t492-raw-non-ascii-literal at or above U+0080, kk:t807-string-literal-control-character for
+  // a C0 control or DEL), rather than the text failing to parse with no cause named. A '"' still
+  // ends the literal and a '\' still begins an escape, so every literal of a valid text is the
+  // same token as before and no valid text reads otherwise.
   // prec(-1): in the rules of a module that also imports K's String, a quoted literal is K's
   // String, which matches the same texts; with equal precedence the scanner would read every
   // "..." of a rule as a KoreString. A program of this module has no other string token.
-  syntax KoreString   ::= r"[\\\"](([\\ !#-\\[\\]-~])|([^\x00-\x7f])|([\\\\][tnfr\\\"\\\\])|([\\\\][x][0-9a-fA-F]{2})|([\\\\][u]([0-9a-cA-C][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2}|[eEfF][0-9a-fA-F]{3}))|([\\\\][U][0][0]([1][0][0-9a-fA-F]{4}|[0][1-9a-fA-F][0-9a-fA-F]{4}|[0][0]([0-9a-cA-C][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2}|[eEfF][0-9a-fA-F]{3}))))*[\\\"]" [token, prec(-1)]
+  syntax KoreString   ::= r"[\\\"](([^\\\"\\\\])|([\\\\][tnfr\\\"\\\\])|([\\\\][x][0-9a-fA-F]{2})|([\\\\][u]([0-9a-cA-C][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2}|[eEfF][0-9a-fA-F]{3}))|([\\\\][U][0][0]([1][0][0-9a-fA-F]{4}|[0][1-9a-fA-F][0-9a-fA-F]{4}|[0][0]([0-9a-cA-C][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2}|[eEfF][0-9a-fA-F]{3}))))*[\\\"]" [token, prec(-1)]
 
   // Names, by grammatical class.
   syntax KoreSymbolId ::= KoreId | KoreSlashId
