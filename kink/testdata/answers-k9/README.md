@@ -7,7 +7,7 @@ The test is `kink/crates/kink-flow/tests/answers_k9.rs`, in the kink tier (`kink
 
 - `cases.toml`: written by hand. It names the flow (`krs/semantics/kore/native/FLOW.toml`, read only), the implementation and view whose records are read, the map from each declared refused end to the Answer constructor it holds for, and one `[[case]]` per program.
   `[[protocol_case]]` holds an answer with no K and no record (`exhausted`).
-- `cut.json`: written by the recut. The kore.k key the goldens were cut at (`kompiled.toml`'s `current`), the build identity of the records (`identity_sha256`), the record file each case was cut from (`answers/<name>.json`, so other tests can share the records), and the recut command.
+- `cut.json`: written by the recut. The kore.k key the goldens were cut at (the key of the `kompiled.toml` kore-k row of the committed kore.k at the recut), the build identity of the records (`identity_sha256`), the record file each case was cut from (`answers/<name>.json`, so other tests can share the records), and the recut command.
 - `<case>.json`: written by the recut. The golden decoded document of each case.
 
 No record is copied here: the test reads the committed records, so a copy could only agree with them or drift from them.
@@ -50,18 +50,22 @@ For each case, after finding its record through kink.lock's `answer` row (the ro
 
 List order is not exercised: kore.k's Answer carries no List. Its evidence is k-rust's binding test "terms equal by the collection laws have one canonical text, and others do not" (`crates/k-rust-napi/test/runnable_definition.test.mts`), skipped when no krust binary is found ([`kink/trust.md`](../../trust.md), "What the K9 answer fixtures state").
 
-The test first checks that `cut.json`'s key is `kompiled.toml`'s `current`, and that the current kore-k row's `file_sha256` are the digests of the committed kore.k and kore-syntax.k.
-It fails there, before admitting kore.k, when the key moved.
+The test first finds the `kompiled.toml` kore-k row of `cut.json`'s key (a row by key: the rows are history, `current` only one of them); a key no row has fails.
+When that row's `file_sha256` are the digests of the committed kore.k and kore-syntax.k, every check above runs.
+When kore.k has moved since the last record, the goldens and the records describe the earlier kore.k: the test prints one line to stderr (`K9 goldens describe kore.k …, the tree has …: stale until the next record and recut`) and passes without admitting kore.k, since reading those records with the tree's kore.k, or running it, would compare two kore.k texts.
+This is not a skip to green: it is the honest state between a kore.k edit and the next record (kink.lock's records only move with a record run), and it still fails unless kink.lock's rows name one build equal to `cut.json`'s identity, each case's record (found through the lock) exists under the name `cut.json` pins, `cut.json`'s cases are `cases.toml`'s, the directory holds exactly their goldens and the protocol cases', and the protocol goldens match byte for byte.
+So a lock re-recorded without a recut fails.
 
 ## Recut
 
-When kore.k's key moves (or a case is added), cut the goldens again with one command from the repository root:
+After kore.k's records are made again (or a case is added), cut the goldens again with one command from the repository root:
 
 ```sh
 KINK_K9_RECUT=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo test -p kink-flow --test answers_k9 -- --ignored
 ```
 
 The recut is the test itself: under `KINK_K9_RECUT=1` it runs every check above and writes `cut.json` and the goldens instead of comparing them, so the bytes written are exactly the bytes the test later checks.
+It cuts at the key of the one kore-k row whose files are the committed kore.k and kore-syntax.k (no such row: record first), and it refuses unless kink.lock's records are the committed build's: their `identity_sha256` must be the implementation's identity of the tree (`kink_flow::compare::identity_of`, the digest of the committed adapter, pin, kore.k and kore-syntax.k), so goldens are never cut from records of another kore.k under the tree's key.
 Review the diff of the goldens before committing it: a changed `cell_text` or `cell_kore` is a changed answer of kore.k, a changed reading by kink, or a changed canonical form of k-rust's.
 A recut for a moved key or re-recorded answers should change only `cut.json` (the key, the identity and the record names).
 If any golden's `cell_text`, `cell_kore`, `end`, `refused` or `answer` changes too, that is a finding: report it to kink's owner with the diff, and don't commit it as a routine recut.

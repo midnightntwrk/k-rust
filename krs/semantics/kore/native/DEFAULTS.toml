@@ -550,10 +550,16 @@ parameter = "substr-negative-start"
 reading = "kk:t183-substr-negative-start#characters-in-range"
 labels = ["KORE-NATIVE.t183-substr-negative-start"]
 
-# STRSLICE (KDSTR5) base2string-letter-case, lowercase: no row on kdhostrev (a8, 2026-11-28, route
-# (c)). kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT at every Base2String inside its guards, so no rule
-# computes the case; the branch kdhostdec restores this row, b2sCase's rule t466-base2string-lowercase
-# and the mutant t466-base2string-letter-case-uppercase-taken (c770-strslice-t466-base2string-values).
+# STRSLICE (KDSTR5): the letters Base2String writes at a radix above 10 are lower case, at every
+# application (kore.k section 11, b2sCase, which both of Base2String's value rules read over the
+# host's numeral; krust's host writes lower case, KDSTR6, so the decided case is its result). Alternative:
+# uppercase, t466-base2string-letter-case-uppercase-taken (c770-strslice-t466-base2string-values).
+[[default]]
+entry = "kk:t466-string-int-conversions-off-syntax"
+parameter = "base2string-letter-case"
+point = "base2string-letter-case"
+reading = "kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase"
+labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 
 # COLLSLICE (HOOK-PLAN.md 5 (e), slice C3): two Set cell collections with an instance in common
 # have no concatenation, the Set sort's nilpotence carried to the collection's sort (kore.k

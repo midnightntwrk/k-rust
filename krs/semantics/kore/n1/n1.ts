@@ -13,12 +13,14 @@
 // K_RUST_NAPI names (a crates/k-rust-napi whose native module is built), else this checkout's
 // crates/k-rust-napi; only its native functions (native.js) are called. It never kompiles.
 // N1.json's hook rows read krust's dispatch from the binding (hookPartsNative), so a binding built
-// from other crates than this tree's writes another dispatch. n1 refuses to run on such a binding
-// (bindingSource below): the binding's source commit is its directory's SOURCE_COMMIT file, else the
-// directory's name where it is a commit (/artifacts/worktrees/k-rust-bind/<commit>); where that
-// commit's crates/ differ from this tree's, n1 refuses, naming both. A binding with no recorded
-// commit may run --check (the native-documents gate builds its binding from this tree's crates) but
-// may not regenerate.
+// from other sources than this tree's writes another dispatch. n1 refuses to run on such a binding
+// (bindingSource below), in both modes: the binding's build identity (buildIdentityNative,
+// `<version>+src.<digest>`) carries the source digest it was built from, which covers every member
+// crate's sources and the registry inputs (kcore/open-points.toml and the entry.toml files its rows
+// name); the binding computes the same digest of this tree (sourceDigestOfNative, krust's own
+// source_digest code), and n1 refuses where the two differ, naming both, or where either cannot be
+// had (a binding built before KOREROOT, a tree whose digest cannot be verified). The digest covers
+// neither Cargo.lock, the features, the toolchain nor test files.
 //
 // Shared with native/n3/n3.ts (imported; n3.ts runs only as the entry script): the binding loader,
 // the TOML reader, sha256, the cache-root resolution of a build, the reader of native/kompiled.toml's
@@ -63,7 +65,7 @@
 // builtin set is "not separated" and listed. A hand-written KORE text's sentences are all of its
 // sentences, and its definition and modules count too.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { realpathSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cacheKey, definitionPath } from '../tools/excerpt.ts'
@@ -1282,43 +1284,32 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
 }
 
 const REPO = join(PACKAGE, '..', '..', '..')
-/**
- * The commit the binding at `dir` is built from: its SOURCE_COMMIT file, else its directory's name
- * where that is a commit's hex id; null where neither records one.
- */
-function bindingCommit(dir: string): string | null {
-  const stamp = join(dir, 'SOURCE_COMMIT')
-  if (existsSync(stamp)) return readFileSync(stamp, 'utf8').trim()
-  const name = dir.replace(/\/+$/, '').split('/').pop() ?? ''
-  return /^[0-9a-f]{7,40}$/.test(name) ? name : null
-}
+type Identity = { buildIdentityNative?: () => string; sourceDigestOfNative?: (checkoutRoot: string) => string | null }
 
 /**
- * Refuses (exit 2) a binding whose recorded source commit's crates/ differ from this tree's, the
- * tree's uncommitted changes included, naming the binding's commit and this tree's HEAD; and, where
- * `writing`, a binding that records no commit.
+ * Refuses (exit 2) a binding whose source digest, the part of its build identity after `+src.`,
+ * differs from the digest the binding computes of this tree (realpath of the checkout's root), its
+ * uncommitted changes included; and a binding or a tree of which either digest cannot be had.
  */
-function bindingSource(writing: boolean): void {
+function bindingSource(): void {
   const dir = process.env.K_RUST_NAPI ?? join(REPO, 'crates', 'k-rust-napi')
-  const commit = bindingCommit(dir)
-  const git = (...a: string[]) => spawnSync('git', ['-C', REPO, ...a], { encoding: 'utf8' })
-  const head = git('rev-parse', '--short=10', 'HEAD').stdout.trim()
+  const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short=10', 'HEAD'], { encoding: 'utf8' }).stdout.trim()
   const refuse = (why: string): never => {
     process.stderr.write(`n1: the binding at ${dir} ${why}; n1 would write another krust's hook dispatch. ` +
-      'Use a binding built from crates/ as this tree has them, named by its commit ' +
-      '(/artifacts/worktrees/k-rust-bind/<commit>) or with a SOURCE_COMMIT file.\n')
+      `Use a binding built from this tree (HEAD ${head}, uncommitted changes included).\n`)
     process.exit(2)
   }
-  if (commit === null) {
-    if (writing) refuse(`records no source commit (no SOURCE_COMMIT, and its name is no commit), so this tree (HEAD ${head}) cannot be told to match it`)
-    return
+  const b = loadBinding<Identity>([])
+  if (typeof b.buildIdentityNative !== 'function' || typeof b.sourceDigestOfNative !== 'function') {
+    refuse('exports no build identity (buildIdentityNative, sourceDigestOfNative): it is built from a tree before KOREROOT')
   }
-  if (git('rev-parse', '--verify', '--quiet', `${commit}^{commit}`).status !== 0) {
-    refuse(`records the source commit ${commit}, which is no commit of this repository`)
-  }
-  const diff = git('diff', '--quiet', commit, '--', 'crates')
-  if (diff.status === 1) refuse(`is built from ${commit}, whose crates/ differ from this tree's (HEAD ${head}, uncommitted changes included)`)
-  if (diff.status !== 0) refuse(`is built from ${commit}, and git could not compare its crates/ with this tree's: ${diff.stderr.trim()}`)
+  const identity = b.buildIdentityNative!()
+  const cut = identity.lastIndexOf('+src.')
+  if (cut < 0) refuse(`gives the build identity ${identity}, which carries no source digest`)
+  const built = identity.slice(cut + '+src.'.length)
+  const tree = b.sourceDigestOfNative!(realpathSync(REPO))
+  if (tree === null) refuse(`cannot compute this tree's source digest (the tree lacks the layout or cannot be verified)`)
+  if (tree !== built) refuse(`is built from sources of digest ${built}, and this tree's sources and registry inputs have digest ${tree}`)
 }
 
 function main(): void {
@@ -1327,7 +1318,7 @@ function main(): void {
     process.stderr.write('usage: n1.ts [--check]\n')
     process.exit(2)
   }
-  bindingSource(args[0] !== '--check')
+  bindingSource()
   const { n1: fresh, columns } = generate(loadBinding<Native>(N1_FUNCTIONS), args[0] !== '--check')
   if (args[0] === '--check') {
     if (!existsSync(OUT)) {

@@ -37,18 +37,23 @@ def readDefinition (k : Kore.Definition) : Except Refusal (ReadResult k) :=
   | some result => (result.mapError Prod.fst).map .declarations
   | none => (parse k).map .configured
 
-/-- On a canonical physical prefix both successful reads and refusals are exactly the
+/-- On a matching physical prefix both successful reads and refusals are exactly the
 configured reader's. This includes the function-bound check on a finish failure. -/
-theorem readDefinition_of_prelude {k : Kore.Definition} (pre : k.modules.dropLast = preludeModules) :
+theorem readDefinition_of_samePrelude {k : Kore.Definition} (pre : SamePrelude k.modules.dropLast preludeModules) :
     readDefinition k = (parse k).map .configured := by
-  have nonempty : preludeModules ≠ [] := by decide +kernel
+  have positive : 0 < preludeModules.length := by decide +kernel
   have route : importFreeSingleton? k = none := by
     unfold importFreeSingleton?
     split
     · rename_i m singleton
-      exact False.elim (nonempty (by simpa [singleton] using pre.symm))
+      have empty : preludeModules.length = 0 := by simpa [singleton] using pre.1.symm
+      omega
     · rfl
   simp only [readDefinition, readSingleton?, route]
+
+theorem readDefinition_of_prelude {k : Kore.Definition} (pre : k.modules.dropLast = preludeModules) :
+    readDefinition k = (parse k).map .configured :=
+  readDefinition_of_samePrelude (pre ▸ samePrelude_refl _)
 
 /-- The configured path may pass the original text to its diagnostics and ties: after a
 successful parse, projecting to the selected modules gives exactly that text. -/
@@ -59,7 +64,7 @@ theorem selectedText_of_parse {k : Kore.Definition} {d : Definition} (read : par
     | true => rfl
     | false =>
       have valid := parse_valid read
-      cases last : k.modules.getLast? <;> by_cases pre : k.modules.dropLast = preludeModules <;>
+      cases last : k.modules.getLast? <;> by_cases pre : SamePrelude k.modules.dropLast preludeModules <;>
         simp [parse, valid, last, pre, hs] at read
   have allModules : k.selectedModules (k.modules.length - 1) = k.modules.zipIdx := by
     apply List.filter_eq_self.mpr
