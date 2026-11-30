@@ -2806,6 +2806,14 @@ misunderstanding = "kk:t440-hookless-token-dv's reading every-string-one-element
   replace = '''=> tokLit(true, false, decodeLit(unquote(kstring(L))))'''
 
 [[mutation]]
+id = "t766-only-dvs-taken"
+misunderstanding = "kk:t766-token-sort-only-tokens's reading only-dvs is taken: every element of a token sort with no hook is one of its tokens, so at X of the sort that is no \\dv STRING.string2token of STRING.token2string at X is X itself, the token of X's text (against the registry's decided default, parameter hookless-token-sort-inhabitants, default inhabited-includes-dvs, under which X may be an element no token names and s2t(t2s(X)) is one element no sentence names). The edit makes the choice rule t766-inhabited-includes-dvs (kore.k, TOKENSLICE) give the round trip's argument (hargsTokTrip; hookBy keeps the unnamed application where t2s's argument sort is not s2t's result sort). native/controls/c2140-t766-token-round-trip kills it by value: under the default go => c(s2t(t2s(f()))), f() total with no equation, ends c(s2t(t2s(f()))); taken, it ends c(f()), which is not the final in the model whose K holds an element j beside its tokens with f() = j and t2s(j) = \"x\""
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t766-inhabited-includes-dvs]: tokTrip(_, _) => hargsTokUnn'''
+  replace = '''rule [t766-inhabited-includes-dvs]: tokTrip(D, X) => hargsTokTrip(D, X)'''
+
+[[mutation]]
 id = "t206-rest-taken"
 misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (4): K's text states neither a value of choice at an empty Set or Map nor that it has none, each interpretation giving its own KItem or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceIn's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
   [[mutation.edit]]

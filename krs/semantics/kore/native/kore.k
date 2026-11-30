@@ -15854,6 +15854,56 @@ module KORE-NATIVE
   rule hookValue("STRING.string2token", ListItem(hStr(T))) => hTok(T)
   rule encodeH(R:KoreSort, hTok(T)) => vals(ListItem(strDv(R, T)))
 
+  // The token hooks at an argument that is no \dv (T766READ). kk:t296-total-silent-hook: a hooked
+  // symbol declared total has exactly one value at every argument of its sorts, an argument at which
+  // neither the hook's prose nor a sentence states a value included; with function{}() and the
+  // functional axiom kompile writes (oneValueWhy, unnTotal) that is one element. kk:t527-token2string
+  // states token2string's value at a token alone, and kk:t528-string2token string2token's at every
+  // String, a token of its result sort.
+  //   token2string at X, one element of a token sort with no hook (valuesIn) that is no \dv: X an
+  // application (an uncovered function's value, kk:t14-total-no-equation's shape, or an unnamed
+  // value), whose text, if it is a token, no sentence names. So t2s(X) is one String no sentence
+  // names, under every reading of kk:t766-token-sort-only-tokens: the unnamed application
+  // (hargsTokUnn, hUnnamed), read as one element by hookUnnamedAt (section 12) through the same
+  // answer. Any other argument that is no \dv (no one value stated) keeps argTicket.
+  //   string2token at an unnamed String Y (unnamedArg): the token of its result sort whose text is Y,
+  // one element no sentence names, the unnamed application, under every reading. Where Y is t2s(X),
+  // X of string2token's own result sort, the value is kk:t766-token-sort-only-tokens's point (its
+  // (4)): under only-dvs X is the token of some text t (with kk:t440-hookless-token-dv's one-element
+  // fact), t2s(X) is t (t527) and s2t(t) the token of t (t528), one element (kk:t19-token-sort-pred
+  // (4)), X itself. Under inhabited-includes-dvs X may be an element no token names, and two models
+  // of every sentence part the equation: one whose carrier holds an element j beside the tokens, X = j
+  // and t2s(j) = "x", where s2t(t2s(X)) is the token x and not j; one where X is a token, where it is
+  // X. So no sentence names s2t(t2s(X)): the unnamed application.
+  // kk:t766-token-sort-only-tokens, parameter hookless-token-sort-inhabitants, decided default
+  // inhabited-includes-dvs: rule t766-inhabited-includes-dvs. Its alternative only-dvs, the mutation
+  // t766-only-dvs-taken, gives X there (hargsTokTrip; hookBy tests the sorts).
+  syntax HArgs ::= "hargsTokUnn"                       [symbol(hargsTokUnn)]    // a token hook's one value, unnamed
+                 | hargsTokTrip(SymDecl, KorePattern)  [symbol(hargsTokTrip)]   // s2t at t2s(X): t2s's declaration, X
+                 | tokS2t(Facts, KorePattern, Bool)    [function, total, symbol(tokS2t)]   // s2t's argument, whether it is unnamed
+                 | tokTrip(SymDecl, KorePattern)       [function, total, symbol(tokTrip)]
+  syntax Bool ::= tokArgIs(SymDecl, KoreSort)          [function, total, symbol(tokArgIs)]   // t2s's one argument sort is R
+  rule unnReads(Fa, H, `kore'Patterns`(V:KorePattern, .KorePatterns), hargsNoDv)
+    => #if valuesIn(Fa, V) ==K noWhy #then hargsTokUnn #else hargsNoDv #fi
+    requires H ==String "STRING.token2string" andBool notBool readsUnn(H)
+  rule unnReads(Fa, H, `kore'Patterns`(V:KorePattern, .KorePatterns), hargsNoDv) => tokS2t(Fa, V, unnamedArg(Fa, V))
+    requires H ==String "STRING.string2token" andBool notBool readsUnn(H)
+  rule tokS2t(_, _, false) => hargsNoDv
+  rule tokS2t(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, .KorePatterns)), true)
+    => tokTrip({Sy:Map [ G ]}:>SymDecl, X)
+    requires G in_keys(Sy) andBool hookOf(At, G) ==String "STRING.token2string"
+  rule tokS2t(_, _, true) => hargsTokUnn [owise]
+  rule [t766-inhabited-includes-dvs]: tokTrip(_, _) => hargsTokUnn
+  rule tokArgIs(sym(_, `kore'Sorts`(S:KoreSort, .KoreSorts), _, _), R:KoreSort) => S ==K R
+  rule tokArgIs(_, _) => false [owise]
+  rule unnTotal(false, hargsTokUnn) => hargsNoDv
+  rule unnTotal(false, hargsTokTrip(_, _)) => hargsNoDv
+  rule hookBy(true, _, R:KoreSort, hargsTokUnn) => encodeH(R, hUnnamed)
+  rule hookBy(true, _, R:KoreSort, hargsTokTrip(D:SymDecl, X:KorePattern))
+    => #if tokArgIs(D, R) #then vals(ListItem(X)) #else encodeH(R, hUnnamed) #fi
+  rule hookUnnamedBy(_, hargsTokUnn) => true
+  rule hookUnnamedBy(_, hargsTokTrip(_, _)) => true   // one element either way: X, or the unnamed application
+
   // ================================================================ 18. the subsort relation closed; an injection apart from a constructor
   //
   // The relation. The subsort relation of a text is the set of pairs (A, B) for which some axiom of
