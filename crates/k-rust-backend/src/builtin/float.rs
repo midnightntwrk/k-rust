@@ -412,8 +412,8 @@ pub(crate) fn evident_format(
     };
     match term.kind() {
         TermKind::Injection { term, .. } => format(term),
-        TermKind::DomainValue { sort, value } if sort.is_builtin(BuiltinSort::Float) => {
-            let text = value.as_utf8().ok()?;
+        TermKind::DomainValue { .. } => {
+            let text = float_text(term)?;
             is_float_syntax(text).then(|| split_token(text).1).flatten()
         }
         TermKind::Application {
@@ -2261,12 +2261,17 @@ fn read_float<'a>(hook: &str, term: &'a Term) -> HookResult<Option<Operand<'a>>>
     KFloat::parse(hook, value)
 }
 
-/// The text of `term` when it is a domain value of the builtin `Float` sort.
+/// The text of `term` when it is a domain value of a sort whose elements are the Floats: the
+/// sort of the builtin's KORE name, or any sort the definition of the hook application under
+/// evaluation hooks `FLOAT.Float` ([`super::reads_as_builtin`]). A sort's elements are its
+/// hook's, whatever it is named (kk:t405-hook-attribute D), so `\dv{SortF{}}("0.1")` at a sort
+/// `SortF` hooked `FLOAT.Float` is the binary64 datum nearest 0.1, as `\dv{SortFloat{}}("0.1")`
+/// is where `SortFloat` carries that hook. Every `FLOAT` reader reads through here.
 fn float_text(term: &Term) -> Option<&str> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    if !sort.is_builtin(BuiltinSort::Float) {
+    if !super::reads_as_builtin(sort, BuiltinSort::Float, DomainKind::Float) {
         return None;
     }
     value.as_utf8().ok()
@@ -2303,18 +2308,24 @@ fn overflowed_arguments(arguments: &[Term]) -> Option<Vec<Term>> {
             if !is_above_range_operand(argument) {
                 return Some(argument.clone());
             }
-            // `float_text` holds only at `SortFloat`, so the infinity, of any format, is a value
-            // of the `FLOAT` hooks' own sort, built by their one route, `canonical_float_term`.
+            // The infinity, of any format, is an element of the literal's own sort, a sort whose
+            // elements are the Floats (`float_text`), built by the hooks' one route: an operand
+            // the hook reads, not its result, so the evaluation entry places nothing here.
+            let TermKind::DomainValue { sort, .. } = argument.kind() else {
+                return None;
+            };
             let text = canonical_float_text(float_text(argument)?).ok()?;
             let infinity = k_rust_domain::float::above_range_overflow_text(&text)?;
-            Some(canonical_float_term(infinity))
+            Some(canonical_float_term_at(*sort, infinity))
         })
         .collect()
 }
 
 /// A `Float` value of the hooks, at `SortFloat`, with the `Float` kind of the `FLOAT` hooks'
-/// builtin: the evaluation entry compares it with the kind the definition gives `SortFloat`, so
-/// it is a value only where `SortFloat` is hooked `FLOAT.Float`. Its text, `canonical_f32` or
+/// builtin. The evaluation entry places it at the application's declared result sort where the
+/// definition hooks that sort `FLOAT.Float` under another name (`super::at_declared_domain`),
+/// and elsewhere compares it with the kind the definition gives `SortFloat`, so that it is a
+/// value only at a sort whose elements are the Floats. Its text, `canonical_f32` or
 /// `canonical_f64`, is the canonical text of its value by construction, so the canonicalizer is
 /// not run again.
 fn float_term(value: KFloat) -> Term {
@@ -2360,12 +2371,18 @@ pub(super) fn non_finite_of(term: &Term) -> Option<&'static str> {
 /// The `Float` value of the hooks whose text `canonical` is canonical already (a `KFloat`'s
 /// token, or the canonicalizer's infinity of an above-range literal of any format), at
 /// `SortFloat` with the `Float` kind, as at [`float_term`].
+///
+/// A result is built here at `SortFloat` and placed by the evaluation entry at the
+/// application's declared result sort where that is another sort hooked `FLOAT.Float`
+/// (`super::at_declared_domain`): the hook's value is an element of its declared sort.
 fn canonical_float_term(canonical: String) -> Term {
-    Term::domain_value_of_canonical(
-        DomainKind::Float,
-        Sort::builtin(BuiltinSort::Float),
-        canonical,
-    )
+    canonical_float_term_at(Sort::builtin(BuiltinSort::Float), canonical)
+}
+
+/// [`canonical_float_term`] at `sort`, a sort whose elements are the Floats (`float_text`): the
+/// one construction route of the `FLOAT` hooks' domain values.
+fn canonical_float_term_at(sort: Sort, canonical: String) -> Term {
+    Term::domain_value_of_canonical(DomainKind::Float, sort, canonical)
 }
 
 fn invalid_token(hook: &str, token: &str) -> BuiltinError {
@@ -4102,5 +4119,115 @@ mod tests {
                 Ok((BuiltinResult::Value(_), readings)) if !readings.is_empty()
             ));
         }
+    }
+
+    /// A definition whose Floats are the sort `SortF`, hooked `FLOAT.Float`, with no sort named
+    /// `SortFloat`, and the arithmetic and a comparison declared over it (c505 and c510's shape).
+    const RENAMED_FLOAT: &str = r#"[]
+module MAIN
+  hooked-sort SortF{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  hooked-symbol add{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.add")]
+  hooked-symbol sub{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.sub")]
+  hooked-symbol mul{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.mul")]
+  hooked-symbol div{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.div")]
+  hooked-symbol neg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg")]
+  hooked-symbol lt{}(SortF{}, SortF{}) : SortBool{} [function{}(), hook{}("FLOAT.lt")]
+endmodule []"#;
+
+    /// kk:t405-hook-attribute: a sort hooked `FLOAT.Float` is the Floats whatever it is named, as
+    /// a sort hooked `INT.Int` is the integers. The `FLOAT` hooks read a `\dv` of `SortF` as the
+    /// Float it writes and give their value at the application's declared sort, `SortF`, so that
+    /// c510's four exact results are data of `SortF`, c505's inexact `0.1 + 0.2` asks
+    /// float-inexact-arithmetic-rounding as at `SortFloat` (a default-mode run records
+    /// `nearest-even`, a strict one stops), an above-range operand is the infinity of its sort,
+    /// and a comparison of two `SortF` values is a Boolean.
+    #[test]
+    fn float_hooks_read_and_write_a_float_sort_of_another_name() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::evaluation::EvaluationMode;
+        use crate::open_point::{NEAREST_EVEN, ParameterReading, ReadingMode};
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        let syntax = parse_definition(RENAMED_FLOAT).expect("the definition parses");
+        let definition = crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the definition loads");
+        let term = |pattern: &str| {
+            definition
+                .internalize_term(&parse_pattern(pattern).expect("the pattern parses"), &[])
+                .unwrap_or_else(|error| panic!("{pattern}: {error}"))
+        };
+        let f = |text: &str| term(&format!(r#"\dv{{SortF{{}}}}("{text}")"#));
+        let sort_f = Sort::simple("SortF");
+        let facts = &definition;
+        let evaluation = |hook: &'static str, arguments: Vec<Term>, result: Sort| {
+            move || -> HookResult<BuiltinResult> {
+                match super::super::evaluate_declared(
+                    hook,
+                    &arguments,
+                    &result,
+                    false,
+                    facts,
+                    EvaluationMode::Execution,
+                    None,
+                ) {
+                    Ok(Ok(result)) => Ok(result),
+                    Ok(Err(failure)) => Err(failure.into()),
+                    Err(stop) => Err(stop.into()),
+                }
+            }
+        };
+        for (hook, [left, right], expected) in [
+            ("FLOAT.add", ["1.5", "2.25"], "3.75"),
+            ("FLOAT.sub", ["1.0", "3.5"], "-2.5"),
+            ("FLOAT.mul", ["3.0f", "0.5f"], "1.5f"),
+            ("FLOAT.div", ["1.0", "4.0"], "0.25"),
+        ] {
+            let evaluate = evaluation(hook, vec![f(left), f(right)], sort_f);
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, &evaluate),
+                    Ok((BuiltinResult::Value(f(expected)), Vec::new())),
+                    "{hook}({left}, {right}) {mode:?}"
+                );
+            }
+        }
+        let inexact = evaluation("FLOAT.add", vec![f("0.1"), f("0.2")], sort_f);
+        assert_eq!(
+            in_mode(ReadingMode::Default, &inexact),
+            Ok((
+                BuiltinResult::Value(f("0.3000000000000000444089209850062616169452667236328125")),
+                vec![ParameterReading::of(
+                    OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
+                    NEAREST_EVEN
+                )]
+            ))
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Strict, &inexact),
+            Err(OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING)
+        );
+        let (above, _) = in_mode(
+            ReadingMode::Default,
+            evaluation("FLOAT.add", vec![f("1.0e400"), f("1.0")], sort_f),
+        )
+        .expect("an above-range operand overflows");
+        assert_eq!(above, BuiltinResult::Value(f("Infinity")));
+        let (negated, _) = in_mode(
+            ReadingMode::Default,
+            evaluation("FLOAT.neg", vec![f("2.5")], sort_f),
+        )
+        .expect("a negation");
+        assert_eq!(negated, BuiltinResult::Value(f("-2.5")));
+        let (less, _) = in_mode(
+            ReadingMode::Default,
+            evaluation(
+                "FLOAT.lt",
+                vec![f("1.0"), f("2.0")],
+                Sort::builtin(BuiltinSort::Bool),
+            ),
+        )
+        .expect("a comparison");
+        assert_eq!(less, BuiltinResult::Value(bool_term(true)));
     }
 }

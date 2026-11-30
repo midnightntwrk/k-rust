@@ -2932,7 +2932,8 @@ thread_local! {
 }
 
 /// The sorts of the definition a hook application is evaluated in, for as long as the value
-/// lives, so that the domain readers ([`read_int`], [`read_small_int`], [`read_bool`]) take a
+/// lives, so that the domain readers ([`read_int`], [`read_small_int`], [`read_bool`], and the
+/// `FLOAT` hooks' `float::float_text`) take a
 /// domain value for the builtin value it denotes at every sort the definition gives that
 /// builtin's kind by its hook, and not only at the sort of the builtin's KORE name
 /// ([`reads_as_builtin`]). [`evaluate_composed`] enters one around every hook evaluation, with

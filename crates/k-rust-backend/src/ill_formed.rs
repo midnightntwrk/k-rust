@@ -60,6 +60,9 @@ pub struct IllFormedUse<'a> {
 /// the rewrite theory, then the function, simplification, ceil and predicate simplification
 /// theories, and within a sentence in the order its parts are read.
 pub fn ill_formed_uses(definition: &BackendDefinition) -> Vec<IllFormedUse<'_>> {
+    // A Float literal is read at every sort the definition hooks `FLOAT.Float`, as the hooks
+    // read it (`builtin::evident_format`), not only at the sort named `SortFloat`.
+    let _sorts = crate::builtin::HookSorts::enter(Some(definition.sort_table()));
     let mut uses = Vec::new();
     let mut seen = Vec::new();
     let mut add =
