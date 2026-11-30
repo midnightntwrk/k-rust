@@ -24,10 +24,6 @@
     "point": "rootFloat at a degree <= 0, or an even degree of a negative value or -0.0"
   },
   {
-    "name": "float-rem-off-domain",
-    "point": "%Float where the text gives no value"
-  },
-  {
     "name": "ecdsa-off-domain",
     "point": "ECDSAPubKey and ECDSARecover outside their documented inputs"
   },
