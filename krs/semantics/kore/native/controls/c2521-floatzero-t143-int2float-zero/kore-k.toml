@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2521-floatzero-t143-int2float-zero.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts N and F declared with hook{}("INT.Int") and hook{}("FLOAT.Float"); i2f at (N, N, N) : F
+#   declared with hook{}("FLOAT.int2float"), function and not total, as K's text declares Int2Float
+#   (domains.md:1661); constructors go and c of two arguments, K-shaped; and the one rewrite axiom
+#   go => c(i2f(0, 53, 11), i2f(0, 24, 8)), each argument a \dv. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The fields are positive and name binary64 and binary32 (domains.md:1486-1490), so
+#   kk:t442-float-nonpositive-format-field's point does not arise. The value, by
+#   kk:t143-float-special-operands (a), stated (a8, 2026-11-30, with kk:t537-rat2float-nearest (4)):
+#   Int2Float converts the exact integer 0 into the format, "rounded to the nearest possible value in a
+#   floating-point type represented like an IEEE754 floating-point type" read as IEEE 754's rounding to
+#   nearest, whose result takes the exact value's sign; the integer 0 has none, so the result is the
+#   positive zero of the format, 0.0 at p53x11 and 0.0f at p24x8. No point is open there. c of the two is
+#   one element and final (kk:t06-final-configuration), each zero written in its one spelling. The end is
+#   {c(0.0, 0.0f)}, settled.
+#   What this control tells. A reader that takes Int2Float's zero for one whose sign no sentence names
+#   (as kore.k did before KDFLOATZERO, with its ticket KK-WAVE0-S2-FLOAT-UNNAMED) writes the unnamed
+#   applications i2f(0, 53, 11) and i2f(0, 24, 8) in the c-term (mutation t143-int2float-zero-unnamed-taken).
+
+[inputs]
+DEF = { "$file" = "c2521-floatzero-t143-int2float-zero.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2521-FLOATZERO-T143-INT2FLOAT-ZERO"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

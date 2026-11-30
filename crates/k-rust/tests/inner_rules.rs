@@ -8,7 +8,7 @@ use indoc::indoc;
 use k_rust::definition::{Attributes, Sentence, StructuralCheckOptions, check_rhs_variables};
 use k_rust::inner::{
     HaltReason, NoParseNotes, ParseError, ProgramTextConstruct, ProgramTextPhrase, RuleError,
-    parse_rule_content, resolve_rule_bubbles,
+    Z3Pick, parse_rule_content, resolve_rule_bubbles,
 };
 use k_rust::kast::{Sort, Term, TermSpan};
 use k_rust::outer::{LoadOptions, ResolvedSource, load, load_with_options};
@@ -6938,6 +6938,133 @@ fn a_tree_without_a_greatest_typing_keeps_an_ambiguous_forest_at_the_z3_boundary
     );
     #[cfg(feature = "z3-inference")]
     assert!(result.is_err(), "{result:?}");
+}
+
+/// Two rules whose `h(X)` reads as `hA` or `hB`. In each, one reading bounds `X` by `A` and by
+/// `B`, whose common subsorts `C1` and `C2` are incomparable, so that tree has no greatest
+/// typing and the portable decision leaves the forest to Z3; the other reading bounds `X` by
+/// one sort only, whose typing exceeds both, so Z3 keeps it: `hA` in `first`, `hB` in `second`.
+const Z3_REQUIRED_RULES: &str = indoc! {r#"
+    module MAIN
+      syntax C1 ::= "c1"
+      syntax C2 ::= "c2"
+      syntax A ::= C1 | C2
+      syntax B ::= C1 | C2
+      syntax KItem ::= f(A) [symbol(f)] | g(B) [symbol(g)]
+      syntax P ::= "h" "(" A ")" [symbol(hA)]
+      syntax Q ::= "h" "(" B ")" [symbol(hB)]
+      rule [first]: f(X) ~> h(X) => .K
+      rule [second]: g(X) ~> h(X) => .K
+    endmodule
+"#};
+
+/// Without `KRUST_TYPE_INFERENCE_MODE=list`, the build without Z3 stops at the first rule that
+/// needs Z3 inference, and the z3 build decides both rules.
+#[test]
+fn rules_needing_z3_inference_load_as_before_without_the_listing_mode() {
+    if std::env::var("KRUST_TYPE_INFERENCE_MODE").as_deref() == Ok("list") {
+        return;
+    }
+    let result = resolve_rule_bubbles(&lowered(Z3_REQUIRED_RULES));
+    #[cfg(not(feature = "z3-inference"))]
+    match result {
+        Err(RuleError::Parse(error))
+            if matches!(error.error, ParseError::Z3InferenceRequired { .. }) =>
+        {
+            assert_eq!(error.location.map(|location| location.start_line), Some(9));
+        }
+        other => panic!("expected the first rule's refusal, got {other:?}"),
+    }
+    #[cfg(feature = "z3-inference")]
+    {
+        let definition = result.expect("Z3 decides both rules");
+        let bodies = definition
+            .main_module()
+            .unwrap()
+            .local_sentences
+            .iter()
+            .filter_map(|sentence| match &**sentence {
+                Sentence::Rule { body, .. } => Some(body.to_string()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(bodies.len(), 2, "{bodies:?}");
+        assert!(
+            bodies[0].contains("hA") && !bodies[0].contains("hB"),
+            "{bodies:?}"
+        );
+        assert!(
+            bodies[1].contains("hB") && !bodies[1].contains("hA"),
+            "{bodies:?}"
+        );
+    }
+}
+
+/// `KRUST_TYPE_INFERENCE_MODE=list` lists both rules in one load, each with its ambiguous node,
+/// the alternatives' sorts and Z3's pick, or that the build has no Z3 to pick. The variable is
+/// process-wide, so the test runs in a child process that owns it.
+#[test]
+fn every_rule_needing_z3_inference_is_listed_in_one_load() {
+    if std::env::var("KRUST_TYPE_INFERENCE_MODE").as_deref() != Ok("list") {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "every_rule_needing_z3_inference_is_listed_in_one_load",
+            ])
+            .env("KRUST_TYPE_INFERENCE_MODE", "list")
+            .output()
+            .expect("the test binary re-runs itself");
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+    let Err(RuleError::Z3InferenceRequired(sentences)) =
+        resolve_rule_bubbles(&lowered(Z3_REQUIRED_RULES))
+    else {
+        panic!("expected the list of rules needing Z3 inference");
+    };
+    assert_eq!(sentences.len(), 2, "{sentences:?}");
+    for (sentence, (label, line, column, kept)) in sentences
+        .iter()
+        .zip([("first", 9, 25, "P (hA)"), ("second", 10, 26, "Q (hB)")])
+    {
+        assert!(
+            sentence
+                .label
+                .as_deref()
+                .is_some_and(|text| text.contains(label)),
+            "{sentence:?}"
+        );
+        assert_eq!(sentence.location.map(|at| at.start_line), Some(line));
+        let [ambiguity] = &sentence.ambiguities[..] else {
+            panic!("expected one ambiguous node: {sentence:?}");
+        };
+        assert_eq!(
+            ambiguity
+                .location
+                .map(|at| (at.start_line, at.start_column)),
+            Some((line, column))
+        );
+        let mut alternatives = ambiguity.alternatives.clone();
+        alternatives.sort();
+        assert_eq!(alternatives, ["P (hA)", "Q (hB)"]);
+        #[cfg(feature = "z3-inference")]
+        assert_eq!(ambiguity.z3_pick, Z3Pick::Kept(vec![kept.to_owned()]));
+        #[cfg(not(feature = "z3-inference"))]
+        {
+            let _ = kept;
+            assert_eq!(ambiguity.z3_pick, Z3Pick::Unavailable);
+        }
+    }
+    let message = RuleError::Z3InferenceRequired(sentences).to_string();
+    assert!(
+        message.starts_with("2 rule-like sentence(s) need Z3 sort inference"),
+        "{message}"
+    );
 }
 
 /// Load `source` with the prelude as the rule grammar sees it and return its rule-parse error.

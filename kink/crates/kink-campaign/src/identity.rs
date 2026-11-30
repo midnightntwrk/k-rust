@@ -27,12 +27,14 @@
 //!   (`kink_build`), outside the campaign report's bytes, and the report's manifest names the
 //!   identity (`kink`). Resume and summary refuse an entry written by another build or under
 //!   another identity; summary reads an admission record of another build as missing;
-//! - kink-flow's result cache keys every record on both (`results::result_key`, members
-//!   `kink_build` and `kink`);
-//! - kink-flow's tier-1 outcome context holds both (`digest::outcome_context`);
-//! - kink-flow's warm-path memos key every record on both (`memo::resolution_key`,
-//!   `memo::census_key`, re-pin L1-4), and `run --verify` re-derives every memoised value and
-//!   reports a record that differs;
+//! - kink-flow's stores key every record on `kink` and, in place of `kink_build` (since
+//!   2026-11-30), on kink-flow's evaluation identity `evaluation` (kink-flow `evaluation`: a
+//!   digest of the sources of every crate kink-flow is built from and of kink-flow's outcome
+//!   files, the lockfile's packages, the compiler and the profile), which guards the same verdict
+//!   code but not presentation code: the result cache (`results::result_key`), the tier-1
+//!   outcome context (`digest::outcome_context`), the warm-path memos (`memo::resolution_key`,
+//!   `memo::census_key`, re-pin L1-4; `run --verify` re-derives every memoised value and
+//!   reports a record that differs) and the pattern cache;
 //! - kink-flow's run document names both, and `kink-flow report` refuses a document that names
 //!   another.
 //!
@@ -219,7 +221,7 @@ pub struct Outside {
 
 /// Every versioned constant outside [`KINK_IDENTITY`]. Each reason names the path that checks
 /// the constant, or says why nothing has to.
-pub const OUTSIDE_IDENTITY: [Outside; 39] = [
+pub const OUTSIDE_IDENTITY: [Outside; 40] = [
     Outside {
         krate: "kink-patch",
         constant: "TEST_MANIFEST_DOMAIN",
@@ -281,12 +283,20 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
     },
     Outside {
         krate: "kink-flow",
+        constant: "EVALUATION_DOMAIN",
+        reason: "the domain of kink-flow's evaluation identity (evaluation.rs), the SHA-256 of a \
+                 description of the code that computes a record: every key of kink-flow's \
+                 stores holds the identity itself as `evaluation`, so a change of this domain \
+                 makes every record miss and changes no value read",
+    },
+    Outside {
+        krate: "kink-flow",
         constant: "SPEC_DOMAIN",
         reason: "the domain of the specification digest: every kink-flow command recomputes it \
                  from the sources it loads (digest.rs spec_digest); it keys the resolution and \
-                 census memos, whose keys also hold `kink_build`, names each document's \
+                 census memos, whose keys also hold `evaluation`, names each document's \
                  `spec.digest`, and is the execution digest's fallback, a member of keys that \
-                 hold `kink_build`",
+                 hold `evaluation`",
     },
     Outside {
         krate: "kink-flow",
@@ -294,14 +304,14 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         reason: "the domain of the execution digest (the loaded definition without positions): \
                  every command recomputes it from the admitted specification (digest.rs \
                  execution_digest), and it enters the result key, the tier-1 context and the \
-                 pattern key, each of which also holds `kink_build`",
+                 pattern key, each of which also holds `evaluation`",
     },
     Outside {
         krate: "kink-flow",
         constant: "EXECUTION_DIGEST_KIND",
         reason: "the kind of an execution digest that exists (EXECUTION_DOMAIN itself; SPEC_DOMAIN \
                  on the fallback): it is a member of the result key, the tier-1 context and the \
-                 pattern key, each of which also holds `kink_build`, and every command recomputes \
+                 pattern key, each of which also holds `evaluation`, and every command recomputes \
                  them",
     },
     Outside {
@@ -309,21 +319,21 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         constant: "PROGRAM_DOMAIN",
         reason: "the domain of the program digest: every kink-flow command recomputes it from the \
                  program it reads (digest.rs program_digest), and it enters the result key, which \
-                 also holds `kink_build`, and the tier-1 key",
+                 also holds `evaluation`, and the tier-1 key",
     },
     Outside {
         krate: "kink-flow",
         constant: "RUN_DOMAIN",
         reason: "the domain of a result record's `run_sha256`: `results --verify` recomputes it \
                  from a new run (results.rs verify_record), and a record is read only under a key \
-                 that holds `kink_build`",
+                 that holds `evaluation`",
     },
     Outside {
         krate: "kink-flow",
         constant: "RECORD_DOMAIN",
         reason: "the domain of a tier-1 record's digest: the tier-1 reader recomputes it from the \
                  record (outcomes.rs record_sha256), and reads a record only under a context that \
-                 holds `kink_build`",
+                 holds `evaluation`",
     },
     Outside {
         krate: "kink-flow",
@@ -337,7 +347,7 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         constant: "MUTATION_IDENTITY_DOMAIN",
         reason: "the domain of a mutation's tier-1 identity: every command recomputes it from the \
                  mutation's patch (digest.rs mutation_identity), inside a context that holds \
-                 `kink_build`",
+                 `evaluation`",
     },
     Outside {
         krate: "kink-campaign",
@@ -386,7 +396,7 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         constant: "MUTANT_ENDS_DOMAIN",
         reason: "the domain of a mutant ends record's digest: the reader recomputes it from the \
                  record (mutant_ends.rs MutantEnds::digest) and reads a record only under a \
-                 context that holds `kink_build`",
+                 context that holds `evaluation`",
     },
     Outside {
         krate: "kink-flow",
@@ -423,7 +433,7 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         krate: "kink-flow",
         constant: "RESOLUTION_MEMO_VERSION",
         reason: "the resolution memo record's format and meaning (re-pin L1-4): its reader requires \
-                 it in the record's key, which also holds `kink_build` and the whole identity, and \
+                 it in the record's key, which also holds `evaluation` and the whole identity, and \
                  checks the record's digest under that key (memo.rs read); a record decides a row \
                  only for a mutation tier 1 decides with no call",
     },
@@ -431,14 +441,14 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         krate: "kink-flow",
         constant: "CENSUS_MEMO_VERSION",
         reason: "the census memo record's format and meaning (re-pin L1-4): its reader requires it \
-                 in the record's key, which also holds `kink_build` and the whole identity, and \
+                 in the record's key, which also holds `evaluation` and the whole identity, and \
                  checks the record's digest under that key (memo.rs read)",
     },
     Outside {
         krate: "kink-flow",
         constant: "CONNECTION_MEMO_VERSION",
         reason: "the connection memo record's format and meaning (an argued item's invariant): \
-                 its reader requires it in the record's key, which also holds `kink_build`, the \
+                 its reader requires it in the record's key, which also holds `evaluation`, the \
                  whole identity and the solver, and checks the record's digest under that key \
                  (memo.rs read); a record gives one answer of an argued item's connection",
     },
@@ -447,7 +457,7 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         constant: "EVIDENCE_MEMO_VERSION",
         reason: "the evidence memo record's format and meaning (an argued item's invariant read \
                  on one program's run): its reader requires it in the record's key, whose result \
-                 key also holds `kink_build` and the whole identity, and checks the record's \
+                 key also holds `evaluation` and the whole identity, and checks the record's \
                  digest under that key (memo.rs read)",
     },
     Outside {
@@ -456,7 +466,7 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         reason: "the domain of an invariant evidence element's digest (coverage/evidence.rs): an \
                  element is `true` or `false`, its digest is decoded by the build that digested it \
                  within one evidence run, and a record of what a run read is kept only under a \
-                 key that holds `kink_build`, so a change of this domain changes no value read",
+                 key that holds `evaluation`, so a change of this domain changes no value read",
     },
     Outside {
         krate: "kink-flow",
@@ -480,7 +490,7 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         constant: "DEFINITION_TRACE_VERSION",
         reason: "the definition trace record's format and meaning (compare.rs TraceKey): its \
                  reader requires it in the record's key, which also holds the program's result \
-                 key (`kink_build` and the whole identity) and the channels asked, and checks the \
+                 key (`evaluation` and the whole identity) and the channels asked, and checks the \
                  record's digest under that key (memo.rs read); a record whose values are not of \
                  the recorded run is answered by a value run",
     },
@@ -488,7 +498,7 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         krate: "kink-flow",
         constant: "LOWERING_VERSION",
         reason: "how a pattern's K text becomes its search target (flow F-18): a member of every \
-                 pattern answer's key, which also holds `kink_build` (query.rs answer_key); a \
+                 pattern answer's key, which also holds `evaluation` (query.rs answer_key); a \
                  pattern answer decides no status",
     },
     Outside {
@@ -496,28 +506,28 @@ pub const OUTSIDE_IDENTITY: [Outside; 39] = [
         constant: "PATTERN_DOMAIN",
         reason: "the domain of a pattern's digest (flow F-18): every query recomputes it from the \
                  compiled target (pattern.rs Lowering::lower), and it enters the pattern answer's \
-                 key, which also holds `kink_build`",
+                 key, which also holds `evaluation`",
     },
     Outside {
         krate: "kink-flow",
         constant: "CHAIN_DOMAIN",
         reason: "the domain of a chain pattern's digest: every query recomputes it from the \
                  compiled targets of the chain's parts (pattern.rs Lowering::lower_chain), and it \
-                 enters the pattern answer's key, which also holds `kink_build`",
+                 enters the pattern answer's key, which also holds `evaluation`",
     },
     Outside {
         krate: "kink-flow",
         constant: "CHAIN_LOWERING_VERSION",
         reason: "how a chain pattern's text becomes the request its run makes: the `lowering` of \
                  every chain answer's key in place of LOWERING_VERSION (query.rs \
-                 chain_answer_key), which also holds `kink_build`; a pattern answer decides no \
+                 chain_answer_key), which also holds `evaluation`; a pattern answer decides no \
                  status",
     },
     Outside {
         krate: "kink-flow",
         constant: "PATTERN_RECORD_DOMAIN",
         reason: "the domain of a pattern answer record's digest (flow F-18): the reader recomputes \
-                 it from the record under a key that holds `kink_build` (query.rs read_record)",
+                 it from the record under a key that holds `evaluation` (query.rs read_record)",
     },
     Outside {
         krate: "kink-corpus",
