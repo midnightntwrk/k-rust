@@ -13377,7 +13377,8 @@ module KORE-NATIVE
   // that has a value of its format which kore.k does not compute (its ticket T); fMaybe(T) a literal
   // of which the readings part on whether it has a value (its ticket T).
   // FLOATREST (2026-11-29) reads exponentFloat, Float2Int at a non-finite operand and floatFormat at
-  // "%Rb", after the arithmetic below (HOOK-PLAN 6.2 (a), "FLOATREST").
+  // "%Rb", after the arithmetic below (HOOK-PLAN 6.2 (a), "FLOATREST"); T797REST (2026-11-30)
+  // floatFormat at "%Ra" and "%RA" at a power of two.
   syntax FDat ::= fVal(Float)           [symbol(fVal)]
                 | fNaN(Int, Int)        [symbol(fNaN)]   // its format, N and M
                 | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
@@ -14491,10 +14492,38 @@ module KORE-NATIVE
   // b of type R: kk:t797-floatformat-hex-binary (2) and (7), under every reading of its open point
   // (the leading digit of a and A, which b does not reach): the manual gives each Float a string, so
   // the application has exactly one value, and its layout is MPFR's alone to state, which no sentence
-  // names: the unnamed application. Any other format, and a literal that is no number, not read yet.
+  // names: the unnamed application. At "%Ra" and "%RA", fFmtHexBy below. Any other format, and a
+  // literal that is no number, not read yet.
   syntax HVal ::= fFmtStr(FDat, String) [function, total, symbol(fFmtStr)]
   rule [t797-floatformat-binary-unnamed]: fFmtStr(fVal(_), S) => hUnnamed requires S ==String "%Rb"
-  rule fFmtStr(fVal(_), S) => hTicket(ticketFloatPointUnread()) requires S =/=String "%Rb"
+  rule fFmtStr(fVal(F), S) => fFmtHexBy(S ==String "%Ra" orBool S ==String "%RA", F, S) requires S =/=String "%Rb"
+  // T797REST (2026-11-30): Float2String at "%Ra" and "%RA", MPFR's conversions a and A of type R
+  // (hexadecimal, C99 style), at a nonzero number whose absolute value is a power of two 2^K: the
+  // number is exact in an mpfr_t of every precision, so no reading of
+  // kk:t472-floatformat-mpfr-precision's input precision bears and no rounding mode either
+  // (kk:t797-floatformat-hex-binary (3)); a zero, any other number (exact at some precisions only),
+  // and every other format stay not read (t797 (9)), ticketFloatPointUnread. There the manual gives the
+  // Float one string ((2), function: exactly one), its layout C's [-]0xh.hhhhp±d with no point and no
+  // digit after it, the precision chosen for an exact representation with no trailing zeros ((4)), and
+  // the leading digit h is t797's open point (5): digit-1, digit-2, digit-4, digit-8 (the exponent K,
+  // K - 1, K - 2 or K - 3 at 2^K) or rest, each interpretation's choice among the four at each value.
+  // The registry decides rest (parameter floatformat-hex-leading-digit), whose value is some (one
+  // string), and names none of the four: the application has one value of a string no sentence names,
+  // the unnamed application (hUnnamed, as t143-float2int-non-finite-rest writes a rest whose value is
+  // some): rule t797-floatformat-hex-leading-digit-rest. K is found as exponentFloat finds it (fE2:
+  // the greatest K with 2^K <= |F|, by exact comparisons with powers of two, the subnormal range
+  // included), and |F| is 2^K exactly where it equals fPow2(K). Dispatched by Bool, one rule per
+  // value, so no two overlap. Alternatives: t797-digit-1-taken, t797-digit-2-taken,
+  // t797-digit-4-taken and t797-digit-8-taken, each writing its reading's string at 2^K.
+  syntax HVal ::= fFmtHexBy(Bool, Float, String)       [function, total, symbol(fFmtHexBy)]   // "%Ra" or "%RA", F, the format
+                | fFmtHexK(Float, Int, String)         [function, total, symbol(fFmtHexK)]    // F, K, the format
+                | fFmtHexAt(Bool, Float, Int, String)  [function, total, symbol(fFmtHexAt)]   // |F| is 2^K, F, K, the format
+  rule fFmtHexBy(false, _, _) => hTicket(ticketFloatPointUnread())
+  rule fFmtHexBy(true, F, S)
+    => fFmtHexK(F, fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)), S)
+  rule fFmtHexK(F, K, S) => fFmtHexAt(absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)), F, K, S)
+  rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed
+  rule fFmtHexAt(false, _, _, _) => hTicket(ticketFloatPointUnread())
   rule fFmtStr(fNaN(_, _), _) => hTicket(ticketFloatNaN())
   // At a token Infinity or -Infinity and a format of one conversion, %R and its letter with no flag,
   // width, precision or rounding letter: kk:t472-floatformat-mpfr-precision (4)(d), settled for the

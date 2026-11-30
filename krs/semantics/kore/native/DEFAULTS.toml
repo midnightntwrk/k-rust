@@ -678,6 +678,17 @@ parameter = "float-exponent-value"
 reading = "kk:t728-float-exponent#exponent"
 labels = ["KORE-NATIVE.t728-float-exponent-exponent", "KORE-NATIVE.t728-exponent-zero-unnamed"]
 
+# T797REST (kore.k, FLOATREST, fFmtHexAt): Float2String at "%Ra" and "%RA" of a nonzero power of two
+# is one string, its leading hexadecimal digit each interpretation's among the four, which no
+# sentence names: the unnamed application. Alternatives: digit-1, digit-2, digit-4 and digit-8,
+# t797-digit-N-taken, each killed by native/controls/c2001-string-floatformat-hex-t797-rest
+# ({c(ff(16.0, "%Ra"))} against c("0x1p+4"), c("0x2p+3"), c("0x4p+2"), c("0x8p+1")).
+[[default]]
+entry = "kk:t797-floatformat-hex-binary"
+parameter = "floatformat-hex-leading-digit"
+reading = "kk:t797-floatformat-hex-binary#rest"
+labels = ["KORE-NATIVE.t797-floatformat-hex-leading-digit-rest"]
+
 # FLOATZERO (kore.k, fAtan2): atan2Float(Y, X) is the angle of the point (X, Y), the ordinate first;
 # at (0.0, X), X positive, a zero of binary64 whose sign is unnamed, at (Y, 0.0) pi/2 and the
 # application a residual. Alternative: abscissa-first, t532-abscissa-first-taken, killed by
