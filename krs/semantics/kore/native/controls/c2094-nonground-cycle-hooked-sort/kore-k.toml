@@ -1,32 +1,37 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2094-nonground-cycle-hooked-sort.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c2090-nonground-t710-occurs's, except that T is declared by a hooked-sort sentence with
 #   hook{}("INT.Int"): z and s(T) of T and check(T, T), found and other of P all carry constructor{}() and
 #   are stated by written sentences to have one value at every argument; r1 check(X, X) => found of
-#   priority 40, r2 check(X, Z) => other of priority 50. The start is check(Y, s(Y)), Y an element
-#   variable of T.
+#   priority 40, r2 check(X, Z) => other of priority 50. No sentence is an equation. The start is
+#   check(Y, s(Y)), Y an element variable of T.
 #   The point. r2 matches the start at every valuation; r1 holds the start's element at a valuation
 #   exactly where y = s(y) for y the variable's value (check one way under kk:t396-ctor-attribute-alone's
-#   default). In c2090 that equation has no solution under the registry's defaults, by
-#   kk:t710-ctor-terms-finite's generated: every element of a family's sorts is a finite term of the
-#   family's constructors. Here the sort that holds y is one whose carrier the hook fixes, INT's domain,
-#   and z and s are constructor symbols of that sort. What constructor{}() states at such a sort is ruled
-#   by no entry: kk:t103-ctor-hooked-sort is settled at the K level only (its statement: "There is no KORE
-#   text: kompile 7.1.337 refuses the K text ... a sort inhabited by domain values must not have any
-#   constructors declared"), so K's text forbids the declaration and says nothing of what it means, and
-#   neither t396's readings nor t710's or t711's speak of a sort a hook gives its elements. So whether the
-#   constructors property, and with it the finiteness that refutes y = s(y), holds of z and s at T is not
-#   decided, and the end turns on a point no entry or registry row rules.
-#   The end. kore.k reads no cycle at a hooked sort (section 4b, cycSortPlain), as it reads no constructor
-#   application at a hooked sort elsewhere (the t103 clauses of KK-WAVE0-S2-DV-MATCH, -ADD-ARG and
-#   -HOOK-ARG): the verdict of r1 is undecided, and the run answers the ticket of the non-ground start,
-#   KK-WAVE0-S2-NONGROUND. This is a refusal on an unruled point, not an interim for a ruled end.
-#   What this control tells. A reader that carried t396's and t710's defaults to the hooked sort would
-#   refute the cycle and give {other}, c2090's end; one that took y and s(y) for one element gives
-#   {found}. Before cycSortPlain (kore.k at ca09a1800c) kore.k gave {other} here (measured).
+#   constructors property). Whether some y is s(y) is kk:t710-ctor-terms-finite's point, as in c2090. That
+#   T's carrier is fixed by a hook changes nothing in the readings (k-rust-a8's ruling of 2026-11-30):
+#   kk:t103-ctor-hooked-sort is a refusal of K's frontend, not a sentence of the KORE theory, and none of
+#   t396's, t710's or t711's statements makes an exception of a sort whose carrier a hook fixes.
+#   kk:t405-hook-attribute's D fixes the carrier, INT's integers, and the readings add their sentences
+#   over it. So the strict end is open on t396 and t710 (../SCHEMA.md 2.3), as c2090's is.
+#   The default end. The registry decides constructor-terms-finite = generated and constructor-attribute-
+#   meaning = constructors-unless-equated (kcore/open-points.toml): z, s and check carry constructor{}()
+#   and head no equation, so they are constructors of their sorts with no confusion and no junk, and under
+#   generated every element of T is a finite term of z and s, so y = s(y) has no solution (t710's
+#   consequence). The theory has a model, as the finals row presupposes: enumerate the integers
+#   e0 = 0, e1, e2, ... (0, 1, -1, 2, -2, ...), and take z to be e0 and s(e_n) to be e_(n+1); s is one to
+#   one, z is no s-value, and every integer is s^n(z), a finite term; P is interpreted by its constructor
+#   terms. So r1 applies at no valuation, r2 does, and every element of the start steps to other alone,
+#   the same at every valuation (kk:t02-step-successors). other is apart from check's terms (t396's
+#   default), so no left side holds it, and it is final (kk:t06-final-configuration). The end holds no
+#   variable: the [default_end] is {other}.
+#   What this control tells. A reader that keeps a hooked sort out of t396's and t710's defaults (kore.k at
+#   aa8f52497c, cycSortPlain) leaves r1's verdict undecided and answers the non-ground start's ticket,
+#   KK-WAVE0-S2-NONGROUND; one that takes y and s(y) for one element gives {found}. Neither is {other}.
+#   kore.k at ca09a1800c, before cycSortPlain, gave {other} (measured).
 
 [inputs]
 DEF = { "$file" = "c2094-nonground-cycle-hooked-sort.kore" }
@@ -35,4 +40,4 @@ MODULE = "C2094-NONGROUND-CYCLE-HOOKED-SORT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-NONGROUND\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

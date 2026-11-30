@@ -1,0 +1,51 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2184-nonground-t711-inj-hooked-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c2091-nonground-t711-occurs-inj's, except that B is declared by a hooked-sort sentence with
+#   hook{}("INT.Int"): the constructors z and c(B) of A, the subsort sentence of A < B with its one
+#   injection inj{A,B}; check(A, A), found and other of P; every symbol carrying constructor{}() stated by
+#   a written sentence to have one value at every argument (the injection's by its subsort sentence); r1
+#   check(X, X) => found of priority 40, r2 check(X, Z) => other of priority 50. No sentence is an
+#   equation. No constructor has B as its result sort. The start is check(Y, c(inj{A,B}(Y))), Y an
+#   element variable of A: at each valuation one element (kk:t750-element-variable (2)).
+#   The point. r2 matches the start at every valuation, its right side other one element, ground. r1
+#   holds the start's element at a valuation exactly where y = c(inj{A,B}(y)) for y the variable's value,
+#   check being one way under kk:t396-ctor-attribute-alone's constructors property. Whether some element
+#   of A is so is kk:t711-ctor-cycle-through-inj's point, met under kk:t710-ctor-terms-finite's generated,
+#   as in c2091. That B's carrier is fixed by a hook changes nothing in the readings (k-rust-a8's ruling of
+#   2026-11-30): kk:t103-ctor-hooked-sort is a refusal of K's frontend, not a sentence of the KORE theory,
+#   and none of t396's, t710's or t711's statements makes an exception of a sort whose carrier a hook
+#   fixes; kk:t405-hook-attribute's D fixes B's carrier, INT's integers, and the readings add their
+#   sentences over it. So the strict end is open on the three entries (../SCHEMA.md 2.3), as c2091's is.
+#   The default end. The registry decides constructor-cycle-through-injection = injection-inclusion,
+#   constructor-terms-finite = generated and constructor-attribute-meaning = constructors-unless-equated
+#   (kcore/open-points.toml). z, c and check carry constructor{}() and head no equation, so they are
+#   constructors with no confusion and no junk. Read literally, injection-inclusion takes inj{A,B}(v) to be
+#   v as an element of B along the written pair A < B, so the finite construction of an element of A
+#   passes through the injection; no constructor sits at B, so the path c, inj{A,B} meets the hooked sort
+#   only as the injection's target, and t711's statement asks nothing of B's own elements. A solution of
+#   y = c(inj{A,B}(y)) would be a finite construction holding itself properly: none (t711's consequence).
+#   The theory has a model, as the finals row presupposes: take A's elements to be all the integers, inj
+#   the identity into B, z the integer 0, and c(e_n) = e_(n+1) for an enumeration e0 = 0, e1, e2, ...
+#   (0, 1, -1, 2, -2, ...) of the integers; c is one to one, z is no c-value, and every element of A is
+#   c^n(z) through n injections, a finite construction; P is interpreted by its constructor terms. So r1
+#   applies at no valuation, r2 does, and every element of the start steps to other alone. other is apart
+#   from check's terms (t396's default) and final (kk:t06-final-configuration). The end holds no variable:
+#   the [default_end] is {other}.
+#   What this control tells. Beside c2094 (a cycle through a constructor of a hooked sort) it pins the cycle
+#   through an injection into a hooked sort: a reader that keeps a hooked sort out of the defaults (kore.k
+#   at aa8f52497c, cycSortPlain at the injection's target), or that stops the construction at the
+#   injection (injection-leaf), leaves the verdict undecided and answers the non-ground start's ticket;
+#   one that takes y and c(inj(y)) for one element gives {found}. Neither is {other}.
+
+[inputs]
+DEF = { "$file" = "c2184-nonground-t711-inj-hooked-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2184-NONGROUND-T711-INJ-HOOKED-SORT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
