@@ -728,8 +728,9 @@ fn compile_loaded_definition_with(
             backend,
             kore_width: options.kore_width,
             // A claim that neither it nor its module marks one-path or all-path
-            // (on this route only a `raw_k!` claim: the adapter writes the attribute
-            // on every structured claim) has no claim type in its K text
+            // (from Definition IR only a `raw_k!` claim: the adapter writes the
+            // attribute on every structured claim; a definition loaded from K text
+            // may hold any) has no claim type in its K text
             // (kk:t230-claim-reading (d)), and its KORE carries the type only in the
             // name of the modality alias around its right side ([ruling.kore] (1)).
             // Without the alias the sentence states no reachability at all, so the
