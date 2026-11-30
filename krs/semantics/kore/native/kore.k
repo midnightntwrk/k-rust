@@ -48,6 +48,12 @@ module KORE-NATIVE
                   | nomodel(String)     [symbol(nomodel)]
                   | refused(String)     [symbol(refused)]
                   | unsupported(String) [symbol(unsupported)]
+  // undetermined(E): the text's models disagree on the finals under every reading in play, so the
+  // text determines no finals list (../SCHEMA.md 2.3, the undetermined row; k-rust-a8's ruling,
+  // 2026-11-30). E is the entry that rules no other form holds there,
+  // kk:t423-unstated-fact-conditional-end (7). A terminal end by design, the meaning and no ticket,
+  // so it finishes (answerFinished), as nomodel(_) does.
+  syntax Answer ::= undetermined(String) [symbol(undetermined)]
   // Within a run, a named silence is openAt(S), the Set of the ids of the open points met at a
   // point without a fork: a lower bound on the open set only, since no reading was run to its end
   // (section 8, outAnswer). openAt never reaches the answer cell; open(S) there is a set the forks
@@ -92,6 +98,7 @@ module KORE-NATIVE
   rule answerFinished(<kore> <answer> done(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> open(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> nomodel(_) </answer> ... </kore>) => true
+  rule answerFinished(<kore> <answer> undetermined(_) </answer> ... </kore>) => true
   rule answerFinished(_) => false [owise]
   rule answerRefused(<kore> <answer> refused(_) </answer> ... </kore>) => true
   rule answerRefused(_) => false [owise]
@@ -8630,7 +8637,22 @@ module KORE-NATIVE
   rule litWhy(dvLitInt(_)) => noWhy
   rule litWhy(dvLitBool(_)) => noWhy
   rule litWhy(dvLitEsc) => why(unsupported(ticketDv()))
-  rule litWhy(dvLitNone) => why(unsupported(ticketUnstated()))
+  // ADDLIT3 (k-rust-a8's ruling, 2026-11-30). Where the step asks the one value of a result holding a
+  // \dv no sentence of the text constrains (dvLitNone: t405 (11)-(13), t815's no-sentence), the \dv
+  // may denote no element, one, or several, and at several the step's successor is any one of them:
+  // the text's models disagree on the finals and no list states them (kk:t423-unstated-fact-
+  // conditional-end (7)), so the end is undetermined(..) (../SCHEMA.md 2.3; native/controls/c30, c32,
+  // c44, c51, c460-c466, c500, c501). The ticket stays here, under FLOW.toml expectation waivers:
+  // undetermined holds only where (a) no other sentence of the text mentions the \dv, (b) every
+  // successor that holds it is final in every model (a later rule that sends every c(X) to one
+  // state makes one list fit), and (c) the context above the \dv is not constant at it (a hook such
+  // as BOOL.and at false, or an equation that ignores the argument, gives one value whatever the
+  // \dv denotes). (a) is a syntactic test, but litWhy is reached through valuesIn and someIn from
+  // every site that asks a one value (a match, a key, an equality, a premise, besides the step's
+  // result restriction), with the Facts only: neither which site asks nor the successor's later
+  // steps nor the hook's dependence on the argument is seen here. The alternative reading, the held
+  // \dv taken as one value, is t423-held-dv-one-value-taken.
+  rule [t423-held-dv-one-value-unstated]: litWhy(dvLitNone) => why(unsupported(ticketUnstated()))
 
   // Two \dv values of one sort matched (match, section 4): one term is matched, as two equal ground
   // terms are; else the literal facts decide, where both are literals: one value matched (one
