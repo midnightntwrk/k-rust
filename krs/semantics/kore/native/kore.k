@@ -16118,7 +16118,7 @@ module KORE-NATIVE
   rule substPairs(_, _, .List, _, R) => R [owise]
   rule substPairs(Fa, T, ListItem(pr(K:KorePattern, V:KorePattern)) L, M, R) => substPair(Fa, T, kvarOf(Fa, K), V, L, M, R)
   rule substPairs(_, _, ListItem(_) _, _, _) => sUnread(ticketUnbuilt()) [owise]   // dec gives a Map's pairs
-  rule substPair(Fa, T, kvIs(X:KorePattern), V, L, M, R) => substPairs(Fa, T, L, M [ X <- V ], R)
+  rule substPair(Fa, T, kvIs(X:KorePattern), V, L, M, R) => substPairs(Fa, T, L, M:Map [ X <- V ], R)
   rule substPair(Fa, T, kvNone, _, L, M, R) => substPairs(Fa, T, L, M, sWorse(sUncov, R))
   rule substPair(Fa, T, kvBad(Q), _, L, M, R) => substPairs(Fa, T, L, M, sWorse(sUnread(Q), R))
 
@@ -16215,7 +16215,7 @@ module KORE-NATIVE
     => swBind(Fa, M, Bd, F, \dv { K } ( L ), kvBinding(kvarSort(Fa, K), Fa, K, L), `kore'Patterns`(B1, Bs))
   rule swHead(_, _, _, _, _) => sUnread(ticketSubstUnread()) [owise]   // skOther; a binder of fewer than two arguments or with no \dv first
   // An occurrence of the KVar X at the sort S: replaced where X is a key, else kept.
-  rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ X ]}:>KorePattern) requires X in_keys(M)
+  rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M:Map [ X ]}:>KorePattern) requires X in_keys(M)
   rule swVar(_, M, _, _, kvIs(X:KorePattern), O:KorePattern) => sOk(O) requires notBool X in_keys(M)
   rule swVar(_, _, _, _, kvBad(T), _) => sUnread(T)
   rule swVar(_, _, _, _, kvNone, _) => sUnread(ticketUnbuilt())   // kvKey gives no kvNone
