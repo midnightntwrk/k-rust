@@ -15,12 +15,13 @@
 #   The run starts at go.
 #   The value. i2b(1, 5, LE) is the one byte 5 (kk:t180-int2bytes-length (2)), so go steps to k of that
 #   Bytes value, a k-term no rule rewrites: the one final (kk:t06-final-configuration).
-#   The end. That final holds a Bytes value, and no written form of a Bytes value in an end is given:
-#   K's text states no value of a Bytes literal (kk:t405-hook-attribute [ruling] D, reason (12)), so a
-#   \dv of B would state nothing of the value it was meant to write (HOOK-PLAN.md 6.2 (a), gap G10, a
-#   design item of D1's kind). The end is not written: KK-WAVE0-S2-BYTES-END.
+#   The end. That final holds a Bytes value, and no written form of a Bytes value in an end is given
+#   (HOOK-PLAN.md 6.2 (a), gap G10, a design item of D1's kind). Since its re-read of 2026-11-30
+#   kk:t405-hook-attribute (12) states the value of a \dv of B, the bytes of its decoded code points, one
+#   byte per code point, so \dv{B}("\x05") denotes the byte 5; whether that \dv is the end's written form
+#   is G10's question, which no ruling has answered. The end is not written: KK-WAVE0-S2-BYTES-END.
 #   What this control tells. A kore.k that wrote the byte as \dv{B}("\x05"), the spelling it carries the
-#   value in between steps, would end {k(\dv{B}("\x05"))}, an end no ruling gives.
+#   value in between steps, would end {k(\dv{B}("\x05"))}, an end no ruling of G10 gives yet.
 
 [inputs]
 DEF = { "$file" = "c301-bytesslice-g10-bytes-end.kore" }

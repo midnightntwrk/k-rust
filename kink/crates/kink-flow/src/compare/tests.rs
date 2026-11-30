@@ -3192,15 +3192,15 @@ fn an_answer_lists_the_picks_its_run_took() {
     let two = read_answer(
         br#"{"end": "final", "readings": [], "picks": [
             {"row": "find-negative-index", "pick": "from-start"},
-            {"pick": "no-value", "row": "chrchar-surrogate-number"}]}"#,
+            {"pick": "least-first", "row": "rangemap-choice-which-key"}]}"#,
         asked,
     )
     .unwrap();
     assert_eq!(
         two.picks,
         picks(&[
-            ("chrchar-surrogate-number", "no-value"),
             ("find-negative-index", "from-start"),
+            ("rangemap-choice-which-key", "least-first"),
         ])
     );
     assert_eq!(two.value(), plain.value());
@@ -3249,7 +3249,7 @@ fn an_ill_shaped_picks_member_is_malformed() {
         ),
         (
             r#""picks": [{"row": "find-negative-index", "pick": "from-start"},
-                {"row": "chrchar-surrogate-number", "pick": "no-value"},
+                {"row": "rangemap-choice-which-key", "pick": "least-first"},
                 {"row": "find-negative-index", "pick": "from-start"}]"#,
             "`picks[2]`: `from-start` at `find-negative-index` is listed twice",
         ),
@@ -3555,8 +3555,8 @@ fn a_gap_the_definition_leaves_names_the_answer_s_picks() {
     let view = &implementation.views[0];
     let picked = Stated {
         picks: picks(&[
+            ("rangemap-choice-which-key", "least-first"),
             ("find-negative-index", "from-start"),
-            ("chrchar-surrogate-number", "no-value"),
         ]),
         ..stated(StatedEnd::Ended(EndWord::Final), true, false)
     };
@@ -3575,15 +3575,15 @@ fn a_gap_the_definition_leaves_names_the_answer_s_picks() {
     assert_eq!(
         rows[0]["registry"],
         json!([
-            {"row": "chrchar-surrogate-number", "pick": "no-value"},
             {"row": "find-negative-index", "pick": "from-start"},
+            {"row": "rangemap-choice-which-key", "pick": "least-first"},
         ])
     );
     assert_eq!(
         rows[0]["detail"],
         json!(format!(
-            "{}; the definition names no value; the answer picks no-value (chrchar-surrogate-number); \
-             the definition names no value; the answer picks from-start (find-negative-index)",
+            "{}; the definition names no value; the answer picks from-start (find-negative-index); \
+             the definition names no value; the answer picks least-first (rangemap-choice-which-key)",
             gap["detail"].as_str().unwrap()
         ))
     );

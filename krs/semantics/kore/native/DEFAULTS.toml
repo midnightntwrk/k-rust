@@ -310,13 +310,6 @@ parameter = "bytes-pad-added-length"
 reading = "kk:t181-pad-at-least#fewest"
 labels = ["KORE-NATIVE.t181-pad-fewest"]
 
-# t461: alternative rest, t461-rest-taken (c545).
-[[default]]
-entry = "kk:t461-bytes-string-char-map"
-parameter = "bytes-string-char-map"
-reading = "kk:t461-bytes-string-char-map#latin1"
-labels = ["KORE-NATIVE.t461-bytes2string-latin1", "KORE-NATIVE.t461-string2bytes-latin1"]
-
 # t538: alternative signed, t538-signed-taken (c750).
 [[default]]
 entry = "kk:t538-bytes-mint-signedness"
@@ -405,30 +398,13 @@ parameter = "recursive-alias-application"
 reading = "kk:t481-recursive-alias#undefined"
 labels = ["KORE-NATIVE.t481-undefined"]
 
-# kore.k section 11, STRSLICE, chrDom and ordDom. Alternatives: some-value, t174-some-value-taken;
-# rest, t174-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
-[[default]]
-entry = "kk:t174-chr-off-range"
-parameter = "chr-ord-off-range"
-reading = "kk:t174-chr-off-range#no-value"
-labels = ["KORE-NATIVE.t174-chr-no-value", "KORE-NATIVE.t174-ord-no-value"]
-
-# KDDEFCITE, chrDom: chrChar at a surrogate's number (55296 to 57343), decided no-value since a8's
-# ruling on KCore's rel51 (2026-11-29; rest before, the KK-WAVE0-S2-STR-SURROGATE ticket before that,
-# retired). Alternatives: rest, t712-rest-taken, and the probe t712-fffd-substitution, killed by
-# c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} under rest).
-# surrogate-string has no mutant (native/UNMUTATED.toml).
-[[default]]
-entry = "kk:t712-chrchar-surrogate"
-parameter = "chrchar-surrogate-number"
-reading = "kk:t712-chrchar-surrogate#no-value"
-labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
-
 # KDDEFCITE-A, chrDom: kk:t802-string-surrogate-characters, decided scalar-values-only (registry
 # string-surrogate-code-points): no String holds a surrogate code point, so no character has a
 # surrogate's number and chrChar (not total) has none there, the one rule of kore.k the point meets,
-# t712's no-value. Alternative: rest, t802-rest-taken (the edit of that rule to the residual),
-# killed by c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} taken).
+# t712's no-value (t712's readings are aliases of t802's, a8 2026-11-30). Alternative: rest,
+# t802-rest-taken (the edit of that rule to the residual; t712's readings, aliases of t802's, carry no
+# mutant), killed by c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} taken).
+# The evidence mutant t712-fffd-substitution-evidence (an implementation's U+FFFD) is killed there too.
 # surrogates-are-characters has no mutant (native/UNMUTATED.toml).
 [[default]]
 entry = "kk:t802-string-surrogate-characters"

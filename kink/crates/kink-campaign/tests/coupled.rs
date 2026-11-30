@@ -3733,8 +3733,9 @@ fn t12_patch(baseline: &Baseline, rule: &str, edit: &T12Edit) -> Patch {
 /// - every `t12probe.k` row: its own rules apply `String2Bytes` (rule `b1s`), which the census
 ///   read until kink-native `definition-exclusion/v11`, so until then every run on it was
 ///   excluded and the baseline refused (`implementation-chosen-hook`) before any mutant ran.
-///   Since v11 the pair's map is a decided open point (KCore's registry row
-///   `bytes-string-char-map`, `latin1`), which k-rust evaluates exactly, so the census refuses
+///   Since v11 the pair's map is determined (KCore's registry row `bytes-string-char-map`,
+///   `latin1`, until T461ROWS; since then KCore's text settles it,
+///   kk:t461-bytes-string-char-map), which k-rust evaluates exactly, so the census refuses
 ///   nothing and each row is judged by its runs: it Survives, as every other row does, or its
 ///   baseline is refused for a run-level exclusion (its `+Float` and `/Float` are k-rust classes,
 ///   judged per run since kink27 R3-CENSUS-RUNLEVEL). It is never killed and never refused by the

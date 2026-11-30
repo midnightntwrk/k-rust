@@ -2157,7 +2157,8 @@ note = "narrows the pattern to a nonzero second argument"
     ///
     /// The exclusion is `equals-condition`, a rule condition equating two possibly undefined
     /// terms: since definition-exclusion v11 the census holds no hook (the last two,
-    /// `String2Bytes`/`Bytes2String`, are judged per run on the registry's decided latin1 map),
+    /// `String2Bytes`/`Bytes2String`, are judged per run on the latin1 map, the registry's
+    /// decision until T461ROWS and KCore's text's settlement since),
     /// so no hook raises a definition exclusion.
     #[test]
     #[ignore = "kink"]

@@ -1887,7 +1887,8 @@ mod kink_tier {
     /// `total` attribute, so the run is one complete, syntactically feasible Stuck leaf at depth 0.
     /// R0b put the hook on decision 1's census, so every comparison of a definition that
     /// referenced `BYTES.string2bytes` was Unknown. Since definition-exclusion v11 it is off the
-    /// census: KCore's registry decides the map (row `bytes-string-char-map`, `latin1`), which
+    /// census: KCore's text settles the map (kk:t461-bytes-string-char-map, latin1; a registry
+    /// row `bytes-string-char-map` until T461ROWS), which
     /// names no byte sequence for "Ā", and k-rust gives the application no value there, leaving
     /// it unevaluated. So the run's own record decides: a run whose value needs the application
     /// lists it on `unsupportedHooks` and is excluded (kink-native `run_facts.rs`,
