@@ -18001,16 +18001,15 @@ module WIDTHLESS
 endmodule
 "#;
 
-/// `MInt{Foo}` names no width, and no entry answers a `MINT` hook there
-/// (kk:t800-mint-kore-width (8) sends it to kk:t207-hook-result-sort (7), whose row sends it
-/// back): the conversion is withheld under KK-KRUST-L3-MINT-NO-WIDTH, left unevaluated with
-/// nothing claimed of its definedness, `total` declaration or not. A step that writes it
-/// therefore has a successor in no model the definition is known to have, on a literal as on a
-/// variable, and no claim through it is proven, through the function declared `total` and the
-/// prelude's `Int2MInt` too. Moved: those four were proven, the `total` declaration read as
-/// giving the conversion a value, which rests on no entry.
+/// `MInt{Foo}` names no width, and the hook states nothing there (kk:t823-mint-no-width). At
+/// the function declared `total` and the prelude's `Int2MInt` the functional axiom gives the
+/// conversion one value no sentence names, so the claims through them are proven, the value
+/// being some element the definition does not determine. At the function declared without
+/// `total`, whether it has a value is kk:t468-rand-uuid-results' point, not read: it is withheld
+/// (KK-KRUST-L3-MINT-NO-WIDTH), so a step that writes it has a successor in no model the
+/// definition is known to have, on a literal as on a variable, and no claim through it is proven.
 #[test]
-fn kprove_proves_no_claim_through_a_widthless_mint_conversion() {
+fn kprove_takes_a_widthless_mint_conversion_as_defined_only_where_it_is_declared_total() {
     let source = format!(
         "{WIDTHLESS_MINT}
 module WIDTHLESS-SPEC
@@ -18025,15 +18024,20 @@ endmodule
 "
     );
     let (verdicts, output) = order_claim_verdicts(&source, "WIDTHLESS", "WIDTHLESS-SPEC");
+    for claim in ["partial-literal", "partial-variable"] {
+        assert_undecided(&verdicts, claim, &output);
+    }
     for claim in [
-        "partial-literal",
-        "partial-variable",
         "declared-literal",
         "declared-variable",
         "prelude-literal",
         "prelude-variable",
     ] {
-        assert_undecided(&verdicts, claim, &output);
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "proven",
+            "{claim}: {output}"
+        );
     }
 }
 

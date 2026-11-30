@@ -730,18 +730,19 @@ fn width_zero_has_one_element() {
     }
 }
 
-/// A sort `MInt{Foo}` names no width, and no entry answers a `MINT` hook there
-/// (`mint::no_width`, ticket KK-KRUST-L3-MINT-NO-WIDTH): the application is withheld, left
-/// unevaluated and not shown defined, whether its symbol is declared `total` or not. Moved: a
-/// `total` declaration made it defined, a reading no entry gives. A sort `MInt{W}` whose
-/// argument is a sort variable has a width that is not fixed yet, and the application waits for
-/// it.
+/// A sort `MInt{Foo}` names no width, and the hook states nothing there (kk:t823-mint-no-width,
+/// `mint::no_width_t823`): at a symbol declared `total` the functional axiom gives the
+/// application one value no sentence names, so it is left unevaluated, defined; at one not
+/// declared `total` whether it has a value is kk:t468-rand-uuid-results' point, not read, and the
+/// application is withheld (ticket KK-KRUST-L3-MINT-NO-WIDTH), not shown defined. Moved back by
+/// t823 from the withhold at a `total` symbol. A sort `MInt{W}` whose argument is a sort
+/// variable has a width that is not fixed yet, and the application waits for it.
 #[test]
 fn a_sort_without_a_numeral_width_withholds_the_conversions() {
     let foo = Sort::simple("SortFoo");
     let no_width = Sort::application(MINT_SORT, vec![foo]);
-    assert_eq!(unspecified(&evaluated(&int2mint(foo, int(5)))), Some(false));
-    for (totality, defined) in [(FunctionType::Total, false), (FunctionType::Partial, false)] {
+    assert_eq!(unspecified(&evaluated(&int2mint(foo, int(5)))), Some(true));
+    for (totality, defined) in [(FunctionType::Total, true), (FunctionType::Partial, false)] {
         let conversion = evaluated(&int2mint_declared(totality, foo, int(5)));
         assert_eq!(
             unspecified(&conversion),
@@ -773,9 +774,9 @@ fn a_sort_without_a_numeral_width_withholds_the_conversions() {
 /// At a sort `MInt{Foo}`, which names no width, `bitwidthMInt` reads only its argument's sort
 /// and `Int2MInt` reads nothing of its argument, so both are reached over a residual argument, an
 /// application of a partial function nothing evaluates, as over a ground one (an element
-/// variable, an integer). Withheld under KK-KRUST-L3-MINT-NO-WIDTH (`mint::no_width`), the
-/// application is not shown defined over either, `total` declaration or not. Moved: over a
-/// ground argument each was `defined: true`.
+/// variable, an integer). Declared `total`, each has one value no sentence names
+/// (kk:t823-mint-no-width), so it is defined over a ground argument and not shown defined over
+/// the residual one, whose own definedness is unknown.
 #[test]
 fn a_total_conversion_at_a_sort_without_a_width_over_a_residual_argument_is_not_shown_defined() {
     let foo = Sort::simple("SortFoo");
@@ -797,7 +798,7 @@ fn a_total_conversion_at_a_sort_without_a_width_over_a_residual_argument_is_not_
         }) if detail.contains("names no width") => Some(*defined),
         _ => None,
     };
-    for (argument, defined) in [(variable("X", no_width), false), (residual(no_width), false)] {
+    for (argument, defined) in [(variable("X", no_width), true), (residual(no_width), false)] {
         let width = evaluated(&bitwidth_declared(
             FunctionType::Total,
             foo,
@@ -810,7 +811,7 @@ fn a_total_conversion_at_a_sort_without_a_width_over_a_residual_argument_is_not_
         );
     }
     let int_sort = Sort::builtin(BuiltinSort::Int);
-    for (argument, defined) in [(int(5), false), (residual(int_sort), false)] {
+    for (argument, defined) in [(int(5), true), (residual(int_sort), false)] {
         let conversion = evaluated(&int2mint_declared(
             FunctionType::Total,
             foo,
@@ -1280,8 +1281,8 @@ fn round_mint_declared(totality: FunctionType, to: Sort, from: Sort, argument: T
 /// (kk:t562-mint-round (2), (3)). The entry is not settled, so a value is taken in a default-mode
 /// scope, which records `by-name`. At a result sort whose parameter is no numeral after `Sort`
 /// (`MInt{SortSixteen}`, control c520's result sort) no reading gives a width (t800 (8)): the
-/// application is withheld under KK-KRUST-L3-MINT-NO-WIDTH (`mint::no_width`), not shown
-/// defined, `total` declaration or not (moved: it was defined where declared `total`). At a sort
+/// hook states nothing (kk:t823-mint-no-width): one unnamed value, defined, where declared
+/// `total`; withheld under KK-KRUST-L3-MINT-NO-WIDTH, not shown defined, elsewhere. At a sort
 /// variable the width is not fixed yet and the application waits.
 #[test]
 fn round_reads_its_result_width_by_name() {
@@ -1309,7 +1310,7 @@ fn round_reads_its_result_width_by_name() {
         );
     }
     let five = || mint_term(8, "5p8");
-    for (totality, defined) in [(FunctionType::Total, false), (FunctionType::Partial, false)] {
+    for (totality, defined) in [(FunctionType::Total, true), (FunctionType::Partial, false)] {
         let result = evaluated(&round_mint_declared(
             totality,
             Sort::simple("SortSixteen"),

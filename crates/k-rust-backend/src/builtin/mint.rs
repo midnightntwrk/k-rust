@@ -47,8 +47,8 @@ pub(super) fn evaluate(
     total: bool,
 ) -> HookResult<BuiltinResult> {
     match hook {
-        "MINT.integer" => integer(arguments, result_sort),
-        "MINT.bitwidth" => bitwidth(arguments),
+        "MINT.integer" => integer(arguments, result_sort, total),
+        "MINT.bitwidth" => bitwidth(arguments, total),
         "MINT.svalue" => reading(hook, arguments, |word| word.signed()),
         "MINT.uvalue" => reading(hook, arguments, |word| BigInt::from(word.residue.clone())),
         "MINT.add" => wrapping(hook, "+MInt", arguments, |left, right| left + right),
@@ -248,18 +248,43 @@ pub(super) fn no_width(operation: &str) -> BuiltinResult {
     })
 }
 
+/// `operation`, one of `Int2MInt`, `roundMInt` and `bitwidthMInt`, at an instance where a
+/// position the library's signature holds `MInt{Width}` at is a sort that names no width
+/// (kk:t823-mint-no-width, settled). The hook states nothing there. Where the symbol is declared
+/// `total`, its functional axiom gives the application exactly one value, which no sentence names
+/// (kk:t296-total-silent-hook's form): left unevaluated, defined at defined arguments, and no
+/// reading is taken. Where it is not, whether it has a value is kk:t468-rand-uuid-results' point
+/// (t823 (9)), which krust does not read here: withheld ([`no_width`]).
+pub(super) fn no_width_t823(operation: &str, total: bool) -> BuiltinResult {
+    if !total {
+        return no_width(operation);
+    }
+    unnamed(
+        format!(
+            "{operation} at a machine-integer sort whose argument names no width: the hook states \
+             nothing, and the functional axiom gives one value no sentence names \
+             (kk:t823-mint-no-width)"
+        ),
+        true,
+    )
+}
+
 /// `Int2MInt`: its argument modulo `2^W`, `W` the width of the application's sort. Without a
 /// declared result sort there is no width, and at a sort whose width is a sort variable it is
 /// not fixed yet; a sort `MInt{Foo}` has no width at all, so the description gives no value
-/// there ([`no_width`]).
-fn integer(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<BuiltinResult> {
+/// there ([`no_width_t823`]).
+fn integer(
+    arguments: &[Term],
+    result_sort: Option<&Sort>,
+    total: bool,
+) -> HookResult<BuiltinResult> {
     expect_arity("MINT.integer", arguments, 1)?;
     let Some(sort) = result_sort else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width("Int2MInt")),
+        Some(MIntWidth::NoWidth) => return Ok(no_width_t823("Int2MInt", total)),
         Some(MIntWidth::Bits(width)) => Some(width),
         Some(MIntWidth::Unrepresentable) => None,
     };
@@ -286,12 +311,12 @@ fn integer(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<Builtin
 /// description gives no value there ([`no_width`]). A literal argument marks its sort's width
 /// under every reading (kk:t800-mint-kore-width (3a)); over any other argument the width is the
 /// one the sort's name writes, the reading `by-name` ([`by_name`]).
-fn bitwidth(arguments: &[Term]) -> HookResult<BuiltinResult> {
+fn bitwidth(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
     expect_arity("MINT.bitwidth", arguments, 1)?;
     let sort = arguments[0].sort();
     let result = match mint_width(&sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width("bitwidthMInt")),
+        Some(MIntWidth::NoWidth) => return Ok(no_width_t823("bitwidthMInt", total)),
         Some(MIntWidth::Bits(width)) => BuiltinResult::Value(int_term(BigInt::from(width))),
         Some(MIntWidth::Unrepresentable) => {
             let digits = mint_width_digits(&sort).expect("a numeral width has digits");
@@ -685,7 +710,7 @@ fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookRes
     };
     let target = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width("roundMInt")),
+        Some(MIntWidth::NoWidth) => return Ok(no_width_t823("roundMInt", total)),
         Some(_) => numeral_width(sort).expect("a numeral width"),
     };
     let Some(word) = read_mint(&arguments[0]) else {

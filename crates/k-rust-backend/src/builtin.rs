@@ -272,7 +272,9 @@ pub enum UnsupportedHookReason {
         /// left unevaluated is `defined` only where every argument is defined too, by its own
         /// construction (`arguments_defined`), at every site that sets it (`at_open_point`,
         /// `member_order`, the withheld `ChosenValue`, an undescribed `\bottom` at a `total`
-        /// symbol). A `MINT` hook at a sort that names no width claims neither fact
+        /// symbol, `Int2MInt`, `roundMInt` and `bitwidthMInt` declared `total` at a sort that
+        /// names no width, kk:t823-mint-no-width). Withheld there otherwise, they claim neither
+        /// fact
         /// (`mint::no_width`).
         ///
         /// `false` asserts nothing: neither fact is shown. The definition leaves open whether
