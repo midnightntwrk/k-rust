@@ -1182,21 +1182,83 @@ fn power_refuses_width_zero() {
 
 /// `roundMInt{N1, N2}(argument)`, the application's sort `MInt{N1}`, declared `total`.
 fn round_mint(target: u32, source: u32, argument: Term) -> Term {
-    let (to, from) = (Sort::variable("W1"), Sort::variable("W2"));
+    round_mint_declared(
+        FunctionType::Total,
+        Sort::simple(format!("Sort{target}")),
+        Sort::simple(format!("Sort{source}")),
+        argument,
+    )
+}
+
+/// `roundMInt{to, from}(argument)`, declared `total` or not, at any instance sorts.
+fn round_mint_declared(totality: FunctionType, to: Sort, from: Sort, argument: Term) -> Term {
+    let (to_parameter, from_parameter) = (Sort::variable("W1"), Sort::variable("W2"));
     Term::application(
         Arc::new(Symbol {
             name: "LblroundMInt".into(),
             sort_variables: vec!["W1".into(), "W2".into()],
-            argument_sorts: vec![Sort::application(MINT_SORT, vec![from])],
-            result_sort: Sort::application(MINT_SORT, vec![to]),
-            attributes: hooked_function("MINT.round", FunctionType::Total),
+            argument_sorts: vec![Sort::application(MINT_SORT, vec![from_parameter])],
+            result_sort: Sort::application(MINT_SORT, vec![to_parameter]),
+            attributes: hooked_function("MINT.round", totality),
         }),
-        vec![
-            Sort::simple(format!("Sort{target}")),
-            Sort::simple(format!("Sort{source}")),
-        ],
+        vec![to, from],
         vec![argument],
     )
+}
+
+/// `roundMInt`'s result width is its application's sort's, read from the name of the sort at
+/// MInt's parameter (kk:t800-mint-kore-width, decided `by-name`). Between 8, 64 and 256, the
+/// widths kore.k writes as sorts, it is the low bits or the zero extension
+/// (kk:t562-mint-round (2), (3)). At a result sort whose parameter is no numeral after `Sort`
+/// (`MInt{SortSixteen}`, control c520's result sort) no reading gives a width (t800 (8)): the
+/// application is left unevaluated, defined only where declared `total`. At a sort variable the
+/// width is not fixed yet and the application waits.
+#[test]
+fn round_reads_its_result_width_by_name() {
+    let all_ones = (BigInt::from(1) << 256_u32) - 1;
+    let top_64 = 1_u128 << 63;
+    for (target, source, text, expected) in [
+        (8, 256, "258p256".to_owned(), "2p8".to_owned()),
+        (
+            64,
+            256,
+            format!("{all_ones}p256"),
+            format!("{}p64", u64::MAX),
+        ),
+        (256, 8, "255p8".to_owned(), "255p256".to_owned()),
+        (256, 64, format!("{top_64}p64"), format!("{top_64}p256")),
+        (8, 64, format!("{top_64}p64"), "0p8".to_owned()),
+        (64, 8, "128p8".to_owned(), "128p64".to_owned()),
+    ] {
+        assert_eq!(
+            evaluated(&round_mint(target, source, mint_term(source, &text))),
+            BuiltinResult::Value(mint_term(target, &expected)),
+            "roundMInt({text}) at MInt{{{target}}}"
+        );
+    }
+    let five = || mint_term(8, "5p8");
+    for (totality, defined) in [(FunctionType::Total, true), (FunctionType::Partial, false)] {
+        let result = evaluated(&round_mint_declared(
+            totality,
+            Sort::simple("SortSixteen"),
+            Sort::simple("Sort8"),
+            five(),
+        ));
+        assert_eq!(
+            unspecified(&result),
+            Some(defined),
+            "{totality:?}: {result:?}"
+        );
+    }
+    assert_eq!(
+        evaluated(&round_mint_declared(
+            FunctionType::Total,
+            Sort::variable("V"),
+            Sort::simple("Sort8"),
+            five(),
+        )),
+        BuiltinResult::NotApplicable
+    );
 }
 
 /// `roundMInt` against native casts (kk:t562-mint-round): to a narrower width the low bits

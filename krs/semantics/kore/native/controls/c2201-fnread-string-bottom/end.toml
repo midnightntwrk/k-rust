@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c2201-fnread-string-bottom (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C2201-FNREAD-STRING-BOTTOM"
+argument = '''
+The text: at the one sort SortS{}, constructors a, b, d, K-shaped (one element each, no two sharing
+one, no junk); h of one argument declared with function{}("x") and no other attribute, the function
+attribute written with a string argument; e, h's one equation axiom, h(a) = \bottom; the rewrite
+axiom d => h(a). The start is d.
+What the text means turns on h's attribute function{}("x"), kk:t811-function-attribute-arguments's
+point, whose readings part here:
+- by-name: function{}("x") is the function attribute, so h is a function symbol and e its equation
+  axiom: h(a) denotes nothing. d's one rewrite axiom matches d and its right side has no value, which
+  is kk:t03-applied-rule-blocks's point: under applied-blocks the rule applies and gives d no
+  successor, and d is no final configuration (kk:t06-final-configuration), the end {}; under
+  undefined-rhs-does-not-block d is final, the end {d}.
+- exact-pattern: h carries no function attribute, so kk:t400-ctor-functional's reader's test selects
+  h (a symbol sentence of result sort SortS{} carrying none of the attributes it excludes), and
+  under its default one-value h has one value at every argument; e states h(a) = \bottom where X0 is
+  a, so the text has no model, whatever t03's point.
+The strict end is open on both points. The end under the registry's decided defaults:
+function-attribute-with-arguments by-name (KCore) and rule-blocks-with-undefined-result
+applied-blocks: the end {}, done of the empty set.
+What this control tells. The single-point test: by-name and exact-pattern under applied-blocks give
+{} and no model, which differ, so t811's point bears here. The mutation t811-exact-pattern-taken
+(kore.k's readers of the function attribute read the form function{}() alone) reads h as a symbol
+t400's test selects and e as a sentence of no function symbol; exact-pattern's end by meaning is no
+model, which the edited kore.k does not compute: it answers unsupported("KK-WAVE0-L3-UNSTATED")
+(measured, FNREAD), a ticket, so this control does not yet kill it by value.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t811-function-attribute-arguments"]
+
+[default_end]
+finals = []
+defaults = { function-attribute-with-arguments = "by-name", rule-blocks-with-undefined-result = "applied-blocks" }
