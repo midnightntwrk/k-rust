@@ -3447,12 +3447,23 @@ module KORE-NATIVE
   rule unitOpen(_, _) => false [owise]
   // t764's pair, recognised by its terms as the start's evaluation writes them: arr(L, 2, 0), L the
   // empty list (.List) in one and the list of the one item 0 (ListItem(0)) in the other, either way
-  // round. arr is the constructor of the sort Array, which t764 rules by its whole name SortArray{}
+  // round. L, a term of a LIST hook, is read by its items, as the matcher reads a collection
+  // value's (termPairs: the LIST unit, element and concatenation terms at the library's
+  // signature, section 9), not by its spelling. The entry rules about the two values, so any term
+  // that denotes the empty list or the one-item list of 0 is that list (k-rust-a8's ruling,
+  // T764FIX, 2026-11-30). In a kompiled text an evaluated makeArray(2, 0) [ 0 <- 0 ] holds its list
+  // as ARRAY's update equation builds it, ensureOffsetList's .List makeList(1, 0) updated at 0
+  // (domains.md:174, 177): at ==K the list is the concatenation .List ListItem(0), written
+  // Lbl'Unds'List'Unds'{}(Lbl'Stop'List{}(), LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))))
+  // (T764FIX, measured by a scratch probe at keqArgs on cases/c1343's stand-in), which a reading of
+  // the one element term alone missed (control c1263). Still only the pair: no item, or exactly
+  // one item, the KItem 0 (the injection of the INT literal 0 into SortKItem{}).
+  // arr is the constructor of the sort Array, which t764 rules by its whole name SortArray{}
   // (its [rules]), as kore.k reads SortK{} (kk:t453-k-kitem-sort-hooks); it is declared at
   // (List, Int, KItem) (domains.md:166): a constructor{}() symbol of result SortArray{}, no sort
   // parameter, no hook, its arguments of the sorts LIST.List and INT.Int hook and SortKItem{}
-  // (kitemSort). .List and ListItem are LIST.unit and LIST.element by their hooks at the library's
-  // signature (c1Sym), 2 an INT.Int literal of value 2 (litOf), and 0, as a KItem, the literal 0
+  // (kitemSort). .List, ListItem and concatenation are LIST.unit, LIST.element and LIST.concat by
+  // their hooks at the library's signature (termPairs), 2 an INT.Int literal of value 2 (litOf), and 0, as a KItem, the literal 0
   // under the injection into SortKItem{} (the symbol declared with sortInjection{}()). No name of a
   // symbol is read. Recognition reads the sort's declared name SortArray{} and arr's ARRAY structure
   // together, as a conjunction. The entry rules about ARRAY's arrays, those of the sort K's ARRAY
@@ -3469,6 +3480,7 @@ module KORE-NATIVE
                 | t764ArrHead(Facts, KoreSymbolId)           [function, total, symbol(t764ArrHead)]
                 | t764ArrDecl(Map, SymDecl)                  [function, total, symbol(t764ArrDecl)]
                 | t764List(Facts, KorePattern, Bool)         [function, total, symbol(t764List)]
+                | t764Items(Facts, ItemsOf, Bool)            [function, total, symbol(t764Items)]
                 | t764IntIs(Facts, KorePattern, Int)         [function, total, symbol(t764IntIs)]
                 | t764ZeroItem(Facts, KorePattern)           [function, total, symbol(t764ZeroItem)]
                 | t764Held(Facts, KorePattern, KorePattern)  [function, total, symbol(t764Held)]
@@ -3486,11 +3498,13 @@ module KORE-NATIVE
     => R ==K `kore'Sort'App`(#token("SortArray", "KoreId"), .KoreSorts) andBool domainSort(At, SL, "LIST.List")
        andBool domainSort(At, SN, "INT.Int") andBool SK ==K kitemSort()
   rule t764ArrDecl(_, _) => false [owise]
-  rule t764List(facts(_, _, _, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), true)
-    => c1Sym(Sy, At, U) andBool hookOf(At, U) ==String "LIST.unit"
-  rule t764List(facts(Fu, Di, In, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, .KorePatterns)), false)
-    => c1Sym(Sy, At, U) andBool hookOf(At, U) ==String "LIST.element" andBool t764ZeroItem(facts(Fu, Di, In, At, Sy), X)
+  rule t764List(facts(Fu, Di, In, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, Ps:KorePatterns), E:Bool)
+    => t764Items(facts(Fu, Di, In, At, Sy), termPairs(Sy, At, `kore'App`(U, .KoreSorts, Ps)), E)
+    requires collKindOf(hookOf(At, U)) ==K collList
   rule t764List(_, _, _) => false [owise]
+  rule t764Items(_, itemsOk(.List), true) => true
+  rule t764Items(Fa, itemsOk(ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, .KorePatterns)))), false) => t764ZeroItem(Fa, X)
+  rule t764Items(_, _, _) => false [owise]
   rule t764IntIs(facts(_, _, _, At, _), \dv { S:KoreSort } ( L:KoreString ), I:Int)
     => domainSort(At, S, "INT.Int") andBool litOf(At, S, L) ==K dvLitInt(I)
   rule t764IntIs(_, _, _) => false [owise]
