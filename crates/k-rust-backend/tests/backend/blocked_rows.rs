@@ -1979,6 +1979,11 @@ fn a_cell_injected_into_its_set_collection_is_the_one_instance_set() {
 #[test]
 fn a_cell_injected_into_its_set_collection_unifies_and_rewrites_as_the_one_instance_set() {
     let definition = load(SET_CELLS);
+    // The binding reads the instance `x()` as one element: `x` is a constructor kk:t400's
+    // reader's test selects, so whatever sentence is written of it that is the row's
+    // `one-value` (ruling a8 (ii)), asked in a default-mode scope, which records it; outside
+    // every run the equation is kept.
+    let scope = ReadingScope::enter(ReadingMode::Default);
     let unified = unify_term_pairs(
         &definition,
         Substitution::new(),
@@ -2004,6 +2009,8 @@ fn a_cell_injected_into_its_set_collection_unifies_and_rewrites_as_the_one_insta
             internal_term(&definition, "cellSetItem{}(x{}())")
         )]
     );
+    assert!(scope.readings().contains(&ONE_VALUE), "{:?}", scope.readings());
+    drop(scope);
     // Each step writes constructors declared `functional{}()`: it records `functional-axiom`
     // (t400) and nothing of the cell collection.
     assert_steps_on_functional_axiom(&definition, "put{}(x{}())", "done{}(cellSetItem{}(x{}()))");
@@ -2221,6 +2228,9 @@ fn a_cell_injected_into_its_map_collection_is_the_binding_of_its_key() {
             ("K".to_owned(), internal_term(&definition, "ida{}()")),
         ]
     );
+    // The binding reads the instance as one element, kk:t400's `one-value` at its selected
+    // constructors (ruling a8 (ii)), asked in a default-mode scope, which records it.
+    let scope = ReadingScope::enter(ReadingMode::Default);
     let unified = unify_term_pairs(
         &definition,
         Substitution::new(),
@@ -2246,6 +2256,8 @@ fn a_cell_injected_into_its_map_collection_is_the_binding_of_its_key() {
             .collect::<Vec<_>>(),
         vec![("M".to_owned(), internal_term(&definition, &binding))]
     );
+    assert!(scope.readings().contains(&ONE_VALUE), "{:?}", scope.readings());
+    drop(scope);
     // The step writes `key`, declared `functional{}()`: it records `functional-axiom` (t400)
     // and nothing of the cell collection.
     assert_steps_on_functional_axiom(
@@ -2371,6 +2383,9 @@ fn a_cell_injected_into_its_list_collection_is_the_one_instance_list() {
         bindings(&matched),
         vec![("C".to_owned(), internal_term(&definition, "a{}()"))]
     );
+    // The binding reads the instance `a()` as one element, kk:t400's `one-value` at a selected
+    // constructor (ruling a8 (ii)), asked in a default-mode scope, which records it.
+    let scope = ReadingScope::enter(ReadingMode::Default);
     let unified = unify_term_pairs(
         &definition,
         Substitution::new(),
@@ -2393,6 +2408,8 @@ fn a_cell_injected_into_its_list_collection_is_the_one_instance_list() {
             .collect::<Vec<_>>(),
         vec![("L".to_owned(), internal_term(&definition, one))]
     );
+    assert!(scope.readings().contains(&ONE_VALUE), "{:?}", scope.readings());
+    drop(scope);
     // Each step writes constructors declared `functional{}()`: it records `functional-axiom`
     // (t400) and nothing of the cell collection.
     assert_steps_on_functional_axiom(&definition, "put{}(a{}())", &format!("done{{}}({one})"));
@@ -3799,14 +3816,18 @@ fn identity_hook_text(stated: bool) -> BackendDefinition {
 /// hooks that decide by term identity: `c() in SetItem(c())` is `true`, and `SetItem(c()) |Set
 /// SetItem(c())` keeps `c()` once, only where `c()` denotes at most one element (under
 /// `at-least-one` the operand may be one element of `c()` and the set hold another, giving
-/// `false` and a set of two). No written sentence states `c`'s one value, so a default-mode run
-/// takes `one-value` and records it, and a strict run stops at the point. With the one-value
-/// sentence written (form F1) neither hook reads the row; `c() in SetItem(d())` is `false` by
-/// a difference of values in both texts, reading nothing. The rules' right sides are written
+/// `false` and a set of two). Whether or not `c`'s one-value sentence (form F1) is written, `c`
+/// is a constructor kk:t400's reader's test selects, and the written sentence states its
+/// at-least part alone under `at-least-one` (ruling a8 (ii)): in both texts a default-mode run
+/// takes `one-value` and records it, a strict run stops at the point, and a strict run naming
+/// `one-value` reaches the identity answer and lists it. `c() in SetItem(d())` is `false` by a
+/// difference of values in both texts, reading nothing. The rules' right sides are written
 /// with constructors declared `functional{}()`, so the step's own count rests on
 /// `functional-axiom` (t400), which a strict run names; `one-value` is the hook's, except where
-/// the successor holds `c()` itself (the union), which the step counts. Moved: these hooks gave the identity
-/// answer with no record and a strict run went on (ticket krust-ctor-value-count-load-reading).
+/// the successor holds `c()` itself (the union), which the step counts. Moved: these hooks gave
+/// the identity answer with no record and a strict run went on (ticket
+/// krust-ctor-value-count-load-reading); with the sentence written they did so until ruling a8
+/// (ii).
 #[test]
 fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value() {
     const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
@@ -3826,42 +3847,36 @@ fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value(
     let unstated = identity_hook_text(false);
     let stated = identity_hook_text(true);
     let one_value = (ONE_VALUE.0.to_owned(), ONE_VALUE.1.to_owned());
-    for (start, end) in &starts {
-        let default = read_leaves_functional(&unstated, start, ReadingMode::Default);
-        assert!(
-            matches!(default.as_slice(), [(term, readings, None)]
-                if *term == internal_term(&unstated, end) && readings.contains(&one_value)),
-            "{start}: {default:#?}"
-        );
-        let strict = read_leaves_functional(&unstated, start, ReadingMode::Strict);
-        assert!(
-            matches!(strict.as_slice(), [(term, readings, Some(point))]
-                if *term != internal_term(&unstated, end)
-                    && !readings.contains(&one_value)
-                    && point == "constructor-term-value-count"),
-            "{start}: {strict:#?}"
-        );
-        // `unS`'s successor holds `c()` in the union's value, which the step counts as its own
-        // occurrence: that count rests on `one-value` whatever is written of `c` (t400 reads no
-        // one-value sentence), so a default run records it, the step's and not the hook's, and a
-        // strict run names it (case (b)). `inS`'s successor holds no constructor of `SortP`.
-        let carries_c = start.starts_with("unS");
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let leaves = if carries_c {
-                read_leaves_under(&stated, start, mode, naming(ONE_VALUE_ID, mode))
-            } else {
-                read_leaves_functional(&stated, start, mode)
-            };
+    let granted = || {
+        NamedReadings::from_ids(&[FUNCTIONAL_AXIOM_ID, ONE_VALUE_ID]).expect("the readings are named")
+    };
+    for definition in [&unstated, &stated] {
+        for (start, end) in &starts {
+            let default = read_leaves_functional(definition, start, ReadingMode::Default);
             assert!(
-                matches!(leaves.as_slice(), [(term, readings, None)]
-                    if *term == internal_term(&stated, end)
-                        && readings.contains(&one_value) == carries_c),
-                "{start} {mode:?}: {leaves:#?}"
+                matches!(default.as_slice(), [(term, readings, None)]
+                    if *term == internal_term(definition, end) && readings.contains(&one_value)),
+                "{start}: {default:#?}"
+            );
+            let strict = read_leaves_functional(definition, start, ReadingMode::Strict);
+            assert!(
+                matches!(strict.as_slice(), [(term, readings, Some(point))]
+                    if *term != internal_term(definition, end)
+                        && !readings.contains(&one_value)
+                        && point == "constructor-term-value-count"),
+                "{start}: {strict:#?}"
+            );
+            let named = read_leaves_under(definition, start, ReadingMode::Strict, granted());
+            assert!(
+                matches!(named.as_slice(), [(term, readings, None)]
+                    if *term == internal_term(definition, end) && readings.contains(&one_value)),
+                "{start} named: {named:#?}"
             );
         }
     }
-    // The hooks themselves, with `c`'s one-value sentence written: each answers in a strict
-    // scope without stopping and records nothing in a default one.
+    // The hooks themselves, with `c`'s one-value sentence written: each answers in a default
+    // scope, recording `one-value`, stops in a strict one, and is left unevaluated outside
+    // every scope.
     for (hook, arguments) in [
         ("SET.in", [c.to_owned(), item(c)]),
         ("SET.union", [item(c), item(c)]),
@@ -3879,12 +3894,26 @@ fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value(
         let default = ReadingScope::enter(ReadingMode::Default);
         let result = k_rust_backend::builtin::evaluate_hook(hook, &arguments);
         assert!(valued(&result), "{hook} default: {result:?}");
-        assert!(default.readings().is_empty(), "{hook} default");
+        assert!(
+            default
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .eq([ONE_VALUE]),
+            "{hook} default"
+        );
         drop(default);
         let strict = ReadingScope::enter(ReadingMode::Strict);
         let result = k_rust_backend::builtin::evaluate_hook(hook, &arguments);
-        assert!(valued(&result), "{hook} strict: {result:?}");
-        assert_eq!(strict.opened(), None, "{hook} strict");
+        assert!(!valued(&result), "{hook} strict: {result:?}");
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT),
+            "{hook} strict"
+        );
+        drop(strict);
+        let result = k_rust_backend::builtin::evaluate_hook(hook, &arguments);
+        assert!(!valued(&result), "{hook} no scope: {result:?}");
     }
     let absent = format!("inS{{}}({c}, {})", item(d));
     let falsity = r#"done{}(\dv{SortBool{}}("false"))"#;

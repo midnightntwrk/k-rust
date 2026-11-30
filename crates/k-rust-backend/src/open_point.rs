@@ -2855,7 +2855,8 @@ pub(crate) fn rests_on_functional_axiom() -> bool {
 }
 
 /// Whether work that uses the at most one value of a constructor no written sentence states
-/// one value of (`term::SymbolAttributes::one_value_rests_on_constructor_reading`) takes
+/// one value of, or one kk:t400's reader's test selects whatever is written of it
+/// (`term::SymbolAttributes::one_value_rests_on_constructor_reading`), takes
 /// [`ONE_VALUE`], the default of kk:t400-ctor-functional, and so rests on it; at a constructor
 /// also declared `functional{}()` (`functional`) the use rests on [`FUNCTIONAL_AXIOM`] beside
 /// it, and both are recorded (ruling a8). The reading is recorded where it is used, never at

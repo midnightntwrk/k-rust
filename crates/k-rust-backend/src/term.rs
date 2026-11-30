@@ -725,20 +725,25 @@ impl SymbolAttributes {
         self.functional_axiom_alone
     }
 
-    /// The symbol is a declared constructor whose at most one value at every argument no
-    /// written sentence states (form F1): kk:t400-ctor-functional gives its application a value
-    /// in both readings, and at most one only under the default `one-value` (under
-    /// `at-least-one` a constructor term may denote several elements). In a kompiled text
-    /// every constructor but the prelude's `kseq` and `dotk` has its F1 sentence written. A step
-    /// that uses that at most one value asks the reading where it does
-    /// ([`Self::has_one_value`] with [`OneValue::AtMost`],
+    /// The symbol is a declared constructor whose at most one value at every argument nothing
+    /// but kk:t400-ctor-functional's reading states: no written sentence states it (form F1),
+    /// or one does and the row's reader's test selects the symbol ([`Self::t400_selected`]).
+    /// The row gives its application a value in both readings, and at most one only under the
+    /// default `one-value` (under `at-least-one` a constructor term may denote several
+    /// elements). At a selected symbol a written F1 sentence states its at-least part alone
+    /// under `at-least-one` ([ruling.kore] (1), (4)), so its at most one value is the row's
+    /// point whether the sentence is written or not (ruling a8 (ii)). In a kompiled text every
+    /// constructor but the prelude's `kseq` and `dotk` has its F1 sentence written, and every
+    /// one of a sort other than `SortK` is selected. A step that uses that at most one value
+    /// asks the reading where it does ([`Self::has_one_value`] with [`OneValue::AtMost`],
     /// `open_point::rests_on_constructor_one_value`); where the symbol is also declared
-    /// `functional{}()` it asks kk:t397's `functional-axiom` beside it.
+    /// `functional{}()` it asks kk:t397's `functional-axiom` beside it. Definedness is not
+    /// asked here: both readings give the value ([`Self::exactly_one_value`]).
     #[must_use]
     pub(crate) fn one_value_rests_on_constructor_reading(&self) -> bool {
         self.symbol_type == SymbolType::Constructor
             && self.declared_constructor
-            && !self.stated.one_value
+            && (!self.stated.one_value || self.t400_selected)
     }
 
     /// Asks kk:t400-ctor-functional's `one-value` where a step uses this constructor's at most
