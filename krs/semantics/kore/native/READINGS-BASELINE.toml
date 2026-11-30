@@ -404,7 +404,7 @@ strict = false
 "kk:t801-injective-function-symbol#injective-gloss" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t801-injective-function-symbol#injective-word" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t801-injective-function-symbol#injectivity-unless-equated" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t801-injective-function-symbol#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t801-injective-function-symbol#rest" = { status = "recorded-no-mutation" }
 "kk:t801-injective-function-symbol#unique-output" = { status = "uncovered", waits_on = "MUTCOV" }
 # e5-t802 (2026-11-29): which code points are a String's characters, split out of t405 (12), row
 # string-surrogate-code-points (scalar-values-only). surrogates-are-characters is recorded in

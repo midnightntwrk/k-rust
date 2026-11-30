@@ -404,7 +404,8 @@ function writtenFinals(binding: Binding, def: EndForms, module: string, sort: Ko
 }
 
 // `open` is one id or a set of ids (../SCHEMA.md 2.3), held here as the ids once each, sorted by
-// code unit; `nomodel` names the settled entry ruling an inconsistency the run reaches.
+// code unit; `nomodel` names the settled entry ruling an inconsistency the run reaches, or, at an
+// end under a reading under which the text has no model, that reading's id (TAKEN_NOMODEL).
 interface End {
   finals?: string[];
   open?: string[];
@@ -414,6 +415,10 @@ interface End {
 }
 
 const FULL_ID = /^kk:t[0-9]+(-[a-z0-9]+)+$/;
+// A reading id (../SCHEMA.md 2.4, "Reading ids"): kk:<entry>#<reading>, or kk:<entry>/<point>#<reading>.
+const READING_ID = /^kk:t[0-9]+(-[a-z0-9]+)+(\/[a-z0-9]+(-[a-z0-9]+)*)?#[a-z0-9]+(-[a-z0-9]+)*$/;
+const TAKEN_NOMODEL =
+  "an end under a reading names in nomodel either a full entry id or the id of a reading it is under, an existing reading under which the text has no model; a strict or default-mode end names an entry (k-rust-a8, 2026-11-30)";
 
 interface Program {
   id: string;          // the program's directory, relative to the corpus root
@@ -608,7 +613,11 @@ function restatement(entry: Record<string, unknown>, where: string, agree: (a: E
   if (written === undefined) {
     return { kind: "unchecked", why: `the reading ${reading} states no structured end ([reading.${READING_END}], in the form of [ruling.kore].end)` };
   }
-  const readingEnd = endOf(written, `${where} reading ${reading}.${READING_END}`);
+  // TAKEN_NOMODEL: the reading's own ids, or an alias's target, the reading it takes
+  const points = Array.isArray(r.points) ? (r.points as unknown[]).filter((p): p is string => typeof p === "string") : [];
+  const ownIds = typeof r.same_as === "string" ? [r.same_as]
+    : points.length === 0 ? [`kk:${entry.id}#${reading}`] : points.map((p) => `kk:${entry.id}/${p}#${reading}`);
+  const readingEnd = endOf(written, `${where} reading ${reading}.${READING_END}`, ownIds);
   const below = readingDefaultEndOf(r);
   if (below !== undefined && readingEnd.open === undefined) {
     throw new Refusal(`${where} reading ${reading}.${READING_DEFAULT_END}: stands beside an open [reading.${READING_END}] only, and that end is not open (${DEFAULT_END_UNDER_A_READING})`);
@@ -725,7 +734,10 @@ function table(value: unknown, where: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-function endOf(value: unknown, where: string): End {
+// `taken` holds the reading ids the end is under (TAKEN_NOMODEL): a control block's readings, each
+// a read-table row's and so an existing reading (classify), or a [[reading]]'s own ids; none at a
+// strict or a default-mode end.
+function endOf(value: unknown, where: string, taken: readonly string[] = []): End {
   const t = table(value, where);
   const keys = Object.keys(t);
   if (keys.length !== 1) throw new Refusal(`${where}: exactly one of finals, open, nomodel, refused, unsupported, found ${JSON.stringify(keys)}`);
@@ -742,6 +754,12 @@ function endOf(value: unknown, where: string): End {
     }
     if (new Set(ids).size !== ids.length) throw new Refusal(`${where}.open: an id listed twice`);
     return { open: [...(ids as string[])].sort() };
+  }
+  if (key === "nomodel" && typeof v === "string" && READING_ID.test(v)) {
+    if (!taken.includes(v)) {
+      throw new Refusal(`${where}.nomodel: ${v} is a reading id, and the end is ${taken.length === 0 ? "under no reading" : `under ${[...taken].sort().join(", ")} only`} (${TAKEN_NOMODEL})`);
+    }
+    return { nomodel: v };
   }
   if (key === "nomodel" || key === "refused") {
     if (typeof v !== "string" || !FULL_ID.test(v)) throw new Refusal(`${where}.${key}: not a full catalogue id`);
@@ -966,7 +984,7 @@ function blocksOf(value: unknown, where: string): Block[] {
     delete t.readings;
     delete t.defaults;
     delete t.spurious;
-    return { end: endOf(t, w), readings, ...(defaults ? { defaults } : {}), ...(spurious ? { spurious } : {}) };
+    return { end: endOf(t, w, readings), readings, ...(defaults ? { defaults } : {}), ...(spurious ? { spurious } : {}) };
   });
   const strict = blocks.filter((b) => b.readings.length === 0).length;
   if (strict !== 1) throw new Refusal(`${where}: ${strict} strict blocks, exactly one is (${END_BLOCKS})`);
@@ -1502,6 +1520,12 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["under two readings", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first", "other-point": "x" } }, single, [reading("first", nomodelEnd)]), "unchecked"],
     ["under another entry's default only", entryOf(openOwn, { ...nomodelEnd, readings: { "other-point": "x" } }, single, [reading("first", nomodelEnd)]), "unchecked"],
     ["a reading that is not the default's", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, single, [reading("second", nomodelEnd)]), "refused"],
+    // TAKEN_NOMODEL: a reading's end may name its own id in nomodel (a default-mode end names an
+    // entry, so the two differ), never another reading's
+    ["a reading's nomodel names its own id", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: "kk:t90-fixture#first" })]), "mismatch:first"],
+    ["a reading's nomodel names another reading", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: "kk:t90-fixture#second" })]), "refused"],
+    ["an alias's nomodel names its target", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [{ name: "first", same_as: "kk:t92-fixture#maps", kore: { end: { nomodel: "kk:t92-fixture#maps" } } }]), "mismatch:first"],
+    ["a default_end's nomodel names a reading", entryOf(openOwn, { nomodel: "kk:t90-fixture#first", readings: { "fixture-point": "first" } }, single, [reading("first", nomodelEnd)]), "refused"],
     // DEFAULT_END_POLICY: the policy's own name is unchecked, whatever its picks' ends; another
     // name is refused, and so is a policy's name at a default of one reading.
     ["a policy: its own name", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "least-candidate" } }, policy, [reading("first", { refused: "kk:t93-fixture" }), reading("second", nomodelEnd)]), "unchecked"],
@@ -1697,6 +1721,15 @@ function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDe
     ["a marker with a blank reason", [{ finals: [], spurious: [{ mutant: "t400-at-least-one-taken", reason: " " }] }], "refused"],
     ["a marker with another key", [{ finals: [], spurious: [{ mutant: "m", reason: "r", readings: [] }] }], "refused"],
     ["one mutant marked twice", [{ finals: [], spurious: [{ mutant: "m", reason: "r" }, { mutant: "m", reason: "s" }] }], "refused"],
+    // TAKEN_NOMODEL: a block under a reading names that reading in nomodel; the strict block, and a
+    // block under another reading, do not
+    ["a reading block's nomodel names its reading", [{ open: "kk:t03-applied-rule-blocks" }, { nomodel: blocks, readings: [blocks] }],
+      [STRICT_DOCUMENT, "kore-k.t03-applied-rule-blocks.applied-blocks.toml"]],
+    ["a reading block's nomodel names an entry", [{ open: "kk:t03-applied-rule-blocks" }, { nomodel: "kk:t03-applied-rule-blocks", readings: [blocks] }],
+      [STRICT_DOCUMENT, "kore-k.t03-applied-rule-blocks.applied-blocks.toml"]],
+    ["a reading block's nomodel names another reading", [{ open: "kk:t03-applied-rule-blocks" }, { nomodel: noBlock, readings: [blocks] }], "refused"],
+    ["the strict block's nomodel names a reading", [{ nomodel: blocks }], "refused"],
+    ["a reading block's refused names its reading", [{ open: "kk:t03-applied-rule-blocks" }, { refused: blocks, readings: [blocks] }], "refused"],
   ];
   for (const [name, value, want] of shapes) {
     let got: string[] | "refused";

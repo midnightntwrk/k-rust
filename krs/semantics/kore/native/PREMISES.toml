@@ -182,6 +182,8 @@ t493-criterion-and-unread = ["defaults"]
 t493-criterion-forall-unread = ["defaults"]
 t396-constructors-for-sort-taken = ["defaults"]
 t801-injective-word-taken = ["defaults"]
+t801-injective-gloss-taken = ["defaults"]
+t801-unique-output-taken = ["defaults"]
 # kk:t396-ctor-attribute-alone's no-confusion has no mutation and so no entry: no in-place edit of
 # kore.k expresses it (native/UNMUTATED.toml). Its stated-laws-only (the pairwise criterion) has
 # none either since KCore's rel53: equatedOf's items name heads alone (MUTATIONS.toml,
@@ -672,3 +674,6 @@ t806-or-default-non-int-key-no-value-taken = ["collections"]
 t764-representations-taken = ["defaults"]
 # MINTHOST: roundMInt at one width read as the identity, a value kk:t562-mint-round (4) does not name.
 t562-round-same-width-identity-taken = ["hooks"]
+# NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
+# decided default rest (registry row array-value-identity).
+t764-maps-taken = ["defaults"]
