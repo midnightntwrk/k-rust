@@ -136,7 +136,8 @@ report; no record or behind-ticket row is of an alias.
              alias-without-target; at a default or policy pick, which no mutant of its own covers,
              no-mutant and kill-unrecorded are its uncovered alternatives'. A reading with several
              gaps has the first in that order. Each run counts the uncovered ids by gap (`readings
-             gaps of the uncovered ids`). A gap the baseline holds that differs from the present
+             gaps of the uncovered ids`), those behind or at a ticket apart, as the file holds
+             them (their node, no gap). A gap the baseline holds that differs from the present
              one is a stale row; a row that holds a node (`waits_on`, the form before the gaps) in
              its place is held as one with a gap, until the writer rewrites it; a behind-ticket or
              point-ticket row holds a node, never a gap. A
@@ -3297,9 +3298,13 @@ def reading_coverage(package, registry=None):
     for row in ids:
         if not row['frontend'] and row['status'] != EQUIVALENT:
             counts[status_class(row['status'])] += 1
-    # inside the uncovered count, the ids by their gap (GAPS): what each is missing
-    gap_counts = {g: n for g in GAPS for n in [sum(1 for r in ids if not r['frontend'] and r.get(GAP) == g
-                                                   and status_class(r['status']) == UNCOVERED)] if n}
+    # inside the uncovered count, the ids by their gap (GAPS): what each is missing. An id behind a
+    # ticket or at a point-ticket waits on the ticket first, so it is counted apart, as the baseline
+    # writes it (its node, no gap)
+    plain = [r for r in ids if not r['frontend'] and status_class(r['status']) == UNCOVERED
+             and BEHIND_TICKET not in r and POINT_TICKET not in r]
+    gap_counts = {g: n for g in GAPS for n in [sum(1 for r in plain if r.get(GAP) == g)] if n}
+    ticketed_count = sum(1 for r in ids if not r['frontend'] and (BEHIND_TICKET in r or POINT_TICKET in r))
     # inside the uncovered count, the ids behind a ticket, by the node each waits on
     behind_nodes = {}
     for row in ids:
@@ -3327,7 +3332,7 @@ def reading_coverage(package, registry=None):
         evidence_rows[mid] = {'entry': row['entry'], 'killed': False, 'status': UNCOVERED, 'frontend': True,
                               'kompile_exit': row['kompile_exit'], 'test': row['test'], 'why': NO_KRS_KILL}
     hypothesis_ids = sorted(blocks)
-    return {'counts': counts, 'ids': ids, 'gaps': gap_counts,
+    return {'counts': counts, 'ids': ids, 'gaps': gap_counts, 'gaps_ticketed': ticketed_count,
             'families': dict(sorted(families.items(), key=lambda kv: (-kv[1], kv[0]))),
             'premise_families': dict(sorted(premise_families.items(), key=lambda kv: (-kv[1], kv[0]))),
             'evidence_mutants': evidence_rows,
@@ -3822,7 +3827,8 @@ def readings_lines(report, verdict):
              f'{len(report["evidence_mutants"])} evidence mutants; '
              f'{len(report["mismatched_taken_names"])} -taken mutant names off the rule '
              '(check.py --readings-report)']
-    lines.append(f'readings gaps of the uncovered ids: {gaps_text(report["gaps"])} '
+    lines.append(f'readings gaps of the uncovered ids: {gaps_text(report["gaps"])}; '
+                 f'{report["gaps_ticketed"]} behind or at a ticket, apart '
                  '(what each is missing, derived; check.py, GAPS)')
     lines.append('readings families of the uncovered ids: '
                  + (', '.join(f'{f} {n}' for f, n in report['families'].items()) or 'none')

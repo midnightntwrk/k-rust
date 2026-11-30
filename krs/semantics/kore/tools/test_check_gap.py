@@ -93,6 +93,18 @@ class Derived(unittest.TestCase):
         p = tr.Package([tr.POLICY_REST], mutations=tr.mutation('t94-rest-taken', 'x'), lock=tr.verdict('t94-rest-taken'))
         self.assertEqual(gaps(p), {low: 'no-citing-rule', high: 'no-citing-rule'})
 
+    def test_an_alias_takes_its_target_gap(self):
+        import test_check_same_as as ts
+        aliasing = ts.entry(ts.ALIASING, ts.alias('first', THIRD), ts.alias('second', SECOND))
+        p = tr.Package([tr.ONE, aliasing], defaults=CITE, mutations=tr.mutation('t91-second-taken', 'x'))
+        found = gaps(p)
+        self.assertEqual(found[f'kk:{ts.ALIASING}#first'], found[THIRD])
+        self.assertEqual(found[f'kk:{ts.ALIASING}#second'], 'kill-unrecorded')
+        # a target that is no reading of the catalogue
+        p = tr.Package([tr.ONE, ts.entry(ts.ALIASING, ts.alias('first', 'kk:t91-one-point#gone'),
+                                         ts.alias('second', SECOND))])
+        self.assertEqual(gaps(p)[f'kk:{ts.ALIASING}#first'], 'alias-without-target')
+
     def test_every_uncovered_row_has_a_gap_and_no_covered_one_does(self):
         p = tr.Package([tr.ONE, tr.SEVERAL, tr.POLICY_REST], mutations=tr.mutation('t91-second-taken', 'x'))
         for row in p.report()['ids']:
@@ -146,8 +158,18 @@ class Baseline(unittest.TestCase):
         p = tr.Package([tr.ONE], defaults=CITE, mutations=tr.mutation('t91-second-taken', 'x'))
         report, seen = p.verdict()
         self.assertEqual(report['gaps'], {'no-mutant': 2, 'kill-unrecorded': 1})
-        self.assertIn('readings gaps of the uncovered ids: 2 no-mutant, 1 kill-unrecorded '
-                      '(what each is missing, derived; check.py, GAPS)', check.readings_lines(report, seen))
+        self.assertIn('readings gaps of the uncovered ids: 2 no-mutant, 1 kill-unrecorded; 0 behind or at a '
+                      'ticket, apart (what each is missing, derived; check.py, GAPS)',
+                      check.readings_lines(report, seen))
+
+    def test_a_row_behind_a_ticket_is_counted_apart_and_written_with_its_node(self):
+        p = tr.Package([tr.ONE], defaults=CITE, baseline=self.baseline(
+            tr.behind(THIRD, ('KK-A',))))
+        report, _ = p.verdict()
+        self.assertEqual(report['gaps'], {'no-mutant': 2})
+        self.assertEqual(report['gaps_ticketed'], 1)
+        p.main(['--readings-baseline'])
+        self.assertNotIn(check.GAP, check.load_baseline(p.root)['reading'][THIRD])
 
 
 if __name__ == '__main__':
