@@ -685,12 +685,16 @@ labels = ["KORE-NATIVE.t532-ordinate-first"]
 # host's, nearest with ties to even, the entry's reading nearest-even. Alternatives: rest,
 # t142-rest-taken (the residual), killed by native/controls/c327-floatslice-t142-int2float-inexact;
 # down, t142-down-taken, killed by native/controls/c1756-kdfollowa-t142-int2float-down; up,
-# t142-up-taken, killed by c327.
+# t142-up-taken, killed by c327. FLOATROUND (kore.k, fRoundBy): roundFloat at a nonzero operand
+# that is no datum of the target format is the host's, the same reading, rule
+# t142-inexact-round-nearest-even; each of the three mutants also edits it. At round,
+# native/controls/c1335-float-round-t142-inexact kills rest and down; up agrees with nearest-even
+# there, and no control tells them apart at round yet (up is killed at Int2Float by c327).
 [[default]]
 entry = "kk:t142-float-inexact-rounding"
 parameter = "float-inexact-conversion"
 reading = "kk:t142-float-inexact-rounding#nearest-even"
-labels = ["KORE-NATIVE.t142-inexact-conversion-nearest-even"]
+labels = ["KORE-NATIVE.t142-inexact-conversion-nearest-even", "KORE-NATIVE.t142-inexact-round-nearest-even"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fArithCls): +Float, -Float, *Float and /Float at an exact result that
 # is no datum of the format are the host's, nearest with ties to even (overflow and underflow of the

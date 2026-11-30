@@ -110,6 +110,12 @@ t423-condnf-var-cut-carry-dropped = ["silent"]
 # SPLITGATE: the split taken where the verdict rests on a fact kore.k does not read (a hooked
 # symbol's, which the hook convention's equations may state), not one the theory leaves undecided.
 t423-condnf-unread-split-taken = ["ends"]
+# SPLITGATE3: an unread sentence written at a sort of the split's terms, applying none of their
+# symbols, not counted as bearing on the fact (rule t423-condnf-unread's clause (ii) dropped).
+t423-condnf-unread-sort-dropped = ["ends"]
+# SPLITGATE4: the set an unread sentence is tested against left unclosed over the read sentences
+# (rule t423-condnf-closure: L's and T's symbols and sorts alone).
+t423-condnf-unread-closure-dropped = ["ends"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]

@@ -1,0 +1,24 @@
+[]
+module C1334-FLOAT-HOST-MIN-ROUND-EXACT
+  sort SortS{} []
+  // N is Int's domain and F Float's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // mv is FLOAT.minValue and rf FLOAT.round, by their hooks: functions, not total, as K's text declares
+  // minValueFloat and roundFloat (domains.md:1626, 1609)
+  hooked-symbol Lblmv{}(SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.minValue")]
+  hooked-symbol Lblrf{}(SortF{}, SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.round")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortF{}))) [functional{}()]
+  // no element is go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}))) []
+  // go steps to c of minValueFloat at binary32 (p24x8) and at binary64 (p53x11), and of roundFloat of
+  // the binary64 1.0 to binary32, where 1.0 is a datum, so no rounding takes place
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblmv{}(\dv{SortN{}}("24"), \dv{SortN{}}("8")), Lblmv{}(\dv{SortN{}}("53"), \dv{SortN{}}("11")), Lblrf{}(\dv{SortF{}}("1.0"), \dv{SortN{}}("24"), \dv{SortN{}}("8")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}), \and{SortF{}}(X2:SortF{}, Y2:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, \exists{SortS{}}(X2:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
