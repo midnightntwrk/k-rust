@@ -2,7 +2,7 @@ id = "t90-float-literal-forms"
 kind = "text"
 family = "float"
 subject = "The strings a domain value of sort Float holds: the literals of FLOAT-SYNTAX's three productions, what each denotes, and the strings outside every production (+.5, -.5, +NaN, 1.0p24)."
-rests_on = ["kk:t471-float2string-spelling"]
+rests_on = ["kk:t471-float2string-spelling", "kk:t537-rat2float-nearest"]
 
 [text]
 files = ["t90-float-literal-forms.k"]
@@ -177,6 +177,10 @@ text = "Different spellings of one NaN format, which (3) states name one element
 [[note]]
 implementation = "kore.k"
 text = "occurrence-distinct (each occurrence of a NaN literal its own element) and spelling-distinct (each spelling of a format its own element, so that NaN and NaNd are two elements of binary64) contradict the identity (3) states, and negative-nan (the element a NaN literal names has a negative sign) is a probe alternative of the point nan-literal-sign; none is a reading, and none takes a reading id: no sentence reads any of them; no implementation measured in PROBE14 behaves as occurrence-distinct or negative-nan, and the two that tell spellings apart in PROBE14b are no evidence for spelling-distinct (the llvm and haskell notes above). Haskell's sign of a NaN literal is unmeasured, not positive: its FLOAT.sign hook is missing, so PROBE14's sign cases 011-015 stopped at the missing hook (exit 1) and PROBE14b's 019-025 were skipped (hooks/README.md:1163, 1177, 1185-1186, 1201-1202; :1250, 1272, 1278). They are kept only as probe mutants of native/kore.k, which since KDNANK gives a NaN literal the one element (3) states (rules t90-nan-literal-one-element and t90-nan-literal-spellings-one) and the decided one-positive-nan's sign (rule t90-nan-literal-sign-positive); their ids keep the point's former name, nan-literal-identity: occurrence-distinct is t90-nan-literal-identity-occurrence-distinct-taken, killed by native/controls/c930-kdnank-nan-spelling-keq in the manner of PROBE14's cases 001 and 022 (==K of two occurrences, a Set of two insertions; hooks/README.md:1163); spelling-distinct is t90-nan-literal-identity-spelling-distinct-taken, killed by c930, c931-kdnank-nan-spelling-set and c932-kdnank-nan-spelling-map in the manner of PROBE14b's cases 001-003 (NaN with NaNd under ==K, in a Set and in a Map; hooks/README.md:1250); negative-nan is t90-nan-literal-identity-negative-nan-taken, killed by c930 in the manner of PROBE14's case 011 (signFloat of the literal). The reading rest at nan-literal-sign is the mutant t90-nan-literal-sign-rest-taken, signFloat at a NaN literal the unnamed application of the total hook, killed by c930, whose end is open on this entry and states its default end under one-positive-nan (native/MUTATIONS.toml)."
+
+[[note]]
+implementation = "llvm"
+text = "A literal midway between two values of its format, which (3) settles to the even one (9007199254740993.0 to 2^53, 9007199254740995.0 to 2^53 + 4), is unmeasured on K 7.1.337's LLVM backend: no tracked probe writes such a literal. The nearest tracked evidence is of conversions and arithmetic, not literals: at a tie it gives the even value, Int2Float(5, 2, 3) = 4 and Int2Float(22, 3, 5) = 24 (crates/k-rust/tests/fixtures/reference/hooks/README.md:36), Int2Float and roundFloat of B+1 = B at B = 2^24 and 2^53, B+1 by addition = B, and (B/2+1) *Float 3.0 = 3B/2+4, the even neighbour of 3B/2+3 (PROBE3 cases 101-102, 104-105, 107-108; README.md:72-74), as evidence only. On the Haskell backend the tie is unmeasured as well, its FLOAT hooks missing where they were probed (README.md:1185-1186, 213-220)."
 
 [[default]]
 parameter = "float-literal-forms"
