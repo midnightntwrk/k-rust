@@ -3,6 +3,7 @@
    Compare parsed literals before writing. An unrecognized sentence or a change outside
    the typed conditional migration is a finding, and leaves the file intact. -/
 import KcoreSpec.TieHeads
+import KcoreSpec.TieParamLemma
 import KcoreSpec.RegistryIteArity
 import KcoreSpec.LibEvCeil
 import Lean.Data.Json.Parser
@@ -13,8 +14,9 @@ namespace TieData
 /-- The supported classes are recognized on the original user axioms, including the sort
 arguments of applied symbols. Only a builtin equation on a certified conditional instance
 can migrate from no direction to library. -/
-def classify (c : Semantics) (heads : List (String × List Kore.KSort)) (a : Kore.Axiom) :
+def classify (d : Definition) (heads : List (String × List Kore.KSort)) (a : Kore.Axiom) :
     Except String String := do
+  let c := d.sem
   if !(appHeadsOf a.pattern).all heads.contains then return "no direction"
   -- A top-level rewrite relates two configurations, with the additional definedness
   -- premise in the corresponding Γ rule. Its C14 direction is weaker.
@@ -31,6 +33,8 @@ def classify (c : Semantics) (heads : List (String × List Kore.KSort)) (a : Kor
     if c.ctorSigs.any (fun s => c.symName s.name == f) then return "constructor functional"
     if c.allFns.any (fun fn => c.symName fn.label == f) then return "function functional"
     if hookSigs.any (fun s => c.symName s.name == f) then return "hooked functional"
+    -- The text declares this uninterpreted parameter total; its functionality is owed by H.
+    if isParamFunctional d a then return "parameter functional"
     throw s!"unrecognized functional symbol {f}"
   if Parse.isIdemLaw a then return "set idempotence"
   if Parse.isCollectionLaw a then return "collection law"
@@ -99,8 +103,9 @@ def formatIndices (xs : List Nat) : String :=
   "[" ++ String.join (xs.zipIdx.map fun (n, i) =>
     (if i == 0 then "" else if i % 19 == 0 then ",\n      " else ", ") ++ toString n) ++ "]"
 
-def edits (src : String) (k : Kore.Definition) (c : Semantics) :
+def edits (src : String) (k : Kore.Definition) (d : Definition) :
     Except String (List Edit) := do
+  let c := d.sem
   let some m := k.modules.getLast? | throw "missing user module"
   let ads := k.axiomDecls.filter (·.module == m.name.ident.name)
   let heads := gammaHeads c
@@ -108,7 +113,7 @@ def edits (src : String) (k : Kore.Definition) (c : Semantics) :
   let mut account : List (Nat × String) := []
   let mut movable := []
   for ad in ads do
-    let cls ← (classify c heads ad.ax).mapError (fun e => s!"sentence {ad.index}: {e}")
+    let cls ← (classify d heads ad.ax).mapError (fun e => s!"sentence {ad.index}: {e}")
     account := (ad.index, cls) :: account
     if cls == "library" && (Parse.rawEqn? ad.ax).any (fun eq => typed.any (fun p => c.symName p.sig.name == eq.fn)) then
       movable := ad.index :: movable
@@ -171,7 +176,7 @@ def main (args : List String) : IO Unit := do
   let text ← IO.FS.readFile input
   let .ok k := Kore.parseDefinition text | throw (IO.userError s!"cannot parse {input}")
   let .ok d := KCore.Parse.parse k | throw (IO.userError s!"KCore refused {input}")
-  let changes ← IO.ofExcept (TieData.edits src k d.sem)
+  let changes ← IO.ofExcept (TieData.edits src k d)
   unless changes.isEmpty do
     let dst := changes.foldl (fun (s : String) e =>
       String.Pos.Raw.extract s 0 e.startPos ++ e.value ++
