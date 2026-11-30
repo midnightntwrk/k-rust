@@ -3539,7 +3539,7 @@ module KORE-NATIVE
     => mergeSub(Fa, acc(Th, B, C, worse(W, valuesIn(Fa, {Th:Map [ V ]}:>KorePattern))), Th2, Vs)
     requires V in_keys(Th) andBool Th:Map [ V ] ==K Th2:Map [ V ]
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs)
-    => mergeSub(Fa, conflict(acc(Th, B, C, W), match(Fa, {Th:Map [ V ]}:>KorePattern, {Th2:Map [ V ]}:>KorePattern)), Th2, Vs)
+    => mergeSub(Fa, conflict(acc(Th, B, C, W), sameAt(Fa, {Th:Map [ V ]}:>KorePattern, {Th2:Map [ V ]}:>KorePattern)), Th2, Vs)
     requires V in_keys(Th) andBool Th:Map [ V ] =/=K Th2:Map [ V ]
   rule conflict(acc(Th, B, _, W), apart) => acc(Th, B, true, W)
   rule conflict(acc(Th, B, C, W), undecided(A:Answer)) => acc(Th, B, C, worse(W, why(A)))
@@ -3604,6 +3604,144 @@ module KORE-NATIVE
   rule subst(_, P:KorePattern) => P [owise]
   rule substAll(_, .KorePatterns) => .KorePatterns
   rule substAll(Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(subst(Th, P), substAll(Th, Ps))
+
+  // ---------------------------------------------------------------- 4b. a start with free variables (NONGROUND)
+  //
+  // A start that holds element variables, built of constructor symbols (ctorSym) and injections
+  // (injApp) over them and nothing else (ngStart): no function, hook, domain value or connective, so
+  // no evaluation reads a variable. At each valuation each variable denotes one element
+  // (kk:t750-element-variable (2)), and the start one state there. What kore.k reads of it, and only
+  // that, is the part of its run that is the same at every valuation and in every model:
+  //   - a left side's variable binds any subterm, a variable among them, at every valuation alike;
+  //   - a variable met twice by a left side (mergeSub) at two subterms U and W of the start: where
+  //     both are ground, they are compared as before (match); where one is a variable Y and the other
+  //     holds Y below the family's constructors, with or without injections along the written subsort
+  //     relation between them (cycleIn), the two are apart at every valuation (rules
+  //     t710-generated-acyclic and t711-injection-inclusion, below); any other pair is undecided,
+  //     KK-WAVE0-S2-NONGROUND, as is a left side's application or domain value met at a variable
+  //     (the match is that variable's value, which varies by valuation);
+  //   - the state steps only where no verdict that bears is undecided, no rule of the run's sort
+  //     with a requires matches (its requires would be judged at a valuation holding the variable),
+  //     a rule matches, and every successor is ground (ngSteps): from there on the run is ground.
+  //     A start no rule applies to, and every other case, answers KK-WAVE0-S2-NONGROUND: its end
+  //     would hold a free variable, or vary by valuation, and no entry rules what such an end is.
+  syntax Bool ::= ngStart(Map, Map, KorePattern)   [function, total, symbol(ngStart)]
+                | ngCtor(Map, Map, KorePattern)    [function, total, symbol(ngCtor)]
+                | ngCtors(Map, Map, KorePatterns)  [function, total, symbol(ngCtors)]
+  rule ngStart(Sy, At, P:KorePattern) => fnTerm(Sy, At, P, true) andBool ngCtor(Sy, At, P)
+  rule ngCtor(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule ngCtor(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => ctorSym(Sy, At, F) andBool ngCtors(Sy, At, Ps)
+  rule ngCtor(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns))
+    => injApp(Sy, At, `kore'App`(F, `kore'Sorts`(S, Ss), Ps)) andBool ngCtors(Sy, At, Ps)
+  rule ngCtor(_, _, _) => false [owise]
+  rule ngCtors(_, _, .KorePatterns) => true
+  rule ngCtors(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ngCtor(Sy, At, P) andBool ngCtors(Sy, At, Ps)
+
+  // The start's valuation: each free variable its own element (begin, section 5).
+  syntax Map ::= startVals(KorePattern)          [function, total, symbol(startVals)]
+               | selfVals(KorePattern, Map)      [function, total, symbol(selfVals)]
+               | selfValsAll(KorePatterns, Map)  [function, total, symbol(selfValsAll)]
+  rule startVals(P:KorePattern) => selfVals(P, .Map)
+  rule selfVals(`kore'ElemVar`(X:KoreId, S:KoreSort), M) => M [ `kore'ElemVar`(X, S) <- `kore'ElemVar`(X, S) ]
+  rule selfVals(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), M) => selfValsAll(Ps, M)
+  rule selfVals(_, M) => M [owise]   // ngStart admits no other form that holds a variable
+  rule selfValsAll(.KorePatterns, M) => M
+  rule selfValsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), M) => selfValsAll(Ps, selfVals(P, M))
+
+  // A state the step reads with a free variable (explore, ngJudged): no undecided verdict that
+  // bears, no requires, a least matched number, and every successor of that number ground.
+  syntax Bool ::= ngSteps(List, Least)  [function, total, symbol(ngSteps)]
+                | ngPend(List)          [function, total, symbol(ngPend)]
+                | ngGround(List, Int)   [function, total, symbol(ngGround)]
+  rule ngSteps(Res, least(I)) => relevantWhy(Res, least(I)) ==K noWhy andBool notBool ngPend(Res) andBool ngGround(Res, I)
+  rule ngSteps(_, noLeast) => false
+  rule ngPend(.List) => false
+  rule ngPend(ListItem(pend(_, _, _, _)) _) => true
+  rule ngPend(ListItem(_) Rs) => ngPend(Rs) [owise]
+  rule ngGround(.List, _) => true
+  rule ngGround(ListItem(res(J, matched(Th), R:KorePattern)) Rs, I) => freeVars(subst(Th, R), .Set) ==K .Set andBool ngGround(Rs, I)
+    requires J ==Int I
+  rule ngGround(ListItem(_) Rs, I) => ngGround(Rs, I) [owise]
+
+  // A left side's application or domain value at a variable of the state: whether the variable's
+  // element is in it varies by valuation. Tried before the collection, buffer and t764 rules.
+  rule match(_, `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), `kore'ElemVar`(_:KoreId, _:KoreSort))
+    => undecided(unsupported(ticketNonGround())) [priority(25)]
+  rule match(_, \dv { _:KoreSort } ( _:KoreString ), `kore'ElemVar`(_:KoreId, _:KoreSort))
+    => undecided(unsupported(ticketNonGround())) [priority(25)]
+
+  // Two subterms of the state a variable met twice binds (mergeSub): ground, compared by match;
+  // with a variable, apart where one is a variable on a cycle the family's finiteness excludes
+  // (cycleIn), else undecided.
+  syntax Match ::= sameAt(Facts, KorePattern, KorePattern)             [function, total, symbol(sameAt)]
+                 | sameAtBy(Bool, Facts, KorePattern, KorePattern)     [function, total, symbol(sameAtBy)]
+                 | cycleVerdict(Bool)                                  [function, total, symbol(cycleVerdict)]
+  rule sameAt(Fa, U:KorePattern, W:KorePattern) => sameAtBy(freeVars(U, .Set) ==K .Set andBool freeVars(W, .Set) ==K .Set, Fa, U, W)
+  rule sameAtBy(true, Fa, U:KorePattern, W:KorePattern) => match(Fa, U, W)
+  rule sameAtBy(false, Fa, U:KorePattern, W:KorePattern) => cycleVerdict(cycleIn(Fa, U, W) orBool cycleIn(Fa, W, U))
+  rule cycleVerdict(true) => apart
+  rule cycleVerdict(false) => undecided(unsupported(ticketNonGround()))
+
+  // cycleIn(Fa, Y, T): Y is a variable that T holds strictly below a path of symbols each of which is
+  // a constructor of a family (cycFam) or an injection along the written subsort relation (cycInj),
+  // at least one a constructor. Then Y = T has no solution:
+  //   - kk:t710-ctor-terms-finite, parameter constructor-terms-finite, default generated (KCore's
+  //     registry): every element of each sort of a family is the value of a finite term of the
+  //     family's constructors, and with no confusion no element is a proper subterm of itself, so an
+  //     equation X = c(..., X, ...) at a constructor c of the family has no solution (the reading's
+  //     consequence). A constructor of the family is one the constructors property holds of, under
+  //     kk:t396-ctor-attribute-alone's default constructors-unless-equated a symbol that carries
+  //     constructor{}() and heads no equation (ctorOneWay), not of SortK{} (ctorDecl: K's sequences'
+  //     finiteness is kk:t104-kseq-attributes's point (c)). No confusion is what gives acyclicity
+  //     (t710 (1)), so the sort of each constructor on the path must hold no symbol that carries
+  //     constructor{}() and heads an equation (cycSortClean): such a symbol's terms may share an
+  //     element with another constructor's, and finiteness alone excludes no cycle there. The
+  //     alternative one-step (mutation t710-one-step-taken: the rule gives false) states neither
+  //     finiteness nor acyclicity: the verdict is undecided.
+  //   - kk:t711-ctor-cycle-through-inj, parameter constructor-cycle-through-injection, default
+  //     injection-inclusion (KCore's registry): under generated the finite construction passes
+  //     through an injection inj{A,B} along the written subsort relation, the closure of the subsort
+  //     axioms (subBelow, section 18), inj{A,B}(v) being v taken as an element of B, so the cycle
+  //     X = c(..., inj{A,B}(... X ...), ...) has no solution where c is a constructor of the family.
+  //     An injection at an unwritten pair, and a cycle through injections alone, are outside it (t711
+  //     (7)): the path holds a constructor, and the pair is in the closure. The alternative
+  //     injection-leaf (mutation t711-injection-leaf-taken: the rule gives false) stops the
+  //     construction at the injection: the verdict is undecided.
+  // A cycle below a function, a collection, a domain value or a connective is not read (t711 (7)).
+  syntax Bool ::= cycleIn(Facts, KorePattern, KorePattern)                 [function, total, symbol(cycleIn)]
+                | cycBelow(Facts, KorePattern, KorePattern, Bool)            [function, total, symbol(cycBelow)]
+                | cycAt(Bool, Bool, Facts, KorePattern, KorePatterns, Bool)  [function, total, symbol(cycAt)]
+                | cycArgs(Facts, KorePattern, KorePatterns, Bool)            [function, total, symbol(cycArgs)]
+                | cycFam(Facts, KoreSymbolId)                                [function, total, symbol(cycFam)]
+                | cycInj(Facts, KoreSymbolId, KoreSorts)                     [function, total, symbol(cycInj)]
+                | cycSortClean(List, Set, Map, Map, KoreSort)                [function, total, symbol(cycSortClean)]
+                | cycResIs(Map, KoreSymbolId, KoreSort)                      [function, total, symbol(cycResIs)]
+  rule cycleIn(Fa, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => cycBelow(Fa, `kore'ElemVar`(X, S), T, false)
+  rule cycleIn(_, _, _) => false [owise]
+  rule cycBelow(_, Y:KorePattern, `kore'ElemVar`(X:KoreId, S:KoreSort), C:Bool) => C andBool Y ==K `kore'ElemVar`(X, S)
+  rule cycBelow(Fa, Y:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), C:Bool)
+    => cycAt(cycFam(Fa, F) andBool Ss ==K .KoreSorts, cycInj(Fa, F, Ss), Fa, Y, Ps, C)
+  rule cycBelow(_, _, _, _) => false [owise]
+  rule [t710-generated-acyclic]: cycAt(true, _, Fa, Y:KorePattern, Ps:KorePatterns, _) => cycArgs(Fa, Y, Ps, true)
+  rule [t711-injection-inclusion]: cycAt(false, true, Fa, Y:KorePattern, Ps:KorePatterns, C:Bool) => cycArgs(Fa, Y, Ps, C)
+  rule cycAt(false, false, _, _, _, _) => false
+  rule cycArgs(_, _, .KorePatterns, _) => false
+  rule cycArgs(Fa, Y:KorePattern, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), C:Bool) => cycBelow(Fa, Y, P, C) orBool cycArgs(Fa, Y, Ps, C)
+  rule cycFam(facts(Fu, _, _, At, Sy), F:KoreSymbolId)
+    => ctorOneWay(Fu, At, F) andBool ctorDecl({Sy:Map [ F ]}:>SymDecl) andBool cycSortClean(keys_list(Sy), Fu, At, Sy, resultOf({Sy:Map [ F ]}:>SymDecl))
+    requires F in_keys(Sy)
+  rule cycFam(_, _) => false [owise]
+  rule cycInj(facts(Fu, _, _, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
+    => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(keys_list(Sy), Fu, At, Sy, B)
+  rule cycInj(_, _, _) => false [owise]
+  // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols) of result sort S carries
+  // constructor{}() and heads an equation (equatedSym, the facts' first Set).
+  rule cycSortClean(.List, _, _, _, _) => true
+  rule cycSortClean(ListItem(G:KoreSymbolId) L, Fu, At, Sy, S:KoreSort)
+    => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool equatedSym(G) in Fu andBool cycResIs(Sy, G, S)) andBool cycSortClean(L, Fu, At, Sy, S)
+  rule cycSortClean(ListItem(_) L, Fu, At, Sy, S:KoreSort) => cycSortClean(L, Fu, At, Sy, S) [owise]
+  rule cycResIs(Sy, G:KoreSymbolId, S:KoreSort) => resultOf({Sy:Map [ G ]}:>SymDecl) ==K S requires G in_keys(Sy)
+  rule cycResIs(_, _, _) => false [owise]
 
   // ---------------------------------------------------------------- 5. the search
   //
@@ -3885,12 +4023,14 @@ module KORE-NATIVE
   syntax KItem ::= "stepFrom"                                        [symbol(stepFrom)]
                  | sortChecked(SortOf, KorePattern)                  [symbol(sortChecked)]
                  | groundChecked(Bool, KoreSort, KorePattern)        [symbol(groundChecked)]
+                 | ngChecked(Bool, KoreSort, KorePattern)            [symbol(ngChecked)]
                  | prepared(Prep, Ctx, KorePattern)                  [symbol(prepared)]
                  | begin(Ctx, List, Map, KorePattern)                [symbol(begin)]     // context, rules, readings, the start
                  | begun(Ctx, List, Map, KorePattern, EvRes)         [symbol(begun)]
                  | explore(Ctx, List, Map, List, Set, Set, List)     [symbol(explore)]   // context, rules, readings, to visit, seen, finals (Set, List)
                  | judging(Ctx, List, Map, KorePattern, List, List, Set, Set, List)       [symbol(judging)]
                  | judged(Ctx, List, Map, KorePattern, List, Least, List, Set, Set, List) [symbol(judged)]
+                 | ngJudged(Ctx, List, Map, KorePattern, List, List, Set, Set, List)      [symbol(ngJudged)]
                  | stepAt(Ctx, List, Map, KorePattern, List, Int, StepEv, List, Set, Set, List) [symbol(stepAt)]
                  | stepped(Ctx, List, Map, KorePattern, List, List, Set, Set, List)       [symbol(stepped)]
                  | ended(RunEnd)                                     [symbol(ended)]
@@ -3916,7 +4056,14 @@ module KORE-NATIVE
        <answer> _ => unsupported(ticketUnruled()) </answer>
     [owise]
 
-  rule <k> groundChecked(false, _, P:KorePattern) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
+  // A start the ground gate refuses may still be read where its only departure from it is element
+  // variables, and it is built of constructor symbols and injections over them (ngStart, section 4b,
+  // NONGROUND): at each valuation such a start denotes one element, its variables theirs
+  // (kk:t750-element-variable (2)), and section 4b reads it. Any other start answers the gate's
+  // ticket, KK-WAVE0-S2-NONGROUND at a variable among them.
+  rule <k> groundChecked(false, S:KoreSort, P:KorePattern) => ngChecked(ngStart(Sy, At, P), S, P) </k> <symbols> Sy </symbols> <attrs> At </attrs>
+  rule <k> ngChecked(true, S:KoreSort, P:KorePattern) => groundChecked(true, S, P) </k>
+  rule <k> ngChecked(false, _, P:KorePattern) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
        <answer> _ => unsupported(gateTicket(rhsGate(Sy, At, P, false))) </answer>
   // A theory the unit law leaves no model (section 3, "no model under the unit law") has no end
   // in a model: nomodel, before the rules of S are read (prepare) and before the start is. The check
@@ -4073,8 +4220,10 @@ module KORE-NATIVE
 
   // The start is evaluated (kk:t10-fn-innermost); one element is where the search starts. A start
   // that denotes nothing has no element, so no configuration is reached from it and the finals are
-  // none (kk:t07-undefined-initial-term).
-  rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, .Map, P)) ... </k>
+  // none (kk:t07-undefined-initial-term). A start's free variable (section 4b) is evaluated at the
+  // valuation that gives it its own element (kk:t750-element-variable (2)): it stands as itself
+  // (startVals; .Map at a ground start).
+  rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, startVals(P), P)) ... </k>
   rule <k> begun(Cx, Rs, Sg, _, vals(ListItem(V:KorePattern))) => explore(Cx, Rs, Sg, ListItem(V), SetItem(V), .Set, .List) ... </k>
   rule <k> begun(_, _, _, _, vals(.List)) => ended(finalsEnd(.Set, .List)) ... </k>
   rule <k> begun(_, _, _, _, E) => ended(endOfEv(E)) ... </k>
@@ -4086,6 +4235,16 @@ module KORE-NATIVE
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
     requires notBool pCond in_keys(Sg)   // a run with no conditioned state (section 5b)
+     andBool freeVars(T, .Set) ==K .Set  // a ground state; a state with a free variable is section 4b's (ngJudged)
+  // A state with a free variable (the start only, section 4b): stepped only where its step is the
+  // same at every valuation, and every successor ground (ngSteps); else KK-WAVE0-S2-NONGROUND.
+  rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
+        => ngJudged(Cx, Rs, Sg, T, results(Cx, Sg, Rs, T), Q, Seen, Fs, FL) ... </k>
+    requires notBool pCond in_keys(Sg) andBool freeVars(T, .Set) =/=K .Set
+  rule <k> ngJudged(Cx, Rs, Sg, T:KorePattern, Res, Q, Seen, Fs, FL) => judged(Cx, Rs, Sg, T, Res, leastBound(Res), Q, Seen, Fs, FL) ... </k>
+    requires ngSteps(Res, leastBound(Res))
+  rule <k> ngJudged(_, _, _, _, Res, _, _, _, _) => ended(stopEnd(unsupported(ticketNonGround()))) ... </k>
+    requires notBool ngSteps(Res, leastBound(Res))
   // The verdicts, the requires judged as far as a number bears (judgeReqs, above), once; then the
   // least number they bound (leastBound).
   rule <k> judging(Cx, Rs, Sg, T:KorePattern, Res, Q, Seen, Fs, FL) => judged(Cx, Rs, Sg, T, Res, leastBound(Res), Q, Seen, Fs, FL) ... </k>

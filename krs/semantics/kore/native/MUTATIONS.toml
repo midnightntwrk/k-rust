@@ -717,7 +717,7 @@ id = "start-not-evaluated"
 misunderstanding = "the start is the configuration as written, its function applications kept as terms (against kk:t10-fn-innermost and kk:t07-undefined-initial-term: a start with no value has no final configuration). native/controls/c17-t07-start-empty kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, .Map, P)) ... </k>"
+  find = "rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, startVals(P), P)) ... </k>"
   replace = "rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, vals(ListItem(P))) ... </k>"
 
 [[mutation]]
@@ -4512,3 +4512,19 @@ misunderstanding = "kk:t764-array-sort's reading representations is taken at its
   file = "kore.k"
   find = '''rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]'''
   replace = '''rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires false andBool t764Pair(Fa, P, T) [priority(45)]'''
+
+[[mutation]]
+id = "t710-one-step-taken"
+misunderstanding = "kk:t710-ctor-terms-finite's reading one-step is taken: being constructors for a sort is the three patterns of no junk and no confusion, which state neither finiteness nor acyclicity, so an equation X = c(..., X, ...) at a constructor c of a family is not refuted (against the registry's decided default generated, parameter constructor-terms-finite: every element of a family's sorts is a finite term of its constructors, and with no confusion none is a proper subterm of itself). The edit makes the labelled rule t710-generated-acyclic (kore.k section 4b, cycleIn) give false, so a variable met twice at Y and s(Y) is undecided at a start with free variables. native/controls/c2090-nonground-t710-occurs reaches it (measured by krust krun of the mutant's own kcompile and answer.ts, NONGROUND): the default end {other}; taken, unsupported(KK-WAVE0-S2-NONGROUND), since under one-step the step varies by model and valuation and no entry rules that end. A ticket answer is no kill (a8's OVERASK ruling): no killer exists until the end of a valuation-dependent step is ruled [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t710-generated-acyclic]: cycAt(true, _, Fa, Y:KorePattern, Ps:KorePatterns, _) => cycArgs(Fa, Y, Ps, true)'''
+  replace = '''rule [t710-generated-acyclic]: cycAt(true, _, _, _, _, _) => false'''
+
+[[mutation]]
+id = "t711-injection-leaf-taken"
+misunderstanding = "kk:t711-ctor-cycle-through-inj's reading injection-leaf is taken: under kk:t710-ctor-terms-finite's generated the finite construction stops at an injection, an injected element standing as a leaf, so X = c(inj{A,B}(X)) is not refuted (against the registry's decided default injection-inclusion, parameter constructor-cycle-through-injection: inj{A,B}(v) is v taken as an element of B along the written subsort relation, so the construction passes through it). The edit makes the labelled rule t711-injection-inclusion (kore.k section 4b, cycleIn) give false. native/controls/c2091-nonground-t711-occurs-inj reaches it (measured by krust krun of the mutant's own kcompile and answer.ts, NONGROUND): the default end {other}; taken, unsupported(KK-WAVE0-S2-NONGROUND). A ticket answer is no kill (a8's OVERASK ruling): no killer exists until the end of a valuation-dependent step is ruled [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t711-injection-inclusion]: cycAt(false, true, Fa, Y:KorePattern, Ps:KorePatterns, C:Bool) => cycArgs(Fa, Y, Ps, C)'''
+  replace = '''rule [t711-injection-inclusion]: cycAt(false, true, _, _, _, _) => false'''

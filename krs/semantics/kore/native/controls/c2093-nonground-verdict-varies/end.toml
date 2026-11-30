@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c2093-nonground-verdict-varies (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2093-NONGROUND-VERDICT-VARIES"
+argument = '''
+The text: c2090-nonground-t710-occurs's (z and s(T) of T; check(T, T), found and other of P; every
+symbol a constructor with one value; r1 check(X, X) => found of priority 40, r2 check(X, Z) => other of
+priority 50). The start is check(Y, z), Y an element variable of T.
+The point. At a valuation giving Y the value y, r1 holds the start's element exactly where y = z (check
+one way under kk:t396-ctor-attribute-alone's default), so the start steps to found where y is z's
+element and to other elsewhere, under every reading of every entry: the step varies with the
+variable's value, not with a model. The end is then not one set of states independent of the
+valuation: {found} at one valuation, {other} at another. No entry rules what the end of a run is whose
+step varies by valuation (whether the start's variable is read at each valuation, giving an end that
+holds a condition on Y, or as the union of the states over every valuation, giving {found, other}), so
+kore.k answers the ticket of the non-ground start, KK-WAVE0-S2-NONGROUND, the interim answer, not a
+ruled end (native/kore.k section 4b). A reader that refuted every pair of different non-ground
+subterms would give {other}; one that matched them would give {found}.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-NONGROUND"

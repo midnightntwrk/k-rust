@@ -1330,3 +1330,22 @@ entry = "kk:t764-array-sort"
 parameter = "array-value-identity"
 reading = "kk:t764-array-sort#rest"
 labels = ["KORE-NATIVE.t764-rest-pair-open"]
+
+# NONGROUND (kore.k section 4b, cycleIn): at a start with free variables, a variable met twice by a
+# left side at a variable Y and a subterm holding Y below the family's constructors (t710), or below
+# them and injections along the written subsort relation (t711), takes the two apart: under
+# constructor-terms-finite's generated no element is a proper subterm of itself, and under
+# constructor-cycle-through-injection's injection-inclusion the construction passes through the
+# injection. Alternatives one-step (t710-one-step-taken) and injection-leaf
+# (t711-injection-leaf-taken), each leaving the verdict undecided (c2090, c2091).
+[[default]]
+entry = "kk:t710-ctor-terms-finite"
+parameter = "constructor-terms-finite"
+reading = "kk:t710-ctor-terms-finite#generated"
+labels = ["KORE-NATIVE.t710-generated-acyclic"]
+
+[[default]]
+entry = "kk:t711-ctor-cycle-through-inj"
+parameter = "constructor-cycle-through-injection"
+reading = "kk:t711-ctor-cycle-through-inj#injection-inclusion"
+labels = ["KORE-NATIVE.t711-injection-inclusion"]
