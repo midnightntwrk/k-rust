@@ -15,7 +15,7 @@ use crate::{
 };
 
 #[cfg(test)]
-mod tests;
+mod modality_tests;
 
 /// The generated spec module that holds a definition's loose claims in emitted `spec.k`.
 pub(crate) fn spec_module(main_module: &str) -> String {
