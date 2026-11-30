@@ -877,8 +877,25 @@ pub(crate) fn membership_oracle(cases: usize) -> (Vec<String>, usize) {
                         break;
                     }
                     None => {
+                        // Which literal leaves the conjunct open: each one's atom alone, required
+                        // `true`, by the simplifier.
+                        let atoms = conjunct
+                            .literals
+                            .iter()
+                            .map(|literal| {
+                                let atom = ground.atom(*literal);
+                                let alone = evaluate(
+                                    &case.truth,
+                                    &Predicate::Equals(
+                                        term(&case.truth, &atom),
+                                        term(&case.truth, &dv(true)),
+                                    ),
+                                );
+                                format!("form {} atom {atom}: {alone:?}", literal.form)
+                            })
+                            .collect::<Vec<_>>();
                         failures.push(format!(
-                            "undecided at {chosen:?}: {:?}",
+                            "undecided at {chosen:?} ({atoms:?}): {:?}",
                             ground.predicate(&case.truth, conjunct)
                         ));
                         holds = false;
@@ -896,6 +913,28 @@ pub(crate) fn membership_oracle(cases: usize) -> (Vec<String>, usize) {
         }
     }
     (failures, refuted)
+}
+
+/// The K equality of literal forms 3 and 4, alone: two one-element sequences of Boolean values
+/// are equal exactly where the values are. `kseq`, `dotk` and the injection of `Bool` are
+/// constructors and an injection over domain values, so the hooks decide each pair.
+#[test]
+fn k_equality_of_two_boolean_sequences_is_decided() {
+    let definition = load("");
+    let sequence_of = |value: bool| sequence(&dv(value), "Bool");
+    for (left, right) in [(true, true), (true, false), (false, true), (false, false)] {
+        for (hook, expected) in [("eqK", left == right), ("neK", left != right)] {
+            let predicate = Predicate::Term(term(
+                &definition,
+                &format!("{hook}{{}}({}, {})", sequence_of(left), sequence_of(right)),
+            ));
+            assert_eq!(
+                evaluate(&definition, &predicate),
+                Some(expected),
+                "{hook}({left}, {right})"
+            );
+        }
+    }
 }
 
 #[test]
