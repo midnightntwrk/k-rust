@@ -10,7 +10,7 @@
 //! free Bool variable, which states the reading itself, read nothing.
 
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{NamedReadings, OpenPoint, ReadingMode};
 use k_rust_backend::rewrite::{ExecutionOptions, HaltReason, IndeterminateReason, Pattern};
 use k_rust_backend::smt::SmtSolver;
 use k_rust_kore::kore::parser::parse_definition;
@@ -115,12 +115,47 @@ enum Halt {
 /// it halted.
 type Leaf = (String, Vec<(&'static str, &'static str)>, Halt);
 
+/// kk:t397's `functional-axiom`: every rule here writes a constant declared `constructor{}()`
+/// and `functional{}()`, so that each successor is reached rests on it (the successor's count,
+/// kk:t400-ctor-functional, asked first at `functional-attribute-meaning`). A default-mode run
+/// records it on every step it takes, first by parameter; a strict run that takes a step names
+/// it ([`run_named`]).
+const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functional-axiom");
+
 /// The leaves of the run from `term` in `mode`, one step deep, asking `solver`.
 fn run(
     definition: &BackendDefinition,
     term: &str,
     mode: ReadingMode,
     solver: &dyn SmtSolver,
+) -> Vec<Leaf> {
+    run_under(definition, term, mode, solver, NamedReadings::default())
+}
+
+/// [`run`] naming [`FUNCTIONAL_AXIOM`] in a strict run, for a run whose steps are taken.
+fn run_named(
+    definition: &BackendDefinition,
+    term: &str,
+    mode: ReadingMode,
+    solver: &dyn SmtSolver,
+) -> Vec<Leaf> {
+    let named = match mode {
+        ReadingMode::Strict => {
+            NamedReadings::from_ids(&["kk:t397-functional-attribute-alone#functional-axiom"])
+                .expect("the reading is named")
+        }
+        _ => NamedReadings::default(),
+    };
+    run_under(definition, term, mode, solver, named)
+}
+
+/// [`run`] under the named readings `named`.
+fn run_under(
+    definition: &BackendDefinition,
+    term: &str,
+    mode: ReadingMode,
+    solver: &dyn SmtSolver,
+    named: NamedReadings,
 ) -> Vec<Leaf> {
     let result = k_rust_backend::rewrite::execute_with_solver(
         definition,
@@ -131,6 +166,7 @@ fn run(
         ExecutionOptions {
             max_depth: 1,
             reading_mode: mode,
+            named_readings: named,
             ..ExecutionOptions::default()
         },
         solver,
@@ -181,7 +217,11 @@ fn a_predicate_requires_that_holds_reads_requires_predicate_at_bool() {
     for subject in [at("gt", 0), at("gc", 1)] {
         assert_eq!(
             run(&definition, &subject, ReadingMode::Default, &solver),
-            [(done.clone(), vec![PREDICATE_AT_BOOL], Halt::Other)],
+            [(
+                done.clone(),
+                vec![FUNCTIONAL_AXIOM, PREDICATE_AT_BOOL],
+                Halt::Other
+            )],
             "{subject}"
         );
         assert_eq!(
@@ -235,7 +275,7 @@ fn a_negated_predicate_requires_reads_the_row_wherever_its_rule_matches() {
         run(&definition, &subject, ReadingMode::Default, &solver),
         [(
             printed(&definition, "other{}()"),
-            vec![PREDICATE_AT_BOOL],
+            vec![FUNCTIONAL_AXIOM, PREDICATE_AT_BOOL],
             Halt::Other
         )]
     );
@@ -260,7 +300,11 @@ fn a_disjunction_over_terms_reads_requires_of_several_values_or() {
     for subject in [at("go", 1), at("go", -10)] {
         assert_eq!(
             run(&definition, &subject, ReadingMode::Default, &solver),
-            [(done.clone(), vec![SEVERAL_VALUES], Halt::Other)],
+            [(
+                done.clone(),
+                vec![FUNCTIONAL_AXIOM, SEVERAL_VALUES],
+                Halt::Other
+            )],
             "{subject}"
         );
         assert_eq!(
@@ -278,7 +322,8 @@ fn a_disjunction_over_terms_reads_requires_of_several_values_or() {
 /// Where the encoded condition is refuted (`gc(0)`, `go(0)`) both readings agree that the rule
 /// does not apply; a plain Boolean `requires` (`gp(1)`, `gp(0)`) denotes one value; and kompile's
 /// writing with a free Bool variable (`gk(1)`) states `can-evaluate-to-true` itself. None reads a
-/// row: each mode gives the same leaves, with no reading.
+/// row: each mode gives the same leaves, with no reading but the step's successor count (named
+/// in the strict run).
 #[test]
 fn a_refuted_or_one_valued_requires_reads_nothing() {
     let definition = load();
@@ -295,12 +340,14 @@ fn a_refuted_or_one_valued_requires_reads_nothing() {
     ] {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(
-                run(&definition, &subject, mode, &solver),
-                [(end.clone(), vec![], Halt::Other)],
+                run_named(&definition, &subject, mode, &solver),
+                [(end.clone(), vec![FUNCTIONAL_AXIOM], Halt::Other)],
                 "{subject} {mode:?}"
             );
         }
     }
+    // Without a solver `gk(1)` takes no step (its free `G` is left undecided), so neither run
+    // reaches a successor and neither is named.
     let free = at("gk", 1);
     let default = run(&definition, &free, ReadingMode::Default, &solver);
     assert_eq!(
@@ -341,12 +388,12 @@ mod symbolic {
         let mut expected = vec![
             (
                 printed(&definition, "done{}()"),
-                vec![PREDICATE_AT_BOOL],
+                vec![FUNCTIONAL_AXIOM, PREDICATE_AT_BOOL],
                 Halt::Other,
             ),
             (
                 printed(&definition, "other{}()"),
-                vec![PREDICATE_AT_BOOL],
+                vec![FUNCTIONAL_AXIOM, PREDICATE_AT_BOOL],
                 Halt::Other,
             ),
         ];
@@ -373,16 +420,18 @@ mod symbolic {
         let solver = Z3Solver::new(&definition).expect("Z3 starts");
         let subject = at("gk", 1);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let leaves = run(&definition, &subject, mode, &solver);
+            let leaves = run_named(&definition, &subject, mode, &solver);
             assert!(
-                leaves.iter().all(|(_, readings, halt)| readings.is_empty()
-                    && !matches!(
-                        halt,
-                        Halt::Open(
-                            OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR
-                                | OpenPoint::REQUIRES_PREDICATE_AT_BOOL
-                        )
-                    )),
+                leaves
+                    .iter()
+                    .all(|(_, readings, halt)| *readings == [FUNCTIONAL_AXIOM]
+                        && !matches!(
+                            halt,
+                            Halt::Open(
+                                OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR
+                                    | OpenPoint::REQUIRES_PREDICATE_AT_BOOL
+                            )
+                        )),
                 "{leaves:#?}"
             );
             assert!(
@@ -401,16 +450,16 @@ mod symbolic {
         let definition = load();
         let solver = Z3Solver::new(&definition).expect("Z3 starts");
         let subject = "gp{}(Y:SortInt{})";
-        let default = run(&definition, subject, ReadingMode::Default, &solver);
+        let default = run_named(&definition, subject, ReadingMode::Default, &solver);
         assert_eq!(default.len(), 2, "{default:#?}");
         assert!(
             default
                 .iter()
-                .all(|(_, readings, halt)| readings.is_empty() && *halt == Halt::Other),
+                .all(|(_, readings, halt)| *readings == [FUNCTIONAL_AXIOM] && *halt == Halt::Other),
             "{default:#?}"
         );
         assert_eq!(
-            run(&definition, subject, ReadingMode::Strict, &solver),
+            run_named(&definition, subject, ReadingMode::Strict, &solver),
             default
         );
     }
