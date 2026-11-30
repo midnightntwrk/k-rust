@@ -385,11 +385,14 @@ class Departure(unittest.TestCase):
                          ["default[1].reading 'rest' is no [[reading]] of the entry",
                           "default[1]: 'rest' is no reading of point length, whose readings are those "
                           "whose points name it: []",
-                          "the registry's parameter at-length gives default 'rest', no [[reading]] of this entry"])
+                          "the registry's parameter at-length gives default 'rest', no [[reading]] of this "
+                          "entry's point length"])
 
     def test_registry_row_alone(self):
         # a row's default and picks are read against the entry's readings, aliases included, of
-        # another entry's rows nothing
+        # another entry's rows nothing. The entry's shape (an alias beside an own reading at one point)
+        # cannot pass check_entry, whose alias_faults refuses own readings and aliases at one point: the
+        # case exercises registry_reading_faults alone
         e = full_entry(ONE_POINT, at('negative', 'from-start'))
         e['reading'].append({'name': 'alias', 'same_as': 'kk:t97-other/x'})
         rows = [decided('negative', 'from-start'), dict(decided('elsewhere', 'unknown'), entry='kk:t97-other')]
@@ -397,6 +400,24 @@ class Departure(unittest.TestCase):
         self.assertEqual(check.registry_reading_faults(e, [decided('negative', 'alias')]), [])
         self.assertEqual(check.registry_reading_faults(e, [dict(decided('negative', 'from-start'), picks=['x'])]),
                          ["the registry's parameter negative gives picks 'x', no [[reading]] of this entry"])
+
+    def test_rest_of_another_point_is_not_this_one(self):
+        # at an entry of several points a row of a point names a reading of that point: rest of
+        # another point is no reading of this one
+        e = full_entry({'before': ['direction'], 'rest': ['rounding'], 'after': ['direction']}, None)
+        self.assertEqual(check.registry_reading_faults(e, [decided('direction-choice', 'rest', 'direction')]),
+                         ["the registry's parameter direction-choice gives default 'rest', no [[reading]] of "
+                          "this entry's point direction"])
+        self.assertEqual(check.registry_reading_faults(e, [decided('rounding-choice', 'rest', 'rounding')]), [])
+
+    def test_an_undecided_row_is_read_too(self):
+        # an undecided row gives no name, so nothing is read of it; a row of any status that gives a
+        # default or picks gives readings of the entry
+        undecided = {'name': 'q', 'entry': f'kk:{DEPARTS}', 'status': 'undecided', 'reason': 'Open.'}
+        self.assertEqual(check.registry_reading_faults(full_entry(ONE_POINT, None), [undecided]), [])
+        row = dict(decided('negative', 'no-value'), status='undecided')
+        self.assertEqual(check.registry_reading_faults(full_entry(ONE_POINT, None), [row]),
+                         ["the registry's parameter negative gives default 'no-value', no [[reading]] of this entry"])
 
     def test_check_entry_reads_the_departure(self):
         # check_entry: a rest default on a departure with no rest reading fails cause 1, as off one;

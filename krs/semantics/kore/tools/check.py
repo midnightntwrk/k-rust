@@ -1384,21 +1384,27 @@ def registry_reading_faults(entry, rows):
     meaning the entry writes down, or kore.k would implement one nobody wrote; a departure row
     (kind = "depart") is no exception, rest included, which the entry defines as a reading as it
     defines any other (t13-fn-no-equation's rest). The entry's own [default] is default_faults'.
-    A settled entry has no reading, so no row's name is one of its readings."""
+    A settled entry has no reading, so no row's name is one of its readings. At an entry of several
+    points a row of a point names a reading of that point (readings_of_point; an alias stands at an
+    entry of one point only, alias_faults), as a [[default]] table does (points_faults)."""
     own = f'kk:{entry.get("id")}'
     readings = entry.get('reading')
     names = {r.get('name') for r in (readings if isinstance(readings, list) else [])
              if isinstance(r, dict) and is_text(r.get('name'))}
+    several = several_points(entry)
     out = []
     for row in rows:
         if not isinstance(row, dict) or row.get('entry') != own:
             continue
+        point = row.get(POINT) if several and is_text(row.get(POINT)) else None
+        own_names = names if point is None else set(readings_of_point(entry, point))
         given = ([('default', row['default'])] if is_text(row.get('default')) else []) \
             + ([('picks', p) for p in row['picks']] if is_texts(row.get('picks')) else [])
         for field, name in given:
-            if name not in names:
+            if name not in own_names:
                 out.append(f'the registry\'s parameter {row.get("name")} gives {field} {name!r}, '
-                           'no [[reading]] of this entry')
+                           + ('no [[reading]] of this entry' if point is None else
+                              f'no [[reading]] of this entry\'s point {point}'))
     return out
 
 

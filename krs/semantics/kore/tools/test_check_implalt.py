@@ -32,9 +32,11 @@ ONE_POINT = {'chosen': None, 'other': None}
 REFUSED = "default.reading 'shown' is no [[reading]] of the entry"
 
 
-def unread(name, field='default', parameter=None):
-    """The registry's fault at a row whose default (or a pick) is no reading of the entry."""
-    return f"the registry's parameter {parameter or 'impl-' + name} gives {field} {name!r}, no [[reading]] of this entry"
+def unread(name, field='default', parameter=None, point=None):
+    """The registry's fault at a row whose default (or a pick) is no reading of the entry (of its
+    point, at a row of one)."""
+    of = 'this entry' if point is None else f"this entry's point {point}"
+    return f"the registry's parameter {parameter or 'impl-' + name} gives {field} {name!r}, no [[reading]] of {of}"
 
 
 def entry(readings, default):
@@ -174,7 +176,7 @@ class SeveralPoints(unittest.TestCase):
                          ["default[1].reading 'shown' is no [[reading]] of the entry",
                           "default[1]: 'shown' is no reading of point rounding, whose readings are those "
                           "whose points name it: []",
-                          unread('shown', parameter='rounding-choice')])
+                          unread('shown', parameter='rounding-choice', point='rounding')])
 
     def test_rest_at_the_departure_point(self):
         rows = [row('direction-choice', 'before', point='direction'),
@@ -183,7 +185,7 @@ class SeveralPoints(unittest.TestCase):
                          ["default[1].reading 'rest' is no [[reading]] of the entry",
                           "default[1]: 'rest' is no reading of point rounding, whose readings are those "
                           "whose points name it: []",
-                          unread('rest', parameter='rounding-choice')])
+                          unread('rest', parameter='rounding-choice', point='rounding')])
         e = entry(dict(self.READINGS, rest=['rounding']), [at('direction-choice', 'before', 'direction'),
                                                            at('rounding-choice', 'rest', 'rounding')])
         self.assertEqual(faults(e, rows), [])
