@@ -2237,7 +2237,7 @@ The detail is the document's free text: a lock and the `verdicts` rendering keep
 Runs the kill search: for each mutation of the list (in file order; with `--only`, only the named ones),
 is there a program of the corpus whose result the mutation changes?
 
-`--only` also limits which mutations are resolved: outside `--verify` the run resolves only the ones it selects (after a generated grammar set's expansion), since each resolution loads the edited specification and a row is a function of its own mutation's resolution alone.
+`--only` also limits which written mutations are resolved: outside `--verify` the run resolves only the ones it selects, since each resolution loads the edited specification and a row is a function of its own mutation's resolution alone (a generated grammar set is still expanded whole, its rows resolved by the expansion, so that `--only SET` and `--only SET/ROW` name them; a flow with a `definition` refuses a set before generating any row).
 What only the whole list's resolution gives is then not computed, and the document says so rather than reporting it as empty: `untargeted_rules` is null, and `not_checked.untargeted_rules` says why (the rules the other mutations, and the refused ones, target are not known; a run without `--only` lists them).
 A refused mutation `--only` selects is not resolved either (its row is its refusal's), and a mutation it does not select writes no resolution memo record.
 The selected rows, the outcome records, the lock (read, and never written under `--only`; compared under `--locked` on the selected rows) are as before.
