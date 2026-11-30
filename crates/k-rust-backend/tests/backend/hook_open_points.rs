@@ -18,7 +18,7 @@ use std::sync::Arc;
 use k_rust_backend::builtin::UnsupportedHookReason;
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::evaluation::EvaluationMode;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{NamedReadings, OpenPoint, ReadingMode};
 use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
 };
@@ -188,11 +188,55 @@ fn go(left: &str, wrap: &str, application: &str) -> String {
     )
 }
 
-/// The run of `definition` from `initial` in reading mode `mode`.
+/// kk:t400-ctor-functional's `one-value`, which a step whose right side writes one of the
+/// constructors here (`doneI`, `goL`, ...) records: its successor's count rests on it.
+const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
+
+/// The named reading [`ONE_VALUE`]: these tests are about the hooks' points, not the step's
+/// count, so their runs ([`run`], [`execution`], [`run_under`]) name it, and a strict run still
+/// reaches the point or the step its test is about instead of stopping at that count first.
+fn step_count(mode: ReadingMode) -> NamedReadings {
+    // Named in a strict run only: a default-mode run takes the reading as the registry's
+    // default, and the tests pin what it records there unnamed.
+    match mode {
+        ReadingMode::Strict => NamedReadings::from_ids(&["kk:t400-ctor-functional#one-value"])
+            .expect("the reading is named"),
+        _ => NamedReadings::default(),
+    }
+}
+
+/// The leaf records [`ONE_VALUE`] and no other reading: a step it took, or asked of, rested on
+/// that count alone.
+fn reads_only_the_step_count(leaf: &k_rust_backend::rewrite::ExecutionLeaf) -> bool {
+    leaf.readings()
+        .iter()
+        .map(|reading| (reading.parameter, reading.reading))
+        .eq([ONE_VALUE])
+}
+
+/// `readings` with [`ONE_VALUE`] among them, ordered by parameter as a leaf lists them.
+fn stepped(readings: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
+    let mut readings = readings.to_vec();
+    readings.push(ONE_VALUE);
+    readings.sort_unstable();
+    readings
+}
+
+/// The run of `definition` from `initial` in reading mode `mode`, naming [`step_count`].
 fn run(
     definition: &BackendDefinition,
     initial: &str,
     mode: ReadingMode,
+) -> k_rust_backend::rewrite::ExecutionResult {
+    run_naming(definition, initial, mode, step_count(mode))
+}
+
+/// [`run`] naming `named`.
+fn run_naming(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+    named: NamedReadings,
 ) -> k_rust_backend::rewrite::ExecutionResult {
     k_rust_backend::rewrite::execute_with_solver(
         definition,
@@ -202,6 +246,7 @@ fn run(
         },
         ExecutionOptions {
             reading_mode: mode,
+            named_readings: named,
             ..ExecutionOptions::default()
         },
         &k_rust_backend::smt::NoSolver,
@@ -225,6 +270,7 @@ fn assert_refused(wrap: &str, application: &str, hook: &str) {
 fn assert_refused_in(sentences: &str, wrap: &str, application: &str, hook: &str) {
     let definition = definition(&format!("{sentences}\n{}", go("go{}()", wrap, application)));
     for mode in MODES {
+        // Granted: the strict run would otherwise stop at the step's count before the refusal.
         let result = run(&definition, "go{}()", mode);
         let [leaf] = result.leaves.as_slice() else {
             panic!(
@@ -250,7 +296,15 @@ fn assert_refused_in(sentences: &str, wrap: &str, application: &str, hook: &str)
             "{application} {mode:?}: {:#?}",
             leaf.halt_reason
         );
-        assert!(leaf.readings().is_empty(), "{application} {mode:?}");
+        // The step's count is read before the refusal, and recorded.
+        assert!(
+            leaf.readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .eq([ONE_VALUE]),
+            "{application} {mode:?}: {:#?}",
+            leaf.readings()
+        );
     }
 }
 
@@ -278,7 +332,7 @@ fn assert_splits_on_definedness(
         wrap,
         instance,
         ReadingMode::Default,
-        &[APPLIED_BLOCKS],
+        &stepped(&[APPLIED_BLOCKS]),
     );
     assert_stops_at_blocking(&definition, start);
 }
@@ -288,11 +342,12 @@ fn assert_splits_on_definedness(
 /// instances not refuted with a right-hand side that has no value, where the readings of the
 /// parameter differ (kk:t03-applied-rule-blocks, kk:t06-final-configuration).
 fn assert_stops_at_blocking(definition: &BackendDefinition, start: &str) {
+    // Granted: the strict run would otherwise stop at the step's count first.
     assert_eq!(
         leaves(&run(definition, start, ReadingMode::Strict)),
         [(
             format!("{:?}", internal_term(definition, start)),
-            vec![],
+            vec![ONE_VALUE],
             Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
         )],
         "{start}: strict"
@@ -460,9 +515,10 @@ fn assert_range_value(wrap: &str, application: &str, value: &str) {
     let definition = definition(&go("go{}()", wrap, application));
     let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
     for mode in MODES {
+        // Granted: the strict run would otherwise stop at the step's count, not the value.
         assert_eq!(
             leaves(&run(&definition, "go{}()", mode)),
-            [(printed(&format!("{wrap}{{}}({value})")), vec![], None)],
+            [(printed(&format!("{wrap}{{}}({value})")), vec![ONE_VALUE], None)],
             "{application} {mode:?}"
         );
     }
@@ -630,6 +686,7 @@ fn range_map_choice_reads_its_rows() {
             [(
                 end,
                 vec![
+                    ONE_VALUE,
                     (
                         OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter_name(),
                         "choice-key"
@@ -751,7 +808,7 @@ fn range_map_keys_list_and_values_at_one_pair_are_determined() {
             let result = execution(&definition, "go{}()", mode);
             assert_eq!(
                 leaves(&result),
-                [(end.clone(), vec![], None)],
+                [(end.clone(), vec![ONE_VALUE], None)],
                 "{application}: {mode:?}"
             );
             assert!(
@@ -790,7 +847,7 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
         let default = execution(&definition, "go{}()", ReadingMode::Default);
         assert_eq!(
             leaves(&default),
-            [(printed(&format!("doneL{{}}({value})")), vec![], None)],
+            [(printed(&format!("doneL{{}}({value})")), vec![ONE_VALUE], None)],
             "{application}: default"
         );
         let [chosen] = default.implementation_chosen_values.as_slice() else {
@@ -833,7 +890,7 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
             internal_term(&definition, &format!("doneL{{}}({application})")),
             "{application}: strict: {leaf:#?}"
         );
-        assert!(leaf.readings().is_empty(), "{application}: strict");
+        assert!(reads_only_the_step_count(leaf), "{application}: strict");
         assert!(
             strict.implementation_chosen_values.is_empty(),
             "{application}: strict"
@@ -891,7 +948,7 @@ fn float_to_string_takes_krusts_spelling_only_in_a_default_mode_execution() {
             leaves(&default),
             [(
                 printed(&format!("doneS{{}}({})", string(text))),
-                readings,
+                stepped(&readings),
                 None
             )],
             "{token}: default"
@@ -920,7 +977,7 @@ fn float_to_string_takes_krusts_spelling_only_in_a_default_mode_execution() {
         let [(term, readings, point)] = strict_leaves(&strict)
             .try_into()
             .unwrap_or_else(|leaves: Vec<Leaf>| panic!("{token}: strict: {leaves:?}"));
-        assert!(readings.is_empty(), "{token}: strict");
+        assert_eq!(readings, [ONE_VALUE], "{token}: strict");
         if token == "-0.0" {
             assert_eq!(
                 point,
@@ -1284,7 +1341,7 @@ fn range_map_writings_stand_in_a_final_state() {
                 "{map} {mode:?}: {:?}",
                 leaf.halt_reason
             );
-            assert!(leaf.readings().is_empty(), "{map} {mode:?}");
+            assert!(reads_only_the_step_count(leaf), "{map} {mode:?}");
             assert!(
                 !reports_an_unevaluated_hook(leaf),
                 "{map} {mode:?}: {leaf:#?}"
@@ -1340,7 +1397,7 @@ fn an_observer_reads_a_range_map_standing_in_the_configuration() {
                 "{observe} {mode:?}"
             );
             assert_eq!(leaf.depth, 2, "{observe} {mode:?}");
-            assert!(leaf.readings().is_empty(), "{observe} {mode:?}");
+            assert!(reads_only_the_step_count(leaf), "{observe} {mode:?}");
             assert!(
                 !reports_an_unevaluated_hook(leaf),
                 "{observe} {mode:?}: {leaf:#?}"
@@ -1503,12 +1560,12 @@ fn a_rule_over_a_range_map_writing_matches_by_the_map_it_denotes() {
                     (WritingMatch::Applies | WritingMatch::AppliesUnderMerged, _) => {
                         assert_eq!(term, applied, "{at}: {leaf:#?}");
                         assert_eq!(leaf.depth, 2, "{at}");
-                        let taken = match expected {
+                        let taken = stepped(&match expected {
                             WritingMatch::AppliesUnderMerged => {
                                 vec![("rangemap-contiguous-split-writing", "merged")]
                             }
                             _ => vec![],
-                        };
+                        });
                         assert_eq!(readings, taken, "{at}");
                     }
                     (WritingMatch::Refuted, _) => {
@@ -1607,7 +1664,7 @@ fn a_range_map_writing_matches_by_its_map_wherever_the_pattern_meets_it() {
                     "{at}: {leaf:#?}"
                 );
                 assert!(leaf.pattern.constraints.is_empty(), "{at}: {leaf:#?}");
-                assert!(leaf.readings().is_empty(), "{at}: {leaf:#?}");
+                assert!(reads_only_the_step_count(leaf), "{at}: {leaf:#?}");
             }
         }
     }
@@ -1630,6 +1687,7 @@ fn runs_with_and_without_z3(
         },
         ExecutionOptions {
             reading_mode: mode,
+            named_readings: step_count(mode),
             ..ExecutionOptions::default()
         },
         &k_rust_backend::smt::Z3Solver::new(definition).expect("the solver starts"),
@@ -1783,14 +1841,20 @@ fn assert_reads_with_beside(
     ));
     let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
     let start = printed("go{}()");
+    // Granted: a discarded or untaken application's point is met after the step's count, which
+    // a strict run would otherwise stop at; the count is read, and recorded, before the point.
     assert_eq!(
         leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
-        [(start.clone(), vec![], Some(point))],
+        [(start.clone(), vec![ONE_VALUE], Some(point))],
         "{application}: strict"
     );
+    // A successor rests on the step's count; where the application has no value there is none.
     let mut readings = readings;
     let end = match pick {
-        Pick::Value(value) => printed(&format!("{wrap}{{}}({value})")),
+        Pick::Value(value) => {
+            readings = stepped(&readings);
+            printed(&format!("{wrap}{{}}({value})"))
+        }
         Pick::NoValue => {
             readings.push(APPLIED_BLOCKS);
             start
@@ -2116,7 +2180,7 @@ fn a_surrogate_number_is_the_point_chrchar_surrogate_number_where_krust_picks_no
         for mode in MODES {
             assert_eq!(
                 strict_leaves(&run(&definition, "go{}()", mode)),
-                [(successor.clone(), vec![], None)],
+                [(successor.clone(), vec![ONE_VALUE], None)],
                 "{application} {mode:?}"
             );
         }
@@ -2169,6 +2233,7 @@ fn assert_reads_total(
 ) {
     let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", wrap, application)));
     let written = format!("{wrap}{{}}({application})");
+    // Granted: the strict run would otherwise stop at the step's count before it steps.
     let result = run(&definition, "go{}()", ReadingMode::Strict);
     let [leaf] = result.leaves.as_slice() else {
         panic!("{application}: strict: {:#?}", result.leaves);
@@ -2187,7 +2252,13 @@ fn assert_reads_total(
         "{application}: strict: {:#?}",
         leaf.halt_reason
     );
-    assert!(leaf.readings().is_empty(), "{application}: strict");
+    assert!(
+        leaf.readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .eq([ONE_VALUE]),
+        "{application}: strict"
+    );
     let end = match pick {
         Pick::Value(value) => format!("{wrap}{{}}({value})"),
         Pick::NoValue => panic!("a total symbol's point gives a value"),
@@ -2196,7 +2267,7 @@ fn assert_reads_total(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
         [(
             format!("{:?}", internal_term(&definition, &end)),
-            vec![(point.parameter_name(), reading)],
+            stepped(&[(point.parameter_name(), reading)]),
             None
         )],
         "{application}: default"
@@ -2274,7 +2345,7 @@ fn an_answer_on_code_points_above_255_is_the_code_point_answer_in_every_mode() {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(end.clone(), vec![], None)],
+                [(end.clone(), vec![ONE_VALUE], None)],
                 "{application}: {mode:?}"
             );
         }
@@ -2310,11 +2381,12 @@ fn a_length_above_255_is_the_number_of_code_points() {
     ));
     let printed = |source: &str| format!("{:?}", internal_term(&above, source));
     let end = printed(&format!("doneI{{}}({})", int(3)));
-    for start in ["go{}()", "init{}()"] {
+    // Only `go`'s rewrite step writes `doneI`; `init`'s equation takes no step.
+    for (start, read) in [("go{}()", vec![ONE_VALUE]), ("init{}()", vec![])] {
         for mode in MODES {
             assert_eq!(
                 leaves(&execution(&above, start, mode)),
-                [(end.clone(), vec![], None)],
+                [(end.clone(), read.clone(), None)],
                 "{start}: {mode:?}"
             );
         }
@@ -2466,7 +2538,7 @@ fn a_string_of_code_points_up_to_255_reads_nothing_of_the_row() {
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(end.clone(), vec![], None)],
+                [(end.clone(), vec![ONE_VALUE], None)],
                 "{application} {mode:?}"
             );
         }
@@ -2495,7 +2567,7 @@ fn a_search_from_past_the_end_is_minus_one_with_no_reading() {
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(end.clone(), vec![], None)],
+                [(end.clone(), vec![ONE_VALUE], None)],
                 "{application} {mode:?}"
             );
         }
@@ -2591,7 +2663,7 @@ fn a_search_from_a_negative_index_is_the_search_from_0() {
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         assert_eq!(
             leaves(&run(&definition, "go{}()", mode)),
-            [(end.clone(), vec![], None)],
+            [(end.clone(), vec![ONE_VALUE], None)],
             "{mode:?}"
         );
     }
@@ -2620,7 +2692,7 @@ fn the_string_applications_beside_the_points_take_no_reading() {
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(end.clone(), vec![], None)],
+                [(end.clone(), vec![ONE_VALUE], None)],
                 "{application} {mode:?}"
             );
         }
@@ -2714,6 +2786,7 @@ fn execution(
         ExecutionOptions {
             reading_mode: mode,
             evaluation: EvaluationMode::Execution,
+            named_readings: step_count(mode),
             ..ExecutionOptions::default()
         },
         &k_rust_backend::smt::NoSolver,
@@ -2779,7 +2852,7 @@ fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
         let overlapping = !readings.is_empty();
         assert_eq!(
             leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
-            [(end.clone(), readings, None)],
+            [(end.clone(), stepped(&readings), None)],
             "{application}: default"
         );
         let strict = strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict));
@@ -2859,7 +2932,7 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
         };
         assert_eq!(
             strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict)),
-            [(stopped, vec![], Some(point))],
+            [(stopped, vec![ONE_VALUE], Some(point))],
             "{application}: strict"
         );
         assert_eq!(
@@ -3003,7 +3076,7 @@ fn a_strict_halt_in_a_starting_state_keeps_the_rest_of_it_simplified() {
     for start in ["init{}()", "go{}()"] {
         assert_eq!(
             strict_leaves(&execution(&definition, start, ReadingMode::Strict)),
-            [(configuration.clone(), vec![], Some(point))],
+            [(configuration.clone(), vec![ONE_VALUE], Some(point))],
             "{start}: strict"
         );
         assert_ne!(
@@ -3041,7 +3114,7 @@ fn a_discarded_listing_is_no_step_at_collection_member_order() {
     for mode in MODES {
         assert_eq!(
             leaves(&execution(&definition, "go{}()", mode)),
-            [(printed(&format!("doneI{{}}({})", int(7))), vec![], None)],
+            [(printed(&format!("doneI{{}}({})", int(7))), vec![ONE_VALUE], None)],
             "{mode:?}"
         );
     }
@@ -3766,7 +3839,8 @@ fn a_member_or_listing_of_two_symbolic_items_steps_under_their_disequality_witho
                 };
                 assert_eq!(leaf.pattern.term, successor, "{wrap} {condition} {mode:?}");
                 assert!(
-                    matches!(leaf.halt_reason, HaltReason::Stuck) && leaf.readings().is_empty(),
+                    matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && reads_only_the_step_count(leaf),
                     "{wrap} {condition} {mode:?}: {:#?}",
                     summary(&result)
                 );
@@ -5748,6 +5822,8 @@ fn run_under(
         },
         ExecutionOptions {
             reading_mode: mode,
+            // Granted: these tests are about the step's definedness, not its count.
+            named_readings: step_count(mode),
             ..ExecutionOptions::default()
         },
         solver,
@@ -5797,7 +5873,7 @@ fn assert_decided_exactly(
             summary(&result)
         );
         assert!(
-            leaf.readings().is_empty(),
+            reads_only_the_step_count(leaf),
             "{mode:?}: {:#?}",
             summary(&result)
         );

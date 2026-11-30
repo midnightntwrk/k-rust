@@ -2910,8 +2910,11 @@ pub(crate) fn constructor_one_value_answer(functional: bool) -> Answer {
 /// symbol. At a symbol written `functional{}()`, kk:t397-functional-attribute-alone's
 /// `functional-axiom` (its (1)) states it too: the attribute is the sentence ∀x̄ ∃y. f(x̄) = y,
 /// exactly one value at every argument, as though it were written, a bound outside t400's
-/// erratum that fixes the count whatever t400 reads (TEST.md item 4; kk:t454 (1)). So kk:t397
-/// is asked first there: where it reads
+/// erratum that fixes the count whatever t400 reads (TEST.md item 4). At a symbol declared with
+/// sort parameters this holds at each instance: under kk:t454-sort-parametric-hook-signature's
+/// (1) a production declared with sort parameters is one operation for each instance, each
+/// assignment of sorts to its parameters, so `functional{}()` on that declaration states the
+/// functional axiom of every instance. So kk:t397 is asked first there: where it reads
 /// `functional-axiom` that is recorded and t400 is not asked, the count resting on it alone.
 /// Where it does not (`stated-laws-only` states nothing beyond the written laws, and a written
 /// one-value sentence states its at-least part alone under `at-least-one`), the count is
