@@ -852,6 +852,37 @@ parameter = "float-infinity-token-order"
 reading = "kk:t144-float-comparisons#ends"
 labels = ["KORE-NATIVE.t144-infinity-token-order-ends", "KORE-NATIVE.t144-infinity-isnan-ends", "KORE-NATIVE.t144-floatformat-infinity-ends"]
 
+# T472PREC (kore.k, FLOATREST, fFmtEBy): Float2String(F, "%Re") and (F, "%RE") at a number, no
+# precision written: the mpfr_t carrying F has F's own precision N, so ceil(N log(2)/log(10)) digits
+# follow the point (16 at binary64, 8 at binary32). Alternative: rest, t472-input-precision-rest-taken,
+# killed by native/controls/c2061-string-floatformat-t472-own-precision.
+[[default]]
+entry = "kk:t472-floatformat-mpfr-precision"
+parameter = "floatformat-input-precision"
+point = "input-precision"
+reading = "kk:t472-floatformat-mpfr-precision/input-precision#own-precision"
+labels = ["KORE-NATIVE.t472-floatformat-own-precision"]
+
+# T472PREC (kore.k, FLOATREST, fFmtEOut): the exponent under e and E has at least two digits, more
+# only as needed. Alternative: minimal, t472-exponent-digits-minimal-taken, killed by
+# native/controls/c2061-string-floatformat-t472-own-precision.
+[[default]]
+entry = "kk:t472-floatformat-mpfr-precision"
+parameter = "floatformat-exponent-digits"
+point = "exponent-digits"
+reading = "kk:t472-floatformat-mpfr-precision/exponent-digits#two-digit"
+labels = ["KORE-NATIVE.t472-floatformat-exponent-two-digit"]
+
+# T472PREC (kore.k, FLOATREST, fFmtSign): a minus sign where the value's sign is negative, the
+# negative zero among them. Alternative: negative-value, t472-zero-sign-negative-value-taken, killed
+# by native/controls/c2062-string-floatformat-t472-zero-sign.
+[[default]]
+entry = "kk:t472-floatformat-mpfr-precision"
+parameter = "floatformat-negative-zero-sign"
+point = "zero-sign"
+reading = "kk:t472-floatformat-mpfr-precision/zero-sign#negative-sign"
+labels = ["KORE-NATIVE.t472-floatformat-negative-sign"]
+
 # FOLLOWC (kore.k, FLOATSLICE, fCmpBy): isInfinite has no hook; its value at a token is its equation's
 # (domains.md:1673), whose comparisons at the token are those of row float-infinity-token-order, so the
 # rule that computes it is t144-infinity-token-order-ends: Infinity >Float maxValueFloat(..) and
