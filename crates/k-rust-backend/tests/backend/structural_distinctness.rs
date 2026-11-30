@@ -521,26 +521,31 @@ fn an_equation_set_aside_by_concrete_or_symbolic_withholds_the_normal_form_certi
     }
 }
 
-/// Without the attribute the evaluator applies the equation, and the normal forms it reaches
-/// are certified as before.
+/// Without the attribute the evaluator applies the equation to both subjects. Its result
+/// `wrap(z)` is certified as a normal form: `z` against the equation's `s(X)` is refuted by the
+/// written F2 (kompile's sentences, kk:t396 not being this test's subject). Its result
+/// `wrap(pick(z))` is not: `pick(z)` against `s(X)` is a constructor against an anywhere
+/// production no equation decides, ruling a8's case (d) (KK-KRUST-L3-ANYWHERE-APARTNESS), so
+/// whether `unwrap` applies again is withheld and nothing certifies the term.
 #[test]
 fn the_same_equation_without_the_attribute_is_applied_and_certifies_its_result() {
     // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.
     let _run = crate::support::default_run_taking_functional_axiom();
-    let definition = definition_with(false, "");
-    let left = simplified(&definition, "wrap{}(s{}(pick{}(z{}())))");
-    let right = simplified(&definition, "wrap{}(pick{}(z{}()))");
-    assert_eq!(left, right);
-    assert!(left.attributes().evaluated);
-    assert_eq!(
-        simplify_equality(
-            &definition,
-            "wrap{}(s{}(pick{}(z{}())))",
-            "wrap{}(pick{}(z{}()))",
-            &NoSolver
-        ),
-        Predicate::True
-    );
+    let definition = kompiled(&definition_source(false, ""));
+    for (subject, result, certified) in [
+        (REDEX, NORMAL, true),
+        ("wrap{}(s{}(pick{}(z{}())))", "wrap{}(pick{}(z{}()))", false),
+    ] {
+        let left = simplified(&definition, subject);
+        let right = simplified(&definition, result);
+        assert_eq!(left, right, "{subject}");
+        assert_eq!(left.attributes().evaluated, certified, "{subject}");
+        assert_eq!(
+            simplify_equality(&definition, subject, result, &NoSolver),
+            Predicate::True,
+            "{subject}"
+        );
+    }
 }
 
 /// A simplification whose left-hand side is a conjunction of term patterns is filed in the

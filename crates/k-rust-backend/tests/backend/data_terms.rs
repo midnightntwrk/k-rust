@@ -905,10 +905,16 @@ const CAP2: &str = r#"
         [label{}("cap2-two")]
 "#;
 
-/// Review N1: an undefined value against a stuck total one is genuine: at `s(one)`,
-/// `bound(nb(one))` is `\bottom` in `M_NF` and `bound(cap(one))` a normal form.
+/// Review N1, re-pinned under ruling a8, case (c): `nb` is a function not declared total with no
+/// equation, so at every argument its application is governed by kk:t13-fn-no-equation (registry
+/// row `function-application-without-equation`, default `rest`): no value or one value, never
+/// read as `\bottom`. At `s(one)` the other result `bound(cap(one))` holds a total application no
+/// equation reduces, one unnamed value (kk:t14-total-no-equation); at `s(two)` it is
+/// `bound(one)`. In either case `nb`'s one value may be that value, so no instance has two
+/// different results, and the finding stays undecided (it was genuine, reading `nb(one)` as
+/// `\bottom`; renamed from `an_undefined_value_against_a_stuck_total_value_is_genuine`).
 #[test]
-fn an_undefined_value_against_a_stuck_total_value_is_genuine() {
+fn an_unequated_partial_value_against_a_stuck_total_value_stays_undecided() {
     let definition = with_sentences(&format!(
         "{CAP}\n{NB}\n    symbol s{{}}(SortVal{{}}) : SortState{{}} [function{{}}(), total{{}}()]\n{}{}",
         equation(
@@ -927,21 +933,11 @@ fn an_undefined_value_against_a_stuck_total_value_is_genuine() {
         ),
     ));
     let heads = definition.data_heads();
-    let instance = pair_finding(&heads, "s-nb")
-        .instance()
-        .expect("a genuine finding")
-        .clone();
-    assert_eq!(
-        instance.overlap,
-        term(&definition, "s{}(one{}())"),
-        "{instance:?}"
-    );
-    let mut stuck = vec![instance.stuck.0, instance.stuck.1];
-    stuck.sort();
-    assert_eq!(
-        stuck,
-        [Some(Stuck::Total), Some(Stuck::Partial)],
-        "{instance:?}"
+    let finding = pair_finding(&heads, "s-nb");
+    assert!(
+        !finding.is_genuine(),
+        "kk:t13 rest: {:?}",
+        finding.instance()
     );
 }
 

@@ -4,10 +4,10 @@
 
 use k_rust_backend::{
     definition::BackendDefinition,
-    matching::{MatchMode, MatchResult, match_terms_in_definition},
+    matching::{MatchMode, MatchResult, MissingFact, UndecidedReason, match_terms_in_definition},
     simplify::SimplificationOptions,
     substitution::Substitution,
-    term::{Sort, Term, Variable},
+    term::{Sort, Term, Variable, head::UnvaluedHead},
 };
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -46,9 +46,30 @@ fn definition_without_injective() -> BackendDefinition {
     internalize(&source)
 }
 
+/// The text is kompile-shaped (anywhere rules with `\in` binders), so it takes kompile's F2/F3
+/// for its constructors: `z`, `s(..)`, `addr(..)` and `done` are apart by a written sentence,
+/// kk:t396 not being these tests' subject. The text is then a kompiled one, and a constructor
+/// against an anywhere application no equation rewrites is ruling a8's case (d), withheld as
+/// KK-KRUST-L3-ANYWHERE-APARTNESS ([`withheld_as_anywhere_apartness`]).
 fn internalize(source: &str) -> BackendDefinition {
-    let syntax = parse_definition(source).expect("definition should parse");
+    let syntax = crate::support::with_constructor_axioms(
+        parse_definition(source).expect("definition should parse"),
+    );
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// Ruling a8, case (d): `result` withholds a free constructor against a kompiled anywhere
+/// production at which no equation applies. Only an equation decides such a head's value, and
+/// none applies, so the pair is neither refuted nor matched; the ticket
+/// KK-KRUST-L3-ANYWHERE-APARTNESS names it.
+fn withheld_as_anywhere_apartness(result: &MatchResult) -> bool {
+    matches!(
+        result,
+        MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::Apartness {
+            ground: UnvaluedHead::KompiledAnywhereApartness,
+            ..
+        }))
+    )
 }
 
 /// The KORE text of [`definition_with`].
@@ -206,10 +227,13 @@ fn instance_normal_anywhere_applications_are_decided() {
     );
 }
 
-/// `into(s(X))` equals `addr(X)`, so a different rigid pattern head does not refute it; an
-/// application no equation rewrites keeps its own head.
+/// `into(s(X))` equals `addr(X)`, so a different constructor pattern head does not refute it:
+/// the equation decides the head's value (ruling a8, case (a)). At an application no equation
+/// rewrites, `into(z)` or `wrap(s(s(X)))`, no sentence states the anywhere production's value
+/// apart from `addr`'s, and the absence of an applicable equation states nothing: case (d),
+/// withheld naming KK-KRUST-L3-ANYWHERE-APARTNESS, never refuted.
 #[test]
-fn a_different_pattern_head_refutes_only_an_instance_normal_application() {
+fn a_different_constructor_head_is_withheld_against_an_instance_normal_application() {
     for mode in MODES {
         let result = nested(mode, "addr{}(z{}())", "into{}(s{}(X:SortNat{}))");
         assert!(
@@ -220,7 +244,7 @@ fn a_different_pattern_head_refutes_only_an_instance_normal_application() {
     for subject in ["into{}(z{}())", "wrap{}(s{}(s{}(X:SortNat{})))"] {
         let result = matching(MatchMode::Rewrite, "addr{}(z{}())", subject);
         assert!(
-            matches!(result, MatchResult::Failed(_)),
+            withheld_as_anywhere_apartness(&result),
             "{subject}: {result:?}"
         );
     }
@@ -277,9 +301,12 @@ fn equation_matching_compares_arguments_by_value_and_the_root_as_written() {
 }
 
 /// Equation matching reads the ground pattern `wrap(z)` of `fhit`, a normal form (`collapse`
-/// rewrites only `wrap(s(z))`), as the value it denotes, as it reads an equal subject: another
-/// root refutes it in either orientation. An implication pattern stays read up to equations
-/// (Q7), and `wrap(s(z))`, which `collapse` rewrites, is no normal form to read.
+/// rewrites only `wrap(s(z))`), as the value it denotes, as it reads an equal subject: against
+/// a constructor root it is read in either orientation as an anywhere application no equation
+/// rewrites, ruling a8's case (d), withheld naming KK-KRUST-L3-ANYWHERE-APARTNESS (no sentence
+/// states its value apart from `addr(z)` or `done`). An implication pattern stays read up to
+/// equations (Q7), and `wrap(s(z))`, which `collapse` rewrites, is no normal form to read: the
+/// equation decides it (case (a)).
 #[test]
 fn equation_matching_reads_a_ground_normal_form_pattern_as_its_value() {
     for (pattern, subject) in [
@@ -289,7 +316,7 @@ fn equation_matching_reads_a_ground_normal_form_pattern_as_its_value() {
     ] {
         let result = matching(MatchMode::Evaluate, pattern, subject);
         assert!(
-            matches!(result, MatchResult::Failed(_)),
+            withheld_as_anywhere_apartness(&result),
             "{pattern} against {subject}: {result:?}"
         );
     }
@@ -320,32 +347,37 @@ fn simplified(definition: &BackendDefinition, source: &str) -> Term {
 }
 
 /// A normal form the simplifier certified (its `evaluated` bit) keeps its head without the
-/// equation scan: rewrite matching refutes a different head on it, rewrite and implication
-/// matching refute different arguments, and a pattern variable binds through it, exactly as for
-/// the unsimplified instance-normal term.
+/// equation scan: rewrite and implication matching refute different arguments (`z` against
+/// `s(s(z))`, apart by the written F2), and a pattern variable binds through it, exactly as for
+/// the unsimplified instance-normal term. A different constructor head on it is ruling a8's case
+/// (d): certification says no equation applies, which states nothing of the value, so rewrite
+/// matching withholds it naming KK-KRUST-L3-ANYWHERE-APARTNESS.
 #[test]
 fn a_certified_normal_form_is_decided_by_its_head_and_arguments() {
     let definition = definition();
     let subject = simplified(&definition, "wrap{}(s{}(s{}(z{}())))");
     assert!(subject.attributes().evaluated);
+    let different_head = match_terms_in_definition(
+        MatchMode::Rewrite,
+        &definition,
+        &internal_term(&definition, "addr{}(z{}())"),
+        &subject,
+    );
+    assert!(
+        withheld_as_anywhere_apartness(&different_head),
+        "{different_head:?}"
+    );
     for mode in [MatchMode::Rewrite, MatchMode::Implies] {
-        let patterns: &[&str] = if mode == MatchMode::Rewrite {
-            &["wrap{}(z{}())", "addr{}(z{}())"]
-        } else {
-            &["wrap{}(z{}())"]
-        };
-        for pattern in patterns {
-            let result = match_terms_in_definition(
-                mode,
-                &definition,
-                &internal_term(&definition, pattern),
-                &subject,
-            );
-            assert!(
-                matches!(result, MatchResult::Failed(_)),
-                "{mode:?} {pattern}: {result:?}"
-            );
-        }
+        let result = match_terms_in_definition(
+            mode,
+            &definition,
+            &internal_term(&definition, "wrap{}(z{}())"),
+            &subject,
+        );
+        assert!(
+            matches!(result, MatchResult::Failed(_)),
+            "{mode:?}: {result:?}"
+        );
         assert_eq!(
             match_terms_in_definition(
                 mode,

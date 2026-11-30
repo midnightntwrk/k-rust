@@ -949,6 +949,28 @@ fn left_open_at(result: &RewriteResult, rule: &str) -> bool {
     )
 }
 
+/// Whether `result` is the step withheld at `rule` by ruling a8's case (d): the rule's pattern
+/// holds an application of a kompiled anywhere production at which no equation applies (`box(E)`
+/// or `heat(HOLE, K1)` at the rigid heads), against a free constructor of the subject. Only an
+/// equation decides such a head's value and none applies, so no sentence states it apart from
+/// the constructor: the step names KK-KRUST-L3-ANYWHERE-APARTNESS and is neither refuted nor
+/// taken.
+fn withheld_as_anywhere_apartness_at(result: &RewriteResult, rule: &str) -> bool {
+    matches!(
+        result,
+        RewriteResult::Indeterminate {
+            reason: IndeterminateReason::UnstatedFact {
+                rule_id,
+                fact: k_rust_backend::matching::MissingFact::Apartness {
+                    ground: k_rust_backend::term::head::UnvaluedHead::KompiledAnywhereApartness,
+                    ..
+                },
+            },
+            ..
+        } if rule_id == rule
+    )
+}
+
 fn cell_map_coverage_definition() -> BackendDefinition {
     let syntax = with_constructor_axioms(
         parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
@@ -1140,12 +1162,16 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
 }
 
 /// The Set-cell form of the two cell-map tests above: with the rigid `heat`, injected integer and
-/// statement heads are refuted (the fallback applies) and the literal head selects its element.
+/// statement heads are refuted (the fallback applies). The literal head does not select its
+/// element alone: the other element `expA()` is a constructor against the rigid
+/// `heat(HOLE, K1)`, a kompiled anywhere production no equation decides, ruling a8's case (d),
+/// so the step is withheld at the heating rule (re-expected from the literal
+/// head's selection, which read `expA()` apart from every `heat` value without a sentence).
 /// Re-expected for the fixture's plain `heat` under the never-rigid ruling (`kk:t490`): neither
 /// the integer head nor the constructor `expA` is refuted against `heat(HOLE, K1)`, so every
 /// state stays open at the heating rule.
 #[test]
-fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() {
+fn cell_set_heating_rejects_rigid_heads_and_withholds_a_constructor_beside_the_literal_head() {
     let int_head = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#;
     let stmt_head = "inj{SortStmt{}, SortKItem{}}(stmt{}())";
     let impossible = |definition: &BackendDefinition| {
@@ -1185,26 +1211,22 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         assert_eq!(applied.unique_id, "fallback");
         assert!(applied.pattern.constraints.is_empty());
     }
-    let (subject, other) = literal(&definition);
+    // The Set match keeps the element pair `expA()` / `heat(HOLE, K1)` as its remainder, so the
+    // step is withheld at `heat` as an undecided match: it does not yet carry the case (d)
+    // ticket through the collection (the plain match does, `withheld_as_anywhere_apartness_at`).
+    let (subject, _) = literal(&definition);
     let result =
         taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
-    let RewriteResult::Finished(applied) = result else {
-        panic!("the literal heating head should select exactly one Set element: {result:?}");
-    };
-    assert_eq!(applied.unique_id, "heat");
-    assert_eq!(
-        applied.pattern.term,
-        Term::application(
-            definition.symbols()["heated"].clone(),
-            Vec::new(),
-            vec![
-                internal_term(&definition, "expA{}()"),
-                internal_term(&definition, "expB{}()"),
-                other,
-            ],
-        )
+    assert!(
+        matches!(
+            &result,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::Match { rule_id, .. },
+                ..
+            } if rule_id == "heat"
+        ),
+        "{result:?}"
     );
-    assert!(applied.pattern.constraints.is_empty());
 
     let definition = cell_set_coverage_definition();
     for subject in impossible(&definition) {
@@ -1347,13 +1369,16 @@ fn rigid_rewrite_coverage_definition() -> BackendDefinition {
     )
 }
 
-/// The constructor `id()` under `state` against the heating rule's `state(box(E))`: with the
-/// rigid `box` (`functional{}()` beside `anywhere{}()`) the roots differ, so the heating rule
-/// does not block the lookup. Re-expected for the fixture's plain `box` under the never-rigid
-/// ruling (`anywhere{}()` adds no sentence, `kk:t490`): `box(E)` is not refuted against `id()`,
-/// so the step stays open at the heating rule.
+/// The constructor `id()` under `state` against the heating rule's `state(box(E))`. With the
+/// rigid `box` (`functional{}()` beside `anywhere{}()`) the roots differ, but `box` is a
+/// kompiled anywhere production at which no equation applies, whose value no sentence states
+/// apart from `id()`'s: ruling a8's case (d), so the heating rule is withheld naming
+/// KK-KRUST-L3-ANYWHERE-APARTNESS and blocks the lookup (re-expected from the lookup applying,
+/// which read the differing roots as apart without a sentence). Re-expected for the fixture's
+/// plain `box` under the never-rigid ruling (`anywhere{}()` adds no sentence, `kk:t490`):
+/// `box(E)` is not refuted against `id()`, so the step stays open at the heating rule.
 #[test]
-fn concrete_anywhere_head_rejects_a_different_rigid_head() {
+fn a_constructor_against_a_concrete_anywhere_head_is_withheld() {
     let subject = |definition: &BackendDefinition| Pattern {
         term: internal_term(definition, "state{}(id{}())"),
         constraints: Vec::new(),
@@ -1364,10 +1389,10 @@ fn concrete_anywhere_head_rejects_a_different_rigid_head() {
     assert!(rigid_subject.term.attributes().constructor_like);
     let mut fresh = FreshCounter::default();
     let result = rewrite_step(&definition, &rigid_subject, &mut fresh);
-    let RewriteResult::Finished(applied) = result else {
-        panic!("a different anywhere head must not block the applicable lookup: {result:?}");
-    };
-    assert_eq!(applied.unique_id, "lookup");
+    assert!(
+        withheld_as_anywhere_apartness_at(&result, "heat"),
+        "{result:?}"
+    );
     assert_eq!(fresh.next_index(), 0);
 
     let definition = rewrite_coverage_definition();
