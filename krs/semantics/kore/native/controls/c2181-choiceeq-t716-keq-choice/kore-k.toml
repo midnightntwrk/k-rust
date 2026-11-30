@@ -1,0 +1,57 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2181-choiceeq-t716-keq-choice.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane CHOICEEQ: ==K (KEQUAL.eq) at RANGEMAP.choice of a range map binding two keys, against a key the
+#   map does not bind and against the choice at the same map written in the other order.
+#   The text, K-shaped: sorts K and KItem, named SortK{} and SortKItem{}, and Range by its KORE name with
+#   the constructor both of whose marks name RangeMap:Range (c2130-choicekeys-t716-unbound-key-apart's);
+#   B, N and R declared with the sort hooks BOOL.Bool, INT.Int and RANGEMAP.RangeMap (R's concat, element
+#   and unit attributes naming rcat, elem and runit); the injection inj with the subsort axioms N < KItem
+#   and Range < KItem; c at (B, B) : S, a constructor with its one-value and no-confusion axioms; kseq at
+#   (KItem, K) : K and dotk, with their one-value axioms and kseq's one-way axiom (c1250's); rcat, elem,
+#   runit and ch hooked RANGEMAP.concat, RANGEMAP.elementRng, RANGEMAP.unit and RANGEMAP.choice, ch
+#   declared as K's library declares choice (function only, no one-value axiom); and eqk hooked KEQUAL.eq
+#   at (K, K) : B, total, with its one-value axiom, as kompile writes ==K's. No rewrite axiom. No symbol's
+#   name is read.
+#   Write [X] for kseq(X, dotk), M for ([10, 11) r|-> 2) ([0, 1) r|-> 1) and M' for
+#   ([0, 1) r|-> 1) ([10, 11) r|-> 2). M binds 10 to 2 and 0 to 1, two keys (kk:t716-rangemap-choice-which-key
+#   (1)); 5 is in neither range. The start is c(eqk([ch(M)], [5]), eqk([ch(M)], [ch(M')])).
+#   The values. KEQUAL.eq's hook entry, kk:t32-keq-ite: at arguments that each denote one element, ==K is
+#   true where they denote the same element and false where they denote different ones, read at the
+#   elements, not at their writing (t32 (2)). Each argument denotes one element: [X] by kseq's one-value
+#   axiom at an X of one value; 5 a literal of its domain; ch(M) and ch(M') because under
+#   kk:t469-rangemap-element-choice-writings's choice-key choice at a range map with a binding is one of
+#   the keys M binds, the same at every occurrence of M (t716 (2), (7)), and under choice-range one of its
+#   ranges, so in every interpretation exactly one element although ch is declared function only.
+#   - eqk([ch(M)], [5]). Under choice-key and every reading of t716 (value-order, least-first, rest: each
+#     takes (1)-(3)) ch(M) is 0 or 10, a key M binds (t469's choice-key, t716 (7)), never 5; under
+#     choice-range it is a range under the injection from Range, which is no Int (kk:t401-inj-ctor-distinct,
+#     as c2130 argues). So ch(M) and 5 denote different elements, and with them [ch(M)] and [5] (kseq one
+#     way): false, under every reading.
+#   - eqk([ch(M)], [ch(M')]). Range map concatenation is comm (domains.md:508; kk:t102-fn-comm), so M and
+#     M' are one range map, as kk:t34-collection-values rules a Map or Set built from unit, element and
+#     concatenation to be given by its bindings whatever the order they are written in; t716 (3): "the same
+#     key will always be returned for the same range map" (domains.md:676-678), under every reading, and
+#     t469's two readings alike ("the same at every occurrence of M"). So ch(M) and ch(M') are one element:
+#     true, under every reading.
+#   The end is settled: the one final c(false, true), no rewrite axiom applying (kk:t06-final-configuration).
+#   kore.k reads ch(M)'s one value through valuesIn (rule t716-choice-one-value, headGuard) and the verdicts
+#   through the matcher (t716-choice-unbound-key-apart, t716-choice-same-map, rmChMatch); without the
+#   one-value fact ==K would answer its missing-fact ticket at both.
+#   What this control leaves out. eqk([ch(M)], [10]), 10 a key M binds, is true in the interpretations
+#   choosing 10 and false in those choosing 0 (t716 (7) under rest); eqk being total, its application is one
+#   Bool the text names none of, which stays applied. kore.k answers KK-EQ-SILENT there (krust krun,
+#   2026-11-30): the matcher's verdict is t716-choice-bound-key-open's undecided(silentAnswer), and ==K does
+#   not read ch(M) as an unnamed value (keqUnnBy's unnHeld reads hookUnnamedAt, the H1 hooks', not
+#   RANGEMAP.choice's evRangeUnnamed). That case is reported, not pinned here.
+
+[inputs]
+DEF = { "$file" = "c2181-choiceeq-t716-keq-choice.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2181-CHOICEEQ-T716-KEQ-CHOICE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
