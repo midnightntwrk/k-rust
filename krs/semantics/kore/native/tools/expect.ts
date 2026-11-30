@@ -109,6 +109,14 @@
 // `unchecked` and fails nothing here (tools/check.py faults the first); a
 // disagreement is named as `mismatch` with the entry, the default and both ends, and fails `--check`
 // (and makes a write write nothing). Ends are compared by meaning through the binding (ENDS_AGREE).
+// DEFAULT_END_UNDER_A_READING (k-rust-a8's ruling, 2026-11-30, at kk:t410-two-priority-attributes
+// and kk:t424-rewrite-owise-beside-another-priority): where default_end is under exactly one
+// parameter of the entry's own default and the readings of other entries' defaults, the reading its
+// own parameter names fixes the entry's point only, so its [reading.kore.end] is open on those other
+// ids, and its comparand is its [reading.kore.default_end] (../SCHEMA.md 2.3, "The default-mode end
+// under a reading"), whose `readings` must be exactly default_end's less the entry's own parameter
+// (else refused). A reading with no [reading.kore.default_end] there leaves it `unchecked`; a
+// [reading.kore.default_end] beside a reading end that is not open is refused.
 // DEFAULT_END_POLICY (k-rust-a8, 2026-11-30): at an entry whose own default is a policy, default_end's
 // `readings` may name the policy itself, not a pick: the registry decided the policy, so the end
 // under it is the decided default's, whichever pick each instance takes. No one pick's end is then
@@ -303,7 +311,7 @@ const DEFAULT_MODE_DOCUMENT =
 const DEFAULT_END_DECIDED =
   "an entry with no [default] whose open end's every id has one decided registry default has its no-hypothesis document from [ruling.kore.default_end], whose readings name exactly those defaults, else it is refused; an undecided id keeps the strict end (k-rust-a8, 2026-11-30)";
 const DEFAULT_END_RESTATES =
-  "default_end restates the end of the reading its default names (a policy's: the pick its readings name), a checked restatement";
+  "default_end restates the end of the reading its default names (a policy's: the pick its readings name), or that reading's default_end where it is also under other entries' defaults, a checked restatement";
 const DEFAULT_END_POLICY =
   "default_end under a policy's own name is the end under the decided default, whichever pick each instance takes: no one reading's end restates it (k-rust-a8, 2026-11-30)";
 const DEFAULT_END_POLICY_COUNTED =
@@ -317,6 +325,16 @@ const READING_END = "kore.end";
 function readingEndOf(r: Record<string, unknown>): unknown {
   const kore = r.kore;
   return typeof kore === "object" && kore !== null && !Array.isArray(kore) ? (kore as Record<string, unknown>).end : undefined;
+}
+// The comparand of DEFAULT_END_RESTATES where default_end is also under other entries' defaults:
+// the reading's [reading.kore.default_end] (../SCHEMA.md 2.3, "The default-mode end under a reading").
+const READING_DEFAULT_END = "kore.default_end";
+const DEFAULT_END_UNDER_A_READING =
+  "where default_end is under the entry's own default and other entries' defaults, the reading its own names restates it by its [reading.kore.default_end], under exactly those other readings, beside its open [reading.kore.end] (k-rust-a8, 2026-11-30)";
+// A reading's [reading.kore.default_end], undefined where it states none.
+function readingDefaultEndOf(r: Record<string, unknown>): unknown {
+  const kore = r.kore;
+  return typeof kore === "object" && kore !== null && !Array.isArray(kore) ? (kore as Record<string, unknown>).default_end : undefined;
 }
 // The text DEFAULT_END_RESTATES's finals fixtures are read against, relative to the corpus root.
 const FIXTURE_TEXT = "texts/t410-two-priority-attributes/t410-two-priority-attributes.kore";
@@ -563,10 +581,13 @@ function restatement(entry: Record<string, unknown>, where: string, agree: (a: E
   const stated = defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
   const parameters = Object.keys(stated.readings).sort();
   const mine = new Map(own.map((d) => [d.parameter as string, d]));
-  if (parameters.length !== 1 || !mine.has(parameters[0])) {
-    return { kind: "unchecked", why: `default_end is stated under ${parameters.length} readings (${parameters.join(", ")}); a reading's end restates one, of the entry's own default` };
+  const ownParameters = parameters.filter((p) => mine.has(p));
+  if (ownParameters.length !== 1) {
+    return { kind: "unchecked", why: `default_end is stated under ${parameters.length} readings (${parameters.join(", ")}), ${ownParameters.length} of them the entry's own default's; a reading's end restates one, of the entry's own default` };
   }
-  const parameter = parameters[0];
+  const parameter = ownParameters[0];
+  // DEFAULT_END_UNDER_A_READING: the readings of other entries' defaults beside the entry's own.
+  const others = parameters.filter((p) => p !== parameter);
   const reading = stated.readings[parameter];
   const d = mine.get(parameter) as Record<string, unknown>;
   const allowed = typeof d.reading === "string" ? [d.reading] : Array.isArray(d.picks) ? d.picks : [];
@@ -586,6 +607,26 @@ function restatement(entry: Record<string, unknown>, where: string, agree: (a: E
     return { kind: "unchecked", why: `the reading ${reading} states no structured end ([reading.${READING_END}], in the form of [ruling.kore].end)` };
   }
   const readingEnd = endOf(written, `${where} reading ${reading}.${READING_END}`);
+  const below = readingDefaultEndOf(r);
+  if (below !== undefined && readingEnd.open === undefined) {
+    throw new Refusal(`${where} reading ${reading}.${READING_DEFAULT_END}: stands beside an open [reading.${READING_END}] only, and that end is not open (${DEFAULT_END_UNDER_A_READING})`);
+  }
+  if (others.length > 0) {
+    // DEFAULT_END_UNDER_A_READING: default_end is also under other entries' defaults, which the
+    // reading leaves open; it restates the reading's own default-mode end under those same readings.
+    if (below === undefined) {
+      return { kind: "unchecked", why: `default_end is stated under ${parameters.length} readings (${parameters.join(", ")}), and the reading ${reading} states no end under ${others.join(", ")} ([reading.${READING_DEFAULT_END}], ${DEFAULT_END_UNDER_A_READING})` };
+    }
+    const sub = defaultEndOf(below, `${where} reading ${reading}.${READING_DEFAULT_END}`);
+    const theirs = Object.keys(sub.readings).sort();
+    const same = theirs.length === others.length && others.every((p, i) => theirs[i] === p && sub.readings[p] === stated.readings[p]);
+    if (!same) {
+      throw new Refusal(`${where} reading ${reading}.${READING_DEFAULT_END}.readings: ${JSON.stringify(sub.readings)}, where ruling.kore.default_end's readings less ${parameter} are ${JSON.stringify(Object.fromEntries(others.map((p) => [p, stated.readings[p]])))} (${DEFAULT_END_UNDER_A_READING})`);
+    }
+    return agree(stated.end, sub.end, `${where} default_end against ${reading}'s default_end`)
+      ? { kind: "agrees", reading }
+      : { kind: "mismatch", parameter, reading, defaultEnd: stated.end, readingEnd: sub.end };
+  }
   return agree(stated.end, readingEnd, `${where} default_end against ${reading}`)
     ? { kind: "agrees", reading }
     : { kind: "mismatch", parameter, reading, defaultEnd: stated.end, readingEnd };
@@ -1441,6 +1482,11 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   const noFinals = (a: End, b: End, w: string): boolean => endsAgree(a, b, () => { throw new Refusal(`${w}: finals read without the binding`); }, () => null, w);
   const kindOf = (r: Restatement): string => r.kind === "agrees" ? `agrees:${r.reading}` : r.kind === "mismatch" ? `mismatch:${r.reading}` : r.kind;
   const reading = (name: string, end?: unknown): Record<string, unknown> => end === undefined ? { name } : { name, kore: { end } };
+  // A reading with [reading.kore.end] and [reading.kore.default_end] (DEFAULT_END_UNDER_A_READING).
+  const below = (name: string, end: unknown, defaultEnd: unknown): Record<string, unknown> => ({ name, kore: { end, default_end: defaultEnd } });
+  const openBoth = { open: [own, other] };
+  const both = { "fixture-point": "first", "other-point": "x" };
+  const otherOnly = { "other-point": "x" };
   const restates: [string, Record<string, unknown>, string][] = [
     ["no default: none", entryOf(openOwn, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined, [reading("first", nomodelEnd)]), "none"],
     ["no default_end: none", entryOf(openOwn, undefined, single, [reading("first", nomodelEnd)]), "none"],
@@ -1460,6 +1506,17 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["a policy: its own name, no reading stating an end", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "least-candidate" } }, policy, [reading("first"), reading("second")]), "unchecked"],
     ["a policy: a name that is neither a pick nor the policy", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "rest" } }, policy, [reading("first", nomodelEnd)]), "refused"],
     ["a policy's name at a default of one reading", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "least-candidate" } }, { ...single, policy: "least-candidate" }, [reading("first", nomodelEnd)]), "refused"],
+    // DEFAULT_END_UNDER_A_READING: default_end under the entry's own default and another entry's;
+    // the reading's end is open on that other id, and its [reading.kore.default_end] is the comparand.
+    ["under a reading: its default_end is default_end's", entryOf(openBoth, { ...nomodelEnd, readings: both }, single, [below("first", { open: other }, { ...nomodelEnd, readings: otherOnly }), reading("second", { open: other })]), "agrees:first"],
+    ["under a reading: its default_end is another", entryOf(openBoth, { ...nomodelEnd, readings: both }, single, [below("first", { open: other }, { refused: "kk:t93-fixture", readings: otherOnly })]), "mismatch:first"],
+    ["under a reading: a policy's pick", entryOf(openBoth, { ...nomodelEnd, readings: { "fixture-point": "second", "other-point": "x" } }, policy, [reading("first", { open: other }), below("second", { open: other }, { ...nomodelEnd, readings: otherOnly })]), "agrees:second"],
+    ["under a reading: no default_end of the reading", entryOf(openBoth, { ...nomodelEnd, readings: both }, single, [reading("first", { open: other })]), "unchecked"],
+    ["under a reading: its readings name another reading", entryOf(openBoth, { ...nomodelEnd, readings: both }, single, [below("first", { open: other }, { ...nomodelEnd, readings: { "other-point": "y" } })]), "refused"],
+    ["under a reading: its readings name one more", entryOf(openBoth, { ...nomodelEnd, readings: both }, single, [below("first", { open: other }, { ...nomodelEnd, readings: { ...otherOnly, "third-point": "z" } })]), "refused"],
+    ["under a reading: its readings name the entry's own", entryOf(openBoth, { ...nomodelEnd, readings: both }, single, [below("first", { open: other }, { ...nomodelEnd, readings: both })]), "refused"],
+    ["under a reading: beside a reading end that is not open", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [below("first", nomodelEnd, { ...nomodelEnd, readings: otherOnly })]), "refused"],
+    ["under a reading: no readings in its default_end", entryOf(openBoth, { ...nomodelEnd, readings: both }, single, [below("first", { open: other }, { ...nomodelEnd })]), "refused"],
   ];
   for (const [name, entry, want] of restates) {
     let got: string;
@@ -1556,9 +1613,15 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   }
   const t410Like =(defaultEnd: string[], readingEnd: string[]): Record<string, unknown> =>
     entryOf(openOwn, { finals: defaultEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { finals: readingEnd }), reading("second", { finals: [c] })]);
+  const t410Below = (defaultEnd: string[], readingEnd: string[]): Record<string, unknown> =>
+    entryOf(openBoth, { finals: defaultEnd, readings: both }, single, [below("first", { open: other }, { finals: readingEnd, readings: otherOnly }), below("second", { open: other }, { finals: [c], readings: otherOnly })]);
   for (const [name, entry, want] of [
     ["finals: default_end is the reading's", t410Like([b], [b]), "agrees:first"],
     ["finals: default_end is another reading's", t410Like([c], [b]), "mismatch:first"],
+    // DEFAULT_END_UNDER_A_READING, t410's shape since T400RECF: each reading's end open on another
+    // id, its finals in its [reading.kore.default_end] under that id's default.
+    ["finals under a reading: default_end is the reading's default_end", t410Below([b], [b]), "agrees:first"],
+    ["finals under a reading: default_end is another", t410Below([c], [b]), "mismatch:first"],
   ] as [string, Record<string, unknown>, string][]) {
     const got = kindOf(restatement(entry, name, agree));
     report(got === want, `restates: ${name}`, got, want);

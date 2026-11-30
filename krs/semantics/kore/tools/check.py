@@ -310,6 +310,11 @@ READING_VALUES = ('some', 'none', 'some-or-none', 'not-a-value', 'nomodel')
 # a [[reading]]'s kore holds end alone, [reading.kore.end]: the end of the written KORE under the
 # reading, of the forms of [ruling.kore].end (SCHEMA.md, section 2.3, "The end under a reading")
 READING_KORE_KEYS = {'end'}
+# beside an open [reading.kore.end], a reading's kore may also hold default_end: the end under the
+# reading and the decided defaults of the ids its end leaves open, of [ruling.kore.default_end]'s
+# form, read against the reading's open end (SCHEMA.md 2.3, "The default-mode end under a reading";
+# k-rust-a8's ruling, 2026-11-30). A case alias's kore stays end alone (alias_nomodel_end).
+READING_KORE_DEFAULT_KEYS = READING_KORE_KEYS | {'default_end'}
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
 END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
@@ -1346,17 +1351,32 @@ def default_end_registry_faults(entry, rows, pending=None):
     the entry."""
     kore = (entry.get('ruling') or {}).get('kore')
     value = kore.get('default_end') if isinstance(kore, dict) else None
-    readings = value.get(READINGS) if isinstance(value, dict) else None
-    if not isinstance(readings, dict):
-        return []
+    tables = [('default_end', value)]
+    # each [reading.kore.default_end] too (SCHEMA.md 2.3, "The default-mode end under a reading")
+    own_readings = entry.get('reading')
+    for r in own_readings if isinstance(own_readings, list) else []:
+        rkore = r.get('kore') if isinstance(r, dict) else None
+        if isinstance(rkore, dict) and 'default_end' in rkore:
+            tables.append((f'reading {r.get("name")}.kore.default_end', rkore['default_end']))
     named = {r.get('name'): r for r in rows}
+    out = []
+    for where, value in tables:
+        readings = value.get(READINGS) if isinstance(value, dict) else None
+        if isinstance(readings, dict):
+            out += registry_readings_faults(readings, named, pending, where)
+    return out
+
+
+def registry_readings_faults(readings, named, pending, where):
+    """The disagreements of one default-mode end's `readings` table, at `where`, with the registry
+    rows `named` by name (default_end_registry_faults)."""
     out = []
     for parameter, reading in sorted(readings.items()):
         row = named.get(parameter)
         if row is None and pending and parameter in pending:
             continue
         if row is None or row.get('status') != 'decided':
-            out.append(f'default_end.{READINGS}: the registry decides no parameter {parameter}'
+            out.append(f'{where}.{READINGS}: the registry decides no parameter {parameter}'
                        + (f', which is not in the registry and not pending ({PENDING_SOURCE})'
                           if row is None and pending is not None else ''))
             continue
@@ -1364,7 +1384,7 @@ def default_end_registry_faults(entry, rows, pending=None):
         allowed = [theirs] if theirs is not None else (row.get('picks') if is_texts(row.get('picks')) else [])
         policy = open_point_text(row, 'policy') if theirs is None and allowed else None
         if reading not in allowed and reading != policy:
-            out.append(f'default_end.{READINGS}: {parameter} = {reading!r}, where the registry\'s '
+            out.append(f'{where}.{READINGS}: {parameter} = {reading!r}, where the registry\'s '
                        + (f'default is {theirs!r}' if theirs is not None else f'picks are {allowed!r}')
                        + (f' and its policy {policy!r}' if policy is not None else ''))
     return out
@@ -1706,11 +1726,21 @@ def default_end_faults(entry, directory, index):
     if not strict:
         return [f'{where} stands beside an open ruling.kore.end only: where the end is exact, '
                 'the default-mode end is that end and is not repeated']
+    return default_end_table_faults(entry, directory, index, value, where, strict, 'ruling.kore.end',
+                                    own_admitted=True)
+
+
+def default_end_table_faults(entry, directory, index, value, where, strict, strict_where, own_admitted):
+    """The faults of one default-mode end table `value` at `where` beside the open end at
+    `strict_where`, whose ids are `strict`: the entry level's (default_end_faults, `own_admitted`, the
+    entry's own default admitted) and a reading's (reading_default_end_faults: the reading fixes the
+    entry's own point, so the entry's own default is no parameter there)."""
     rests = entry.get('rests_on', [])
     rests = set(rests) if is_texts(rests) else set()
+    own = f'kk:{entry.get("id")}'
     # parameter -> (the entry, its [default]), over the entries the end may be read under
     defaults = {}
-    for one in sorted(strict | rests | {f'kk:{entry.get("id")}'}):
+    for one in sorted((strict | rests | ({own} if own_admitted else set())) - (set() if own_admitted else {own})):
         for default in defaults_of_id(entry, directory, index, one):
             defaults[default['parameter']] = (one, default)
     out = []
@@ -1718,7 +1748,12 @@ def default_end_faults(entry, directory, index):
     if not isinstance(readings, dict) or not readings or not all(is_text(r) for r in readings.values()):
         out.append(f'{where}.{READINGS} is a non-empty table of parameter = reading')
         readings = {}
+    mine = set() if own_admitted else {d['parameter'] for d in defaults_of_id(entry, directory, index, own)}
     for parameter, reading in sorted(readings.items()):
+        if parameter in mine:
+            out.append(f'{where}.{READINGS}: {parameter} is the entry\'s own default, whose point the '
+                       'reading fixes')
+            continue
         if parameter not in defaults:
             out.append(f'{where}.{READINGS}: {parameter} is the [default] parameter of no entry the end '
                        'names or the entry rests on')
@@ -1734,11 +1769,29 @@ def default_end_faults(entry, directory, index):
     read = {defaults[p][0] for p in readings if p in defaults}
     with_default = {one for one, _ in defaults.values()}
     for one in sorted((strict & with_default) - read):
-        out.append(f'{where}.{READINGS} names no reading for {one}, which ruling.kore.end names and '
+        out.append(f'{where}.{READINGS} names no reading for {one}, which {strict_where} names and '
                    'whose [default] decides one')
     end = {k: v for k, v in value.items() if k != READINGS}
     return out + end_form_faults(entry, directory, index, end, where, open_at=strict - with_default,
-                                 refuse_at=strict & with_default)
+                                 refuse_at=strict & with_default,
+                                 open_rule=f'an id of {strict_where} whose entry decides no default')
+
+
+def reading_default_end_faults(entry, directory, index, value, where, reading_end):
+    """The faults of a [reading.kore.default_end] (SCHEMA.md, section 2.3, "The default-mode end under
+    a reading"): the entry-level rule one level down. It stands beside an open [reading.kore.end]
+    only, `reading_end`, and has the form and the constraints of [ruling.kore.default_end] read
+    against that end's ids (default_end_table_faults), the entry's own default no parameter of it,
+    since the reading fixes that point. Which end it is, is the entry's claim: expect.ts compares it
+    with the entry's default_end (DEFAULT_END_RESTATES), never here."""
+    if not isinstance(value, dict):
+        return [f'{where} is not a table']
+    ids = open_ids_of({'end': reading_end})
+    if not ids:
+        return [f'{where} stands beside an open [reading.kore.end] only: where the reading\'s end is '
+                'exact, it is the end in default mode as well, and is not repeated']
+    return default_end_table_faults(entry, directory, index, value, where, ids,
+                                    where.rsplit('.', 1)[0] + '.end', own_admitted=False)
 
 
 def restated_readings(entry):
@@ -1770,7 +1823,9 @@ def reading_end_faults(entry, directory, index):
     entry, its one end key of the forms of ruling.kore.end, answered under the reading (so finals
     and nomodel stand at an unsettled entry), an open naming only the strict end's other ids. A case
     alias's end is nomodel naming its target entry, beside a strict end open on that entry
-    (alias_nomodel; k-rust-a8, 2026-11-29). And
+    (alias_nomodel; k-rust-a8, 2026-11-29). Beside an open reading end, kore may also hold
+    default_end (reading_default_end_faults; SCHEMA.md 2.3, "The default-mode end under a reading",
+    k-rust-a8, 2026-11-30); carrying none is no fault. And
     the reading default_end restates (restated_readings) carries one: without it expect.ts's
     DEFAULT_END_RESTATES leaves the restatement unchecked. Which end it is, is the entry's claim,
     compared with default_end by meaning in expect.ts, never here."""
@@ -1801,8 +1856,8 @@ def reading_end_faults(entry, directory, index):
             out += end_form_faults(entry, directory, index, value['end'], f'{where}.end',
                                    open_at=strict - {target}, alias_nomodel=target)
             continue
-        if not isinstance(value, dict) or set(value) != READING_KORE_KEYS:
-            out.append(f'{where} is a table holding end alone')
+        if not isinstance(value, dict) or set(value) not in (READING_KORE_KEYS, READING_KORE_DEFAULT_KEYS):
+            out.append(f'{where} is a table holding end alone, or end and default_end')
             continue
         if own not in strict:
             out.append(f'{where}.end stands beside an open ruling.kore.end that names the entry only')
@@ -1810,6 +1865,9 @@ def reading_end_faults(entry, directory, index):
         out += end_form_faults(entry, directory, index, value['end'], f'{where}.end',
                                open_at=strict - {own},
                                open_rule='an id of ruling.kore.end other than the entry, whose point the reading fixes')
+        if 'default_end' in value:
+            out += reading_default_end_faults(entry, directory, index, value['default_end'],
+                                              f'{where}.default_end', value['end'])
     by_name = {r.get('name'): r for r in readings}
     for name in restated_readings(entry):
         if name in by_name and 'kore' not in by_name[name]:

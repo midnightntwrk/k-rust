@@ -316,6 +316,147 @@ class ReadingEnd(unittest.TestCase):
         self.assertIn('kore', check.READING_KEYS)
 
 
+# [reading.kore.default_end] (SCHEMA.md 2.3, "The default-mode end under a reading"; k-rust-a8's
+# ruling, 2026-11-30): the entry-level rule one level down. OWN's strict end is open on itself and on
+# DECIDED, an unsettled entry with a [default] of its own (parameter other-count, reading one), whose
+# entry.toml is written to a scratch package, so that defaults_of_id reads it as it reads any other.
+DECIDED = 't98-decided-other'
+INDEX_DECIDED = dict(INDEX, **{DECIDED: 'unsettled'})
+DECIDED_TOML = '''id = "t98-decided-other"
+kind = "text"
+
+[[reading]]
+name = "one"
+
+[[reading]]
+name = "several"
+
+[default]
+parameter = "other-count"
+reading = "one"
+decided_by = "KCore"
+reason = "KCore's reason."
+'''
+OPEN_BOTH = {'open': [f'kk:{OWN}', f'kk:{DECIDED}']}
+OPEN_DECIDED = {'open': f'kk:{DECIDED}'}
+
+
+def under_both():
+    """An entry-level default_end under OWN's default and DECIDED's."""
+    return under(**{'two-numbers': 'smaller', 'other-count': 'one'})
+
+
+def with_reading_kore(e, name, kore):
+    for r in e['reading']:
+        if r['name'] == name:
+            r['kore'] = kore
+    return e
+
+
+class ReadingDefaultEnd(unittest.TestCase):
+    """[reading.kore.default_end] (reading_default_end_faults, inside reading_end_faults)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        cls.tmp = tempfile.TemporaryDirectory()
+        os.makedirs(os.path.join(cls.tmp.name, 'texts', DECIDED))
+        os.makedirs(os.path.join(cls.tmp.name, 'texts', OWN))
+        with open(os.path.join(cls.tmp.name, 'texts', DECIDED, 'entry.toml'), 'w') as f:
+            f.write(DECIDED_TOML)
+        cls.directory = os.path.join(cls.tmp.name, 'texts', OWN)
+        # an open end of a text needs its start beside it; only the file's presence is read, so it
+        # is left empty and holds no KORE
+        open(os.path.join(cls.directory, check.START), 'w').close()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def entry(self, kore):
+        e = entry(OPEN_BOTH, under_both(), SINGLE)
+        e['rests_on'].append(f'kk:{DECIDED}')
+        return with_reading_kore(e, 'smaller', kore)
+
+    def faults(self, e):
+        return check.reading_end_faults(e, self.directory, INDEX_DECIDED)
+
+    def test_under_the_open_ids_default(self):
+        e = self.entry({'end': OPEN_DECIDED, 'default_end': under(**{'other-count': 'one'})})
+        self.assertEqual(self.faults(e), [])
+
+    def test_carrying_none_is_no_fault(self):
+        self.assertEqual(self.faults(self.entry({'end': OPEN_DECIDED})), [])
+
+    def test_beside_an_exact_reading_end(self):
+        e = self.entry({'end': REFUSED, 'default_end': under(**{'other-count': 'one'})})
+        self.assertTrue(any('beside an open [reading.kore.end] only' in f for f in self.faults(e)),
+                        self.faults(e))
+
+    def test_the_entrys_own_default_is_no_parameter(self):
+        # the reading fixes the entry's own point
+        e = self.entry({'end': OPEN_DECIDED,
+                        'default_end': under(**{'two-numbers': 'smaller', 'other-count': 'one'})})
+        faults = self.faults(e)
+        self.assertTrue(any("two-numbers is the entry's own default" in f for f in faults), faults)
+
+    def test_another_reading_than_the_open_ids_default(self):
+        e = self.entry({'end': OPEN_DECIDED, 'default_end': under(**{'other-count': 'several'})})
+        faults = self.faults(e)
+        self.assertTrue(any(f"where the default of kk:{DECIDED} is 'one'" in f for f in faults), faults)
+
+    def test_no_reading_for_the_open_decided_id(self):
+        e = self.entry({'end': OPEN_DECIDED, 'default_end': under(**{'no-such-parameter': 'x'})})
+        faults = self.faults(e)
+        self.assertTrue(any('is the [default] parameter of no entry' in f for f in faults), faults)
+        self.assertTrue(any(f'names no reading for kk:{DECIDED}, which reading[0].kore.end names' in f
+                            for f in faults), faults)
+
+    def test_no_readings_table(self):
+        e = self.entry({'end': OPEN_DECIDED, 'default_end': dict(REFUSED)})
+        self.assertTrue(any('non-empty table' in f for f in self.faults(e)))
+
+    def test_an_open_end_on_a_decided_id(self):
+        # as at the entry level: an open default-mode end names only ids whose entry has no default
+        e = self.entry({'end': OPEN_DECIDED,
+                        'default_end': {'open': f'kk:{DECIDED}', 'readings': {'other-count': 'one'}}})
+        faults = self.faults(e)
+        self.assertTrue(any('is not an id of reading[0].kore.end whose entry decides no default' in f
+                            for f in faults), faults)
+
+    def test_refused_naming_the_decided_id(self):
+        # the default-mode refused case one level down: an id of the reading's open end with a default
+        e = self.entry({'end': OPEN_DECIDED,
+                        'default_end': {'refused': f'kk:{DECIDED}', 'readings': {'other-count': 'one'}}})
+        self.assertEqual(self.faults(e), [])
+
+    def test_kore_holds_end_and_default_end_only(self):
+        e = self.entry({'end': OPEN_DECIDED, 'default_end': under(**{'other-count': 'one'}), 'statement': 'x'})
+        self.assertTrue(any('a table holding end alone, or end and default_end' in f for f in self.faults(e)))
+        e = self.entry({'default_end': under(**{'other-count': 'one'})})
+        self.assertTrue(any('a table holding end alone, or end and default_end' in f for f in self.faults(e)))
+
+    def test_the_registry_reads_it(self):
+        e = self.entry({'end': OPEN_DECIDED, 'default_end': under(**{'other-count': 'several'})})
+        rows = [{'name': 'two-numbers', 'entry': f'kk:{OWN}', 'default': 'smaller', 'status': 'decided'},
+                {'name': 'other-count', 'entry': f'kk:{DECIDED}', 'default': 'one', 'status': 'decided'}]
+        faults = check.default_end_registry_faults(e, rows)
+        self.assertEqual(faults, ["reading smaller.kore.default_end.readings: other-count = 'several', "
+                                  "where the registry's default is 'one'"])
+        e = self.entry({'end': OPEN_DECIDED, 'default_end': under(**{'other-count': 'one'})})
+        self.assertEqual(check.default_end_registry_faults(e, rows), [])
+
+    def test_the_entry_level_check_is_unchanged(self):
+        e = self.entry({'end': OPEN_DECIDED, 'default_end': under(**{'other-count': 'one'})})
+        self.assertEqual(check.default_end_faults(e, self.directory, INDEX_DECIDED), [])
+
+    def test_it_moves_the_ruling_hash(self):
+        a = self.entry({'end': OPEN_DECIDED, 'default_end': under(**{'other-count': 'one'})})
+        b = self.entry({'end': OPEN_DECIDED})
+        self.assertNotEqual(check.ruling_hash(a), check.ruling_hash(b))
+        self.assertEqual(check.answer_hash(a), check.answer_hash(b))
+
+
 class RulingHash(unittest.TestCase):
     """[reading.kore.end] is inside the ruling hash, as the whole [[reading]] is; [default] is not."""
 
