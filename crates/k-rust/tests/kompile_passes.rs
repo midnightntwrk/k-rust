@@ -5167,9 +5167,10 @@ fn folds_string_chr_only_for_unicode_scalar_values() {
         );
     }
 
-    // A number outside the code points is no character (undefined), and a surrogate's number
-    // is the row chrchar-surrogate-number: the fold computes neither, and `chrChar` of one stays
-    // as written.
+    // A number outside the code points is no character (no value, kk:t174-chr-off-range
+    // settled; the fold writes values only, no `\bottom`), and a surrogate's number is the row
+    // string-surrogate-code-points: the fold computes neither, and `chrChar` of one stays as
+    // written.
     for codepoint in ["-1", "1114112", "55296", "57343"] {
         let right = constant_folded_right_hand_side(&source(codepoint));
         assert_eq!(

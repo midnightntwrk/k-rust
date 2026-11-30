@@ -316,8 +316,8 @@ fn bytes_model(hook: &str, arguments: &[Val]) -> Spec {
     use Val::{Bytes, Int, Str, Tag};
     match (hook, arguments) {
         ("BYTES.empty", []) => Spec::value(Bytes(Vec::new())),
-        // Each byte is the code point of the same number: the reading `latin1` of the open point
-        // bytes-string-char-map (kk:t461-bytes-string-char-map), the one the evaluator takes.
+        // Each byte is the code point of the same number: latin1, the map the settled
+        // kk:t461-bytes-string-char-map states.
         ("BYTES.bytes2string", [Bytes(bytes)]) => Spec::value(Str(bytes
             .iter()
             .map(|byte| char::from(*byte))
@@ -785,11 +785,10 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
         }
         ("STRING.int2string", [Int(value)]) => Spec::value(Str(value.to_string().into_bytes())),
         // A string holding the one code point. A number outside the code points, and for
-        // `ordChar` a string that is not one code point, is the open point chr-ord-off-range
-        // (kk:t174-chr-off-range), whose default `no-value` the models' default-mode scope takes:
-        // no value. A surrogate's number is the open point chrchar-surrogate-number, whose
-        // default `no-value` the default-mode scope takes: no character has that number under
-        // string-surrogate-code-points' `scalar-values-only`, so no value.
+        // `ordChar` a string that is not one code point, has no value (kk:t174-chr-off-range,
+        // settled). A surrogate's number is the open point string-surrogate-code-points
+        // (kk:t802-string-surrogate-characters), whose default `scalar-values-only` the
+        // default-mode scope takes: no character has that number, so no value.
         ("STRING.chr", [Int(value)]) => match value.to_u32().filter(|value| *value <= 0x10ffff) {
             None => Spec::bottom(),
             Some(value) => char::from_u32(value).map_or_else(Spec::bottom, |character| {
