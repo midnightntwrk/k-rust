@@ -2084,3 +2084,22 @@ LLVM was measured on 2026-11-30 with K 7.1.337 and llvm-backend 0.1.140. Each sa
 - Int2String gives `"7"`, `"0"` and `"-7"`, then `"123456789012345678901234567890"`, and `"0"` at `-0`.
 - Base2String gives `"101"` (5 in radix 2), `"0"` (0 in radix 2), `"ff"` (255 in radix 16), `"-101"` (-5 in radix 2), `"z"` (35 in radix 36) and `"10"` (8 in radix 8).
 - `lengthString` is 1 for `Int2String(7)` and 3 for `Base2String(5, 2)`.
+
+## PROBE28 · A domain value whose string names no element of its sort's domain (kk:t815-dv-outside-domain)
+
+Eight hand-written KORE texts, each a module `DVLIT` with one total function `Lbla` and one axiom equating `Lbla{}()` to a `\dv`. They differ only in the `\dv` and its sort's declaration. Each was loaded with `kore-exec` 0.1.155 (K 7.1.337) at the start `Lbla{}()` ([dvlit-start.kore](dvlit-start.kore)), as `kore-exec dvlit-<name>.kore --module DVLIT --pattern dvlit-start.kore --output OUT +RTS -M6g -RTS`, on 2026-11-30. At `-M1g` the accepted texts stop with "heap overflow", so that size proves nothing. In the table, a refusal is kore-exec's `ErrorVerify` at definition load, exit 1, with the line of its message that names the cause. Process ids are not shown.
+
+| Text | The `\dv` and its sort | kore-exec |
+|---|---|---|
+| [dvlit-int-7.kore](dvlit-int-7.kore) | control: `"7"` at a sort hooked `INT.Int` | exit 0, `\dv{SortInt{}}("7")` |
+| [dvlit-int-7.0.kore](dvlit-int-7.0.kore) | `"7.0"` at `INT.Int` | refused: "Verifying builtin sort 'INT.Int': While parsing domain value: ... unexpected '.' expecting digit or end of input" |
+| [dvlit-int-empty.kore](dvlit-int-empty.kore) | `""` at `INT.Int` | refused: "Verifying builtin sort 'INT.Int': ... unexpected end of input expecting '+', '-', or integer" |
+| [dvlit-bool-1.kore](dvlit-bool-1.kore) | `"1"` at `BOOL.Bool` | refused: "Verifying builtin sort 'BOOL.Bool': ... unexpected '1' expecting \"false\" or \"true\"" |
+| [dvlit-float-f.kore](dvlit-float-f.kore) | `"f"` at `FLOAT.Float` | exit 0, `\dv{SortFloat{}}("f")` |
+| [dvlit-bytes-u0100.kore](dvlit-bytes-u0100.kore) | `"Ā"` at `BYTES.Bytes` | refused: "Verifying builtin sort 'BYTES.Bytes': ... unexpected 'Ā' expecting 8-bit value or end of input" |
+| [dvlit-nohook.kore](dvlit-nohook.kore) | `"x"` at a sort with no attribute | refused: "Sorts used with domain value must have the hasDomainValues attribute." |
+| [dvlit-hdv.kore](dvlit-hdv.kore) | `"x"` at a sort with `hasDomainValues{}()` and no hook | exit 0, `\dv{SortT{}}("x")` |
+
+The kore engine verifies a `\dv` at load by its sort's hook. It has a verifier for Int, Bool and Bytes, and none for Float, so `"f"` is loaded as written. A sort with no `hasDomainValues` attribute holds no `\dv` at all.
+
+LLVM was not measured. `llvm-kompile-matching dvlit-int-7.0.kore qbaL DT 1` writes its decision trees with exit 0. `llvm-kompile dvlit-int-7.0.kore DT main` aborts with `std::out_of_range` (`map::at`), and so does the control `dvlit-int-7.kore`. Since the control aborts the same way, the abort says nothing about the `\dv`: the hand-written text likely lacks something the code generator expects from a kompiled text (not investigated). The booster (`kore-rpc-booster`) was not run.

@@ -1,0 +1,7 @@
+[]
+module T815-DV-OUTSIDE-DOMAIN
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  symbol Lbla{}() : SortInt{} [function{}(), total{}()]
+  // "7.0" is no string of Int's token syntax: the \dv's string names no integer
+  axiom{R} \equals{SortInt{}, R}(Lbla{}(), \dv{SortInt{}}("7.0")) []
+endmodule []
