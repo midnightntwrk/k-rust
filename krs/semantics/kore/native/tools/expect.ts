@@ -87,15 +87,19 @@
 // stays the text column, compared by tools/check.py, not by kink. Documents of blocks with readings
 // are unchanged.
 // DEFAULT_END_DECIDED (k-rust-a8, 2026-11-30, at kk:t423-unstated-fact-conditional-end): a text
-// entry with no `[default]` of its own takes default_end as its no-hypothesis document where both
-// hold: every id of its open end has a decided default in KCore's registry (one row of the id, of
-// no point, `status = "decided"`), and default_end's `readings` names exactly those defaults (its
-// parameters are those rows' names, each once, and each reading the row's `default`, or at a policy
-// one of its `picks` or the policy's own name). The run's no-hypothesis answer is then each such
-// point's decided default, which default_end states the end under. Otherwise the entry keeps its
-// strict end, as before; an entry's strict ruling is never silently replaced. An id of several
-// points ([[default]]) does not meet it. The strict end stays in `[ruling.kore].end` and the text
-// column. The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the checkout's root.
+// entry with no `[default]` of its own whose strict end is open, and every id of whose open end has
+// a decided default in KCore's registry (one row of the id, of no point, `status = "decided"`),
+// takes default_end as its no-hypothesis document: the run's no-hypothesis answer is each such
+// point's decided default, which default_end states the end under. default_end's `readings` must
+// then name exactly those defaults (its parameters those rows' names, each once, each reading the
+// row's `default`, or at a policy one of its `picks` or the policy's own name). Where default_end is
+// missing, or its readings do not match, the catalogue contradicts the registry, and expect.ts
+// refuses, naming the entry, the row and the reading (k-rust-a8, 2026-11-30), never falling
+// through to the strict end, so an entry's strict ruling is never silently replaced nor silently
+// kept against a decision. Where some open id has no decided default (no row, an undecided row, or
+// rows of several points, [[default]]), there is no decision, and the entry keeps its strict end.
+// The strict end stays in `[ruling.kore].end` and the text column. The registry is
+// $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the checkout's root.
 // DEFAULT_END_RESTATES (a8's ruling (D), 1): default_end is a checked restatement, not a second
 // decision. At an entry with a default, where default_end is stated under exactly one reading, of
 // the entry's own default (its `reading`, or the pick of its `policy` that `readings` names), it must
@@ -297,7 +301,7 @@ const CANONICAL_FIXED_POINT =
 const DEFAULT_MODE_DOCUMENT =
   "an entry with a [default], or one DEFAULT_END_DECIDED admits, has its no-hypothesis document from [ruling.kore.default_end], else from [ruling.kore].end";
 const DEFAULT_END_DECIDED =
-  "an entry with no [default] has its no-hypothesis document from [ruling.kore.default_end] where every id of its open end has one decided registry default and default_end's readings name exactly those defaults (k-rust-a8, 2026-11-30)";
+  "an entry with no [default] whose open end's every id has one decided registry default has its no-hypothesis document from [ruling.kore.default_end], whose readings name exactly those defaults, else it is refused; an undecided id keeps the strict end (k-rust-a8, 2026-11-30)";
 const DEFAULT_END_RESTATES =
   "default_end restates the end of the reading its default names (a policy's: the pick its readings name), a checked restatement";
 const DEFAULT_END_POLICY =
@@ -440,39 +444,54 @@ function registryRows(): RegistryRow[] {
   return Array.isArray(rows) ? rows.filter((r) => typeof r === "object" && r !== null) as RegistryRow[] : [];
 }
 
-// DEFAULT_END_DECIDED: whether `readings` names exactly the registry's decided defaults of the ids of
-// `open`. Each id has exactly one row, of no point, decided; the parameters of `readings` are those
-// rows' names, each once; each reading is its row's `default`, or, at a row with a `policy`, one of
-// its `picks` or the policy's own name (DEFAULT_END_POLICY). An id with no row, an undecided row, or
-// rows of several points does not meet it.
-function namesDecidedDefaults(open: string[], readings: Record<string, string>, rows: RegistryRow[]): boolean {
+// DEFAULT_END_DECIDED: the registry's decided rows of the ids of `open`, by parameter name, where
+// each id has exactly one row, of no point, decided; undefined where some id has none decided (no
+// row, an undecided row) or rows of several points, so that no decision covers the open end.
+function decidedRowsOf(open: string[], rows: RegistryRow[]): Map<string, RegistryRow> | undefined {
   const want = new Map<string, RegistryRow>();
   for (const id of open) {
     const mine = rows.filter((r) => r.entry === id);
-    if (mine.length !== 1 || mine[0].point !== undefined || mine[0].status !== "decided" || typeof mine[0].name !== "string") return false;
+    if (mine.length !== 1 || mine[0].point !== undefined || mine[0].status !== "decided" || typeof mine[0].name !== "string") return undefined;
     want.set(mine[0].name, mine[0]);
   }
-  const named = Object.keys(readings);
-  if (named.length !== want.size || !named.every((p) => want.has(p))) return false;
-  return named.every((p) => {
-    const row = want.get(p) as RegistryRow;
-    const reading = readings[p];
-    if (typeof row.default === "string") return reading === row.default;
-    return typeof row.policy === "string" && (reading === row.policy || (Array.isArray(row.picks) && row.picks.includes(reading)));
-  });
+  return want;
+}
+
+// DEFAULT_END_DECIDED: refuses where `readings` does not name exactly the decided defaults `want`:
+// a row's parameter missing, a reading that is not its row's `default` (or, at a row with a
+// `policy`, one of its `picks` or the policy's own name, DEFAULT_END_POLICY), or a parameter of no
+// such row. The refusal names the entry, the row and the reading.
+function checkDecidedReadings(want: Map<string, RegistryRow>, readings: Record<string, string>, where: string): void {
+  for (const [name, row] of want) {
+    const reading = readings[name];
+    const decision = typeof row.default === "string" ? `default ${row.default}` : `policy ${String(row.policy)} (picks ${JSON.stringify(row.picks)})`;
+    if (reading === undefined) throw new Refusal(`${where} ruling.kore.default_end.readings: no reading of the registry row ${name} (entry ${String(row.entry)}, ${decision}), which decides an id of the open end (${DEFAULT_END_DECIDED})`);
+    const agrees = typeof row.default === "string"
+      ? reading === row.default
+      : typeof row.policy === "string" && (reading === row.policy || (Array.isArray(row.picks) && row.picks.includes(reading)));
+    if (!agrees) throw new Refusal(`${where} ruling.kore.default_end.readings: ${name} = ${reading}, against the registry row ${name} (entry ${String(row.entry)}, ${decision}) (${DEFAULT_END_DECIDED})`);
+  }
+  for (const name of Object.keys(readings)) {
+    if (!want.has(name)) throw new Refusal(`${where} ruling.kore.default_end.readings: ${name} = ${readings[name]} is the decided default of no id of the open end (${DEFAULT_END_DECIDED})`);
+  }
 }
 
 // DEFAULT_MODE_DOCUMENT and DEFAULT_END_DECIDED: the end of an entry's no-hypothesis document, and
 // whether it is default_end. `where` names the entry's file; `rows` gives the registry's rows, read
-// only at an entry with no [default] that states a default_end.
+// only at an entry with no [default] whose strict end is open.
 function noHypothesisEnd(entry: Record<string, unknown>, where: string, rows: () => RegistryRow[]): { end: End; defaultMode: boolean; decided?: true } {
   const kore = table(table(entry.ruling ?? {}, `${where} ruling`).kore, `${where} ruling.kore`);
   const strict = endOf(kore.end, `${where} ruling.kore.end`);
-  if (kore.default_end === undefined) return { end: strict, defaultMode: false };
-  const stated = defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
-  if (strict.open === undefined) throw new Refusal(`${where} ruling.kore.default_end: beside an end that is not open (../SCHEMA.md 2.3)`);
-  if (defaultsOf(entry).length > 0) return { end: stated.end, defaultMode: true };
-  if (!namesDecidedDefaults(strict.open, stated.readings, rows())) return { end: strict, defaultMode: false };
+  const stated = kore.default_end === undefined ? undefined : defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
+  if (stated !== undefined && strict.open === undefined) throw new Refusal(`${where} ruling.kore.default_end: beside an end that is not open (../SCHEMA.md 2.3)`);
+  if (defaultsOf(entry).length > 0) return stated === undefined ? { end: strict, defaultMode: false } : { end: stated.end, defaultMode: true };
+  if (strict.open === undefined) return { end: strict, defaultMode: false };
+  const want = decidedRowsOf(strict.open, rows());
+  if (want === undefined) return { end: strict, defaultMode: false };
+  if (stated === undefined) {
+    throw new Refusal(`${where}: every id of the open end is decided by the registry (${[...want.keys()].join(", ")}), and no [ruling.kore.default_end] states the end under those defaults (${DEFAULT_END_DECIDED})`);
+  }
+  checkDecidedReadings(want, stated.readings, where);
   return { end: stated.end, defaultMode: true, decided: true };
 }
 
@@ -1332,9 +1351,10 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["a default_end with no readings", entryOf(openOwn, { ...nomodelEnd }, single), "refused"],
   ];
   // DEFAULT_END_DECIDED: at an entry with no [default], the registry decides which end the document
-  // takes. Its strict ruling is never silently replaced: default_end is taken only where every open
-  // id has a decided registry default and the readings name exactly those; else the strict end. The
-  // fixtures above read no registry (it refuses if read), these the fixture registry.
+  // takes. Its strict ruling is never silently replaced: default_end is taken where every open id
+  // has a decided registry default and the readings name exactly those; a missing default_end or a
+  // mismatched reading there is refused; an undecided id keeps the strict end. The fixtures above
+  // read no registry (it refuses if read), these the fixture registry.
   const noRegistry = (): RegistryRow[] => { throw new Refusal("the registry is read"); };
   const decidedRows: RegistryRow[] = [
     { name: "fixture-point", entry: own, status: "decided", default: "first" },
@@ -1344,9 +1364,10 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   const bothNamed = { ...nomodelEnd, readings: { "fixture-point": "first", "other-point": "x" } };
   const decidedModes: [string, Record<string, unknown>, RegistryRow[], string][] = [
     ["no [default], every open id decided, the readings its defaults: default_end", entryOf({ open: [own, other] }, bothNamed, undefined), decidedRows, JSON.stringify({ end: nomodelEnd, defaultMode: true, decided: true })],
-    ["no [default], the readings not the decided defaults: the strict end", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "fixture-point": "second", "other-point": "x" } }, undefined), decidedRows, JSON.stringify({ end: { open: [own, other] }, defaultMode: false })],
-    ["no [default], the readings missing an open id's default: the strict end", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined), decidedRows, JSON.stringify({ end: { open: [own, other] }, defaultMode: false })],
-    ["no [default], an open id with no decided default: the strict end", entryOf({ open: [own, other] }, bothNamed, undefined), undecidedRows, JSON.stringify({ end: { open: [own, other] }, defaultMode: false })],
+    ["no [default], every open id decided, no default_end: refused", entryOf({ open: [own, other] }, undefined, undefined), decidedRows, "refused"],
+    ["no [default], every open id decided, a reading not the decided default: refused", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "fixture-point": "second", "other-point": "x" } }, undefined), decidedRows, "refused"],
+    ["no [default], every open id decided, a decided default not named: refused", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined), decidedRows, "refused"],
+    ["no [default], an open id with no decided default: keeps the strict end", entryOf({ open: [own, other] }, bothNamed, undefined), undecidedRows, JSON.stringify({ end: { open: [own, other] }, defaultMode: false })],
   ];
   for (const [name, entry, want, rows] of [
     ...modes.map(([n, e, w]): [string, Record<string, unknown>, string, () => RegistryRow[]] => [n, e, w, noRegistry]),
