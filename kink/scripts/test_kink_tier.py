@@ -182,9 +182,58 @@ class Selection(unittest.TestCase):
         self.assertEqual(chosen["packages"], ["kink-flow"])
         self.assertEqual(len(chosen["reasons"]), 1)
 
-    def test_the_narrowing_expression_and_check_commands(self):
-        self.assertEqual(tier.package_expr(["kink-a", "kink-b"]),
+    def test_a_crate_markdown_file_other_than_the_readme_is_the_crates(self):
+        self.assertEqual(select(["kink/crates/kink-native/reference/krypto.md"])["packages"],
+                         ["kink-campaign", "kink-corpus", "kink-flow", "kink-native"])
+
+    def test_a_crate_naming_another_crates_directory_is_selected(self):
+        src = sources(kink_pattern={"tests/a.rs": 'include_str!("../../kink-flow/src/x.rs")'},
+                      kink_patch={"src/lib.rs": 'include!("../../kink-flow/tests/t.rs")'})
+        chosen = select(["kink/crates/kink-flow/src/x.rs"], src)
+        self.assertEqual(chosen["packages"], ["kink-flow", "kink-pattern"])
+        # kink-patch's library names kink-flow's tests/, so its dependents follow.
+        self.assertEqual(select(["kink/crates/kink-flow/tests/t.rs"], src)["packages"],
+                         ["kink-campaign", "kink-corpus", "kink-flow", "kink-native",
+                          "kink-patch"])
+
+    def test_affected_sets_add_their_terms_where_a_trigger_matches(self):
+        sets = {"identity": {"paths": ["kink/crates/*/src/**", "kink/crates/*/Cargo.toml"],
+                             "light": ["binary_id(kink-campaign::identity)"]}}
+        chosen = tier.affected_selection(["kink/crates/kink-flow/src/a/b.rs"], CRATES,
+                                         sources(), sets)
+        self.assertEqual((chosen["packages"], chosen["sets"]), (["kink-flow"], ["identity"]))
+        self.assertIn("[affected.identity]", chosen["reasons"][0][1])
+        chosen = tier.affected_selection(["kink/crates/kink-flow/tests/a.rs"], CRATES,
+                                         sources(), sets)
+        self.assertEqual(chosen["sets"], [])
+        expr = tier.affected_expr(["kink-flow"], [sets["identity"]])
+        self.assertTrue(expr.startswith("package(kink-flow) | ("), expr)
+        self.assertIn("binary_id(kink-campaign::identity)", expr)
+        self.assertEqual(tier.affected_expr(["kink-a", "kink-b"], []),
                          "package(kink-a) | package(kink-b)")
+
+    def test_the_lint_holds_affected_sets_as_input_sets(self):
+        cfg = {"inputs": {"pins": {"paths": ["kink/scripts/kink-tier.py"], "light": ["binary(a)"]}},
+               "affected": {"walk": {"paths": ["kink/no-such-file/**"], "light": ["binary(b)"]}}}
+        seen = []
+
+        def matches(packages, expr):
+            seen.append(expr)
+            return ["x t"] if "binary(a)" in expr else []
+        saved, tier.nextest_matches = tier.nextest_matches, matches
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                problems = tier.lint_inputs(cfg, [])
+        finally:
+            tier.nextest_matches = saved
+        self.assertEqual(problems, [
+            "[affected.walk] trigger matches no tracked file: kink/no-such-file/**",
+            "[affected.walk] light term matches no test: binary(b)"])
+        self.assertTrue(seen[0].endswith("& (package(kink-native) | package(kink-patch) | "
+                                         "package(kink-flow) | package(kink-campaign))"))
+        self.assertTrue(seen[1].endswith(f"& ({tier.KINK})"), seen[1])
+
+    def test_the_check_commands(self):
         self.assertEqual(tier.check_command("lint", True), [tier.SCRIPT, "lint", "--portable"])
         self.assertEqual(tier.check_command("lint", False), [tier.SCRIPT, "lint"])
 
