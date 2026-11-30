@@ -40,6 +40,7 @@ fn a_minimal_manifest_takes_every_default() {
         manifest.budget,
         Budget {
             memory_mb: None,
+            resolve_memory_mb: None,
             time_ms: 10_000,
             max_depth: 100_000,
             work_factor: 5,
@@ -78,6 +79,38 @@ fn a_minimal_manifest_takes_every_default() {
     );
 }
 
+/// `[budget] resolve_memory_mb`, the declared peak of one mutation's resolution in MiB: absent
+/// where undeclared (a resolution is then charged `memory_mb`), a positive integer where written,
+/// and refused, naming the key, as zero, negative or not an integer.
+#[test]
+fn a_flow_declares_its_resolutions_peak_memory_in_mib() {
+    assert_eq!(
+        decode(&format!("{SPEC}[budget]\n"))
+            .unwrap()
+            .budget
+            .resolve_memory_mb,
+        None
+    );
+    assert_eq!(
+        decode(&format!("{SPEC}[budget]\nresolve_memory_mb = 512\n"))
+            .unwrap()
+            .budget
+            .resolve_memory_mb,
+        Some(512)
+    );
+    for (keys, message) in [
+        ("resolve_memory_mb = 0\n", "must be positive"),
+        ("resolve_memory_mb = -4\n", "must be positive"),
+        ("resolve_memory_mb = 2.5\n", "expected an integer"),
+    ] {
+        assert_error(
+            &format!("{SPEC}[budget]\n{keys}"),
+            "budget.resolve_memory_mb",
+            message,
+        );
+    }
+}
+
 #[test]
 fn every_key_decodes_to_its_value() {
     let manifest = decode(
@@ -96,6 +129,7 @@ work_factor = 3
 baseline_max_work = 20000
 baseline_max_polls = 3000000
 smt_resource_limit = 50000
+resolve_memory_mb = 512
 
 [[program]]
 id = "from-file"
@@ -117,6 +151,7 @@ text = "1 + 2"
         manifest.budget,
         Budget {
             memory_mb: None,
+            resolve_memory_mb: Some(512),
             time_ms: 250,
             max_depth: 7,
             work_factor: 3,
