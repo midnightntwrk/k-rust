@@ -1,0 +1,56 @@
+# The end the native kore.k must give the control c3235-kdmultiframe-t812-list-three-frames (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane MULTIFRAME); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries kk:t812-collection-patterns-two-frames [ruling.kore] (2) at a List
+# pattern of three frame variables, two before an element pattern and one after, at a list of three
+# items: a successor at each cut of the list into consecutive pieces in written order, six.
+module = "C3235-KDMULTIFRAME-T812-LIST-THREE-FRAMES"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+the tool adds nothing).
+The text: as c1909-kdlistpat-t38-list-two-frames's, but b of four arguments at (T, T, KItem, T), its
+one-value, no-confusion, apart and no-junk axioms accordingly, and the rewrite axiom
+a(concat(concat(concat(F1, F2), elem(X)), F3)) => b(F1, F2, X, F3), F1, F2 and F3 element variables of T,
+the library's List sort (kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c1904), and X of KItem:
+the left side kompile writes for L1 L2 ListItem(X) L3 (kk:t812-collection-patterns-two-frames
+[ruling.kore] (1)'s nesting). The start is a(concat(elem(1), concat(elem(2), elem(3)))), a(t) with t the
+list 1, 2, 3 in that order (kk:t34-collection-values [ruling] and [ruling.kore] (2)(b)).
+The point. A List pattern of more than one frame variable is a form K's text does not allow on a left
+side, but a KORE text holding it is valid and has one meaning (kk:t812-collection-patterns-two-frames
+[ruling], reason (3): three or more are more than one, and [ruling.kore] (5)); the text here is KORE
+written by hand, so [ruling.kore] rules it.
+The match. The rewrite axiom holds at every valuation of F1, F2, X and F3. By a's no-confusion axiom the
+left side denotes a(t) exactly where its concatenation denotes t. By t812 [ruling.kore] (2), concat being
+the concatenation of finite sequences, total and associative with unit its unit, a concatenation of
+element patterns and k frame variables in any nesting denotes the sequence of its parts read from left
+to right, and denotes a list m exactly at the valuations that cut m into consecutive pieces in that
+order, each element pattern one item and each frame a run of consecutive items, possibly empty. Here the
+parts are F1, F2, elem(X), F3: X is the item at a position i of t, F1 and F2 cut the items before i into
+two consecutive pieces (i ways), and F3 is the list of the items after i. At t:
+  i = 1, X = 1: F1 = F2 = .List, F3 the list 2, 3;
+  i = 2, X = 2: (F1, F2) = (.List, the list 1) or (the list 1, .List), F3 the list 3;
+  i = 3, X = 3: (F1, F2) = (.List, the list 1, 2), (the list 1, the list 2) or (the list 1, 2, .List),
+  F3 = .List.
+Six valuations. Elsewhere the left side denotes another list or nothing, and the axiom states nothing at
+a(t).
+The step. a(t) has a successor at each valuation, each one element by b's one-value axiom, and no other
+(t812 [ruling.kore] (4), kk:t02-step-successors [ruling.kore] (2) and (3)). No b-term is an a-term by
+the apart axiom, so each is final (kk:t06-final-configuration).
+The end: the six finals b(F1, F2, X, F3) above, each list in ../SCHEMA.md 2.3's normal form of a library
+collection (a convention, not a ruling): .List as unit, one item as its elem term, several right-nested
+under concat. No unsettled entry bears: t812, kk:t34-collection-values and kk:t405-hook-attribute are
+settled, unit, elem and concat are one element each by their hooks (kk:t405-hook-attribute [ruling] (A))
+and by their written sentences, a and b by their written sentences, and every right side has a value.
+The end is the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(Lblunit{}(), Lblunit{}(), \dv{SortKItem{}}("1"), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3"))))''',
+  '''Lblb{}(Lblunit{}(), Lblelem{}(\dv{SortKItem{}}("1")), \dv{SortKItem{}}("2"), Lblelem{}(\dv{SortKItem{}}("3")))''',
+  '''Lblb{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblunit{}(), \dv{SortKItem{}}("2"), Lblelem{}(\dv{SortKItem{}}("3")))''',
+  '''Lblb{}(Lblunit{}(), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("2"))), \dv{SortKItem{}}("3"), Lblunit{}())''',
+  '''Lblb{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("2")), \dv{SortKItem{}}("3"), Lblunit{}())''',
+  '''Lblb{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("2"))), Lblunit{}(), \dv{SortKItem{}}("3"), Lblunit{}())''',
+]
