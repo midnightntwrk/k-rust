@@ -738,9 +738,12 @@ reading = "kk:t804-float-inexact-arithmetic#nearest-even"
 labels = ["KORE-NATIVE.t804-inexact-arithmetic-rounding"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fArithFmt): the four operations at operands of two formats have a value
-# of a format the text does not name, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED).
-# Alternatives: no-value, t145-no-value-taken; rest, t145-rest-taken; both killed by
-# native/controls/c506-floatslice-t145-two-formats.
+# of a format the text does not name, the unnamed application since KDFLOAT7.
+# Alternatives: no-value, t145-no-value-taken, killed by native/controls/c506-floatslice-t145-two-formats;
+# rest, t145-rest-taken, killed by native/controls/c811-kdfloat7-unnamed-defined.
+# Since FLOATREM (2026-11-30) t145 and the row cover seven operations, %Float, ^Float and atan2Float
+# beside the four; kore.k's label reads the four alone, and the three answer ticketFloatPointUnread at
+# two formats until a rule of kore.k's reads them.
 [[default]]
 entry = "kk:t145-float-arith-two-formats"
 parameter = "float-arith-mixed-formats"
