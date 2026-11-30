@@ -10441,7 +10441,7 @@ mod tests {
                 .spawn(move || {
                     let validator = NativeValidator::bind(
                         input_test_support::load_path(
-                            &std::path::Path::new(input_test_support::DIR).join(file),
+                            &input_test_support::dir().join(file),
                             module,
                         ),
                         k_rust::kompile::CompileOptions::default(),
