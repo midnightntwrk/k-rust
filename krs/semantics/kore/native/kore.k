@@ -1101,7 +1101,9 @@ module KORE-NATIVE
   // A compiler erratum is a written sentence that the K text does not state, ruled by its exact
   // form; the theory read leaves it out whoever wrote the text, by the id of the entry that rules
   // it. Three entries rule one: kk:t100-ctor-unit [ruling.kore] (4), kk:t35-set-concat-overlap
-  // [ruling.kore] (4) and kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1).
+  // [ruling.kore] (4) and kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1). A held-open
+  // sentence, no erratum, is left out the same way, by the id of the entry that holds it open:
+  // kk:t207-hook-result-sort [ruling.kore] (3)'s first form (rule t207-held-open-cell-set-idem).
   // The shape test is one function, erratumOf. It reads an axiom's sort variables and its pattern,
   // never the axiom's attributes (each entry: "the sentence is the form"), and gives the id of the
   // entry whose form the sentence has, or "" where it has none, or ticketUnitUndeclared() where it
@@ -1117,7 +1119,8 @@ module KORE-NATIVE
   // theory as written, a fact where section 3 reads one: a variant of t100's form with an
   // exchanged inner pair, or whose symbols are applied with sort arguments, t100's sentences at a
   // symbol carrying no unit{}(e{}()), the idempotency axiom under a premise or at a sort that fails
-  // t35's test. t100's form with the axiom's sort parameters is no fact: its ticket (above).
+  // both t35's test and t207's first form (t207's second form, at a signature of its (7), is not
+  // read here: it stays, and a step that applies its f answers f's ticket). t100's form with the axiom's sort parameters is no fact: its ticket (above).
 
   syntax ErrCx    ::= errCx(Map, Map, List)         [symbol(errCx)]     // symbols, attributes, the cell declarations in scope
   syntax CellDecl ::= cellDecl(KoreSorts, KoreSort) [symbol(cellDecl)]  // a symbol declared with cell{}(): argument sorts, result sort
@@ -1174,6 +1177,22 @@ module KORE-NATIVE
     => "kk:t35-set-concat-overlap"
     requires hookOf(At, F) ==String "SET.concat" andBool c1Sym(Sy, At, F) andBool sigSSS(Sy, F, S)
              andBool instanceSort(Sy, At, Cs, S) ==K noSort
+  // kk:t207-hook-result-sort [ruling.kore] (3), its first form: the same shape, f declared with
+  // hook{}("SET.concat") at (S, S) : S, S declared with hook{}("SET.Set") and a cell collection's sort
+  // by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (instanceSort gives its instance), so
+  // apart from t35's rule above by instanceSort alone. It is no erratum but a held-open sentence:
+  // whether K's text states it is t207 (5)'s open point, so a text that writes it is read with it held
+  // out, under t207's name. No reading removes it from what the theory states at f: under hook-carries
+  // (the registry's decided default, hook-at-declared-sort) and rest it is not added back; dedup adds it
+  // back, and there it is true of dedup's union at every K (f(K, K) is the collection of K's instances,
+  // which is K), so the theory at f is the reading's own either way (t207 [ruling.kore] (3)). Left out
+  // here, it no longer stands on f's list of sentences (plainHook), where it answered KK-WAVE0-S2-HOOK-EQ.
+  rule [t207-held-open-cell-set-idem]: erratumOf(errCx(Sy, At, Cs), axiom { `kore'SortVars`(R:KoreId, .KoreSortVars) } \equals { S:KoreSort , R } (
+                  `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(K:KoreId, S), `kore'Patterns`(`kore'ElemVar`(K, S), .KorePatterns))) ,
+                  `kore'ElemVar`(K, S) ) _:KoreAttrs)
+    => "kk:t207-hook-result-sort"
+    requires hookOf(At, F) ==String "SET.concat" andBool sigSSS(Sy, F, S) andBool domainSort(At, S, "SET.Set")
+             andBool instanceSort(Sy, At, Cs, S) =/=K noSort
   // kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1): axiom{} \or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)),
   // \bottom{Y}()), up to renaming V, inj the symbol declared with sortInjection{}(), Y a cell
   // collection's sort and C its instance sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's
@@ -6740,11 +6759,20 @@ module KORE-NATIVE
   // its variables at the places the law names (the same variable where the law repeats one), and its
   // unit and inner concatenation by their hooks and sorts, not by name or by the sentence's
   // attributes. A premise is not read: an implication whose conclusion holds at every valuation holds.
+  // At a Set or a Map cell collection's sort S, F the symbol at S hooked with S's own domain's concat
+  // hook, the same sentences are read the same way (rule t405-hook-eq-order-cell-sort, below):
+  // kk:t405-hook-attribute [ruling.kore] (5) states kk:t34-collection-values's [ruling.kore] (2) at S
+  // (t34 [ruling.kore] (4)), its order sentences (b) included, and at a SET collection it states them
+  // "whichever answer the point below gets", kk:t207-hook-result-sort (5)'s shared instance: so under
+  // each of t207's readings the units and associativity at S are sentences the hook convention already
+  // states, and the written ones state nothing beside them. A List cell collection's sort is not read
+  // here (c1Sym's cellSym admits none: t207 (6)'s point).
   // Not decided here, and kept on F's eqTicket: a sentence of another form, Set's and Map's
-  // commutativity among them (which kompile 7.1.337 does not write), and every sentence at a cell
-  // collection's sort (kk:t405-hook-attribute [ruling.kore] (5), kk:t207-hook-result-sort (5)).
+  // commutativity among them (which kompile 7.1.337 does not write).
   // Set's idempotency sentence at the library's Set sort is no sentence of the theory
-  // (kk:t35-set-concat-overlap [ruling.kore] (4); erratumOf, section 3), so it never reaches here.
+  // (kk:t35-set-concat-overlap [ruling.kore] (4); erratumOf, section 3), nor at a Set cell
+  // collection's sort, where it is held open (kk:t207-hook-result-sort [ruling.kore] (3), rule
+  // t207-held-open-cell-set-idem, section 3): neither reaches here.
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax Map ::= ccKeep(Map, Map, Map)                       [function, total, symbol(ccKeep)]   // f |-> its eqn List, attributes, symbols
                | ccKeepKeys(Map, Map, Map, List)             [function, total, symbol(ccKeepKeys)]
@@ -6769,8 +6797,10 @@ module KORE-NATIVE
   rule ccUnitHook("SET.concat")  => "SET.unit"
   rule ccUnitHook("MAP.concat")  => "MAP.unit"
   rule ccUnitHook(_) => "" [owise]
-  // F at the library's signature (c1Sig alone: a cell collection's sort is not read here).
-  rule ccConcat(Sy, At, F:KoreSymbolId) => ccConcatHook(hookOf(At, F)) andBool c1Sig(Sy, At, {Sy:Map [ F ]}:>SymDecl, cSigOf(hookOf(At, F)))
+  // F at the library's signature (c1Sig), or at a Set or a Map cell collection's sort with its own
+  // domain's concat hook (c1Or's cellSym, as c1Sym reads it; kk:t405-hook-attribute [ruling.kore] (5),
+  // kk:t34-collection-values [ruling.kore] (4)).
+  rule [t405-hook-eq-order-cell-sort]: ccConcat(Sy, At, F:KoreSymbolId) => ccConcatHook(hookOf(At, F)) andBool c1Or(c1Sig(Sy, At, {Sy:Map [ F ]}:>SymDecl, cSigOf(hookOf(At, F))), Sy, At, F)
     requires F in_keys(Sy)
   rule ccConcat(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule ccKeep(E, At, Sy) => ccKeepKeys(E, At, Sy, keys_list(E))
