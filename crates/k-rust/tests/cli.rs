@@ -9363,9 +9363,11 @@ fn krun_executes_hook_edges_to_the_backend_results() {
 }
 
 /// Whether a String holds a surrogate code point the definition does not settle (K's string
-/// syntax writes one, KORE's literals cannot): `chrChar(55296)` is the open point
-/// chrchar-surrogate-number, whose default is `no-value`. A default-mode run takes it and
-/// records it, so the rule that writes `chrChar(55296)` applies
+/// syntax writes one, KORE's literals cannot): `chrChar(55296)` rests on the open point
+/// string-surrogate-code-points (kk:t802-string-surrogate-characters, whose readings
+/// kk:t712-chrchar-surrogate's are), whose default `scalar-values-only` gives no character the
+/// number 55296. A default-mode run takes it and records it, so the rule that writes
+/// `chrChar(55296)` applies
 /// with no value on its right-hand side. That step takes rule-blocks-with-undefined-result's
 /// default `applied-blocks` (kk:t03-applied-rule-blocks), a decided reading the run records
 /// too: `surrogate` has no successor and is not final, so the run has no final state and
@@ -9373,9 +9375,11 @@ fn krun_executes_hook_edges_to_the_backend_results() {
 /// the run kept the application unevaluated, with an unsupported-hook warning, recording
 /// nothing (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value
 /// at a `rest` row in default mode). Moved again: `no-value` was krust's pick at the row decided
-/// `rest`, and is now its default, the same value, no pick (cause: KCore's rel51).
+/// `rest`, and is now its default, the same value, no pick (cause: KCore's rel51). Moved: the
+/// reading recorded was kk:t712's own row's `no-value`, now an alias of
+/// string-surrogate-code-points' `scalar-values-only`, the same value (cause: CHRROWS).
 #[test]
-fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
+fn krun_takes_the_default_scalar_values_only_at_chr_of_a_surrogate() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference/hooks");
     let (output, readings) =
         output_with_readings(Command::new(env!("CARGO_BIN_EXE_krust")).args([
@@ -9406,9 +9410,9 @@ fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
     assert_eq!(
         readings,
         [
-            "chrchar-surrogate-number=no-value",
             APPLIED_BLOCKS_READING,
-            START_COUNTER_READING
+            START_COUNTER_READING,
+            "string-surrogate-code-points=scalar-values-only"
         ],
         "{stdout}"
     );
@@ -9716,17 +9720,19 @@ endmodule
 /// byte and gives its code. Whichever is listed first, the run reads `A` once, gives `"65"`, and
 /// writes nothing, the one outcome an evaluation of the definition has.
 ///
-/// The `Unspecified` application is `tchr(-1)`, the definition's own `total` symbol hooked to
-/// `STRING.chr` at a number that is no code point: the registry row chr-ord-off-range decides
-/// `no-value` there, which the `total` declaration excludes, so the hook declines with a
-/// defined value it does not compute and takes no reading, the same in strict and default
-/// mode, and the equations run. Moved: the vehicle was `substrString` at a reversed range,
-/// which the registry row substr-start-after-end now decides as `""`, so the equations never
-/// ran there.
+/// The `Unspecified` application is `tchr(55296)`, the definition's own `total` symbol hooked
+/// to `STRING.chr` at a surrogate's number: the registry row string-surrogate-code-points'
+/// default `scalar-values-only` gives no value there, which the `total` declaration excludes,
+/// so the hook declines with a defined value it does not compute and takes no reading, the
+/// same in strict and default mode, and the equations run. Moved: the vehicle was `substrString`
+/// at a reversed range, which the registry row substr-start-after-end now decides as `""`, so
+/// the equations never ran there. Moved again: it was `tchr(-1)`, a number that is no code
+/// point, while kk:t174 was a registry row; settled, the hook gives `\bottom` there and the
+/// equations never run (cause: CHRROWS).
 #[test]
 fn krun_undoes_the_console_effects_of_a_failed_unspecified_attempt() {
-    const RECURRING: &str = r#"rule tchr(I) => keep(#write(2, "E1 wrote\n"), keep(#getc(#stdin), tchr(I))) requires I <Int 0"#;
-    const READING: &str = r#"rule tchr(I) => code(#getc(#stdin)) requires I <Int 0"#;
+    const RECURRING: &str = r#"rule tchr(I) => keep(#write(2, "E1 wrote\n"), keep(#getc(#stdin), tchr(I))) requires I >=Int 55296"#;
+    const READING: &str = r#"rule tchr(I) => code(#getc(#stdin)) requires I >=Int 55296"#;
     let (root, definition) = fixture();
     let input = root.join("a.attempt");
     fs::write(&input, "a").unwrap();
@@ -9753,14 +9759,14 @@ module ATTEMPT
   syntax String ::= tchr(Int) [function, total, hook(STRING.chr)]
   {}
   {}
-  rule <k> a => r(tchr(n(-1))) </k>
+  rule <k> a => r(tchr(n(55296))) </k>
 endmodule
 "#,
                 equations[0], equations[1]
             ),
         )
         .unwrap();
-        // The hook takes no reading at `tchr(-1)`: a strict run does not stop there, and runs
+        // The hook takes no reading at `tchr(55296)`: a strict run does not stop there, and runs
         // as the default-mode run does. It is granted only the reading its start rests on,
         // start-counter's `initializer-value`, without which it stops at the start.
         let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
@@ -9814,15 +9820,18 @@ endmodule
 }
 
 /// Run `krust krun` on the program `a` of the module `ATTEMPT` written to `definition` with
-/// `rules`, with the console on and `stdin` as its input. The program is `r(tchr(-2))`, at the
-/// `Unspecified` application of `krun_undoes_the_console_effects_of_a_failed_unspecified_attempt`:
-/// `tchr` is the definition's own `total` symbol hooked to `STRING.chr`, and at a negative
-/// number the registry row chr-ord-off-range decides `no-value`, which the declaration excludes,
-/// so the hook declines, taking no reading in any mode, and `rules`' equations run. The tests'
-/// self-applications need that hooked application: at a plain function of the definition with
-/// the same equations, `keep(T, A)` re-applies `A`'s equations to itself without end. (Moved: it
-/// was `substrString` at a reversed range, which the registry row substr-start-after-end now
-/// decides as `""`, so the equations never ran there.)
+/// `rules`, with the console on and `stdin` as its input. The program is `r(tchr(55297))`, at
+/// the `Unspecified` application of
+/// `krun_undoes_the_console_effects_of_a_failed_unspecified_attempt`: `tchr` is the definition's
+/// own `total` symbol hooked to `STRING.chr`, and at a surrogate's number (55297 and 55299 here)
+/// the registry row string-surrogate-code-points' default `scalar-values-only` gives no value,
+/// which the declaration excludes, so the hook declines, taking no reading in any mode, and
+/// `rules`' equations run. The tests' self-applications need that hooked application: at a
+/// plain function of the definition with the same equations, `keep(T, A)` re-applies `A`'s
+/// equations to itself without end. (Moved: it was `substrString` at a reversed range, which
+/// the registry row substr-start-after-end now decides as `""`, so the equations never ran
+/// there. Moved again: the numbers were -2 and -4, no code points, while kk:t174 was a registry
+/// row; settled, the hook gives `\bottom` there and the equations never run; cause: CHRROWS.)
 fn run_attempt_module(definition: &Path, input: &Path, rules: &str, stdin: &[u8]) -> Output {
     fs::write(
         definition,
@@ -9840,7 +9849,7 @@ module ATTEMPT
   rule keep(_, X) => X
   syntax String ::= tchr(Int) [function, total, hook(STRING.chr)]
   {rules}
-  rule <k> a => r(tchr(n(-2))) </k>
+  rule <k> a => r(tchr(n(55297))) </k>
 endmodule
 "#
         ),
@@ -9866,15 +9875,15 @@ endmodule
 
 /// A value an attempt computed with a console effect is computed again, effect included, when
 /// the next equation needs it: the failed attempt's effect was undone, so reusing the value
-/// without the effect would lose it. `T = tchr(-4)` writes `T wrote` and is `"t"`; `A =
-/// tchr(-2)` first tries `keep(T, A)`, which fails, then `keep(T, "v")`. The run ends with
+/// without the effect would lose it. `T = tchr(55299)` writes `T wrote` and is `"t"`; `A =
+/// tchr(55297)` first tries `keep(T, A)`, which fails, then `keep(T, "v")`. The run ends with
 /// `"v"` and `T wrote` written once.
 #[test]
 fn krun_repeats_the_effects_of_a_value_a_failed_attempt_computed() {
     const RULES: &str = r#"
-  rule tchr(I) => keep(#write(2, "T wrote\n"), "t") requires I ==Int -4
-  rule tchr(I) => keep(tchr(-4), tchr(I)) requires I ==Int -2
-  rule tchr(I) => keep(tchr(-4), "v") requires I ==Int -2
+  rule tchr(I) => keep(#write(2, "T wrote\n"), "t") requires I ==Int 55299
+  rule tchr(I) => keep(tchr(55299), tchr(I)) requires I ==Int 55297
+  rule tchr(I) => keep(tchr(55299), "v") requires I ==Int 55297
 "#;
     let (root, definition) = fixture();
     let input = root.join("a.attempt");
@@ -9901,7 +9910,7 @@ fn krun_repeats_the_effects_of_a_value_a_failed_attempt_computed() {
 /// result when the budget runs out (`BudgetPolicy::KeepPartial`), and a rule condition is
 /// simplified failing then (`BudgetPolicy::Fail`). It fails only when that comparison is removed
 /// as well.
-/// `T = tchr(-4)` reads standard input; `g`'s condition asks for `T`. Whether `A = tchr(-2)`
+/// `T = tchr(55299)` reads standard input; `g`'s condition asks for `T`. Whether `A = tchr(55297)`
 /// computes `T` before `g` (`g(T)`) or not (`g("")`), the condition is the same and `g` stays
 /// unevaluated.
 #[test]
@@ -9912,16 +9921,16 @@ fn krun_decides_a_condition_alike_whether_the_execution_computed_its_value_befor
   syntax String ::= rd(IOString) [function]
   rule rd(S:String) => S
   syntax String ::= g(String) [function]
-  rule g(_) => "seen" requires lengthString(tchr(-4)) ==Int 0
-  rule tchr(I) => rd(#read(#stdin, 1)) requires I ==Int -4
-  rule tchr(I) => {a} requires I ==Int -2
+  rule g(_) => "seen" requires lengthString(tchr(55299)) ==Int 0
+  rule tchr(I) => rd(#read(#stdin, 1)) requires I ==Int 55299
+  rule tchr(I) => {a} requires I ==Int 55297
 "#
         )
     };
     let (root, definition) = fixture();
     let input = root.join("a.attempt");
     fs::write(&input, "a").unwrap();
-    let results = ["g(tchr(-4))", r#"g("")"#].map(|a| {
+    let results = ["g(tchr(55299))", r#"g("")"#].map(|a| {
         let output = run_attempt_module(&definition, &input, &rules(a), b"");
         let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -9937,9 +9946,9 @@ fn krun_decides_a_condition_alike_whether_the_execution_computed_its_value_befor
 }
 
 /// A failed evaluation that read standard input is not reused once the console has moved on:
-/// its attempts read input that a later evaluation reads differently. `F = tchr(-4)` is `g` of
-/// one byte read, with `g("x") = F +String ""` (no value: `F` is open) and `g("y") = "v"`; `A =
-/// tchr(-2)` is `F +String (read +String F)` on the input `"xy"`. The
+/// its attempts read input that a later evaluation reads differently. `F = tchr(55299)` is `g`
+/// of one byte read, with `g("x") = F +String ""` (no value: `F` is open) and `g("y") = "v"`;
+/// `A = tchr(55297)` is `F +String (read +String F)` on the input `"xy"`. The
 /// first `F` reads `"x"` and fails, its read undone; the read in `A` takes `"x"`; the second `F`
 /// reads `"y"` and is `"v"`. Both evaluations of `F` are made by the execution's own
 /// simplification, under the same options, solver and assumptions, so only the console's checks
@@ -9951,10 +9960,10 @@ fn krun_does_not_reuse_a_failed_evaluation_that_read_stdin_after_the_console_mov
   syntax String ::= rd(IOString) [function]
   rule rd(S:String) => S
   syntax String ::= g(String) [function]
-  rule g(Z) => tchr(-4) +String "" requires Z ==String "x"
+  rule g(Z) => tchr(55299) +String "" requires Z ==String "x"
   rule g(Z) => "v" requires Z ==String "y"
-  rule tchr(I) => g(rd(#read(#stdin, 1))) requires I ==Int -4
-  rule tchr(I) => tchr(-4) +String (rd(#read(#stdin, 1)) +String tchr(-4)) requires I ==Int -2
+  rule tchr(I) => g(rd(#read(#stdin, 1))) requires I ==Int 55299
+  rule tchr(I) => tchr(55299) +String (rd(#read(#stdin, 1)) +String tchr(55299)) requires I ==Int 55297
 "#;
     let (root, definition) = fixture();
     let input = root.join("a.attempt");
@@ -16937,11 +16946,11 @@ endmodule
 /// unsupported while the entry had no registry row). `L[I <- V]` past the end,
 /// `range`, `updateList` past the end and
 /// at a negative index, `L[I]` past the end and `makeList` of a negative length are the open
-/// point list-off-range (kk:t356-list-off-range), and `ordChar("ab")` and `chrChar(-1)` the open
-/// point chr-ord-off-range (kk:t174-chr-off-range): a default-mode proof takes their `no-value`
+/// point list-off-range (kk:t356-list-off-range): a default-mode proof takes their `no-value`
 /// and proves their claims, and a strict one proves none of them. The controls stay proven: an
 /// in-range update and replacement, and the sites whose undefinedness the text states (`/Int`
-/// by zero, `replaceAtBytes` whose end is below 0 or past the length), where `\bottom` is
+/// by zero, `replaceAtBytes` whose end is below 0 or past the length, and `ordChar("ab")` and
+/// `chrChar(-1)`, kk:t174-chr-off-range, settled), where `\bottom` is
 /// determined. The claim that `gu(L, 5)`
 /// reaches some result (`upd-some`) holds in every model, the yes one where the update has a
 /// value and the `owise` one where it has none, and is proven along both branches: the proof
@@ -17041,8 +17050,7 @@ endmodule
     // The `LIST` updates and ranges off the list are the open point list-off-range
     // (kk:t356-list-off-range), no class: a default-mode proof takes its `no-value`, proves the
     // `owise` claims on it and warns; a strict one takes no reading and proves none of them.
-    // `ordChar("ab")` and `chrChar(-1)` are likewise the open point chr-ord-off-range
-    // (kk:t174-chr-off-range), and `replaceAtBytes` at the end bound replaceat-end-bound
+    // `replaceAtBytes` at the end bound is likewise replaceat-end-bound
     // (kk:t178-replaceat-end-bound), and `replaceAtBytes` at a negative start whose end is an
     // index bytes-negative-start (kk:t447-replaceat-memset-negative-start), whose `no-value` makes
     // the `yes` rule's `requires` false, and `substrString("abc", 1, 1)` substr-empty-range-inside
@@ -17052,14 +17060,16 @@ endmodule
     // both modes, `rpl-negative` undecided while bytes-negative-start was (t447 no-value:
     // recorded); `ss-empty` and `ss-other` were undecided and are proven and disproved in the
     // default mode (cause: KCore's row substr-empty-range-inside, default `empty-range`, `""`).
+    // Moved: `ordChar("ab")` and `chrChar(-1)` were the registry row of kk:t174-chr-off-range,
+    // whose `no-value` a default-mode proof took to prove `ord-owise` and `chr-owise`, and a
+    // strict one proved neither; settled, their `\bottom` is stated, and both are proven in
+    // both modes reading nothing (cause: CHRROWS).
     let read_in_default_mode = [
         "upd-owise",
         "upd-negative",
         "rng-owise",
         "ul-owise",
         "ul-negative",
-        "ord-owise",
-        "chr-owise",
         "rpl-tail-yes",
         "rpl-negative",
         "ss-empty",
@@ -17083,7 +17093,6 @@ endmodule
     }
     for (parameter, reading) in [
         ("list-off-range", "no-value"),
-        ("chr-ord-off-range", "no-value"),
         ("replaceat-end-bound", "description"),
         ("bytes-negative-start", "no-value"),
         ("substr-empty-range-inside", "empty-range"),
@@ -17124,7 +17133,13 @@ endmodule
         assert_undecided(&verdicts, claim, &output);
     }
     assert!(!output.contains("find-past-end"), "{output}");
-    for claim in ["fnd-past", "fnd-negative", "fch-negative"] {
+    for claim in [
+        "fnd-past",
+        "fnd-negative",
+        "fch-negative",
+        "ord-owise",
+        "chr-owise",
+    ] {
         assert_eq!(
             claim_verdict(&strict, claim, &strict_output),
             "proven",
@@ -17137,6 +17152,8 @@ endmodule
         "get-owise",
         "make-owise",
         "div-owise",
+        "ord-owise",
+        "chr-owise",
         "rpl-in-range",
         "rpl-past",
         "rpl-before",
@@ -17183,8 +17200,9 @@ endmodule
     let (verdicts, output) =
         claim_verdicts_with(&vacuous, "OUTSIDE", "VACUOUS-SPEC", &["--allow-vacuous"]);
     // list-off-range's `no-value`, which a default-mode proof takes, makes these `requires`
-    // false, as `L[5]`'s, and so does chr-ord-off-range's at `ordChar("ab")` (moved: `vac-ord`
-    // was undecided, `outside-domain`), bytes-negative-start's at `replaceAtBytes(.., -1, ..)`
+    // false, as `L[5]`'s, and so does `ordChar("ab")`'s stated no value (kk:t174-chr-off-range,
+    // settled; moved: `vac-ord` was undecided, `outside-domain`, then proven from the default of
+    // kk:t174's former row), bytes-negative-start's at `replaceAtBytes(.., -1, ..)`
     // (moved, t447 no-value: recorded; `vac-rpl` was undecided while the parameter was), and
     // substr-empty-range-inside's `empty-range` at `substrString("abc", 1, 1)`, `""` (moved:
     // `vac-ss` was undecided; cause: KCore's row substr-empty-range-inside), and

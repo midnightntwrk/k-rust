@@ -108,7 +108,7 @@ endmodule
 /// `Base2String` in a radix outside `2..36`: a `LIST` update off its range is no class but the
 /// parameter list-off-range (kk:t356-list-off-range), a reading no seed changes. Moved:
 /// `ordChar` off one code point (`ord`, and `cnd`, the condition whose rule gives way to its
-/// `owise` rule) is the parameter chr-ord-off-range (kk:t174-chr-off-range), and
+/// `owise` rule) has no value, kk:t174-chr-off-range settled (before CHRROWS a registry row), and
 /// `replaceAtBytes` (`rpl`) no longer has an `outside-domain` region: at a negative index whose
 /// end is an index it is the parameter bytes-negative-start
 /// (kk:t447-replaceat-memset-negative-start, default `no-value`, which a default-mode run takes
@@ -296,11 +296,13 @@ const CONTROLS: &[Program] = &[
     // kk:t174-chr-off-range). `rpl(-1)` was a refusal, labelled `t447`, while its entry had no
     // registry row, then a stop while bytes-negative-start was undecided; its default run now
     // takes `no-value`, records it, and has no successor (t447 no-value: recorded), which no
-    // seed changes.
+    // seed changes. Moved: `ord("ab")` and `cnd("ab")` were labelled by kk:t174's registry
+    // row; the entry settled, `ordChar("ab")` has no value, determined, and they are labelled
+    // by the entry (cause: CHRROWS).
     program("replaceat-end-bound", GAP, "rpl(1)"),
     program("bytes-negative-start", GAP, "rpl(-1)"),
-    program("chr-ord-off-range", GAP, r#"ord("ab")"#),
-    program("chr-ord-off-range", GAP, r#"cnd("ab")"#),
+    program("kk:t174-chr-off-range", GAP, r#"ord("ab")"#),
+    program("kk:t174-chr-off-range", GAP, r#"cnd("ab")"#),
     // Moved from the probes, where they were `outside-domain`: `sub(1)`, an empty range strictly
     // inside, reads `empty-range` of substr-empty-range-inside (KCore's row of
     // kk:t171-substr-empty-range), recorded and no class. `fnd(-1)` read `rest` of

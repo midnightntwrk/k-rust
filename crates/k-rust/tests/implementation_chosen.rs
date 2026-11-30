@@ -796,8 +796,9 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
     assert_marked(OUTSIDE_BOTTOM, "upd(0)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "rng(1)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "ul(0)", &[]);
-    // Moved: `ordChar("ab")` is the open point chr-ord-off-range (kk:t174-chr-off-range), a
-    // reading, no longer an `outside-domain` mark (`the_registered_hook_points_are_readings_not_marks`).
+    // Moved: `ordChar("ab")` has no value (kk:t174-chr-off-range, settled), no longer an
+    // `outside-domain` mark, and since CHRROWS no reading of a row either
+    // (`the_registered_hook_points_are_readings_not_marks`).
     assert_marked(OUTSIDE_BOTTOM, r#"ord("ab")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"ord("a")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"s2i("x")"#, &outside("STRING.string2int"));
@@ -2330,8 +2331,7 @@ fn the_list_and_power_points_are_readings_not_marks() {
 }
 
 /// kk:t174-chr-off-range, kk:t206-collection-order-choice, kk:t178-replaceat-end-bound and
-/// kk:t445-bytes2int-empty: `ordChar("ab")` and `chrChar(-1)` (chr-ord-off-range, `no-value`),
-/// `choice(.Map)` (collection-order-and-choice, `empty-no-value`), `replaceAtBytes` whose end is
+/// kk:t445-bytes2int-empty: `choice(.Map)` (collection-order-and-choice, `empty-no-value`), `replaceAtBytes` whose end is
 /// the length (replaceat-end-bound, `description`, the replaced `Bytes`) and
 /// `Bytes2Int(.Bytes, BE, Unsigned)` (bytes-to-int-empty, `zero`) are open points whose default a
 /// default-mode run takes and records on every leaf, with no mark. A strict run stops at each,
@@ -2344,12 +2344,22 @@ fn the_list_and_power_points_are_readings_not_marks() {
 /// (kk:t03-applied-rule-blocks): the start has no successor and is not final, where under
 /// `undefined-rhs-does-not-block` it would be final. Each such leaf records it beside the
 /// point's reading; `rpl(1)` and `b2i` step to a value and take no such reading.
+///
+/// `ordChar("ab")` and `chrChar(-1)` have no value (kk:t174-chr-off-range, settled), no point of
+/// the hook: their step reads rule-blocks-with-undefined-result alone, recording its
+/// `applied-blocks` with no mark, and a strict run stops there, at that row. Moved: they were
+/// kk:t174's registry row, `no-value` recorded beside `applied-blocks`, and a strict run stopped
+/// at that row (cause: CHRROWS).
 #[test]
 fn the_registered_hook_points_are_readings_not_marks() {
     let source = OUTSIDE_BOTTOM;
+    let (blocking, applied) = (
+        "rule-blocks-with-undefined-result",
+        "applied-blocks",
+    );
     for (program, parameter, reading, total, blocks) in [
-        (r#"ord("ab")"#, "chr-ord-off-range", "no-value", false, true),
-        ("chr(-1)", "chr-ord-off-range", "no-value", false, true),
+        (r#"ord("ab")"#, blocking, applied, false, false),
+        ("chr(-1)", blocking, applied, false, false),
         (
             "cho",
             "collection-order-and-choice",

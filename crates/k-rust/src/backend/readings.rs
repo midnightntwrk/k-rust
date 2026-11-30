@@ -205,17 +205,19 @@ mod tests {
 
     /// A pick's row carries `"pick":true` and keeps its other keys; a decided reading of the
     /// same name at another row (`no-value` at int-pow-negative) carries no mark, and a report of
-    /// decided readings only is written as before. Moved: chrchar-surrogate-number's `no-value`
+    /// decided readings only is written as before. Moved: kk:t712's former row's `no-value`
     /// carries no mark, the row's default now, and find-negative-index's `from-start` is no
     /// pick, no row now (cause: KCore's rel51). Moved: replaceat-empty-off-range's `letter`
     /// carries no mark, the row decided `description`, and string-count-overlapping-occurrences'
     /// `left-to-right` stands for a recorded pick (cause: KCore's rel44a). Moved:
     /// string-count-overlapping-occurrences' `left-to-right` carries no mark, the row's default
-    /// now (cause: KCore's rel64).
+    /// now (cause: KCore's rel64). Moved: the reading at `chrChar` of a surrogate's number is
+    /// string-surrogate-code-points' default `scalar-values-only`, no mark, kk:t712's row gone
+    /// (cause: CHRROWS).
     #[test]
     fn the_report_marks_krusts_picks_on_their_rows() {
         let row = |parameter, reading| ParameterReading { parameter, reading };
-        let surrogate = row("chrchar-surrogate-number", "no-value");
+        let surrogate = row("string-surrogate-code-points", "scalar-values-only");
         let float_to_int = row("float-to-int-non-finite", "unspecified");
         let letter = row("replaceat-empty-off-range", "letter");
         let overlap = row("string-count-overlapping-occurrences", "left-to-right");
@@ -228,8 +230,6 @@ mod tests {
         assert_eq!(
             rows,
             serde_json::json!([
-                {"parameter": "chrchar-surrogate-number", "reading": "no-value",
-                 "entry": entry("chrchar-surrogate-number")},
                 {"parameter": "float-to-int-non-finite", "reading": "unspecified",
                  "entry": entry("float-to-int-non-finite"), "pick": true},
                 {"parameter": "int-pow-negative", "reading": "no-value",
@@ -240,6 +240,8 @@ mod tests {
                  "entry": entry("replaceat-empty-off-range")},
                 {"parameter": "string-count-overlapping-occurrences", "reading": "left-to-right",
                  "entry": entry("string-count-overlapping-occurrences")},
+                {"parameter": "string-surrogate-code-points", "reading": "scalar-values-only",
+                 "entry": entry("string-surrogate-code-points")},
             ])
         );
         assert!(!report_json(&[power, surrogate, residue, letter, overlap]).contains("pick"));

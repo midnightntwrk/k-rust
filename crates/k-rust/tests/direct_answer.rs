@@ -852,16 +852,30 @@ fn compile(source: &str, program: &str) -> (String, String) {
     (artifacts.definition_kore, start)
 }
 
-/// A strict run stopped at an open point (chrChar off its range, the parameter
-/// chr-ord-off-range) answers the strict-stop ticket, never `open`: krust does not run the
-/// readings to compare their ends. The contrast, chrChar inside its range, answers finals.
+/// A strict run stopped at an open point (chrChar of a surrogate's number, the parameter
+/// string-surrogate-code-points) answers the strict-stop ticket, never `open`: krust does not
+/// run the readings to compare their ends. The contrast, chrChar inside its range, answers
+/// finals. Moved: the stop was chrChar off its range, kk:t174's former row; settled, it has no
+/// value and the strict run stops at the step's rule-blocks-with-undefined-result instead
+/// (cause: CHRROWS).
 #[test]
 fn a_strict_stop_is_unsupported_until_the_readings_are_compared() {
+    let (definition, start) = compile(HOOKS, "chr(55296)");
+    match answer(&definition, "MAIN", &start) {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("string-surrogate-code-points"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
     let (definition, start) = compile(HOOKS, "chr(-1)");
     match answer(&definition, "MAIN", &start) {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
-            assert!(cause.contains("chr-ord-off-range"), "{cause}");
+            assert!(
+                cause.contains("rule-blocks-with-undefined-result"),
+                "{cause}"
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -1114,21 +1128,26 @@ fn a_marks_answer_names_its_row() {
     );
 }
 
-/// A default run past chrChar's range takes the registry's reading of chr-ord-off-range and the
-/// record names it by its full id; the same text in strict mode stops there and the record
-/// names no reading. Under `no-value` the rule `chr(N) => done(chrChar(N))` applies with no value
-/// on its right-hand side, so the run also takes rule-blocks-with-undefined-result's default
-/// `applied-blocks` (kk:t03-applied-rule-blocks): `chr(-1)` has no successor and is not final,
-/// so the run has no final state, where under `undefined-rhs-does-not-block` `chr(-1)` would be
-/// one. The record names both.
+/// A default run at chrChar of a surrogate's number takes the registry's reading of
+/// string-surrogate-code-points and the record names it by its full id; the same text in strict
+/// mode stops there and the record names no reading. Under `scalar-values-only` the rule
+/// `chr(N) => done(chrChar(N))` applies with no value on its right-hand side, so the run also
+/// takes rule-blocks-with-undefined-result's default `applied-blocks`
+/// (kk:t03-applied-rule-blocks): `chr(55296)` has no successor and is not final, so the run has
+/// no final state, where under `undefined-rhs-does-not-block` it would be one. The record names
+/// both. Moved: the text was `chr(-1)`, which recorded kk:t174's former row's `no-value`; settled,
+/// it records `applied-blocks` alone (cause: CHRROWS).
 #[test]
 fn a_default_run_records_its_readings_and_a_strict_run_none() {
-    let (definition, start) = compile(HOOKS, "chr(-1)");
+    let (definition, start) = compile(HOOKS, "chr(55296)");
     let default =
         direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
     assert_eq!(
         default.readings,
-        [APPLIED_BLOCKS, "kk:t174-chr-off-range#no-value"],
+        [
+            APPLIED_BLOCKS,
+            "kk:t802-string-surrogate-characters#scalar-values-only"
+        ],
         "{:?}",
         default.answer
     );
@@ -1195,11 +1214,13 @@ fn pick(row: &str, pick: &str) -> PickOutput {
 
 /// A default run's record names, beside its readings, krust's own picks at rows whose choice
 /// gives `rest`, by row and pick: `unspecified` at `Float2Int` of NaN (float-to-int-non-finite,
-/// the hook declared `total`). A run reading only decided rows (chr-ord-off-range's `no-value`
-/// at chrChar(-1), and the `applied-blocks` of rule-blocks-with-undefined-result its step then
-/// takes, kk:t03; chrchar-surrogate-number's default `no-value` at chrChar(55296)) and a strict
-/// run record none, and the document writes `picks` as `[]`. A find from a negative index
-/// searches from 0 and reads no row. Moved: chrChar(55296) recorded the pick `no-value` and
+/// the hook declared `total`). A run reading only decided rows (the `applied-blocks` of
+/// rule-blocks-with-undefined-result at the step that writes chrChar(-1), which has no value,
+/// kk:t174 settled; string-surrogate-code-points' default `scalar-values-only` at chrChar(55296))
+/// and a strict run record none, and the document writes `picks` as `[]`. A find from a
+/// negative index searches from 0 and reads no row. Moved: chrChar(-1) also recorded kk:t174's
+/// former row's `no-value`, and chrChar(55296) kk:t712's former row's (cause: CHRROWS). Moved:
+/// chrChar(55296) recorded the pick `no-value` and
 /// find(-1) the pick `from-start` of find-negative-index; the first is now the row's default,
 /// the second the value of a settled entry, no row (cause: KCore's rel51).
 #[test]
@@ -1225,18 +1246,17 @@ fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
     let (definition, start) = compile(PICKS, "chr(-1)");
     let decided =
         direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
-    assert_eq!(
-        decided.readings,
-        [APPLIED_BLOCKS, "kk:t174-chr-off-range#no-value"],
-        "{decided:?}"
-    );
+    assert_eq!(decided.readings, [APPLIED_BLOCKS], "{decided:?}");
     assert!(decided.picks.is_empty(), "{decided:?}");
     let document = serde_json::to_value(decided.document().unwrap()).unwrap();
     assert_eq!(document["picks"], json!([]));
     for (program, readings) in [
         (
             "chr(55296)",
-            &[APPLIED_BLOCKS, "kk:t712-chrchar-surrogate#no-value"][..],
+            &[
+                APPLIED_BLOCKS,
+                "kk:t802-string-surrogate-characters#scalar-values-only",
+            ][..],
         ),
         ("find(-1)", &[][..]),
     ] {

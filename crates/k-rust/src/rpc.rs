@@ -6987,7 +6987,7 @@ endmodule
     /// default `left-to-right`, and at the empty needle the defaults of count-empty-needle
     /// (`description`) and search-at-length (`occurs-at-length`). A run that takes a decided
     /// reading only (rule-with-two-priorities' `priority-smaller`) lists no `picks`. Moved: the
-    /// pick was chrchar-surrogate-number's `no-value` at `chrChar(55296)`, now that row's default
+    /// pick was kk:t712's former row's `no-value` at `chrChar(55296)`, then that row's default
     /// and no pick (cause: KCore's rel51), then replaceat-empty-off-range's `letter` at
     /// `replaceAtBytes(abcd, 5, "")`, now no pick, the row decided `description` (cause: KCore's
     /// rel44a), and then string-count-overlapping-occurrences' `left-to-right`, now that row's
