@@ -102,6 +102,9 @@ t423-condnf-overload-interim-taken = ["silent"]
 # answered again, and the carried cut dropped.
 t423-condnf-var-cut-interim-taken = ["silent"]
 t423-condnf-var-cut-carry-dropped = ["silent"]
+# SPLITGATE: the split taken where the verdict rests on a fact kore.k does not read (a hooked
+# symbol's, which the hook convention's equations may state), not one the theory leaves undecided.
+t423-condnf-unread-split-taken = ["ends"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]
