@@ -16723,21 +16723,31 @@ fn krun_leaves_float_arithmetic_over_two_formats_unevaluated() {
             "{extra:?}: {output}\n{}",
             String::from_utf8_lossy(&run.stderr)
         );
-        // One final state each: `true` under `\equals(true, Q >Float 0.0)`, `false` under
-        // `\ceil(Q >Float 0.0)` and `\not(\equals(true, ...))`, and `pick` under
-        // `\not(\ceil(...))`, Q the quotient as written in all four conditions (`true` occurs
-        // three times: the result and both conditions that compare against it).
+        // One final state each: `true` under `\equals(true, Q >Float 0e+00p53x11)`, `false`
+        // under `\ceil(Q >Float 0e+00p53x11)` and `\not(\equals(true, ...))`, and `pick` under
+        // `\not(\ceil(...))`, Q the quotient as written in every condition (`true` occurs three
+        // times: the result and both conditions that compare against it). The search's `true`
+        // state also states `\ceil(Q >Float 0e+00p53x11)`, which the execution's leaves implied.
         let count = |needle: &str| output.matches(needle).count();
+        let counts = [
+            count(r#"\dv{SortBool{}}("true")"#),
+            count(r#"\dv{SortBool{}}("false")"#),
+            count("Lblpick'LParUndsCommUndsRParUnds'MIXED'Unds'Pgm'Unds'Float'Unds'Float{}("),
+            count(quotient),
+            count(r#"\ceil{SortBool{}, SortGeneratedTopCell{}}("#),
+            count(r#"\not{SortGeneratedTopCell{}}("#),
+        ];
+        let expected = if extra.is_empty() {
+            [3, 1, 1, 4, 2, 2]
+        } else {
+            [3, 1, 1, 5, 3, 2]
+        };
+        assert_eq!(
+            counts, expected,
+            "{extra:?} (true, false, pick, quotient, ceil, not): {output}"
+        );
         assert!(
-            count(r#"\dv{SortBool{}}("true")"#) == 3
-                && count(r#"\dv{SortBool{}}("false")"#) == 1
-                && count(
-                    "Lblpick'LParUndsCommUndsRParUnds'MIXED'Unds'Pgm'Unds'Float'Unds'Float{}("
-                ) == 1
-                && count(quotient) == 4
-                && count(r#"\ceil{SortBool{}, SortGeneratedTopCell{}}("#) == 2
-                && count(r#"\not{SortGeneratedTopCell{}}("#) == 2
-                && !output.contains(r#"\dv{SortFloat{}}("5.0000000000000000e-01p53x11")"#),
+            !output.contains(r#"\dv{SortFloat{}}("5.0000000000000000e-01p53x11")"#),
             "{extra:?}: {output}"
         );
         assert!(
