@@ -5538,12 +5538,13 @@ module KORE-NATIVE
   //     carrier short of the distinct elements the read sentences need there. A base keeps S from
   //     being empty, not from being too small: with a, b and c valued and pairwise apart and
   //     \or{S}(a, b, \bottom{S}()), c's element is a's or b's, which its apartness denies (c3573:
-  //     the read apartness needs three, the generators supply at most two). FINCOUNT's count
-  //     (finCount, the greedy set of pairwise apart valued heads) is a lower bound of that need,
-  //     so it can refute a model (3 > 2 there) but never establish one: five valued constants apart
-  //     around a cycle need three though no three are pairwise apart, and an equation may fold a
-  //     generator's image. What kore.k establishes is the case where the count cannot exceed the
-  //     supply because the need is made of the supply: every symbol whose result sort is S is a
+  //     the read apartness needs three, the generators supply at most two). A count of pairwise
+  //     apart valued symbols, as FINCOUNT's finCount takes it (a greedy set, of constructor{}()
+  //     carriers only, so not of c3573's a, b and c), is a lower bound of that need: it can refute a
+  //     model but never establish one (five valued constants apart around a cycle need three though
+  //     no three are pairwise apart, and an equation may fold a generator's image). So no count is
+  //     computed here. What kore.k establishes is the case where no count can exceed the supply
+  //     because the need is made of the supply: every symbol whose result sort is S is a
   //     generator of the sentence (no other symbol, and no parametric one but inj, can be at S),
   //     no sort lies below S in the written subsort relation's closure (sortHasBelow, section 18:
   //     no injected element), and S carries neither hook{}() nor hasDomainValues{}()
