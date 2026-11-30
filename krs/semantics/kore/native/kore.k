@@ -13958,7 +13958,9 @@ module KORE-NATIVE
   // (registry parameter float-format-nonpositive-field): the labelled rule below, no value, whatever
   // roundFloat's operand is (t442 (5): no format, so no datum). Its scope is a field of 0 or less: a
   // field of 1 is a format like any other (kk:t141-float-thin-formats), which the host does not
-  // compute (ticketFloatFormat), as at any positive format but binary32's and binary64's.
+  // compute (ticketFloatFormat), as at any positive format but binary32's and binary64's; at p1x1
+  // maxValueFloat and minValueFloat read past that ticket, their values needing no host
+  // (kk:t525-float-bounds-no-positive-datum: fMaxTk, fMinTk).
   syntax FField ::= "fldHost" [symbol(fldHost)] | "fldNone" [symbol(fldNone)] | fldTk(String) [symbol(fldTk)]
   syntax FField ::= fField(Int, Int) [function, total, symbol(fField)]
   rule [t442-float-format-nonpositive-field]: fField(P, E) => fldNone requires P <=Int 0 orBool E <=Int 0
@@ -13968,16 +13970,25 @@ module KORE-NATIVE
                 | fI2fAt(FField, Int, Int, Int) [function, total, symbol(fI2fAt)]
                 | fI2fBy(FCls, Int, Int, Int)   [function, total, symbol(fI2fBy)]
   rule fMaxAt(fldNone, _, _) => hNoValue
-  rule fMaxAt(fldTk(T), _, _) => hTicket(T)
+  rule fMaxAt(fldTk(T), P, E) => fMaxTk(P ==Int 1 andBool E ==Int 1, T)
   rule fMaxAt(fldHost, P, E) => fMaxBy(maxValueFloat(P, E) ==Float 0.0, maxValueFloat(P, E))
   // Where the largest finite value is 0 (p1x1, kk:t525-float-bounds-no-positive-datum (5)), the text
   // states the value and names no datum: both zeros meet it, and maxValueFloat, a function, is one of
   // them. That is the unnamed application itself (hUnnamed), never the host's zero, which floatDv
-  // would write as a datum the text does not name. Latent while fField answers ticketFloatFormat at
-  // p1x1, before the host is asked.
+  // would write as a datum the text does not name. The fields (1, 1) are positive, so they specify a
+  // format, p1x1 (t525 (2), kk:t141-float-thin-formats), and t442's point does not arise; the host
+  // computes no thin format (fFmtTk), so fField answers ticketFloatFormat there. That ticket says
+  // the host's value is not asked, not that the arguments name no format, and the value at (1, 1)
+  // needs no host: t525 (5) states it from the fields alone, no open point. So fMaxTk gives it at
+  // (1, 1) under the format ticket: the labelled rule t525-p1x1-max-zero-unnamed. Every other format
+  // the host does not compute keeps the ticket. fMaxBy's true case stays for a format the host
+  // computes whose largest finite value is 0, which binary32 and binary64 are not.
   syntax HVal ::= fMaxBy(Bool, Float) [function, total, symbol(fMaxBy)]   // the value is 0, the value
+                | fMaxTk(Bool, String) [function, total, symbol(fMaxTk)]  // the format is p1x1, the ticket
   rule fMaxBy(false, F) => hFloat(F)
   rule fMaxBy(true, _) => hUnnamed
+  rule fMaxTk(false, T) => hTicket(T)
+  rule [t525-p1x1-max-zero-unnamed]: fMaxTk(true, _) => hUnnamed
   // Int2Float at a nonzero integer that is a datum of the format: that datum (t142, "What is
   // stated"); at any other nonzero integer, kk:t142-float-inexact-rounding's point, which the
   // registry decides at t142's reading nearest-even (parameter float-inexact-conversion: round to
@@ -13994,16 +14005,24 @@ module KORE-NATIVE
   // minValueFloat at a format the host computes: "the smallest positive finite value expressible" in
   // it (1603-1604), which binary32's and binary64's IEEE representation states (1488-1490,
   // kk:t140-float-ieee-references (1), (7)), a positive value, so one datum: the host's. At p1x1, where
-  // the format has no positive finite datum, kk:t525-float-bounds-no-positive-datum's point
-  // min-no-positive-datum is decided no-value (parameter float-min-value-off-domain); latent, as at
-  // fMaxBy, while fField answers ticketFloatFormat at p1x1 before that point is reached.
+  // the format has no positive finite datum (t525 (3), (4)), kk:t525-float-bounds-no-positive-datum's
+  // point min-no-positive-datum, decided no-value (parameter float-min-value-off-domain, t525's
+  // [[default]]): the set the sentence asks the least of is empty, and minValueFloat, not total, has
+  // no value there. (1, 1) is a format, p1x1, as at fMaxTk: fField's ticketFloatFormat there says only
+  // that the host is not asked, and the decided answer asks none. So fMinTk gives it under the format
+  // ticket: the labelled rule t525-min-no-positive-datum-no-value. Alternatives: some-value,
+  // t525-min-no-positive-datum-some-value-taken; rest, t525-min-no-positive-datum-rest-taken. Every
+  // other format the host does not compute keeps the ticket.
   syntax HVal ::= fMinAt(FField, Int, Int)            [function, total, symbol(fMinAt)]
+                | fMinTk(Bool, String)                [function, total, symbol(fMinTk)]     // the format is p1x1, the ticket
                 | fRoundAt(FField, FDat, Int, Int)    [function, total, symbol(fRoundAt)]
                 | fRoundZ(Bool, Float, Int, Int)      [function, total, symbol(fRoundZ)]    // the operand a zero
                 | fRoundBy(Bool, Float, Int, Int)     [function, total, symbol(fRoundBy)]   // the operand a datum of the format
   rule fMinAt(fldNone, _, _) => hNoValue
-  rule fMinAt(fldTk(T), _, _) => hTicket(T)
+  rule fMinAt(fldTk(T), P, E) => fMinTk(P ==Int 1 andBool E ==Int 1, T)
   rule fMinAt(fldHost, P, E) => hFloat(minValueFloat(P, E))
+  rule fMinTk(false, T) => hTicket(T)
+  rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValue
   // roundFloat at a format the host computes, by its operand:
   //   - no number (a NaN literal, a token): its ticket, as at fArith; no sentence states the rounding
   //     of an infinity or a NaN, and no decided row reads it (kk:t143-float-special-operands);

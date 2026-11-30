@@ -2316,6 +2316,30 @@ misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is tak
   replace = '''rule fRoundAt(fldNone, _, _, _) => hRest'''
 
 [[mutation]]
+id = "t525-min-no-positive-datum-some-value-taken"
+misunderstanding = "kk:t525-float-bounds-no-positive-datum's reading some-value is taken (FLOATMIN11): minValueFloat(1, 1), at p1x1, whose finite data are its two zeros, has some value, a Float no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed), against the registry's decided default no-value (parameter float-min-value-off-domain). The edit is at the rule t525-min-no-positive-datum-no-value (kore.k, fMinTk). native/controls/c1333-float-minvalue-t525-p1x1 kills it: under the default mv(1, 1) has no value and the end is {d}; taken, {c(mv(1, 1)), d} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValue'''
+  replace = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hUnnamed'''
+
+[[mutation]]
+id = "t525-min-no-positive-datum-rest-taken"
+misunderstanding = "kk:t525-float-bounds-no-positive-datum's reading rest is taken (FLOATMIN11): at minValueFloat(1, 1) each interpretation gives some value or none (the reading's value some-or-none), so the application is a residual of unknown definedness (hRest), against the registry's decided default no-value (parameter float-min-value-off-domain). The edit is at the rule t525-min-no-positive-datum-no-value (kore.k, fMinTk). native/controls/c1333-float-minvalue-t525-p1x1 kills it: under the default the end is {d}; taken, the residual c(mv(1, 1)) beside d (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValue'''
+  replace = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hRest'''
+
+[[mutation]]
+id = "t525-p1x1-max-zero-unnamed-ticket-taken"
+misunderstanding = "fField's format ticket (ticketFloatFormat) is taken at maxValueFloat(1, 1) as though the arguments named no format whose value the text states (MAXMUT): the host computes no thin format, so the application answers the ticket, against kk:t525-float-bounds-no-positive-datum (5), which states the value from the fields alone, no open point: at p1x1, whose finite data are its two zeros, the largest finite value is 0, one datum of value 0, neither zero named, the unnamed application itself where nothing inspects it (hUnnamed; kk:t14-total-no-equation's shape). The ticket says only that the host is not asked, and the value at (1, 1) asks none. The edit is at the rule t525-p1x1-max-zero-unnamed (kore.k, fMaxTk), whose answer becomes the ticket it is passed. Control c1337, c1333's twin at FLOAT.maxValue, kills it: under kore.k the end is {c(mx(1, 1)), d}; taken, unsupported(\"KK-WAVE0-S2-FLOAT-FORMAT\") (krust krun of the mutant's own kcompile on c1337's scratch twin, answer.ts, 2026-11-30)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t525-p1x1-max-zero-unnamed]: fMaxTk(true, _) => hUnnamed'''
+  replace = '''rule [t525-p1x1-max-zero-unnamed]: fMaxTk(true, T) => hTicket(T)'''
+
+[[mutation]]
 id = "float-literal-tie-host-read"
 misunderstanding = "A Float literal midway between two data of its format is given a value, one tie rule taken as the literal's, against kk:t90-float-literal-forms (3): which value a midway mantissa rounds to is stated by no sentence, and any tie rule is a convention (HOOK-PLAN rule 2). The rule taken is fBuild's own, exact integer arithmetic in K with no host rounding asked (fRound: floor(|q| * 2^-U + 1/2), the sign applied after, so a tie goes to the neighbour of larger magnitude); the id's host-read is historical. The edit is at fNum's rule for a tie (kore.k, FLOATSLICE). native/controls/c322-floatslice-literal-tie kills it: abs(9007199254740993.0) answers KK-WAVE0-S2-FLOAT-ROUND as due; taken, c(9007199254740994.0p53x11), 2^53 + 2 (krust krun of the mutant's own kcompile, KDS2F2, 2026-11-29)"
   [[mutation.edit]]
