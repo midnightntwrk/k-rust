@@ -11,8 +11,9 @@
 //     respelling of the final (normalizeLlvmEndKoreSpelling) must change nothing;
 //   - NaN and infinity are NOT checked against kore.k: the binding keeps them as written and kore.k's
 //     writer leaves them open (their tickets); the test names each;
-//   - a past-range literal (above-range): kore.k keeps the unnamed literal as written (kk:t90, t296),
-//     so the binding's refusal is the expected answer, never a spelling;
+//   - a past-range literal (above-range): since KDFLOATCANON kore.k writes it in its one spelling,
+//     the rational's exact decimal and pNxM (rule t90-out-of-range-canonical-spelling); until the
+//     binding's writer gives that spelling (e1), its refusal is accepted here, never another spelling;
 //   - unreadable: a failure.
 // c322-floatslice-literal-tie differs by design: at a literal midway between two values the binding
 // rounds to even, where kore.k gives no value and answers KK-WAVE0-S2-FLOAT-ROUND (ticket
@@ -100,7 +101,7 @@ describe("kore.k's Float spelling and the binding's", () => {
     // NaN and infinity: not checked against kore.k (kept as written; kore.k leaves them open).
     expect(notChecked.every((s) => s.endsWith("(nan)") || s.endsWith("(infinity)"))).toBe(true);
     expect(notChecked.length).toBeGreaterThan(0);
-    // Past-range literals kore.k keeps unnamed: the binding refuses them, never respells them.
+    // Past-range literals: the binding refuses them, never respells them (until e1's writer spells them as kore.k).
     expect(pastRange.length).toBeGreaterThan(0);
     console.log(`float drift: ${checked.length} finite checked; not checked against kore.k (NaN, infinity): ${notChecked.join(", ")}; past-range kept as written: ${pastRange.join(", ")}`);
   });
