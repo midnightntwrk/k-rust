@@ -1441,6 +1441,79 @@ mod tests {
         }
     }
 
+    /// A step whose successor writes the constructor `done` around an application whose hook
+    /// exhausts its fuel: the normalization that would settle the successor for t400's count
+    /// (`step::successor_introduced_count`) meets a limit of its own work, not an answer, so the
+    /// step is taken without the count, and the successor's own normalization meets the
+    /// exhaustion at depth 1 and stops there, in both reading modes. The step's state is not
+    /// the stopped one, and no reading of `constructor-term-value-count` is recorded, the count
+    /// not being asked.
+    #[test]
+    fn a_hook_exhaustion_in_the_successor_count_stops_the_successor_not_the_step() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortS{} []
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                symbol st{}() : SortS{} [constructor{}()]
+                symbol done{}(SortBool{}) : SortS{} [constructor{}()]
+                hooked-symbol Lblexhausts{}() : SortBool{}
+                    [function{}(), total{}(), hook{}("TOY.exhausts")]
+                axiom{} \rewrites{SortS{}}(
+                    \and{SortS{}}(st{}(), \top{SortS{}}()),
+                    \and{SortS{}}(done{}(Lblexhausts{}()), \top{SortS{}}())
+                ) []
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        let definition = BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table())
+            .expect("the fixture loads");
+        let term = |source: &str| {
+            let pattern =
+                k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses");
+            definition
+                .internalize_term(&pattern, &[])
+                .expect("the term internalizes")
+        };
+        for mode in [
+            crate::open_point::ReadingMode::Default,
+            crate::open_point::ReadingMode::Strict,
+        ] {
+            let result = crate::rewrite::execute(
+                &definition,
+                crate::rewrite::Pattern {
+                    term: term("st{}()"),
+                    constraints: Vec::new(),
+                },
+                crate::rewrite::ExecutionOptions {
+                    reading_mode: mode,
+                    ..crate::rewrite::ExecutionOptions::default()
+                },
+            );
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("{mode:?}: one leaf, got {:#?}", result.leaves);
+            };
+            assert_eq!(
+                leaf.halt_reason,
+                crate::rewrite::HaltReason::Stopped(toy_exhausted(Exhausted::Fuel)),
+                "{mode:?}"
+            );
+            assert_eq!(leaf.depth, 1, "{mode:?}");
+            assert_eq!(
+                leaf.pattern.term,
+                term("done{}(Lblexhausts{}())"),
+                "{mode:?}"
+            );
+            assert!(
+                leaf.readings()
+                    .iter()
+                    .all(|reading| reading.parameter != "constructor-term-value-count"),
+                "{mode:?}: {:?}",
+                leaf.readings()
+            );
+        }
+    }
+
     /// The record of provided hooks (`crate::provided_hooks`) through the composition, on a
     /// loaded definition: each exit of an application the table serves is recorded by its entry's
     /// name (an alias's too), a value, a stated `\bottom`, a failure and a stop included; an

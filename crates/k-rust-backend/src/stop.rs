@@ -1298,7 +1298,7 @@ impl StackStopCount {
     }
 
     /// Closes the count, adding to the enclosing record what it recorded but its stops for lack
-    /// of native stack: for work set aside whose stops the work that replaces it meets again and
+    /// of native stack (a hook module's host-dependent exhaustion among them): for work set aside whose stops the work that replaces it meets again and
     /// counts there (`step::successor_introduced_count`, whose successor normalizes itself), so
     /// that each is counted once.
     pub(crate) fn withdraw(self) {

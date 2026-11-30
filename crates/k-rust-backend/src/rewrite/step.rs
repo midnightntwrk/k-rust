@@ -1537,8 +1537,8 @@ pub(super) fn rewrite_step_all(
 /// function's equation reducing to `\bottom`, whose attribute the step trusted) the step has no
 /// successor through the candidate, and nothing is asked: the successor's own normalization
 /// reports the undefined step, as without this ask. Where it stops at an open point, runs out of
-/// native stack, or fails,
-/// the successor is not settled either, and nothing is asked: the successor's own normalization
+/// a resource of its own (native stack, or a hook module's fuel, memory, time or stack), or
+/// fails, the successor is not settled either, and nothing is asked: the successor's own normalization
 /// meets that point first and stops there, the stop met here being withdrawn
 /// (`open_point::withdraw_stops`) since it is the successor's to report, at the successor. Where
 /// the normalized term holds no application of a selected symbol but those the match bound, no
@@ -1675,16 +1675,27 @@ fn successor_introduced_count(
     // and meets again whatever this one stopped at, a stop returned or one its simplification
     // reports as an error (`SimplificationError::OpenPoint`), so every stop since the mark is
     // withdrawn: it is the successor's to report, and the step's callers see none of it.
-    // A stop for lack of native stack is no open point and asks nothing either: the step is
-    // taken without the count, and the successor's own normalization meets the same recursion
-    // at the next depth and stops there, as it does where no count is asked. The stack stops
-    // met here, and those of a normalization set aside, are withdrawn from the run's count
-    // (`StackStopCount::withdraw`), that one being counted once, at the successor; a kept
+    // A stop at a resource limit of this normalization is no open point and asks nothing
+    // either: the lack of native stack, and a hook module's exhaustion of a resource it meters
+    // (`HookExhausted`, whatever the resource) while it evaluates an application the successor
+    // holds. Such a limit bounds the work of normalizing the successor, not the step: the step
+    // is taken without the count, and the successor's own normalization meets the same work at
+    // the next depth and stops there, as it does where no count is asked. The stops of this
+    // kind the run counts (a stack stop, a hook's exhaustion of its `Time` or `Stack`) met here,
+    // and those of a normalization set aside, are withdrawn from the run's count
+    // (`StackStopCount::withdraw`), each being counted once, at the successor; a kept
     // normalization's are the successor's own and stay counted.
-    // A stop of the run (a cancellation, a spent budget) and the step's deadline are no answer
-    // of the successor's: they are the step's, and go up as every stop of its work does.
+    // A stop of the run (a cancellation, a spent poll budget) and the step's deadline bound the
+    // run's work, not this normalization's, and are no answer of the successor's: they are the
+    // step's, and go up as every stop of its work does.
     let checked = match checked {
-        Err(stop) if matches!(stop.cause(), crate::stop::StopCause::StackExhausted(_)) => {
+        Err(stop)
+            if matches!(
+                stop.cause(),
+                crate::stop::StopCause::StackExhausted(_)
+                    | crate::stop::StopCause::HookExhausted { .. }
+            ) =>
+        {
             let _met_again_at_the_successor = stop.into_cause();
             crate::open_point::withdraw_stops(mark);
             stack_stops.withdraw();
