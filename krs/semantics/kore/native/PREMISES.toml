@@ -295,8 +295,8 @@ t450-description-taken = ["defaults"]
 t450-rest-taken = ["defaults"]
 t445-rest-taken = ["defaults"]
 # BYTES3: the decided points of rows memset-negative-count, memset-empty-value-range,
-# memset-empty-off-range, bytes-pad-added-length and bytes-string-char-map, each -taken mutant
-# editing a labelled default rule.
+# memset-empty-off-range and bytes-pad-added-length, each -taken mutant editing a labelled default
+# rule (bytes-string-char-map's t461 is settled since 2026-11-30, below).
 t460-rest-taken = ["defaults"]
 t478-description-taken = ["defaults"]
 t478-rest-taken = ["defaults"]
@@ -304,9 +304,10 @@ t459-no-value-taken-end = ["defaults"]
 t459-no-value-taken-off = ["defaults"]
 t459-rest-taken = ["defaults"]
 t181-rest-taken = ["defaults"]
-# kk:t461-bytes-string-char-map is settled latin1 (re-read 2026-11-30, a8's request): its probe breaks
-# a BYTES hook's settled value, as t184's do, so `hooks`.
-t461-rest-taken = ["hooks"]
+# kk:t461-bytes-string-char-map is settled latin1 (re-read 2026-11-30, a8's request): its evidence
+# mutant (rest, each interpretation's own map, no reading) breaks a BYTES hook's settled value, as
+# t184's mutants do, so `hooks`.
+t461-rest-evidence = ["hooks"]
 t143-abs-zero-rest-taken = ["defaults"]
 t728-field-taken = ["defaults"]
 t532-abscissa-first-taken = ["defaults"]
