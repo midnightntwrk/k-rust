@@ -6210,9 +6210,10 @@ impl Runtime {
         // request before the end of the previous one (with no mark past that one's: each mark of
         // the previous request is a mark of this one, and its end this one's next), the chain
         // went furthest there, and is that request stopped by the clock at its end: timed out,
-        // keeping its marks as judged before the deadline (the facts at a mark are known at its
-        // point, so a kill there holds whatever later ends the request), with no later claim
-        // known, as a request that did not complete has none.
+        // keeping its marks as they were judged, each in its own scope (kink-native
+        // `AnalysisScope::for_mark`, which the deadline does not cut: the facts at a mark are
+        // known at its point, so a kill there holds whatever later ends the request), with no
+        // later claim known, as a request that did not complete has none.
         let mut latches = 0;
         while against.is_some() && ended_undecided(&executed, &evidence) {
             #[cfg(test)]
@@ -6225,6 +6226,8 @@ impl Runtime {
             last_request = request.elapsed();
             let behind = matches!(&made.execution, Ok(execution) if execution.timed_out())
                 && made.marks.len() <= executed.marks.len();
+            #[cfg(test)]
+            let behind = behind && !tests::NO_CLOCK_FALLBACK.with(std::cell::Cell::get);
             if behind {
                 let modality = executed
                     .execution
@@ -7787,6 +7790,11 @@ mod tests {
         /// ([`Runtime::run_keeping`]), as a chain whose earlier requests took that much longer.
         pub(super) static PAUSE_BEFORE_REREQUEST: std::cell::Cell<Option<std::time::Duration>> =
             const { std::cell::Cell::new(None) };
+        /// Whether a mutant's chain of requests on this thread keeps a request the clock stopped
+        /// behind the end of the previous one as it gave it ([`Runtime::run_keeping`]), as a chain
+        /// without the fallback to the previous request would.
+        pub(super) static NO_CLOCK_FALLBACK: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
     }
 
     /// CF-33d: a judgement of a run the backend refuses leaves its slots unknown for a reason
@@ -10082,11 +10090,20 @@ mod tests {
                 .unwrap();
         }
 
+        /// How a mutant's chain of requests is made in [`chained`] ([`Runtime::run_keeping`]).
+        #[derive(Clone, Copy, Default)]
+        struct ChainSwitches {
+            /// The pause before each request after the first ([`PAUSE_BEFORE_REREQUEST`]).
+            pause: Option<std::time::Duration>,
+            /// [`NO_CLOCK_FALLBACK`].
+            no_clock_fallback: bool,
+        }
+
         /// The one test of `file` (main module `module`): `<k> program </k>`, then `cells`, each
         /// 0 but `<n>`, from 20, under discard.k's slot, an exit-stop slot comparing crashes. Its
         /// mutant has the rules `deleted` deleted, and runs under the point classes `classes`
         /// (name, rules after which, cell read), the test's stop set `stops` and the time budget
-        /// `time`, each of its requests after its first paused by `pause` ([`Runtime::run_keeping`]).
+        /// `time`, its chain of requests made under `switches` ([`Runtime::run_keeping`]).
         /// The campaign's run, the mutant's recording of the test and the call's wall time.
         #[allow(clippy::too_many_arguments)]
         fn chained(
@@ -10098,7 +10115,7 @@ mod tests {
             classes: &'static [(&'static str, &'static [&'static str], &'static str)],
             stops: Option<&'static [&'static str]>,
             time: std::time::Duration,
-            pause: Option<std::time::Duration>,
+            switches: ChainSwitches,
         ) -> (CampaignRun, RunRecording, std::time::Duration) {
             use kink_patch::{Edit, SiteSelector, derive_sites, select};
             std::thread::Builder::new()
@@ -10215,7 +10232,8 @@ mod tests {
                         compile_workers: 1,
                     };
                     let mut session = BaselineSession::new(&validator);
-                    PAUSE_BEFORE_REREQUEST.with(|at| at.set(pause));
+                    PAUSE_BEFORE_REREQUEST.with(|at| at.set(switches.pause));
+                    NO_CLOCK_FALLBACK.with(|at| at.set(switches.no_clock_fallback));
                     let started = Instant::now();
                     let run = run_campaign_multi_with(
                         &campaign,
@@ -10225,6 +10243,7 @@ mod tests {
                     );
                     let wall = started.elapsed();
                     PAUSE_BEFORE_REREQUEST.with(|at| at.set(None));
+                    NO_CLOCK_FALLBACK.with(|at| at.set(false));
                     let run = run.unwrap();
                     let recording = session
                         .last_call()
@@ -10255,7 +10274,7 @@ mod tests {
             const DISCARD: (&str, &str, &str, &[&str]) =
                 ("discard.k", "DISCARD", "Lblrun", &["n", "junk"]);
             const FINISHED: &[(&str, &[&str], &str)] = &[("finished", &["DISCARD.finish"], "n")];
-            let chain = |time, pause| {
+            let chain = |time, switches| {
                 let (file, module, program, cells) = DISCARD;
                 chained(
                     file,
@@ -10266,15 +10285,24 @@ mod tests {
                     FINISHED,
                     None,
                     time,
-                    pause,
+                    switches,
                 )
             };
-            let (open, recording, _) = chain(std::time::Duration::from_secs(600), None);
+            let (open, recording, _) = chain(
+                std::time::Duration::from_secs(600),
+                ChainSwitches::default(),
+            );
             assert_eq!(open.mutants[0].report.status, MutantStatus::Unknown);
             assert_eq!(recording.requests, 2, "{recording:?}");
 
             let time = std::time::Duration::from_secs(20);
-            let (clocked, recording, _) = chain(time, Some(time));
+            let (clocked, recording, _) = chain(
+                time,
+                ChainSwitches {
+                    pause: Some(time),
+                    ..ChainSwitches::default()
+                },
+            );
             assert_eq!(
                 clocked.mutants[0].evidence[0].run,
                 SideRun::Failed(ExecutionFailureKind::TimeLimit)
@@ -10306,7 +10334,7 @@ mod tests {
                 ("started", &["CHAIN.ready"], "m"),
                 ("finished", &["CHAIN.finish"], "n"),
             ];
-            let chain = |time, pause| {
+            let chain = |time, switches| {
                 chained(
                     "chain.k",
                     "CHAIN",
@@ -10316,7 +10344,7 @@ mod tests {
                     CLASSES,
                     Some(&["finished"]),
                     time,
-                    pause,
+                    switches,
                 )
             };
             let position = |run: &CampaignRun| match &run.mutants[0].evidence[0].notes.observation {
@@ -10326,7 +10354,10 @@ mod tests {
                     .and_then(|verdict| verdict.position.clone()),
                 other => panic!("no comparison: {other:?}"),
             };
-            let (whole, recording, _) = chain(std::time::Duration::from_secs(600), None);
+            let (whole, recording, _) = chain(
+                std::time::Duration::from_secs(600),
+                ChainSwitches::default(),
+            );
             assert_eq!(
                 whole.mutants[0].report.status,
                 MutantStatus::Killed,
@@ -10341,7 +10372,13 @@ mod tests {
             );
 
             let time = std::time::Duration::from_secs(20);
-            let (clocked, recording, _) = chain(time, Some(time));
+            let (clocked, recording, _) = chain(
+                time,
+                ChainSwitches {
+                    pause: Some(time),
+                    ..ChainSwitches::default()
+                },
+            );
             assert_eq!(
                 clocked.mutants[0].report.status,
                 MutantStatus::Killed,
@@ -10361,6 +10398,66 @@ mod tests {
                 SideRun::Failed(ExecutionFailureKind::TimeLimit),
                 "{request:?}"
             );
+        }
+
+        /// The chain's fallback when the clock stops a request behind the end of the previous
+        /// one ([`Runtime::run_keeping`], `AdaptedExecution::stopped_by_clock`): chain.k as in
+        /// [`a_chain_the_clock_stops_keeps_the_kill_at_its_mark`], whose second request, given no
+        /// time, reaches no mark. With the fallback the chain is its first request stopped by the
+        /// clock at its end, whose mark 0 kills at `started` 0; without it the chain would be the
+        /// second request as the clock left it, a timed-out request with no mark, a `timeout`.
+        #[test]
+        #[ignore = "kink"]
+        fn a_chain_the_clock_stops_behind_its_last_request_is_that_request_stopped() {
+            const CLASSES: &[(&str, &[&str], &str)] = &[
+                ("started", &["CHAIN.ready"], "m"),
+                ("finished", &["CHAIN.finish"], "n"),
+            ];
+            let time = std::time::Duration::from_secs(20);
+            let chain = |no_clock_fallback| {
+                chained(
+                    "chain.k",
+                    "CHAIN",
+                    "Lblbegin",
+                    &["m", "n", "junk"],
+                    &["CHAIN.bump", "CHAIN.fceil"],
+                    CLASSES,
+                    Some(&["finished"]),
+                    time,
+                    ChainSwitches {
+                        pause: Some(time),
+                        no_clock_fallback,
+                    },
+                )
+            };
+            let request = |run: &CampaignRun| {
+                run.mutants[0].evidence[0]
+                    .notes
+                    .outcome
+                    .as_deref()
+                    .and_then(|outcome| outcome.evidence.clone())
+            };
+
+            let (fallen_back, recording, _) = chain(false);
+            assert_eq!(
+                fallen_back.mutants[0].report.status,
+                MutantStatus::Killed,
+                "{:?}",
+                fallen_back.mutants[0]
+            );
+            assert_eq!(recording.requests, 2, "{recording:?}");
+            let own = request(&fallen_back).expect("the request's own evidence");
+            assert_eq!(own.run, SideRun::Failed(ExecutionFailureKind::TimeLimit));
+            assert_eq!(own.notes.polls, None, "{own:?}");
+
+            let (kept, recording, _) = chain(true);
+            assert_eq!(
+                kept.mutants[0].report.status,
+                MutantStatus::Timeout,
+                "{:?}",
+                kept.mutants[0]
+            );
+            assert_eq!(recording.requests, 2, "{recording:?}");
         }
 
         /// Equal patched KORE does not identify the mutant's claim-free side: an equation metadata
