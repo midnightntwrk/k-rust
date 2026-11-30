@@ -267,13 +267,13 @@ pub enum UnsupportedHookReason {
         /// a Float result): this holds whatever the symbol's declaration
         /// says. Or the description gives it no value and the applied symbol is declared
         /// `total`, which states that it has one in every model (`Int2MInt` at a sort that
-        /// names no width, `String2Token` of a text that names no element). Either fact gives
+        /// names no width, `String2Token` of a text that names no element at its open point
+        /// string-to-token-no-element). Either fact gives
         /// a value at arguments that have values: application is pointwise, so an application
         /// left unevaluated is `defined` only where every argument is defined too, by its own
         /// construction (`arguments_defined`), at every site that sets it (`at_open_point`,
         /// `member_order`, the withheld `ChosenValue`, an undescribed `\bottom` at a `total`
-        /// symbol, `Int2MInt` and `bitwidthMInt` at a sort that names no width). `String2Token`
-        /// reads its one argument as a literal, so it is defined there already.
+        /// symbol, `Int2MInt` and `bitwidthMInt` at a sort that names no width).
         ///
         /// `false` asserts nothing: neither fact is shown. The definition leaves open whether
         /// a value exists, or the description gives none and the outcome does not read the
@@ -819,11 +819,13 @@ pub enum HookOutcome<'a> {
 ///   the rest); and the evaluator's `\bottom` at a site where the description covers only some
 ///   arguments ([`Undefinedness::Undescribed`]): `decodeBytes` of a sequence the encoding does
 ///   not decode, `String2Int` and `String2Base` of a text off the radix's syntax, `String2Base`
-///   and `Base2String` in a radix outside `2..36`, and a partial `String2Token` of a text that
-///   names no element (the `LIST` operations off their range, `ordChar` of a string that is not
-///   one code point and `chrChar` of a number that is no code point are no class: they are the
-///   parameters list-off-range and chr-ord-off-range, `list::off_range` and
-///   `string::off_the_characters`; `substrString` off the valid indices, `findString` and
+///   and `Base2String` in a radix outside `2..36` (the `LIST` operations off their range,
+///   `ordChar` of a string that is not one code point and `chrChar` of a number that is no code
+///   point are no class: they are the parameters list-off-range and chr-ord-off-range,
+///   `list::off_range` and `string::off_the_characters`; `String2Token` of a text that names no
+///   element of its sort, partial or `total`, is no class: it is the parameter
+///   string-to-token-no-element, `string::names_no_element`; `substrString` off the valid
+///   indices, `findString` and
 ///   `rfindString` from a negative start or at the empty needle at the length, and `rfindString`
 ///   where its two directions differ, are no class either: they are the parameters
 ///   substr-start-after-end, substr-empty-range-inside, substr-negative-start,
@@ -864,12 +866,10 @@ pub fn chosen_value(
     let fires = |class: ChosenClass, fires: bool| fires.then_some(class);
     let class = match hook {
         // The scoped sites, each argued at its evaluator: the description covers only some
-        // arguments, so `\bottom` is one model's answer outside them.
-        "BYTES.decodeBytes"
-        | "STRING.string2int"
-        | "STRING.string2base"
-        | "STRING.base2string"
-        | "STRING.string2token"
+        // arguments, so `\bottom` is one model's answer outside them. (`STRING.string2token`
+        // gives no undescribed `\bottom`: a text naming no element of its sort is the open point
+        // string-to-token-no-element, `string::names_no_element`.)
+        "BYTES.decodeBytes" | "STRING.string2int" | "STRING.string2base" | "STRING.base2string"
             if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>
         {
             Some(ChosenClass::OutsideDomain)
@@ -1004,8 +1004,8 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
 /// every model ([`ChosenValue::defined`]): in every class but `outside-domain` the
 /// value exists by the hook's own description, read on the arguments, whether or not its symbol
 /// is declared `total`. An application to which the description gives no value is defined only
-/// where its symbol is declared `total`, which its evaluator reads (`mint::no_width`,
-/// `STRING.string2token`).
+/// where its symbol is declared `total`, which its evaluator reads (`mint::no_width`, and
+/// `STRING.string2token` at its open point, `string::names_no_element`).
 pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
     let TermKind::Application {
         symbol, arguments, ..
@@ -1625,8 +1625,8 @@ fn evaluate_composed(
     // answer, beside every value of the result sort. A `total` declaration states that the
     // application has a value in every model, which excludes `\bottom`, and the text names
     // none: the application is left unevaluated with its value unknown on every route, with no
-    // pick to take or mark, as `String2Token` of a text that names no element is at a `total`
-    // symbol. The declaration gives a value at arguments that have values, and application is
+    // pick to take or mark. The declaration gives a value at arguments that have values, and
+    // application is
     // pointwise, so it is defined only where every argument is (`arguments_defined`): a
     // provider's evaluator may answer `Undescribed` over an argument it reads as opaque, a
     // residual partial application among them.
@@ -1793,10 +1793,9 @@ fn composed_outcome<'a>(
 /// the evaluator's `\bottom` is one model's answer outside the inputs the description covers
 /// (`Undefinedness::Undescribed`), for the test-only chooser (`crate::choice_sampling`). The
 /// description says nothing there, so every value of the sort is a model's; the one built is
-/// the simplest the arguments give: `0` for an `Int`, `""` for a `String`. `None` where none is
-/// built: `String2Token` of a text naming no element of its declared sort, whose values are
-/// tokens of that sort's lexical syntax, which the arguments do not give, and every hook a hook
-/// table serves, whose undescribed outcome states its own alternatives
+/// the simplest the arguments give: `0` for an `Int`, `""` for a `String`. (`String2Token` of a
+/// text naming no element of its sort gives no such `\bottom`: it is the open point
+/// string-to-token-no-element.) `None` for every hook a hook table serves, whose undescribed outcome states its own alternatives
 /// ([`k_rust_hooks::Undefinedness::Undescribed`], `crate::hook_table::Provided`), which the
 /// composition samples instead (the default table's BN128 sum and product offer their first
 /// argument, the pairing `false`).
@@ -3516,6 +3515,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::MINT_DIVISION_BY_ZERO,
         OpenPoint::CHR_ORD_OFF_RANGE,
         OpenPoint::CHRCHAR_SURROGATE_NUMBER,
+        OpenPoint::STRING_TO_TOKEN_NO_ELEMENT,
         OpenPoint::COLLECTION_ORDER_AND_CHOICE,
         OpenPoint::COLLECTION_MEMBER_ORDER,
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
@@ -8859,13 +8859,15 @@ mod tests {
         let undescribed = HookOutcome::Bottom(Undefinedness::Undescribed);
         // Moved: `ordChar` off a single code point is the parameter chr-ord-off-range
         // (kk:t174-chr-off-range), and `replaceAtBytes` no longer answers an undescribed
-        // `\bottom` (kk:t177-bytes-valid-index, kk:t178-replaceat-end-bound).
+        // `\bottom` (kk:t177-bytes-valid-index, kk:t178-replaceat-end-bound). Moved: a partial
+        // `String2Token` of a text that names no element of its sort is the parameter
+        // string-to-token-no-element (kk:t529-string2token-hooked-sort), read at its evaluator
+        // (`string::names_no_element`), which gives no undescribed `\bottom`, so no class.
         for hook in [
             "BYTES.decodeBytes",
             "STRING.string2int",
             "STRING.string2base",
             "STRING.base2string",
-            "STRING.string2token",
         ] {
             let chosen = chosen_value(hook, &[], undescribed, false).unwrap();
             assert_eq!(chosen.class, ChosenClass::OutsideDomain, "{hook}");

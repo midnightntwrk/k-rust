@@ -19,8 +19,18 @@ applies there (kk:t02-step-successors [ruling.kore] (1) and (2)): a left side th
 the element its literal writes, whatever its spelling. The result d denotes one element by its
 one-value axiom (t02 (3)), so the start steps to d and to no other. No c-term is d's element by the
 apart axiom, so r does not apply at d, and d is final (kk:t06-final-configuration).
-The end: the finals pattern d. No unsettled entry bears: the end is the same in every model.
+The end: the finals pattern d. No unsettled entry bears but kk:t400-ctor-functional: under its
+default the end is the same in every model.
+The count of d (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under t400's at-least-one, d's
+written one-value axiom keeps its at-least part alone, so d may denote {d1, d2}: the start's step by
+r reaches d1 only in one model and both in another, so no pattern list gives the finals in every
+model, and the strict end is open on t400 (the start having two elements would not part it by
+itself). Under one-value, the registry's decided default, the end is {d}, the [default_end] below.
 '''
 
 [[end]]
-finals = ['''Lbld{}()''']
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =['''Lbld{}()''']

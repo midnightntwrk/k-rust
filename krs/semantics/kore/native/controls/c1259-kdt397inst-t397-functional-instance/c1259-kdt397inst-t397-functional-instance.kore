@@ -1,0 +1,13 @@
+[]
+module C1259-KDT397INST-T397-FUNCTIONAL-INSTANCE
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // sx is declared with sort parameters {A, B}, a function carrying functional{}(); no axiom states its one value at any instance
+  hooked-symbol Lblsx{A, B}(A) : B [function{}(), functional{}(), hook{}("MINT.sext")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsx{SortN{}, SortN{}}(\dv{SortN{}}("5")))) []
+endmodule []

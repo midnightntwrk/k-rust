@@ -24,8 +24,18 @@ rule applies there and it is final (kk:t06-final-configuration).
 The end: the finals pattern c(\dv{N}("42")). Any literal of 42 denotes the same final; an end is
 compared as a term, so it is written in the one spelling of the value, Int2String's, which has no
 sign for a non-negative integer and no leading zero (domains.md:1822-1823; README.md, "The
-interface", (c)). No unsettled entry bears: the end is the same in every model.
+interface", (c)). No unsettled entry bears but kk:t400-ctor-functional: under its default the end is
+the same in every model.
+The count of c(42) (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). plus(+007, 35) is one
+integer, but under t400's at-least-one c's written one-value axiom keeps its at-least part alone, so
+c(42) may denote {e1, e2}: go's step reaches e1 only in one model and both in another, so no pattern
+list gives the finals in every model, and the strict end is open on t400. Under one-value, the
+registry's decided default, the end is {c(42)}, the [default_end] below.
 '''
 
 [[end]]
-finals = ['''Lblc{}(\dv{SortN{}}("42"))''']
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =['''Lblc{}(\dv{SortN{}}("42"))''']

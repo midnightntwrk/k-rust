@@ -318,6 +318,13 @@ open_points! {
     /// whose outcome rests on either reads it (`crate::hookless`).
     pub const HOOKLESS_TOKEN_LITERAL: Self = Self::at("hookless-token-literal");
 
+    /// kk:t529-string2token-hooked-sort: `String2Token(S)` where `S` names no element of the
+    /// application's result sort, a sort with a hook (`"abc"` at a sort hooked `INT.Int`), read at
+    /// the evaluator (`builtin::string`). Under the default `unnamed-element` the application of
+    /// a `total` declaration is one element of the sort that no sentence names: a default-mode
+    /// run takes it, records it, and leaves the application unevaluated as defined; a strict run
+    /// stops.
+    pub const STRING_TO_TOKEN_NO_ELEMENT: Self = Self::at("string-to-token-no-element");
     /// kk:t443-hookless-token-beyond-regex: whether `#token(t, S)`, at a hookless token sort `S`
     /// whose token productions match no text `t` at its full length, still names an element of
     /// `S`. The KORE writes the token as a domain value and no longer shows the point, so the
@@ -1238,6 +1245,10 @@ pub(crate) const EMPTY_STRING: &str = "empty-string";
 /// kk:t171-substr-empty-range's reading `empty-range`: every empty range is `""`, strictly
 /// inside the string or off it.
 pub(crate) const EMPTY_RANGE: &str = "empty-range";
+/// kk:t529-string2token-hooked-sort's reading `unnamed-element`: `String2Token` of a text that
+/// names no element of its hooked sort, at a `total` declaration, is one element of the sort that
+/// no sentence names.
+pub(crate) const UNNAMED_ELEMENT: &str = "unnamed-element";
 /// The reading `characters-in-range` of kk:t182-substr-past-length and
 /// kk:t183-substr-negative-start: `substrString(S, START, END)` is the code points of `S` whose
 /// indices fall in `[START..END)`, in their order; an index below 0 or at or past the length
@@ -3795,6 +3806,7 @@ mod tests {
             WRITTEN_SIGN,
             EMPTY_STRING,
             EMPTY_RANGE,
+            UNNAMED_ELEMENT,
             CHARACTERS_IN_RANGE,
             AT_OR_BEFORE,
             FROM_BACK_UPDATE,

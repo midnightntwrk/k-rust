@@ -32,6 +32,11 @@
 #   count-empty-needle at description.
 #   What this control tells. t176-rest-taken leaves the application a residual, {c(cnt("ab", ""))};
 #   t176-below-length-taken gives {c(2)}; t176-1898-holds-taken no successor, {}; none is {c(3)}.
+#   The count of c(3) (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). Under description
+#   cnt("ab", "") is 3 and go steps to c(3); under kk:t400-ctor-functional's at-least-one c's written
+#   one-value axiom keeps its at-least part alone, so c(3) may denote {e1, e2}: go's step reaches e1
+#   only in one model and both in another, so no pattern list gives the finals in every model, and t400
+#   joins the open set. Under one-value, the registry's decided default, the default end is {c(3)}.
 
 [inputs]
 DEF = { "$file" = "c207-strslice-t176-count-empty.kore" }

@@ -35,11 +35,18 @@ one final (kk:t06-final-configuration). It holds an Int, written as a \dv of N.
 What this control tells. t790-by-kywd-taken gives {c(65534)}. t790-rest-taken leaves the
 application a residual whose argument holds the Bytes <FF FE>, an end with no written form,
 KK-WAVE0-S2-BYTES-END (G10). Neither is {c(-2)}.
+The count of the c-term (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). Under by-id and
+by-kywd go steps to a final c-term, c(-2) or c(65534); under kk:t400-ctor-functional's at-least-one
+c's written one-value axiom keeps its at-least part alone (BE and the two G constants, carrying
+constructor{}() without function{}(), are selected as well), so c(-2) may denote {v1, v2}: go's step
+reaches v1 only in one model and both in another, so no pattern list gives the finals in every
+model, and t400 joins the open set. Under one-value, the registry's decided default, the default end
+is {c(-2)}.
 '''
 
 [[end]]
-open = "kk:t790-hook-constant-recognition"
+open = ["kk:t790-hook-constant-recognition", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("-2"))']
-defaults = { hook-constant-recognition = "by-id" }
+defaults = { hook-constant-recognition = "by-id", constructor-term-value-count = "one-value" }

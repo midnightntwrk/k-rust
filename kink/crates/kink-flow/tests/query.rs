@@ -1224,6 +1224,9 @@ fn the_initial_and_the_final_states_count() {
             "LOOP.done"
         ])
     );
+    // A match four steps past the start rests on the start's reading too: k-rust records the
+    // readings the search's request passes (`startReadings`) on every state after the start.
+    assert_eq!(end["witness"]["readings"], start_counter(), "{end:#}");
     assert_eq!(row(&document, "zero", "twice")["answer"], NO);
 }
 
@@ -2006,6 +2009,8 @@ impl Stepper {
                     max_results: Some(1),
                     max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
                     reading_mode: READING_MODE,
+                    readings: Vec::new(),
+                    start_readings: Vec::new(),
                     schema_version: BACKEND_SCHEMA_VERSION,
                 })
                 .unwrap();

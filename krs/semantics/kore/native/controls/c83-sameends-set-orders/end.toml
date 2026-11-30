@@ -47,7 +47,7 @@ kk:t03-applied-rule-blocks's point, whose two readings part on whether that rule
   tried: m steps to r(cat(el(b), el(a))), which is r({a, b}), the final reached from go. The finals:
   {r({a, b})}.
 The two readings give one end, the one set of finals {r({a, b})}, so t03's point does not bear here
-and the end is that set, with no open point (../SCHEMA.md 2.3, `open`: open only where the readings
+and the end is that set, with no open point of t03's (../SCHEMA.md 2.3, `open`: open only where the readings
 give different ends). Written in ../SCHEMA.md 2.3's normal form of a library collection (a convention,
 not a ruling): el(a) and el(b) differ first at their children's symbols, a (0x61) before b (0x62), so
 the set is cat(el(a), el(b)), and the end is the one final r(cat(el(a), el(b))).
@@ -59,8 +59,20 @@ compared, so the readings' finals as built in two operand orders (r(cat(el(b), e
 undefined-rhs-does-not-block) no longer meet: before KDEFAULTS this control killed the mutation
 ends-compared-before-order, a match of el(a) against el(b) needing el's one-way fact, which the text
 does not state; it kills it no more (MUTATIONS.toml, ends-compared-before-order).
-No other unsettled entry bears: the end is the same in every model of the text.
+No other unsettled entry bears but kk:t400-ctor-functional: under its default the end is the same in
+every model of the text.
+The count of the r-term (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). a and b are apart by
+the written axiom, so cat keeps its value, and f's one equation states bottom and bounds nothing.
+Under t400's at-least-one r's written one-value axiom keeps its at-least part alone, so r({a, b})
+may denote {v1, v2}: go's step reaches v1 only in one model and both in another (under
+applied-blocks m has no successor whatever its count), so no pattern list gives the finals in every
+model, and the strict end is open on t400. Under one-value, the registry's decided default, the end
+is the one final above, the [default_end] below.
 '''
 
 [[end]]
-finals = ['''Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblel{}(Lblb{}())))''']
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =['''Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblel{}(Lblb{}())))''']
