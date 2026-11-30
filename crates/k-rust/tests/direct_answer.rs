@@ -1802,31 +1802,37 @@ fn t806_rangemap_controls_at_non_int_arguments_reach_their_ends() {
     }
 }
 
-/// The native controls of kk:t451-collection-member-order whose strict end is open on the entry
-/// (c1131 `Set2List` of three integers, c1132 `keys_list` and c1133 `values` of two keys whose
-/// values are apart): a strict run stops at collection-member-order, taking no reading.
-///
-/// Not pinned: their default runs. end.toml's `[default_end]` refuses naming the entry, since
-/// `value-order` takes a total order on `KItem` and names none, and the orders give finals that
-/// are apart; krust's default run lists by its own order and records `value-order`, one
-/// interpretation's end. krust has no channel that refuses a request from a run's open point.
+/// The native controls of kk:t451-collection-member-order whose end is open on the entry (c1131
+/// `Set2List` of three integers, c1132 `keys_list` and c1133 `values` of two keys whose values are
+/// apart): the listing differs between models, and its application denotes it in each, so krust
+/// leaves it unevaluated in every reading mode. Each run ends at one final holding the
+/// application, which holds in every model, takes no reading of the entry and stops nowhere, and
+/// the strict and default runs give the same final: no order of krust's is taken in either.
+/// (Moved by T451RESID: a strict run stopped at collection-member-order and a default run listed by
+/// krust's order recording `value-order`; this test was
+/// `t451_listing_controls_stop_strictly_at_collection_member_order`.)
 #[test]
-fn t451_listing_controls_stop_strictly_at_collection_member_order() {
+fn t451_listing_controls_end_at_the_unevaluated_listing_in_every_mode() {
     for control in [
         "c1131-kdcollq2-t451-set2list-integers",
         "c1132-kdcollq2b-t451-keys-list-two-keys",
         "c1133-kdcollq2b-t451-values-apart",
     ] {
-        match control_record(control, ReadingModeArg::Strict).answer {
-            DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
-                assert!(
-                    cause.contains("collection-member-order"),
-                    "{control}: {cause}"
-                );
+        let finals = [ReadingModeArg::Strict, ReadingModeArg::Default].map(|mode| {
+            let record = control_record(control, mode);
+            assert!(
+                !record
+                    .readings
+                    .iter()
+                    .any(|taken| taken.contains("collection-member-order")),
+                "{control} {mode:?}: {record:?}"
+            );
+            match &record.answer {
+                DirectAnswer::Finals(finals) if finals.len() == 1 => printed(finals),
+                other => panic!("{control} {mode:?}: {other:?}"),
             }
-            other => panic!("{control} strict: {other:?}"),
-        }
+        });
+        assert_eq!(finals[0], finals[1], "{control}");
     }
 }
 

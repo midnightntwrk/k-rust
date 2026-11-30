@@ -232,13 +232,13 @@ module MAIN
 endmodule
 "#;
 
+/// One leaf of an execution as [`mode_leaves`] gives it: its printed state, reason, readings (as
+/// parameter and reading names) and marks.
+type ModeLeaf = (String, Value, Vec<(String, String)>, BTreeSet<Mark>);
+
 /// Each leaf of an execution of `program` in `mode`: its printed state, reason, readings and
 /// marks.
-fn mode_leaves(
-    kore: &str,
-    initial: &Pattern,
-    mode: ReadingModeArg,
-) -> Vec<(String, Value, Vec<(String, String)>, BTreeSet<Mark>)> {
+fn mode_leaves(kore: &str, initial: &Pattern, mode: ReadingModeArg) -> Vec<ModeLeaf> {
     let result = execute_edited(
         kore,
         initial,

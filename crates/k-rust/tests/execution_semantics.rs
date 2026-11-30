@@ -2490,7 +2490,11 @@ fn backend_search_rounds_float_arithmetic_over_two_formats() {
 
 /// The facade's proof routes evaluate only consequences of the definition, also when the caller
 /// runs them inside an `Execution` scope: `simplify_kore` leaves `keys_list` of a map of three
-/// keys unevaluated there, while `execute_kore` in the same definition lists them.
+/// keys unevaluated there. So does `execute_kore` in the same definition, the listing being
+/// `kk:t451-collection-member-order`'s open value that no evaluation takes (moved by T451RESID:
+/// the execution listed the keys in k-rust's order, the contrast this test drew; the execution
+/// side of an implementation choice is pinned by
+/// `backend_execute_rounds_float_arithmetic_over_two_formats`).
 #[test]
 fn backend_simplify_stays_a_proof_route_inside_an_execution_scope() {
     use k_rust_backend::evaluation::{EvaluationMode, with_evaluation};
@@ -2522,7 +2526,7 @@ fn backend_simplify_stays_a_proof_route_inside_an_execution_scope() {
     assert!(simplified.to_string().contains("Lblkeys"), "{simplified}");
     let executed = text(&execute(&compiled, "ORDREQ", None));
     assert!(
-        matches!(executed.as_slice(), [state] if !state.contains("Lblkeys")),
+        matches!(executed.as_slice(), [state] if state.contains("Lblkeys'Unds'list")),
         "{executed:?}"
     );
 }
