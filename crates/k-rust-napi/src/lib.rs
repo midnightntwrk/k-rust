@@ -1100,6 +1100,16 @@ impl NativeRunnableDefinition {
             ),
             _ => napi_error(error),
         })?;
+        // The KORE given carries no list of readings, so a pattern that is its text's only under
+        // a macro rule's reading is refused rather than given under it.
+        if let Some(reading) = compiled.readings.first() {
+            return Err(Error::from_reason(format!(
+                "the pattern is its macro expansion only under the reading {}={} a macro rule's \
+                 parse took, and this KORE records no reading: it is refused rather than given \
+                 under that reading unrecorded",
+                reading.parameter, reading.reading
+            )));
+        }
         serialized_kore(&compiled.pattern, width)
     }
 

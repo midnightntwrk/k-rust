@@ -28572,6 +28572,143 @@ fn krun_asks_the_literal_reading_a_macro_rule_took_where_its_expansion_steps() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A program, and a search pattern, that a macro expands rest on the readings the macro rule's
+/// parse took, as a sentence does: the macro rule `lit() => kw(abc)` lexes `abc` as `Kw`'s
+/// literal by literal-own-prec-in-rule-view's default (literal-first), so the program `lit()` is
+/// `kw(abc)` only under that reading, and so is the pattern `<k> lit() </k>`. No rule of the
+/// definition writes `abc` (`kw(_) => done()`), so the program's or the pattern's expansion is
+/// the only work that rests on the row. A default krun of the program records the reading; a
+/// strict one granted only its start's other reading stops before its first step, naming the
+/// row; granted the row's default too (`--reading kk:t435-literal-rule-view#literal-first`) it
+/// runs and records it. The same holds of the program `done()` matched (`--pattern`) against
+/// `<k> lit() </k>`, and searched (`--search-all --pattern`) for `<k> _ </k> requires litOk()`,
+/// whose condition is `chk(abc)` only under the reading (a search reports its readings on its
+/// matches, so the searched pattern is one the states match). The controls, the program
+/// `plain()` and the pattern `<k> plain() </k>` (through `plain() => done()`, whose parse takes
+/// no reading), run strict recording nothing of the row. kast, whose KORE output lists no
+/// reading, refuses the program `lit()` and the pattern `<k> lit() </k>`, naming the reading,
+/// and prints the controls.
+#[test]
+fn krun_takes_the_literal_reading_a_macro_rule_took_where_it_expands_the_program_or_the_pattern() {
+    const ROW: &str = "literal-own-prec-in-rule-view=literal-first";
+    const GRANT: [&str; 2] = ["--reading", "kk:t435-literal-rule-view#literal-first"];
+    let (root, _) = fixture();
+    let compiled = root.join("kompiled");
+    let source = root.join("pgmmacro.k");
+    fs::write(
+        &source,
+        "module PGMMACRO\n  imports BOOL\n  syntax Kw ::= \"abc\" [token, prec(1)]\n  syntax \
+         KItem ::= kw(Kw) | done() | lit() [macro] | plain() [macro]\n  syntax Bool ::= chk(Kw) \
+         [function, total] | litOk() [macro]\n  rule chk(_) => true\n  rule lit() => kw(abc)\n  \
+         rule litOk() => chk(abc)\n  rule plain() => done()\n  configuration <k> $PGM:KItem \
+         </k>\n  rule <k> kw(_) => done() </k>\nendmodule\n",
+    )
+    .unwrap();
+    kcompile_for_krun(&source, &["--main-module", "PGMMACRO"], &compiled);
+    let run = |arguments: &[&str], extra: &[&str]| {
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", "--definition"])
+                .arg(&compiled)
+                .args(["--sort", "KItem"])
+                .args(arguments)
+                .args(extra)
+                .stdin(Stdio::null()),
+        );
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (output.status.success(), text, readings)
+    };
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let granted = [&strict[..], &GRANT[..]].concat();
+    let resting: [&[&str]; 3] = [
+        &["--expression", "lit()"],
+        &["--expression", "done()", "--pattern", "<k> lit() </k>"],
+        &[
+            "--expression",
+            "done()",
+            "--search-all",
+            "--pattern",
+            "<k> _ </k> requires litOk()",
+        ],
+    ];
+    for arguments in resting {
+        let (success, text, readings) = run(arguments, &[]);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+        let (success, text, readings) = run(arguments, &strict);
+        assert!(
+            !success && text.contains("literal-own-prec-in-rule-view, taking no reading of it"),
+            "{arguments:?}: {text}"
+        );
+        assert!(
+            !readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+        let (success, text, readings) = run(arguments, &granted);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+    }
+    let controls: [&[&str]; 3] = [
+        &["--expression", "plain()"],
+        &["--expression", "done()", "--pattern", "<k> plain() </k>"],
+        &[
+            "--expression",
+            "done()",
+            "--search-all",
+            "--pattern",
+            "<k> plain() </k>",
+        ],
+    ];
+    for arguments in controls {
+        let (success, text, readings) = run(arguments, &strict);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            !readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+    }
+    let kast = |input: &str, text: &str| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command.args(["kast", "--definition"]).arg(&compiled);
+        command.args(["--input", input]);
+        if input == "program" {
+            command.args(["--sort", "KItem"]);
+        }
+        let output = command
+            .args(["--output", "kore", "-e", text])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    for (input, refused, printed) in [
+        ("program", "lit()", "plain()"),
+        ("pattern", "<k> lit() </k>", "<k> plain() </k>"),
+    ] {
+        let (success, stderr) = kast(input, refused);
+        assert!(
+            !success && stderr.contains("literal-own-prec-in-rule-view=literal-first"),
+            "{input}: {stderr}"
+        );
+        let (success, stderr) = kast(input, printed);
+        assert!(success, "{input}: {stderr}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// A literal token production that writes its own precedence beside K's `#LowerId` at `prec(2)`
 /// in the rule view (`kk:t437-lexemes-in-rule-view`): the registry row
 /// `literal-own-prec-in-rule-view` (`kk:t435-literal-rule-view`) decides literal-first (KCore's

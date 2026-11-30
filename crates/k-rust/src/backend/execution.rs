@@ -1719,11 +1719,9 @@ const INITIAL_BOTTOM_WARNING: &str = "warning: the initial configuration simplif
 /// ([`BackendRunOptions::request_literals`]).
 pub type ExecutablePatterns = (Vec<Pattern>, Vec<std::sync::Arc<str>>);
 
-/// The open literals of a run's initial patterns, then those of its target not among them.
-fn joined_literals(
-    initial: &[std::sync::Arc<str>],
-    target: &[std::sync::Arc<str>],
-) -> Vec<std::sync::Arc<str>> {
+/// What a run's initial patterns read (their open literals, the readings their start rests on),
+/// then what its target reads that is not among them.
+fn joined_literals<T: Clone + PartialEq>(initial: &[T], target: &[T]) -> Vec<T> {
     let mut literals = initial.to_vec();
     literals.extend(
         target
@@ -1773,6 +1771,7 @@ fn run_backend_in_execution(
                     generated_anonymous_variables: BTreeSet::new(),
                     request_names: RequestNames::default(),
                     request_literals: Vec::new(),
+                    readings: Vec::new(),
                 },
             },
         };
@@ -1792,7 +1791,9 @@ fn run_backend_in_execution(
                     &options.request_literals,
                     &target.request_literals,
                 ),
-                start_readings: options.start_readings.clone(),
+                // Every match rests on the readings the target is the target under, as on those
+                // of the start, so the search takes them at its start.
+                start_readings: joined_literals(&options.start_readings, &target.readings),
                 // The output below reads each match's substitution, constraints, pattern, depth
                 // and diagnostics, and an incomplete entry's description; none reads a trace.
                 retain_trace: false,
@@ -1890,7 +1891,14 @@ fn run_backend_in_execution(
                 .as_ref()
                 .map_or(&[][..], |target| &target.request_literals),
         ),
-        start_readings: options.start_readings.clone(),
+        // The match of the final states against the target rests on the readings the target is
+        // the target under, so every path takes them, as it takes the target's literals.
+        start_readings: joined_literals(
+            &options.start_readings,
+            match_target
+                .as_ref()
+                .map_or(&[][..], |target| &target.readings),
+        ),
         reading_mode: options.reading_mode,
         named_readings: options.named_readings.clone(),
         ..ExecutionOptions::default()
@@ -2319,6 +2327,7 @@ fn load_backend_target(
         generated_anonymous_variables: BTreeSet::new(),
         request_names: RequestNames::of_received(&[&syntax]),
         request_literals: literals.to_vec(),
+        readings: Vec::new(),
     })
 }
 

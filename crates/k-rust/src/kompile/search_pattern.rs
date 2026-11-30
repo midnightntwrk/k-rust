@@ -75,6 +75,11 @@ pub struct CompiledSearchPattern {
     /// (`X:Name`, `Rest:K`) states a variable and is not reported, nor is a generated, anonymous
     /// or set variable; one occurrence is reported as several are.
     pub token_shadowing_variables: Vec<TokenShadowingVariable>,
+    /// The readings of registry rows the parses of the macro rules the pattern's expansion
+    /// instantiated took, each once (`ExpandedProgram::readings`): the pattern is the one its
+    /// text gives only under them, so a match against it rests on them, and whatever matches
+    /// with it takes them (krun's match target, `BackendMatchTarget::readings`) or refuses it.
+    pub readings: Vec<k_rust_backend::open_point::ParameterReading>,
 }
 
 /// A variable of a search pattern spelled as a token of a sort where it stands
@@ -329,6 +334,7 @@ pub fn compile_search_pattern_with_splits(
     )
     .map_err(CompileSearchPatternError::MacroExpansion)?;
     generated.extend(expanded.generated_variables);
+    let readings = expanded.readings;
     let [mut body, mut requires]: [Term; 2] = expanded
         .terms
         .try_into()
@@ -477,6 +483,7 @@ pub fn compile_search_pattern_with_splits(
             pattern,
             generated_anonymous_variables,
             token_shadowing_variables,
+            readings,
         },
         splits,
     ))

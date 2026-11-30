@@ -3007,7 +3007,20 @@ fn kast_compiled(options: KastCompiledOptions) -> Result<(), Box<dyn Error>> {
                 &source,
                 command_line_pattern_attributes(&source),
             ) {
-                Ok(compiled) => compiled.pattern,
+                // The KORE printed carries no list of readings, so a pattern that is its text's
+                // only under a macro rule's reading is refused rather than printed under it.
+                Ok(compiled) => match compiled.readings.first() {
+                    Some(reading) => {
+                        return Err(format!(
+                            "the pattern is its macro expansion only under the reading {}={} a \
+                             macro rule's parse took, and --output kore records no reading: it \
+                             is refused rather than printed under that reading unrecorded",
+                            reading.parameter, reading.reading
+                        )
+                        .into());
+                    }
+                    None => compiled.pattern,
+                },
                 Err(error) => {
                     if let CompileSearchPatternError::CellConcretization(cell_error) = &error {
                         emit_diagnostics(&cell_error.diagnostics);
@@ -6467,6 +6480,7 @@ mod tests {
             },
             generated_anonymous_variables: BTreeSet::new(),
             token_shadowing_variables: Vec::new(),
+            readings: Vec::new(),
         }
     }
 
@@ -6640,6 +6654,7 @@ mod tests {
                 k_rust::kompile::KoreVariableIdentity::element("VarAbsent"),
             ]),
             token_shadowing_variables: Vec::new(),
+            readings: Vec::new(),
         };
         let error = prepare_backend_match_target(&backend, compiled).unwrap_err();
 

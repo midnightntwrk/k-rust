@@ -1320,6 +1320,16 @@ impl Lowering {
         if !compiled.token_shadowing_variables.is_empty() {
             return Err(token_shadowing_refusal(&compiled.token_shadowing_variables));
         }
+        // A flow's pattern carries no list of readings, so one that is its text's only under a
+        // macro rule's reading is refused rather than matched under it unrecorded.
+        if let Some(reading) = compiled.readings.first() {
+            return Err(format!(
+                "the pattern is its macro expansion only under the reading {}={} a macro rule's \
+                 parse took, and a flow's pattern records no reading: it is refused rather than \
+                 matched under that reading unrecorded",
+                reading.parameter, reading.reading
+            ));
+        }
         admit_target(definition, &compiled.pattern).map_err(|refusal| {
             let outside = self.outside_the_compile(imports);
             if outside.is_empty() {

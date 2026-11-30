@@ -614,9 +614,20 @@ fn check_smt_lemmas(
 pub struct ExpandedProgram {
     term: Term,
     position: Sort,
+    readings: Vec<ParameterReading>,
 }
 
 impl ExpandedProgram {
+    /// The readings of registry rows the parses of the macro rules the expansion instantiated
+    /// took (`MacroSides::readings`), each once: the expanded value is the value only under
+    /// them, as a sentence a macro expands is (`Expander::with_macro_readings`). Whatever takes
+    /// the value takes them too (a run's start, `KompiledStart::content_readings`), or refuses
+    /// it.
+    #[must_use]
+    pub fn readings(&self) -> &[ParameterReading] {
+        &self.readings
+    }
+
     /// The expanded term, for sort injection and KORE conversion.
     #[must_use]
     pub fn term(&self) -> &Term {
@@ -831,6 +842,7 @@ impl ProgramExpansion<'_> {
                 .pop()
                 .expect("one input term produces one expanded term"),
             position: position.clone(),
+            readings: expanded.readings,
         })
     }
 }
@@ -891,6 +903,9 @@ fn may_become_macro_rule(sentence: &Sentence, macro_labels: &BTreeSet<&str>) -> 
 pub(crate) struct ExpandedMacroTerms {
     pub terms: Vec<Term>,
     pub generated_variables: BTreeSet<GeneratedVariableIdentity>,
+    /// The readings of the macro rules instantiated in any of the terms, each once
+    /// ([`ExpandedProgram::readings`]).
+    pub readings: Vec<ParameterReading>,
 }
 
 /// Expand several standalone roots through one macro expander and fresh-name allocator.
@@ -927,19 +942,30 @@ fn expand_macros_in_terms_from_views_with_scope(
             .max()
             .unwrap_or(0),
     );
+    // Each term begins its expansion afresh (`Expander::begin` clears the readings), so the
+    // readings of each are gathered once it is expanded: the terms are expanded together for
+    // one use (a search pattern's body and condition), which rests on all of them.
+    let mut readings = Vec::new();
     let terms = with_stack(zone, || {
         expander.fresh = FreshNames::for_terms(terms.iter().map(|(term, _)| term));
         terms
             .into_iter()
             .map(|(mut term, position)| {
                 erase_parser_instances(&mut term, expander.productions);
-                expander.expand_standalone(term, &position)
+                let expanded = expander.expand_standalone(term, &position)?;
+                for reading in &expander.readings {
+                    if !readings.contains(reading) {
+                        readings.push(*reading);
+                    }
+                }
+                Ok(expanded)
             })
             .collect::<Result<Vec<_>, _>>()
     })?;
     Ok(ExpandedMacroTerms {
         terms,
         generated_variables: expander.generated,
+        readings,
     })
 }
 

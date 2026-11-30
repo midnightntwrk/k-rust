@@ -108,9 +108,11 @@
 //!    (`open_points`' `the_frontend_rows_are_listed_readings_no_step_resolves` and
 //!    `a_frontend_rows_listed_reading_is_asked_recorded_and_granted_and_decides_nothing`;
 //!    k-rust's `module_to_kore` and `cli` tests). `literal-own-prec-below-regex` is the program
-//!    view's row, recorded on a program parse's answer. Left open: a program or search pattern
-//!    a macro expands (krun's start, a search's pattern) does not take the macro rule's
-//!    readings; ticket krust-literal-rows-rule-view.)
+//!    view's row, recorded on a program parse's answer. A program, configuration value or
+//!    search pattern a macro expands takes the macro rule's readings at krun's start (k-rust's
+//!    `KompiledStart::content_readings`, `BackendMatchTarget::readings`), and is refused where
+//!    no list carries them (`kast --output kore`). Left open: a macro rule that did not fire,
+//!    and might under another reading, adds nothing; ticket krust-literal-rows-rule-view.)
 //! 9. The same rows, literal-first: in a program parse beside the lexemes a private import
 //!    brings (`ID-SYNTAX`'s or `KVAR-SYNTAX`'s, whose view is not ruled), and in the parse of a
 //!    context alias, which no lexing walk judges. Both read the literal (`kw(abc)` is a `Kw`) and
