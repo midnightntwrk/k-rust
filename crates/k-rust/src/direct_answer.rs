@@ -159,6 +159,13 @@ pub mod tickets {
     pub const SHORT_CIRCUIT: &str = "KK-KRUST-L3-SHORT-CIRCUIT";
     /// The run performed console or other effects, which no KORE text of the catalogue states.
     pub const EFFECTS: &str = "KK-KRUST-L3-EFFECTS";
+    /// A run that may end at a collection value with no writing in the text's symbols: a
+    /// `LIST.List`, `SET.Set` or `MAP.Map` sort whose `unit`, `element` or `concat` key names a
+    /// symbol that carries no hook, which plays no role (kk:t794-collection-sort-keys), where the
+    /// start or an axiom or claim applies a hooked symbol that builds a value of the sort
+    /// ([`super::unwritten_collection_use`]). Such an end is kore.k's `unwritable`, for which the
+    /// direct record has no answer kind yet, so krust withholds.
+    pub const UNWRITABLE: &str = "KK-KRUST-L3-UNWRITABLE";
     /// A refusal of a kind this table has no row for (a kind a `#[non_exhaustive]` enum adds, or
     /// an error of the facade that carries no kind).
     pub const UNMAPPED: &str = "KK-KRUST-L3-UNMAPPED";
@@ -168,7 +175,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 17] = [
+    pub const ALL: [&str; 18] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -185,6 +192,7 @@ pub mod tickets {
         NO_MODEL,
         SHORT_CIRCUIT,
         EFFECTS,
+        UNWRITABLE,
         UNMAPPED,
     ];
 }
@@ -1405,6 +1413,16 @@ pub fn direct_record_under<S: AsRef<str>>(
             }
         }
     }
+    // A collection sort with no symbol of a role (its key names an unhooked, plain symbol):
+    // a value a hook builds there may have no writing in the text's symbols, an end the direct
+    // record cannot give, so a run that may build one is withheld; a text that applies no hooked
+    // symbol of the sort runs as any other ([`unwritten_collection_use`]).
+    if let Some(cause) = unwritten_collection_use(&definition, &loaded, &start) {
+        return before_search(Ok(DirectAnswer::Unsupported {
+            ticket: tickets::UNWRITABLE,
+            cause,
+        }));
+    }
     // Whether the theory states a rewrite axiom, of the axioms as classified, before the load
     // drops any rule it does not take ([`search_answer`]).
     let rewrites_stated = loaded
@@ -1733,6 +1751,64 @@ fn unread_unit_law(definition: &Definition) -> Option<&str> {
             | k_rust_kore::kore::ast::Sentence::Axiom { .. }
             | k_rust_kore::kore::ast::Sentence::Claim { .. } => None,
         })
+}
+
+/// Why a run of `start` over `definition` may end at a collection value with no writing in the
+/// text's symbols (`BackendDefinition::unwritten_collection_roles`), or `None` where it cannot.
+///
+/// A value of a collection sort is built only by an application of a hooked symbol at the sort:
+/// an unhooked symbol a key names is a plain symbol (kk:t794-collection-sort-keys). A step's
+/// state is built from the start and the right sides of the rules it applies, an equation's
+/// result from its right side, so where neither the start nor any axiom or claim of the text
+/// applies such a builder, no state of the run holds a value of the sort. The test is
+/// sufficient only: it withholds where a builder is applied in an axiom no step uses, or builds
+/// a value the sort's hooked symbols can write.
+fn unwritten_collection_use(
+    definition: &Definition,
+    loaded: &BackendDefinition,
+    start: &Pattern,
+) -> Option<String> {
+    let unwritten = loaded.unwritten_collection_roles();
+    if unwritten.is_empty() {
+        return None;
+    }
+    let patterns = std::iter::once(("the start", start)).chain(
+        definition
+            .modules
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .filter_map(|sentence| match sentence {
+                k_rust_kore::kore::ast::Sentence::Axiom { pattern, .. } => {
+                    Some(("an axiom", &**pattern))
+                }
+                k_rust_kore::kore::ast::Sentence::Claim { pattern, .. } => {
+                    Some(("a claim", &**pattern))
+                }
+                k_rust_kore::kore::ast::Sentence::Import { .. }
+                | k_rust_kore::kore::ast::Sentence::SortDeclaration { .. }
+                | k_rust_kore::kore::ast::Sentence::SymbolDeclaration { .. }
+                | k_rust_kore::kore::ast::Sentence::AliasDeclaration { .. } => None,
+            }),
+    );
+    for (place, pattern) in patterns {
+        let applied = applied_symbols(pattern);
+        for collection in &unwritten {
+            if let Some(builder) = applied
+                .iter()
+                .find(|name| collection.builders.contains(**name))
+            {
+                return Some(format!(
+                    "{place} applies {builder}, a hooked symbol that builds a value of the \
+                     collection sort {}, whose {} key names {}, a symbol that carries no hook and \
+                     so plays no role (kk:t794-collection-sort-keys): such a value may have no \
+                     writing in the text's symbols, an unwritable end the direct record does not \
+                     give",
+                    collection.sort, collection.role, collection.symbol
+                ));
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]

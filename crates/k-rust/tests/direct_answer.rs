@@ -231,6 +231,103 @@ fn a_hooked_plain_symbol_is_unsupported_not_refused() {
     }
 }
 
+/// A list sort whose keys name symbols that carry no hook; `RULE` is the text's one rewrite
+/// axiom. [`hooked`] hooks some of them with their roles.
+const LIST_KEYS: &str = r#"
+[]
+module M
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortKItem{} []
+  sort SortS{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  hooked-sort SortL{}
+    [hook{}("LIST.List"), unit{}(Lbldot{}()), element{}(Lblitem{}()), concat{}(Lblcat{}())]
+  symbol Lbldot{}() : SortL{} [function{}(), total{}()]
+  symbol Lblitem{}(SortInt{}) : SortL{} [function{}(), total{}()]
+  symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), total{}()]
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lblwrap{}(SortL{}) : SortS{} [constructor{}()]
+  RULE
+endmodule []
+"#;
+
+/// The rule that builds a list: `a => wrap(item(1))`.
+const BUILDS_A_LIST: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))) []"#;
+
+/// The rule that applies no symbol of the list sort: `a => b`.
+const BUILDS_NO_LIST: &str =
+    r"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblb{}()) []";
+
+/// `LIST_KEYS` with `rule`, and with each role of `roles` (`unit`, `element`, `concat`) hooked
+/// on the symbol its key names.
+fn hooked(rule: &str, roles: &[&str]) -> String {
+    let mut text = LIST_KEYS.replace("RULE", rule);
+    for (role, declared, hooked) in [
+        (
+            "unit",
+            "symbol Lbldot{}() : SortL{} [function{}(), total{}()]",
+            r#"hooked-symbol Lbldot{}() : SortL{} [function{}(), total{}(), hook{}("LIST.unit")]"#,
+        ),
+        (
+            "element",
+            "symbol Lblitem{}(SortInt{}) : SortL{} [function{}(), total{}()]",
+            r#"hooked-symbol Lblitem{}(SortInt{}) : SortL{} [function{}(), total{}(), hook{}("LIST.element")]"#,
+        ),
+        (
+            "concat",
+            "symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), total{}()]",
+            r#"hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), total{}(), hook{}("LIST.concat")]"#,
+        ),
+    ] {
+        if roles.contains(&role) {
+            text = text.replace(declared, hooked);
+        }
+    }
+    text
+}
+
+/// Only the element is hooked: the unit and the concatenation are played by no symbol
+/// (kk:t794-collection-sort-keys), so a list the run builds may have no writing in the text's
+/// symbols, an end the direct record cannot give; the run is withheld.
+#[test]
+fn a_run_that_builds_a_list_with_an_unwritten_role_is_withheld() {
+    match answer(&hooked(BUILDS_A_LIST, &["element"]), "M", "Lbla{}()") {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::UNWRITABLE, "{cause}");
+            assert!(cause.contains("Lblitem"), "{cause}");
+            assert!(cause.contains("Lbldot"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Every role hooked: the run ends at the list it builds, written with the role symbols.
+#[test]
+fn a_run_that_builds_a_list_of_hooked_roles_answers_its_finals() {
+    match answer(
+        &hooked(BUILDS_A_LIST, &["unit", "element", "concat"]),
+        "M",
+        "Lbla{}()",
+    ) {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            printed(&finals),
+            [compact(r#"Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))"#)]
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// No role hooked and no hooked symbol of the sort applied: nothing builds a list, and the run
+/// answers its finals.
+#[test]
+fn a_run_that_builds_no_list_at_unhooked_keys_answers_its_finals() {
+    match answer(&hooked(BUILDS_NO_LIST, &[]), "M", "Lbla{}()") {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact("Lblb{}()")]),
+        other => panic!("{other:?}"),
+    }
+}
+
 /// A rewrite axiom whose left side is a bare application, as every rewrite axiom of the
 /// catalogue's hand-written texts is, denotes the left side `\and(L, \top)`: `L` and `\and(L,
 /// \top)` have the same instances, since `\top` holds of every element. So the bare text answers
