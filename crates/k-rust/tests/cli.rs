@@ -16679,10 +16679,14 @@ endmodule
 /// An execution leaves a `/Float` over a binary32 and a binary64 operand unevaluated: the hook is
 /// one kk:t145-float-arith-two-formats names, so the run takes the registry's some-value of
 /// float-arith-mixed-formats, a Float of a format no text names, and computes no binary64
-/// quotient. Where a rule condition reads it, no run reaches `false`, which no reading gives
-/// (the quotient of two positive numbers is positive in every format), with `krun` and with
-/// `krun --search-final`. (Moved: the execution rounded it to binary64, class
-/// float-destination, which now names `minFloat` and `maxFloat` only.)
+/// quotient. Where a rule condition reads it, the reading states no more: t145's some-value text
+/// is "1.0f +Float 1.0 is a Float of some format; which, and its value, are not stated", so the
+/// quotient's sign is not stated either, and `pick(1.0f, 2.0)` ends, with `krun` and with
+/// `krun --search-final`, in the three final states each valuation of the unnamed quotient
+/// gives: `true` where the comparison is `true`, `false` where it is defined and not `true`,
+/// and `pick` itself where it is undefined; each condition names the quotient as written, and
+/// the run records some-value. (Moved: the execution rounded the quotient to binary64, class
+/// float-destination, which now names `minFloat` and `maxFloat` only, and reached `true` alone.)
 #[test]
 fn krun_leaves_float_arithmetic_over_two_formats_unevaluated() {
     let source = MIXED_FLOAT_FORMATS;
@@ -16693,11 +16697,52 @@ fn krun_leaves_float_arithmetic_over_two_formats_unevaluated() {
             && !output.contains(r#"\dv{SortFloat{}}("5.0000000745058060e-02p53x11")"#),
         "{output}"
     );
+    let quotient = "Lbl'UndsSlsh'Float'UndsUnds'FLOAT'Unds'Float'Unds'Float'Unds'Float{}(";
     for extra in [&[][..], &["--search-final"][..]] {
-        let output = krun_sorted_program(source, "MIXED", "Pgm", "pick(1.0f, 2.0)", extra);
+        let (root, definition) = fixture();
+        fs::write(&definition, source).unwrap();
+        let (run, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", definition.to_str().unwrap()])
+                .args(["--main-module", "MIXED", "--syntax-module", "MIXED"])
+                .args([
+                    "--sort",
+                    "Pgm",
+                    "--expression",
+                    "pick(1.0f, 2.0)",
+                    "--io",
+                    "off",
+                ])
+                .args(extra)
+                .stdin(Stdio::null()),
+        );
+        fs::remove_dir_all(root).unwrap();
+        let output = String::from_utf8(run.stdout).unwrap();
         assert!(
-            !output.contains(r#"\dv{SortBool{}}("false")"#),
+            run.status.success(),
+            "{extra:?}: {output}\n{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        // One final state each: `true` under `\equals(true, Q >Float 0.0)`, `false` under
+        // `\ceil(Q >Float 0.0)` and `\not(\equals(true, ...))`, and `pick` under
+        // `\not(\ceil(...))`, Q the quotient as written in all four conditions (`true` occurs
+        // three times: the result and both conditions that compare against it).
+        let count = |needle: &str| output.matches(needle).count();
+        assert!(
+            count(r#"\dv{SortBool{}}("true")"#) == 3
+                && count(r#"\dv{SortBool{}}("false")"#) == 1
+                && count(
+                    "Lblpick'LParUndsCommUndsRParUnds'MIXED'Unds'Pgm'Unds'Float'Unds'Float{}("
+                ) == 1
+                && count(quotient) == 4
+                && count(r#"\ceil{SortBool{}, SortGeneratedTopCell{}}("#) == 2
+                && count(r#"\not{SortGeneratedTopCell{}}("#) == 2
+                && !output.contains(r#"\dv{SortFloat{}}("5.0000000000000000e-01p53x11")"#),
             "{extra:?}: {output}"
+        );
+        assert!(
+            readings.contains(&"float-arith-mixed-formats=some-value".to_owned()),
+            "{extra:?}: {readings:?}"
         );
     }
 }

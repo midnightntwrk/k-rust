@@ -2409,7 +2409,11 @@ fn backend_execute_leaves_float_arithmetic_over_two_formats_unevaluated() {
                 && !state.contains(r#"\dv{SortFloat{}}("5.0000000745058060e-02p53x11")"#),
             "{program}: {state}"
         );
-        assert_eq!(leaf.reason, HaltReasonOutput::Stuck, "{program}: {result:?}");
+        assert_eq!(
+            leaf.reason,
+            HaltReasonOutput::Stuck,
+            "{program}: {result:?}"
+        );
         assert!(
             leaf.readings.iter().any(|taken| {
                 taken.parameter == "float-arith-mixed-formats" && taken.reading == "some-value"
@@ -2476,9 +2480,14 @@ fn backend_search_leaves_float_arithmetic_over_two_formats_unevaluated() {
             "{state}"
         );
         assert!(
-            found.state.readings.iter().chain(&found.readings).any(|taken| {
-                taken.parameter == "float-arith-mixed-formats" && taken.reading == "some-value"
-            }),
+            found
+                .state
+                .readings
+                .iter()
+                .chain(&found.readings)
+                .any(|taken| {
+                    taken.parameter == "float-arith-mixed-formats" && taken.reading == "some-value"
+                }),
             "{state}: state {:?}, match {:?}",
             found.state.readings,
             found.readings
