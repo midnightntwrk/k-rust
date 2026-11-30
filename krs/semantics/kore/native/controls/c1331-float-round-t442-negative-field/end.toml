@@ -30,17 +30,24 @@ The strict end. Under no-value rf(1.0, 53, -1) denotes nothing, so c of it denot
 (kk:t02-step-successors, kk:t06-final-configuration): {d}. Under some-value or rest, rf(1.0, 53, -1)
 is some Float or none per interpretation, and the end adds c of it: {c(rf(1.0, 53, -1)), d}, the
 residual absorbed (../SCHEMA.md 2.3, CONDNF). The readings part the end, so the strict end is open on
-kk:t442-float-nonpositive-format-field, and the end under the decision is {Lbld{}()}. (1) and (2)
-are of one priority, so kk:t03-applied-rule-blocks's question does not arise.
-The end kore.k gives today: unsupported("KK-WAVE0-S2-HOOK"). kore.k's hook table holds no row for
-FLOAT.round (native/HOOK-PLAN.md, "Left": round at finite operands and at t442's field), so the
-application on (1)'s right side answers the interim ticket of a hook kore.k does not read. When
-kore.k reads FLOAT.round, this end becomes the strict open on kk:t442-float-nonpositive-format-field
-with a [default_end] of {Lbld{}()} under float-format-nonpositive-field = no-value.
+kk:t442-float-nonpositive-format-field, and the end under the decision is {Lbld{}()}.
+kk:t03-applied-rule-blocks's question is whether a rule that applies with no result blocks a rule of
+a larger priority number; (1) and (2) are of one priority, so no rule is of a larger number and the
+question does not arise: under each of t03's readings (2) applies at go (as at c1303), so the end is
+open on t442 alone.
+kore.k (FLOATHOOK, 2026-11-30) reads FLOAT.round: its hook-table row at (Float, Int, Int) : Float,
+the fields read through fField before the operand, whose rule t442-float-format-nonpositive-field
+gives no value at a field of 0 or less whatever the operand (fRoundAt), as at maxValueFloat and
+Int2Float. Before FLOATHOOK the application answered the interim unsupported("KK-WAVE0-S2-HOOK") of a
+hook kore.k did not read.
 What this control tells. Its reference legs record what the Haskell and LLVM backends give at
 roundFloat(1.0, 53, -1). A backend that gives some Float there takes some-value or rest, not the
 decision.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-HOOK"
+open = "kk:t442-float-nonpositive-format-field"
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { float-format-nonpositive-field = "no-value" }

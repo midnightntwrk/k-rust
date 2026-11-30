@@ -2232,6 +2232,22 @@ misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is tak
   replace = '''rule fI2fAt(fldNone, _, _, _) => hRest'''
 
 [[mutation]]
+id = "t442-some-value-taken-minvalue"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading some-value is taken at minValueFloat (FLOATHOOK): at a precision or an exponent width not positive minValueFloat has some value, a Float no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edit is at fMinAt's rule for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides. native/controls/c1330-float-minvalue-t442-negative-field kills it: under the default mv(53, -1) has no value and the end is {d}; taken, {c(mv(53, -1)), d} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMinAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMinAt(fldNone, _, _) => hUnnamed'''
+
+[[mutation]]
+id = "t442-rest-taken-round"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is taken at roundFloat (FLOATHOOK; productions and prose-form leave the value as rest does): at a precision or an exponent width not positive each interpretation gives roundFloat some value or none (the reading's value some-or-none), so the application is a residual of unknown definedness (hRest), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edit is at fRoundAt's rule for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides. native/controls/c1331-float-round-t442-negative-field kills it: under the default rf(1.0, 53, -1) has no value and the end is {d}; taken, the residual c(rf(1.0, 53, -1)) beside d (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fRoundAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fRoundAt(fldNone, _, _, _) => hRest'''
+
+[[mutation]]
 id = "float-literal-tie-host-read"
 misunderstanding = "A Float literal midway between two data of its format is given a value, one tie rule taken as the literal's, against kk:t90-float-literal-forms (3): which value a midway mantissa rounds to is stated by no sentence, and any tie rule is a convention (HOOK-PLAN rule 2). The rule taken is fBuild's own, exact integer arithmetic in K with no host rounding asked (fRound: floor(|q| * 2^-U + 1/2), the sign applied after, so a tie goes to the neighbour of larger magnitude); the id's host-read is historical. The edit is at fNum's rule for a tie (kore.k, FLOATSLICE). native/controls/c322-floatslice-literal-tie kills it: abs(9007199254740993.0) answers KK-WAVE0-S2-FLOAT-ROUND as due; taken, c(9007199254740994.0p53x11), 2^53 + 2 (krust krun of the mutant's own kcompile, KDS2F2, 2026-11-29)"
   [[mutation.edit]]
