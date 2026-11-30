@@ -8,6 +8,7 @@ run Clippy over the portable profile's route.
     kink/scripts/kink-tier.py clippy
     kink/scripts/kink-tier.py inputs (--changed-from REV | PATH...) [--dry-run] [-- NEXTEST_ARGS...]
     kink/scripts/kink-tier.py inputs --list
+    kink/scripts/kink-tier.py affected (--changed-from REV | PATH...) [--portable] [--dry-run] [-- NEXTEST_ARGS...]
 
 TIER is light, kink, heavy, gate (light and kink in one run) or all (every tier).
 `--and EXPR` narrows the tier to the tests that also match the nextest filterset EXPR
@@ -38,8 +39,22 @@ which nextest keeps there even when `CARGO_TARGET_DIR` moves cargo's build outpu
 kink/.config/kink-tiers.toml whose triggers match them, and one cargo-nextest run (profile `ci`,
 Z3 as above) runs the union of their terms over the fixed packages kink-native, kink-patch,
 kink-flow and kink-campaign, with `--run-ignored all` when a set has kink-tier terms. `inputs
---list` prints the sets; `lint` also fails on a set's trigger that matches no tracked file and on
-a term that matches no test.
+--list` prints the sets; `lint` also fails on a set's trigger (of `[inputs]` or `[affected]`)
+that matches no tracked file and on a term that matches no test.
+`inputs` is for a change outside kink/; `affected` is for a change inside it.
+`affected` runs the checks a change inside kink/ can fail, so that nobody picks them by hand: the
+paths of `git diff --name-only --no-renames REV...HEAD` (or the PATHs given) under kink/ select
+kink crates and checks (`affected_selection` states the rule for each kind of path: a crate's
+code selects the crate and, through the reverse dependencies of `cargo metadata`, every kink crate
+that builds it; kink/testdata, kink/examples and kink's other files select the crates whose
+sources name them; kink/scripts and kink/.config select `lint` and, for a script, the scripts'
+unit tests, kink/scripts/test_*.py; a path matching a trigger of an `[affected]` set adds the
+set's terms, for a test that reads other crates' files without naming them), then it runs those
+checks and the gate tier narrowed to the selected packages and terms
+(`run gate --and 'package(a) | ...'`, in the profile `--portable` picks; the
+`lint` it selects is that profile's). `--dry-run` prints each path's reason, the packages and the
+commands. A change owes both profiles, as the kink gate does:
+`kink-tier.py affected --changed-from main && kink-tier.py affected --changed-from main --portable`.
 The tiers, the module convention, the budgets and the input sets are documented in
 kink/.config/kink-tiers.toml.
 """
@@ -372,6 +387,12 @@ def budget(tier, junit, cfg, loads, measured=None, unmeasured="instruction budge
     return 1 if over or instruction_over else 0
 
 
+def tier_command(tier, portable, cfg, narrow=None, extra=()):
+    """The cargo-nextest command of a TIER run, narrowed to NARROW if given."""
+    return (["cargo", "nextest", "run", "--profile", PROFILE, "--no-fail-fast"]
+            + selection(tier, portable, cfg, narrow) + list(extra))
+
+
 def run(argv):
     portable = "--portable" in argv
     check = "--no-budget" not in argv
@@ -417,8 +438,7 @@ def run(argv):
             print(f"kink-tier {tier}: {len(problems)} tests outside their tier; "
                   "`kink-tier.py lint` names them", file=sys.stderr)
             return 1
-    command = ["cargo", "nextest", "run", "--profile", PROFILE, "--no-fail-fast"]
-    command += selection(tier, portable, cfg, narrow) + extra
+    command = tier_command(tier, portable, cfg, narrow, extra)
     print("+", " ".join(command), flush=True)
     sampler = LoadSampler().start()
     began = time.monotonic()
@@ -511,13 +531,14 @@ INPUT_PROFILE = "ci"
 INPUT_KEYS = {"about", "paths", "light", "kink"}
 
 
-def input_sets(cfg):
-    """The input sets of `[inputs]` (kink/.config/kink-tiers.toml), by name."""
-    sets = cfg.get("inputs", {})
+def input_sets(cfg, table="inputs"):
+    """The input sets of `[inputs]` (kink/.config/kink-tiers.toml), or of `[affected]`, whose
+    sets have the same shape, by name."""
+    sets = cfg.get(table, {})
     for name, entry in sets.items():
         unknown = set(entry) - INPUT_KEYS
         if unknown or not entry.get("paths") or not (entry.get("light") or entry.get("kink")):
-            sys.exit(f"kink-tiers.toml [inputs.{name}]: needs `paths` and `light` or `kink` "
+            sys.exit(f"kink-tiers.toml [{table}.{name}]: needs `paths` and `light` or `kink` "
                      f"terms, and holds only {sorted(INPUT_KEYS)} (unknown: {sorted(unknown)})")
     return sets
 
@@ -634,33 +655,309 @@ def nextest_matches(packages, expr):
 
 
 def lint_inputs(cfg, packages):
-    """The input sets' problems: a trigger that matches no tracked file, and a term that matches
-    no test of the `inputs` packages in its tier (a test renamed, moved or deleted under a set
-    would otherwise leave its set silently smaller). The tests are listed with the lint's own
-    `packages` (every kink package, one build) and each term held to [`INPUT_PACKAGES`]: listing
-    with those four alone would unify other features and build again."""
+    """The problems of the input sets and of `affected`'s sets: a trigger that matches no tracked
+    file, and a term that matches no test of the packages its command runs, in its tier (a test
+    renamed, moved or deleted under a set would otherwise leave its set silently smaller). The
+    tests are listed with the lint's own `packages` (every kink package, one build); an input
+    set's terms are held to [`INPUT_PACKAGES`] (listing with those four alone would unify other
+    features and build again), an `affected` set's to the kink packages its gate run takes."""
     only = " | ".join(f"package({p})" for p in INPUT_PACKAGES)
     problems = []
-    sets = input_sets(cfg)
+    sets = {f"inputs.{name}": (entry, only) for name, entry in input_sets(cfg).items()}
+    sets |= {f"affected.{name}": (entry, KINK)
+             for name, entry in input_sets(cfg, "affected").items()}
     tracked = subprocess.run(["git", "ls-files"], cwd=WORKSPACE, check=True,
                              stdout=subprocess.PIPE, text=True).stdout.split()
-    for name, entry in sets.items():
+    for name, (entry, _) in sets.items():
         for pattern in entry["paths"]:
             if not any(PurePosixPath(p).full_match(pattern) for p in tracked):
-                problems.append(f"[inputs.{name}] trigger matches no tracked file: {pattern}")
-    terms = [(name, tier, term, expr)
-             for name, entry in sets.items() for tier, term, expr in input_terms(entry)]
+                problems.append(f"[{name}] trigger matches no tracked file: {pattern}")
+    terms = [(name, tier, term, f"({expr}) & ({held})")
+             for name, (entry, held) in sets.items() for tier, term, expr in input_terms(entry)]
     # Each list only runs the built test binaries' `--list`; a few at a time.
     with ThreadPoolExecutor(max_workers=4) as pool:
-        found = list(pool.map(lambda t: nextest_matches(packages, f"({t[3]}) & ({only})"),
-                              terms))
+        found = list(pool.map(lambda t: nextest_matches(packages, t[3]), terms))
     for (name, tier, term, _), tests in zip(terms, found):
         if not tests:
-            problems.append(f"[inputs.{name}] {tier} term matches no test: {term}")
-    print("kink-tier lint: inputs", ", ".join(
+            problems.append(f"[{name}] {tier} term matches no test: {term}")
+    print("kink-tier lint: sets", ", ".join(
         f"{name} {len({t for (n, *_), tests in zip(terms, found) if n == name for t in tests})}"
         for name in sets))
     return problems
+
+
+# `affected`: the tests and checks a change inside kink/ can affect.
+
+# The script, as the commands `affected` prints and runs name it (cwd: the workspace root).
+SCRIPT = "kink/scripts/kink-tier.py"
+# The suffixes of a kink crate's tracked files that `affected` searches for the name of a path a
+# test may read, each with its line comment: the Rust sources and the TOML files (the manifest,
+# and reference tables a test reads). Whole-line comments are left out: a comment reads no file,
+# and the tiers run under nextest, which runs no doctest.
+AFFECTED_SCANNED = {".rs": "//", ".toml": "#"}
+# The directories of kink/ that only this script reads: a change there owes the lint (and, for the
+# scripts, their unit tests), and a crate only where its build (build.rs, Cargo.toml) names them.
+SCRIPT_ONLY = ("scripts", ".config")
+# A crate's directories whose files only that crate's own tests build or read.
+TEST_ONLY = ("tests", "benches")
+# The checks other than the narrowed gate run that a path can select, by name.
+AFFECTED_CHECKS = ("lint", "script-tests", "clippy")
+
+
+def kink_crates(metadata):
+    """The kink crates of `cargo metadata --no-deps --format-version 1` output: each package whose
+    manifest directory is under kink/, by name, with that directory relative to the workspace root
+    (`dir`) and the kink crates it depends on through a dependency of any kind (`deps`)."""
+    root = PurePosixPath(metadata["workspace_root"])
+    crates = {}
+    for package in metadata["packages"]:
+        directory = PurePosixPath(package["manifest_path"]).parent
+        if directory.is_relative_to(root / "kink"):
+            crates[package["name"]] = {"dir": directory.relative_to(root),
+                                       "deps": {d["name"] for d in package["dependencies"]}}
+    for crate in crates.values():
+        crate["deps"] &= set(crates)
+    return crates
+
+
+def outside_dependents(metadata, crates, chosen):
+    """The workspace packages outside kink/ that depend on a crate of `chosen`."""
+    return sorted(p["name"] for p in metadata["packages"] if p["name"] not in crates
+                  and any(d["name"] in chosen for d in p["dependencies"]))
+
+
+def dependents(crates, chosen):
+    """`chosen` closed under reverse dependencies among `crates`: a crate's tests run its
+    dependencies' library code, so a change to that code can fail them."""
+    closed = set(chosen)
+    grew = True
+    while grew:
+        grew = False
+        for name, crate in crates.items():
+            if name not in closed and crate["deps"] & closed:
+                closed.add(name)
+                grew = True
+    return closed
+
+
+def owner(crates, path):
+    """The crate whose directory holds `path` (a PurePosixPath), the deepest one; else None."""
+    holders = [n for n, c in crates.items() if path.is_relative_to(c["dir"])]
+    return max(holders, key=lambda n: len(crates[n]["dir"].parts), default=None)
+
+
+def crate_sources(crates, tracked, read):
+    """Each crate's searched files ([`AFFECTED_SCANNED`]) among the `tracked` paths, as
+    {crate: {path relative to the crate's directory: text}}, `read(path)` giving a file's text."""
+    sources = {name: {} for name in crates}
+    for path in tracked:
+        p = PurePosixPath(path)
+        name = owner(crates, p)
+        if name is None or p.suffix not in AFFECTED_SCANNED:
+            continue
+        text = read(path)
+        comment = AFFECTED_SCANNED[p.suffix]
+        text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith(comment))
+        sources[name][str(p.relative_to(crates[name]["dir"]))] = text
+    return sources
+
+
+def is_library(relative):
+    """Whether a crate's file (relative to its directory) is part of what its dependents build:
+    a source under src/, the build script or the manifest."""
+    return relative in ("build.rs", "Cargo.toml") or PurePosixPath(relative).parts[0] == "src"
+
+
+def names(text, needle):
+    """Whether `text` names the path `needle` as a path is written in a string: bounded on each
+    side by a `/` or a `"` (`"testdata"`, `"../../testdata/x"`, `include_str!("../README.md")`),
+    so that a word of prose (`build scripts`) is not a path."""
+    at = text.find(needle)
+    while at >= 0:
+        end = at + len(needle)
+        if text[at - 1:at] in ('"', "/") and text[end:end + 1] in ('"', "/"):
+            return True
+        at = text.find(needle, at + 1)
+    return False
+
+
+def readers(sources, needle, only=lambda relative: True):
+    """The crates among `sources` one of whose files (those `only` keeps) names the path `needle`
+    ([`names`]), each mapped to whether a library file ([`is_library`]) names it, so its
+    dependents' tests may read it too."""
+    found = {}
+    for name, files in sources.items():
+        hits = [r for r, text in files.items() if only(r) and names(text, needle)]
+        if hits:
+            found[name] = any(is_library(r) for r in hits)
+    return found
+
+
+def affected_selection(paths, crates, sources, sets=None):
+    """What a change to `paths` (relative to the workspace root) can affect inside kink/.
+
+    Each path under kink/ selects crates, each with whether its dependents follow (a change to
+    code or data a crate's library reads reaches its dependents' tests), and checks:
+    - a path in a crate's directory: that crate and its dependents; under its tests/ or benches/,
+      the crate alone; a README.md, the crate only if its own sources name it; and in each case
+      also another crate whose sources name the path's first directory from kink/crates/
+      (`kink-native/src`, `kink-flow/README.md`);
+    - a path under kink/crates/ in no kink package: every kink crate;
+    - under kink/scripts/ or kink/.config/: the lint (with the scripts' unit tests for a script)
+      and a crate only where its build.rs or Cargo.toml names the directory;
+    - kink/clippy.toml: `clippy`;
+    - any other path under kink/ (testdata/, examples/, the README, terminology.toml, ...): the
+      crates whose searched files name its first component under kink/ (`testdata`, `examples`,
+      `README.md`, ...), which over-approximates the crates whose tests read it.
+    A test that reads other crates' files without naming them (a walk over every kink member's
+    sources) is declared as a set of `[affected]` (kink/.config/kink-tiers.toml, `sets` here),
+    whose terms a path matching its triggers adds to the run.
+    Returns {packages, sets: [names], checks, reasons: [(path, words)], outside: [paths], added:
+    the crates the reverse dependencies add}."""
+    sets = sets or {}
+    closing, alone, checks, reasons, outside, triggered = set(), set(), [], [], [], []
+    every = {name: True for name in crates}
+    for path in dict.fromkeys(paths):
+        p = PurePosixPath(path)
+        if p.parts[:1] != ("kink",) or len(p.parts) < 2:
+            outside.append(path)
+            continue
+        name, wants = owner(crates, p), []
+        if name is not None:
+            directory = crates[name]["dir"]
+            relative = p.relative_to(directory)
+            if relative == PurePosixPath("README.md"):
+                hit = readers({name: sources[name]}, "README.md")
+                why = f"{name}'s README, read where a source of {name} names it"
+            elif relative.parts[0] in TEST_ONLY:
+                hit = {name: False}
+                why = f"in {name}'s {relative.parts[0]}/, which no dependent builds"
+            else:
+                hit, why = {name: True}, f"in {name}, which its dependents build"
+            others = {c: s for c, s in sources.items() if c != name}
+            for crate, lib in readers(others, f"{directory.name}/{relative.parts[0]}").items():
+                hit[crate] = hit.get(crate, False) or lib
+        elif p.parts[1] == "crates":
+            hit, why = every, "under kink/crates/ but in no kink package"
+        elif p.parts[1] in SCRIPT_ONLY:
+            wants = ["lint"] + (["script-tests"] if p.parts[1] == "scripts" else [])
+            hit = readers(sources, p.parts[1], lambda r: r in ("build.rs", "Cargo.toml"))
+            why = f"read by this script, and by a crate only where its build names {p.parts[1]}"
+        elif p == PurePosixPath("kink/clippy.toml"):
+            hit, wants, why = {}, ["clippy"], "Clippy's configuration of the kink crates"
+        else:
+            hit = readers(sources, p.parts[1])
+            why = f"read where a crate's sources name {p.parts[1]!r}"
+        for crate, closes in hit.items():
+            (closing if closes else alone).add(crate)
+        checks += [c for c in wants if c not in checks]
+        selected = [f"{c}{' and its dependents' if hit[c] else ''}" for c in sorted(hit)]
+        named = [n for n, entry in sets.items() if triggered_by(entry, path)]
+        triggered += [n for n in named if n not in triggered]
+        reasons.append((path, f"{why}: " + (", ".join(selected + [f"[affected.{n}]" for n in named]
+                                                       + wants) or "nothing")))
+    closed = dependents(crates, closing)
+    packages = sorted(closed | alone)
+    return {"packages": packages, "sets": triggered, "checks": checks, "reasons": reasons,
+            "outside": outside, "added": sorted(closed - closing - alone)}
+
+
+def triggered_by(entry, path):
+    """Whether a trigger of the set `entry` matches `path` ([`triggered`])."""
+    return bool(triggered(entry, [path]))
+
+
+def affected_expr(packages, entries):
+    """The nextest filterset of an `affected` run: the tests of `packages`, and the terms of the
+    `[affected]` sets `entries` ([`input_expr`])."""
+    parts = [f"package({p})" for p in packages]
+    if entries:
+        parts.append(f"({input_expr(entries)})")
+    return " | ".join(parts)
+
+
+def check_command(check, portable):
+    """The command of a check `affected` selects (cwd: the workspace root)."""
+    if check == "lint":
+        return [SCRIPT, "lint", *(["--portable"] if portable else [])]
+    if check == "script-tests":
+        return ["python3", "-m", "unittest", "discover", "-s", "kink/scripts", "-t",
+                "kink/scripts", "-p", "test_*.py"]
+    return [SCRIPT, "clippy"]
+
+
+def changed_paths(rev):
+    """The paths `git diff REV...HEAD` changes, both sides of a rename (so a file moved out of a
+    crate still selects it), deleted paths included."""
+    out = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", f"{rev}...HEAD"],
+                         cwd=WORKSPACE, check=True, stdout=subprocess.PIPE, text=True).stdout
+    return [p for p in out.split("\0") if p]
+
+
+def affected(argv):
+    extra = argv[argv.index("--") + 1:] if "--" in argv else []
+    own = argv[:argv.index("--")] if "--" in argv else argv
+    dry, portable = "--dry-run" in own, "--portable" in own
+    own = [a for a in own if a not in ("--dry-run", "--portable")]
+    paths = []
+    if "--changed-from" in own:
+        at = own.index("--changed-from")
+        if at + 1 >= len(own):
+            sys.exit(__doc__)
+        paths += changed_paths(own[at + 1])
+        own = own[:at] + own[at + 2:]
+    elif not own:
+        sys.exit(__doc__)
+    if any(a.startswith("-") for a in own):
+        sys.exit(__doc__)
+    paths += own
+    inside = [p for p in paths if PurePosixPath(p).parts[:1] == ("kink",)]
+    if len(inside) < len(paths):
+        print(f"kink-tier affected: {len(paths) - len(inside)} changed path(s) outside kink/, "
+              "left to `kink-tier.py inputs`")
+    if not inside:
+        print("kink-tier affected: nothing under kink/ changed; nothing to run")
+        return 0
+    metadata = json.loads(subprocess.run(
+        ["cargo", "metadata", "--no-deps", "--format-version", "1"], cwd=WORKSPACE, check=True,
+        stdout=subprocess.PIPE, text=True).stdout)
+    crates = kink_crates(metadata)
+    tracked = subprocess.run(["git", "ls-files", "-z", "--", "kink/crates"], cwd=WORKSPACE,
+                             check=True, stdout=subprocess.PIPE, text=True).stdout.split("\0")
+    sources = crate_sources(crates, [t for t in tracked if t],
+                            lambda p: (WORKSPACE / p).read_text(errors="replace"))
+    cfg = config()
+    sets = input_sets(cfg, "affected")
+    chosen = affected_selection(paths, crates, sources, sets)
+    profile = " (portable)" if portable else ""
+    for path, words in chosen["reasons"]:
+        print(f"kink-tier affected: {path}: {words}")
+    if chosen["added"]:
+        print(f"kink-tier affected: reverse dependencies add {', '.join(chosen['added'])}")
+    commands = [check_command(c, portable) for c in chosen["checks"]]
+    if chosen["packages"] or chosen["sets"]:
+        print(f"kink-tier affected{profile}: packages {', '.join(chosen['packages']) or 'none'}"
+              + "".join(f", [affected.{n}]" for n in chosen["sets"]))
+        beyond = outside_dependents(metadata, crates, set(chosen["packages"]))
+        if beyond:
+            print(f"kink-tier affected: not run here, dependents outside kink/: {', '.join(beyond)}")
+        expr = affected_expr(chosen["packages"], [sets[n] for n in chosen["sets"]])
+        commands.append([SCRIPT, "run", "gate", *(["--portable"] if portable else []), "--and",
+                         expr, *(["--", *extra] if extra else [])])
+    if not commands:
+        print("kink-tier affected: the kink paths changed are read by no test or check; "
+              "nothing to run")
+        return 0
+    status = 0
+    for command in commands:
+        print("+", shlex.join(command), flush=True)
+        if dry and command[1:3] == ["run", "gate"]:
+            print("  which runs:", shlex.join(tier_command("gate", portable, cfg, expr, extra)))
+        if not dry:
+            status = subprocess.call(command, cwd=WORKSPACE) or status
+    if not dry:
+        print(f"kink-tier affected{profile}: exit {status}")
+    return status
 
 
 # The packages outside kink/crates whose no-Z3 route the portable profile builds and `clippy` lints.
@@ -694,6 +991,8 @@ def main():
         return clippy(argv)
     if command == "inputs":
         return inputs(argv)
+    if command == "affected":
+        return affected(argv)
     sys.exit(__doc__)
 
 

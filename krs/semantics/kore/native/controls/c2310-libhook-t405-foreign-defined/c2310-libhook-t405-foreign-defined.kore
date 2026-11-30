@@ -1,0 +1,23 @@
+[]
+module C2310-LIBHOOK-T405-FOREIGN-DEFINED
+  sort SortS{} []
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // fx is hooked MYLIB.frob, a string that names no hook of K's library: function, not total
+  hooked-symbol Lblfx{}(SortT{}) : SortT{} [function{}(), hook{}("MYLIB.frob")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortT{}), Lbld{}())) []
+  // go steps to c of fx at the string A
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfx{}(\dv{SortT{}}("A")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortT{}), Lbld{}()) []
+endmodule []

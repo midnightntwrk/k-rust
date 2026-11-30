@@ -14,15 +14,17 @@
 #   the machine integer of width 8 and value 5 under both readings (kk:t427-mint-literal-width (2), (3)).
 #   roundMInt gives the argument's low-order bits truncated or zero-extended to the result's width
 #   (3059-3063; kk:t562-mint-round); which width the sort M{Sixteen} writes no sentence says (t454 (6), t427 (4)).
-#   What kore.k answers. krust's backend, kore.k's host, does not evaluate MINT.round (e1's E4
-#   inventory), and such a gap is a kore.k ticket at that hook, never a reason to compute the hook in K
-#   (a8, 2026-11-28). Whether round's signature passes turns on the width SortSixteen writes: no MInt
-#   literal reaches M{Sixteen} (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), and
-#   SortSixteen, whose name is no numeral after Sort and which carries no nat, is given a width by no
-#   reading of kk:t800-mint-kore-width ((8)); what MINT.round gives there is kk:t207-hook-result-sort
-#   (7)'s point. kore.k reads no result width, so round's application answers its own ticket,
-#   KK-WAVE0-S2-MINT-HOST-UNEVALUATED-ROUND (native/TICKETS.toml). This end is open work, never coverage:
-#   it moves when krust evaluates MINT.round and kore.k reads the result's width.
+#   What kore.k answers. The value turns on the width SortSixteen writes: no MInt literal reaches
+#   M{Sixteen} (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), and SortSixteen, whose name is
+#   no numeral after Sort and which carries no nat, is given a width by no reading of
+#   kk:t800-mint-kore-width ((8)), its decided by-name among them; what MINT.round gives there is
+#   kk:t207-hook-result-sort (7)'s point. Since MINTHOST (2026-11-30) kore.k reads the result's width by
+#   name (resultWidth, as at lengthMInt) and applies the host's MINT.round, which krust evaluates since
+#   main 48414cea98; where the name writes no width the application answers KK-WAVE0-S2-MINT-WIDTH
+#   (widthValue at rwNone), the open point's ticket. Before MINTHOST the end was the hook's host ticket,
+#   KK-WAVE0-S2-MINT-HOST-UNEVALUATED-ROUND, now retired; c2152 holds round's stated values at result
+#   sorts whose names write their widths. This end is open work, never coverage: it moves when t800 (8)
+#   or t207 (7) rules a width for such a sort.
 
 [inputs]
 DEF = { "$file" = "c520-mintslice-host-unevaluated-round.kore" }
@@ -31,4 +33,4 @@ MODULE = "C520-MINTSLICE-HOST-UNEVALUATED-ROUND"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-ROUND\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }]

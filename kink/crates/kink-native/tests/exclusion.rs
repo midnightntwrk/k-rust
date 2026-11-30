@@ -836,6 +836,7 @@ fn rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class() {
 /// - A default-mode execution takes krust's ascending order and marks it on the run's list; a
 ///   strict one, and every evaluation outside an execution, leaves the application unevaluated
 ///   as a defined value.
+///
 /// So the hooks are k-rust's own, judged by the run's list. They are no census hooks, no
 /// run-list hooks (no longer unevaluated), and no kink-side domains.md hooks.
 #[test]
@@ -868,6 +869,7 @@ fn rangemap_keys_list_and_values_are_a_k_rust_class() {
 ///   the run's list; a strict one, and every evaluation outside an execution, leaves the
 ///   application unevaluated as a defined value (at a zero token a strict run stops first at
 ///   `float-zero-literal-sign`).
+///
 /// So the hook is k-rust's own, judged by the run's list. It is no census hook, no run-list hook
 /// (no longer unevaluated), and no kink-side domains.md hook. `Float2String` with a format
 /// (`STRING.floatFormat`) has no evaluator and stays both.
@@ -1473,6 +1475,7 @@ fn builtin_files_leave_these_hook_values_open() {
 /// - `keys_list` and `values` are k-rust's class `rangemap-order` at two or more entries that are
 ///   not all one term (kk:t566-rangemap-keys-list-values), judged by the run's list
 ///   (`rangemap_keys_list_and_values_are_a_k_rust_class`).
+///
 /// All eight are documented by domains.md's `RangeMap` section, so none joins
 /// `UNDOCUMENTED_EVALUATED_HOOKS`.
 /// k-rust's krust-rangemap-unevaluated-subterm (22ac11ef71) evaluates `RANGEMAP.unit`, the last
@@ -1502,6 +1505,7 @@ fn builtin_files_leave_these_hook_values_open() {
 /// - `Float2String` is k-rust's class `float-spelling` wherever it writes a string
 ///   (kk:t471-float2string-spelling), judged by the run's list
 ///   (`float2string_is_a_k_rust_class_float_spelling`).
+///
 /// Both are documented by domains.md's `String` section, so neither joins
 /// `UNDOCUMENTED_EVALUATED_HOOKS`. `Float2String` with a format (`STRING.floatFormat`) stays
 /// unevaluated, on the run list.
@@ -1514,6 +1518,7 @@ fn builtin_files_leave_these_hook_values_open() {
 /// - `LIST.getMInt`, `updateMInt` and `sizeMInt`. Off what their prose states, they meet the
 ///   decided registry row `list-mint-variants-off-range` (t456, policy `unsigned-index-else-none`),
 ///   which a default-mode run records.
+///
 /// None of them is a class in `chosen_value`, which this change leaves byte-identical. Each is
 /// declared in domains.md, so none joins `UNDOCUMENTED_EVALUATED_HOOKS` or the census.
 /// `MINT.sext` and `MINT.bytes2MInt`, which no sentence describes (t563, t473 (3)), stay

@@ -1,0 +1,16 @@
+[]
+module C2067-KREADCTOR6-T12-PREMISE-TICKET-DECIDES
+  sort SortS{} []
+  // a, b, c and k carry no attribute; g carries function{}()
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  symbol Lblg{}() : SortS{} [function{}()]
+  // g() is b where \forall Y. \top holds, which is everywhere
+  axiom{R} \implies{R} (\forall{R} (Y:SortS{}, \top{R}()), \equals{SortS{}, R} (Lblb{}(), Lblg{}())) []
+  // for every X of S, k(X) is k(a) where X is g()
+  axiom{R} \forall{R} (X:SortS{}, \implies{R} (\equals{SortS{}, R} (X:SortS{}, Lblg{}()), \equals{SortS{}, R} (Lblk{}(X:SortS{}), Lblk{}(Lbla{}())))) []
+  // k(a) steps to c; the start is k(b)
+  axiom{} \rewrites{SortS{}} (Lblk{}(Lbla{}()), Lblc{}()) []
+endmodule []

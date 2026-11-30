@@ -827,8 +827,13 @@ pub(crate) fn run_session(
                 ahead = Some(spec.validator.compile_ahead(&patches, workers));
             }
             if let Some(leads) = &leads {
-                for turn in position + 1..selected.len().min(position + 1 + leads.window()) {
-                    let (_, next, resolution) = selected[turn];
+                let window_end = selected.len().min(position + 1 + leads.window());
+                for (turn, &(_, next, resolution)) in selected
+                    .iter()
+                    .enumerate()
+                    .take(window_end)
+                    .skip(position + 1)
+                {
                     if let Resolution::Live(Ok(resolved)) = resolution
                         && !leads.queued(turn)
                         && let Some(job) = search.lead_job(turn, next, resolved)
