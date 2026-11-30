@@ -68,7 +68,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
+  ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, definitionRefusal, INPUT_REFUSED_END, programRefusal, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
   INVALID_PARAMS, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type Premise, type RpcReply, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
 
@@ -234,9 +234,12 @@ describe("a final answer", () => {
   // and injective: kore-exec now loads both texts (before it, both were "Expected function-like term").
   const strictEnd = (id: string, module: string) => {
     const c = control(id, module);
-    const end = Bun.TOML.parse(fs.readFileSync(path.resolve(native, "controls", id, "end.toml"), "utf8")) as { end: { finals: string[] }[] };
+    // The strict end's finals, or, where the strict end is open (c703 since kdendshape), the
+    // default end's, the end of the strict run's decided default that the backend's run takes.
+    const end = Bun.TOML.parse(fs.readFileSync(path.resolve(native, "controls", id, "end.toml"), "utf8")) as { end: { finals?: string[] }[]; default_end?: { finals: string[] } };
+    const finals = end.end[0].finals ?? end.default_end!.finals;
     const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
-    return { c, cell: doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module, sort }, end.end[0].finals.map((text) => ({ text }))).text };
+    return { c, cell: doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module, sort }, finals.map((text) => ({ text }))).text };
   };
 
   test("c703, marked: r1's right side is \\bottom, so the start's step is vacuous and the end is the control's {}", async () => {
@@ -508,6 +511,45 @@ describe("the request", () => {
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([]);
     expect(answer.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
+  });
+
+  // A request that is no valid input is rejected before DEF's form is rewritten and before any
+  // reference tool is asked (K_KOMPILE pointed nowhere shows no tool is needed): an invalid DEF
+  // (n21's ill-sorted \equals, which step 0c would otherwise refuse first; n23's module declared
+  // twice), a MODULE DEF does not declare (c82), a PGM that does not read against MODULE (t463).
+  const corpus = path.resolve(native, "..");
+  const program = (dir: string, module: string) => {
+    const at = path.join(corpus, dir), id = path.basename(dir);
+    return { def: fs.readFileSync(path.join(at, `${id}.kore`), "utf8"), pgm: fs.readFileSync(path.join(at, "start.kore"), "utf8"), module };
+  };
+  for (const [dir, module, says] of [
+    ["malformed/n21-connective-operand", "N21-CONNECTIVE-OPERAND", "DEF is no valid KORE definition: "],
+    ["malformed/n23-dup-module", "N23-DUP-MODULE", "DEF is no valid KORE definition: "],
+    ["native/controls/c82-mainmod-t462-module-absent", "T462-NO-SUCH-MODULE", "DEF declares no module T462-NO-SUCH-MODULE"],
+    ["texts/t463-start-not-valid-pattern", "T463-START-NOT-VALID-PATTERN", "PGM does not read against module T463-START-NOT-VALID-PATTERN of DEF: "],
+  ] as const) {
+    test(`${path.basename(dir)}: no valid input, rejected at answerRefused with no reason, resting on no start`, () => {
+      const p = program(dir, module);
+      const r = run(request("kink-implementation/6", p.def, p.pgm, p.module), { K_KOMPILE: "/nonexistent/kompile" });
+      expect(r.status).toBe(0);
+      const answer = JSON.parse(r.stdout);
+      expect(Object.keys(answer).sort()).toEqual(["end", "message", "readings", "refused"]);
+      expect(answer.end).toBe("rejected");
+      expect(answer.refused).toEqual({ end: INPUT_REFUSED_END });
+      expect(answer.readings).toEqual([]);
+      expect(answer.message.startsWith(says)).toBe(true);
+      // The same answer from the leg's logic over a backend that is never asked.
+      const object = binding.parseKoreDefinitionNative(p.def);
+      expect(definitionRefusal(object) ?? programRefusal(object, p.module, binding.parseKoreNative(p.pgm).json)).toEqual(answer);
+    });
+  }
+
+  test("a valid request passes the input gate: c111, c182, and rewrite-off-spine (whose refusal is step 0's)", () => {
+    for (const p of [c111, c182, { def: fixture("rewrite-off-spine.kore"), pgm: "Lbla{}()", module: "REWRITE-OFF-SPINE" }]) {
+      const object = binding.parseKoreDefinitionNative(p.def);
+      expect(definitionRefusal(object)).toBeNull();
+      expect(programRefusal(object, p.module, binding.parseKoreNative(p.pgm).json)).toBeNull();
+    }
   });
 
   // The pinned K's bin directory, where this host has it (reference-k.pin `store`).
