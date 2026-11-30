@@ -30,7 +30,17 @@ against an application). Under the probe alternative sign-kept (mutation
 t143-nan-sign-after-negation-sign-kept-taken) neg(NaN) is the literal's element and the end is
 {c(true)}, as K 7.1.337's LLVM backend measured (PROBE14 case 017, T); the ticket kept (mutation
 t296-keq-unnamed-unread) answers KK-WAVE0-S2-DV-MATCH.
+The counts (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under kk:t400-ctor-functional's
+at-least-one, c's and k's written one-value axioms keep their at-least parts alone. So the c-term may
+denote {v1, v2}: go's step reaches v1 only in one model and both in another; and k's terms may have
+several elements, so eqk may then hold both Bools (3(b) as well). No pattern list gives the finals
+in every model, and the strict end is open on t400. Under one-value, the registry's decided default,
+the end is that one final, the [default_end] below.
 '''
 
 [[end]]
-finals = ['Lblc{}(Lbleqk{}(kseq{}(Lblk{}(Lblneg{}(\dv{SortF{}}("NaN"))), dotk{}()), kseq{}(Lblk{}(\dv{SortF{}}("NaN")), dotk{}())))']
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =['Lblc{}(Lbleqk{}(kseq{}(Lblk{}(Lblneg{}(\dv{SortF{}}("NaN"))), dotk{}()), kseq{}(Lblk{}(\dv{SortF{}}("NaN")), dotk{}())))']

@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c742-resid-kept-by-step.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); root declared
@@ -28,6 +29,13 @@
 #   What this control tells. Read the e-term as a successor that drops the residual (mutation
 #   step-kept-residual-unread), the strict end is KK-EQ-SILENT, though no state is reached where the
 #   residual has no value.
+#   The count of the e-term (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under
+#   kk:t400-ctor-functional's at-least-one, e's written one-value axiom keeps its at-least part alone, so
+#   where the root is r0, e(r0) may denote {v1, v2}: the c-term's step by c(X) => e(X) reaches v1 only in
+#   one model and both in another, the definedness condition unaffected, so no pattern list gives the
+#   finals in every model, and the strict end is open on t400. Under one-value, the registry's decided
+#   default, the strict end is the one above, the [default_end] below. The block under
+#   undefined-rhs-does-not-block stays KK-EQ-SILENT.
 
 [inputs]
 DEF = { "$file" = "c742-resid-kept-by-step.kore" }

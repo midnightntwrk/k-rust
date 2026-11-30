@@ -31,8 +31,18 @@ steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)). 
 left side is go, and no c-term is go's element by the apart axiom: it is final
 (kk:t06-final-configuration).
 The end: the finals pattern c(\dv{KItem}("4")), the value's one spelling (domains.md:1822-1823). It
-holds no Map: the map lives only inside the lookup. No unsettled entry bears.
+holds no Map: the map lives only inside the lookup. No unsettled entry bears but
+kk:t400-ctor-functional, below.
+The count of c(4) (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). The hooked functions give
+the one value 4, but under t400's at-least-one c's written one-value axiom keeps its at-least part
+alone, so c(4) may denote {v1, v2}: go's step reaches v1 only in one model and both in another, so
+no pattern list gives the finals in every model, and the strict end is open on t400. Under
+one-value, the registry's decided default, the end is {c(4)}, the [default_end] below.
 '''
 
 [[end]]
-finals = ['''Lblc{}(\dv{SortKItem{}}("4"))''']
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =['''Lblc{}(\dv{SortKItem{}}("4"))''']
