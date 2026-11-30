@@ -107,9 +107,11 @@ alternative killed or recorded-no-mutation, at least one recorded, is covered-wi
 status of its own that lists the recorded alternatives. A mutant takes a reading
 where its id is the reading's mutant name (--mutant-name), or that name and `-<site>`, one
 hyphen-free word (a8, KDINTEG Q1); a reading so taken is killed, for every rule above, only where
-every mutant that takes it is killed. One mutant alone takes its reading by its misunderstanding
-(eq-nonexec-in-order, kk:t214-eq-nonexec-owise#in-order: the restricted prose route, which the
-DECIDE4 slice deletes). An evidence mutant, `<tNNN>-<what>-evidence`, takes no reading and is listed
+every mutant that takes it is killed. The mutants PROSE_ROUTE names alone take a reading by their
+misunderstanding, each the one id it names (the restricted prose route): eq-nonexec-in-order,
+kk:t214-eq-nonexec-owise#in-order, which the DECIDE4 slice deletes; t13-closure-none-taken,
+kk:c11-fn-no-equation#closure-none+applied-blocks (a8, NOMUT, option (b): c11's reading is t13's
+closure-none with t03's default applied-blocks kept, which that mutant's edit is). An evidence mutant, `<tNNN>-<what>-evidence`, takes no reading and is listed
 apart, covered iff killed. A READINGS.toml row covers nothing. A reading alias (`same_as`, a8,
 2026-11-28) keeps its own id, and its status is exactly its target's, passed through from the
 report; no record or behind-ticket row is of an alias.
@@ -1969,7 +1971,7 @@ def mutation_ids(package):
 # reading it never picks has its mutants all killed, and each pick has a control in the row
 # (pick-without-control otherwise); a pick's own mutant covers nothing. A mutant takes a reading
 # where its id is the reading's mutant name (mutant_name) or that name and one site (takes), or, for
-# the one id PROSE_ROUTE keeps, where the restricted prose route says so (prose_route). A READINGS
+# the ids PROSE_ROUTE keeps, where the restricted prose route says so (prose_route). A READINGS
 # row covers nothing: it is reported for the ids a control's hypothesis block names.
 # That the labels of a DEFAULTS.toml row are rules of kore.k is checked through the napi binding by
 # native/tools/defaults.ts, never here: the coverage is a function of the TOML alone.
@@ -2708,20 +2710,24 @@ def evidence_entry(mid, numbers):
     return f'kk:{ids[0]}' if len(ids) == 1 else None
 
 
-# --- the prose route, restricted (to be deleted by the DECIDE4 slice) -----------------------------
-# a8, KDINTEG Q1 (a): one mutant still takes its reading by its misunderstanding text, not its name:
-# eq-nonexec-in-order takes kk:t214-eq-nonexec-owise#in-order. The DECIDE4 slice makes that reading
-# t214's decided default and deletes this route when it lands; until then the route reads that one
-# mutant's text for that one id, and no other mutant claims anything but by its name. A claim:
-# `<ref>'s reading <name>` then one of CLAIM_ENDS, <ref> the entry's kk: id or its number, with no id
-# character before <ref> (t10's is not inside t410's).
-PROSE_ROUTE = {'eq-nonexec-in-order': 'kk:t214-eq-nonexec-owise#in-order'}
+# --- the prose route, restricted ------------------------------------------------------------------
+# a8, KDINTEG Q1 (a): eq-nonexec-in-order takes kk:t214-eq-nonexec-owise#in-order by its
+# misunderstanding text, not its name; the DECIDE4 slice makes that reading t214's decided default
+# and deletes that row when it lands. a8, NOMUT, option (b) (2026-11-30): t13-closure-none-taken
+# takes kk:c11-fn-no-equation#closure-none+applied-blocks beside its own reading by name, c11's
+# reading being t13's closure-none at c11's text with t03's default applied-blocks kept, which is
+# exactly that mutant's edit (a second mutant with the same edit would be that mutant again). The
+# route reads each named mutant's text for its one id, and no other mutant claims anything but by
+# its name. A claim: `<ref>'s reading <name>` then one of CLAIM_ENDS, <ref> the entry's kk: id or its
+# number, with no id character before <ref> (t10's is not inside t410's).
+PROSE_ROUTE = {'eq-nonexec-in-order': 'kk:t214-eq-nonexec-owise#in-order',
+               't13-closure-none-taken': 'kk:c11-fn-no-equation#closure-none+applied-blocks'}
 CLAIM_ENDS = (' taken as the ruling', ' is taken')
 ID_CHARACTERS = '-:/'
 
 
 def prose_route(mutations, reading_refs):
-    """mutant id -> the reading ids its text claims, for PROSE_ROUTE's mutant and id alone.
+    """mutant id -> the reading ids its text claims, for PROSE_ROUTE's mutants and their ids alone.
     `reading_refs` lists (reading id, refs, reading name)."""
     claims = {}
 
@@ -3355,7 +3361,8 @@ def reading_coverage(package, registry=None):
         claimed = taken_by.get(mid, [])
         base = taken_base(mid)
         if base is not None:
-            names = sorted({expected[h] for h in claimed})
+            # a routed claim is by the text, not the name: it puts no name off the rule
+            names = sorted({expected[h] for h in claimed if h != PROSE_ROUTE.get(mid)})
             if names != [base]:
                 mismatched.append({'mutant': mid, 'claims': claimed, 'rule_names': names})
         elif claimed:

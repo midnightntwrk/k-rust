@@ -393,115 +393,14 @@ ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "depends on c1784's waived expectation: taken, the split is made where the verdict rests on r|->'s one-way fact, which the hook convention states and kore.k does not read, and c1784 answers a conditioned list against kore.k's KK-WAVE0-L3-UNSTATED (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE); wherever the rule t423-condnf-read keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart; once kore.k reads the fact (r|->'s one way at proper ranges) the verdict at c1784 is apart under both and the mutant needs another unread source to be told apart (a hooked symbol whose fact kore.k still does not read, or a sentence no reader takes)"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
-# with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
-# row (io-world-results, kreflection-world-results, timer-results, ffi-world-results,
-# kreflection-sort-getsymbol-results, string-category-results; each rest, decided as t468's
-# random-and-uuid-results) and t03's applied-blocks the end is the one conditioned final d
-# under \ceil of the application, which d does not hold (each end.toml's argument). kore.k answers
-# KK-EQ-SILENT at the step from the c-term (krust krun of this branch's kore.k, 2026-11-29). While
-# waived these programs kill nothing: the any-member mutants they were written to kill
-# (t787-, t775-, t781-, t788-, t792-, t793-any-member-taken) lose that killer.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1275-kdmutwad-t787-time-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t787-io-world-results"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where tm() has a value and none where not: the conditioned final d under the definedness of tm(), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1277-kdmutwad-t775-kompileddir-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t775-kreflection-world"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where kd() has a value and none where not: the conditioned final d under the definedness of kd(), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1279-kdmutwad-t781-timerstart-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t781-timer-world"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where ts() has a value and none where not: the conditioned final d under the definedness of ts(), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1281-kdmutwad-t788-address-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t788-ffi-world-results"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where fa(\"f\") has a value and none where not: the conditioned final d under the definedness of fa(\"f\"), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1282-kdmutwad-t792-sort-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t792-kreflection-sort-getsymbol"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where srt(a) has a value and none where not: the conditioned final d under the definedness of srt(a), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1260-kdmutbsi-t793-category-defined/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t793-string-category-results"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where cat(\"A\") has a value and none where not: the conditioned final d under the definedness of cat(\"A\"), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-# Survivors that rest on the six expectation waivers above alone (kink-flow's README, "Every survivor
-# is accounted for"), as h1-domain-sort-by-name rests on c80's below. Each any-member mutant's one
-# recorded killer is its dropped control (MUTATIONS.toml); the rest controls' residual final is the
-# same term under any-member and rest. While the control's expectation is waived it counts towards no
-# kill. `while_waived` ties each to its control: once KK-EQ-SILENT's conditioned end is built and the
-# expectation waiver goes, the mutation waiver lapses unless the control kills the mutant.
-[[waiver]]
-check = "mutation"
-mutation = "t787-any-member-taken"
-while_waived = ["native/controls/c1275-kdmutwad-t787-time-dropped/kore-k.toml"]
-cites = "kk:t787-io-world-results"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1275's waived expectation: taken, tm() is one element and the end {d}, against the conditioned final d under tm()'s definedness"
-
-[[waiver]]
-check = "mutation"
-mutation = "t775-any-member-taken"
-while_waived = ["native/controls/c1277-kdmutwad-t775-kompileddir-dropped/kore-k.toml"]
-cites = "kk:t775-kreflection-world"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1277's waived expectation: taken, kd() is one element and the end {d}, against the conditioned final d under kd()'s definedness"
-
-[[waiver]]
-check = "mutation"
-mutation = "t781-any-member-taken"
-while_waived = ["native/controls/c1279-kdmutwad-t781-timerstart-dropped/kore-k.toml"]
-cites = "kk:t781-timer-world"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1279's waived expectation: taken, ts() is one element and the end {d}, against the conditioned final d under ts()'s definedness"
-
-[[waiver]]
-check = "mutation"
-mutation = "t788-any-member-taken"
-while_waived = ["native/controls/c1281-kdmutwad-t788-address-dropped/kore-k.toml"]
-cites = "kk:t788-ffi-world-results"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1281's waived expectation: taken, fa(\"f\") is one element and the end {d}, against the conditioned final d under fa(\"f\")'s definedness"
-
-[[waiver]]
-check = "mutation"
-mutation = "t792-any-member-taken"
-while_waived = ["native/controls/c1282-kdmutwad-t792-sort-dropped/kore-k.toml"]
-cites = "kk:t792-kreflection-sort-getsymbol"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1282's waived expectation: taken, srt(a) is one element and the end {d}, against the conditioned final d under srt(a)'s definedness"
-
-[[waiver]]
-check = "mutation"
-mutation = "t793-any-member-taken"
-while_waived = ["native/controls/c1260-kdmutbsi-t793-category-defined/kore-k.toml"]
-cites = "kk:t793-string-category-results"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1260's waived expectation: taken, cat(\"A\") is one element and the end {d}, against the conditioned final d under cat(\"A\")'s definedness"
+# with no one-value fact, in go's right side, which c(X) => d then drops (c1275, c1277, c1279, c1281,
+# c1282, c1260). Their six expectation waivers are removed (DROPRES, 2026-11-30): kore.k builds the
+# conditioned end there (rule t13-rest-dropped), and each control's answer equals its end.toml's
+# default end, d under \ceil of the application (krust krun of DROPRES's kore.k and answer.ts).
+# The six mutation waivers that rested on them (t787-, t775-, t781-, t788-, t792-, t793-any-member-taken,
+# each `while_waived` on its control) are removed with them: kink-flow lapses such a waiver once its
+# expectation waiver goes (README, "A waiver that rests on a waived expectation"). Each control now
+# counts; whether it kills its mutant by value is the batch's kink-flow run to measure.
 
 [[waiver]]
 check = "expectation"

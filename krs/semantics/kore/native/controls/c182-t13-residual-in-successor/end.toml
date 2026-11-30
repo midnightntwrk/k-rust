@@ -30,13 +30,15 @@ configuration. So in every model the pattern e(f(c)) denotes exactly the finals.
 conditioned normal form, CONDNF, absorption; "The definedness of a residual application the state
 holds is not written"). No match inspects which element f(c) is. The end is finals
 [Lble{}(Lblf{}(Lblc{}()))], unconditioned.
-The alternatives part from it, which is what the control pins: under closure-none f(c) denotes
-nothing, d's right side has none, d applies and is no final, the end finals [] (mutation
-t13-closure-none-taken gives done of the empty set); under any-member f(c) is one unnamed element,
-which kore.k reads as resting on a one-value fact of f, and no sentence writes one, so the step
-answers KK-WAVE0-L3-UNSTATED (mutation t13-any-member-taken; the residual of rest rests on no such
-fact).
-The strict end. Since closure-none and any-member move the end, and so does t03's
+The alternatives: under closure-none f(c) denotes nothing, d's right side has none, d applies and
+is no final, the end finals [] (mutation t13-closure-none-taken gives done of the empty set), which
+the control pins. Under any-member f(c) is one unnamed element in every model, so e(f(c)) is d's one
+successor and final in every model, and the end is the same pattern [Lble{}(Lblf{}(Lblc{}()))]:
+where the application stays in the final, rest's residual and any-member's unnamed element are one
+term, so this control does not tell them apart (mutation t13-any-member-taken gives this end).
+native/controls/c2080-dropres-residual-dropped does, where a later step drops the application: the
+default's end is g under \ceil(f(c)), any-member's {g}.
+The strict end. Since closure-none moves the end, and so does t03's
 undefined-rhs-does-not-block (where f(c) is none, the rule is tried and fails and d is final), the
 strict end is open on kk:t03-applied-rule-blocks and kk:t13-fn-no-equation, and the default end above
 follows from the registry's decided readings (rows function-application-without-equation, rest, and
