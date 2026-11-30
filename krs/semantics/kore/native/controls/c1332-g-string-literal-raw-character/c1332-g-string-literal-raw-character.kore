@@ -1,0 +1,10 @@
+[]
+module C1332-G-STRING-LITERAL-RAW-CHARACTER
+  sort SortS{} []
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} []
+  // go steps to c of the domain value whose literal writes U+0009, a tab, as itself between a and b
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortT{}}("a	b"))) []
+endmodule []

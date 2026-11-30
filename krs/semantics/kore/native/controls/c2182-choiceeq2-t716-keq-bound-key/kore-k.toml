@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2182-choiceeq2-t716-keq-bound-key.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane CHOICEEQ2: ==K (KEQUAL.eq) at RANGEMAP.choice of a range map binding two keys, against one of
+#   those keys: the case c2181-choiceeq-t716-keq-choice reports and leaves out.
+#   The text: c2181's, with c at the one argument B : S (its one-value and no-confusion axioms at that
+#   arity). Write [X] for kseq(X, dotk) and M for ([10, 11) r|-> 2) ([0, 1) r|-> 1). M binds 10 to 2 and
+#   0 to 1, two keys (kk:t716-rangemap-choice-which-key (1)). The start is c(eqk([ch(M)], [10])).
+#   The values. [10] is one element by kseq's one-value axiom, 10 a literal of its domain. KEQUAL.eq's hook
+#   entry, kk:t32-keq-ite: at arguments that each denote one element, ==K is true where they denote the
+#   same element and false where they denote different ones, read at the elements (t32 (2)). eqk is
+#   declared total with its one-value axiom (as kompile writes ==K's), so eqk([ch(M)], [10]) denotes
+#   exactly one Bool in every interpretation.
+#   The readings part the end.
+#   - Under kk:t469-rangemap-element-choice-writings's choice-range ch(M) is a range under the injection
+#     from Range, which is no Int (kk:t401-inj-ctor-distinct, as c2130 argues): apart from 10, false.
+#   - Under t469's choice-key ch(M) is a key M binds, 0 or 10 (t716 (2), (7)). least-first (t716 (6))
+#     takes 0, the lower bound of M's lowest range: false. value-order (t716 (5)) takes whichever of 0 and
+#     10 the interpretation's order puts first, and rest (t716 (7)) leaves it to each interpretation: in
+#     some ch(M) is 10 and the equality is true, in others 0 and it is false.
+#   So the strict end is open on both entries, kk:t469-rangemap-element-choice-writings and
+#   kk:t716-rangemap-choice-which-key, as c2131-choicekeys-t716-bound-key-open's (the same map, the same
+#   key, under a rewrite rule instead of ==K).
+#   The end under the registry's decided defaults choice-key (parameter rangemap-choice-key-or-range) and
+#   rest (parameter rangemap-choice-which-key). ch(M) is one key M binds in each interpretation, the same at
+#   every occurrence of M, and no sentence names which: one element the text names none of, the unnamed
+#   application ch(M) (rule t716-choice-rest). eqk([ch(M)], [10]) is true in the interpretations that
+#   choose 10 and false in those that choose 0; the theory decides neither, and eqk is total, so the
+#   application denotes in every model the one Bool its one-value axiom states and no sentence names it:
+#   kk:t296-total-silent-hook's unnamed value, the application staying applied, as rule t296-keq-unnamed
+#   gives ==K over an unnamed value and as c1250-kdt764val-t764-rest-pair's [default_end] writes ==K at a
+#   pair the decided rest leaves open. The end is the one final c(eqk([ch(M)], [10])), M as written, no
+#   rewrite axiom applying (kk:t06-final-configuration).
+#   Before lane CHOICEEQ2 kore.k answered KK-EQ-SILENT here (krust krun, 2026-11-30, of the definition at
+#   114529e68e): the matcher's verdict at the bound key is undecided (rule t716-choice-bound-key-open), and
+#   unnHeld recognised an unnamed value only through hookUnnamedAt (an H1 hook's hUnnamed), not ch(M)'s,
+#   so keqBy gave the matcher's answer. kore.k now reads ch(M) as unnamed from rmChoiceBy's own answer at
+#   M (rule t716-choice-keq-unnamed), and keqUnnBy writes the unnamed application.
+#   What this control tells. A reader that takes least-first or choice-range gives c(false); one that
+#   takes a key the evaluation computes gives c(true) or c(false) by that key. No mutation of
+#   native/MUTATIONS.toml reverts the fix: a reader that answers the ticket again realizes no reading
+#   (an unread point is a gap, a8's OVERASK ruling), so none is added.
+
+[inputs]
+DEF = { "$file" = "c2182-choiceeq2-t716-keq-bound-key.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2182-CHOICEEQ2-T716-KEQ-BOUND-KEY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbleqk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblch\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

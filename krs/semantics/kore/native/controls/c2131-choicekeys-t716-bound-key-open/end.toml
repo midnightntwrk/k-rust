@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c2131-choicekeys-t716-bound-key-open (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2131-CHOICEKEYS-T716-BOUND-KEY-OPEN"
+argument = '''
+Lane CHOICEKEYS: RANGEMAP.choice at a range map binding two keys, compared with one of them.
+The text: c2130-choicekeys-t716-unbound-key-apart's, its rewrite axiom t(10) => u, 10 under the
+injection into KItem.
+The map. ([10, 11) r|-> 2) ([0, 1) r|-> 1) binds 10 and 0 (c1415's argument).
+The strict end. Under kk:t469-rangemap-element-choice-writings's choice-key and least-first
+(kk:t716-rangemap-choice-which-key (6)) choice(M) is 0, the rule does not apply, and the one final is
+t(0); under rest and value-order it is 0 in some interpretations and 10 in others; under choice-range a
+range, apart from 10. The readings give different ends: open on kk:t469-rangemap-element-choice-writings
+and kk:t716-rangemap-choice-which-key.
+The end under the registry's decided defaults choice-key (parameter rangemap-choice-key-or-range) and
+rest (parameter rangemap-choice-which-key). The start evaluates to T = t(ch(M)), one element: ch(M) is
+one key M binds in each interpretation (t469's choice-key, t716 (7)), and t a constructor. Whether
+t(10) => u applies at T asks whether T is t(10)'s element (kk:t02-step-successors), t being one way:
+whether ch(M) is 10. t716 (7): in each interpretation ch(M) is 0 or 10, and the text holds of it only
+what holds under every choice, so it is 10 in some models and 0 in others; the theory decides neither
+(kk:t423-unstated-fact-conditional-end (6)(ii), the inspected unnamed value of kk:t14-total-no-equation's
+kind). T is one element and t(10) ground, so in each model T is t(10)'s element or shares none with it
+(../SCHEMA.md 2.3, CONDNF): where it shares none, no rule applies and T is final, cut by t(10) (W1); where
+it is, T steps to u under the predicate \ceil(\and(t(10), T)) (W2), and u is final, no left side
+holding u. Before lane CHOICEKEYS kore.k answered KK-WAVE0-L3-UNSTATED here (krust krun, 2026-11-30):
+it read neither the verdict's ground (which key ch(M) is) nor ch(M)'s one value.
+The end: the two finals, in CONDNF's normal form.
+'''
+
+[[end]]
+open = ["kk:t469-rangemap-element-choice-writings", "kk:t716-rangemap-choice-which-key"]
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(Lblt{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))))), \not{SortS{}}(Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")))))''',
+  '''\and{SortS{}}(Lblu{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblt{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))))), Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))))))''',
+]
+defaults = { rangemap-choice-key-or-range = "choice-key", rangemap-choice-which-key = "rest" }

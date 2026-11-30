@@ -803,6 +803,52 @@ class ProseRoute(unittest.TestCase):
         self.assertEqual([c['mutant'] for c in report['claimers_without_taken_suffix']], ['eq-nonexec-in-order'])
 
 
+T13 = '''id = "t13-fn-no-equation"
+kind = "text"
+[ruling]
+status = "unsettled"
+[[reading]]
+name = "closure-none"
+[[reading]]
+name = "rest"
+'''
+
+C11 = '''id = "c11-fn-no-equation"
+kind = "text"
+[ruling]
+status = "unsettled"
+[[reading]]
+name = "closure-none+applied-blocks"
+[[reading]]
+name = "rest"
+'''
+
+
+class ProseRouteC11(unittest.TestCase):
+    """t13-closure-none-taken takes c11's closure-none+applied-blocks by its text, beside its own
+    reading by its name (a8, NOMUT, option (b))."""
+    ID = 'kk:c11-fn-no-equation#closure-none+applied-blocks'
+    OWN = 'kk:t13-fn-no-equation#closure-none'
+    CLAIM = "kk:t13-fn-no-equation's reading closure-none is taken; kk:c11-fn-no-equation's reading closure-none+applied-blocks is taken"
+
+    def test_both_ids_by_its_kill_and_no_name_off_the_rule(self):
+        p = Package([T13, C11], mutations=mutation('t13-closure-none-taken', self.CLAIM),
+                    lock=verdict('t13-closure-none-taken'))
+        report = p.report()
+        status = {r['id']: r['status'] for r in report['ids']}
+        self.assertEqual(status[self.ID], 'covered-by-mutant(t13-closure-none-taken)')
+        self.assertEqual(status[self.OWN], 'covered-by-mutant(t13-closure-none-taken)')
+        self.assertEqual(status['kk:c11-fn-no-equation#rest'], 'uncovered(no-mutant)')
+        self.assertEqual(report['mismatched_taken_names'], [])
+
+    def test_its_claim_still_needs_its_text(self):
+        p = Package([T13, C11], mutations=mutation('t13-closure-none-taken', 'x'), lock=verdict('t13-closure-none-taken'))
+        self.assertEqual(p.status(self.ID), 'uncovered(no-mutant)')
+        # the route is the named mutant's alone
+        p = Package([T13, C11], mutations=mutation('t13-other-taken', self.CLAIM), lock=verdict('t13-other-taken'))
+        self.assertEqual(p.status(self.ID), 'uncovered(no-mutant)')
+
+
 class Evidence(unittest.TestCase):
     """An evidence mutant is named <tNNN>-<what>-evidence (a8, KDINTEG Q1 (b))."""
     TEXT = 'no reading of its text'

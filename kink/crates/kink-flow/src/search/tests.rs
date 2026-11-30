@@ -1385,6 +1385,122 @@ mod jobs {
         FULL_SLICE.with(|slice| slice.set(None));
         let _ = fs::remove_dir_all(&directory);
     }
+
+    /// A first-kill row's canonical call runs in slices too, each slice's tier-1 records
+    /// written once its call is done, before the row's verdict ([`Search::kill_slices`]). Where
+    /// the programs are cut changes no output: one program per slice, two programs per slice
+    /// under `--jobs 4`, and the whole call in one give the same document (its `baseline_runs`
+    /// included), records and lock.
+    #[test]
+    fn a_first_kill_row_writes_its_records_slice_by_slice_with_the_same_outputs() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("kill-slices");
+        FULL_SLICE.with(|slice| slice.set(Some(usize::MAX)));
+        FULL_SLICE_WRITES.with(|writes| writes.borrow_mut().clear());
+        let whole = cold(&manifest, 1);
+        let unsliced = FULL_SLICE_WRITES.with(|writes| writes.borrow().len());
+        FULL_SLICE.with(|slice| slice.set(Some(1)));
+        FULL_SLICE_WRITES.with(|writes| writes.borrow_mut().clear());
+        let sliced = cold(&manifest, 1);
+        let writes = FULL_SLICE_WRITES.with(|writes| writes.borrow().clone());
+        assert!(
+            writes.len() > unsliced && writes.iter().all(|&count| count <= 1),
+            "one write per program, each of its one record: {writes:?} against {unsliced} calls"
+        );
+        assert_eq!(sliced.0, whole.0);
+        assert_eq!(sliced.1, whole.1);
+        assert_eq!(sliced.2, whole.2);
+        FULL_SLICE.with(|slice| slice.set(Some(2)));
+        let parallel = cold(&manifest, 4);
+        FULL_SLICE.with(|slice| slice.set(None));
+        assert_eq!(parallel.0, whole.0);
+        assert_eq!(parallel.1, whole.1);
+        assert_eq!(parallel.2, whole.2);
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// A first-kill run stopped mid-mutation (after its first slice wrote its records) keeps
+    /// every record its finished slices wrote, each the uninterrupted run's; a restart runs only
+    /// the programs with no record, and its statuses, killers, records and lock are the
+    /// uninterrupted run's.
+    #[test]
+    fn a_first_kill_run_stopped_mid_mutation_keeps_every_finished_slice() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("kill-stopped");
+        let directory = manifest.parent().unwrap().to_path_buf();
+        let cache = directory.join(crate::results::CACHE_DIRECTORY);
+        let lock = directory.join("kink.lock");
+        FULL_SLICE.with(|slice| slice.set(Some(1)));
+        FULL_SLICE_WRITES.with(|writes| writes.borrow_mut().clear());
+        let whole = cold(&manifest, 1);
+        let first_writes = FULL_SLICE_WRITES.with(|writes| writes.borrow().clone());
+        // Cold and with no lock, every row's live programs are its canonical call's, one slice
+        // each: stop after the first slice of the first surviving row that runs several.
+        let rows = whole.0["mutations"].as_array().unwrap();
+        let live = |row: &Value| row["executed"].as_array().map_or(0, Vec::len);
+        let target = rows
+            .iter()
+            .position(|row| row["status"] == "survived" && live(row) > 1)
+            .expect("a survivor over several programs");
+        let stop_at = rows[..target].iter().map(live).sum::<usize>() + 1;
+        assert_eq!(
+            first_writes.len(),
+            rows.iter().map(live).sum::<usize>(),
+            "{first_writes:?}"
+        );
+        assert!(first_writes.len() > stop_at, "{first_writes:?}");
+        let _ = fs::remove_file(&lock);
+        let _ = fs::remove_dir_all(&cache);
+        let flow = FlowManifest::read(&manifest).unwrap();
+        let list = MutationList::read(&directory.join("MUTATIONS.toml")).unwrap();
+        let options = RunOptions {
+            jobs: None,
+            lock: Some(lock.clone()),
+            ..RunOptions::default()
+        };
+        FULL_SLICE_WRITES.with(|writes| writes.borrow_mut().clear());
+        STOP_AFTER_SLICES.with(|stop| stop.set(Some(stop_at)));
+        let stopped =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&flow, &list, &options)));
+        STOP_AFTER_SLICES.with(|stop| stop.set(None));
+        let message = stopped.expect_err("the run stopped");
+        assert_eq!(
+            message.downcast_ref::<String>().map(String::as_str),
+            Some(STOPPED)
+        );
+        assert!(!lock.exists(), "a stopped run settles no lock");
+        // Every record the stopped run wrote is the uninterrupted run's: those of the rows
+        // before the survivor and of the survivor's first slice.
+        let kept = outcome_records(&cache_files(&cache));
+        let all = outcome_records(&whole.1);
+        let completed = FULL_SLICE_WRITES.with(|writes| writes.borrow().iter().sum::<usize>());
+        assert_eq!(kept.len(), completed);
+        assert!(completed > 0);
+        for (key, record) in &kept {
+            assert_eq!(all.get(key), Some(record), "{key:?}");
+        }
+        // The restart reads them and runs only the rest: every slice the stopped run finished
+        // is not run again.
+        FULL_SLICE_WRITES.with(|writes| writes.borrow_mut().clear());
+        let (mut restarted, ok) = run(&flow, &list, &options);
+        assert!(ok, "{restarted:#}");
+        untimed(&mut restarted);
+        let rerun = FULL_SLICE_WRITES.with(|writes| writes.borrow().iter().sum::<usize>());
+        assert_eq!(rerun + completed, first_writes.iter().sum::<usize>());
+        let verdicts = |document: &Value| {
+            document["mutations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| json!([row["id"], row["status"], row["killer"]]))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(verdicts(&restarted), verdicts(&whole.0));
+        assert_eq!(outcome_records(&cache_files(&cache)), all);
+        assert_eq!(fs::read_to_string(&lock).unwrap(), whole.2);
+        FULL_SLICE.with(|slice| slice.set(None));
+        let _ = fs::remove_dir_all(&directory);
+    }
 }
 
 /// Under a selection of programs, a `timeout` or `unknown` that rests on the mutant's runs of the
