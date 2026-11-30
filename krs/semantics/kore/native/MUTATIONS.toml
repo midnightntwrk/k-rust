@@ -26,6 +26,9 @@
 #     sentences: a written axiom that is not a rewrite axiom is stated, not executed
 #     (kk:t413-inj-no-subsort-pair); off the subsort relation an injection has its written
 #     sentences' facts alone (t413 [ruling] (2)-(4))
+#   t692: a claim sentence is no axiom of its module's theory: it adds no condition on the theory's
+#     models and no rewrite step, and a run does not use it; the validity conditions hold of it as of
+#     any sentence (kk:t692-claim-sentence (1), (2))
 #   numbers: priority{}("N") with N digits only is the number N in decimal, no attribute is 50, and
 #     a rule applies only where no rule of a smaller number at its sort applies; two attributes of
 #     one number state that number (kk:t02-step-successors (1)); that last clause encodes no choice
@@ -368,6 +371,17 @@ misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader and the ex
   file = "kore.k"
   find = '''rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => .List'''
   replace = '''rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => aliasHere(Ad, F)'''
+
+# --- a claim sentence (t692) ----------------------------------------------------------------
+
+[[mutation]]
+id = "t692-claim-as-axiom-taken"
+misunderstanding = "A probe, no reading (kk:t692-claim-sentence (3)(a): no sentence gives a KORE claim another sense, so the silence has no reading): a claim sentence is read as an axiom of its module's theory, its form being an axiom's (kore-syntax.md:273-277), so a claim of a rewrite adds a step and a claim of an equality a condition on the models (against t692 (2), settled: a claim is a statement about the specification, to be proved of it, no axiom of the theory; it adds no condition on the theory's models and no rewrite step, and a run by the theory's axioms does not use it). The edit is rule [t692-claim-no-axiom], which then appends the claim to the axioms as axiom{Vs} P [As]. native/controls/c3520-kdhours1-t692-claim-no-step kills it: go => c with claim{} go => d, the end {c}; taken, go has the second successor d, final, and the end is {c, d}. native/controls/c1042-gram-claim-sentence (the same with the claim c = d beside it, c and d apart) ends {c}; taken, c = d contradicts the no-confusion axiom and the theory has no model"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t692-claim-no-axiom]: readSentence(`kore'Claim`(_:KoreSortVars, _:KorePattern, _:KoreAttrs), G:Sig) => G'''
+  replace = '''rule [t692-claim-no-axiom]: readSentence(`kore'Claim`(Vs:KoreSortVars, P:KorePattern, As:KoreAttrs), sig(So, Sy, Ax, C))
+    => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)'''
 
 # --- the theory of a valid text (t413)-------------------------------------------------------
 

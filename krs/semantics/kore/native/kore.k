@@ -712,8 +712,12 @@ module KORE-NATIVE
     => sig(So, Sy:Map [ F <- ali(Vs, As, R) ], Ax, C)   // KK-ALIAS: an alias sentence alone does not bear (section 15)
   rule readSentence(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, sig(So, Sy, Ax, C))
     => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)
-  rule readSentence(`kore'Claim`(_:KoreSortVars, _:KorePattern, _:KoreAttrs), sig(So, Sy, Ax, C))
-    => sig(So, Sy, Ax, C &&C partial(ticketClaim()))
+  // A claim sentence is no axiom of its module's theory (kk:t692-claim-sentence (2), settled): it
+  // states its pattern as a property claimed of the theory, adds no condition on the theory's models
+  // and no rewrite step, and a run by the theory's axioms does not use it. So the signature and the
+  // axioms are as without it. The conditions on sentences and patterns hold of it as of any sentence
+  // (t692 (1)), and the validity walkers read it (sentenceBindFails, patternsOf, axiomPatternsOf).
+  rule [t692-claim-no-axiom]: readSentence(`kore'Claim`(_:KoreSortVars, _:KorePattern, _:KoreAttrs), G:Sig) => G
 
   // ---------------------------------------------------------------- 4. declarations in scope (kk:t416)
   //

@@ -5,7 +5,7 @@
 # of a mutation's `misunderstanding` is commentary only, and no tool reads it.
 
 # The declared premises, in MUTATIONS.toml's header order.
-premises = ["validity", "t413", "numbers", "final", "t409", "t410", "t424", "equations", "ends", "silent", "commute", "hooks", "kequal", "collections", "order", "readings", "request", "errata", "defaults", "conventions"]
+premises = ["validity", "t413", "t692", "numbers", "final", "t409", "t410", "t424", "equations", "ends", "silent", "commute", "hooks", "kequal", "collections", "order", "readings", "request", "errata", "defaults", "conventions"]
 
 # A premise no mutation breaks, with the reason it is exempt. None: every premise is broken.
 [exempt]
@@ -32,6 +32,7 @@ t691-one-operand-alias-head-ticket-taken = ["validity"]
 t691-one-operand-alias-bare-ticket-taken = ["validity"]
 t691-one-operand-alias-expansion-stop-taken = ["validity"]
 t691-one-operand-alias-applied-taken = ["validity"]
+t692-claim-as-axiom-taken = ["t692"]
 t492-raw-read-as-escape-taken = ["validity"]
 inj-subsort-required = ["t413"]
 equals-axiom-refused = ["t413"]
