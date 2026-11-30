@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2077-string-floatformat-hex-t808-zero.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Why this control. kk:t808-floatformat-hex-zero, Float2String at a zero under a and A, had no program:
+#   this is the positive zero under "%Ra" beside the negative zero under "%RA", the entry's own instances.
+#   The text: sorts F and T declared with hook{}("FLOAT.Float") and hook{}("STRING.String"); ff at
+#   (F, T) : T declared with hook{}("STRING.floatFormat"), function and not total, as K's text declares
+#   Float2String(Float, format) (domains.md:1814); neg at (F) : F declared with hook{}("FLOAT.neg"),
+#   function and total, as K's text declares --Float (1562); constructors go and c of two arguments,
+#   K-shaped; and the one rewrite axiom go => c(ff(0.0, "%Ra"), ff(neg(0.0), "%RA")), each literal a \dv
+#   of its sort. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   0.0 is binary64's positive zero (a literal of no written sign, kk:t90-float-literal-forms (2)), and
+#   --Float 0.0 is negative zero (domains.md:1552-1554), stated. Each format is one conversion a or A of
+#   type R with no flag, width, precision or rounding field (t808 (2)); a zero is exact at every
+#   precision of the mpfr_t and under every rounding mode, so no reading of t472 (6) bears.
+#   What is settled (t808 (1), (3), (4)): one string per application; a zero's exponent is zero, the one
+#   digit of its exact representation 0, no digit after the point and no point; then p (P under A), a plus
+#   sign and the exponent 0 in decimal. So ff(0.0, "%Ra") is "0x0p+0" under every reading (the positive
+#   zero takes no sign), and the negative zero's magnitude under "%RA" is "0X0P+0".
+#   The open point that bears. t808 (5), whether a minus sign comes before the negative zero, is
+#   kk:t472-floatformat-mpfr-precision's point zero-sign, t808's readings its aliases: under negative-sign
+#   the second string is "-0X0P+0", under negative-value "0X0P+0".
+#   So under negative-sign go's one successor is c("0x0p+0", "-0X0P+0"), final (c is a constructor, go's
+#   rule has no requires and c-terms are no left side; kk:t02-step-successors,
+#   kk:t06-final-configuration); under negative-value c("0x0p+0", "0X0P+0"). The readings part the end,
+#   so the strict end is open on kk:t472-floatformat-mpfr-precision (its point zero-sign).
+#   In default mode the registry decides negative-sign (floatformat-negative-zero-sign), and the end is
+#   {c("0x0p+0", "-0X0P+0")}, the [default_end] below; kore.k's rule t808-floatformat-hex-zero, its sign by
+#   t472-floatformat-negative-sign (native/kore.k, FLOATREST, fFmtHexAt, KDFLOATFMT), gives it.
+#   What this control tells. t472-zero-sign-negative-value-taken ends in c("0x0p+0", "0X0P+0"). A kore.k
+#   that leaves a zero unread under a and A answers KK-WAVE0-S2-FLOAT-POINT-UNREAD; one that reads a zero as
+#   t797's rest, the unnamed applications.
+
+[inputs]
+DEF = { "$file" = "c2077-string-floatformat-hex-t808-zero.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2077-STRING-FLOATFORMAT-HEX-T808-ZERO"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0x0p+0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-0X0P+0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
