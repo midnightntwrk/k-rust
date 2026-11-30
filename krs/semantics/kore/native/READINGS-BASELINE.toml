@@ -259,8 +259,8 @@ strict = false
 "kk:t461-bytes-string-char-map#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t464-total-attribute-alone#at-least-one" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t464-total-attribute-alone#states-nothing" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase" = { status = "uncovered", waits_on = "KDEFAULTS", point_ticket = ["KK-WAVE0-S2-HOST-CHOSEN-WAIT"], reason = "kore.k meets this point itself (h2Value STRING.base2string) and answers KK-WAVE0-S2-HOST-CHOSEN-WAIT at every Base2String inside its guards: the registry row base2string-letter-case decides lowercase, but the host's Base2String is on kink-native's implementation-chosen lists (a8, 2026-11-28, route (c)); kdhostdec restores b2sCase's rule t466-base2string-lowercase." }
-"kk:t466-string-int-conversions-off-syntax/base2string-letter-case#uppercase" = { status = "uncovered", waits_on = "KDEFAULTS", point_ticket = ["KK-WAVE0-S2-HOST-CHOSEN-WAIT"], reason = "kore.k meets this point itself (h2Value STRING.base2string) and answers KK-WAVE0-S2-HOST-CHOSEN-WAIT at every Base2String inside its guards, so no case tells uppercase and its mutant t466-base2string-letter-case-uppercase-taken is removed (a8, 2026-11-28, route (c)); kdhostdec restores it." }
+"kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t466-string-int-conversions-off-syntax/base2string-letter-case#uppercase" = { status = "uncovered", waits_on = "MUTCOV" }
 # KKWORLD (2026-11-29): kore.k reads INT.rand, INT.srand and STRING.uuid (section 11, KKWORLD), and the
 # world hooks of t775, t781, t787, t788 and t789 below, rest by each entry's own row since rel32
 # (rule t468-world-rest, t789's t789-unification-rest); closure-none's mutant
@@ -475,6 +475,10 @@ strict = false
 "kk:t766-token-sort-only-tokens#only-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t770-io-result-error-sorts#exhaustive" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t770-io-result-error-sorts#inclusive" = { status = "uncovered", waits_on = "KDEFAULTS" }
+# kk:t808-floatformat-hex-zero (2026-11-30): aliases of kk:t472-floatformat-mpfr-precision/zero-sign,
+# their status the targets'; kore.k computes no STRING.floatFormat value (FLOAT5).
+"kk:t808-floatformat-hex-zero#negative-sign" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t808-floatformat-hex-zero#negative-value" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t538-bytes-mint-signedness#signed" = { status = "uncovered", waits_on = "BYTESSLICE", behind_ticket = ["KK-WAVE0-S2-PARAM"], reason = "Since KDBYTES5 kore.k reads the point at the six MInt variants that take an MInt argument (rule t538-bytes-mint-unsigned, mutant t538-signed-taken, c750), so KK-WAVE0-S2-HOOK no longer answers there. The point is widened to lengthBytes at MInt{W} (BYTES.lengthMInt, t538 (9)): which machine integer of W bits it is at a Bytes of 2^(W-1) to 2^W - 1 bytes. kore.k does not read lengthMInt (its MInt is its result, whose width no argument carries; t454 (6)), so its application at an MInt sort answers the gate's ticket before that part of the point is met: KK-WAVE0-S2-PARAM at SortMInt{SortW64{}} (probe of 2026-11-28, before KDBYTES5). One answer under every reading there. Since WIDTHNAME kore.k reads lengthMInt, its result's width by name (kk:t800-mint-kore-width#by-name, rule t800-result-width-by-name), and that part of the point is its rule t538-bytes-mint-unsigned-length (mutant t538-signed-taken-length, control c1642); the row stays uncovered because the entry has no kompiled text." }
 "kk:t538-bytes-mint-signedness#unsigned" = { status = "uncovered", waits_on = "BYTESSLICE", behind_ticket = ["KK-WAVE0-S2-PARAM"], reason = "As kk:t538-bytes-mint-signedness#signed: the six MInt variants are read (rule t538-bytes-mint-unsigned, c750); lengthBytes at MInt{W}, the point's widened part (t538 (9)), is not read, and its application answers the gate's KK-WAVE0-S2-PARAM (probe at SortMInt{SortW64{}}, 2026-11-28) before that part is met." }
 "kk:t541-decodebytes-ill-formed#maximal-subparts" = { status = "uncovered", waits_on = "BYTESSLICE" }

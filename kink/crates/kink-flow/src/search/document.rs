@@ -123,6 +123,15 @@ pub(super) fn document(
     ) {
         document["projection_counts"] = counts;
     }
+    // Absent where no waived program's difference is a candidate fix (`search::waived`), so such
+    // a document is the one it was before waived programs could kill.
+    if let Some(fixes) = crate::report::waiver_fixes(
+        document["mutations"]
+            .as_array()
+            .map_or(&[][..], Vec::as_slice),
+    ) {
+        document["waiver_fixes"] = fixes;
+    }
     // Absent where no row is a grammar mutation the search judged, so such a document is the one
     // it was before grammar mutations were judged.
     if let Some(targets) = crate::report::grammar_targets(

@@ -955,9 +955,14 @@ pub(super) fn digest(bytes: &[u8]) -> String {
 }
 
 /// The digest of `implementation`'s `identity` under `root` ([`identity_digest`]), `None` where it
-/// declares none; the error is the detail of compare's refusal (stage `implementation`, reason
-/// `identity`).
-pub(super) fn identity_of(
+/// declares none: the `identity_sha256` its answer records and kink.lock's rows name. `root` is the
+/// manifest's directory, canonicalized as `compare` takes it.
+///
+/// # Errors
+///
+/// The detail of compare's refusal (stage `implementation`, reason `identity`): a file or variable
+/// of the identity that cannot be read.
+pub fn identity_of(
     root: &Path,
     implementation: &ImplementationSection,
 ) -> Result<Option<String>, String> {

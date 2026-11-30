@@ -39,6 +39,7 @@
 //! claim whose support its patch touched.
 
 mod apply;
+mod bubbles;
 mod candidate;
 mod catalogue;
 mod claims;
@@ -55,6 +56,7 @@ mod typing;
 mod universe;
 
 pub use apply::{Mutant, PATCH_ADMISSION_VERSION, SentenceOrigin, TypingDiagnostic, apply};
+pub use bubbles::{bubble_parse_cache, bubble_parse_stats, load_for_compilation_cached};
 pub use candidate::{
     Bindings, Candidate, CandidateDisposition, CandidateFailure, CandidateFailureKind,
     CandidateGeneration, Completeness, Discovery, DiscoveryTuple, PatchOrigin, Selection,
@@ -92,9 +94,7 @@ pub use universe::{ExclusionReason, ResolvedUniverse, Universe, resolve_universe
 use k_rust::definition::{Definition, Sentence};
 use k_rust::kast::Term;
 use k_rust::kompile::CompileOptions;
-use k_rust::outer::{
-    LoadError, LoadOptions, LoadedDefinition, ResolvedSource, SourceResolver, load_for_compilation,
-};
+use k_rust::outer::{LoadError, LoadOptions, LoadedDefinition, ResolvedSource, SourceResolver};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -112,7 +112,8 @@ impl Baseline {
         Self { loaded }
     }
 
-    /// Loads through k-rust `load_for_compilation` with caller-supplied options.
+    /// Loads through k-rust `load_for_compilation` with caller-supplied options, its rule
+    /// bubbles parsed through the process's cache ([`load_for_compilation_cached`]).
     ///
     /// The syntax module name that k-rust also returns is dropped: it only
     /// matters for parsing programs, which kink never does.
@@ -128,7 +129,7 @@ impl Baseline {
         options: &LoadOptions,
     ) -> Result<Self, LoadError> {
         let (loaded, _syntax_module) =
-            load_for_compilation(entry, main_module, syntax_module, resolver, options)?;
+            load_for_compilation_cached(entry, main_module, syntax_module, resolver, options)?;
         Ok(Self::new(loaded))
     }
 

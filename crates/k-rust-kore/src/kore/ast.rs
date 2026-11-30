@@ -11,31 +11,55 @@ use smallvec::SmallVec;
 /// string through `string::text_from_bytes`.
 ///
 /// A value read from a literal of KORE text also keeps how that literal was spelled where the
-/// spelling is no KORE: the first character outside printable ASCII it wrote as itself, not as an
-/// escape ([`KoreString::raw_character`]). That is a fact of the text, not of the value, so it
-/// takes no part in equality, order or hashing: `"\xe9"` and a raw U+00E9 are one value, and the
-/// text holding the second is invalid (`validity`).
+/// spelling is no KORE: each character outside printable ASCII it wrote as itself, not as an
+/// escape, with the place of its code point in the payload ([`KoreString::raw_written`]). A raw
+/// character and its escape are two texts, the first invalid (`validity`) and the second valid,
+/// so the printer writes each code point as the literal wrote it (`string::spelled_as`), and
+/// printing a text it read never turns it into another. That is a fact of the text, not of the
+/// value, so it takes no part in equality, order or hashing: `"\xe9"` and a raw U+00E9 are one
+/// value.
 #[derive(Clone)]
 pub struct KoreString {
     bytes: Arc<[u8]>,
-    raw_character: Option<char>,
+    /// `None` for a value whose literal wrote no raw character, or that was not read from KORE
+    /// text; one pointer, so the common case costs no more than a flag.
+    raw: Option<Arc<RawWritten>>,
 }
+
+/// The characters outside printable ASCII a literal wrote as themselves, in the order of the
+/// literal, each as (the offset in the payload of the first byte that stores its code point, the
+/// character). Never empty.
+struct RawWritten(Box<[(usize, char)]>);
 
 impl KoreString {
     pub fn from_bytes(value: impl Into<Arc<[u8]>>) -> Self {
         Self {
             bytes: value.into(),
-            raw_character: None,
+            raw: None,
         }
     }
 
-    /// This value, read from a literal that wrote `character`, outside printable ASCII, as
-    /// itself.
-    pub(crate) fn written_with_raw(self, character: char) -> Self {
+    /// This value, read from a literal that wrote `written` (each character outside printable
+    /// ASCII, at the payload offset of its code point, in order) as themselves; unchanged when
+    /// `written` is empty.
+    pub(crate) fn written_with_raw(self, written: Vec<(usize, char)>) -> Self {
+        if written.is_empty() {
+            return self;
+        }
         Self {
-            raw_character: Some(character),
+            raw: Some(Arc::new(RawWritten(written.into_boxed_slice()))),
             ..self
         }
+    }
+
+    /// Each character outside printable ASCII (U+0020 to U+007E) that the literal this value was
+    /// read from wrote as itself rather than as an escape, in the order of the literal, with the
+    /// offset in the payload of the first byte storing its code point (in a `Bytes` payload, its
+    /// one byte). Empty for a literal that wrote none, and for a value not read from KORE text
+    /// (JSON, binary KORE, or built).
+    #[must_use]
+    pub fn raw_written(&self) -> &[(usize, char)] {
+        self.raw.as_deref().map_or(&[], |written| &written.0)
     }
 
     pub fn as_bytes(&self) -> &[u8] {
@@ -56,7 +80,7 @@ impl KoreString {
     /// read from KORE text (JSON, binary KORE, or built).
     #[must_use]
     pub fn raw_character(&self) -> Option<char> {
-        self.raw_character
+        self.raw_written().first().map(|(_, character)| *character)
     }
 }
 

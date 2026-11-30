@@ -381,8 +381,11 @@ fn default_end_needs_readings_and_exactly_one_end_key() {
     );
 }
 
+#[path = "../../k-rust/tests/support/kore_root.rs"]
+mod kore_root;
+
 fn catalogue() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
+    kore_root::kore_root()
 }
 
 /// The frozen copies of krs catalogue entries (`catalogue`) and native controls (`controls`),

@@ -45,19 +45,23 @@ use crate::kast::{FrontendSort, InternalLabel, Label, Sort, Term, TermParts};
 use crate::names::BuiltinSort;
 use crate::timings::PhaseTimings;
 
+use super::bubble_cache::{self, BubbleParseCache};
 use super::config::{
     BuiltinTokenGrammar, ModuleView, add_bottom_subsort, add_casts, add_implicit_ml_syntax,
     add_k_syntax, add_kitem_subsort, add_sort_bracket, add_subsort, add_synonym_casts,
     implicit_kseq_bracket, nonterminal, reject_kernel_position_contradiction, truth,
 };
 use super::location::{locate_ambiguity_places, span_location};
-use super::parser::{Grammar, ParseError, field_projection_productions};
+use super::parser::{
+    Grammar, ParseError, checked_sort_inference_requested, field_projection_productions,
+};
 use super::sort_universe::{
     CastTarget, GrammarSort, RULE_BRACKET_SEED_ORDER, RULE_CAST_SEED_ORDER, RULE_GRAMMAR,
     SortUniverse, rule_kernel_seeds, rule_member_productions,
 };
 #[cfg(not(feature = "z3-inference"))]
 use super::sort_universe::{RULE_SCAFFOLD_SEED_ORDER, ScaffoldPosition};
+use crate::provenance::SourceId;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RuleError {
@@ -179,6 +183,17 @@ pub(crate) fn resolve_rule_bubbles_with_resolved(
     let mut parse_seconds = 0.0;
     let mut transformed = definition.clone();
     let main = resolved.main_module_id();
+    // A checked load compares the portable and the Z3 inference on every parse, so it never
+    // takes a parse from the cache.
+    let cache = bubble_cache::current_cache().filter(|cache| {
+        let checked = checked_sort_inference_requested();
+        if checked {
+            cache.note_bypassed();
+        }
+        !checked
+    });
+    let mut grammar_keys = bubble_cache::GrammarKeys::default();
+    let mut load_state = bubble_cache::LoadState::default();
 
     for module in &mut transformed.modules {
         let module_id = resolved
@@ -206,6 +221,9 @@ pub(crate) fn resolve_rule_bubbles_with_resolved(
             grammar_seconds += started.elapsed().as_secs_f64();
         }
         let grammar = grammar?;
+        let grammar_key = cache
+            .as_ref()
+            .map(|_| grammar_keys.of_module(resolved, module_id));
 
         for sentence in &mut module.local_sentences {
             let Sentence::Bubble {
@@ -221,12 +239,17 @@ pub(crate) fn resolve_rule_bubbles_with_resolved(
             }
             measure::bump(Counter::KompileRuleBubblesParsed);
             let parse_started = timings.as_ref().map(|_| Instant::now());
-            let parsed = parse_rule_like_sentence(
+            let cached = cache
+                .as_deref()
+                .zip(grammar_key)
+                .map(|(cache, grammar)| (cache, grammar, &mut load_state));
+            let parsed = parse_rule_like_sentence_cached(
                 &grammar,
                 &module.name,
                 sentence_type,
                 contents,
                 attributes.clone(),
+                cached,
             );
             if let Some(started) = parse_started {
                 parse_seconds += started.elapsed().as_secs_f64();
@@ -285,6 +308,23 @@ fn parse_rule_like_sentence(
     contents: &str,
     attributes: Attributes,
 ) -> Result<Sentence, RuleError> {
+    parse_rule_like_sentence_cached(grammar, module, sentence_type, contents, attributes, None)
+}
+
+/// [`parse_rule_like_sentence`], taking the parse from `cache` when it holds the bubble under
+/// the module's grammar key, and storing it there otherwise.
+fn parse_rule_like_sentence_cached(
+    grammar: &Grammar,
+    module: &str,
+    sentence_type: &str,
+    contents: &str,
+    attributes: Attributes,
+    cache: Option<(
+        &BubbleParseCache,
+        bubble_cache::GrammarDigest,
+        &mut bubble_cache::LoadState,
+    )>,
+) -> Result<Sentence, RuleError> {
     let is_anywhere = attributes.has_any(&[
         AttributeKey::Anywhere,
         AttributeKey::Simplification,
@@ -297,24 +337,48 @@ fn parse_rule_like_sentence(
     // where lexing halts at a token whose lexing may depend on an open point; the parse of a
     // context alias is not ruled, and keeps krust's lexing (a known gap).
     let halts = sentence_type != "alias";
-    let parsed = if let Some(source) = attributes.source_id() {
-        grammar.parse_with_context(
+    // A parse from no source reads at offset zero of source zero and reports no span of its own.
+    let provenance = attributes.source_id();
+    let (source, base) = provenance.map_or((SourceId(0), 0), |source| {
+        (source, content_start_offset(&attributes))
+    });
+    let parse = || {
+        grammar.parse_recording_with_context(
             &Sort::new("#RuleContent"),
             contents,
             is_anywhere,
             source,
-            content_start_offset(&attributes),
+            base,
+            provenance.is_some(),
             halts,
         )
-    } else {
-        grammar.parse_with_context_without_provenance(
-            &Sort::new("#RuleContent"),
-            contents,
-            is_anywhere,
-            halts,
-        )
-    }
-    .map_err(|error| bubble_error(module, sentence_type, &attributes, Some(contents), error))?;
+    };
+    // The readings of registry rows the parse took lexing a token of the contents
+    // (`Grammar::lexing_walk`), kept on the sentence (`AttributeKey::ParseReadings`): under
+    // another reading of a row the lexer may give another token there, so the sentence parsed
+    // rests on them. A cached parse returns them as the uncached one does. A rule's or claim's
+    // KORE, and a context's rules', cannot list them yet (`module_to_kore`).
+    let mut attributes = attributes;
+    let (parsed, readings) = match cache {
+        Some((cache, grammar, load)) => cache.parse(
+            load,
+            bubble_cache::BubbleKey {
+                grammar,
+                module: module.to_owned(),
+                sentence_type: sentence_type.to_owned(),
+                contents: contents.to_owned(),
+                is_anywhere,
+                halts,
+                provenance: provenance.is_some(),
+            },
+            (source, base),
+            parse,
+        ),
+        None => parse(),
+    };
+    let parsed = parsed
+        .map_err(|error| bubble_error(module, sentence_type, &attributes, Some(contents), error))?;
+    super::record_parse_readings(&mut attributes, &readings);
     up_sentence(module, sentence_type, parsed, attributes)
 }
 
@@ -538,7 +602,7 @@ fn rule_grammar_view(resolved: &ResolvedDefinition, module: ModuleId) -> Vec<&Se
 
 /// [`rule_grammar_view`] and the number of its leading sentences that are the module's
 /// signature, the syntax a program of the module writes.
-fn rule_grammar_view_and_signature(
+pub(super) fn rule_grammar_view_and_signature(
     resolved: &ResolvedDefinition,
     module: ModuleId,
 ) -> (Vec<&Sentence>, usize) {
