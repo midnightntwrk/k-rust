@@ -1,0 +1,80 @@
+id = "t820-float-log-zero"
+kind = "text"
+family = "float"
+subject = "logFloat(Float) (FLOAT.log, function and not total) at a zero operand of binary64, the point kk:t531-float-log-tan-asin-acos (6) leaves out: logFloat(0.0) and logFloat(-0.0)."
+rests_on = ["kk:t140-float-ieee-references", "kk:t531-float-log-tan-asin-acos", "kk:t725-float-exp-sin-cos-atan"]
+holds_under = ["kk:t290-float-literal-neg-zero"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1614 (K 7.1.337)", quote = "| logFloat(Float) [function, hook(FLOAT.log)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.log"]
+statement = "At either zero of binary64 the operand's value is 0, at which the natural logarithm has no real value, and the text states neither a value of logFloat nor that there is none: logFloat(0.0) and logFloat(-0.0) are silences of a function that is not total, as logFloat(-1.0) is (kk:t531-float-log-tan-asin-acos (4)). That the logarithm tends to minus infinity as its argument tends to 0 from above is a limit, not a value at 0, and no sentence reads it as one."
+points = [
+  { at = "logFloat(0.0), logFloat(-0.0)", value = "unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentence. "Compute the natural logarithm `logFloat` of a float." (1590). The declaration carries the hook FLOAT.log, function and not total (1614): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one at every argument. An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)).
+(2) The operand's value. A float names a real value by its format's representation (1478-1490), and a literal of value 0 has the value 0 whichever of its format's two zeros it names: 0.0 ==Float -0.0 is true (1636-1638), the two zeros being two data of one value. So logFloat(0.0) and logFloat(-0.0) are both the natural logarithm of the real 0, and the zero's sign makes no second question: -0.0 is not below 0 (its value is 0), so it is no negative operand either.
+(3) No real value at 0. The natural logarithm is defined at the positive reals: log x is the real y with e^y = x, and e^y is positive at every real y, so no real y has e^y = 0. The sentence, read as kk:t531-float-log-tan-asin-acos (2) reads it, names the mathematical function's value, and at 0 the function has none. That log x decreases without bound as x tends to 0 from above is a limit, not a value at 0; reading it as the value minus infinity reads the infinities as extended reals, which no sentence writes (kk:t725-float-exp-sin-cos-atan (5), of e^x at an infinite operand). The section's naming of IEEE 754 states no value (kk:t140-float-ieee-references), so the standard's value of the logarithm at a zero is not brought in by it.
+(4) The silence. So at either zero the sentence computes a function at an argument outside its domain and says nothing of what that gives, and the declaration is not total: no sentence says that the application has no value there, none gives it one. This is kk:t531-float-log-tan-asin-acos (4)'s silence at logFloat(-1.0), recorded the same way, with no reading.
+(5) Which datum a zero literal names. kk:t290-float-literal-neg-zero leaves open which zero a literal of value 0 names (its readings written-sign and rest). The statement holds under each, since under each the operand has the value 0 ((2)) and (3) and (4) turn on that value alone. So the entry does not rest on t290 and lists it in holds_under.
+(6) The step most open to reversal is (3)'s claim that the sentence names no value at 0: it rests on kk:t531-float-log-tan-asin-acos (2)'s reading of "Compute the natural logarithm" as naming the real function's value, and on the rule that the infinities are no extended reals of any sentence. If a sentence of K's text gave the infinities the extended reals' arithmetic, the point would be read anew.
+(7) Not ruled here: logFloat at a zero of another format than binary64, here 0.0f (the argument of (2) to (4) names no format, but kk:t531-float-log-tan-asin-acos (6) leaves other formats to an entry of their own); an infinite or NaN operand and the tokens Infinity and -Infinity. A KORE text: the entry has no [ruling.kore].
+(8) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1590 (K 7.1.337)"
+quote = "* Compute the natural logarithm `logFloat` of a float."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1614 (K 7.1.337)"
+quote = "                 | logFloat(Float)              [function, hook(FLOAT.log)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1636-1638 (K 7.1.337)"
+quote = '''the `==` operator of a programming language. In particular, `NaN =/=Float NaN`
+is true, because `NaN` compares unequal to all values, including itself, in
+IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k answers KK-WAVE0-S2-FLOAT-POINT-UNREAD at logFloat of a zero of binary64 (native/kore.k, fPart, which answers the ticket at logFloat of a binary64 operand other than 1.0; native/TICKETS.toml, the ticket's prose: log at binary64 where t531 (6) does not rule). The silence this entry states is no value for kore.k to compute; its rule there is kore.k's to write."
+
+[[note]]
+implementation = "llvm"
+text = "Unmeasured: crates/k-rust/tests/fixtures/reference/hooks/README.md records no probe of logFloat."
+
+[[note]]
+implementation = "haskell"
+text = "Unmeasured: crates/k-rust/tests/fixtures/reference/hooks/README.md records no probe of logFloat."
