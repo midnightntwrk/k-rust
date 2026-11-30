@@ -197,7 +197,9 @@ const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
 /// reaches the point or the step its test is about instead of stopping at that count first.
 fn step_count(mode: ReadingMode) -> NamedReadings {
     // Named in a strict run only: a default-mode run takes the reading as the registry's
-    // default, and the tests pin what it records there unnamed.
+    // default, and the tests pin what it records there unnamed. A run under named readings
+    // lists each on every path (`open_point::take_load_readings`), so every strict leaf here
+    // lists `one-value`, whether or not a step rested on it.
     match mode {
         ReadingMode::Strict => NamedReadings::from_ids(&["kk:t400-ctor-functional#one-value"])
             .expect("the reading is named"),
@@ -270,7 +272,6 @@ fn assert_refused(wrap: &str, application: &str, hook: &str) {
 fn assert_refused_in(sentences: &str, wrap: &str, application: &str, hook: &str) {
     let definition = definition(&format!("{sentences}\n{}", go("go{}()", wrap, application)));
     for mode in MODES {
-        // Granted: the strict run would otherwise stop at the step's count before the refusal.
         let result = run(&definition, "go{}()", mode);
         let [leaf] = result.leaves.as_slice() else {
             panic!(
@@ -296,12 +297,18 @@ fn assert_refused_in(sentences: &str, wrap: &str, application: &str, hook: &str)
             "{application} {mode:?}: {:#?}",
             leaf.halt_reason
         );
-        // The step's count is read before the refusal, and recorded.
+        // No successor exists, so nothing rests on the step's count: no reading is recorded,
+        // but a strict run lists the one it is named ([`step_count`]), as every path of a run
+        // under named readings does.
+        let listed: &[(&str, &str)] = match mode {
+            ReadingMode::Strict => &[ONE_VALUE],
+            _ => &[],
+        };
         assert!(
             leaf.readings()
                 .iter()
                 .map(|reading| (reading.parameter, reading.reading))
-                .eq([ONE_VALUE]),
+                .eq(listed.iter().copied()),
             "{application} {mode:?}: {:#?}",
             leaf.readings()
         );
@@ -342,7 +349,7 @@ fn assert_splits_on_definedness(
 /// instances not refuted with a right-hand side that has no value, where the readings of the
 /// parameter differ (kk:t03-applied-rule-blocks, kk:t06-final-configuration).
 fn assert_stops_at_blocking(definition: &BackendDefinition, start: &str) {
-    // Granted: the strict run would otherwise stop at the step's count first.
+    // No step is taken; the run lists only the reading it is named ([`step_count`]).
     assert_eq!(
         leaves(&run(definition, start, ReadingMode::Strict)),
         [(
@@ -1841,8 +1848,9 @@ fn assert_reads_with_beside(
     ));
     let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
     let start = printed("go{}()");
-    // Granted: a discarded or untaken application's point is met after the step's count, which
-    // a strict run would otherwise stop at; the count is read, and recorded, before the point.
+    // The strict run stops at the point before the step, so no successor exists and nothing
+    // rests on its count: it reports the point, and lists only the reading it is named
+    // ([`step_count`]), as every path of a run under named readings does.
     assert_eq!(
         leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
         [(start.clone(), vec![ONE_VALUE], Some(point))],
