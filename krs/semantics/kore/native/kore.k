@@ -14826,15 +14826,17 @@ module KORE-NATIVE
   rule fPowSel(true, _, _, U, J, V, N) => J ==Int 1 andBool N *Int U ==Int V
   rule fPowSel(false, true, I, U, J, V, N) => I ^Int N ==Int J andBool N *Int U ==Int V
   rule fPowSel(false, false, _, _, _, _, _) => false
-  // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226), which krust does not
-  // evaluate. Inside the domain their entries rule the value is the host's: ^Float at two data of one
-  // format of positive values (kk:t535-float-pow-exact), %Float at two finite data of one format, the
-  // divisor nonzero (kk:t536-float-rem-non-tie; a tie, kk:t146-float-rem-tie, is not told apart here,
-  // its answer a ticket either way), #Rat2Float at a positive denominator and a format the host computes
+  // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226), which main's krust does
+  // not evaluate (krust evaluates FLOAT.rem from FLOATREM on). Inside the domain their entries rule the value is the
+  // host's: ^Float at two data of one format of positive values (kk:t535-float-pow-exact), %Float at two
+  // finite data of one format, the divisor nonzero (kk:t536-float-rem-non-tie; at a tie the even
+  // quotient, kk:t146-float-rem-tie, settled, a tie not told apart here yet, its answer the host ticket
+  // too), #Rat2Float at a positive denominator and a format the host computes
   // (kk:t537-rat2float-nearest): the hook's host ticket there. Elsewhere ticketFloatPointUnread (two
-  // formats, a value outside the domain, a nonpositive field, which t442 rules at its four Int-field
-  // operations and not at #Rat2Float), a format the host does not compute its ticket, a literal kore.k does not compute
-  // its own.
+  // formats, which kk:t145-float-arith-two-formats's decided some-value rules at ^Float and %Float, not
+  // read here yet; a value outside the domain, %Float's points there kk:t809-float-rem-special-operands's,
+  // unsettled; a nonpositive field, which t442 rules at its four Int-field operations and not at
+  // #Rat2Float), a format the host does not compute its ticket, a literal kore.k does not compute its own.
   syntax FGap ::= "fgPow" [symbol(fgPow)] | "fgRem" [symbol(fgRem)]
   syntax HVal ::= fGap(FGap, FDat, FDat)     [function, total, symbol(fGap)]
                 | fGapBy(Bool, FGap)         [function, total, symbol(fGapBy)]   // inside the ruled domain
