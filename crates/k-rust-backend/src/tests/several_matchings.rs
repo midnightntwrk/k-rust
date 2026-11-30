@@ -19,6 +19,9 @@ use crate::{
     term::{Sort, Term, Variable},
 };
 
+/// The declarations every definition here shares. The constructors `mk`, `wr` and `rd` carry
+/// kompile's written no-confusion sentences (F2 pairwise apart, F3 each injective), so telling
+/// their applications apart reads no `constructor{}()` meaning (kk:t396).
 const PRELUDE: &str = r#"
     hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
     hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -41,6 +44,12 @@ const PRELUDE: &str = r#"
     hooked-symbol inL{}(SortS{}, SortL{}) : SortBool{} [function{}(), total{}(), hook{}("LIST.in")]
     symbol wr{}(SortInt{}, SortInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
     symbol rd{}(SortInt{}, SortInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+    axiom{R} \not{SortS{}}(\and{SortS{}}(mk{}(X0:SortInt{}), wr{}(Y0:SortInt{}, Y1:SortInt{}))) [constructor{}()]
+    axiom{R} \not{SortS{}}(\and{SortS{}}(mk{}(X0:SortInt{}), rd{}(Y0:SortInt{}, Y1:SortInt{}))) [constructor{}()]
+    axiom{R} \not{SortS{}}(\and{SortS{}}(wr{}(X0:SortInt{}, X1:SortInt{}), rd{}(Y0:SortInt{}, Y1:SortInt{}))) [constructor{}()]
+    axiom{R} \implies{SortS{}}(\and{SortS{}}(mk{}(X0:SortInt{}), mk{}(Y0:SortInt{})), mk{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+    axiom{R} \implies{SortS{}}(\and{SortS{}}(wr{}(X0:SortInt{}, X1:SortInt{}), wr{}(Y0:SortInt{}, Y1:SortInt{})), wr{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}), \and{SortInt{}}(X1:SortInt{}, Y1:SortInt{}))) [constructor{}()]
+    axiom{R} \implies{SortS{}}(\and{SortS{}}(rd{}(X0:SortInt{}, X1:SortInt{}), rd{}(Y0:SortInt{}, Y1:SortInt{})), rd{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}), \and{SortInt{}}(X1:SortInt{}, Y1:SortInt{}))) [constructor{}()]
 "#;
 
 const ENTRY: &str = r"cConcat{}(cItem{}(VarK:SortInt{}, VarV:SortInt{}), VarM:SortC{})";

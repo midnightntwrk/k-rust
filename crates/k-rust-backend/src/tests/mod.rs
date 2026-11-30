@@ -12,6 +12,7 @@ mod domain_values;
 mod externalize;
 pub(crate) mod generators;
 mod guards;
+pub(crate) mod kompiled;
 mod injective_attribute;
 mod left_out_errata;
 mod matching;
