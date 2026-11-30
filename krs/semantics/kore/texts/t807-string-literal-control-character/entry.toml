@@ -39,7 +39,7 @@ quote = "The only lexical function of whitespace is to break the source text int
 
 [[note]]
 implementation = "kore.k"
-text = "The native kore.k refuses the text before any rule runs: the token sort KoreString (native/kore-syntax.k:44, its comment :38-40) admits between the quotes U+0020, U+0021, U+0023 through U+005B, U+005D through U+007E and the escapes, and no control character, so $DEF does not parse at KoreDefinition and the run has no answer: a correct invalid answer that names no cause, not refused(\"kk:t807-string-literal-control-character\"). native/TICKETS.toml's KK-READER-RAW-LITERAL holds the work that makes the reader total over string literals and names this entry."
+text = "With kdrawlit (RAWLIT3, landing with this entry): native/kore-syntax.k's KoreString admits between the quotes an escape or any character other than '\"' and '\\' written as itself, a C0 control, DEL and every character at or above U+0080 among them, so the text parses, and kore.k's check 0 refuses a raw C0 control or DEL in a literal naming this entry, and a raw character at or above U+0080 naming kk:t492-raw-non-ascii-literal. Before it, KoreString admitted no control character and the text did not parse, a correct invalid answer that named no cause."
 
 [[note]]
 implementation = "krust"
