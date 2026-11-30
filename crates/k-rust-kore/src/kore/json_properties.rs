@@ -54,12 +54,12 @@ fn reference_patterns(patterns: &[Pattern]) -> Value {
 /// any other (`string::LiteralEncoding`).
 fn reference_code_points(value: &KoreString, encoding: LiteralEncoding) -> String {
     match encoding {
-        LiteralEncoding::Bytes => value
+        LiteralEncoding::Bytes if !value.is_wide() => value
             .as_bytes()
             .iter()
             .map(|&byte| char::from(byte))
             .collect(),
-        LiteralEncoding::Utf8 => value.as_utf8().unwrap().to_owned(),
+        LiteralEncoding::Bytes | LiteralEncoding::Utf8 => value.as_utf8().unwrap().to_owned(),
     }
 }
 

@@ -869,8 +869,11 @@ fn json_string_bytes(value: &str, encoding: LiteralEncoding) -> KoreString {
 /// The code points of a payload stored by `encoding`, as a JSON string.
 fn json_string_value(value: &KoreString, encoding: LiteralEncoding) -> String {
     match encoding {
-        LiteralEncoding::Bytes => value.as_bytes().iter().copied().map(char::from).collect(),
-        LiteralEncoding::Utf8 => match value.as_utf8() {
+        LiteralEncoding::Bytes if !value.is_wide() => {
+            value.as_bytes().iter().copied().map(char::from).collect()
+        }
+        // A wide `Bytes` value stores the UTF-8 of its code points (`KoreString::wide`).
+        LiteralEncoding::Bytes | LiteralEncoding::Utf8 => match value.as_utf8() {
             Ok(text) => text.to_owned(),
             Err(_) => text_from_bytes(value.as_bytes()),
         },

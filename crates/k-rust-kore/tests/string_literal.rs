@@ -341,6 +341,43 @@ fn a_bytes_literal_reads_a_raw_character_as_its_byte_and_records_it() {
     assert_eq!(tab.raw_written(), &[(1, '\t')]);
 }
 
+/// A `\dv` of any string is KORE, so a `Bytes` literal holding a code point above U+00FF is
+/// read: no byte stores that code point, so the value is wide (`KoreString::wide`), the UTF-8 of
+/// its code points so marked. It is another value than the `Bytes` literal of those UTF-8 bytes
+/// (`"\u0100"` is one code point, `"\xc4\x80"` two), and it prints back as it was written. A
+/// literal whose code points are each at most U+00FF stays one byte per code point, unmarked.
+#[test]
+fn a_bytes_literal_above_a_byte_is_read_wide() {
+    let value = |text: &str| match &parse_pattern(text) {
+        Ok(Pattern::DomainValue { value, .. }) => value.clone(),
+        other => panic!("{text:?} is no domain value: {other:?}"),
+    };
+    let print = |text: &str| Printer::compact().print_pattern(&parse_pattern(text).unwrap());
+
+    let wide = value(r#"\dv{SortBytes{}}("a\u0100")"#);
+    assert!(wide.is_wide());
+    assert_eq!(wide, KoreString::wide("a\u{100}"));
+    let narrow = value(r#"\dv{SortBytes{}}("a\xc4\x80")"#);
+    assert!(!narrow.is_wide());
+    assert_eq!(narrow, KoreString::from(vec![b'a', 0xc4, 0x80]));
+    assert_ne!(wide, narrow);
+    assert_ne!(wide, KoreString::from("a\u{100}"));
+    for text in [
+        r#"\dv{SortBytes{}}("a\u0100")"#,
+        r#"\dv{SortBytes{}}("\U0001f600\xff")"#,
+        "\\dv{SortBytes{}}(\"\u{100}\")",
+    ] {
+        assert_eq!(print(text), text);
+    }
+    let raw = value("\\dv{SortBytes{}}(\"\u{e9}\u{100}\")");
+    assert!(raw.is_wide());
+    assert_eq!(raw.raw_written(), &[(0, '\u{e9}'), (2, '\u{100}')]);
+    assert_eq!(
+        value(r#"\dv{SortBytes{}}("\u00ff")"#),
+        KoreString::from(vec![0xff])
+    );
+}
+
 #[test]
 fn every_escape_kind_is_read() {
     for (escape, expected) in [

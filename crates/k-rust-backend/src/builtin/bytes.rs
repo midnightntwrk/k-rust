@@ -1062,7 +1062,9 @@ fn bytes_value(term: &Term) -> Option<&[u8]> {
     if !sort.is_builtin(BuiltinSort::Bytes) {
         return None;
     }
-    Some(value.as_bytes())
+    // A wide value (`KoreString::wide`) at a `SortBytes` declared without the hook is a token,
+    // not bytes; at the hooked sort it is refused at load (`term::domain::validate_text`).
+    (!value.is_wide()).then(|| value.as_bytes())
 }
 
 /// A nonnegative `length` as the length of a `Bytes` result, or `ResultTooLarge` above `cap`, or

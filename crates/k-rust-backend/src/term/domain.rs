@@ -35,6 +35,15 @@ pub(crate) fn validate_text(
     sort: &Sort,
     value: &KoreString,
 ) -> Result<(), TextRejection> {
+    // A wide `Bytes` literal holds a code point above U+00FF (`KoreString::wide`): no byte array
+    // is spelled so, so it names no element of the BYTES domain (kk:t405-hook-attribute reason
+    // (12), "The \dv"), as an Int text that is no literal names no integer. Its payload is the
+    // UTF-8 of its code points, which every other kind reads as it reads any text.
+    if kind == DomainKind::Bytes && value.is_wide() {
+        return Err(TextRejection::NamesNoElement(
+            crate::definition::InvalidDomainValueReason::NotALiteral,
+        ));
+    }
     k_rust_domain::validate_text(kind, sort, value.as_bytes())
 }
 
