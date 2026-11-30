@@ -855,8 +855,10 @@ fn string_to_float_builds_the_canonical_text_of_its_value() {
 }
 
 /// A text that names no Float has no value the definition names (the open point
-/// string-to-token-no-element); one that names a value k-rust does not build is the resource
-/// refusal whatever the declaration's totality, never undefined.
+/// string-to-token-no-element); one that names a value beyond a size bound of the build is the
+/// resource refusal whatever the declaration's totality, never undefined. A format with a field of
+/// 1 is no size bound: the backend does not compute it at any size, so the text is an argument out
+/// of range, again whatever the totality.
 #[test]
 fn string_to_float_beyond_a_bound_is_too_large_whatever_its_totality() {
     let definition = load(FLOAT_DEFINITION);
@@ -867,12 +869,20 @@ fn string_to_float_beyond_a_bound_is_too_large_whatever_its_totality() {
         false,
     );
     for symbol in ["LblString2Float", "LblString2FloatPartial"] {
-        for text in ["0.1p99999999999x8", "1.0p1x8", "1.0p8x1"] {
+        let result = evaluated(&definition, &string_to(symbol, "0.1p99999999999x8"));
+        assert!(
+            matches!(
+                result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { .. })
+            ),
+            "{symbol}(0.1p99999999999x8): {result:?}"
+        );
+        for text in ["1.0p1x8", "1.0p8x1"] {
             let result = evaluated(&definition, &string_to(symbol, text));
             assert!(
                 matches!(
                     result,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { .. })
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { .. })
                 ),
                 "{symbol}({text}): {result:?}"
             );
