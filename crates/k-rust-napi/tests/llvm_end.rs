@@ -10,14 +10,19 @@ use k_rust::kore::parser::{parse_definition, parse_pattern};
 use k_rust::kore::{ast::Pattern, json as kore_json};
 use serde_json::{Value, json};
 
-const C320_DIR: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../krs/semantics/kore/native/controls/c320-floatslice-values"
-);
+#[path = "../../k-rust/tests/support/kore_root.rs"]
+mod kore_root;
 
-const C320: &str = include_str!(
-    "../../../krs/semantics/kore/native/controls/c320-floatslice-values/c320-floatslice-values.kore"
-);
+/// The directory of the native control c320 in the corpus the tests read
+/// (`kore_root::kore_root`).
+fn c320_dir() -> std::path::PathBuf {
+    kore_root::kore_root().join("native/controls/c320-floatslice-values")
+}
+
+/// c320's definition, read from the corpus at run time.
+static C320: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    std::fs::read_to_string(c320_dir().join("c320-floatslice-values.kore")).unwrap()
+});
 
 /// The end the LLVM backend wrote for c320 wrapped by `addKPrelude` and `wrapRewriteSides` (kink's
 /// bisection, its variant v5), the pattern alone; re-recorded 2026-11-29 through llvm-direct.mts
@@ -46,10 +51,9 @@ fn sort_json(name: &str) -> String {
 
 /// The text of the native control `name`'s definition.
 fn control(name: &str) -> String {
-    std::fs::read_to_string(format!(
-        "{}/../../krs/semantics/kore/native/controls/{name}/{name}.kore",
-        env!("CARGO_MANIFEST_DIR")
-    ))
+    std::fs::read_to_string(
+        kore_root::kore_root().join(format!("native/controls/{name}/{name}.kore")),
+    )
     .unwrap()
 }
 
@@ -59,10 +63,9 @@ fn control(name: &str) -> String {
 /// end is compared with that default-mode end.
 fn control_finals(name: &str) -> Option<Vec<String>> {
     let end_toml: toml::Value = toml::from_str(
-        &std::fs::read_to_string(format!(
-            "{}/../../krs/semantics/kore/native/controls/{name}/end.toml",
-            env!("CARGO_MANIFEST_DIR")
-        ))
+        &std::fs::read_to_string(
+            kore_root::kore_root().join(format!("native/controls/{name}/end.toml")),
+        )
         .unwrap(),
     )
     .unwrap();
@@ -202,13 +205,13 @@ fn finals(result: &Value) -> Vec<Pattern> {
 #[test]
 fn c320s_llvm_end_is_its_expected_end() {
     let end_toml: toml::Value =
-        toml::from_str(&std::fs::read_to_string(format!("{C320_DIR}/end.toml")).unwrap()).unwrap();
+        toml::from_str(&std::fs::read_to_string(c320_dir().join("end.toml")).unwrap()).unwrap();
     let blocks = end_toml["end"].as_array().unwrap();
     assert_eq!(blocks.len(), 1);
     let expected = blocks[0]["finals"].as_array().unwrap();
     assert_eq!(expected.len(), 1);
-    let llvm = normalized(C320, C320_LLVM_END);
-    let control = normalized(C320, expected[0].as_str().unwrap());
+    let llvm = normalized(&C320, C320_LLVM_END);
+    let control = normalized(&C320, expected[0].as_str().unwrap());
     assert_eq!(finals(&llvm).len(), 1);
     assert_eq!(finals(&llvm), finals(&control));
     assert_eq!(
@@ -228,17 +231,17 @@ fn duplicates_and_order_do_not_count_and_a_refusal_names_why() {
     let one = "Lblc{}(\\dv{SortF{}}(\"1.0\"),\\dv{SortF{}}(\"1.0\"),\\dv{SortF{}}(\"1.0\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortN{}}(\"1\"),\\dv{SortN{}}(\"1\"))";
     let two = "Lblgo{}()";
     let forward = normalized(
-        C320,
+        &C320,
         &format!("\\or{{SortGeneratedTopCell{{}}}}({one},{two},{one})"),
     );
     let backward = normalized(
-        C320,
+        &C320,
         &format!("\\or{{SortGeneratedTopCell{{}}}}({two},{one})"),
     );
     assert_eq!(finals(&forward).len(), 2);
     assert_eq!(forward, backward);
     let error =
-        llvm_end::normalize_llvm_end(C320, "Lblc{}(\\dv{SortF{}}(\"x\"))", None).unwrap_err();
+        llvm_end::normalize_llvm_end(&C320, "Lblc{}(\\dv{SortF{}}(\"x\"))", None).unwrap_err();
     assert!(error.contains("no canonical Float text"), "{error}");
 }
 
@@ -246,7 +249,7 @@ fn duplicates_and_order_do_not_count_and_a_refusal_names_why() {
 fn kore_k_spelling_respells_finite_floats_and_keeps_a_nan_as_written() {
     let end = "Lblc{}(\\dv{SortF{}}(\"0.15000000000000000e4\"),\\dv{SortF{}}(\"NaN\"),\\dv{SortF{}}(\"-0.0\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortN{}}(\"1\"),\\dv{SortN{}}(\"1\"))";
     let result: Value = serde_json::from_str(
-        &llvm_end::normalize_llvm_end_kore_spelling(C320, end, None)
+        &llvm_end::normalize_llvm_end_kore_spelling(&C320, end, None)
             .unwrap_or_else(|error| panic!("{error}")),
     )
     .expect("JSON");
@@ -259,7 +262,7 @@ fn kore_k_spelling_respells_finite_floats_and_keeps_a_nan_as_written() {
     );
     assert_eq!(finals(&result).len(), 1);
     let error = llvm_end::normalize_llvm_end_kore_spelling(
-        C320,
+        &C320,
         "Lblc{}(\\dv{SortF{}}(\"1.0e400\"))",
         None,
     )

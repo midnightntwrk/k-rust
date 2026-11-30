@@ -84,10 +84,10 @@ def configuredRefusals (k : Kore.Definition) : List Refusal :=
       match invalid with
       | [] => let (first, rest) := configuredSingletonRefusals k singleton; first :: rest
       | _ => invalid
-    else if k.modules.dropLast = preludeModules ∧ prefixInScope k = false then
+    else if SamePrelude k.modules.dropLast preludeModules ∧ prefixInScope k = false then
       invalid ++ [prefixScopeRefusal k]
     else
-    let pre := invalid ++ if k.modules.dropLast = preludeModules then [] else [preludeRefusal k]
+    let pre := invalid ++ if SamePrelude k.modules.dropLast preludeModules then [] else [preludeRefusal k]
     let P := scanCtx m.sentences
     let cls := m.sentences.zipIdx.filterMap fun (s, i) => match classifyShapeIn P s with
       | .refused r => some (⟨some (off + i), headOf s, r, classDetail m s r⟩ : Refusal)
