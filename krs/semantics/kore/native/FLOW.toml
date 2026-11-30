@@ -709,8 +709,7 @@ reason = "the ruling gives memset of a run ending at the length the description'
 # (settled) states the value, two digits per byte in order, the host's BYTES.bytes2hex, which krust
 # does not evaluate; kore.k answers its host ticket (TICKETS.toml,
 # KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX). The letter side, one String no sentence names, is
-# c309's, since KDHOURS1 the unnamed application, whose Bytes argument answers KK-WAVE0-S2-BYTES-END
-# (gap G10, as c301), and c3521's, which reads it without writing it.
+# c309's, since KDHOURS1 the unnamed application, and c3521's, which reads it without writing it.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c308-bytesslice-t477-bytes2hex-host/kore-k.toml"
@@ -718,6 +717,19 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-B
 cites = "kk:t477-bytes2hex-letter-case"
 ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
 reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digits, the more significant first, so bh(i2b(2, 4660, BE)) is \"1234\" and the end is c(\"1234\"); kore.k answers the host ticket of BYTES.bytes2hex, which its host krust does not evaluate"
+
+# c309 (KDHOURS2): its end is c of the unnamed application bh at the one byte 0xab, which holds a
+# Bytes value; the end writes it in G10's form (branch kdg10bytes), \dv{SortB{}}("\xab"). Until G10
+# lands kore.k writes no Bytes value in an end and answers KK-WAVE0-S2-BYTES-END. `reaches` is kore.k's
+# answer by krust krun of kdhours1's kompiled kore.k at c054af56e2 (2026-11-30), read with answer.ts.
+# The waiver goes when G10 lands.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c309-bytesslice-t477-bytes2hex-letter/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
+cites = "kk:t477-bytes2hex-letter-case"
+ticket = "KK-WAVE0-S2-BYTES-END"
+reason = "t477 (4) (settled) gives Bytes2Hex at the byte 0xab one String no sentence names, and bh is total (t296), so the final is c of the unnamed application at that Bytes value, c(bh(\\dv{SortB{}}(\"\\xab\"))); kore.k computes that final but writes no Bytes value in an end before G10 and answers the Bytes-end ticket"
 
 # Batch 2 (e5's n1 case plan: c1080, c1100 to c1105, c1120 to c1126; reviewed in kdbatch2, which split
 # c1430 off c1122): 8 controls whose end the entries' rulings state, or whose open end has a
