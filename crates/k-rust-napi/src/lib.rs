@@ -1681,7 +1681,9 @@ pub fn normalize_llvm_end_kore_spelling_native(
 
 /// kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix
 /// included), as JSON `{ text }`, or `{ refused, reason }` with `refused` one of `nan`,
-/// `infinity`, `above-range` and `unreadable` (`float_text::kore_k_float_text`). It never throws.
+/// `infinity` and `unreadable` (`float_text::kore_k_float_text`); an above-range literal is a
+/// `text`, its rational's exact decimal and `pNxM`. It never throws; writing the above-range text
+/// adds no size bound, so a huge exponent meets the process's memory bound.
 #[napi]
 pub fn kore_k_float_text_native(literal: String) -> String {
     float_text::kore_k_float_text(&literal)

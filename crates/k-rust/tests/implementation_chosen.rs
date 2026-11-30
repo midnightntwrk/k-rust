@@ -479,7 +479,7 @@ module MAIN
   syntax Pgm ::= mixed(Float) | nan(Float) | b2s(Int) | mz(Float) | sub(Exp, Exp, KVar)
                | done(KItem)
   configuration <k> $PGM:Pgm </k>
-  rule mixed(F) => done(F +Float 2.0)
+  rule mixed(F) => done(minFloat(F, 2.0))
   rule nan(F) => done(signFloat(F /Float F))
   rule b2s(I) => done(Base2String(I, 16))
   rule mz(F) => done(minFloat(F, --Float F))
@@ -492,7 +492,7 @@ fn float_and_substitution_values_computed_at_run_time_are_marked() {
     assert_marked(
         VALUES,
         "mixed(0.1f)",
-        &[mark("FLOAT.add", "float-destination")],
+        &[mark("FLOAT.min", "float-destination")],
     );
     // `0.0 /Float 0.0` is t143 float-zero-divisor, whose per-case pick at a zero dividend,
     // nan-and-negative-zero, gives the NaN as a recorded reading, no mark; `signFloat` of that

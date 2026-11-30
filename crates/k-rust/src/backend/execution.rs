@@ -843,7 +843,11 @@ pub fn ill_formed_use_findings(definition: &BackendDefinition) -> Vec<ValueClaim
                         text.truncate(cut);
                         text.push_str("...");
                     }
-                    let consequence = if left.is_computed() && right.is_computed() {
+                    let consequence = if k_rust_backend::builtin::MIXED_FORMAT_HOOKS
+                        .contains(&hook.as_str())
+                    {
+                        "the registry decides the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats) some-value, a Float of a format no text names: a run takes and records that reading and leaves the application unevaluated, defined, --strict-readings stops at open(float-arith-mixed-formats), and every other evaluation leaves it unevaluated"
+                    } else if left.is_computed() && right.is_computed() {
                         "an execution takes k-rust's pick, binary64, and marks the run (class float-destination), and every other evaluation leaves the application unevaluated"
                     } else {
                         "k-rust leaves the application unevaluated"

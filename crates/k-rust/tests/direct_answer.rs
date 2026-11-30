@@ -1698,6 +1698,55 @@ fn control_default_mode_finals(control: &str) -> Vec<String> {
         .collect()
 }
 
+/// The native FLOATSLICE controls whose Float is `SortF`, hooked `FLOAT.Float`, with no
+/// `SortFloat`: a `\dv{SortF{}}("0.1")` is the binary64 datum nearest 0.1
+/// (kk:t405-hook-attribute D), which the `FLOAT` hooks now read, and their values are written at
+/// `SortF`, the declared result sort. Before, the readers read a Float only at `SortFloat`, so
+/// both runs of both controls answered `KK-KRUST-L3-HOOK`.
+///
+/// c510's four results are exact data, its one end in both modes. c505's `0.1 + 0.2` is inexact,
+/// the open point float-inexact-arithmetic-rounding: a default-mode run records `nearest-even`
+/// and ends in end.toml's `[default_end]`; a strict run stops there, its end being open on
+/// kk:t804-float-inexact-arithmetic.
+#[test]
+fn floatslice_controls_at_a_float_sort_of_another_name_reach_their_ends() {
+    let control = "c510-floatslice-arith-exact";
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{control} {mode:?}: {other:?}"),
+        }
+    }
+    let control = "c505-floatslice-t140-inexact-sum";
+    let record = control_record(control, ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), control_default_mode_finals(control));
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    assert!(
+        record
+            .readings
+            .iter()
+            .any(|taken| taken.ends_with("#nearest-even")),
+        "{:?}",
+        record.readings
+    );
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains("float-inexact-arithmetic-rounding"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
+}
+
 /// The native RANGEMAP controls whose ends are open on a reading of the RANGEMAP hooks main
 /// evaluates. Each declares `N` with `INT.Int`'s sort hook and `B` with `BOOL.Bool`'s, and no
 /// `SortInt` or `SortBool`: a key or a bound `\dv{SortN{}}("3")` is the integer 3
@@ -1898,6 +1947,53 @@ fn t451_listing_controls_end_at_the_unevaluated_listing_in_every_mode() {
             }
         });
         assert_eq!(finals[0], finals[1], "{control}");
+    }
+}
+
+/// The native FLOAT controls whose ends are open on kk:t142-float-inexact-rounding: an inexact
+/// `Int2Float` at a tie of either parity (c327, c1756) and an inexact `roundFloat` (c1335, a
+/// binary64 0.1 into binary32; c1336, a tie). A strict run stops at float-inexact-conversion; a
+/// default-mode run takes the registry's default `nearest-even`, records it by that reading (no
+/// krust pick), and ends in end.toml's `[default_end]`. Moved: both modes ended in the
+/// nearest-even finals and recorded nothing (cause: the hooks rounded to nearest-even under the
+/// local amendment AM-4 and never asked the row).
+#[test]
+fn float_inexact_conversion_controls_stop_strict_and_record_the_default() {
+    let nearest_even = k_rust_backend::open_point::Parameter::named("float-inexact-conversion")
+        .unwrap()
+        .reading_id("nearest-even");
+    for control in [
+        "c327-floatslice-t142-int2float-inexact",
+        "c1756-kdfollowa-t142-int2float-down",
+        "c1335-float-round-t142-inexact",
+        "c1336-float-round-t142-tie",
+    ] {
+        match control_record(control, ReadingModeArg::Strict).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains("float-inexact-conversion"),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} strict: {other:?}"),
+        }
+        let record = control_record(control, ReadingModeArg::Default);
+        match &record.answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(
+                    printed(finals),
+                    control_default_mode_finals(control),
+                    "{control}"
+                );
+            }
+            other => panic!("{control} default: {other:?}"),
+        }
+        assert!(
+            record.readings.contains(&nearest_even),
+            "{control}: {record:?}"
+        );
+        assert!(record.picks.is_empty(), "{control}: {record:?}");
     }
 }
 
@@ -2246,5 +2342,121 @@ fn c1203_free_at_an_int_sort_has_no_value_under_hook_carries() {
             "{reading}: {:?}",
             record.readings
         );
+    }
+}
+
+/// The native Float controls whose finals hold a binary32 or binary64 value in range: c326's
+/// maxValueFloat, Int2Float of -3 and the literal 0.1, c932's MAP.lookup value 2.0 at a KItem
+/// hooked FLOAT.Float, and the t142 pair's Int2Float at a tie, c327 (2^24 + 1) and c1756
+/// (2^24 + 3), under the decided nearest-even. krust's values were the datums end.toml derives;
+/// its finals wrote them in its own term text, a decimal rounded to 9 or 17 digits
+/// (`1.67772160e+07p24x8`, `3.40282347e+38p24x8`), where end.toml writes each in kore.k's one
+/// spelling of a number, the datum's exact decimal expansion and `pNxM`
+/// (`16777216.0p24x8`, `340282346638528859811704183484516925440.0p24x8`). Both name one datum, so
+/// the disagreement was spelling alone, which SCHEMA.md 2.3 ("What stays out") leaves to the
+/// writers. krust now writes a final's Float `\dv`s in kore.k's spelling
+/// (`direct_answer::normal_end`, stage 2), as the Haskell and LLVM legs do, and each pinned mode's
+/// end is end.toml's (`control_end_in`): c326 and c932 in both modes, the t142 pair in the
+/// default mode, its `[default_end]`.
+#[test]
+fn float_controls_answer_their_values_in_kore_ks_spelling() {
+    let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
+    let default = [ReadingModeArg::Default];
+    for (control, modes) in [
+        ("c326-floatslice-host-values", &both[..]),
+        ("c932-kdnank-nan-spelling-map", &both[..]),
+        ("c327-floatslice-t142-int2float-inexact", &default[..]),
+        ("c1756-kdfollowa-t142-int2float-down", &default[..]),
+    ] {
+        for &mode in modes {
+            let expected = control_end_in(control, mode)
+                .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
+            match control_record(control, mode).answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(&finals), expected, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// `finals` of `control`, each Float `\dv` in krust's canonical text of the literal
+/// (`llvm_wrap::normalize_llvm_end`), which keys an above-range literal by its format and exact
+/// rational, the element it names under both readings of kk:t90-float-literal-forms's
+/// out-of-range-literal: (2) reads a literal as its rational rounded into its format, so two
+/// literals of one format and one rational name one datum, whichever it is.
+fn control_finals_by_value(control: &str, finals: &[String]) -> Vec<String> {
+    let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+    let (text, _, _) = case_inputs(&document);
+    let mut by_value: Vec<String> = finals
+        .iter()
+        .flat_map(|final_| {
+            printed(
+                &k_rust::llvm_wrap::normalize_llvm_end(&text, final_)
+                    .unwrap()
+                    .finals,
+            )
+        })
+        .collect();
+    by_value.sort();
+    by_value
+}
+
+/// The KDFLOAT8 and KDFLOAT10 controls, whose finals hold a Float literal above range:
+/// c831's `1.0e39f` and `-1.0e309`, c833's `1.0e39f` and c836's binary32 threshold T itself. Each
+/// literal is one element, held as written (end.toml), and no hook reads it, so the end is the
+/// c-term (d-term) of the literals in both modes for c831 and c836, and in the default mode for
+/// c833, whose strict end is open on kk:t90-float-literal-forms (whether 1.0e39f is 1.0f).
+///
+/// krust writes such a literal in kore.k's spelling of its rational (`direct_answer::normal_end`,
+/// k-rust-a8's ruling of 2026-11-30): the exact decimal, unrounded, and `pNxM`, which every
+/// reading of out-of-range-literal reads alike, since each is a function of the rational and the
+/// format. The texts are KRS's measured strings of kore.k's writer (rule
+/// `t90-out-of-range-canonical-spelling`, KRS lane kdfloatcanon). end.toml on main still writes
+/// the literals as the text wrote them (`1.0e39f`), so the finals are pinned to those strings
+/// here, and to end.toml by value (`control_finals_by_value`); once KRS's re-spelled ends land
+/// on main, the first comparison becomes `control_end_in`'s text.
+#[test]
+fn above_range_float_controls_answer_their_ends_in_kore_ks_spelling() {
+    let e39 = format!("1{}.0p24x8", "0".repeat(39));
+    let e309 = format!("-1{}.0p53x11", "0".repeat(309));
+    let threshold = "340282356779733661637539395458142568448.0p24x8";
+    assert_eq!(e39, "1000000000000000000000000000000000000000.0p24x8");
+    let c831 = compact(&format!(
+        "Lblc{{}}(\\dv{{SortF{{}}}}(\"{e39}\"), \\dv{{SortF{{}}}}(\"{e309}\"))"
+    ));
+    let c836 = compact(&format!("Lblc{{}}(\\dv{{SortF{{}}}}(\"{threshold}\"))"));
+    let c833 = compact(&format!("Lbld{{}}(\\dv{{SortF{{}}}}(\"{e39}\"))"));
+    let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
+    let default = [ReadingModeArg::Default];
+    for (control, modes, expected) in [
+        ("c831-kdfloat8-range-one-value", &both[..], &c831),
+        ("c836-kdfloat10-threshold-one-value", &both[..], &c836),
+        ("c833-kdfloat8-range-match-number", &default[..], &c833),
+    ] {
+        for &mode in modes {
+            let stated = control_end_in(control, mode)
+                .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
+            match control_record(control, mode).answer {
+                DirectAnswer::Finals(finals) => {
+                    let finals = printed(&finals);
+                    assert_eq!(finals, [expected.clone()], "{control} {mode:?}");
+                    assert_eq!(
+                        control_finals_by_value(control, &finals),
+                        control_finals_by_value(control, &stated),
+                        "{control} {mode:?}"
+                    );
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+    }
+    match control_record("c833-kdfloat8-range-match-number", ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("float-literal-above-range"), "{cause}");
+        }
+        other => panic!("c833 strict: {other:?}"),
     }
 }

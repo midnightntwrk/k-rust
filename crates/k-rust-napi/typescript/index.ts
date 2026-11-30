@@ -3253,7 +3253,8 @@ export class KoreDefinition {
    * value respelled, `{sort, written, canonical}` with `canonical` kore.k's spelling, once per sort
    * and text, as `LlvmEnd.floats` does. Throws, naming why, where a final is no pattern or `sort`
    * no sort, a `\dv` is at a sort the definition does not declare or at a sort variable, or a Float
-   * `\dv` is above range or unreadable (naming the literal).
+   * `\dv` is unreadable (naming the literal); an above-range Float is written as its own rational's
+   * exact decimal and `pNxM`.
    */
   normalizeEndKoreSpelling(
     sort: KoreSort,
@@ -4412,8 +4413,9 @@ export function normalizeLlvmEnd(definitionText: string, endText: string, sort?:
  * `normalizeLlvmEnd` with each Float `\dv` in kore.k's spelling of its value (`koreKFloatText`,
  * `1500.0p53x11`) instead of its canonical text; `floats[].canonical` holds that spelling. A NaN
  * or an infinity is kept as written (one NaN text would erase a computed NaN's sign, the open
- * point float-nan-sign-after-negation, decided rest). Throws as `normalizeLlvmEnd` does, and where
- * a Float `\dv` is above range.
+ * point float-nan-sign-after-negation, decided rest); an above-range literal is written as its own
+ * rational's exact decimal and `pNxM`. Throws as `normalizeLlvmEnd` does, and where a Float `\dv`
+ * is unreadable.
  */
 export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string, sort?: KoreSort): LlvmEnd {
   return JSON.parse(
@@ -4425,11 +4427,13 @@ export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: st
  * kore.k's spelling of the Float value a literal names (`koreKFloatText`), or why it writes none:
  * `nan` and `infinity` are left raw (one NaN text would erase a computed NaN's sign, the open point
  * float-nan-sign-after-negation, decided rest; which value an infinity token names is open in
- * kore.k), `above-range` names no value, and `unreadable` has no canonical Float text.
+ * kore.k), and `unreadable` has no canonical Float text. An above-range literal is a `text`: its own
+ * rational's exact decimal, unrounded, and `pNxM` (`1.0e39f` gives `1` and 39 zeros, then
+ * `.0p24x8`).
  */
 export type KoreKFloatText =
   | { text: string }
-  | { refused: 'nan' | 'infinity' | 'above-range' | 'unreadable'; reason: string }
+  | { refused: 'nan' | 'infinity' | 'unreadable'; reason: string }
 
 /**
  * kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix
