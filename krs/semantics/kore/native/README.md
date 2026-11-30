@@ -582,7 +582,7 @@ kore.k section 15 (section 12 on the kk-alias branch; renumbered at its merge in
 
 An application with another number of sort parameters or arguments than its declaration is refused before the theory is read (`kk:t412-ill-sorted-application`), or at the start answers `KK-WAVE0-L2`; the expansion's own case for it is `KK-WAVE0-S2-UNBUILT`, which no valid text reaches.
 
-**Controls** (`controls/c90-*` to `c96-*`, c650 and c651 since KDALSET, and c1920 to c1922 since KDT691ALIAS, each argued in its `end.toml`, one strict `[[end]]` block each since INTEG-F ((b)), from which expect.ts writes `kore-k.toml`; c90 to c92 were c46 to c48 before KK-ALIAS-2, renumbered for ids taken on the integration branch):
+**Controls** (`controls/c90-*` to `c96-*`, c650 and c651 since KDALSET, and c1920 to c1923 since KDT691ALIAS, each argued in its `end.toml`, one strict `[[end]]` block each since INTEG-F ((b)), from which expect.ts writes `kore-k.toml`; c90 to c92 were c46 to c48 before KK-ALIAS-2, renumbered for ids taken on the integration branch):
 
 | control | the text | end |
 | --- | --- | --- |
@@ -598,6 +598,7 @@ An application with another number of sort parameters or arguments than its decl
 | `c1920-kdt691alias-assoc-one-operand-alias-head` | pal{}(X, Y) := p(X, Y), declared binary at S; go => r(\left-assoc{}(pal(b))) and r(\right-assoc{}(pal(b))) => done, b of sort T | {done} (each chain stands for b, `kk:t691-assoc-chain` (1)(e); the ticket kept answers `KK-WAVE0-S2-ASSOC`, a stop at the sugar `KK-WAVE0-S2-ALIAS`) |
 | `c1921-kdt691alias-assoc-one-operand-alias-unapplied` | c93's text, with rec{}(X, Y) := rec{}(X, Y) and the capturing rule \left-assoc{}(rec(c)) => cap(Y) at T; the start a | {b} (rec is applied nowhere, so it does not bear; the chain's head counted as applied gives `refused("kk:t481-recursive-alias")`) |
 | `c1922-kdt691alias-assoc-one-operand-alias-param-count` | pal as at c1920, with no sort parameter; go => r(\left-assoc{}(pal{S}(b))) | `refused("kk:t412-ill-sorted-application")` (the head judged as the bare application pal{S}(b), 1a) |
+| `c1923-kdt691alias-assoc-one-operand-alias-undeclared-sort` | pal{X}(A, B) := \and{X}(A, B); go => r(\left-assoc{}(pal{U}(b))), U undeclared | `refused("kk:t417-undeclared-use")` (the head judged as the bare application pal{U}(b), condition 3) |
 
 **Moved rule ids** (as on the kk-alias branch, before its merge into integ, where the section follows sections 12 to 14 and is numbered 15; the line numbers below are that branch's). Every line keeps its number up to section 12, which is new, after section 11. Rewritten in place: :551 (`readSentence` of an alias, no ticket), :605 (`checkModuleSig`; MUTATIONS.toml's `declaration-scope-unchecked` and `alias-unchecked` re-anchored on it in KK-ALIAS-2), :615-616 (comment), :766 (`declSort` of an alias, no ticket), :883 and :887 (`read` and `judge`, the alias definitions carried). Section 9's arguments that no alias reaches the step (:3049, :3109) still hold: no application survives the expansion, and an alias sentence is never asked for its attributes or result sort.
 
