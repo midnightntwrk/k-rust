@@ -17,10 +17,7 @@ use std::{
 };
 
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .unwrap()
+    kink_patch::repo::kink_root().canonicalize().unwrap()
 }
 fn profile() -> &'static str {
     match SolverProfile::BUILD {
@@ -29,15 +26,19 @@ fn profile() -> &'static str {
     }
 }
 fn clean() -> Value {
-    let mut value: Value = serde_json::from_str(include_str!(
-        "../../../testdata/corpus/admission-v1/clean.json"
+    let mut value: Value = serde_json::from_str(kink_patch::repo::repo_text(
+        "kink/testdata/corpus/admission-v1/clean.json",
     ))
     .unwrap();
     let d = &mut value["definitions"][0];
     d["root"]["path"] = json!("testdata/corpus/store-v1");
     d["main_module"] = json!("CS13-CLEAN");
-    d["files"][0]["sha256"] =
-        json!(sha256(include_bytes!("../../../testdata/corpus/store-v1/clean.k")).to_string());
+    d["files"][0]["sha256"] = json!(
+        sha256(kink_patch::repo::repo_bytes(
+            "kink/testdata/corpus/store-v1/clean.k"
+        ))
+        .to_string()
+    );
     d["tests"][0]["input"]["program"]["text"] = json!("a");
     d["tests"][1]["input"]["program"]["text"] = json!("b");
     value
@@ -434,10 +435,10 @@ mod kink_tier {
             fs::create_dir_all(&fixture).unwrap();
             fs::write(
                 fixture.join("clean.k"),
-                include_bytes!("../../../testdata/corpus/store-v1/clean.k"),
+                kink_patch::repo::repo_bytes("kink/testdata/corpus/store-v1/clean.k"),
             )
             .unwrap();
-            let bytes = include_bytes!("../../../testdata/corpus/store-v1/program.txt");
+            let bytes = kink_patch::repo::repo_bytes("kink/testdata/corpus/store-v1/program.txt");
             fs::write(fixture.join("program.txt"), bytes).unwrap();
             let pin = sha256(bytes);
             let mut value = clean();
@@ -526,7 +527,7 @@ mod kink_tier {
             fs::create_dir_all(&fixture).unwrap();
             fs::write(
                 fixture.join("clean.k"),
-                include_bytes!("../../../testdata/corpus/store-v1/clean.k"),
+                kink_patch::repo::repo_bytes("kink/testdata/corpus/store-v1/clean.k"),
             )
             .unwrap();
             fs::write(fixture.join("state.json"), &text).unwrap();
@@ -554,7 +555,7 @@ mod kink_tier {
         with_stack(|| {
             let store = store("input-conflict");
             let mut value = clean();
-            let bytes = include_bytes!("../../../testdata/corpus/store-v1/program.txt");
+            let bytes = kink_patch::repo::repo_bytes("kink/testdata/corpus/store-v1/program.txt");
             let pin = sha256(bytes);
             value["definitions"][0]["files"]
                 .as_array_mut()

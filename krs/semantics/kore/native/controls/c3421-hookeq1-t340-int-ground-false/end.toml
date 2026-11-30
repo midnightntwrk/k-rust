@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c3421-hookeq1-t340-int-ground-false (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C3421-HOOKEQ1-T340-INT-GROUND-FALSE"
+argument = '''
+The text: N declared with hook{}("INT.Int"); times at (N, N) : N declared with hook{}("INT.mul"),
+function, total and functional, as K's text declares _*Int_; constructors go and c of one argument
+at N, with their one-value and apart axioms written by hand; one ground sentence of the text's own,
+\implies(\top, times(2, 3) = \and(7, \top)); and the rewrite axiom go => c(times(2, 3)), each
+literal a \dv of N. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. K's text states INT.mul at (Int, Int) : Int and N is declared with Int's sort hook, so
+times passes kk:t405-hook-attribute [ruling.kore] (2)'s test: the hook gives times the product at
+every pair of integers (kk:t405-hook-attribute A; domains.md's _*Int_ carries hook(INT.mul)). N's
+elements are the integers, each literal one of them, distinct literals distinct
+(kk:t405-hook-attribute (D) and [ruling.kore] (3)).
+The sentence. Its premise holds, so it states times(2, 3) = 7. times is a hook, so the sentence
+defines no value of times: it is true or false of the hook's value. The hook gives 6, and 6 and 7
+are distinct integers: the text states two values of one application there, and has no model
+(kk:t340-hook-eq-values, settled, form no-model; kk:t237-hook-eq-owed (4); kk:t193-hook-eq-user
+(3)), whatever the run applies.
+The end: nomodel("kk:t340-hook-eq-values"). No unsettled entry bears.
+What this control kills. t340-hook-eq-int-unasked-taken (MUTATIONS.toml) takes a total INT hook's
+own sentence as true of the hook without comparing the two integers: the sentence adds nothing, the
+hook gives times(2, 3) = 6, and the run ends at the finals c(6), a value where the text has no model.
+'''
+
+[[end]]
+nomodel = "kk:t340-hook-eq-values"

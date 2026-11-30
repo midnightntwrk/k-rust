@@ -1242,7 +1242,6 @@ fn value(definition: &BackendDefinition, application: &Term) -> Result<bool, Str
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
-    use std::path::Path;
 
     use k_rust::backend::{Backend, BackendError};
     use k_rust::kompile::CompileOptions;
@@ -1262,10 +1261,7 @@ mod tests {
 
     /// The fixture `testdata/k/invariant/invmem.k`.
     fn backend() -> Backend {
-        let baseline = support::load_path(
-            &Path::new(support::DIR).join("invariant/invmem.k"),
-            "INVMEM",
-        );
+        let baseline = support::load_path(&support::dir().join("invariant/invmem.k"), "INVMEM");
         let validator = NativeValidator::bind(baseline, CompileOptions::default());
         let side = validator.compile_baseline().expect("fixture compiles");
         Backend::new(

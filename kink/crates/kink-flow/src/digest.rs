@@ -5,9 +5,9 @@
 //! specification digest ([`spec_digest`]: every source byte) keys the resolution and census
 //! memos, whose values cite lines, texts and sources, and names the specification in every
 //! document. F-14 adds the other keys of the outcome cache (README 7.5): the tier-1 context and the
-//! position-free mutation identity. kink's build identity, which every
-//! cache and the run document hold, is kink-campaign's `identity::kink_build` (packet
-//! CACHE-ID-fix-1).
+//! position-free mutation identity. The code identity every cache key holds is the
+//! evaluation identity (`crate::evaluation`, `evaluation`; 2026-11-30, in place of
+//! kink-campaign's `identity::kink_build`, which the run document still names).
 //!
 //! Every digest is `payload_digest(domain, canonical JSON)` (kink-patch), so it depends on
 //! values, never on how `FLOW.toml` or `MUTATIONS.toml` is formatted, and a program's id enters
@@ -25,7 +25,7 @@
 //! written in and the paths they are read from are no input of a key (the identity is the
 //! content; a namespace is a function of it); and it is absent without modules, so a
 //! specification without modules keeps both digests exactly: the member changes no key that
-//! names no module (each store's key also names `kink_build`, so a store survives a rebuild of
+//! names no module (each store's key also names `evaluation`, so a store survives a rebuild of
 //! kink only where its key says so, which this member does not change).
 
 use crate::{
@@ -230,7 +230,7 @@ pub const EXECUTION_DOMAIN: &str = "kink-flow/execution/v1";
 /// [`SPEC_DOMAIN`].
 pub const EXECUTION_DIGEST_KIND: &str = EXECUTION_DOMAIN;
 /// Domain of the digest of a tier-1 context, which names its directory under `outcomes/`.
-pub const OUTCOME_CONTEXT_DOMAIN: &str = "kink-flow/outcome-context/v1";
+pub const OUTCOME_CONTEXT_DOMAIN: &str = "kink-flow/outcome-context/v2";
 /// Domain of a mutation's position-free identity (flow README 7.5.4).
 pub const MUTATION_IDENTITY_DOMAIN: &str = "kink-flow/mutation-identity/v1";
 /// The classifier of every flow campaign, as the tier-1 context names it.
@@ -519,7 +519,7 @@ pub fn mutant_ends_context(outcome: &Value, execution: ExecutionDigest) -> Value
 /// observations existed.
 #[allow(clippy::too_many_arguments)]
 pub fn outcome_context(
-    kink_build: Sha256Digest,
+    evaluation: Sha256Digest,
     execution: ExecutionDigest,
     budget: Budget,
     result: &ResultProjection,
@@ -533,13 +533,15 @@ pub fn outcome_context(
     // request makes that run (`outcomes::RunPolls::serves`).
     let budget = budget_value(budget);
     let mut context = json!({
-        "kink_build": kink_build.to_string(),
+        // The evaluation identity (`crate::evaluation`, 2026-11-30): the code that computes an
+        // outcome, in place of the executable's digest.
+        "evaluation": evaluation.to_string(),
         // kink's semantics identity (kink-campaign `identity`, packet CACHE-ID): the k-rust
         // revision, the result schema, claim removal (re-pin R0c-fix-2), the consistency check
         // (R0c-fix-3), the compiled reading of an edit (R0c-fix-4), the definition exclusions
         // (R0-tail), patch admission (L2-2-fix-1), the execution request (L1-1) and the coverage
-        // reading. `kink_build` (kink-campaign `identity::kink_build`) changes with every build and
-        // guards all verdict code, versioned or not; the identity names the versioned algorithms
+        // reading. `evaluation` (`crate::evaluation`) changes with every change of the code that
+        // computes an outcome and guards all verdict code, versioned or not; the identity names the versioned algorithms
         // an outcome rests on, so a context says which of them a stale one predates.
         "kink": kink_campaign::kink_identity(),
         "profile": SolverProfile::BUILD.name(),
@@ -567,7 +569,7 @@ pub fn outcome_context(
     context
 }
 
-/// The digest of a tier-1 context: `payload_digest("kink-flow/outcome-context/v1", canonical
+/// The digest of a tier-1 context: `payload_digest("kink-flow/outcome-context/v2", canonical
 /// JSON)`.
 pub fn context_sha256(context: &Value) -> Sha256Digest {
     payload_digest(OUTCOME_CONTEXT_DOMAIN, canonical_json(context).as_bytes())
@@ -887,8 +889,7 @@ mod tests {
         std::thread::Builder::new()
             .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
             .spawn(|| {
-                let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../testdata/flow/calc");
+                let dir = kink_patch::repo::kink_root().join("testdata/flow/calc");
                 let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
                 assert!(manifest.hook_modules.is_empty());
                 let (_, admitted) = crate::admit::admit_spec(&manifest);

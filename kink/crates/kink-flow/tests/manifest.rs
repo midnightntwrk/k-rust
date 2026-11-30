@@ -224,7 +224,7 @@ text = "1 + 2"
 
 #[test]
 fn read_resolves_paths_against_the_manifests_directory() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc");
+    let root = kink_patch::repo::kink_root().join("testdata/flow/calc");
     let manifest = FlowManifest::read(&root.join("FLOW.toml")).unwrap();
     assert_eq!(manifest.directory, root);
     assert_eq!(

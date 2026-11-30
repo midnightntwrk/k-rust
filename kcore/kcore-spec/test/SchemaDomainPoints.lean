@@ -68,8 +68,10 @@ private def points : List Point :=
    ⟨intPowMod, [int (-1), int (-18446744073709551617), int (-5)], .value (int (-1)),
       "kk:t208-int-powmod-negative", some "int-powmod-negative"⟩,
    ⟨intPowMod, [int 2, int (-3), int 5], .fallback, "kk:t208-int-powmod-negative", some "int-powmod-negative"⟩,
-   ⟨stringOrd, [str "ab"], .fallback, "kk:t174-chr-off-range", some "chr-ord-off-range"⟩,
-   ⟨stringChr, [int (-1)], .fallback, "kk:t174-chr-off-range", some "chr-ord-off-range"⟩,
+   -- kk:t174-chr-off-range is settled (no value), so it has no row. silentTable still marks both
+   -- points silent, which is weaker than the text: Γ states ⊥ only under the parsed default.
+   ⟨stringOrd, [str "ab"], .fallback, "kk:t174-chr-off-range", none⟩,
+   ⟨stringChr, [int (-1)], .fallback, "kk:t174-chr-off-range", none⟩,
    ⟨stringReplace, [str "a", str "a", str "b", int (-1)], .fallback,
       "kk:t175-replace-negative-count", some "replace-negative-count"⟩,
    ⟨listGet, [.list Srt.list [], int 0], .fallback, "kk:t356-list-off-range", some "list-off-range"⟩,

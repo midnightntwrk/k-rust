@@ -15,7 +15,7 @@ use kink_patch::{
 };
 use kink_pattern::{Atom, ExecutionTerminalKind, PatternArm, PatternPlan};
 use serde_json::{Value, json};
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 const BUDGET: ExecutionBudget = ExecutionBudget {
     time: Duration::from_secs(30),
     max_simplification_iterations: 1000,
@@ -332,7 +332,7 @@ fn catalogue_census_for_fixture(
     schedules: &[ScheduleMode],
 ) -> usize {
     let mut compiled = 0;
-    let text = std::fs::read_to_string(Path::new(support::DIR).join(name)).unwrap();
+    let text = std::fs::read_to_string(support::dir().join(name)).unwrap();
     let module = text
         .lines()
         .filter_map(|l| l.trim().strip_prefix("module "))
@@ -461,6 +461,7 @@ mod heavy {
     compiled_catalogue_sweep_of_annotated: "annotated.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_b1coll: "b1coll.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_cellmap: "cellmap.k" BOTH 0 / 1,
+    compiled_catalogue_sweep_of_chain: "chain.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_choice: "choice.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_claims: "claims.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_clock: "clock.k" BOTH 0 / 1,
@@ -555,7 +556,7 @@ mod heavy {
     #[test]
     #[ignore = "heavy"]
     fn compiled_catalogue_sweep_covers_every_fixture() {
-        let mut names: Vec<_> = std::fs::read_dir(support::DIR)
+        let mut names: Vec<_> = std::fs::read_dir(support::dir())
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
             .filter(|n| n.ends_with(".k"))
@@ -818,7 +819,7 @@ mod kink_tier {
         with_stack(|| {
             let validator = NativeValidator::bind(
                 support::load_path(
-                    &Path::new(support::DIR).join("symbolic-claim-mutation.k"),
+                    &support::dir().join("symbolic-claim-mutation.k"),
                     "SYMPARTIAL",
                 ),
                 CompileOptions::default(),

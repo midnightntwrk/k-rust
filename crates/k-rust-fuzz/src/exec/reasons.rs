@@ -860,7 +860,11 @@ fn incomplete_leaf(leaf: &LeafReport) -> Option<UnjudgedReason> {
 ///   internal, since macros and aliases are expanded when the definition is compiled and
 ///   validation refuses one in the initial state; a solver failure (`smt`, or a `remainder`
 ///   whose satisfiability is an error) is read as below; any other cause keeps
-///   [`UnjudgedReason::HaltIndeterminate`].
+///   [`UnjudgedReason::HaltIndeterminate`], among them `match` and `unstated-apartness` (a rule's
+///   match met a free constructor against an unvalued head that no sentence of the definition
+///   states apart from it, ruling a8, KK-KRUST-L3-UNSTATED-APARTNESS: a step k-rust could not
+///   decide, as a `match` left undecided by any other unstated fact is). Neither arises at a
+///   `simplification-error` halt.
 /// - A solver failure: no answer for the query ([`UnjudgedReason::HaltSmt`]) when it does not
 ///   translate, the build has no solver, the solver answered `unknown` or met an internal error
 ///   of its own (`solver-fault`), or it rejected a script not blamed on k-rust's translation
@@ -909,6 +913,7 @@ pub fn halt_cause<K: Serialize>(
                 F::SurvivingMacroOrAlias { .. }
                 | F::InconsistentGroundTruth { .. }
                 | F::Match { .. }
+                | F::UnstatedApartness { .. }
                 | F::Instantiation { .. }
                 | F::Requires { .. }
                 | F::Concreteness { .. }
@@ -943,6 +948,7 @@ pub fn halt_cause<K: Serialize>(
             | F::UnsupportedHook { .. }
             | F::UnstatedDefinedness { .. }
             | F::Match { .. }
+            | F::UnstatedApartness { .. }
             | F::Instantiation { .. }
             | F::Requires { .. }
             | F::Concreteness { .. }
@@ -1051,6 +1057,23 @@ mod tests {
                 UnjudgedReason::HaltUnsupportedConstruct
             ))
         ));
+    }
+
+    /// A match withheld for an apartness no sentence states (ruling a8) is a step k-rust could
+    /// not decide: the `indeterminate` halt's own reason, never a crash.
+    #[test]
+    fn an_unstated_apartness_keeps_the_indeterminate_halt() {
+        let cause = SearchFailureOutput::<KorePattern>::UnstatedApartness {
+            rule: "r".into(),
+            head: "f".into(),
+            constructor: "c".into(),
+            entry: "function-application-without-equation".into(),
+        };
+        assert!(halt_cause(HaltReasonOutput::Indeterminate, Some(&cause), None).is_none());
+        assert_eq!(
+            UnjudgedReason::of_halt(HaltReasonOutput::Indeterminate),
+            Some(UnjudgedReason::HaltIndeterminate)
+        );
     }
 
     #[test]

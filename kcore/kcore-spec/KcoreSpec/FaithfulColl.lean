@@ -393,7 +393,7 @@ theorem map_shape {c : Semantics} (hg : genWf c = true) [OvlOK c] (hmo : mapSort
     | bool b => simp only [dvOK, beq_iff_eq] at hok; exact absurd hok (by decide)
     | tok t =>
       simp only [dvOK, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
-      rcases hok with ((h | h) | h) | ⟨h | h, -⟩
+      rcases hok with ((h | h) | ⟨h, -⟩) | ⟨h | h, -⟩
       · exact absurd h (by decide)
       · exact absurd h (by decide)
       · rw [hmo.1] at h; cases h

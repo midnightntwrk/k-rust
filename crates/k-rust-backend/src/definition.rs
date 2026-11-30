@@ -1530,6 +1530,29 @@ fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     equated_body_left_heads(body, heads);
 }
 
+/// Whether the equation `pattern` (an axiom's pattern, its `\forall` prefix read through as
+/// [`equation_left_heads`] reads it) states its equality under a condition beyond the sorts of
+/// its arguments: the premise of its `\implies`, read as a conjunction, has a conjunct other
+/// than `\top` and a membership `\in`. kompile writes an equation with no requires clause with
+/// `\top` there beside the arguments' memberships. An equation that is no `\implies` has none.
+fn equation_has_requires(pattern: &kore::Pattern) -> bool {
+    fn conditions(premise: &kore::Pattern) -> bool {
+        match premise {
+            kore::Pattern::Top { .. } | kore::Pattern::In { .. } => false,
+            kore::Pattern::And { arguments, .. } => arguments.iter().any(conditions),
+            _ => true,
+        }
+    }
+    let mut body = pattern;
+    while let kore::Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    match body {
+        kore::Pattern::Implies { left, .. } => conditions(left),
+        _ => false,
+    }
+}
+
 /// [`equation_left_heads`] below the axiom's `\forall` prefix.
 fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     match pattern {
@@ -4188,6 +4211,10 @@ impl BackendDefinition {
         // it, the sentences read as stated facts, whose forms (`k_rust_kore::kore::stated_facts`)
         // equate no two applications of a symbol, and the simplifications.
         let mut equated = BTreeSet::new();
+        // The heads of the equations that carry the axiom attribute `anywhere{}()`, and those of
+        // such equations with a requires clause (kk:t818-kore-anywhere-apart's scope, its (7)).
+        let mut anywhere_heads = BTreeSet::new();
+        let mut conditioned_anywhere_heads = BTreeSet::new();
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
@@ -4202,12 +4229,22 @@ impl BackendDefinition {
                     && !attributes.has(KoreAttribute::Simplification)
                 {
                     equation_left_heads(pattern, &mut equated);
+                    if attributes.has(KoreAttribute::Anywhere) {
+                        if equation_has_requires(pattern) {
+                            equation_left_heads(pattern, &mut conditioned_anywhere_heads);
+                        } else {
+                            equation_left_heads(pattern, &mut anywhere_heads);
+                        }
+                    }
                 }
             }
         }
         for (name, symbol) in &mut symbols {
             if symbol.attributes.declares_injective() && !equated.contains(name) {
                 Arc::make_mut(symbol).attributes.injective_unequated = true;
+            }
+            if anywhere_heads.contains(name) && !conditioned_anywhere_heads.contains(name) {
+                Arc::make_mut(symbol).attributes.anywhere_equated = true;
             }
             if symbol.attributes.declares_constructor()
                 && symbol.attributes.is_constructed()
@@ -4428,6 +4465,11 @@ impl BackendDefinition {
             .map(|(index, _)| index.clone())
             .collect();
         result.declares_claims |= !result.ceil_claim_heads.is_empty();
+        // A hooked symbol declared `total`: its hook's stated `\bottom` refutes the claim
+        // (`simplify::ContradictingAxiom::Hook`).
+        result.declares_claims |= result.symbols.values().any(|symbol| {
+            symbol.attributes.hook.is_some() && symbol.attributes.is_total_function()
+        });
         // A predicate equation's left-hand side is brought to the written form subjects are
         // matched in (`simplify::written_lemma_left_side`), once the ceil equations it reads are
         // all loaded. The sentence's open literals and the rows its `requires` reads are the
@@ -4805,8 +4847,9 @@ impl BackendDefinition {
 
     /// Whether the definition makes a claim that evaluation can find contradicted
     /// (`crate::path_facts::ContradictedClaim`): a rewrite rule declared `preserves-definedness`,
-    /// an equation of a symbol declared `total`, whose result is the only place a `total`
-    /// claim can be refuted, or a ceil equation that may state an application it matches defined
+    /// an equation of a symbol declared `total` or a hooked symbol declared `total` (an
+    /// equation's result and the hook's stated `\bottom` are the only places a `total` claim can
+    /// be refuted), or a ceil equation that may state an application it matches defined
     /// (`definedness::may_state_defined`). The work done only to find a contradicted claim is
     /// done only for such a definition.
     pub(crate) fn declares_claims(&self) -> bool {

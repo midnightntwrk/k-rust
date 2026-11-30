@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c3420-hookeq1-t193-int-ground-true (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C3420-HOOKEQ1-T193-INT-GROUND-TRUE"
+argument = '''
+The text: N declared with hook{}("INT.Int"); plus at (N, N) : N declared with hook{}("INT.add"),
+function, total and functional, as K's text declares _+Int_; constructors go and c of one argument
+at N, with their one-value and apart axioms written by hand; one ground sentence of the text's own,
+\implies(\top, plus(2, +03) = \and(5, \top)); and the rewrite axiom go => c(plus(2, 3)), each
+literal a \dv of N. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. K's text states INT.add at (Int, Int) : Int and N is declared with Int's sort hook, so
+plus passes kk:t405-hook-attribute [ruling.kore] (2)'s test: the hook gives plus the sum at every
+pair of integers (kk:t405-hook-attribute A; domains.md's _+Int_ carries hook(INT.add)). N's
+elements are the integers, each literal one of them, "+03" and "3" the one integer 3
+(kk:t405-hook-attribute (D) and [ruling.kore] (3)).
+The sentence. Its premise holds, so it states plus(2, 3) = 5. plus is a hook, so the sentence
+defines no value of plus: it is true or false of the hook's value (kk:t193-hook-eq-user (3),
+kk:t237-hook-eq-owed, kk:t341-hook-eq-owise (5)). 2 + 3 = 5: it is true and adds no value, and the
+text has the model in which plus is the sum, in every model plus being the sum.
+The step. go is go's left side, so go steps to c(plus(2, 3)), which is c(5), and to no other
+(kk:t02-step-successors); no c-term is go's element by the apart axiom, so c(5) is final
+(kk:t06-final-configuration).
+The end: the finals pattern c(\dv{N}("5")). No unsettled entry bears.
+What this control kills. t193-hook-eq-int-sentence-refused-taken (MUTATIONS.toml) takes every
+sentence of a total INT hook's own, read against the hook, as stating a second value: it answers
+nomodel(kk:t340-hook-eq-values) where the text has the model above and the end c(5).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("5"))']

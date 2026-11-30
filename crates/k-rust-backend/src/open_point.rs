@@ -168,20 +168,11 @@ open_points! {
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
 
-    /// kk:t174-chr-off-range: `chrChar` at a number that is no code point, and `ordChar` at a
-    /// string that is not one code point (`builtin::string`).
-    pub const CHR_ORD_OFF_RANGE: Self = Self::at("chr-ord-off-range");
-
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
     /// letters `Base2String` writes at a radix in `11..=36`, read where its result holds a digit
     /// from 10 up (`builtin::string`). A result of the digits 0 to 9 alone reads the same in
     /// either case and is no instance.
     pub const BASE2STRING_LETTER_CASE: Self = Self::at("base2string-letter-case");
-
-    /// kk:t461-bytes-string-char-map: the map `Bytes2String` and `String2Bytes` take between
-    /// bytes and code points, read at every application to a value but `String2Bytes` of a
-    /// string holding a code point above 255, which no reading names (`builtin::bytes`).
-    pub const BYTES_STRING_CHAR_MAP: Self = Self::at("bytes-string-char-map");
 
     /// kk:t206-collection-order-choice (4): `choice` of an empty `Set` or `Map`
     /// (`builtin::set`, `builtin::map`).
@@ -545,10 +536,13 @@ open_points! {
     /// `rfindChar` reaches it through its equations (`builtin::string`).
     pub const RFIND_BELOW_ZERO: Self = Self::at("rfind-below-zero");
 
-    /// kk:t712-chrchar-surrogate: `chrChar(N)` at a surrogate's number, `0xD800 <= N <= 0xDFFF`
-    /// (`builtin::string`). Its default is `no-value`; at a symbol not declared `total` (the
-    /// library's `chrChar`) a default-mode run takes it and records it.
-    pub const CHRCHAR_SURROGATE_NUMBER: Self = Self::at("chrchar-surrogate-number");
+    /// kk:t802-string-surrogate-characters: whether the surrogate code points U+D800 to U+DFFF
+    /// are characters of a String. krust reads it at `chrChar(N)` of a surrogate's number,
+    /// `0xD800 <= N <= 0xDFFF` (`builtin::string`), kk:t712-chrchar-surrogate, whose readings
+    /// are this entry's (same_as). Its default is `scalar-values-only`, under which no character
+    /// has that number; at a symbol not declared `total` (the library's `chrChar`) a
+    /// default-mode run takes it and records it.
+    pub const STRING_SURROGATE_CODE_POINTS: Self = Self::at("string-surrogate-code-points");
 
     /// kk:t407-overload-uncovered: whether an application of a production of an overload family
     /// of constructor productions shares an element with a term of another root (another
@@ -578,6 +572,16 @@ open_points! {
     /// separates a subject's application of the constructor by its root, takes `overload-equal`
     /// ([`covered_overload_point`], `matching`).
     pub const CONSTRUCTOR_OVERLOADING_FUNCTION: Self = Self::at("constructor-overloading-function");
+
+    /// kk:t818-kore-anywhere-apart, decided `congruence-apart`: whether, at a symbol with neither
+    /// `function{}()` nor `constructor{}()` heading the left side of equations that carry the
+    /// axiom attribute `anywhere{}()` (`term::SymbolAttributes::anywhere_production`), two
+    /// ground terms the congruence of those equations does not relate share no element, as K's
+    /// text states of the production kompile wrote it from (kk:t816-anywhere-production-apart,
+    /// settled), or whether only the written sentences hold (`written-only`). Work that refutes
+    /// a free constructor's application against such a production's normal form takes
+    /// `congruence-apart` ([`rests_on_congruence_apart`]).
+    pub const KORE_ANYWHERE_APART: Self = Self::at("kore-anywhere-apart");
 
     /// kk:t332-ovl-fun-lhs-int, a departure whose default is `terms-only` (rel51): whether a
     /// left side's application of a constructor production that overloads a function production
@@ -1185,10 +1189,14 @@ pub(crate) const CAN_EVALUATE_TO_TRUE: &str = "can-evaluate-to-true";
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t356-list-off-range, kk:t456-list-mint-variants-off-range, kk:t441-mint-division-by-zero,
-/// kk:t174-chr-off-range,
 /// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start and
 /// kk:t525-float-bounds-no-positive-datum: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
+/// kk:t802-string-surrogate-characters' reading `scalar-values-only`: a String is a sequence of
+/// Unicode scalar values, so no String holds a surrogate code point, and `chrChar` at a
+/// surrogate's number names no character (kk:t712-chrchar-surrogate's `no-value`, an alias of
+/// this reading).
+pub(crate) const SCALAR_VALUES_ONLY: &str = "scalar-values-only";
 /// kk:t795-json2string-non-json-term's reading `converted`: `JSON2String` has one string, no
 /// sentence naming it, at every term of the unextended JSON sort.
 pub(crate) const CONVERTED: &str = "converted";
@@ -1210,9 +1218,9 @@ pub(crate) const REST: &str = "rest";
 /// application left unevaluated, defined at defined arguments, a value no reading names. It is
 /// no reading of the row's entry ([`Parameter::records`]), and no registry choice admits it: a krust pick ([`Parameter::krust_pick`]), recorded by this
 /// name so that an explanation names the row: float-to-int-non-finite (`builtin::float`).
-/// Moved: replaceat-empty-off-range and chrchar-surrogate-number at a `total` symbol
-/// (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's rel44a
-/// and rel51).
+/// Moved: replaceat-empty-off-range and kk:t712-chrchar-surrogate's former row at a `total`
+/// symbol (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's
+/// rel44a and rel51; the latter is no row since CHRROWS, t712 reading as t802).
 pub(crate) const UNSPECIFIED: &str = "unspecified";
 /// krust's own pick at float-nan-sign-after-negation (kk:t143-float-special-operands, point
 /// nan-sign-after-negation), whose choice is `rest`: krust computes one NaN per format, so
@@ -1309,9 +1317,6 @@ pub(crate) const LOWERCASE: &str = "lowercase";
 /// kk:t466-string-int-conversions-off-syntax's reading `uppercase` (point
 /// base2string-letter-case): every letter `Base2String` writes is upper case.
 pub(crate) const UPPERCASE: &str = "uppercase";
-/// kk:t461-bytes-string-char-map's reading `latin1`: `Bytes2String` sends each byte to the code
-/// point of its value, and `String2Bytes` each code point at most 255 to the byte of its value.
-pub(crate) const LATIN1: &str = "latin1";
 /// kk:t538-bytes-mint-signedness's reading `unsigned`: each `MInt` argument of the six `BYTES`
 /// `MInt` variants stands for its unsigned value (`MInt2Unsigned`).
 pub(crate) const UNSIGNED: &str = "unsigned";
@@ -2951,6 +2956,22 @@ pub(crate) fn rests_on_constructors_unless_equated() -> bool {
     ) == Answer::Read
 }
 
+/// kk:t818-kore-anywhere-apart's reading `congruence-apart`, the registry's decided default of
+/// row `kore-anywhere-apart`.
+pub(crate) const CONGRUENCE_APART: ParameterReading =
+    ParameterReading::at(OpenPoint::KORE_ANYWHERE_APART, "congruence-apart");
+
+/// Whether work whose answer rests on a free constructor's application being apart from the
+/// normal form of a production kk:t818-kore-anywhere-apart speaks of
+/// (`term::head::anywhere_production_clash`) takes [`CONGRUENCE_APART`]. Answered as at any
+/// other point ([`answer`]): default mode records it on the path, strict mode stops there (the
+/// `open(kore-anywhere-apart)` halt), and work no run answers with withholds. Where the answer
+/// is no, the caller leaves its decision open: under `written-only` the pair may share an
+/// element.
+pub(crate) fn rests_on_congruence_apart() -> bool {
+    answer(OpenPoint::KORE_ANYWHERE_APART, &[CONGRUENCE_APART]) == Answer::Read
+}
+
 /// [`rests_on_constructor_one_value`]'s answer itself, for a caller that reports a stop
 /// ([`Answer::Open`]) apart from a withheld decision ([`Answer::Withhold`]).
 pub(crate) fn constructor_one_value_answer(functional: bool) -> Answer {
@@ -3415,9 +3436,6 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // `lowercase` and `uppercase` each name the letters' case, and both readings' `value` is
     // `some`; the radix and the integer are in range at every instance.
     OpenPoint::BASE2STRING_LETTER_CASE,
-    // t461-bytes-string-char-map/entry.toml: `latin1` names the value, and `rest` says
-    // Bytes2String and String2Bytes are "some total maps"; both readings' `value` is `some`.
-    OpenPoint::BYTES_STRING_CHAR_MAP,
     // t181-pad-at-least/entry.toml: `fewest` (:36-41) gives the padding of max(length, the
     // input's length) bytes, `at-least` (:43-48) "any padding that reaches at least the
     // length", and `rest` (:50-55) "some length of at least length"; each reading's `value` is
@@ -3884,7 +3902,6 @@ mod tests {
             ZERO,
             LOWERCASE,
             UPPERCASE,
-            LATIN1,
             UNSIGNED,
             UNSIGNED_INDEX,
             SIGNED,
@@ -4494,10 +4511,13 @@ mod tests {
     /// admitted by the row's choice, and so taken in default mode as krust's own value, not the
     /// registry's; `rest` itself and a decided default are no pick.
     ///
-    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, chrchar-surrogate-number,
+    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, kk:t712's former row,
     /// replace-empty-needle and float-literal-above-range were rows decided `rest` with krust's
     /// pick; each value krust computed there is now the row's default, admitted and no pick, and
-    /// find-negative-index is no row (cause: KCore's rel51). Moved: replaceat-empty-off-range,
+    /// find-negative-index is no row (cause: KCore's rel51). Moved: kk:t712's row is gone, its
+    /// readings t802's, so krust's no value at `chrChar` of a surrogate's number is
+    /// string-surrogate-code-points' default `scalar-values-only`, admitted and no pick (cause:
+    /// CHRROWS). Moved: replaceat-empty-off-range,
     /// decided `rest` with krust's picks `letter` and `unspecified`, is decided `description`
     /// and has no pick (cause: KCore's rel44a). Moved: string-count-overlapping-occurrences,
     /// decided `rest` with krust's pick `left-to-right`, is decided `left-to-right`, admitted
@@ -4514,7 +4534,7 @@ mod tests {
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),
             ("count-empty-needle", DESCRIPTION),
-            ("chrchar-surrogate-number", NO_VALUE),
+            ("string-surrogate-code-points", SCALAR_VALUES_ONLY),
             ("replace-empty-needle", DESCRIPTION),
             ("float-literal-above-range", OVERFLOW_TO_INFINITY),
             ("string-count-overlapping-occurrences", "left-to-right"),
@@ -4579,9 +4599,10 @@ mod tests {
             reading("replaceat-empty-off-range", DESCRIPTION),
             // krust's pick there while the row was decided `rest`, no pick since rel44a.
             reading("replaceat-empty-off-range", "letter"),
-            reading("chrchar-surrogate-number", REST),
-            // Moved: krust's pick here before KCore's rel51 made it the row's default.
-            reading("chrchar-surrogate-number", NO_VALUE),
+            reading("string-surrogate-code-points", REST),
+            // Moved: krust's pick at kk:t712's former row before KCore's rel51 made it that
+            // row's default, which is this row's default since CHRROWS.
+            reading("string-surrogate-code-points", SCALAR_VALUES_ONLY),
             // Moved: krust's pick here before KCore's rel64 made it the row's default.
             reading("string-count-overlapping-occurrences", "left-to-right"),
             reading("mint-literal-out-of-range", "residue"),

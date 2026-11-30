@@ -1,5 +1,5 @@
 # The end the native kore.k must give the control c80-h1-unhooked-sortint (README.md, "Controls"):
-# the module whose theory is read, one strict [[end]] block, and the argument for it from the
+# the module whose theory is read, the end (open, with its [default_end]), and the argument for it from the
 # entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
 # kore-k.toml beside it from this file.
 module = "C80-H1-UNHOOKED-SORTINT"
@@ -24,9 +24,24 @@ form of an Int value (README.md, "The interface", (c), intDv) is no part of it: 
 value, its sort being of no domain. A reader that took SortInt for Int by its name would write
 \dv{SortInt{}}("7"), a different pattern that no sentence of this text makes one element with the
 start, so a different end.
-No unsettled entry bears. kore.k answers unsupported("KK-WAVE0-S2-DV") here today, its gate reading
-out a \dv of a sort not hooked INT.Int or BOOL.Bool (native/FLOW.toml's waiver of this program).
+Whether the text is valid. SortInt has neither a hook nor hasDomainValues{}(), so no sentence gives
+its \dv a domain: kk:t815-dv-outside-domain's case (b), its open point. Under its reading
+no-sentence the text is valid and \dv{SortInt{}}("+007") is a pattern of SortInt that only the
+text's sentences constrain (there are none), so the end is the start as argued above. Under its
+reading not-valid the text is no valid definition and is refused naming t815. The two readings give
+different ends, so the strict end is t815's open point. The registry decides no-sentence (row
+dv-outside-domain, KCore's row accepted by a8 2026-11-30; t815 [default]: "native/controls/
+c80-h1-unhooked-sortint's end stays its start"), so the end in default mode is the start, the
+[default_end] below (kore.k, rules t815-no-sentence-bare-sort and t815-no-sentence-held, KDADDLIT;
+before it the gate answered unsupported("KK-WAVE0-S2-DV") here, under a FLOW.toml waiver).
+What this control tells. The mutation t815-not-valid-taken refuses the start's \dv:
+refused(kk:t815-dv-outside-domain). The mutation h1-domain-sort-by-name reads SortInt as INT.Int's
+domain by its name and writes the start in Int's one spelling, {\dv{SortInt{}}("7")}.
 '''
 
 [[end]]
+open = "kk:t815-dv-outside-domain"
+
+[default_end]
 finals = ['''\dv{SortInt{}}("+007")''']
+defaults = { dv-outside-domain = "no-sentence" }

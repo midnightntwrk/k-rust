@@ -19,9 +19,13 @@ set_option autoImplicit false
 
 namespace KCore
 
+/-- A token candidate for an inhabited sort. The empty text is outside KVar (kk:t742). -/
+def Lib.tokenWitness (l : Lib) (s : Srt) : String :=
+  if l.isKVar (l.carrier s) then "_" else ""
+
 /-- One of four literals is a literal of the sort (`dvOK`): that literal is a value of it. -/
 def Semantics.hasLit (c : Semantics) (s : Srt) : Bool :=
-  [Lit.int 0, .bool true, .tok "", .float 1 1 0].any (dvOK c.lib s)
+  [Lit.int 0, .bool true, .tok (c.lib.tokenWitness s), .float 1 1 0].any (dvOK c.lib s)
 
 /-- The sort is a collection sort whose empty collection is a value. -/
 def Semantics.hasEmpty (c : Semantics) (s : Srt) : Bool :=

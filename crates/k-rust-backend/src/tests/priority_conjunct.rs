@@ -21,6 +21,7 @@ use crate::{
     simplify::SimplificationOptions,
     smt::{NoSolver, SmtSolver},
     term::Name,
+    tests::kompiled::with_constructor_axioms,
 };
 
 /// Two levels of priority aliases: `priorityLE35` names `r0` (priority 35, no variables) by a
@@ -92,9 +93,12 @@ fn without_conjuncts() -> String {
     ])
 }
 
+/// `text` loaded with kompile's no-confusion and injectivity sentences for its constructors
+/// ([`with_constructor_axioms`]); they follow every written sentence, so the rules keep their
+/// indices.
 fn load(text: &str) -> Result<BackendDefinition, DefinitionError> {
     BackendDefinition::internalize(
-        &parse_definition(text).expect("the definition parses"),
+        &with_constructor_axioms(parse_definition(text).expect("the definition parses")),
         "PRIO",
     )
 }
