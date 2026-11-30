@@ -122,6 +122,28 @@ test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_prec_order"
 reading = "kk:t435-literal-rule-view#rest"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_rest"
 
+# kk:t230-claim-reading's two points, observed through krust's kprove route (ClaimBuilder in the
+# test file): the claims sum-spec and two-sum-spec as the route writes them for the prover. Both
+# points are decided (claim-without-path-attribute at claim-all-path, claim-unmentioned-counter at
+# counter-any; DEFAULTS-EXEMPT.toml class frontend), and kompile rejects the text (exit 113). Each
+# alternative's control runs the route's variant that gives it (c2200: the claims written one-path;
+# c2201: the right side's counter written as the left's), whose outcome differs from krs's there.
+[[control]]
+reading = "kk:t230-claim-reading/claim-modality#claim-all-path"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t230_claim_all_path"
+
+[[control]]
+reading = "kk:t230-claim-reading/claim-modality#claim-one-path"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::c2200_t230_claim_one_path"
+
+[[control]]
+reading = "kk:t230-claim-reading/unmentioned-counter#counter-any"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t230_counter_any"
+
+[[control]]
+reading = "kk:t230-claim-reading/unmentioned-counter#counter-unchanged"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::c2201_t230_counter_unchanged"
+
 [[evidence]]
 mutant = "t112-not-a-definition-evidence"
 kompile_exit = 113
