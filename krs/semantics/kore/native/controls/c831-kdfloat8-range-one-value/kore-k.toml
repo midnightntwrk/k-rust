@@ -19,9 +19,16 @@
 #   so in each interpretation it names one datum of the format. Under rest the text names none; under
 #   overflow-to-infinity (the registry's decided default, parameter float-literal-above-range, KCore's
 #   rel51) 1.0e39f names binary32's positive infinity and -1.0e309 binary64's negative one. Either way
-#   each \dv is one element, held as written. c's one-value axiom gives the c-term one value and nothing
-#   applies to c-terms, so the end is {c(1.0e39f, -1.0e309)} under both readings: no reading is one the
-#   end rests on, and the strict end states it.
+#   each \dv is one element. c's one-value axiom gives the c-term one value and nothing applies to
+#   c-terms, so the end is {c(1.0e39f, -1.0e309)} under both readings: no reading is one the end rests
+#   on, and the strict end states it.
+#   The end's spelling (KDFLOATCANON, a8's ruling with e1, from kk:t90-float-literal-forms (2)-(3)):
+#   every reading of out-of-range-literal is a function of the literal's rational value and its format,
+#   never of its spelling, and the entry rules spelling-distinct senses out, so the end writes each \dv
+#   in the one spelling of that pair, the form a number is written in: the rational's exact decimal, its
+#   sign, then pNxM. 1.0e39f is written 1000000000000000000000000000000000000000.0p24x8 (10^39) and
+#   -1.0e309 as -10^309's integer digits, .0 and p53x11. An end-shape change only: what each \dv denotes,
+#   and so the end's value, is as before.
 #   What this control tells. A reader that does not take such a literal for one element (the probe
 #   t90-out-of-range-one-value-unread, the literal's ticket as before KDFLOAT8) answers
 #   KK-WAVE0-S2-FLOAT-RANGE at the c-term's arguments.
@@ -33,4 +40,4 @@ MODULE = "C831-KDFLOAT8-RANGE-ONE-VALUE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0e39f\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1.0e309\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1000000000000000000000000000000000000000.0p24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

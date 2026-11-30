@@ -3420,11 +3420,103 @@ module KORE-NATIVE
   rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]
   // Two buffer terms (section 12 (e)): one element where their contents are one string (kk:t474-stringbuffer-modules (3)), read through their contents, not their spelling; tried before the rules above.
   rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]
+  // kk:t764-array-sort's pair under the registry's decided default rest (row array-value-identity;
+  // k-rust-a8's ruling, 2026-11-30): at makeArray(2, 0) and makeArray(2, 0) [ 0 <- 0 ], which are
+  // arr(.List, 2, 0) and arr(ListItem(0), 2, 0) (domains.md:168, 174, 177), K's text does not choose
+  // between its prose, under which they are one map, and arr's constructor sentences, under which
+  // they are two elements (t764 [[reading]] rest). So the instance of arr's no-confusion axiom at that
+  // pair, which the kompiled text writes as at every constructor and which would make them apart, is
+  // held open there, and only there (t764 [ruling.kore] (2), (3)): in each interpretation they are
+  // one element or two. The matcher does not take them apart, and has no sentence that makes them
+  // one: undecided, as at a value no sentence names (silentAnswer). ==K at two arguments holding
+  // them at one place stays applied, the unnamed application of a symbol whose one value is stated (keqArgs,
+  // section 11; t764Held). The class around the pair (one length, one default, one value at every
+  // index below the length) is not read: t764's rest names the pair alone, and the class's
+  // identification, maps, leaves ARRAY's sentences no model (t764 [ruling.kore] (4)).
+  // rest's clause that a sentence of the user's text telling the two apart makes them two is not
+  // read: the pair is held open whatever the user's sentences say of it. Where such a sentence
+  // stands, the answer is undecided and ==K stays applied, which is weaker than two, not wrong.
+  // representations, the no-confusion instance kept at the pair, is mutation
+  // t764-representations-taken (the condition disabled, so the same-head rule takes them apart); maps
+  // has no model in every text importing ARRAY, not at the pair, and is no edit of this rule.
+  rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
     => symHasNamed(At, G, #token("unit", "KoreId")) andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
   rule unitOpen(_, _) => false [owise]
+  // t764's pair, recognised by its terms as the start's evaluation writes them: arr(L, 2, 0), L the
+  // empty list (.List) in one and the list of the one item 0 (ListItem(0)) in the other, either way
+  // round. L, a term of a LIST hook, is read by its items, as the matcher reads a collection
+  // value's (termPairs: the LIST unit, element and concatenation terms at the library's
+  // signature, section 9), not by its spelling. The entry rules about the two values, so any term
+  // that denotes the empty list or the one-item list of 0 is that list (k-rust-a8's ruling,
+  // T764FIX, 2026-11-30). In a kompiled text an evaluated makeArray(2, 0) [ 0 <- 0 ] holds its list
+  // as ARRAY's update equation builds it, ensureOffsetList's .List makeList(1, 0) updated at 0
+  // (domains.md:174, 177): at ==K the list is the concatenation .List ListItem(0), written
+  // Lbl'Unds'List'Unds'{}(Lbl'Stop'List{}(), LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))))
+  // (T764FIX, measured by a scratch probe at keqArgs on cases/c1343's stand-in), which a reading of
+  // the one element term alone missed (control c1263). Still only the pair: no item, or exactly
+  // one item, the KItem 0 (the injection of the INT literal 0 into SortKItem{}).
+  // arr is the constructor of the sort Array, which t764 rules by its whole name SortArray{}
+  // (its [rules]), as kore.k reads SortK{} (kk:t453-k-kitem-sort-hooks); it is declared at
+  // (List, Int, KItem) (domains.md:166): a constructor{}() symbol of result SortArray{}, no sort
+  // parameter, no hook, its arguments of the sorts LIST.List and INT.Int hook and SortKItem{}
+  // (kitemSort). .List, ListItem and concatenation are LIST.unit, LIST.element and LIST.concat by
+  // their hooks at the library's signature (termPairs), 2 an INT.Int literal of value 2 (litOf), and 0, as a KItem, the literal 0
+  // under the injection into SortKItem{} (the symbol declared with sortInjection{}()). No name of a
+  // symbol is read. Recognition reads the sort's declared name SortArray{} and arr's ARRAY structure
+  // together, as a conjunction. The entry rules about ARRAY's arrays, those of the sort K's ARRAY
+  // module declares, and in the text no hook gives that sort its identity: arr sits over the LIST
+  // and INT hooks, and the sort Array carries none. So the declared name is the text's own statement
+  // of which sort this is. h1-domain-sort-by-name guards a different mistake, reading a domain sort
+  // by its name where a hook is its meaning; here no hook is. Requiring both keeps the rule exact: a
+  // structural twin under another sort name keeps its kompiled no-confusion, which rightly takes the
+  // two apart (false), and a sort merely named SortArray{} without ARRAY's structure does not fire.
+  // t764Held(P, T): P and T are the pair, or have one head at one sort instance and
+  // the pair at some one place of both (the two patterns walked in step), where the matcher meets it.
+  syntax Bool ::= t764Pair(Facts, KorePattern, KorePattern) [function, total, symbol(t764Pair)]
+                | t764Arr(Facts, KorePattern, Bool)          [function, total, symbol(t764Arr)]    // the pair's term; its list .List (true) or ListItem(0) (false)
+                | t764ArrHead(Facts, KoreSymbolId)           [function, total, symbol(t764ArrHead)]
+                | t764ArrDecl(Map, SymDecl)                  [function, total, symbol(t764ArrDecl)]
+                | t764List(Facts, KorePattern, Bool)         [function, total, symbol(t764List)]
+                | t764Items(Facts, ItemsOf, Bool)            [function, total, symbol(t764Items)]
+                | t764IntIs(Facts, KorePattern, Int)         [function, total, symbol(t764IntIs)]
+                | t764ZeroItem(Facts, KorePattern)           [function, total, symbol(t764ZeroItem)]
+                | t764Held(Facts, KorePattern, KorePattern)  [function, total, symbol(t764Held)]
+                | t764HeldAll(Facts, KorePatterns, KorePatterns) [function, total, symbol(t764HeldAll)]
+  rule t764Pair(Fa, P:KorePattern, T:KorePattern)
+    => (t764Arr(Fa, P, true) andBool t764Arr(Fa, T, false)) orBool (t764Arr(Fa, P, false) andBool t764Arr(Fa, T, true))
+  rule t764Arr(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(L:KorePattern, `kore'Patterns`(N:KorePattern, `kore'Patterns`(D:KorePattern, .KorePatterns)))), E:Bool)
+    => t764ArrHead(Fa, G) andBool t764List(Fa, L, E) andBool t764IntIs(Fa, N, 2) andBool t764ZeroItem(Fa, D)
+  rule t764Arr(_, _, _) => false [owise]
+  rule t764ArrHead(facts(_, _, _, At, Sy), G:KoreSymbolId)
+    => symHas(At, G, #token("constructor", "KoreId")) andBool t764ArrDecl(At, {Sy:Map [ G ]}:>SymDecl)
+    requires G in_keys(Sy)
+  rule t764ArrHead(_, _) => false [owise]
+  rule t764ArrDecl(At, sym(.KoreSortVars, `kore'Sorts`(SL:KoreSort, `kore'Sorts`(SN:KoreSort, `kore'Sorts`(SK:KoreSort, .KoreSorts))), R:KoreSort, false))
+    => R ==K `kore'Sort'App`(#token("SortArray", "KoreId"), .KoreSorts) andBool domainSort(At, SL, "LIST.List")
+       andBool domainSort(At, SN, "INT.Int") andBool SK ==K kitemSort()
+  rule t764ArrDecl(_, _) => false [owise]
+  rule t764List(facts(Fu, Di, In, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, Ps:KorePatterns), E:Bool)
+    => t764Items(facts(Fu, Di, In, At, Sy), termPairs(Sy, At, `kore'App`(U, .KoreSorts, Ps)), E)
+    requires collKindOf(hookOf(At, U)) ==K collList
+  rule t764List(_, _, _) => false [owise]
+  rule t764Items(_, itemsOk(.List), true) => true
+  rule t764Items(Fa, itemsOk(ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, .KorePatterns)))), false) => t764ZeroItem(Fa, X)
+  rule t764Items(_, _, _) => false [owise]
+  rule t764IntIs(facts(_, _, _, At, _), \dv { S:KoreSort } ( L:KoreString ), I:Int)
+    => domainSort(At, S, "INT.Int") andBool litOf(At, S, L) ==K dvLitInt(I)
+  rule t764IntIs(_, _, _) => false [owise]
+  rule t764ZeroItem(facts(Fu, Di, In, At, Sy), `kore'App`(J:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(K:KoreSort, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => symHasNamed(At, J, #token("sortInjection", "KoreId")) andBool K ==K kitemSort() andBool t764IntIs(facts(Fu, Di, In, At, Sy), V, 0)
+  rule t764ZeroItem(_, _) => false [owise]
+  rule t764Held(Fa, P:KorePattern, T:KorePattern) => true requires t764Pair(Fa, P, T)
+  rule t764Held(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns)) => t764HeldAll(Fa, Ps, Ts)
+    requires notBool t764Pair(Fa, `kore'App`(F, Ss, Ps), `kore'App`(F, Ss, Ts))
+  rule t764Held(_, _, _) => false [owise]
+  rule t764HeldAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(T:KorePattern, Ts:KorePatterns)) => t764Held(Fa, P, T) orBool t764HeldAll(Fa, Ps, Ts)
+  rule t764HeldAll(_, _, _) => false [owise]
   rule headsApart(noWhy) => apart
   rule headsApart(why(A:Answer)) => undecided(A)
   // Whether a head is an unnamed value's: a function symbol the evaluation reads (fnSym), since a
@@ -7951,8 +8043,11 @@ module KORE-NATIVE
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => unitArgs(valuesInAll(Fa, Vs)) requires unitHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)   // IOUNIT, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => jsonArgs(Fa, Vs) requires jsonHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)   // JSONK, below
+  // At two arguments that hold kk:t764-array-sort's pair at one place (t764Held, section 4), the
+  // matcher's undecided answer at the pair under rest (rule t764-rest-pair-open) is read as at an
+  // unnamed value: ==K's application is one Bool, which no sentence names there, and it stays applied.
   rule keqArgs(Fa, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
+    => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B) orBool t764Held(Fa, A, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
   rule keqArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // two arguments, by the signature: none reaches it
   rule keqBy(noWhy, matched(_)) => hargs(ListItem(hEqK(true)))
   rule keqBy(noWhy, apart) => hargs(ListItem(hEqK(false)))
@@ -8658,7 +8753,7 @@ module KORE-NATIVE
   rule jsonLit(At, A:KoreSort, dvLitFloat(fVal(_))) => jIn requires domainSort(At, A, "FLOAT.Float")
   rule jsonLit(At, A:KoreSort, dvLitFloat(fInf(_, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
   rule jsonLit(At, A:KoreSort, dvLitFloat(fNaN(_, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
-  rule jsonLit(At, A:KoreSort, dvLitFloat(fOvf(_, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")   // an infinity (t90's overflow-to-infinity), as a token
+  rule jsonLit(At, A:KoreSort, dvLitFloat(fOvf(_, _, _, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")   // an infinity (t90's overflow-to-infinity), as a token
   rule jsonLit(_, _, _) => jOut [owise]   // fSome, fMaybe, or no literal of the sort's domain
   // The argument read, and the value.
   syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
@@ -12405,26 +12500,34 @@ module KORE-NATIVE
   //   - no member: kk:t206-collection-order-choice (4), the registry's decided default empty-no-value
   //     (parameter collection-order-and-choice; native/DEFAULTS.toml): no value, rule
   //     [t206-choice-empty-no-value];
-  //   - two or more: kk:t451-collection-member-order (2), the registry's decided default value-order
-  //     (parameter collection-member-order; native/DEFAULTS.toml): choice gives the least member (key)
-  //     under one total order on KItem, which the reading takes and names none of. Its interpretations
-  //     are the total orders, and dec has decided the members pairwise apart, so at two members e and
-  //     d one order gives e and another d: no member is the one every interpretation gives. The run
-  //     is refused naming the entry, rule [t451-choice-order-refused] (../SCHEMA.md 2.3, the refused
-  //     row's last case; k-rust-a8's ruling, 2026-11-29, option (a)), as the listings below are.
-  //     Whether a member is a named value plays no part: the refusal orders nothing.
-  // Before that ruling (lanes NDHOOKS, KDCOLL4, KDCOLLQ2) kore.k gave the least member under
-  // ../SCHEMA.md 2.3's order of patterns on named values (patOrder), an order kore.k named and KCore
-  // did not decide, and answered KK-NDHOOKS-CHOICE-UNNAMED at a member that is no named value; both
-  // are gone (the ticket retired, native/TICKETS.toml; its function stays, total, for that row), and
-  // with them the test of a named value (nvIs, nvInj), which only that order needed.
+  //   - two or more: kk:t451-collection-member-order (2). Every reading of t451 states that choice of
+  //     such a collection is exactly one member (key) of it, the same at every occurrence: value-order,
+  //     the registry's decided default, the least under one total order on KItem it names none of;
+  //     rest, "one of its members, the same at every occurrence"; least-first and greatest-first, the
+  //     least or greatest integer where they speak, and as rest elsewhere. So the text states that
+  //     exactly one value exists and names none, and the value is the unnamed application itself, rule
+  //     [t451-choice-unnamed-member] (../SCHEMA.md 2.3, "A value the text names none of"; k-rust-a8's
+  //     re-ruling of 2026-11-30, which reverses its KKCOLLQ2b ruling of 2026-11-29): ch(C), C the
+  //     collection's standing term (standTerm, section 12: the collection as it stands in a
+  //     configuration, each element's arguments evaluated). ch(C) denotes the chosen member in every
+  //     model, so where no rule inspects it the end holds it and is the same under every reading and
+  //     every interpretation of each. Where a rule's left side or a requires inspects it, SCHEMA 2.3
+  //     conditions the end on it (kk:t423-unstated-fact-conditional-end): the application is a value
+  //     like any other unnamed one, and the matcher and section 5b read it as they read those (no
+  //     control measures that case yet). No order is read here, and whether a member is a named value
+  //     plays no part.
+  // Before (lanes NDHOOKS, KDCOLL4, KDCOLLQ2) kore.k gave the least member under ../SCHEMA.md 2.3's
+  // order of patterns on named values (patOrder), an order kore.k named and KCore did not decide, and
+  // answered KK-NDHOOKS-CHOICE-UNNAMED at a member that is no named value; from lane KKCOLLQ2b
+  // (2026-11-29) to the re-ruling it refused naming kk:t451-collection-member-order, an argument that
+  // two apart members admit no list of patterns and forgot ch(C) itself, a pattern of the text that
+  // denotes the member in every model. The ticket is retired (native/TICKETS.toml; its function
+  // stays, total, for that row).
   // A sentence of the text that applies the symbol is KK-WAVE0-S2-HOOK-EQ's, as at section 12's hooks.
   //
-  // Where the readings agree, nothing is chosen: a collection of one, as above. A choice read only for
-  // its membership in the collection it was chosen from is a member under every interpretation, but
-  // the refusal is made at the choice, whatever reads it next, so such a run is refused too (the known
-  // limitation, native/TICKETS.toml KK-NDHOOKS-ORDER-FREE). Set2List, keys_list and values (t451's
-  // order and values' multiplicity) are read below since lane KDCOLLQ2.
+  // Where the readings agree on a named member, it is given: a collection of one, as above.
+  // Set2List, keys_list and values (t451's order and values' multiplicity) are read below since lane
+  // KDCOLLQ2.
 
   syntax String ::= ticketChoiceUnnamed() [function, total, symbol(ticketChoiceUnnamed)]   // choice at two or more members, one no named value
   rule ticketChoiceUnnamed() => "KK-NDHOOKS-CHOICE-UNNAMED"
@@ -12434,18 +12537,20 @@ module KORE-NATIVE
   syntax CollSort ::= choiceKind(String) [function, total, symbol(choiceKind)]
   rule choiceKind("MAP.choice") => collMap
   rule choiceKind(H) => collSet requires H =/=String "MAP.choice"
-  // choiceAt carries the symbol F, and choiceDec, choiceBy and choiceIn the application F(C) as written
-  // (C the collection's argument pattern, not its value), so that the answer at no member can be the
-  // application itself (unnamedValue's shape): kore.k's own answers do not read it; the mutant
-  // t206-empty-some-value-taken does (MUTATIONS.toml). choiceIn answers at no member and passes one
-  // member or more to choiceOf.
+  // choiceAt carries the symbol F, and choiceDec, choiceBy, choiceIn and choiceOf the application
+  // F(C'), C' the standing term of the collection's argument C (standTerm, section 12), so that the
+  // answer at two or more members is that application, the unnamed member (rule
+  // t451-choice-unnamed-member). standTerm reads its term as dec read it to items, and the application
+  // is read only where dec gave items (choiceBy). At no member it is F applied to the standing term of
+  // the empty collection, which the mutant t206-empty-some-value-taken (MUTATIONS.toml) answers there.
+  // choiceIn answers at no member and passes one member or more to choiceOf.
   syntax EvRes ::= choiceAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(choiceAt)]
                  | choiceBy(Ctx, KorePattern, CollSort, Dec)                               [function, total, symbol(choiceBy)]
                  | choiceIn(Ctx, KorePattern, List)                                        [function, total, symbol(choiceIn)]
-                 | choiceOf(Ctx, List)                                                     [function, total, symbol(choiceOf)]
+                 | choiceOf(Ctx, KorePattern, List)                                        [function, total, symbol(choiceOf)]
   rule choiceAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
   rule choiceAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(C:KorePattern, .KorePatterns))
-    => choiceDec(Sg, Cx, `kore'App`(F, .KoreSorts, `kore'Patterns`(C, .KorePatterns)), choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
+    => choiceDec(Sg, Cx, `kore'App`(F, .KoreSorts, `kore'Patterns`(standTerm(choiceKind(H), Cx, Sg, Stk, Th, C), .KorePatterns)), choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
   rule choiceAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
   // The chosen member, where it holds each residual of unknown definedness the collection holds
   // (keptOf, section 12): a key the choice drops carries the collection's definedness with it.
@@ -12455,10 +12560,10 @@ module KORE-NATIVE
   rule choiceBy(_, _, _, decStop(E)) => E
   rule choiceBy(Cx, A, K, decItems(L)) => choiceIn(Cx, A, keysOf(K, L))
   rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => vals(.List)
-  rule choiceIn(Cx, _, ListItem(M) Ms) => choiceOf(Cx, ListItem(M) Ms)
-  rule choiceOf(_, ListItem(M:KorePattern)) => vals(ListItem(M))
-  rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))
-  rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns, and choiceIn passes one or more: none reaches it
+  rule choiceIn(Cx, A, ListItem(M) Ms) => choiceOf(Cx, A, ListItem(M) Ms)
+  rule choiceOf(_, _, ListItem(M:KorePattern)) => vals(ListItem(M))
+  rule [t451-choice-unnamed-member]: choiceOf(_, A:KorePattern, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => vals(ListItem(A))
+  rule choiceOf(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns, and choiceIn passes one or more: none reaches it
 
   // Lane KDCOLLQ2: SET.set2list, MAP.keys_list and MAP.values, by their own hook attribute (hookOf) at
   // t405 [ruling.kore] (2)'s signature, (Set) : List and (Map) : List (cSigOf, section 12; domains.md:
@@ -12872,7 +12977,9 @@ module KORE-NATIVE
   //   kk:t397-functional-attribute-alone (section 3, "the decided defaults": oneValueWhy's rule
   //   t397-functional-attribute-meaning), whose default has no hypothesis kore.k reads;
   //   kk:t481-recursive-alias (section 15, rule t481-undefined: a recursive alias applied is
-  //   refused naming the entry).
+  //   refused naming the entry);
+  //   kk:t764-array-sort (section 4, rule t764-rest-pair-open: rest at its pair), whose default has
+  //   no hypothesis kore.k reads.
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
   // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
   // with these by whole-value String equality; nothing reads inside it. Since KDEFAULTS (k-rust-a8's
@@ -13464,7 +13571,7 @@ module KORE-NATIVE
                 | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
                 | fSome(String)  [symbol(fSome)]
                 | fMaybe(String) [symbol(fMaybe)]
-                | fOvf(Bool, Int, Int)  [symbol(fOvf)]   // a literal at or above its format's overflow threshold: negative, its format (t90's overflow-to-infinity)
+                | fOvf(Bool, Int, Int, Int, Int)  [symbol(fOvf)]   // a literal at or above its format's overflow threshold: negative, its format (t90's overflow-to-infinity), its rational's digits D and exponent of ten X (the writer's, fOvfText)
   syntax HVal ::= hFl(FDat)          [symbol(hFl)]         // an argument, as read
                 | hFloat(Float)      [symbol(hFloat)]      // a result, the host's
                 | hPosZero(Int, Int) [symbol(hPosZero)]    // the positive zero of a format, written by kore.k
@@ -13486,7 +13593,7 @@ module KORE-NATIVE
   rule fArg(fInf(Neg, N, M)) => fInf(Neg, N, M)
   rule fArg(fSome(T)) => fSome(T)
   rule fArg(fMaybe(T)) => fMaybe(T)
-  rule fArg(fOvf(Neg, N, M)) => fInf(Neg, N, M)
+  rule fArg(fOvf(Neg, N, M, _, _)) => fInf(Neg, N, M)
   // A Float literal is one element where its value is stated (fVal); a literal kore.k does not
   // compute has no fact kore.k states: its ticket, never a match. A token and a NaN literal: below.
   rule litWhy(dvLitFloat(fVal(_))) => noWhy
@@ -13526,8 +13633,9 @@ module KORE-NATIVE
   // names the infinity of its format with its sign (fOvf, at fNum). Under both of the point's
   // readings its value is some: the literal sentence (1478-1483) rounds it to a value of its format,
   // so it has one in each interpretation. So the \dv is one element, as a token is, and stands in a
-  // term as written. Alternative: the probe t90-out-of-range-one-value-unread.
-  rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fOvf(_, _, _))) => noWhy
+  // term in its one spelling (t90-out-of-range-canonical-spelling, at dvValue). Alternative: the
+  // probe t90-out-of-range-one-value-unread.
+  rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fOvf(_, _, _, _, _))) => noWhy
   rule litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatRange()
   rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
   // A match with a token Infinity or a past-range literal under the reading rest (fSome of
@@ -13557,8 +13665,8 @@ module KORE-NATIVE
   // order of the pair, each handing the token's sign and format first to the one choice rule.
   // Alternative: the probe t90-out-of-range-match-token-unread (the token's ticket kept, as before).
   syntax Match ::= fInfOvf(Bool, Int, Int, Bool, Int, Int) [function, total, symbol(fInfOvf)]   // the token's sign and format, the literal's
-  rule dvMatchBy(false, dvLitFloat(fInf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
-  rule dvMatchBy(false, dvLitFloat(fOvf(G2, N2, M2)), dvLitFloat(fInf(G1, N1, M1))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
+  rule dvMatchBy(false, dvLitFloat(fInf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2, _, _))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
+  rule dvMatchBy(false, dvLitFloat(fOvf(G2, N2, M2, _, _)), dvLitFloat(fInf(G1, N1, M1))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
   // (==Bool is parenthesised: BOOL's ==Bool is below andBool, so unbracketed it would compare G1 with
   // the conjunction of the rest.)
   rule [t90-out-of-range-match-token]: fInfOvf(G1, N1, M1, G2, N2, M2)
@@ -13575,7 +13683,7 @@ module KORE-NATIVE
   // names is open, the match undecided by the unlabelled rule after this one), and LLVM's
   // finite value outside the format, the literal's rational at the format's precision, which tells
   // 1.0e39f from 2.0e39f (t90-out-of-range-finite-outside-format-taken: apart).
-  rule [t90-out-of-range-match-infinity]: dvMatchBy(false, dvLitFloat(fOvf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2)))
+  rule [t90-out-of-range-match-infinity]: dvMatchBy(false, dvLitFloat(fOvf(G1, N1, M1, _, _)), dvLitFloat(fOvf(G2, N2, M2, _, _)))
     => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
   // Under the reading rest alone (reached only by t90-out-of-range-literal-rest-taken): two
   // past-range literals of different texts, which datum each names open per interpretation, so
@@ -13586,16 +13694,37 @@ module KORE-NATIVE
                 | isFOvf(FDat)   [function, total, symbol(isFOvf)]
   rule isFRange(fSome(T)) => T ==String ticketFloatRange()
   rule isFRange(_) => false [owise]
-  rule isFOvf(fOvf(_, _, _)) => true
+  rule isFOvf(fOvf(_, _, _, _, _)) => true
   rule isFOvf(_) => false [owise]
   rule encodeH(R:KoreSort, hFloat(F)) => floatDv(R, F)
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
   rule encodeH(R:KoreSort, hInf(Neg, N, M)) => vals(ListItem(fTextDv(R, #if Neg #then "-Infinity" #else "Infinity" #fi +String fSuf(N, M))))
-  // A Float \dv as a value: a number in its one spelling; any other held as written (a token's
+  // A Float \dv as a value: a number and a past-range literal in their one spelling; any other held as written (a token's
   // other spelling would assert an identity the text leaves open; a NaN literal is held as written
   // too, its spellings of one format matched as one element by t90-nan-literal-spellings-one).
   rule dvValue(dvLitFloat(fVal(F)), R:KoreSort, _) => floatDv(R, F)
+  // A literal at or above its format's overflow threshold (fOvf; a8's ruling with e1, KDFLOATCANON,
+  // from kk:t90-float-literal-forms (2)-(3)): every reading of the point out-of-range-literal is a
+  // function of the literal's rational value and its format, never of its spelling, and the entry
+  // rules spelling-distinct senses out. So the \dv is written in one spelling of that pair, the form
+  // the writer gives a number (below): the rational's exact decimal expansion (a decimal rational has
+  // a finite one), its sign, then pNxM. 1.0e39f, 10e38f and 1000000000000000000000000000000000000000f
+  // are one \dv, 1000000000000000000000000000000000000000.0p24x8; the writer's text reads back as
+  // the same fOvf. What the \dv denotes is fOvf's, unchanged. Alternative: the probe
+  // t90-out-of-range-canonical-spelling-unread (the \dv held as the source wrote it, as before).
+  rule [t90-out-of-range-canonical-spelling]: dvValue(dvLitFloat(fOvf(Neg, N, M, D, X)), R:KoreSort, _)
+    => vals(ListItem(fTextDv(R, #if Neg #then "-" #else "" #fi +String fOvfText(D, X) +String fSuf(N, M))))
+  // D * 10^X (D > 0) as its exact decimal: an integer as I.0 (fDecText at J = 0); else, the trailing
+  // zeros of D cancelled against X first so that no spelling of one rational writes another string,
+  // the integer part, a point and the -X fractional digits (fFrac), the last of them not 0.
+  // No exponent cap: K's text bounds no literal's exponent, so a huge one meets the run's resource
+  // bound, an honest stop. If that ever matters, the fix is a compact canonical form for every value
+  // (a normalised mantissa with an exponent), not a threshold.
+  syntax String ::= fOvfText(Int, Int) [function, total, symbol(fOvfText)]   // D, X
+  rule fOvfText(D, X) => fDecText(D *Int (10 ^Int X), 0) requires X >=Int 0
+  rule fOvfText(D, X) => fOvfText(D /Int 10, X +Int 1) requires X <Int 0 andBool D %Int 10 ==Int 0
+  rule fOvfText(D, X) => fFrac(D, 0 -Int X) requires X <Int 0 andBool D %Int 10 =/=Int 0
   // Two Float literals of stated values matched: one element where they are one datum, the same
   // format (precisionFloat, exponentBitsFloat) and the same number (==Float, t144 (1), (2): the
   // numbers' equality, and no NaN reaches fVal) of the same sign (signFloat, 1532-1536: ==Float
@@ -13637,7 +13766,7 @@ module KORE-NATIVE
   rule fTk(fInf(_, _, _)) => ticketFloatInfinity()
   rule fTk(fSome(T)) => T
   rule fTk(fMaybe(T)) => T
-  rule fTk(fOvf(_, _, _)) => ""
+  rule fTk(fOvf(_, _, _, _, _)) => ""
   syntax String ::= tLess(String, String) [function, total, symbol(tLess)]   // the lesser ticket, "" none
   rule tLess(T1, T2) => T2 requires T1 ==String ""
   rule tLess(T1, T2) => T1 requires T1 =/=String "" andBool (T2 ==String "" orBool notBool T2 <String T1)
@@ -13875,7 +14004,7 @@ module KORE-NATIVE
   // 2^128 at p24x8 binary32's positive infinity. The registry row float-literal-above-range still
   // decides rest until KCore's row moves. Alternative: the reading rest, one datum of the format per
   // interpretation, none named (t90-out-of-range-literal-rest-taken: fSome(ticketFloatRange())).
-  rule [t90-out-of-range-overflow-to-infinity]: fNum(fcRange, Neg, _, _, N, M) => fOvf(Neg, N, M)
+  rule [t90-out-of-range-overflow-to-infinity]: fNum(fcRange, Neg, D, X, N, M) => fOvf(Neg, N, M, D, X)
   // Nearer 0 than any datum (fClass): the value 0, so which zero is t290's point as at a zero
   // literal (fDecAt), read by the same rule.
   rule fNum(fcZero, Neg, _, _, N, M) => fZeroLit(Neg, N, M)
@@ -14132,7 +14261,9 @@ module KORE-NATIVE
   // (registry parameter float-format-nonpositive-field): the labelled rule below, no value, whatever
   // roundFloat's operand is (t442 (5): no format, so no datum). Its scope is a field of 0 or less: a
   // field of 1 is a format like any other (kk:t141-float-thin-formats), which the host does not
-  // compute (ticketFloatFormat), as at any positive format but binary32's and binary64's.
+  // compute (ticketFloatFormat), as at any positive format but binary32's and binary64's; at p1x1
+  // maxValueFloat and minValueFloat read past that ticket, their values needing no host
+  // (kk:t525-float-bounds-no-positive-datum: fMaxTk, fMinTk).
   syntax FField ::= "fldHost" [symbol(fldHost)] | "fldNone" [symbol(fldNone)] | fldTk(String) [symbol(fldTk)]
   syntax FField ::= fField(Int, Int) [function, total, symbol(fField)]
   rule [t442-float-format-nonpositive-field]: fField(P, E) => fldNone requires P <=Int 0 orBool E <=Int 0
@@ -14142,16 +14273,25 @@ module KORE-NATIVE
                 | fI2fAt(FField, Int, Int, Int) [function, total, symbol(fI2fAt)]
                 | fI2fBy(FCls, Int, Int, Int)   [function, total, symbol(fI2fBy)]
   rule fMaxAt(fldNone, _, _) => hNoValue
-  rule fMaxAt(fldTk(T), _, _) => hTicket(T)
+  rule fMaxAt(fldTk(T), P, E) => fMaxTk(P ==Int 1 andBool E ==Int 1, T)
   rule fMaxAt(fldHost, P, E) => fMaxBy(maxValueFloat(P, E) ==Float 0.0, maxValueFloat(P, E))
   // Where the largest finite value is 0 (p1x1, kk:t525-float-bounds-no-positive-datum (5)), the text
   // states the value and names no datum: both zeros meet it, and maxValueFloat, a function, is one of
   // them. That is the unnamed application itself (hUnnamed), never the host's zero, which floatDv
-  // would write as a datum the text does not name. Latent while fField answers ticketFloatFormat at
-  // p1x1, before the host is asked.
+  // would write as a datum the text does not name. The fields (1, 1) are positive, so they specify a
+  // format, p1x1 (t525 (2), kk:t141-float-thin-formats), and t442's point does not arise; the host
+  // computes no thin format (fFmtTk), so fField answers ticketFloatFormat there. That ticket says
+  // the host's value is not asked, not that the arguments name no format, and the value at (1, 1)
+  // needs no host: t525 (5) states it from the fields alone, no open point. So fMaxTk gives it at
+  // (1, 1) under the format ticket: the labelled rule t525-p1x1-max-zero-unnamed. Every other format
+  // the host does not compute keeps the ticket. fMaxBy's true case stays for a format the host
+  // computes whose largest finite value is 0, which binary32 and binary64 are not.
   syntax HVal ::= fMaxBy(Bool, Float) [function, total, symbol(fMaxBy)]   // the value is 0, the value
+                | fMaxTk(Bool, String) [function, total, symbol(fMaxTk)]  // the format is p1x1, the ticket
   rule fMaxBy(false, F) => hFloat(F)
   rule fMaxBy(true, _) => hUnnamed
+  rule fMaxTk(false, T) => hTicket(T)
+  rule [t525-p1x1-max-zero-unnamed]: fMaxTk(true, _) => hUnnamed
   // Int2Float at a nonzero integer that is a datum of the format: that datum (t142, "What is
   // stated"); at any other nonzero integer, kk:t142-float-inexact-rounding's point, which the
   // registry decides at t142's reading nearest-even (parameter float-inexact-conversion: round to
@@ -14168,16 +14308,24 @@ module KORE-NATIVE
   // minValueFloat at a format the host computes: "the smallest positive finite value expressible" in
   // it (1603-1604), which binary32's and binary64's IEEE representation states (1488-1490,
   // kk:t140-float-ieee-references (1), (7)), a positive value, so one datum: the host's. At p1x1, where
-  // the format has no positive finite datum, kk:t525-float-bounds-no-positive-datum's point
-  // min-no-positive-datum is decided no-value (parameter float-min-value-off-domain); latent, as at
-  // fMaxBy, while fField answers ticketFloatFormat at p1x1 before that point is reached.
+  // the format has no positive finite datum (t525 (3), (4)), kk:t525-float-bounds-no-positive-datum's
+  // point min-no-positive-datum, decided no-value (parameter float-min-value-off-domain, t525's
+  // [[default]]): the set the sentence asks the least of is empty, and minValueFloat, not total, has
+  // no value there. (1, 1) is a format, p1x1, as at fMaxTk: fField's ticketFloatFormat there says only
+  // that the host is not asked, and the decided answer asks none. So fMinTk gives it under the format
+  // ticket: the labelled rule t525-min-no-positive-datum-no-value. Alternatives: some-value,
+  // t525-min-no-positive-datum-some-value-taken; rest, t525-min-no-positive-datum-rest-taken. Every
+  // other format the host does not compute keeps the ticket.
   syntax HVal ::= fMinAt(FField, Int, Int)            [function, total, symbol(fMinAt)]
+                | fMinTk(Bool, String)                [function, total, symbol(fMinTk)]     // the format is p1x1, the ticket
                 | fRoundAt(FField, FDat, Int, Int)    [function, total, symbol(fRoundAt)]
                 | fRoundZ(Bool, Float, Int, Int)      [function, total, symbol(fRoundZ)]    // the operand a zero
                 | fRoundBy(Bool, Float, Int, Int)     [function, total, symbol(fRoundBy)]   // the operand a datum of the format
   rule fMinAt(fldNone, _, _) => hNoValue
-  rule fMinAt(fldTk(T), _, _) => hTicket(T)
+  rule fMinAt(fldTk(T), P, E) => fMinTk(P ==Int 1 andBool E ==Int 1, T)
   rule fMinAt(fldHost, P, E) => hFloat(minValueFloat(P, E))
+  rule fMinTk(false, T) => hTicket(T)
+  rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValue
   // roundFloat at a format the host computes, by its operand:
   //   - no number (a NaN literal, a token): its ticket, as at fArith; no sentence states the rounding
   //     of an infinity or a NaN, and no decided row reads it (kk:t143-float-special-operands);
@@ -14740,7 +14888,7 @@ module KORE-NATIVE
   rule fS2fStr(dvLitFloat(D), _) => fS2fDat(D)
   rule fS2fStr(_, _) => hTicket(ticketFloatPointUnread()) [owise]   // no other DvLit is fLit's
   rule [t470-string2float-literal-value]: fS2fDat(fVal(F)) => hFloat(F)
-  rule [t470-string2float-above-range-infinity]: fS2fDat(fOvf(Neg, N, M)) => hInf(Neg, N, M)
+  rule [t470-string2float-above-range-infinity]: fS2fDat(fOvf(Neg, N, M, _, _)) => hInf(Neg, N, M)
   rule fS2fDat(fInf(Neg, N, M)) => hInf(Neg, N, M)
   rule fS2fDat(fNaN(_, _)) => hTicket(ticketFloatNaN())
   rule fS2fDat(fSome(T)) => hTicket(T)
@@ -15280,8 +15428,26 @@ module KORE-NATIVE
   // The facts at sort arguments. At none, a symbol's own facts (section 3). An injection at a
   // written pair has one value (its written sentence) and is one way (one-to-one, the convention);
   // along the closure it is one way at each pair and of one value at the pairs injValued names; off
-  // the relation its facts are its written sentences alone (injUnread). Any other instance has one
-  // value where its sentence is written (unstated otherwise), and its one way is unstated.
+  // the relation its facts are its written sentences alone (injUnread), and its declaration's
+  // functional{}() where it carries one (below). Any other instance has one value where its
+  // sentence is written or where its declaration carries functional{}() (below, rule
+  // [t397-functional-instance]; unstated otherwise), and its one way is unstated.
+  // The attribute at an instance: a declaration with sort parameters is one operation for each
+  // assignment of sorts to its parameters (kk:t454-sort-parametric-hook-signature (1)), and an
+  // attribute sits on the declaration, that is, on the whole family. functional{}() stands for the
+  // symbol's functional axiom (kk:t397-functional-attribute-alone (1), under its default
+  // functional-axiom, registry row t397, parameter functional-attribute-meaning), which for a
+  // parametric symbol is itself sort-parametric, for all x there is y with f{Ss}(x) = y at every
+  // Ss, so it states one value at every instance, as section 3's rule
+  // [t397-functional-attribute-meaning] states it at a symbol with none. Under stated-laws-only it
+  // states nothing at any instance, as at a plain symbol. The three rules at a nonempty Ss read one
+  // guard G, inst(..) in Fu orBool injValAt(..): the first holds where G holds, the other two where
+  // it does not, the second where the symbol carries functional{}() and the third where it does
+  // not, so exactly one rule applies at each instance, and so under the mutation
+  // t397-functional-instance-unread too, which edits the second rule's right side and no guard.
+  // The fact reaches every reader of oneValueAt: headValueAt's and someAt's [owise] rules, the
+  // MINT hooks' unnamed value (mintParamAt's unnTotal, as hookApp's reads oneValueWhy at a plain
+  // symbol), and the substitution's substHead (below).
   syntax Why ::= oneWayAt(Facts, KoreSymbolId, KoreSorts)                   [function, total, symbol(oneWayAt)]
                | oneValueAt(Facts, KoreSymbolId, KoreSorts)                 [function, total, symbol(oneValueAt)]
                | headValueAt(Facts, KoreSymbolId, KoreSorts, KorePatterns)  [function, total, symbol(headValueAt)]
@@ -15294,8 +15460,12 @@ module KORE-NATIVE
   rule oneValueAt(Fa, F:KoreSymbolId, .KoreSorts) => oneValueWhy(Fa, F)
   rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
     requires inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss))
+  rule [t397-functional-instance]: oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
+    requires notBool (inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
+             andBool symHas(At, F, #token("functional", "KoreId"))
   rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(facts(Fu, Di, In, At, Sy), F)
     requires notBool (inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
+             andBool notBool symHas(At, F, #token("functional", "KoreId"))
   syntax Why ::= unreadAt(Bool) [function, total, symbol(unreadAt)]
   rule unreadAt(true) => why(unsupported(ticketInj()))
   rule unreadAt(false) => why(unsupported(ticketUnstated()))

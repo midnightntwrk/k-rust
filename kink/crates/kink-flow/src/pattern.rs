@@ -150,8 +150,15 @@
 //! kk:t440-hookless-token-dv reading for them. A search starts there too. Where that start's
 //! content rests on a reading (kk:t439-kompiled-start's `initializer-value`, where it writes
 //! `<generatedCounter>`'s content), every answer the search gives rests on it, as every leaf of the
-//! run does: it is on every match's path readings and on the search's own list, so a hit and a
-//! `no` are decided by it as by every reading the search took (below; [`decided`]). In default
+//! run does. The request passes those readings to k-rust (`startReadings`, kink-native
+//! `start_reading_args`), which takes them at the start: in default mode, kink's, it records them
+//! on every state the search reports, each match's path among them, and on the search's own
+//! list, so a hit and a `no` are decided by them as by every reading the search took (below;
+//! [`decided`]). Until SEARCHPAT kink added them to those two lists itself after the search; the
+//! answers of a default-mode search, the only mode kink searches in, are the same, so no key
+//! names the change (a stored answer's key holds kink's build and k-rust's revision, `crate::query`
+//! `answer_key`, and kink has no version of the pattern request). A strict search would stop at
+//! the start, at `open(start-counter)`, taking no reading of it, as a strict run does. In default
 //! mode, kink's, a start whose constructor pattern cannot be built is the application itself,
 //! which the search evaluates, resting on no content reading, as the run's start is; a start
 //! admission refuses (an initializer looks up a variable the state does not bind) starts no run,
@@ -411,7 +418,7 @@ use kink_native::{
     execution::{
         DefinitionTables, ExecutionAdapter, HaltClass, MatchedState, READING_MODE, ReadingOutput,
         ResultRun, RunFacts, SolverProfile, StateMatchRequest, UndecidedMatchReasonOutput,
-        admitted_start, reading_id, start_readings, undecided_reading,
+        admitted_start, reading_id, start_reading_args, start_readings, undecided_reading,
     },
 };
 use kink_patch::{Sha256Digest, canonical_json, payload_digest};
@@ -1980,9 +1987,11 @@ impl Searcher {
     /// The state a search from `state` begins at, and the readings its content rests on
     /// (module docs, "The start"): where `state` is an application of the definition's top cell
     /// initializer, the start a run of it begins at, admitted in kink's reading mode
-    /// (kink-native `admitted_start`, [`READING_MODE`]), with the readings of its content
-    /// (kink-native `start_readings`: sorted, each once); every other state (a state a run
-    /// reached, an end) as given, resting on none.
+    /// (kink-native `admitted_start`, [`READING_MODE`]), with the readings of its content as
+    /// admission gives them (`AdmittedStart::content_readings`); every other state (a state a run
+    /// reached, an end) as given, resting on none. A search passes them to k-rust as its request's
+    /// `start_readings` (kink-native `start_reading_args`); a run route rests its answer on them
+    /// as a leaf lists them (kink-native `start_readings`, [`run_rests_on_start`]).
     ///
     /// # Errors
     ///
@@ -1990,9 +1999,12 @@ impl Searcher {
     /// a variable an initializer looks up that `state` does not bind. In default mode a start
     /// whose constructor pattern cannot be built is not refused: it is the application, which the
     /// search evaluates, resting on no content reading.
-    fn start(&self, state: &Pattern) -> Result<(Pattern, Vec<ReadingOutput>), String> {
+    fn start(
+        &self,
+        state: &Pattern,
+    ) -> Result<(Pattern, Vec<k_rust::kompile::ContentReading>), String> {
         match admitted_start(&self.definition, state, READING_MODE) {
-            Ok(Some(start)) => Ok((start.pattern, start_readings(&start.content_readings))),
+            Ok(Some(start)) => Ok((start.pattern, start.content_readings)),
             Ok(None) => Ok((state.clone(), Vec::new())),
             Err(error) => Err(error.to_string()),
         }
@@ -2003,7 +2015,7 @@ impl Searcher {
         let started = Instant::now();
         let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         // The search starts where the program's run starts (module docs, "The start").
-        let (state, start) = match self.start(initial) {
+        let (state, content) = match self.start(initial) {
             Ok(start) => start,
             Err(error) => return (not_admitted(&error), wall_ms()),
         };
@@ -2018,11 +2030,13 @@ impl Searcher {
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
             // kink's one reading mode (kink-native `READING_MODE`, default): a step on a decided
             // parameter takes its registry default or policy pick and records it, and an answer
-            // rests on a reading only where every one the search took, and every one its start
-            // rests on ([`rest_on_start`]), is decided (`decided`, `outcome`).
+            // rests on a reading only where every one the search took, its start's included, is
+            // decided (`decided`, `outcome`).
             reading_mode: READING_MODE,
             readings: Vec::new(),
-            start_readings: Vec::new(),
+            // The readings the start's content rests on (module docs, "The start"): in default
+            // mode k-rust records them on every match's path and on the search's own list.
+            start_readings: start_reading_args(&content),
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let time = Duration::from_millis(self.budget.time_ms);
@@ -2035,7 +2049,7 @@ impl Searcher {
         let definition = &self.definition;
         let exclusions = &self.exclusions;
         let outcome = outcome(
-            result.map(|response| rest_on_start(response, &start)),
+            result,
             record.unknown_answers,
             fired,
             self.budget,
@@ -2066,7 +2080,7 @@ impl Searcher {
         refutable: bool,
     ) -> SearchOutcome {
         // An end is a state a run reached, which admission leaves as given ([`Self::start`]).
-        let (state, start) = match self.start(end) {
+        let (state, content) = match self.start(end) {
             Ok(start) => start,
             Err(error) => return not_admitted(&error),
         };
@@ -2081,11 +2095,13 @@ impl Searcher {
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
             // kink's one reading mode (kink-native `READING_MODE`, default): a step on a decided
             // parameter takes its registry default or policy pick and records it, and an answer
-            // rests on a reading only where every one the search took, and every one its start
-            // rests on ([`rest_on_start`]), is decided (`decided`, `outcome`).
+            // rests on a reading only where every one the search took, its start's included, is
+            // decided (`decided`, `end_outcome`).
             reading_mode: READING_MODE,
             readings: Vec::new(),
-            start_readings: Vec::new(),
+            // The readings the start's content rests on, as [`Self::search`] passes them (none
+            // for an end, which admission leaves as given).
+            start_readings: start_reading_args(&content),
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let time = Duration::from_millis(self.budget.time_ms);
@@ -2097,7 +2113,7 @@ impl Searcher {
         let definition = &self.definition;
         let exclusions = &self.exclusions;
         end_outcome(
-            result.map(|response| rest_on_start(response, &start)),
+            result,
             record.unknown_answers,
             fired,
             self.budget,
@@ -2135,7 +2151,7 @@ impl Searcher {
         // The run starts where a search does (module docs, "The start"); its answer rests on that
         // start's readings ([`run_rests_on_start`]).
         let start = match self.start(initial) {
-            Ok((_, start)) => start,
+            Ok((_, content)) => start_readings(&content),
             Err(error) => return (not_admitted(&error), None, wall_ms()),
         };
         let matched = stop.execute_result_matching(
@@ -2240,7 +2256,7 @@ impl Searcher {
         // The run starts where a search does, and its answer rests on that start's readings, as
         // the stopped route's does.
         let start = match self.start(initial) {
-            Ok((_, start)) => start,
+            Ok((_, content)) => start_readings(&content),
             Err(error) => return (not_admitted(&error), None, wall_ms()),
         };
         let matched = stop.execute_result_chain_matching(
@@ -2322,12 +2338,13 @@ impl Searcher {
     /// definition, as the answer they explain is. Where the search fails or gives no match
     /// without a condition, the bindings are absent, `{absent: reason}`, which no array of
     /// bindings is (an empty array says the author wrote no variable). The bindings are for the
-    /// reader only: no answer reads them, so the readings a search's start rests on
-    /// ([`Self::start`]; none for a reached state, which admission leaves as given) bear on none.
+    /// reader only: no answer reads them. The request passes the readings its start rests on
+    /// ([`Self::start`]; none for a reached state, which admission leaves as given), as every
+    /// search's does, so it states its start truly; in default mode they change no binding.
     fn stopped_bindings(&mut self, state: &Pattern, lowered: &LoweredPattern) -> Value {
         let absent = |reason: String| json!({ "absent": reason });
-        let state = match self.start(state) {
-            Ok((state, _)) => state,
+        let (state, content) = match self.start(state) {
+            Ok(start) => start,
             Err(error) => {
                 return absent(format!(
                     "the reached state is not admitted as a search's start: {error}"
@@ -2349,7 +2366,7 @@ impl Searcher {
             // `outcome`).
             reading_mode: READING_MODE,
             readings: Vec::new(),
-            start_readings: Vec::new(),
+            start_readings: start_reading_args(&content),
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         match self.backend.search_pattern_kore(request) {
@@ -2995,42 +3012,17 @@ fn not_admitted(reason: &str) -> SearchOutcome {
     ))
 }
 
-/// `response`, a search from a start whose content rests on `start` ([`Searcher::start`]), with
-/// those readings on every match's path (its state's `readings`) and on the search's own list
-/// (`readings`): every answer the search gives rests on its start, whether or not its path
-/// reads the position, as every leaf of a run from that start does (kink-native
-/// `rest_on_start`). So a match and a completed exploration are decided by them as by the
-/// search's own ([`decided`], [`outcome`], [`end_outcome`]). Each list stays sorted, each
-/// reading once.
-fn rest_on_start(
-    mut response: KorePatternSearchResponse,
-    start: &[ReadingOutput],
-) -> KorePatternSearchResponse {
-    if start.is_empty() {
-        return response;
-    }
-    let merge = |readings: &mut Vec<ReadingOutput>| {
-        readings.extend(start.iter().cloned());
-        readings.sort();
-        readings.dedup();
-    };
-    merge(&mut response.readings);
-    for found in &mut response.matches {
-        merge(&mut found.state.readings);
-    }
-    response
-}
-
 /// `outcome`, the answer of a run from a start whose content rests on `start`
 /// ([`Searcher::start`]; the stopped and chain routes, [`Searcher::run_stopped`],
-/// [`Searcher::run_chain`]), resting on those readings as a search's answer does
-/// ([`rest_on_start`]): a hit and a `no` hold under every reading their computation took, the
+/// [`Searcher::run_chain`]), resting on those readings as a search's answer does (module docs,
+/// "The start"): a hit and a `no` hold under every reading their computation took, the
 /// start's included, so one no choice of KCore's registry takes makes either open, with the
 /// cause a search gives ([`undecided_reading_note`]). A reach's readings, which the run's judge
 /// reads (kink-campaign `MatchUnknown::UndecidedReading`), are those its path and match took and
 /// not the start's (kink-native `MatchedState`), so without this a hit would stand on its start
-/// unread; a `no` is open there already, since every leaf lists the start's readings
-/// (kink-native `rest_on_start`) and a leaf that lists an undecided one is no end. Every other
+/// unread; a `no` is open there already, since every leaf lists the start's readings (k-rust
+/// records them, kink-native `start_reading_args`) and a leaf that lists an undecided one is no
+/// end. Every other
 /// outcome is no answer and keeps its own cause. Where every start reading is decided a `no`
 /// stays as it is and a hit's witness lists the start's readings beside its reach's
 /// ([`resting_on`]), since the hit holds under both.
@@ -3875,10 +3867,12 @@ mod tests {
         }
     }
 
-    /// A search from an admitted start rests every answer on the readings its content rests on
-    /// (`rest_on_start`, module docs "The start"): on each match's path and the search's own
-    /// list, sorted and each once, so a decided one leaves a hit and a `no` as they are, and one
-    /// no registry choice takes makes both open, as the search's own reading would.
+    /// A search from an admitted start passes the readings its content rests on (module docs
+    /// "The start"), and k-rust's response rests every answer on them: in default mode on each
+    /// match's path and on the search's own list, so a decided one leaves a hit and a `no` as
+    /// they are, and one no registry choice takes makes both open, as the search's own reading
+    /// would; where k-rust takes no reading of the start it stops there, at
+    /// `open(start-counter)`, and the answer is open, naming the point.
     #[test]
     fn every_answer_rests_on_the_readings_of_its_start() {
         let reading = |parameter: &str, reading: &str| ReadingOutput {
@@ -3887,29 +3881,40 @@ mod tests {
         };
         let decided = reading("start-counter", "initializer-value");
         let open = reading("start-counter", "counter-unstated");
-        let mut found = decided_match();
-        found.state.readings = vec![decided.clone()];
-        let merged = rest_on_start(
-            response(vec![found], vec![]),
-            std::slice::from_ref(&decided),
-        );
-        assert_eq!(merged.readings, vec![decided.clone()]);
-        assert_eq!(merged.matches[0].state.readings, vec![decided.clone()]);
-        assert!(matches!(run(merged, &always), SearchOutcome::Hit(_)));
-        let complete = rest_on_start(response(vec![], vec![]), std::slice::from_ref(&decided));
+        // The response k-rust gives of a search whose start rests on `start`.
+        let resting = |found: Vec<SearchMatchOutput<Pattern>>, start: &ReadingOutput| {
+            let mut response = response(found, vec![]);
+            response.readings = vec![start.clone()];
+            for found in &mut response.matches {
+                found.state.readings = vec![start.clone()];
+            }
+            response
+        };
+        assert!(matches!(
+            run(resting(vec![decided_match()], &decided), &always),
+            SearchOutcome::Hit(_)
+        ));
         assert_eq!(
-            run(complete, &always),
+            run(resting(vec![], &decided), &always),
             SearchOutcome::Complete { smt_unknowns: 0 }
         );
-        let hit = rest_on_start(
-            response(vec![decided_match()], vec![]),
-            std::slice::from_ref(&open),
+        incomplete(
+            &run(resting(vec![decided_match()], &open), &always),
+            "counter-unstated",
         );
-        incomplete(&run(hit, &always), "counter-unstated");
-        let no = rest_on_start(response(vec![], vec![]), std::slice::from_ref(&open));
-        incomplete(&run(no, &always), "counter-unstated");
-        let none = rest_on_start(response(vec![decided_match()], vec![]), &[]);
-        assert!(none.readings.is_empty() && none.matches[0].state.readings.is_empty());
+        incomplete(&run(resting(vec![], &open), &always), "counter-unstated");
+        let stopped = IncompleteSearchOutput::Simplification {
+            state: reached(configuration(), 0),
+            error: SearchFailureOutput::OpenPoint {
+                parameter: "start-counter".into(),
+                rule: None,
+                term: None,
+            },
+        };
+        incomplete(
+            &run(response(vec![], vec![stopped]), &always),
+            "a step depending on start-counter, taking no reading of it (open-point)",
+        );
     }
 
     /// A stopped or chain run's answer rests on the readings of its start as a search's does
@@ -4115,7 +4120,7 @@ mod tests {
 
     /// A hit's witness lists the decided readings the hit rests on, by id, sorted by id and each
     /// once, and leaves `readings` out where it took none, so such a witness keeps its bytes: on
-    /// the search route the matched state's (its path's, the start's merged in) and the match's
+    /// the search route the matched state's (its path's and its start's, k-rust records both) and the match's
     /// own; on the stopped and chain routes the reach's or the completion's and the start's.
     #[test]
     fn a_hit_witness_lists_the_readings_it_rests_on() {
@@ -4155,13 +4160,13 @@ mod tests {
             facts["readings"],
             json!(["kk:t440-hookless-token-dv#distinct-elements"])
         );
+        // A matched state whose path took a reading and whose start rests on another, as k-rust
+        // gives it from a request that passes the start's (sorted as readings, each once).
         let mut started = decided_match();
-        started.state.readings = vec![token.clone()];
-        let merged = rest_on_start(
-            response(vec![started], vec![]),
-            std::slice::from_ref(&counter),
-        );
-        assert_eq!(hit(run(merged, &always))["readings"], both);
+        started.state.readings = vec![token.clone(), counter.clone()];
+        let mut resting = response(vec![started], vec![]);
+        resting.readings = vec![token.clone(), counter.clone()];
+        assert_eq!(hit(run(resting, &always))["readings"], both);
 
         // The stopped and chain routes: the reach's, or the completion's, then the start's.
         let stopped = json!({"depth": 3, "state": "s", "bindings": [], "rules": null});

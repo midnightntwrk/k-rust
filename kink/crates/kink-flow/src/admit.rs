@@ -1251,6 +1251,28 @@ impl<'a> InputSession<'a> {
             .map_err(|refused| refused.refusal)
     }
 
+    /// The verdict of `program`'s ruling alone against `ends`, a mutant's ends in the form a
+    /// baseline's are checked in, with no waiver read (`crate::expect::ruling_verdict`); `None`
+    /// where the flow checks no expectation of it.
+    pub fn ruling(
+        &self,
+        program: &Program,
+        ends: crate::expect::Baseline<'_>,
+        stop: Option<&crate::manifest::StopSection>,
+    ) -> Option<crate::expect::ExpectationVerdict> {
+        crate::expect::ruling_verdict(
+            self.renderer,
+            self.level(),
+            self.root
+                .as_ref()
+                .map_err(|refusal| refusal.detail.as_str()),
+            program,
+            ends,
+            &self.spec.result.not_compared,
+            stop,
+        )
+    }
+
     /// The `expectation` member of `program`'s row, when it has `expect` (`crate::expect`):
     /// checked against `baseline`, its baseline result, or why it has none; `stop` is the
     /// manifest's `[stop]`.

@@ -3,6 +3,7 @@
 //! tree disambiguation/lowering. Bubble drivers count work with
 //! `Counter::KompileRuleBubblesParsed`; each algorithm module documents its own cost.
 
+mod bubble_cache;
 mod config;
 mod location;
 mod parser;
@@ -10,6 +11,7 @@ mod programs;
 mod rules;
 mod sort_universe;
 
+pub use bubble_cache::{BubbleParseCache, BubbleParseCacheStats, with_bubble_parse_cache};
 pub use config::{ConfigError, resolve_configuration_bubbles};
 pub(crate) use parser::TokenRegex;
 #[cfg(feature = "cli")]
