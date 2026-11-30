@@ -765,7 +765,7 @@ const fn row(name: &str) -> &'static Parameter {
 }
 
 /// Whether `row` names `reading`: one of its entry's readings, its default or a policy pick,
-/// or, on a departure row, `rest` or one of its columns' mutant ids. At compile time.
+/// or, on a departure row, one of its columns' mutant ids. At compile time.
 const fn names_reading(row: &Parameter, reading: &str) -> bool {
     let chosen = match &row.choice {
         Choice::Default(default) => same(default, reading),
@@ -773,7 +773,7 @@ const fn names_reading(row: &Parameter, reading: &str) -> bool {
         Choice::Undecided => false,
     };
     let departure = match row.kind {
-        RowKind::Departure { mutants } => same(reading, REST) || contains(mutants, reading),
+        RowKind::Departure { mutants } => contains(mutants, reading),
         RowKind::Choice => false,
     };
     contains(row.readings, reading) || chosen || departure
@@ -896,21 +896,20 @@ pub enum RowKind {
     /// and every policy pick is one of [`Parameter::readings`].
     Choice,
     /// A row of `kind = "depart"`: the decision departs from the text or from an
-    /// implementation, which the registry's `columns` report, one source each. Its default may
-    /// be `rest`, the decision's reserved outcome, where the entry has no `[[reading]]` of that
-    /// name: the text gives a value, and the decision is that each interpretation gives its own
-    /// value or none. A strict run stops there, and a default-mode run records `rest` and
-    /// computes no value, as at any default `rest`. Beyond `rest`, its default and every policy
-    /// pick are readings of the entry, as at any row. `mutants` are the distinct mutant ids of the row's departing columns, in the registry's order; the columns'
-    /// outcomes, relations and evidence are the registry's and krust carries none of them.
+    /// implementation, which the registry's `columns` report, one source each. Its default and
+    /// every policy pick are readings of the entry, as at any row (the build fails otherwise),
+    /// `rest` included: where the decision is that each interpretation gives its own value or
+    /// none, the entry states that as its reading `rest` (kcore/open-points.toml's header; a8,
+    /// 2026-11-30). `mutants` are the distinct mutant ids of the row's departing columns, in the
+    /// registry's order; the columns' outcomes, relations and evidence are the registry's and
+    /// krust carries none of them.
     Departure { mutants: &'static [&'static str] },
 }
 
 /// How a parameter's reading is chosen.
 #[derive(Debug, Eq, PartialEq)]
 pub enum Choice {
-    /// One of the entry's readings, everywhere; on a departure row also `rest`, the decision's
-    /// reserved outcome, which the entry need not name ([`RowKind::Departure`]).
+    /// One of the entry's readings, everywhere, on a departure row as on any row.
     Default(&'static str),
     /// A stated rule that picks one of `picks`, each one of the entry's readings, per instance.
     Policy {
@@ -1033,18 +1032,16 @@ impl Parameter {
         }
     }
 
-    /// Whether a run may record `reading` of this parameter: one of its entry's readings, or,
-    /// on a departure row, `rest`, the decision's reserved outcome, which the row may name with
-    /// no `[[reading]]` of that name ([`RowKind::Departure`]).
+    /// Whether a run may record `reading` of this parameter: one of its entry's readings, `rest`
+    /// as any other (a row's `rest` is its entry's reading, on a departure row too:
+    /// [`RowKind::Departure`]).
     ///
     /// At a row whose choice gives `rest` ([`Self::gives_rest`]), a departure row's own column
     /// mutant ids are recordable too: they are the names of the values krust picks for itself
     /// there ([`Self::krust_pick`]), each naming an existing mutant and claiming no reading of the
     /// entry.
     pub fn records(&self, reading: &str) -> bool {
-        self.readings.contains(&reading)
-            || self.departure_value(reading)
-            || self.column_mutant(reading)
+        self.readings.contains(&reading) || self.column_mutant(reading)
     }
 
     /// Whether this row's choice gives `rest` at some instance: a default of `rest`, or a policy
@@ -1086,12 +1083,6 @@ impl Parameter {
             return false;
         };
         self.gives_rest() && mutants.contains(&reading)
-    }
-
-    /// Whether `reading` is a value of this departure row the row may name with no reading of
-    /// its entry: `rest` alone ([`RowKind::Departure`]).
-    fn departure_value(&self, reading: &str) -> bool {
-        matches!(self.kind, RowKind::Departure { .. }) && reading == REST
     }
 }
 
@@ -1173,8 +1164,8 @@ pub(crate) const IN_ORDER: &str = "in-order";
 /// among others): the text does not choose, each interpretation
 /// gives its own value or none, and only what holds under every choice is a consequence. It names
 /// no value, so no step computes one from it; an application a hook's evaluator leaves
-/// unevaluated under it, its definedness unknown, is its answer. On a departure row it is also the
-/// decision's reserved outcome ([`RowKind::Departure`]).
+/// unevaluated under it, its definedness unknown, is its answer. A row chooses it only where its
+/// entry has it as a `[[reading]]`, on a departure row as on any row ([`RowKind::Departure`]).
 pub(crate) const REST: &str = "rest";
 /// krust's answer at a row whose choice gives `rest` where the symbol is declared `total` and
 /// krust computes no value the declaration gives (owner ruling, relayed by a8, 2026-11-28): the
@@ -1852,9 +1843,9 @@ impl NamedReadings {
 }
 
 /// The parameter and reading the reading id `id` names ([`NamedReadings`]): its entry and point
-/// pick one registry row, and its reading one of that row's readings, or on a departure row
-/// `rest` ([`RowKind::Departure`]). krust's own picks are no
-/// reading of the text, and no hypothesis names one.
+/// pick one registry row, and its reading one of that row's readings, `rest` only where the
+/// row's entry has it, on a departure row as on any row ([`RowKind::Departure`]). krust's own
+/// picks are no reading of the text, and no hypothesis names one.
 fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), NamedReadingError> {
     let malformed = || NamedReadingError::Malformed { id: id.to_owned() };
     let (place, reading) = id.split_once('#').ok_or_else(malformed)?;
@@ -1895,12 +1886,10 @@ fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), Na
             });
         }
     };
-    let departure = matches!(parameter.kind, RowKind::Departure { .. });
     let known = parameter
         .readings
         .iter()
         .copied()
-        .chain(departure.then_some(REST))
         .find(|known| *known == reading);
     let Some(reading) = known else {
         let mut readings: Vec<String> = parameter
@@ -3847,15 +3836,20 @@ mod tests {
         assert_eq!(unnamed, Vec::<&str>::new());
     }
 
-    /// Beyond its readings a departure records `rest`, its reserved outcome, and nothing else:
-    /// not its default nor a policy's pick where no reading of its entry names it (a8,
-    /// 2026-11-30: an implementation's alternative is no value a row may name). A row that is no
-    /// departure records neither.
+    /// A departure whose choice gives no `rest` records its entry's readings and nothing else:
+    /// not `rest` where its entry has no such reading, nor its default or a policy's pick where
+    /// no reading of its entry names it (a8, 2026-11-30: an implementation's alternative is no
+    /// value a row may name, and `rest` is a row's only as its entry's reading). A row that is no
+    /// departure records the same. (The build rejects a row whose choice names no reading; the
+    /// fixture's stray `chosen` checks that `records` adds none of its own either.)
+    ///
+    /// Moved: `depart.records(REST)` held (cause: a8, 2026-11-30, withdrawing the departure's
+    /// `rest` with no reading of 2026-11-28).
     #[test]
-    fn a_departure_records_rest_and_nothing_else_beyond_its_readings() {
+    fn a_departure_records_nothing_beyond_its_readings() {
         let depart = alternative(RowKind::Departure { mutants: &[] });
         assert!(!depart.records("chosen"));
-        assert!(depart.records(REST));
+        assert!(!depart.records(REST));
         assert!(depart.records("down"));
         assert!(!depart.records("other"));
 
@@ -4332,21 +4326,24 @@ mod tests {
         );
     }
 
-    /// A departure row whose entry has no `rest` reading records `rest`, its reserved outcome,
-    /// and, its default being `rest`, its own columns' mutant ids, the names of krust's picks
-    /// there, and no other name outside its readings; a row of the same shape without `kind`
-    /// records no `rest` and no mutant id, which are then no readings of its entry.
+    /// A departure row decided `rest`, its entry's reading, records `rest` as it records any
+    /// reading, and, its choice giving `rest`, its own columns' mutant ids, the names of krust's
+    /// picks there, and no other name outside its readings. Decided otherwise it records no
+    /// mutant id; a row of the same shape without `kind` records `rest`, a reading of its entry,
+    /// and no mutant id.
     ///
     /// Moved: `no-value`, the llvm column's mutant, was not recorded (cause: the owner's ruling,
     /// relayed by a8, 2026-11-28, that a row's own column mutant ids name krust's picks at a
-    /// `rest` row).
+    /// `rest` row). The fixture's entry gained its `rest` reading, and the row without `kind`
+    /// records `rest` with it (cause: a8, 2026-11-30, withdrawing the departure's `rest` with no
+    /// reading: a row decided `rest` has the entry's reading, so the departure is the same shape).
     #[test]
-    fn only_a_departure_records_rest_beyond_its_readings() {
+    fn a_departure_records_its_column_mutants_only_where_its_choice_gives_rest() {
         let departure = Parameter {
             name: "search-past-somewhere",
             entry: "kk:t900-one-point",
             point: None,
-            readings: &["from-start"],
+            readings: &["from-start", REST],
             kind: RowKind::Departure {
                 mutants: &["no-value"],
             },
@@ -4355,17 +4352,20 @@ mod tests {
         assert!(departure.records(REST));
         assert!(departure.records("from-start"));
         assert!(departure.records("no-value"));
+        assert!(departure.krust_pick("no-value"));
+        assert!(!departure.krust_pick(REST));
         assert!(!departure.records("not-a-mutant"));
         let decided = Parameter {
             choice: Choice::Default("from-start"),
             ..departure
         };
+        assert!(decided.records(REST));
         assert!(!decided.records("no-value"));
         let choice = Parameter {
             kind: RowKind::Choice,
             ..departure
         };
-        assert!(!choice.records(REST));
+        assert!(choice.records(REST));
         assert!(choice.records("from-start"));
         assert!(!choice.records("no-value"));
     }

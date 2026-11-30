@@ -3,8 +3,7 @@
 //! the crate's `build.rs`), so krust carries no copy of the registry to hold equal to it. These
 //! tests hold the generated rows and krust's own lists to the files: the rows are the registry's
 //! but the frontend rows, in its order; every default and policy pick is one of its entry's
-//! readings at its point, but a departure's, which may name `rest` or an implementation's value;
-//! the frontend and pending rows are what their lists say; and no name is a catalogue id. That
+//! readings at its point, `rest` included, on a departure as on any row; the frontend and pending rows are what their lists say; and no name is a catalogue id. That
 //! the rows, readings and policies krust's code names are a row's is checked in `open_point`, at
 //! compile time (`OpenPoint::at`, the one constructor of a point, and `ParameterReading::at`, in
 //! a named constant wherever a reading is named by constants), and by the module's tests.
@@ -13,7 +12,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use k_rust_backend::open_point::{Choice, PARAMETERS, Parameter, RowKind};
+use k_rust_backend::open_point::{Choice, PARAMETERS, Parameter};
 use k_rust_backend::registry_rows::{FRONTEND_ROWS, PENDING_ROWS, is_frontend_row};
 
 fn repository() -> PathBuf {
@@ -131,21 +130,21 @@ fn the_parameters_are_the_registry_rows_but_the_frontend_rows() {
     }
 }
 
-/// Every default and policy pick is one of its entry's readings at its point, or, on a
-/// departure row ([`RowKind::Departure`]), `rest`, the decision's reserved outcome. A failure
-/// lists every row's problem.
+/// Every default and policy pick is one of its entry's readings at its point, `rest` as any
+/// other, on a departure row as on any row (kcore/open-points.toml's header; a8, 2026-11-30).
+/// The build script fails on a row that breaks this (`build/registry.rs`); this test holds the
+/// generated table to it. A failure lists every row's problem.
 #[test]
-fn every_default_and_pick_is_a_reading_of_its_entry_or_a_departures_rest() {
+fn every_default_and_pick_is_a_reading_of_its_entry() {
     let mut problems = Vec::new();
     for parameter in PARAMETERS {
-        let departure = matches!(parameter.kind, RowKind::Departure { .. });
         let chosen: Vec<&str> = match &parameter.choice {
             Choice::Default(default) => vec![*default],
             Choice::Policy { picks, .. } => picks.to_vec(),
             Choice::Undecided => Vec::new(),
         };
         for reading in chosen {
-            if !parameter.readings.contains(&reading) && !(departure && reading == "rest") {
+            if !parameter.readings.contains(&reading) {
                 problems.push(format!(
                     "{}: {reading} is not one of {}'s readings {:?}",
                     parameter.name, parameter.entry, parameter.readings
