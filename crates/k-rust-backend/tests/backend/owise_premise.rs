@@ -25,20 +25,22 @@ use crate::support::{
 
 const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
 
-/// kk:t397's `functional-axiom`: every constant of these fixtures is declared `constructor{}()`
-/// and `functional{}()`, so that a step reaches a successor holding them rests on it (the
-/// successor's count, kk:t400-ctor-functional, asked first at `functional-attribute-meaning`). A
-/// default-mode run records it on every step it takes; a strict run that takes a step names it.
-const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functional-axiom");
-const FUNCTIONAL_AXIOM_ID: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+/// kk:t400-ctor-functional's `one-value`: every constant of these fixtures is a kompile-shaped
+/// constructor, declared `constructor{}()` and `functional{}()` with its one-value sentence (form
+/// F1) written, so the successor count of a step that reaches a successor holding them is t400's
+/// point (`constructor-term-value-count`); kk:t397 covers `functional{}()` only on a symbol of
+/// which no sentence speaks. A default-mode run records it on every step it takes; a strict run
+/// that takes a step names it.
+const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
+const ONE_VALUE_ID: &str = "kk:t400-ctor-functional#one-value";
 
 /// The readings a run in `mode` names so that its steps are taken, beside `also`:
-/// [`FUNCTIONAL_AXIOM`] in a strict run, only `also` in a default-mode one, which takes it as the
+/// [`ONE_VALUE`] in a strict run, only `also` in a default-mode one, which takes it as the
 /// registry's default.
 fn step_count(mode: ReadingMode, also: &[&str]) -> NamedReadings {
     let mut ids = also.to_vec();
     if mode == ReadingMode::Strict {
-        ids.push(FUNCTIONAL_AXIOM_ID);
+        ids.push(ONE_VALUE_ID);
     }
     NamedReadings::from_ids(&ids).expect("the readings are named")
 }
@@ -182,7 +184,7 @@ fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option
 /// (kk:t03-applied-rule-blocks): under it those instances are no final configuration, under
 /// `undefined-rhs-does-not-block` they would be, d having no rule of a larger priority number.
 /// That step is taken, to a successor holding a constant of these fixtures, so its count also
-/// takes [`FUNCTIONAL_AXIOM`]; where the application is a rule's condition instead, no step is
+/// takes [`ONE_VALUE`]; where the application is a rule's condition instead, no step is
 /// taken and no successor counted.
 fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: bool) {
     let subject = Pattern {
@@ -216,7 +218,7 @@ fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: b
     let mut expected = vec!["kk:t214-eq-nonexec-owise#in-order"];
     if blocks {
         expected.insert(0, "kk:t03-applied-rule-blocks#applied-blocks");
-        expected.push(FUNCTIONAL_AXIOM_ID);
+        expected.push(ONE_VALUE_ID);
     }
     assert_eq!(ids.into_iter().collect::<Vec<_>>(), expected, "{source}");
 }
@@ -247,7 +249,7 @@ fn execute_from(
 }
 
 /// [`run`] from `source`, with each leaf's halt reason as it prints. A strict run names
-/// [`FUNCTIONAL_AXIOM`] ([`step_count`]).
+/// [`ONE_VALUE`] ([`step_count`]).
 fn run_from(
     definition: &BackendDefinition,
     source: &str,
@@ -616,7 +618,7 @@ endmodule []"#
 /// equation-nonexecutable-beside-owise, while a default-mode run takes `in-order`, records it,
 /// and keeps g(1) unevaluated, so the condition is undecided and the leaf indeterminate
 /// ([`assert_reads_in_order`]); at g(2) the run steps to b in both modes, taking no reading of
-/// the owise point (the step to b rests on [`FUNCTIONAL_AXIOM`], which the strict run names).
+/// the owise point (the step to b rests on [`ONE_VALUE`], which the strict run names).
 #[test]
 fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
     let at_one = deferred_definition("1");
@@ -843,7 +845,7 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
 
 /// The run from d in `mode`, two steps deep: each leaf's term as the internal term prints, its
 /// readings as (parameter, reading), and the open point it halted at, if it did. A strict run
-/// names [`FUNCTIONAL_AXIOM`] ([`step_count`]).
+/// names [`ONE_VALUE`] ([`step_count`]).
 #[allow(clippy::type_complexity)]
 fn run_with_readings(
     definition: &BackendDefinition,
@@ -952,7 +954,7 @@ fn an_owise_equation_beside_another_number_takes_the_least_candidate_where_it_be
         let b = printed(&definition, "Lblb{}()");
         assert_eq!(
             run_with_readings(&definition, ReadingMode::Default),
-            [(b, vec![reading, FUNCTIONAL_AXIOM], None)],
+            [(b, vec![ONE_VALUE, reading], None)],
             "{first} beside {second}"
         );
         let strict = stopped_with_readings(&definition);
@@ -973,7 +975,7 @@ fn an_owise_equation_beside_another_number_takes_the_least_candidate_where_it_be
 }
 
 /// Where the readings give one value the run takes none of them, in either mode (its leaf lists
-/// only the step's [`FUNCTIONAL_AXIOM`], which the strict run names): owise beside 200 states
+/// only the step's [`ONE_VALUE`], which the strict run names): owise beside 200 states
 /// one number, of no form (before a sibling of 250); a sibling below both candidates (30) comes
 /// first under either; a sibling above both (250 beside 40) comes after under either; and a
 /// sibling whose number lies between them but which does not apply at the argument (e2 at b,
@@ -1011,7 +1013,7 @@ fn an_owise_equation_beside_another_number_reads_nothing_where_the_readings_agre
         for mode in MODES {
             assert_eq!(
                 run_with_readings(&definition, mode),
-                [(end.clone(), vec![FUNCTIONAL_AXIOM], None)],
+                [(end.clone(), vec![ONE_VALUE], None)],
                 "{first} beside {second} at {second_at}, {mode:?}"
             );
         }
@@ -1059,7 +1061,7 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
     let b = printed(&definition, "Lblb{}()");
     assert_eq!(
         run_with_readings(&definition, ReadingMode::Default),
-        [(b.clone(), vec![FUNCTIONAL_AXIOM, AS_INTEGER], None)]
+        [(b.clone(), vec![ONE_VALUE, AS_INTEGER], None)]
     );
     let strict = stopped_with_readings(&definition);
     assert_eq!(strict.len(), 1, "{strict:?}");
@@ -1086,7 +1088,7 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
     );
     assert_eq!(
         run_with_readings(&apart, ReadingMode::Default),
-        [(b, vec![FUNCTIONAL_AXIOM, AS_INTEGER], None)]
+        [(b, vec![ONE_VALUE, AS_INTEGER], None)]
     );
 }
 
@@ -1107,7 +1109,7 @@ fn a_strict_run_naming_as_integer_steps_on_the_equation_order_and_the_load_verdi
             ),
             [(
                 printed(&definition, "Lblb{}()"),
-                vec![FUNCTIONAL_AXIOM, AS_INTEGER],
+                vec![ONE_VALUE, AS_INTEGER],
                 None
             )],
             "e2 at {second_at}"
@@ -1122,7 +1124,7 @@ fn a_strict_run_naming_as_integer_steps_on_the_equation_order_and_the_load_verdi
 /// no two equations both apply). The load records `as-integer` (coarse), so a default-mode run
 /// steps d to f(b) = b by the owise equation and its leaf lists it; a strict run stops at d
 /// before its first step, naming the point and taking no reading. Contrast: with the digits
-/// `"5"` the strict run naming [`FUNCTIONAL_AXIOM`] steps to b.
+/// `"5"` the strict run naming [`ONE_VALUE`] steps to b.
 #[test]
 fn a_strict_run_stops_before_its_first_step_where_the_load_rests_on_as_integer() {
     let with = |sibling: &str| {
@@ -1157,7 +1159,7 @@ fn a_strict_run_stops_before_its_first_step_where_the_load_rests_on_as_integer()
     let b = printed(&signed, "Lblb{}()");
     assert_eq!(
         run_with_readings(&signed, ReadingMode::Default),
-        [(b.clone(), vec![FUNCTIONAL_AXIOM, AS_INTEGER], None)]
+        [(b.clone(), vec![ONE_VALUE, AS_INTEGER], None)]
     );
     assert_eq!(
         stopped_with_readings(&signed),
@@ -1170,14 +1172,14 @@ fn a_strict_run_stops_before_its_first_step_where_the_load_rests_on_as_integer()
     let digits = with("5");
     assert_eq!(
         run_with_readings(&digits, ReadingMode::Strict),
-        [(printed(&digits, "Lblb{}()"), vec![FUNCTIONAL_AXIOM], None)]
+        [(printed(&digits, "Lblb{}()"), vec![ONE_VALUE], None)]
     );
 }
 
 /// c59's shape: the owise equation of 40 has kompile's premise, which negates its sibling of 50,
 /// so the load discharges it by trying the equation after every sibling group, and the two never
 /// both apply: f(a) = c by the sibling, f(b) = b by the owise equation, in both modes and with no
-/// reading (a run from d lists only its step's [`FUNCTIONAL_AXIOM`]). Beside another `owise` equation of 200, which the premise does not name and which
+/// reading (a run from d lists only its step's [`ONE_VALUE`]). Beside another `owise` equation of 200, which the premise does not name and which
 /// the equation of 40 restricts, the premise is evaluated as written instead, at 40.
 #[test]
 fn an_owise_equation_beside_another_number_keeps_its_premise() {
@@ -1225,7 +1227,7 @@ fn an_owise_equation_beside_another_number_keeps_its_premise() {
             run_with_readings(&definition, mode),
             [(
                 printed(&definition, "Lblc{}()"),
-                vec![FUNCTIONAL_AXIOM],
+                vec![ONE_VALUE],
                 None
             )],
             "{mode:?}"

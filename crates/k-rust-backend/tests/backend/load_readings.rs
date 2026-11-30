@@ -1270,11 +1270,14 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
 }
 
 /// At a constructor also declared `functional{}()` with no one-value sentence written (in a
-/// kompiled text, the prelude's `kseq` and `dotk`), the step's at most one value rests on
-/// kk:t400-ctor-functional's `one-value` and on kk:t397's `functional-axiom` both, and a
-/// default-mode run records both (ruling a8); a strict run stops at the constructor's point.
+/// kompiled text, the prelude's `kseq` and `dotk`), no sentence speaks of it, so its at most one
+/// value is kk:t397's `functional-axiom` alone (ruling a8 (1), `value_count_reading`;
+/// superseding a8's earlier "both readings"). The run's other constructors (`pair`, `yes`) have
+/// their one-value sentences written, so the steps writing them rest on t400's `one-value`: a
+/// default-mode run records each reading at its own symbols, and a strict run stops at `twice`,
+/// where `m(z())`'s repeated use asks kk:t397's point.
 #[test]
-fn a_functional_constructor_records_both_readings_where_its_one_value_is_used() {
+fn a_functional_constructor_rests_on_the_functional_axiom_alone_where_its_one_value_is_used() {
     let functional = value_count_definition(", functional{}()", "");
     assert_eq!(functional.load_readings(), []);
     let default = run_from(&functional, "dup{}(m{}(z{}()))", ReadingMode::Default);
@@ -1286,8 +1289,8 @@ fn a_functional_constructor_records_both_readings_where_its_one_value_is_used() 
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
-                if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                if rule_id == "twice" && *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
         ),
         "{strict:#?}"
     );

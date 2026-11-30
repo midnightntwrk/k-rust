@@ -165,6 +165,11 @@ proptest! {
             .collect::<Substitution>();
         let subject = substitute(&pattern, &instance);
         prop_assert!(subject.attributes().variables.is_empty());
+        // Binding a variable to a ground constructor term uses its one value; the generated
+        // constructors are written with their F1 sentences, so that count is kk:t400's
+        // `one-value` (ruling a8 (1)), which work outside every run withholds. Syntactic
+        // matching, not that count, is the property, so it runs in a default-mode scope.
+        let _run = crate::support::default_run();
         match match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject) {
             MatchResult::Success(found) => {
                 prop_assert_eq!(substitute(&pattern, &found), subject);

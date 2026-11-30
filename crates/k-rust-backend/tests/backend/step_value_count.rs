@@ -172,14 +172,16 @@ fn named(ids: &[&str]) -> NamedReadings {
     NamedReadings::from_ids(ids).expect("the readings are named")
 }
 
-/// `q => g` with `g` written `functional{}()`: kk:t397's `functional-axiom` fixes `g()`'s count
-/// to one whatever t400 reads (TEST.md item 4), so kk:t397 is asked first and t400 is not asked
-/// where it reads. Default mode ends at `g` recording `functional-axiom` and not `one-value`;
-/// strict mode with no named reading stops at the step, at kk:t397, the end being open on both;
-/// a strict run under either named reading ends at `g`, recording that reading alone (under
-/// `one-value`, kk:t397's stop is withdrawn).
+/// `q => g` with `g` written `functional{}()` and no one-value sentence: no sentence speaks of
+/// `g`, so the attribute is kk:t397's, whose `functional-axiom` reads it as the sentence
+/// `∃y. g() = y`, and that is the one reading `g()`'s count rests on (ruling a8 (1),
+/// `value_count_reading`); t400 is not asked. Default mode ends at `g` recording
+/// `functional-axiom` and not `one-value`; strict mode with no named reading stops at the step,
+/// at kk:t397; a strict run naming `functional-axiom` ends at `g` recording it alone; a strict
+/// run naming `one-value` alone stops at kk:t397 too, since t400's reading does not state this
+/// count.
 #[test]
-fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_first() {
+fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
     let definition = definition_of(FUNCTIONAL_TEXT);
     let g = internal_term(&definition, "g{}()");
     let run = |mode, ids: &[&str]| leaves(&definition, "q{}()", mode, named(ids));
@@ -213,7 +215,8 @@ fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_first() {
     );
     let t400 = run(ReadingMode::Strict, &["kk:t400-ctor-functional#one-value"]);
     assert!(
-        ends_at_g_with(&t400, ONE_VALUE, FUNCTIONAL_AXIOM),
+        matches!(t400.as_slice(), [(term, _, Some(point))]
+            if *term != g && point == "functional-attribute-meaning"),
         "{t400:#?}"
     );
     // krust has no code path under `stated-laws-only`: no run is named it.
@@ -223,15 +226,14 @@ fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_first() {
     ));
 }
 
-/// `injective{}()` states no value count (kk:t493's `injectivity-unless-equated`), so `r => h`
-/// rests on t400's `one-value`; and `s => m(b)` writes `b` beside the functional `m`, whose
-/// count kk:t397 does not fix, so it too rests on `one-value` alone. Each ends at its final in
+/// `injective{}()` states no value count (kk:t493's `injectivity-unless-equated`), and nothing
+/// else is written of `h`, so `r => h` rests on t400's `one-value` alone. It ends at `h` in
 /// default mode recording `one-value` and not `functional-axiom`, and a strict run stops at
 /// `constructor-term-value-count`.
 #[test]
-fn an_injective_term_and_a_mixed_right_side_rest_on_one_value() {
+fn an_injective_term_rests_on_one_value() {
     let definition = definition_of(FUNCTIONAL_TEXT);
-    for (start, end) in [("r{}()", "h{}()"), ("s{}()", "m{}(b{}())")] {
+    for (start, end) in [("r{}()", "h{}()")] {
         let end = internal_term(&definition, end);
         let default = leaves(
             &definition,
@@ -256,6 +258,51 @@ fn an_injective_term_and_a_mixed_right_side_rest_on_one_value() {
             "{start}: {strict:#?}"
         );
     }
+}
+
+/// `s => m(b)` writes `b`, of which nothing is written (t400's `one-value`), beside `m`, written
+/// `functional{}()` with no one-value sentence (kk:t397's `functional-axiom`): each application's
+/// count rests on the one reading its symbol's written facts choose (ruling a8 (1)), so the step
+/// rests on both. Default mode ends at `m(b)` recording both; a strict run naming nothing stops
+/// at `functional-attribute-meaning`, asked first; one naming `functional-axiom` alone stops at
+/// `constructor-term-value-count`; one naming both ends at `m(b)`.
+#[test]
+fn a_mixed_right_side_rests_on_each_applications_reading() {
+    let definition = definition_of(FUNCTIONAL_TEXT);
+    let end = internal_term(&definition, "m{}(b{}())");
+    let run = |mode, ids: &[&str]| leaves(&definition, "s{}()", mode, named(ids));
+    let default = run(ReadingMode::Default, &[]);
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings) && has(readings, FUNCTIONAL_AXIOM)),
+        "{default:#?}"
+    );
+    for (ids, stop) in [
+        (&[][..], "functional-attribute-meaning"),
+        (
+            &["kk:t397-functional-attribute-alone#functional-axiom"][..],
+            POINT,
+        ),
+    ] {
+        let strict = run(ReadingMode::Strict, ids);
+        assert!(
+            matches!(strict.as_slice(), [(term, _, Some(point))]
+                if *term != end && point == stop),
+            "{ids:?}: {strict:#?}"
+        );
+    }
+    let both = run(
+        ReadingMode::Strict,
+        &[
+            "kk:t397-functional-attribute-alone#functional-axiom",
+            "kk:t400-ctor-functional#one-value",
+        ],
+    );
+    assert!(
+        matches!(both.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings) && has(readings, FUNCTIONAL_AXIOM)),
+        "{both:#?}"
+    );
 }
 
 /// `a => b` with `b` selected: default mode ends at `b` recording `one-value`; strict mode stops

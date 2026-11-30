@@ -21,6 +21,15 @@ pub const FUNCTIONAL_AXIOM: k_rust_backend::open_point::ParameterReading =
         reading: "functional-axiom",
     };
 
+/// kk:t400-ctor-functional's reading `one-value`, as a scope records it: the count of an
+/// application of a constructor the reader's test selects whose one-value sentence (form F1) is
+/// written, whatever `functional{}()` says (ruling a8 (1), `value_count_reading`).
+pub const ONE_VALUE: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading {
+        parameter: "constructor-term-value-count",
+        reading: "one-value",
+    };
+
 /// A default-mode reading scope, for a test whose answer rests on the one value or the rigid
 /// normal forms of a head declared `functional{}()` alone: outside every run that answer
 /// withholds (it must hold in every reading, ticket `krust-load-claims-carry-readings`), and a

@@ -56,20 +56,17 @@ fn term_exhausted(limit: usize) -> BackendDiagnostic {
 }
 
 /// The reading a default run records on the path of a step whose successor holds an application
-/// these fixtures' constructors write: each is declared `functional{}()`, so kk:t397's
-/// `functional-axiom` fixes the successor's count (t400, asked first at
-/// `functional-attribute-meaning`).
-fn functional_axiom() -> BackendDiagnostic {
-    BackendDiagnostic::ParameterReading(k_rust_backend::open_point::ParameterReading {
-        parameter: "functional-attribute-meaning",
-        reading: "functional-axiom",
-    })
+/// these fixtures' constructors write: each is a constructor the reader's test selects with its
+/// one-value sentence (form F1) written, so kk:t400's `one-value` fixes the successor's count,
+/// whatever `functional{}()` says (ruling a8 (1)).
+fn one_value() -> BackendDiagnostic {
+    BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE)
 }
 
-/// [`functional_axiom`] followed by `diagnostics`: the path facts of a path whose step wrote a
+/// [`one_value`] followed by `diagnostics`: the path facts of a path whose step wrote a
 /// constructor, with the reading first.
 fn counted(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<BackendDiagnostic> {
-    std::iter::once(functional_axiom())
+    std::iter::once(one_value())
         .chain(diagnostics)
         .collect()
 }
@@ -119,7 +116,7 @@ fn target_where(definition: &BackendDefinition, symbol: &str) -> Pattern {
 /// A Final search whose only result exhausted the budget returns that state with the
 /// exhaustion, with no collector around the call, and reports no incompleteness: exhaustion
 /// loses no successor. The step to it writes the constructor `held`, so its path also records
-/// [`functional_axiom`], first.
+/// [`one_value`], first.
 #[test]
 fn a_final_state_carries_the_budget_exhaustion_of_its_path() {
     let definition = growing_definition(false);
@@ -135,7 +132,7 @@ fn a_final_state_carries_the_budget_exhaustion_of_its_path() {
 }
 
 /// Only the state whose path reached the exhausting equation carries its diagnostic. Both steps
-/// write a constructor declared `functional{}()`, so both paths record [`functional_axiom`].
+/// write a constructor whose one-value sentence is written, so both paths record [`one_value`].
 #[test]
 fn state_search_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let definition = growing_definition(true);
@@ -152,7 +149,7 @@ fn state_search_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
 }
 
 /// Each path witness carries its own path's diagnostics: the exhaustion on the path to `held`
-/// only, [`functional_axiom`] on both (each step writes a functional constructor).
+/// only, [`one_value`] on both (each step writes a constructor whose F1 is written).
 #[test]
 fn path_search_attributes_a_diagnostic_to_the_witness_that_emitted_it_only() {
     let definition = growing_definition(true);
@@ -377,12 +374,12 @@ fn an_undecided_match_reports_its_diagnostics_on_the_incomplete_entry() {
             };
             let expected = match head(&state.pattern) {
                 "b" => vec![
-                    functional_axiom(),
+                    one_value(),
                     stall_predicates.clone(),
                     stall_rule.clone(),
                 ],
                 "c" => vec![
-                    functional_axiom(),
+                    one_value(),
                     stall_predicates.clone(),
                     norm_rule.clone(),
                     stall_rule.clone(),

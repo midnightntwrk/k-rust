@@ -1415,6 +1415,11 @@ endmodule []",
             validity: Ok(Validity::Contingent),
         };
         let mut fresh = FreshCounter::default();
+        // The step to `heated(id())` writes a constructor written with its F1 sentence, whose
+        // count rests on kk:t400's `one-value` (ruling a8 (1)), which work outside every run
+        // withholds. That count is not this test's subject, so the step runs in a default-mode
+        // scope, which takes it.
+        let _run = crate::support::default_run();
         let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
         if binds {
             let RewriteResult::Branch { branches, .. } = result else {
@@ -8000,11 +8005,33 @@ fn assert_indeterminate_on_unevaluated_prepare(result: &ExecutionResult) {
     );
 }
 
+/// The reading a default run of `equation_requires_budget_definition` records beside its other
+/// diagnostics: its constructors (`stackState`, `cons`, `nil`) are written with their one-value
+/// sentences (form F1), so the run's use of their terms' one value rests on kk:t400's
+/// `one-value` (ruling a8 (1)), not on a budget.
+fn budget_run_reading() -> BackendDiagnostic {
+    BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE)
+}
+
+/// `diagnostics` without [`budget_run_reading`], after asserting it is among them.
+fn without_budget_run_reading(diagnostics: &[BackendDiagnostic]) -> Vec<BackendDiagnostic> {
+    assert!(
+        diagnostics.contains(&budget_run_reading()),
+        "the run records t400's one-value: {diagnostics:?}"
+    );
+    diagnostics
+        .iter()
+        .filter(|diagnostic| **diagnostic != budget_run_reading())
+        .cloned()
+        .collect()
+}
+
 /// The diagnostics are exactly one budget exhaustion over `Predicates` for each `prepare`
-/// equation, each qualified by the equation it left unapplied; the repeated attempts on the same
-/// redex report the same fact once.
+/// equation, each qualified by the equation it left unapplied, beside [`budget_run_reading`]; the
+/// repeated attempts on the same redex report the same fact once.
 fn assert_only_prepare_exhaustions(run: &EquationRequiresRun, limit: usize) {
-    let diagnostics = run.diagnostics.as_slice();
+    let diagnostics = without_budget_run_reading(&run.diagnostics);
+    let diagnostics = diagnostics.as_slice();
     let exhaustion = BackendDiagnostic::SimplificationBudgetExhausted {
         limit,
         subject: BudgetSubject::Predicates,
@@ -8036,7 +8063,7 @@ fn equation_requires_budget_exhaustion_is_diagnosed_and_keeps_the_halt() {
     // The single leaf's path emitted every diagnostic; it records each distinct one once, so the
     // budget exhaustion the two qualified rules share appears once, before both qualifiers.
     let mut path = Vec::new();
-    for diagnostic in &run.diagnostics {
+    for diagnostic in &without_budget_run_reading(&run.diagnostics) {
         if !path.contains(diagnostic) {
             path.push(diagnostic.clone());
         }
@@ -8044,9 +8071,13 @@ fn equation_requires_budget_exhaustion_is_diagnosed_and_keeps_the_halt() {
     assert_eq!(path.len(), 3, "{path:?}");
     // The step that reached it left an undefined sub-case beside it (`leaves[0]`, where
     // `\ceil(prepare(S))` fails), whose right-hand side may have no value and whose instances no
-    // solver refutes: it took `applied-blocks`, recorded first.
+    // solver refutes: it took `applied-blocks`, recorded first. The leaf's path records
+    // [`budget_run_reading`] too.
     path.insert(0, applied_blocks_reading());
-    assert_eq!(run.result.leaves[1].diagnostics, path);
+    assert_eq!(
+        without_budget_run_reading(&run.result.leaves[1].diagnostics),
+        path
+    );
 }
 
 #[test]
@@ -8076,7 +8107,7 @@ fn equation_requires_within_budget_emits_no_exhaustion() {
     );
 
     assert_prepare_evaluates_to(&run.result, "ok");
-    assert_eq!(run.diagnostics, []);
+    assert_eq!(run.diagnostics, [budget_run_reading()]);
 }
 
 fn assert_prepare_evaluates_to(result: &ExecutionResult, expected: &str) {
@@ -8104,7 +8135,7 @@ fn assert_ground_function_requires_run_to_their_value(depth: usize) {
     );
 
     assert_prepare_evaluates_to(&run.result, "overflow");
-    assert_eq!(run.diagnostics, []);
+    assert_eq!(run.diagnostics, [budget_run_reading()]);
     let bound = 4 * depth as u64 + 64;
     for counter in [Counter::SimplifyRounds, Counter::SimplifyEquationAttempts] {
         let observed = run.counters.get(counter);
@@ -9234,10 +9265,11 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
             leaf.diagnostics.clone(),
         )
     };
-    // Every step here writes a constructor, so both paths record the step's t400 reading
-    // ([`functional_axiom_read`]) once, first; the absorbing leaf holds it once.
+    // Every step here writes a constructor `search_definition` writes with its one-value
+    // sentence (form F1), so both paths record the step's t400 reading, `one-value`, once,
+    // first; the absorbing leaf holds it once.
     let counted = |diagnostics: &[BackendDiagnostic]| {
-        std::iter::once(functional_axiom_read())
+        std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
             .chain(diagnostics.iter().cloned())
             .collect::<Vec<_>>()
     };
@@ -9279,10 +9311,10 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
         };
         let c = internal_term(&definition, "c{}()");
         // Both steps write a constructor (`c`, and `a` under `norm`, whose successor `c` the
-        // step introduced), so every path records the step's t400 reading
-        // ([`functional_axiom_read`]) first; the merged leaf holds it once.
+        // step introduced), each written with its one-value sentence (form F1), so every path
+        // records the step's t400 reading, `one-value`, first; the merged leaf holds it once.
         let counted = |diagnostics: &[BackendDiagnostic]| {
-            std::iter::once(functional_axiom_read())
+            std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
                 .chain(diagnostics.iter().cloned())
                 .collect::<Vec<_>>()
         };
@@ -14281,6 +14313,10 @@ fn unifies_kequal_operands_when_matching_true() {
         constraints: Vec::new(),
     };
     let mut fresh = FreshCounter::default();
+    // Unifying with `chosen()`, a constructor written with its F1 sentence, uses its one value,
+    // kk:t400's `one-value` (ruling a8 (1)), which work outside every run withholds; the K
+    // equality, not that count, is this test's subject.
+    let _run = crate::support::default_run();
 
     let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
         panic!("true K equality should unify its operands");
@@ -14433,6 +14469,9 @@ fn negates_kequal_operand_unification_when_matching_false() {
     };
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
+    // As in `unifies_kequal_operands_when_matching_true`: `chosen()`'s one value is t400's
+    // `one-value`, not this test's subject, so the step runs in a default-mode scope.
+    let _run = crate::support::default_run();
 
     let RewriteResult::Branch {
         branches,
@@ -14477,6 +14516,9 @@ fn constrains_configuration_kequal_operands_when_matching_true() {
     };
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
+    // As in `unifies_kequal_operands_when_matching_true`: `chosen()`'s one value is t400's
+    // `one-value`, not this test's subject, so the step runs in a default-mode scope.
+    let _run = crate::support::default_run();
 
     let RewriteResult::Branch {
         branches,

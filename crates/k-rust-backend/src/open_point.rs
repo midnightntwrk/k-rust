@@ -2921,6 +2921,11 @@ pub(crate) struct WrittenCountFacts {
 ///   the test does not select, and t400 does not reach a symbol that is neither selected nor
 ///   a constructor (a function's `functional{}()` alone is asked elsewhere,
 ///   `term::SymbolAttributes::one_value_rests_on_functional_axiom`).
+///
+/// Known gap, ticket KK-KRUST-L3-SELECTED-WITHOUT-CONSTRUCTOR: a symbol the reader's test
+/// selects that is not written `constructor{}()` is asked through this chooser by the rewrite
+/// step's successor count only; the other sites (hooks, unification, matching, simplification)
+/// do not ask it for such a symbol.
 #[must_use]
 pub(crate) fn value_count_reading(facts: WrittenCountFacts) -> Option<ValueCountReading> {
     let WrittenCountFacts {
@@ -2938,6 +2943,10 @@ pub(crate) fn value_count_reading(facts: WrittenCountFacts) -> Option<ValueCount
     Some(if functional_written {
         ValueCountReading::FunctionalAxiom
     } else {
+        // Neither written, the symbol selected or a declared constructor (an unselected
+        // `constructor{}()` symbol included): kk:t396-ctor-attribute-alone (5) gives the lower
+        // bound itself and sends the upper bound to t400's point by its own words, so the at
+        // most one value is t400's one-value.
         ValueCountReading::ConstructorOneValue
     })
 }

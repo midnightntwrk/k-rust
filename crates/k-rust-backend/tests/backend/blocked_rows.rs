@@ -238,6 +238,34 @@ fn assert_steps_on_functional_axiom(definition: &BackendDefinition, initial: &st
     }
 }
 
+/// [`assert_steps_on_functional_axiom`] where the step's successor mixes constructors of both
+/// kinds (ruling a8 (1), `value_count_reading`): some declared `functional{}()` with no
+/// one-value sentence, whose count is kk:t397's `functional-axiom`, and some the reader's test
+/// selects with their one-value sentence (form F1) written, whose count is t400's `one-value`
+/// whatever `functional{}()` says. The step rests on both: a default run records both, a strict
+/// run names both to take it, and nothing else is read.
+fn assert_steps_on_both_readings(definition: &BackendDefinition, initial: &str, end: &str) {
+    let end = internal_term(definition, end);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let named = match mode {
+            ReadingMode::Strict => NamedReadings::from_ids(&[FUNCTIONAL_AXIOM_ID, ONE_VALUE_ID])
+                .expect("the readings are named"),
+            _ => NamedReadings::default(),
+        };
+        let leaves = run_under(definition, initial, mode, named);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == end
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && leaf.readings() == [ONE_VALUE, FUNCTIONAL_AXIOM]
+                    && leaf.diagnostics.len() == 2
+            ),
+            "{initial} {mode:?}: {leaves:#?}"
+        );
+    }
+}
+
 /// Each leaf of the run of `definition` from `initial` in reading mode `mode`: its halt, its
 /// term, and how many diagnostics (parameter readings and marks included) its path carries.
 fn leaves(
@@ -2011,10 +2039,11 @@ fn a_cell_injected_into_its_set_collection_unifies_and_rewrites_as_the_one_insta
     );
     assert!(scope.readings().contains(&ONE_VALUE), "{:?}", scope.readings());
     drop(scope);
-    // Each step writes constructors declared `functional{}()`: it records `functional-axiom`
-    // (t400) and nothing of the cell collection.
-    assert_steps_on_functional_axiom(&definition, "put{}(x{}())", "done{}(cellSetItem{}(x{}()))");
-    assert_steps_on_functional_axiom(
+    // Each step's successor holds `done` or `got`, written `functional{}()` with no one-value
+    // sentence (`functional-axiom`), and the instance `x()`, written with its F1 sentence
+    // (`one-value`): it records both and nothing of the cell collection.
+    assert_steps_on_both_readings(&definition, "put{}(x{}())", "done{}(cellSetItem{}(x{}()))");
+    assert_steps_on_both_readings(
         &definition,
         "take{}(inj{SortXCell{}, SortXCellSet{}}(x{}()))",
         "got{}(x{}())",
@@ -2410,10 +2439,11 @@ fn a_cell_injected_into_its_list_collection_is_the_one_instance_list() {
     );
     assert!(scope.readings().contains(&ONE_VALUE), "{:?}", scope.readings());
     drop(scope);
-    // Each step writes constructors declared `functional{}()`: it records `functional-axiom`
-    // (t400) and nothing of the cell collection.
-    assert_steps_on_functional_axiom(&definition, "put{}(a{}())", &format!("done{{}}({one})"));
-    assert_steps_on_functional_axiom(
+    // Each step's successor holds `done` or `got`, written `functional{}()` with no one-value
+    // sentence (`functional-axiom`), and the instance `a()`, written with its F1 sentence
+    // (`one-value`): it records both and nothing of the cell collection.
+    assert_steps_on_both_readings(&definition, "put{}(a{}())", &format!("done{{}}({one})"));
+    assert_steps_on_both_readings(
         &definition,
         &format!("take{{}}({injected})"),
         "got{}(a{}())",
@@ -2557,6 +2587,7 @@ fn a_binder_middle_substitution_records_its_variable_position() {
                         reading: "variable-last",
                     },
                     ONE_VALUE,
+                    FUNCTIONAL_AXIOM,
                     SUBSTITUTION_VARIABLE_LAST,
                 ]
         ),
@@ -2621,12 +2652,19 @@ fn a_binder_middle_capture_keeps_the_inserted_variable_free() {
                         reading: "variable-last",
                     },
                     ONE_VALUE,
+                    FUNCTIONAL_AXIOM,
                     SUBSTITUTION_VARIABLE_LAST,
                 ]
         ),
         "{default:#?}"
     );
 }
+
+/// The step `go(B) => done(B[REPLACEMENT / VARIABLE])` of [`binder_middle_text`] to a successor
+/// holding `letE` rests on two counts (ruling a8 (1)): `done`'s, a constructor of which nothing
+/// is written, is t400's `one-value`; `letE`'s, written `functional{}()` with no one-value
+/// sentence, is kk:t397's `functional-axiom`.
+const BINDER_STEP_COUNTS: [ParameterReading; 2] = [ONE_VALUE, FUNCTIONAL_AXIOM];
 
 /// The reading `substitution-variable-position#variable-last`.
 const SUBSTITUTION_VARIABLE_LAST: ParameterReading = ParameterReading {
@@ -2678,16 +2716,21 @@ fn a_binder_middle_holding_neither_kvar_reads_no_row() {
     let body = let_in("x", &exp_var("w"), &exp_var("x"));
     let definition = binder_middle_text(&exp_var("y"), "x");
     let unchanged = internal_term(&definition, &format!("done{{}}({body})"));
-    // The step writes `done`, a constructor with no one-value sentence: its count rests on
-    // `one-value` (t400), which the strict run names; no row of the substitution is read.
+    // The step's successor holds `done` and `letE`: it rests on [`BINDER_STEP_COUNTS`], which
+    // the strict run names; no row of the substitution is read.
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = executing_under(&definition, &body, mode, naming(ONE_VALUE_ID, mode));
+        let named = match mode {
+            ReadingMode::Strict => NamedReadings::from_ids(&[ONE_VALUE_ID, FUNCTIONAL_AXIOM_ID])
+                .expect("the readings are named"),
+            _ => NamedReadings::default(),
+        };
+        let leaves = executing_under(&definition, &body, mode, named);
         assert!(
             matches!(
                 leaves.as_slice(),
                 [leaf] if leaf.pattern.term == unchanged
                     && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings() == [ONE_VALUE]
+                    && leaf.readings() == BINDER_STEP_COUNTS
             ),
             "{mode:?}: {leaves:#?}"
         );
@@ -4315,6 +4358,14 @@ fn one_value_reading() -> (String, String) {
     )
 }
 
+/// [`FUNCTIONAL_AXIOM`] as [`read_leaves_under`] lists it.
+fn functional_axiom_reading() -> (String, String) {
+    (
+        FUNCTIONAL_AXIOM.parameter.to_owned(),
+        FUNCTIONAL_AXIOM.reading.to_owned(),
+    )
+}
+
 /// The hook `hook` on `arguments`, the rule's application of it from `start`, answers `end`
 /// only by reading `c()` as one element (kk:t400-ctor-functional's `one-value`): a default-mode
 /// run reaches `end` and records `one-value`, a strict run stops at constructor-term-value-count
@@ -4379,7 +4430,9 @@ fn assert_hook_reads_one_value(
 /// nothing ([`assert_hook_asks_nothing`]). The step leaves the application as `left` (the
 /// rule's right side), whose arguments hold `c()`: the step's own count of that occurrence,
 /// inside a function application the normalization may rewrite, rests on `one-value` (t400),
-/// so a default-mode run records it and a strict run naming it (case (b)) reaches `left`.
+/// and its count of `left`'s head `doneM`, written `functional{}()` with no one-value sentence,
+/// on kk:t397's `functional-axiom` (ruling a8 (1)), so a default-mode run records both and a
+/// strict run naming both (case (b)) reaches `left`.
 fn assert_hook_gives_no_answer(
     definition: &BackendDefinition,
     start: &str,
@@ -4389,10 +4442,17 @@ fn assert_hook_gives_no_answer(
 ) {
     let left_term = internal_term(definition, left);
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = read_leaves_under(definition, start, mode, naming(ONE_VALUE_ID, mode));
+        let named = match mode {
+            ReadingMode::Strict => NamedReadings::from_ids(&[ONE_VALUE_ID, FUNCTIONAL_AXIOM_ID])
+                .expect("the readings are named"),
+            _ => NamedReadings::default(),
+        };
+        let leaves = read_leaves_under(definition, start, mode, named);
         assert!(
             matches!(leaves.as_slice(), [(term, readings, None)]
-                if *term == left_term && readings.contains(&one_value_reading())),
+                if *term == left_term
+                    && readings.contains(&one_value_reading())
+                    && readings.contains(&functional_axiom_reading())),
             "{start} {mode:?}: {leaves:#?}"
         );
     }
