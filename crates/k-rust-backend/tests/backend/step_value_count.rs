@@ -665,7 +665,11 @@ fn a_written_selected_application_normalization_evaluates_away_rests_on_no_count
 /// `pick(A, B) = B` and `size(X) = 1`, each `function{}()` and `total{}()`.
 /// `wrap(X) => keep(X, size(done(z())))`: the written `done(z())` is evaluated away and the
 /// successor is the term bound to `X`. `swap(X) => pick(X, done(z()))`: the successor is the
-/// written `done(z())`, equal to the term bound to `X` from `swap(done(z()))`.
+/// written `done(z())`, equal to the term bound to `X` from `swap(done(z()))`. `mk() = done(z())`,
+/// `function{}()` and `total{}()`, and `again(X) => pick(X, pick(z(), mk()))`, whose written
+/// `z()` is evaluated away: the equation's right side is ground, so every evaluation of `mk()`
+/// gives the equation's own node. From `again(mk())`, the match binds `X` to that node, and the
+/// step's normalization gives the written `mk()` as the same node.
 const BOUND_TEXT: &str = r#"
 []
 module MAIN
@@ -673,6 +677,16 @@ module MAIN
   sort SortC{} []
   symbol wrap{}(SortC{}) : SortC{} [constructor{}()]
   symbol swap{}(SortC{}) : SortC{} [constructor{}()]
+  symbol again{}(SortC{}) : SortC{} [constructor{}()]
+  symbol mk{}() : SortC{} [function{}(), total{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortC{}, R}(mk{}(),\and{SortC{}}(done{}(z{}()), \top{SortC{}}()))
+  ) []
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(again{}(X:SortC{}), \top{SortC{}}()),
+      \and{SortC{}}(pick{}(X:SortC{}, pick{}(z{}(), mk{}())), \top{SortC{}}())
+  ) [label{}("given-as-the-bound-node")]
   symbol z{}() : SortC{} [constructor{}()]
   symbol done{}(SortC{}) : SortC{} [constructor{}()]
   symbol keep{}(SortC{}, SortInt{}) : SortC{} [function{}(), total{}()]
@@ -707,27 +721,40 @@ endmodule []
 "#;
 
 /// `wrap(done(z())) => keep(done(z()), size(done(z())))`: the successor is `done(z())`, the term
-/// the match bound to `X`, which was in the state before the step; the right side's variable
-/// denotes one element of it at each match, so it adds no count of its own, and the written
-/// `done(z())` is evaluated away. No run records `one-value`, and a strict run with no named
-/// reading ends at `done(z())`, though the successor holds a selected application.
+/// the match bound to `X`, and the written `done(z())` is evaluated away, so by meaning the step
+/// rests on no count. The gate reads by position (`Term::introduced_selected_count`), and the
+/// root `keep` is a function the normalization rewrote: nothing in the normalized `done(z())`
+/// says it came from `X` and not from the written side, as `pick`'s does in
+/// `again(X) => pick(X, pick(z(), mk()))` below. So this is an over-ask, pinned as one: a default-mode run
+/// ends at `done(z())` recording `one-value`, and a strict run with no named reading stops at the
+/// count. Telling it apart needs the normalization to say which argument an equation gave.
 #[test]
-fn a_bound_selected_application_beside_a_written_one_evaluated_away_rests_on_no_count() {
+fn a_bound_selected_application_beside_a_written_one_evaluated_away_is_an_over_ask() {
     let definition = definition_of(BOUND_TEXT);
     let end = internal_term(&definition, "done{}(z{}())");
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = leaves(
-            &definition,
-            "wrap{}(done{}(z{}()))",
-            mode,
-            NamedReadings::default(),
-        );
-        assert!(
-            matches!(leaves.as_slice(), [(term, readings, None)]
-                if *term == end && !one_value(readings)),
-            "{mode:?}: {leaves:#?}"
-        );
-    }
+    let start = "wrap{}(done{}(z{}()))";
+    let default = leaves(
+        &definition,
+        start,
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings)),
+        "{default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        start,
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(_, readings, Some(point))]
+            if point == POINT && !one_value(readings)),
+        "{strict:#?}"
+    );
 }
 
 /// `swap(done(z())) => pick(done(z()), done(z()))`: the successor is the written `done(z())`,
@@ -738,6 +765,41 @@ fn a_written_selected_application_equal_to_a_bound_one_rests_on_one_value() {
     let definition = definition_of(BOUND_TEXT);
     let end = internal_term(&definition, "done{}(z{}())");
     let start = "swap{}(done{}(z{}()))";
+    let default = leaves(
+        &definition,
+        start,
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings)),
+        "{default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        start,
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(_, readings, Some(point))]
+            if point == POINT && !one_value(readings)),
+        "{strict:#?}"
+    );
+}
+
+/// `again(done(z())) => pick(done(z()), pick(z(), done(z())))`, the start `again(mk())`
+/// normalized to `again(done(z()))`: the written `z()` is evaluated away, and the successor is the written `mk()`'s `done(z())`, whose count is the
+/// step's, though its normalization gives it as the very node the match bound to `X` (the
+/// equation's ground right side, which the start's normalization gave too). A gate that told
+/// bound from introduced by node identity took the step asking nothing. Default mode ends at
+/// `done(z())` recording `one-value`; a strict run with no named reading stops at the count.
+#[test]
+fn a_written_application_given_as_the_bound_node_still_rests_on_one_value() {
+    let definition = definition_of(BOUND_TEXT);
+    let end = internal_term(&definition, "done{}(z{}())");
+    let start = "again{}(mk{}())";
     let default = leaves(
         &definition,
         start,

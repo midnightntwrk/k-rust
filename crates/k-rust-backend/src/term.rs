@@ -2959,67 +2959,94 @@ impl Term {
     }
 
     /// [`Self::written_selected_count`] of the applications in this term, a rewrite step's
-    /// normalized successor, that the step introduced, asking nothing: every application of a
-    /// selected symbol in it but those that are nodes of `bound`, the terms the step's match
-    /// bound to the variables of `written`, the rule's right side as written.
+    /// normalized successor, that the step introduced, asking nothing. Read by position: this
+    /// term is walked beside `written`, the rule's right side as written, from the root, and
+    /// each position is told by what the right side writes there.
     ///
-    /// A variable of the right side denotes one element at each match, whatever the term bound
-    /// to it, so an application the match bound adds no count of its own: it was in the state
-    /// before the step, and its count is not the step's question. The normalization is a chain of
-    /// equalities that leaves the nodes it does not rewrite in place (a term is rebuilt only
-    /// where a part of it changed), so a node of a bound term found in the normalized term was
-    /// bound by the match, with everything below it. Identity is the test, not equality: an
-    /// application the right side writes may equal one the match bound, and its count is still
-    /// the step's. A ground part of the right side is the rule's own node in every instance, so
-    /// an earlier step of the rule may have put it in the state, where the match can bind it: a
-    /// node of `written` is never taken as bound. Every other node, one the normalization built
-    /// included (a written application whose arguments it rewrote, or one an equation gives), is
-    /// taken as introduced: a rebuilt node may come from a written application, and nothing in
-    /// it says it does not.
+    /// - A position the walk follows is one where `written` and this term apply the same symbol
+    ///   to as many arguments, at the same sort arguments, and `followed` says the normalization
+    ///   rewrites no application of that head at its root (an injection: the same sorts on both
+    ///   sides, and `followed` holds of it). The normalization is a chain of equalities that
+    ///   rewrites a node at its root or rebuilds it from its rewritten arguments, so at a
+    ///   followed position this term's node is the written node rebuilt, and its arguments stand
+    ///   where the written arguments stood. Its application is the step's own, and its count is
+    ///   asked where its symbol is selected, an application equal to one the match bound
+    ///   included: it is another occurrence.
+    /// - A position where `written` holds a variable that `bound`, the step's match, binds, and
+    ///   this term holds the term bound to it, adds no count: below followed positions only, it
+    ///   is the bound term as the state held it, and the variable denotes one element of it at
+    ///   each match. Where the normalization rewrote it there, it is read as below.
+    /// - Every other position (a head `followed` leaves out, a function's application above all,
+    ///   whose equations may give the bound term or a written one; a collection; a head the
+    ///   normalization changed; a variable the match does not bind) is read whole: every selected
+    ///   application in this term there is taken as introduced, the bound ones included. That is
+    ///   an over-ask, where the normalization took apart what the right side wrote: nothing in
+    ///   the normalized term says which of its nodes came from the bound terms, and a node
+    ///   identical to a bound one may still be the step's (an equation's ground right side is
+    ///   its own node at every evaluation, and a recorded normal form is served as recorded).
     #[must_use]
-    pub(crate) fn introduced_selected_count<'a>(
+    pub(crate) fn introduced_selected_count(
         &self,
-        bound: impl IntoIterator<Item = &'a Term>,
         written: &Term,
+        bound: &crate::substitution::Substitution,
+        followed: &dyn Fn(&Term) -> bool,
     ) -> Option<WrittenSelectedCount> {
-        self.written_selected_count()?;
-        let address = |term: &Term| Arc::as_ptr(&term.0);
-        let selected_nodes = |root: &Term, into: &mut rustc_hash::FxHashSet<*const TermData>| {
-            let mut pending = vec![root];
-            while let Some(term) = pending.pop() {
-                if let TermKind::Application { symbol, .. } = term.kind()
-                    && symbol.attributes.t400_selected
-                {
-                    into.insert(address(term));
-                }
-                pending.extend(immediate_children(term.kind()));
-            }
-        };
-        let mut written_nodes = rustc_hash::FxHashSet::default();
-        selected_nodes(written, &mut written_nodes);
-        let mut bound_nodes = rustc_hash::FxHashSet::default();
-        for term in bound {
-            selected_nodes(term, &mut bound_nodes);
-        }
-        bound_nodes.retain(|node| !written_nodes.contains(node));
-        if bound_nodes.is_empty() {
-            return self.written_selected_count();
-        }
         let mut count = None;
-        let mut pending = vec![self];
-        while let Some(term) = pending.pop() {
-            if let TermKind::Application { symbol, .. } = term.kind()
-                && symbol.attributes.t400_selected
-            {
-                if bound_nodes.contains(&address(term)) {
-                    continue;
+        let mut pending = vec![(written, self)];
+        while let Some((written, term)) = pending.pop() {
+            let found = match (written.kind(), term.kind()) {
+                (TermKind::Variable(variable), _)
+                    if bound.get(variable).is_some_and(|value| value == term) =>
+                {
+                    None
                 }
-                if !symbol.attributes.t400_functional {
-                    return Some(WrittenSelectedCount::ConstructorReading);
+                (
+                    TermKind::Application {
+                        symbol: written_symbol,
+                        sort_arguments: written_sorts,
+                        arguments: written_arguments,
+                    },
+                    TermKind::Application {
+                        symbol,
+                        sort_arguments,
+                        arguments,
+                    },
+                ) if symbol.name == written_symbol.name
+                    && sort_arguments == written_sorts
+                    && arguments.len() == written_arguments.len()
+                    && followed(written) =>
+                {
+                    pending.extend(written_arguments.iter().zip(arguments));
+                    symbol.attributes.t400_selected.then_some(
+                        if symbol.attributes.t400_functional {
+                            WrittenSelectedCount::FunctionalAttribute
+                        } else {
+                            WrittenSelectedCount::ConstructorReading
+                        },
+                    )
                 }
-                count = Some(WrittenSelectedCount::FunctionalAttribute);
+                (
+                    TermKind::Injection {
+                        source: written_source,
+                        target: written_target,
+                        term: written_inner,
+                    },
+                    TermKind::Injection {
+                        source,
+                        target,
+                        term: inner,
+                    },
+                ) if source == written_source && target == written_target && followed(written) => {
+                    pending.push((written_inner, inner));
+                    None
+                }
+                _ => term.written_selected_count(),
+            };
+            match found {
+                Some(WrittenSelectedCount::ConstructorReading) => return found,
+                Some(WrittenSelectedCount::FunctionalAttribute) => count = found,
+                None => {}
             }
-            pending.extend(immediate_children(term.kind()));
         }
         count
     }

@@ -7175,7 +7175,7 @@ mod set_overlap_readings {
                 leaves(&plain)
                     .iter()
                     // Each counted state's step writes a constructor, whose count it rests on.
-                    .all(|leaf| leaf.2 == stepped(&[CARRIES]) && leaf.3.is_none()),
+                    .all(|leaf| leaf.2 == super::stepped(&[CARRIES]) && leaf.3.is_none()),
                 "{target}: {:?}",
                 leaves(&plain)
             );

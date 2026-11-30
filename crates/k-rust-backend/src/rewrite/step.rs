@@ -1545,7 +1545,8 @@ pub(super) fn rewrite_step_all(
 /// normalized term, every application the right side wrote was evaluated away (a function's
 /// equation discarding it), and the elements of what is left are fixed whatever t400 reads, a
 /// bound application being one element at each match (`Term::introduced_selected_count`, which
-/// tells them by node identity). Only then is the count asked, and of what the introduced
+/// tells them by position beside the written right side, and takes every selected application
+/// as introduced where the normalization took apart what the rule wrote). Only then is the count asked, and of what the introduced
 /// applications need: kk:t397's `functional-axiom` first where each is `functional{}()`.
 ///
 /// A default-mode run records the reading where the step is taken, on its paths (the reading is
@@ -1615,17 +1616,36 @@ fn successor_introduced_count(
     io: Option<&ExecutionIoState>,
     applied: &mut AppliedRule,
 ) -> Stoppable<Option<crate::term::WrittenSelectedCount>> {
+    // The heads whose applications the normalization rewrites only by rebuilding them from
+    // their arguments: a free constructor, outside an overload family, that no function or
+    // simplification equation is indexed at, and an injection where none is indexed at
+    // injections. None where an equation is indexed at a variable or a conjunction, which may
+    // rewrite any node.
+    let theories = [
+        definition.function_theory(),
+        definition.simplification_theory(),
+    ];
+    let indexed =
+        |index: &crate::rule::TermIndex| theories.iter().any(|theory| theory.contains_key(index));
+    let anything =
+        indexed(&crate::rule::TermIndex::Variable) || indexed(&crate::rule::TermIndex::And);
+    let followed = |node: &Term| {
+        !anything
+            && match node.kind() {
+                crate::term::TermKind::Application { symbol, .. } => {
+                    symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
+                        && symbol.attributes.overload_family.is_none()
+                        && !indexed(&crate::rule::term_index(node))
+                }
+                crate::term::TermKind::Injection { .. } => {
+                    !indexed(&crate::rule::TermIndex::Injection)
+                }
+                _ => false,
+            }
+    };
     let introduced = |applied: &AppliedRule, term: &Term| {
         let written = applied.written_right_side.0.as_ref()?;
-        let variables = &written.attributes().variables;
-        term.introduced_selected_count(
-            applied
-                .substitution
-                .iter()
-                .filter(|(variable, _)| variables.contains(variable))
-                .map(|(_, value)| value),
-            written,
-        )
+        term.introduced_selected_count(written, &applied.substitution, &followed)
     };
     if let Some(normalization) = &applied.normalized.0
         && normalization.is_of(&applied.pattern)
