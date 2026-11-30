@@ -5010,7 +5010,10 @@ fn cut_cell(evidence: &mut TestEvidence, cut: kink_native::execution::AnalysisCu
     evidence.end_readings.clear();
     evidence.payloads.clear();
     evidence.undefined_steps = false;
-    evidence.notes.across = Vec::new();
+    // The notes too, as a run the clock stops has none: the determinacy, observation and outcome
+    // the cut judgement read are no facts of the run, and a mutant's open determinacy decides a
+    // failed run's test ([`compared_run`]).
+    evidence.notes = RunNotes::default();
 }
 
 /// Plans `test` as a run stopped from outside ([`ExecutionFailureKind::Cancelled`],

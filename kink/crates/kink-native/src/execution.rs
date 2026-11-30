@@ -3702,14 +3702,17 @@ pub fn cancelling<R>(handle: &CancelHandle, work: impl FnOnce() -> R) -> R {
 /// takes: about ten seconds of simplification on a desktop core). A judgement of a run's leaves
 /// that ends polls far less (one simplification and one solver query per leaf or end), so in
 /// practice only analysis that does not end spends it. Where the budget cuts is the count of the
-/// analysis's polls, a function of its inputs and of this constant: a cell it cuts is `unknown`
-/// (kink-campaign `ExecutionFailureKind::AnalysisBound`), never a kill and never an agreement.
+/// analysis's polls, which does not depend on the host's speed or load; as for an invariant's work
+/// bound ([`crate::invariant`], "The work bound"), that count is not shown to be a function of the
+/// question alone. A cell it cuts is `unknown` (kink-campaign `ExecutionFailureKind::AnalysisBound`),
+/// never a kill and never an agreement. Not calibrated against kore.k's leaves: an honest analysis
+/// past it would make its cell `unknown`, never a wrong verdict.
 pub const ANALYSIS_POLLS: u64 = 10_000_000;
 
 /// What ended a post-run analysis made under an [`AnalysisScope`] before its answer.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum AnalysisCut {
-    /// Its work bound, [`ANALYSIS_POLLS`]: a function of the analysis's inputs.
+    /// Its work bound, [`ANALYSIS_POLLS`]: a count of polls, independent of the host's speed.
     Work,
     /// The scope's deadline, the deadline of the run it analyses: a wall clock, so a fact of the
     /// host's speed and load, read as a time limit of the run.

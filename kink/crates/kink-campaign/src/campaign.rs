@@ -271,8 +271,9 @@ pub enum ExecutionFailureKind {
     /// its ends, or a pair's judgement of the ends across the two definitions) spent its work
     /// bound (kink-native `ANALYSIS_POLLS`, `AnalysisScope`) before its answer, so the ends the
     /// comparison would read are not known: unknown, never a kill and never an agreement. The
-    /// cut is a function of the analysis's inputs and of the bound; an analysis the run's
-    /// deadline cut is a [`Self::TimeLimit`] instead, as the clock is the host's.
+    /// cut is a count of polls, independent of the host's speed (not shown to be a function of
+    /// the question alone, as an invariant's work bound is not); an analysis the run's deadline
+    /// cut is a [`Self::TimeLimit`] instead, as the clock is the host's.
     AnalysisBound,
 }
 
