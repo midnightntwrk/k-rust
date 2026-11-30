@@ -47,8 +47,8 @@ gives its why row's answer at both.
 What this control leaves out. eqk([ch(M)], [10]), 10 a key M binds: under rest ch(M) is 10 in some
 interpretations and 0 in others (t716 (7)), so the equality is true in some and false in others, eqk
 being total. Which end form that takes (the unnamed application, as rule t296-keq-unnamed gives ==K over
-an H1 unnamed value, or another) is not argued here. kore.k answers KK-EQ-SILENT there (krust krun,
-2026-11-30, a variant of this text with that third argument); that case is reported, not pinned here.
+an H1 unnamed value, or another) is not argued here; c2182-choiceeq2-t716-keq-bound-key argues it and
+pins it (the unnamed application, under the decided defaults).
 '''
 
 [[end]]

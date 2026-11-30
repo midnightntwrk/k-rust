@@ -7908,7 +7908,8 @@ module KORE-NATIVE
   // either zero is the positive zero, abs-zero; andBool at false, orBool at true), and kore.k does not
   // read which unnamed argument it is.
   //   ==K (and =/=K) at two arguments of one value each (valuesIn) whose match the matcher's facts
-  // leave undecided, where an unnamed value is held in either (unnHeld): KEQUAL.eq is a function
+  // leave undecided, where an unnamed value is held in either (unnHeld: an H1 hook's, read by
+  // hookUnnamedAt, or ch(M) at a range map of two or more keys, read by rmChUnnamed): KEQUAL.eq is a function
   // declared total (domains.md:2325), so its application is one element, true or false; the facts
   // decide neither, and the unnamed value's datum, which no sentence names, is what an equality of
   // it would need. The value is the unnamed application of ==K (rule t296-keq-unnamed). It is read
@@ -7944,7 +7945,29 @@ module KORE-NATIVE
   rule unnamedArg(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => hookUnnamedAt(h1Sym(Sy, At, G), facts(Fu, Di, In, At, Sy), G, Ps)
   rule unnamedArg(_, _) => false [owise]
-  rule unnHeld(Fa, P:KorePattern) => unnamedArg(Fa, P) orBool unnHeldIn(Fa, P)
+  rule unnHeld(Fa, P:KorePattern) => unnamedArg(Fa, P) orBool rmChUnnamed(Fa, P) orBool unnHeldIn(Fa, P)
+  //   A second unnamed value unnHeld reads (lane CHOICEEQ2): ch(M), ch hooked RANGEMAP.choice at the
+  // library's signature (rmChHead), where ch's value at M is the unnamed application itself. Under
+  // kk:t469-rangemap-element-choice-writings's decided choice-key and kk:t716-rangemap-choice-which-key's
+  // decided rest, at a range map binding two or more keys ch(M) is one key M binds in each
+  // interpretation, the same at every occurrence of M, and no sentence names which (t716 (2), (7)):
+  // one element the text names none of, the value [t716-choice-rest] gives (marker evRangeUnnamed,
+  // which rmOn turns into unnamedValue). ==K of it against a key M binds is then true in the
+  // interpretations that choose that key and false in the others, and KEQUAL.eq is a function declared
+  // total, so the application is one Bool no sentence names: kk:t296-total-silent-hook's unnamed value,
+  // the unnamed application of ==K (rule t296-keq-unnamed), through keqUnnBy's existing path. The fact
+  // is read from rmChoiceBy's own answer at M (M read as t716-choice-one-value reads it, rmShown, the
+  // facts alone), never from ch's name or a second statement of the key count, so a mutation of that
+  // answer (another key, a range, no value) changes this fact at once, as hookUnnamedAt's fact follows
+  // hookValue's. Where ch(M) is not unnamed (.RangeMap, one key, M not shown) it is false and the
+  // matcher's answer stands (keqBy).
+  syntax Bool ::= rmChUnnamed(Facts, KorePattern)         [function, total, symbol(rmChUnnamed)]
+                | rmChUnnamedBy(Bool, Facts, KorePattern) [function, total, symbol(rmChUnnamedBy)]
+  rule rmChUnnamed(Fa, P:KorePattern) => rmChUnnamedBy(rmChHead(Fa, P), Fa, P)
+  rule rmChUnnamedBy(false, _, _) => false
+  rule [t716-choice-keq-unnamed]: rmChUnnamedBy(true, Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(M:KorePattern, .KorePatterns)))
+    => rmChoiceBy(rmFactsCx(Fa), rmShown(noWhy, Fa, M)) ==K evRangeUnnamed
+  rule rmChUnnamedBy(_, _, _) => false [owise]   // rmChHead holds of a one-argument application only: none reaches it
   rule unnHeldIn(Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => unnHeldAll(Fa, Ps)
   rule unnHeldIn(_, _) => false [owise]
   rule unnHeldAll(_, .KorePatterns) => false
