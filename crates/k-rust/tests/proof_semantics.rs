@@ -3261,6 +3261,7 @@ fn partial_condition_correction_invalidates_saved_proofs_from_the_previous_readi
         allow_vacuous: false,
         providers: &[],
         reading_mode: k_rust::k_rust_backend::open_point::ReadingMode::Default,
+        named_readings: &[],
     };
     let previous = saved_proofs_digest_under_reading(
         &definition,
@@ -3275,11 +3276,12 @@ fn partial_condition_correction_invalidates_saved_proofs_from_the_previous_readi
 /// A proof saved in default reading mode may rest on readings of parameters of KCore's registry,
 /// which a strict-mode proof does not take: the saved proofs' digest names the reading mode, so
 /// proofs saved in one mode are not reused in the other, and it is the same digest for the same
-/// mode.
+/// mode. So with the named readings a run grants (`kprove --reading`): a proof made under a grant
+/// is not served to a run without it, and a run without grants keeps its digest.
 #[test]
 fn saved_proofs_are_keyed_on_the_reading_mode() {
     use k_rust::backend::proving::{ProofAssumptions, saved_proofs_digest};
-    use k_rust::k_rust_backend::open_point::ReadingMode;
+    use k_rust::k_rust_backend::open_point::{NamedReadings, ParameterReading, ReadingMode};
     let kore = compile(
         proof_sources::PARTIAL_EQUALITY_CONDITIONS,
         "PARTIAL-CONDITIONS-SPEC",
@@ -3287,7 +3289,7 @@ fn saved_proofs_are_keyed_on_the_reading_mode() {
     );
     let definition = k_rust::kore::parser::parse_definition(&kore).unwrap();
     let trusted = std::collections::BTreeSet::new();
-    let digest = |reading_mode| {
+    let granted = |reading_mode, named_readings: &[ParameterReading]| {
         saved_proofs_digest(
             &definition,
             "PARTIAL-CONDITIONS-SPEC",
@@ -3297,11 +3299,19 @@ fn saved_proofs_are_keyed_on_the_reading_mode() {
                 allow_vacuous: false,
                 providers: &[],
                 reading_mode,
+                named_readings,
             },
         )
     };
+    let digest = |reading_mode| granted(reading_mode, &[]);
     assert_ne!(digest(ReadingMode::Default), digest(ReadingMode::Strict));
     assert_eq!(digest(ReadingMode::Strict), digest(ReadingMode::Strict));
+    let grant =
+        NamedReadings::from_ids(&["kk:t230-claim-reading/claim-modality#claim-all-path"]).unwrap();
+    assert_ne!(
+        granted(ReadingMode::Strict, grant.readings()),
+        digest(ReadingMode::Strict)
+    );
 }
 
 /// GAP K18: the solver's reading of an atom over a partial operand changed (each atom is read
@@ -3326,6 +3336,7 @@ fn solver_definedness_correction_invalidates_saved_proofs_from_the_previous_read
         allow_vacuous: false,
         providers: &[],
         reading_mode: k_rust::k_rust_backend::open_point::ReadingMode::Default,
+        named_readings: &[],
     };
     let previous = saved_proofs_digest_under_reading(
         &definition,

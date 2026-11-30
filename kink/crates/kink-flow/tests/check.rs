@@ -3240,11 +3240,13 @@ fn cases_flow(name: &str, programs: &str) -> PathBuf {
 /// of `int-pow-negative` that states one at `|A| = 1`; its policy `stated-value-else-none` picks
 /// `no-value` at `A = 2`. In default mode the depth-0 run takes that decided reading and records
 /// it, the start has no value under it, and the case is refused (`initial-undefined`), as before
-/// strict runs. In strict mode the run stops at the open point before the vacuity, taking no
-/// reading of it: the case is admitted, and the run is unknown (one `Indeterminate` leaf, which
-/// lists only its start's reading, [`START_COUNTER`]) and names the point (its cause
-/// `open-point`, parameter `int-pow-negative`). Every leaf of either mode lists the start's
-/// reading.
+/// strict runs. In strict mode the case is admitted and the run is unknown: since STARTREAD
+/// (krust-integ-3) kink passes the admitted start's readings to k-rust (`startReadings`), and a
+/// strict run stops at the start, taking no reading of the point its content rests on, as krun's
+/// strict run does: one `Indeterminate` leaf that lists no reading and names that point (its
+/// cause `open-point`, parameter `start-counter`, [`START_POINT`]), before any step reaches the
+/// power. Until STARTREAD kink added the start's reading to each leaf after the run, so the
+/// strict run went on to the power's point. Every default-mode leaf lists the start's reading.
 #[test]
 fn a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only() {
     use k_rust::backend::{ReadingModeArg, SearchFailureOutput};
@@ -3289,12 +3291,12 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
             panic!("one leaf: {:?}", run.leaves())
         };
         assert_eq!(leaf.halt, HaltClass::Indeterminate);
-        assert_eq!(leaf.readings, [START_COUNTER]);
+        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
         assert!(
             matches!(
                 &leaf.cause,
                 Some(SearchFailureOutput::OpenPoint { parameter, .. })
-                    if parameter == "int-pow-negative"
+                    if parameter == START_POINT
             ),
             "{:?}",
             leaf.cause
@@ -3325,9 +3327,10 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
 /// k-rust's DECIDE4. In default mode, kink's, the depth-0 run takes that reading and records it,
 /// the start has no value under it, and the case is refused (`initial-undefined`), as
 /// `a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only` refuses its
-/// power. In strict mode the run stops at the point, taking no reading of it: one `Indeterminate`
-/// leaf, which lists only its start's reading ([`START_COUNTER`]), whose cause is the typed
-/// `OpenPoint` naming the parameter.
+/// power. In strict mode the run stops at the start, taking no reading of the point its content
+/// rests on, before any step reaches `replaceAtBytes` (STARTREAD, as in that test): one
+/// `Indeterminate` leaf that lists no reading, whose cause is the typed `OpenPoint` naming
+/// `start-counter` ([`START_POINT`]).
 ///
 /// Until DECIDE4 the parameter was undecided, so the default-mode start was admitted and the
 /// program's baseline run stopped at the point: it was `unknown`, its cause naming the point
@@ -3379,12 +3382,12 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
             panic!("one leaf: {:?}", run.leaves())
         };
         assert_eq!(leaf.halt, HaltClass::Indeterminate);
-        assert_eq!(leaf.readings, [START_COUNTER]);
+        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
         assert!(
             matches!(
                 &leaf.cause,
                 Some(SearchFailureOutput::OpenPoint { parameter, .. })
-                    if parameter == "bytes-negative-start"
+                    if parameter == START_POINT
             ),
             "{:?}",
             leaf.cause
@@ -3409,12 +3412,17 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
     });
 }
 
-/// The reading every leaf of a run from `CASES_K`'s admitted start lists, in every mode: the
+/// The reading every leaf of a default-mode run from `CASES_K`'s admitted start lists (a strict
+/// run stops at the start since STARTREAD, [`START_POINT`]): the
 /// start writes `<generatedCounter>`'s content itself, which takes kk:t439-kompiled-start's
 /// reading `initializer-value` (k-rust `KompiledStart::admit`, kink-native `admitted_start`).
 /// The admitted start compares no configuration keys, so no leaf lists
 /// kk:t440-hookless-token-dv's `distinct-elements`.
 const START_COUNTER: &str = "kk:t439-kompiled-start#initializer-value";
+
+/// The registry parameter of [`START_COUNTER`], at which a strict run from the admitted start
+/// stops before its first step, taking no reading of it (k-rust `startReadings`, STARTREAD).
+const START_POINT: &str = "start-counter";
 
 #[track_caller]
 fn refusal_detail(admission: &FlowAdmission, id: &str) -> String {

@@ -1,0 +1,26 @@
+[]
+module C1923-KDT691ALIAS-ASSOC-ONE-OPERAND-ALIAS-UNDECLARED-SORT
+  sort SortT{} []
+  sort SortR{} []
+  symbol Lblb{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortT{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortR{} [constructor{}(), functional{}(), injective{}()]
+  // a binary alias with one sort parameter, at which its arguments and result are
+  alias Lblpal{X}(X, X) : X where Lblpal{X}(A:X, B:X) := \and{X}(A:X, B:X) []
+  // go steps to r of the chain of pal over the one operand b, nested on the left, its head written
+  // at the sort SortU, which no sentence declares
+  axiom{} \rewrites{SortR{}} (Lblgo{}(), Lblr{}(\left-assoc{} (Lblpal{SortU{}}(Lblb{}())))) []
+  // r(b) steps to done
+  axiom{} \rewrites{SortR{}} (Lblr{}(Lblb{}()), Lbldone{}()) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortR{}, \equals{SortR{}, R}(Val:SortR{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(Lblgo{}(), Lblr{}(Y0:SortT{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(Lblgo{}(), Lbldone{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortR{}, \equals{SortR{}, R}(Val:SortR{}, Lblr{}(K0:SortT{}))) [functional{}()]
+  axiom{} \implies{SortR{}}(\and{SortR{}}(Lblr{}(X0:SortT{}), Lblr{}(Y0:SortT{})), Lblr{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(Lblr{}(X0:SortT{}), Lbldone{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortR{}, \equals{SortR{}, R}(Val:SortR{}, Lbldone{}())) [functional{}()]
+  axiom{} \or{SortR{}}(Lblgo{}(), \exists{SortR{}}(X0:SortT{}, Lblr{}(X0:SortT{})), Lbldone{}(), \bottom{SortR{}}()) [constructor{}()]
+  axiom{} \or{SortT{}}(Lblb{}(), \bottom{SortT{}}()) [constructor{}()]
+endmodule []

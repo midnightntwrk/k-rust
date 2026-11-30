@@ -539,6 +539,26 @@ fn requires_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
     })
 }
 
+/// How a step by `rule` answers the readings the axiom rests on
+/// ([`crate::rule::RuleAttributes::frontend_readings`]), asked where the rule applies (every
+/// right-hand-side alternative it builds, and a `#Bottom` right-hand side): where the reading
+/// gives the axiom no instance it applies nowhere, which a failed match or a refuted `requires`
+/// already holds, so only an application rests on them. `None` where it rests on none or takes
+/// them (default mode, which records them on the scope and on the paths of what the step
+/// gives); the open point otherwise, at which the step stops taking no reading (strict mode, a
+/// withholding scope, or no scope).
+fn axiom_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
+    match rule.attributes.readings_answer()? {
+        (_, crate::open_point::Answer::Read) => None,
+        (point, crate::open_point::Answer::Open | crate::open_point::Answer::Withhold) => {
+            Some(IndeterminateReason::OpenPoint {
+                rule_id: rule.attributes.unique_id.clone(),
+                point,
+            })
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply_rule(
     definition: &BackendDefinition,
@@ -2594,6 +2614,10 @@ fn instantiate(
             {
                 return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(reason)));
             }
+            // So does it on the readings the axiom rests on (`axiom_reading_answer`).
+            if let Some(reason) = axiom_reading_answer(rule) {
+                return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(reason)));
+            }
             // A declared `preserves-definedness` claims the result defined where the match and
             // the `requires` hold, and a `#Bottom` right-hand side is defined nowhere: the step
             // applies, so the claim is refuted at this instance. The right-hand side builds no
@@ -2931,6 +2955,12 @@ fn apply_rhs_alternative(
     if !rule.computed_attributes.requires_reads.negative
         && let Some(reason) = requires_reading_answer(rule)
     {
+        return Ok(RhsAlternativeAttempt::Indeterminate(reason));
+    }
+    // What this alternative builds is what the axiom states only under the readings it rests on
+    // (`axiom_reading_answer`): a default run records them on its unit's paths, a strict run
+    // stops here.
+    if let Some(reason) = axiom_reading_answer(rule) {
         return Ok(RhsAlternativeAttempt::Indeterminate(reason));
     }
     // Where that discharge rested on kk:t491-anywhere-production-value#is-value, so does this

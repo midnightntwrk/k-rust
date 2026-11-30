@@ -527,6 +527,8 @@ export interface BackendCapabilities {
   stopCount: boolean
   /** `execute`, every search and `prove` take `readingMode` and report `readings`. */
   readingModes: boolean
+  /** `execute`, `search` and `searchPaths` take `startReadings`, the readings their start state rests on. */
+  startReadings: boolean
   /** The SHA-256 (64 lowercase hex digits) of the UTF-8 bytes of krust's canonical open-parameter registry text, compiled into the build (one `name=...` line per parameter, each ending in a newline); not the bytes of KCore's `kcore/open-points.toml`. With the reading mode, the identity a stored result resting on readings is keyed on. */
   registrySha256: string
 }
@@ -695,6 +697,16 @@ export interface ExecuteOptions {
   collectWindows?: number
   /** How the run reads the parameters of KCore's registry (default 'default'). */
   readingMode?: ReadingMode
+  /**
+   * The readings of KCore's registry the start state's own content rests on, each named as the
+   * registry names it; absent, none. Whoever builds the start state takes its reading: a state
+   * from `KoreDefinition.kompiledStart` carries krust's choice, so a run of it passes that
+   * start's `readings` here unchanged; a state the caller wrote whole is the caller's choice,
+   * and krust takes no reading of it, so absent means krust took none. A default-mode run
+   * records each on every path; a strict run stops at the start, at `open(<parameter>)`. A pair
+   * naming no reading of a registry parameter is refused before the run.
+   */
+  startReadings?: ParameterReading[]
   schemaVersion?: number
 }
 
@@ -1570,6 +1582,12 @@ export interface SearchOptions {
    * contradicts), is refused before the search runs. Only `search` and `searchPaths` read it.
    */
   readings?: string[]
+  /**
+   * The readings the start state's own content rests on, as `ExecuteOptions.startReadings`
+   * states them: a state from `KoreDefinition.kompiledStart` passes that start's `readings`.
+   * Only `search` and `searchPaths` read it.
+   */
+  startReadings?: ParameterReading[]
   schemaVersion?: number
 }
 
@@ -3337,15 +3355,18 @@ export function endShapeViolation(sort: KoreSort, finals: Kore[]): KoreEndShapeV
 export interface KompiledStart {
   /** The start pattern's KORE text, as `printKore` prints it at its default width. */
   start: string
-  /** The registry readings the start takes, in the order of their positions. */
+  /**
+   * The registry readings the start takes, in the order of their positions. A run of `start`
+   * passes them as its `startReadings` (`ExecuteOptions`, `SearchOptions`) unchanged.
+   */
   readings: KompiledStartReading[]
 }
 
-/** A registry reading a start takes: the parameter's and the reading's registry names, as written. */
-export interface KompiledStartReading {
-  parameter: string
-  reading: string
-}
+/**
+ * A registry reading a start takes: the parameter's and the reading's registry names, as written;
+ * the element of a request's `startReadings`.
+ */
+export type KompiledStartReading = ParameterReading
 
 /**
  * Why `KoreDefinition.kompiledStart` built no start, by `cause`: the program text is no pattern
@@ -3374,6 +3395,7 @@ export type KompiledStartRefusal = { message: string } & (
         | 'lookup-key'
         | 'map-under-connective'
         | 'sort-parameters'
+        | 'initializer-reading'
       symbol: string
     }
 )

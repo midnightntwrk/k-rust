@@ -108,6 +108,7 @@ fn single_path(backend: &mut Backend, state: &Pattern, budget: ExecutionBudget) 
             collect_windows: None,
             // The mode kink's own runs read in, so the path is one of the run kink judged.
             reading_mode: READING_MODE,
+            start_readings: Vec::new(),
             schema_version: BACKEND_SCHEMA_VERSION,
         })
         .unwrap();

@@ -391,7 +391,9 @@ impl<'d> Search<'d> {
         // nowhere: its match and its `requires` may rest on that element (`crate::literal`). So
         // it applies at no instance, keeps every lower-priority equation from applying, and
         // keeps an application it is offered from being stuck.
-        if !rule.computed_attributes.open_literals.is_empty() {
+        // So is one resting on a reading of its K text (`RuleAttributes::frontend_readings`).
+        if !rule.computed_attributes.open_literals.is_empty() || rule.attributes.rests_on_readings()
+        {
             return None;
         }
         match match_terms_in_definition(MatchMode::Evaluate, self.definition, &rule.lhs, redex) {

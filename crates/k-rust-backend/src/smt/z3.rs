@@ -5325,6 +5325,48 @@ mod tests {
         }
     }
 
+    /// hookless-token-beyond-regex: an `smt-lemma` listing a reading of its K text
+    /// (`kRustAxiomReadings`), `q(X) = 0`, states it only under `element`: it is in the default
+    /// prelude, with the reading, which a default-mode query records, and out of the prelude a
+    /// strict query is served, which records nothing and does not decide by it.
+    #[test]
+    fn a_lemma_listing_a_reading_serves_only_default_scopes_which_record_it() {
+        use crate::open_point::{HOOKLESS_TOKEN_ELEMENT, ReadingMode, ReadingScope};
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                symbol q{}(SortInt{}) : SortInt{} [function{}(), total{}(), smtlib{}("q")]
+                axiom{R} \implies{R}(\top{R}(),
+                    \equals{SortInt{}, R}(q{}(X:SortInt{}),
+                        \and{SortInt{}}(\dv{SortInt{}}("0"), \top{SortInt{}}())))
+                    [simplification{}(), smt-lemma{}(), label{}("q-zero"),
+                     kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+        let scoped = SmtPrelude::scoped(&definition).expect("the preludes are built");
+        assert_eq!(scoped.readings, [HOOKLESS_TOKEN_ELEMENT]);
+        let checked = Predicate::Equals(
+            term(&definition, r#"q{}(\dv{SortInt{}}("4"))"#),
+            term(&definition, r#"\dv{SortInt{}}("0")"#),
+        );
+        let solver = Z3Solver::new(&definition).expect("Z3 should start");
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let scope = ReadingScope::enter(mode);
+            let answer =
+                solver.check_predicates(&[], &Substitution::new(), std::slice::from_ref(&checked));
+            let expected = match mode {
+                ReadingMode::Default => (Ok(Ok(Validity::Valid)), vec![HOOKLESS_TOKEN_ELEMENT]),
+                ReadingMode::Strict => (Ok(Ok(Validity::Contingent)), Vec::new()),
+            };
+            assert_eq!((answer, scope.readings()), expected, "{mode:?}");
+            assert_eq!(scope.opened(), None, "{mode:?}");
+        }
+    }
+
     /// `Z3Solver::in_scope` makes no options of its own: the solver it hands a scope that takes no
     /// prelude readings is the reading-free variant, built with the handle's options, so its
     /// budget is the one the handle was given (units by default).
