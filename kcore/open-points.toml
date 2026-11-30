@@ -1140,11 +1140,11 @@ reason = '''Array offers fixed-sized maps from Int to KItem, to be used only thr
 status = "decided"
 lean = "Differs from rest. kEq compares ground terms with GroundTerm.cmp (KcoreSpec/Hooks.lean:205). It compares constructor arguments and list elements structurally (KcoreSpec/Value.lean:57-61,73-79), giving representations on these arr values."
 columns = [
-  { source = "text", relation = "departs", outcome = "map identity gives no model; constructor injectivity gives false", mutant = "maps", evidence = "krs/semantics/kore/texts/t764-array-sort/entry.toml:72" },
-  { source = "llvm", relation = "departs", outcome = "false at the no-op write, true at identical updates", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:10" },
-  { source = "haskell", relation = "departs", outcome = "false at the no-op write, true at identical updates", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out:4" },
+  { source = "text", relation = "departs", outcome = "map identity gives no model; constructor injectivity gives false", mutant = "maps", evidence = "krs/semantics/kore/texts/t764-array-sort/entry.toml:79" },
+  { source = "llvm", relation = "departs", outcome = "false at the no-op write, true at identical updates: representations' answer at the pair, one of the answers rest allows, taken in every run instead of left to the interpretation", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:10" },
+  { source = "haskell", relation = "departs", outcome = "false at the no-op write, true at identical updates: representations' answer at the pair, one of the answers rest allows, taken in every run instead of left to the interpretation", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out:4" },
   { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", relation = "departs", outcome = "false at the no-op write, true at identical updates (observation only)", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.krust.out:22" },
+  { source = "krust", relation = "departs", outcome = "false at the no-op write, true at identical updates (observation only): representations' answer at the pair, one of the answers rest allows, taken in every run instead of left to the interpretation", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.krust.out:22" },
 ]
 
 [[parameter]]
