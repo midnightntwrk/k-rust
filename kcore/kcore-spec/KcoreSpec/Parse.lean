@@ -8,7 +8,7 @@
   (`kBuiltinModule?`), whoever wrote it. A place says where a sentence was written and nothing of
   what it states, so no class, scan list or import reads it: two texts that differ only in their
   places are read alike, and places are kept only to write the text back and for messages. It
-  takes the core's library and its builtin parameter symbols from the imported modules. Literals are read by their sort: an Int literal's text must be canonical, a Bool's `true`
+  takes the core's library and its builtin parameter symbols from the imported modules. Literals are read by their sort: an Int literal is an optionally signed decimal numeral, a Bool's `true`
   or `false`, a Float's one of K's Float literals, read as the datum it rounds to (`floatLit?`).
 
   Every sentence of the user module has a class (`classify`): read, inert with the reason the
@@ -27,6 +27,7 @@
   reads `classifyShapeIn` at the module's pairs). A text it does not read gives a `Refusal`: the
   sentence's position in the file, its head, and the reason, one of `RefusalReason`'s.
 -/
+import KcoreSpec.Spec
 import KcoreSpec.Emit
 import KcoreSpec.Kore.Read
 import KcoreSpec.FaithOK
@@ -1382,7 +1383,7 @@ def floatLit? (text : String) : Option Lit := do
 
 /-- A literal of sort `s`, read from its text. -/
 def lit? (s : Srt) (text : String) : Option Lit :=
-  if s == Srt.int then (intLit? text).map .int
+  if s == Srt.int then (Spec.intTok? text).map .int
   else if s == Srt.bool then (boolLit? text).map .bool
   else if s == Srt.float then floatLit? text
   else some (.tok text)

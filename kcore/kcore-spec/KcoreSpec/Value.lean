@@ -131,8 +131,8 @@ def digitsVal : List Char → Nat → Option Nat
   | ch :: chs, acc => (digitVal ch).bind fun d => digitsVal chs (10 * acc + d)
 
 /-- The value of a canonical Int literal's text: `0`, or an optional `-` then digits not starting
-with `0`. Anything else (`"05"`, `"-0"`, `"+1"`, `""`) is not a literal. Read by `parse` only:
-the core holds the Int itself (`Lit.int`). -/
+with `0`. Anything else (`"05"`, `"-0"`, `"+1"`, `""`) is outside the canonical output of `intRepr`.
+This inverse witnesses injectivity of the emitted spelling (`ModelDen.lean`). -/
 def intLit? (lit : String) : Option Int :=
   match lit.toList with
   | ['0'] => some 0
