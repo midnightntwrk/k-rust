@@ -722,9 +722,10 @@ reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digit
 # c1430 off c1122): 8 controls whose end the entries' rulings state, or whose open end has a
 # [default_end] under the registry's defaults, and kore.k does not reach yet. A hook no row of
 # kore.k's table reads (MAP.keys_list, MAP.values, SET.set2list, the MINT operations without a
-# signature row, IO.logString) answers KK-WAVE0-S2-HOOK; a MINT hook krust does not evaluate answers
-# its host ticket KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<OP> (mintGap); an end holding a Bytes value
-# answers KK-WAVE0-S2-BYTES-END. Each `reaches` is kore.k's answer by krust krun on the control's
+# signature row, IO.logString) answers KK-WAVE0-S2-HOOK; a MINT hook krust did not evaluate then
+# answered its host ticket KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<OP> (mintGap, retired by MINTHOST: krust
+# evaluates pow, smax, smin, umax, umin, round and MInt2bytes since main e588f3a6de, and kore.k applies
+# them on the host); an end holding a Bytes value answers KK-WAVE0-S2-BYTES-END. Each `reaches` is kore.k's answer by krust krun on the control's
 # text and start (READINGS readings{}()), of kore.k at kdbatch2 over e5-batch2 8c01eff152
 # (2026-11-29), read with answer.ts. Each waiver goes when the slice that reads its construct lands.
 [[waiver]]
@@ -825,7 +826,7 @@ program = "native/controls/c1569-float-rat2float-host-unevaluated/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
 cites = "kk:t537-rat2float-nearest"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t537 (settled) makes Rat2Float the one float of the format nearest the rational: the end is c(0.33333334f's datum, 0.5); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+reason = "t537 makes Rat2Float the one float of the format nearest the rational, under every reading of its one open point, above-range, which this control does not meet: the end is c(0.33333334f's datum, 0.5); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
 
 [[waiver]]
 check = "expectation"
@@ -878,14 +879,17 @@ reason = "t745 and t746 (settled): the \\floor of a double-negation \\iff and th
 # --expect), and its waiver is gone. JSONK (2026-11-29) reads JSON.json2string (kore.k section 11): the
 # three waivers' `reaches` re-measured at kdjson (krust krun, answer.ts) are unchanged, c1320 and c1322
 # still at their \ceil guards and c1321 at s2j's hook ticket; c1530 and c1531 state JSON2String's ends
-# with no guard.
+# with no guard. SIDE1 (2026-11-30) reads a left side's \ceil conjunct of a term (rules
+# t234-lhs-ceil-read, t234-lhs-ceil-judged): c1322 equals its end (krust krun of kore.k at kdside1,
+# answer.ts --expect), and its waiver is gone; c1320's first guard is read, and its second, \ceil of
+# s2j("null"), now answers the hook ticket JSON.string2json keeps (c1321's), re-measured so.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1320-sort-json-conversions/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
 cites = "kk:t475-json-string-conversions"
-ticket = "KK-WAVE0-S2-SIDE"
-reason = "t475 points 1-2 and t798 (settled): JSON2String({ \"k\" : true }) and String2JSON(\"null\") each have one value, so both \\ceil guards hold and the end is {d, e}; kore.k does not read a left side's \\ceil conjunct and answers the side ticket"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t475 points 1-2 and t798 (settled): JSON2String({ \"k\" : true }) and String2JSON(\"null\") each have one value, so both \\ceil guards hold and the end is {d, e}; since SIDE1 kore.k reads a left side's \\ceil conjunct (rule t234-lhs-ceil-read), but no row reads JSON.string2json (c1321's waiver), so the second guard's s2j(\"null\") answers the hook ticket"
 
 [[waiver]]
 check = "expectation"
@@ -894,14 +898,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t475-json-string-conversions"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t475 points 1-2 (settled): JSON2String(null) and String2JSON(\"null\") are each one value no sentence names, so the end is {c(j2s(null), s2j(\"null\"))}, the unnamed applications; since JSONK kore.k reads JSON.json2string (j2s(null) is the unnamed application, rule t475-json2string-unnamed, control c1530), but no row reads JSON.string2json: whether a string is written in valid JSON needs a JSON validator the host does not have, and deciding it otherwise would be a stand-in, so s2j(\"null\") answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1322-json2string-entry-alone/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
-cites = "kk:t795-json2string-non-json-term"
-ticket = "KK-WAVE0-S2-SIDE"
-reason = "t795 decided converted (json2string-non-json-term): JSON2String(\"k\" : true) is one string no sentence names, so the \\ceil guard holds and the end is {d}; kore.k does not read a left side's \\ceil conjunct and answers the side ticket"
 
 [[waiver]]
 check = "expectation"

@@ -20,7 +20,7 @@
 //! (`cargo test -p kink-flow --test imp_primes_kill -- --ignored`).
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use k_rust::backend::{
@@ -45,7 +45,7 @@ use kink_native::execution::{
 use kink_patch::ClaimSupport;
 
 fn imp() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/imp")
+    kink_patch::repo::kink_root().join("examples/imp")
 }
 
 fn text(state: &Pattern) -> String {

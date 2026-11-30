@@ -7,6 +7,14 @@
 //! These lines read the clock, so unlike the run's other lines they are not functions of the
 //! corpus and the cache; nothing reads them, and no row, record, document or lock depends on
 //! them.
+//!
+//! Presentation (`src/evaluation/modules.rs`), like `crate::progress`: editing this file keeps the
+//! evaluation identity. What its code computes reaches the search only through what its visible
+//! items give back: [`Progress`]'s methods give back nothing but a [`Beat`], whose text no code
+//! outside this module can read, and [`with_heartbeat`] gives back only what its `work` returned
+//! (it is generic in that result), running `work` once on the calling thread; the heartbeat runs
+//! on a thread of its own that only prints. [`Progress`]'s state is private to this module, and
+//! the search decides no slice from it or from [`HEARTBEAT`].
 
 use std::collections::VecDeque;
 use std::sync::mpsc::{RecvTimeoutError, channel};
@@ -18,11 +26,14 @@ pub(super) const HEARTBEAT: Duration = Duration::from_secs(60);
 /// How far back the programs-per-minute rate of a slice's line looks.
 const WINDOW: Duration = Duration::from_secs(600);
 
+/// What a progress line is printed through.
+type Line<'a> = &'a (dyn Fn(&str) + Sync);
+
 /// Where `run --progress` prints, and what its slice and rate lines read.
 #[derive(Default)]
 pub(super) struct Progress<'a> {
     /// The command's progress, `None` without `--progress`.
-    pub(super) line: Option<&'a (dyn Fn(&str) + Sync)>,
+    line: Option<Line<'a>>,
     /// The mutation now searched: its place (from 1), how many the run selected, and its id.
     turn: Option<(usize, usize, String)>,
     /// Each slice of the run that ended within [`WINDOW`]: when it started, when it ended and
@@ -34,12 +45,12 @@ pub(super) struct Progress<'a> {
     started: Option<Instant>,
 }
 
-/// What a heartbeat prints while a slice runs ([`with_heartbeat`]).
-pub(super) type Beat<'a> = Option<(&'a (dyn Fn(&str) + Sync), String)>;
+/// What a heartbeat prints while a slice runs ([`with_heartbeat`]): opaque outside this module.
+pub(super) struct Beat<'a>(Option<(Line<'a>, String)>);
 
 impl<'a> Progress<'a> {
     /// The progress of a run that prints to `line`, or nothing with `None`.
-    pub(super) fn new(line: Option<&'a (dyn Fn(&str) + Sync)>) -> Self {
+    pub(super) fn new(line: Option<Line<'a>>) -> Self {
         Self {
             line,
             ..Self::default()
@@ -53,7 +64,7 @@ impl<'a> Progress<'a> {
     }
 
     /// The lines' start: ``run: mutation i of N, `id` ``.
-    fn prefix(&self) -> Beat<'a> {
+    fn prefix(&self) -> Option<(Line<'a>, String)> {
         let line = self.line?;
         let (place, count, id) = self.turn.as_ref()?;
         Some((line, format!("run: mutation {place} of {count}, `{id}`")))
@@ -63,11 +74,12 @@ impl<'a> Progress<'a> {
     /// `total` programs of the call run and `running` in the slice.
     pub(super) fn slice_started(&mut self, done: usize, total: usize, running: usize) -> Beat<'a> {
         self.slice_start = Some(Instant::now());
-        let (line, prefix) = self.prefix()?;
-        Some((
-            line,
-            format!("{prefix}: {done} of {total} programs done, {running} running"),
-        ))
+        Beat(self.prefix().map(|(line, prefix)| {
+            (
+                line,
+                format!("{prefix}: {done} of {total} programs done, {running} running"),
+            )
+        }))
     }
 
     /// Slice `slice` (from 1) of `slices` of the mutation's live call finished, the mutant having
@@ -170,7 +182,7 @@ fn estimate(left: f64, per_second: f64) -> String {
 /// `work`, with `beat`'s line printed every [`HEARTBEAT`] while it runs, so a long slice is
 /// never silent for more than that; without a beat, `work` alone.
 pub(super) fn with_heartbeat<R>(beat: Beat<'_>, work: impl FnOnce() -> R) -> R {
-    let Some((line, text)) = beat else {
+    let Some((line, text)) = beat.0 else {
         return work();
     };
     let (stop, stopped) = channel::<()>();
@@ -208,7 +220,7 @@ mod tests {
         progress.start_mutation(1, 4, "m");
         let beat = progress.slice_started(0, 40, 32);
         assert_eq!(
-            beat.as_ref().map(|(_, text)| text.as_str()),
+            beat.0.as_ref().map(|(_, text)| text.as_str()),
             Some("run: mutation 2 of 4, `m`: 0 of 40 programs done, 32 running")
         );
         assert_eq!(with_heartbeat(beat, || 7), 7);

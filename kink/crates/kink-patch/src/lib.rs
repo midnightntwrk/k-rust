@@ -49,6 +49,7 @@ mod failure;
 mod fingerprint;
 mod grammar;
 mod operator;
+pub mod repo;
 mod semantic_input;
 mod sort;
 mod stack;

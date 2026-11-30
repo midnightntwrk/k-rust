@@ -10,7 +10,6 @@
 #[path = "../../../testdata/k/support.rs"]
 mod support;
 
-use std::path::Path;
 use std::time::Duration;
 
 use k_rust::kast::{Sort, Term};
@@ -35,7 +34,7 @@ fn normal(_: &Pattern) -> ExecutionTerminalKind {
 
 fn validator() -> NativeValidator {
     NativeValidator::bind(
-        support::load_path(&Path::new(support::DIR).join("l1/workloop.k"), "WORKLOOP"),
+        support::load_path(&support::dir().join("l1/workloop.k"), "WORKLOOP"),
         CompileOptions::default(),
     )
 }

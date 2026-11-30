@@ -310,13 +310,6 @@ parameter = "bytes-pad-added-length"
 reading = "kk:t181-pad-at-least#fewest"
 labels = ["KORE-NATIVE.t181-pad-fewest"]
 
-# t461: alternative rest, t461-rest-taken (c545).
-[[default]]
-entry = "kk:t461-bytes-string-char-map"
-parameter = "bytes-string-char-map"
-reading = "kk:t461-bytes-string-char-map#latin1"
-labels = ["KORE-NATIVE.t461-bytes2string-latin1", "KORE-NATIVE.t461-string2bytes-latin1"]
-
 # t538: alternative signed, t538-signed-taken (c750).
 [[default]]
 entry = "kk:t538-bytes-mint-signedness"
@@ -405,30 +398,13 @@ parameter = "recursive-alias-application"
 reading = "kk:t481-recursive-alias#undefined"
 labels = ["KORE-NATIVE.t481-undefined"]
 
-# kore.k section 11, STRSLICE, chrDom and ordDom. Alternatives: some-value, t174-some-value-taken;
-# rest, t174-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
-[[default]]
-entry = "kk:t174-chr-off-range"
-parameter = "chr-ord-off-range"
-reading = "kk:t174-chr-off-range#no-value"
-labels = ["KORE-NATIVE.t174-chr-no-value", "KORE-NATIVE.t174-ord-no-value"]
-
-# KDDEFCITE, chrDom: chrChar at a surrogate's number (55296 to 57343), decided no-value since a8's
-# ruling on KCore's rel51 (2026-11-29; rest before, the KK-WAVE0-S2-STR-SURROGATE ticket before that,
-# retired). Alternatives: rest, t712-rest-taken, and the probe t712-fffd-substitution, killed by
-# c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} under rest).
-# surrogate-string has no mutant (native/UNMUTATED.toml).
-[[default]]
-entry = "kk:t712-chrchar-surrogate"
-parameter = "chrchar-surrogate-number"
-reading = "kk:t712-chrchar-surrogate#no-value"
-labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
-
 # KDDEFCITE-A, chrDom: kk:t802-string-surrogate-characters, decided scalar-values-only (registry
 # string-surrogate-code-points): no String holds a surrogate code point, so no character has a
 # surrogate's number and chrChar (not total) has none there, the one rule of kore.k the point meets,
-# t712's no-value. Alternative: rest, t802-rest-taken (the edit of that rule to the residual),
-# killed by c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} taken).
+# t712's no-value (t712's readings are aliases of t802's, a8 2026-11-30). Alternative: rest,
+# t802-rest-taken (the edit of that rule to the residual; t712's readings, aliases of t802's, carry no
+# mutant), killed by c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} taken).
+# The evidence mutant t712-fffd-substitution-evidence (an implementation's U+FFFD) is killed there too.
 # surrogates-are-characters has no mutant (native/UNMUTATED.toml).
 [[default]]
 entry = "kk:t802-string-surrogate-characters"
@@ -584,11 +560,16 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 # lhsRole, rule t207-hook-at-declared-sort-cell-set-pattern). Control:
 # native/controls/c1985-kdcollset2-t38-cell-set-pattern; dedup's and rest's readings there,
 # t207-dedup-taken-cellset (four finals) and t207-rest-taken-cellset (the gate's ticket).
+# MULTIFRAME2 (kk:t812-collection-patterns-two-frames (3), which defers to (5) here): a Set cell
+# collection's pattern of any number of frames is matched at the library Set's disjoint splits (kore.k
+# section 12, framesRuled, rule t207-hook-at-declared-sort-cell-set-frames). Control:
+# native/controls/c3590-kdmultiframe-t812-cell-set-two-frames; dedup's reading there,
+# t207-dedup-taken-cellset-frames (nine finals, the overlapping splits too).
 [[default]]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
@@ -814,7 +795,7 @@ labels = ["KORE-NATIVE.t143-neg-nan-of-format"]
 # t143-zero-result-sign-signed-limits-taken and t143-zero-result-sign-nan-and-negative-zero-taken;
 # rest, t143-zero-result-sign-rest-taken (the unnamed application); all killed by
 # native/controls/c508-floatslice-t143-zero-result-sign. An exact zero of *Float or /Float is no case
-# of the row (it speaks of +Float and -Float): KK-WAVE0-S2-FLOAT-UNNAMED.
+# of the row (it speaks of +Float and -Float): it is the point zero-product-sign (below).
 [[default]]
 entry = "kk:t143-float-special-operands"
 parameter = "float-zero-result-sign"
@@ -825,6 +806,28 @@ labels = ["KORE-NATIVE.t143-zero-result-sign-signed-limits", "KORE-NATIVE.t143-z
 [default.controls]
 signed-limits = ["c508-floatslice-t143-zero-result-sign"]
 nan-and-negative-zero = ["c508-floatslice-t143-zero-result-sign"]
+
+# KDFLOATZERO (kore.k, FLOATSLICE, fArithZero; KCore's row, 2026-11-30): an exact zero product or
+# quotient of finite operands is the zero of the operands' sign product, kore.k deciding the sign
+# (fZeroOf). Alternative: exact-value-sign, t143-zero-product-sign-exact-value-sign-taken (the positive
+# zero at each), killed by native/controls/c2522-floatzero-t143-zero-product-sign.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-zero-product-sign"
+point = "zero-product-sign"
+reading = "kk:t143-float-special-operands/zero-product-sign#operand-signs"
+labels = ["KORE-NATIVE.t143-zero-product-sign-operand-signs", "KORE-NATIVE.t143-zero-quotient-sign-operand-signs"]
+
+# KDFLOATZERO (kore.k, FLOATSLICE, fRoundZ; KCore's row, 2026-11-30): roundFloat at a zero and a format
+# the host computes is the zero of the operand's sign in that format (fZeroOf). Alternative:
+# exact-value-sign, t143-round-zero-exact-value-sign-taken (the positive zero at both), killed by
+# native/controls/c2523-floatzero-t143-round-zero.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-round-zero-sign"
+point = "round-zero"
+reading = "kk:t143-float-special-operands/round-zero#round-keeps-zero"
+labels = ["KORE-NATIVE.t143-round-zero-round-keeps-zero"]
 
 # KDFLOATM (kore.k, FLOATSLICE, fNeg and fAbs; q-floatm's measured rows): --Float at a token Infinity
 # is the token of the other sign of its format, and absFloat at either token the token Infinity of
@@ -1227,13 +1230,16 @@ labels = ["KORE-NATIVE.t330-overload-equal", "KORE-NATIVE.t330-overload-equal-re
 
 # KDNANK: t90's nan-literal-sign (named nan-literal-identity before KCore's rel65 settled the
 # literal's identity in t90 (3), which c931 and c932 control), decided one-positive-nan (control
-# c930), and t143's nan-sign-after-negation, decided rest (control c933).
+# c930), and t143's nan-sign-after-negation, decided rest (control c933). CLOSE3: the same
+# one-positive-nan at Float2String of a NaN literal under one conversion letter (t472 (4)(d)): rule
+# t90-nan-literal-sign-floatformat; alternative t90-nan-literal-sign-floatformat-rest-taken, killed by
+# native/controls/c2346-close3-t90-floatformat-nan.
 [[default]]
 entry = "kk:t90-float-literal-forms"
 parameter = "float-nan-literal-identity"
 point = "nan-literal-sign"
 reading = "kk:t90-float-literal-forms/nan-literal-sign#one-positive-nan"
-labels = ["KORE-NATIVE.t90-nan-literal-one-element", "KORE-NATIVE.t90-nan-literal-spellings-one", "KORE-NATIVE.t90-nan-literal-sign-positive"]
+labels = ["KORE-NATIVE.t90-nan-literal-one-element", "KORE-NATIVE.t90-nan-literal-spellings-one", "KORE-NATIVE.t90-nan-literal-sign-positive", "KORE-NATIVE.t90-nan-literal-sign-floatformat"]
 
 [[default]]
 entry = "kk:t143-float-special-operands"

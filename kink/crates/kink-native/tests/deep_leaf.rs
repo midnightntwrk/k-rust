@@ -14,7 +14,7 @@
 #[path = "../../../testdata/k/support.rs"]
 mod support;
 
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 
 use k_rust::{
     backend::{Backend, BackendError, BackendOptions},
@@ -169,7 +169,7 @@ fn log_content_mut(pattern: &mut Pattern) -> Option<&mut Pattern> {
 fn judge_the_deep_leaf() {
     let entries = entries();
     let validator = NativeValidator::bind(
-        support::load_path(&Path::new(support::DIR).join("collstore.k"), "COLLSTORE"),
+        support::load_path(&support::dir().join("collstore.k"), "COLLSTORE"),
         CompileOptions::default(),
     );
     let compiled = validator.compile_baseline().expect("fixture compiles");
@@ -370,7 +370,7 @@ fn app(symbol: &str, arguments: Vec<Pattern>) -> Pattern {
 #[test]
 fn deep_walks_keep_their_work_off_the_stack() {
     let validator = NativeValidator::bind(
-        support::load_path(&Path::new(support::DIR).join("collstore.k"), "COLLSTORE"),
+        support::load_path(&support::dir().join("collstore.k"), "COLLSTORE"),
         CompileOptions::default(),
     );
     let compiled = validator.compile_baseline().expect("fixture compiles");
