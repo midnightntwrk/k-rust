@@ -1,0 +1,101 @@
+id = "t818-kore-anywhere-apart"
+kind = "text"
+family = "attributes"
+subject = '''A hand-written KORE text in the form kompile writes for a K production with no function attribute under an anywhere rule: seq declared with anywhere{}(), functional{}() and injective{}() and no constructor{}(), its functional axiom, the anywhere rule (S1 ; S2) ; S3 => S1 ; (S2 ; S3) as an equation carrying anywhere{}(), beside the constructors skip and brk with their no confusion and the sort's no junk. Whether a term headed by seq (seq(skip, brk)) is apart from a term of another head (brk, skip) where the anywhere equation's congruence does not relate them, and whether seq is injective there: the KORE level of kk:t816-anywhere-production-apart, which settles the point for the K text.'''
+rests_on = ["kk:t816-anywhere-production-apart", "kk:t490-anywhere-symbol-attribute", "kk:t493-injective-attribute-alone", "kk:t396-ctor-attribute-alone", "kk:t405-hook-attribute", "kk:t440-hookless-token-dv", "kk:t400-ctor-functional", "kk:t491-anywhere-production-value"]
+
+[text]
+files = ["t818-kore-anywhere-apart.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) The text. One module and one sort SortStmt. skip and brk are constants that carry constructor{}(), functional{}() and injective{}() (t818-kore-anywhere-apart.kore:5-6); seq, of SortStmt and SortStmt to SortStmt, carries anywhere{}(), functional{}() and injective{}(), and neither function{}() nor constructor{}() (:8). The written axioms are the functional axioms of skip, brk and seq (:10-12), the no confusion of brk and skip (:14), the no junk of SortStmt with brk, a seq term and skip as its disjuncts (:16), and the anywhere rule (S1 ; S2) ; S3 => S1 ; (S2 ; S3) as an equation carrying the axiom attribute anywhere{}(): seq(X0, X1) = seq(S1, seq(S2, S3)) where X0 is in seq(S1, S2) and X1 in S3 (:18-32). No axiom of no confusion names seq. The text is valid: the validity conditions name no attribute (kore-syntax.md:299-321). The question is whether seq(skip, brk) shares an element with brk, with skip or with seq(brk, skip), and whether seq is injective at (skip, brk).
+(2) It is what kompile writes. For kk:t816-anywhere-production-apart's K text kompile declares seq with these attributes and symbol'Kywd'{}("seq") (../t816-anywhere-production-apart/kore.txt:74-75) and skip and brk with constructor{}() (:77-78, 23-24), and writes the functional axioms (:450-455, 284-286, 457-459), the no confusion of brk and skip (:288), the sort's no junk (:592-603) and the re-association rule as this equation carrying anywhere{}() (:1287-1307). This text keeps those sentences and leaves out the symbol'Kywd' attributes, the equation's UNIQUE'Unds'ID, wrap, its rule and the run, which do not bear on a pair of seq, skip and brk terms; its no junk loses wrap's disjunct accordingly.
+(3) The written sentences leave the point undecided (kk:t816-anywhere-production-apart [ruling.kore] (2), here with seq alone). Take the interpretation where SortStmt is two elements s and b, skip is s, brk is b, and seq sends every pair to b. skip, brk and seq are functions, so :10-12 hold; s and b are different, :14; every element is skip or brk, :16; both sides of the equation are b at every instance, :18-32. There seq(skip, brk) is brk. With seq sending every pair to s instead the same sentences hold, seq(skip, brk) is skip, and seq(skip, brk) and seq(brk, skip) are one element at arguments that share none. In the terms modulo the congruence the equation generates (the smallest equivalence on the ground terms of skip, brk and seq that relates each instance of its two sides and is closed under seq, as kk:t816-anywhere-production-apart [ruling] defines it), each term denoting its class, the same sentences hold too: the equation by construction, :14 since the class of skip is skip alone and that of brk brk alone (every instance relates two seq terms), :16 since every class holds one of the disjuncts' terms. There seq(skip, brk) shares no element with brk, with skip or with seq(brk, skip), and seq(u, v) is its element exactly where u is skip and v is brk (a class of seq terms is the seq terms of one sequence of leaves, and the classes of skip and brk hold no seq term).
+(4) Which conventions reach seq, and which do not.
+  - anywhere{}() on the declaration gives no sentence of its own (kk:t490-anywhere-symbol-attribute, settled): the text means what it means with the attribute removed from seq's declaration, under both readings below. That entry's symbols head no axiom that carries anywhere{}(), and it does not rule the attribute on an axiom (its (5)); no entry does (kk:t493-injective-attribute-alone [ruling.kore] (3)).
+  - constructor{}(). Every reading of kk:t396-ctor-attribute-alone, the constructors-unless-equated of its row constructor-attribute-meaning among them, states a no confusion of the symbols that carry the attribute, each apart from the sort's other symbols that carry it; seq carries none, and under no reading does the attribute state anything of a symbol that does not carry it (kk:t396-ctor-attribute-alone (6)), so none of them puts seq's terms apart from skip's or brk's, and its no junk does not bear where the sort's no junk is written with seq among its generators (kk:t396-ctor-attribute-alone (3); kk:t816-anywhere-production-apart [ruling.kore] (3)).
+  - injective{}() is kk:t493-injective-attribute-alone's point, and it bears on the text. Under its injectivity-axiom the text has no model: the instance of :18-32 at skip, brk and skip makes seq(seq(skip, brk), skip) and seq(skip, seq(brk, skip)) one element, injectivity gives seq(skip, brk) = skip and skip = seq(brk, skip), so seq(skip, brk) = seq(brk, skip), and injectivity again gives skip = brk, which :14 denies (kk:t816-anywhere-production-apart [ruling.kore] (3)). Under attribute-only and unique-output the attribute adds no injectivity. Under injectivity-unless-equated, the default of its row, seq heads the left side of the equation (:28), so the attribute states nothing of seq beyond the sentences; and what it states, where it states anything, is the no confusion of the symbol with itself, never its apartness from another symbol.
+  - functional{}() and the functional axiom (:12) give each seq term one element. kk:t400-ctor-functional (1) leaves a production with an anywhere rule out of its scope, and kk:t491-anywhere-production-value's point, whether such a term has a value, is settled here by the written axiom; neither speaks of apartness.
+  So no written sentence and no convention the catalogue rules states that seq(skip, brk) is apart from brk or skip, or that seq is injective at (skip, brk), and none states the contrary: the point is open at the KORE level, as kk:t816-anywhere-production-apart [ruling.kore] (2)-(4) found of the kompiled text.
+(5) The readings.
+  - congruence-apart: the KORE text means what the K text it writes means. What K's text states of the productions an attribute marks carries to the KORE attribute of that string, keyed on the attribute and the declaration (kk:t405-hook-attribute [ruling.kore] (1), the bridge of kk:t396-ctor-attribute-alone (4)). K's text states of a production with no function attribute that anywhere rules rewrite that it is a constructor modulo the axioms those rules define (k-tutorial 2_intermediate/01_macros/README.md:130-132), and kk:t816-anywhere-production-apart [ruling] reads that sentence as one meaning: its terms are apart, and it is injective, except where the congruence the anywhere axioms generate relates the terms. The mark kompile writes of those axioms is the axiom attribute anywhere{}() on each anywhere rule's equation (../t816-anywhere-production-apart/kore.txt:1306, here :32), and the symbol they speak of is the one heading the equation's left side, carrying no function{}() (:8, :28). Under this reading that attribute carries K's sentence: at a symbol with no function{}() and no constructor{}() that heads the left side of such an equation, each two ground terms built from it and the sort's constructors are one element where the congruence those equations generate relates them, and share no element where it does not; this is one sentence per pair, satisfied by many models (kk:t816-anywhere-production-apart (8)), the terms modulo the congruence of (3) among them. The declaration's anywhere{}() still states nothing (kk:t490-anywhere-symbol-attribute). The form is that of the reading distinct-elements of kk:t440-hookless-token-dv, under which a \dv of a token sort with no hook means what the K token it writes means.
+  - written-only: the text states its written axioms and what the conventions other entries rule add, and nothing else. Those reach seq only as (4) gives: kk:t493-injective-attribute-alone's reading injectivity-unless-equated covers the symbol against itself only, and states nothing at seq here; kk:t396-ctor-attribute-alone's constructor convention does not reach a symbol without constructor{}(). So the apartness of seq's terms from other heads, and seq's injectivity at (skip, brk), are unstated, and every interpretation of (3) is a model.
+(6) The readings agree on everything the written sentences state, on skip and brk being apart, and on seq(seq(skip, brk), skip) and seq(skip, seq(brk, skip)) being one element; they part at the pairs the congruence does not relate. Neither takes the text's model away. Under kk:t493-injective-attribute-alone's injectivity-axiom the text has no model under both, which is that entry's point, not this one's. A refusal is no reading: the text is valid ((1)).
+(7) Scope. The readings speak of what kk:t816-anywhere-production-apart [ruling] speaks of: symbols with no assoc, comm, idem, unit or overload attribute, under anywhere equations with no requires whose two sides are built from such symbols and variables. An anywhere equation whose right side is another symbol's term (t816's wrap(skip()) => skip()) is under the same reading and is not exercised by this text.
+(8) What was read. kk:t816-anywhere-production-apart, its kore.txt at the lines cited, its [ruling] and its [ruling.kore]; kk:t490-anywhere-symbol-attribute (3)-(5); kk:t493-injective-attribute-alone's [ruling.kore] and its readings' statements; kk:t396-ctor-attribute-alone (1)-(6), its bridge being kk:t405-hook-attribute [ruling.kore] (1) as kk:t396-ctor-attribute-alone (4) states it; kk:t400-ctor-functional (1)-(2); kk:t491-anywhere-production-value (1)-(2); kk:t440-hookless-token-dv's reading statements. kore-syntax.md:223-228 as quoted below, and its validity conditions as kk:t490-anywhere-symbol-attribute (7) cites them. Not read: kk:t405-hook-attribute itself, the rest of kk:t493-injective-attribute-alone's reason.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = '''Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/2_intermediate/01_macros/README.md:124-135 (K 7.1.337)"
+quote = "Such a rule is similar to a function rule in that it does not participate in cell completion, and will apply anywhere that the left-hand-side matches in the configuration, but distinct in that the symbol in question can still be matched against in the left-hand side of other rules, even during concrete rewriting. The reasoning behind this is that instead of the symbol in question being a constructor, it is a constructor *modulo* the axioms defined with the `anywhere` attribute. Essentially, the rules with the `anywhere` attribute will apply as soon as they appear in the right-hand side of a rule being applied, but the symbol in question will still be treated as a symbol that can be matched on if it is not completely removed by those rules."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1338-1340 (K 7.1.337)"
+quote = "Then after every step, all occurrences of `_;_` will be re-associated. Note that this allows the symbol `_;_` to still be a constructor, even though it is simplified similarly to a `function`."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1017-1027 (K 7.1.337)"
+quote = '''\item[No confusion, same constructor:] For any $1\leq i\leq n$, $A$ contains or entails $$ c_i(x_i^1,\dots,x_i^{m_i}) \wedge c_i(y_i^1,\dots,y_i^{m_i}) \ra c_i(x_i^1 \wedge y_i^1,\dots,x_i^{m_i}\wedge y_i^{m_i}) $$ This states that each element is constructed in a unique way.'''
+
+[ruling.kore]
+statement = '''(1) The written text is [ruling] (1)'s, in the form kompile writes for kk:t816-anywhere-production-apart's K text ([ruling] (2)): seq declared with anywhere{}(), functional{}() and injective{}() and no constructor{}() (../t816-anywhere-production-apart/kore.txt:74-75), the no confusion of brk and skip alone (:288), the sort's no junk with a seq disjunct (:592-603), and the re-association rule as an equation carrying anywhere{}() (:1287-1307).
+(2) The open set of the written text's meaning is kk:t818-kore-anywhere-apart, whose readings part whether seq(skip, brk) shares an element with brk or skip and whether seq is injective at (skip, brk) ([ruling] (3), (5)), and kk:t493-injective-attribute-alone, under whose injectivity-axiom the text has no model and under whose other readings it has the models of [ruling] (3) ([ruling] (4)).'''
+open = ["kk:t818-kore-anywhere-apart", "kk:t493-injective-attribute-alone"]
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t816-anywhere-production-apart/kore.txt:74-75 (K 7.1.337)"
+quote = '''symbol Lblseq{}(SortStmt{}, SortStmt{}) : SortStmt{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("seq")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t816-anywhere-production-apart/kore.txt:288 (K 7.1.337)"
+quote = '''axiom{} \not{SortStmt{}}(\and{SortStmt{}}(Lblbrk{}(), Lblskip{}())) [constructor{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t816-anywhere-production-apart/kore.txt:592-603 (K 7.1.337)"
+quote = '''\or{SortStmt{}}( Lblbrk{}(), \exists{SortStmt{}}( X0:SortStmt{}, \exists{SortStmt{}}(X1:SortStmt{}, Lblseq{}(X0:SortStmt{}, X1:SortStmt{})) ), Lblskip{}(), \exists{SortStmt{}}(X0:SortStmt{}, Lblwrap{}(X0:SortStmt{})), \bottom{SortStmt{}}() ) [constructor{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t816-anywhere-production-apart/kore.txt:1287-1307 (K 7.1.337)"
+quote = '''\in{SortStmt{}, R}(X0:SortStmt{}, Lblseq{}(VarS1:SortStmt{}, VarS2:SortStmt{})) ... \equals{SortStmt{}, R}( Lblseq{}(X0:SortStmt{}, X1:SortStmt{}), \and{SortStmt{}}( Lblseq{}(VarS1:SortStmt{}, Lblseq{}(VarS2:SortStmt{}, VarS3:SortStmt{})) ... anywhere{}()'''
+
+[default]
+parameter = "kore-anywhere-apart"
+reading = "congruence-apart"
+decided_by = "KCore"
+reason = "The KORE text is what kompile writes for a K production with no function attribute under anywhere rules. The symbol is declared with neither function{}() nor constructor{}(), it heads the left side of equations that carry the axiom attribute anywhere{}(), and the other constructors of its sort carry constructor{}() (kk:t818-kore-anywhere-apart (1), (2)). K's text says what that production is: a constructor modulo the anywhere rules' axioms, whose terms share no element except where those axioms' congruence relates them (kk:t816-anywhere-production-apart, settled). congruence-apart reads the KORE text as meaning what the K text it writes means, as row hookless-token-literal reads a hookless token \\dv. The written sentences alone leave seq(skip, brk) equal to brk in one model and to skip in another (kk:t818-kore-anywhere-apart (3)). Under written-only the text then states less than its K text: a rule whose left side is brk could not tell that it does not match seq(skip, brk), which K's text says it does not (kk:t816-anywhere-production-apart (6)). kompile's omission of no-confusion axioms for the symbol is the \"modulo\" itself: it writes no apartness that the anywhere equations would contradict, not a statement that the terms may meet. The convention is keyed on the axiom attribute anywhere{}() on the equation, which no entry rules (kk:t490-anywhere-symbol-attribute (5); kk:t493-injective-attribute-alone [ruling.kore] (3)), and on the symbol heading its left side with neither function{}() nor constructor{}(). The declaration's anywhere{}() still states nothing, so kk:t490-anywhere-symbol-attribute stands under both readings. The congruence has a model, the terms modulo it (kk:t818-kore-anywhere-apart (3)), so the default leaves the text satisfiable. Neither backend is measured on the point; kore-exec keeps configurations under conditions such as brk() = skip() ; brk(), as written-only leaves them (kk:t816-anywhere-production-apart's haskell note), as evidence only."
+
+[[reading]]
+name = "congruence-apart"
+statement = "The text means what the K text it writes means (kk:t816-anywhere-production-apart [ruling]): the axiom attribute anywhere{}() on an equation carries K's sentence that a production with no function attribute under anywhere rules is a constructor modulo those rules' axioms, so at a symbol with no function{}() and no constructor{}() heading the left side of such equations, two ground terms built from it and the sort's constructors are one element where the congruence those equations generate relates them, and share no element where it does not. The declaration's anywhere{}() still states nothing."
+answer = "seq(skip, brk) shares no element with brk, with skip or with seq(brk, skip); seq(u, v) and seq(skip, brk) are one element exactly where u is skip and v is brk, so seq is injective there; seq(seq(skip, brk), skip) and seq(skip, seq(brk, skip)) are one element, as the equation states."
+consequence = "A KORE text in kompile's form for an anywhere production has the meaning K's text gives the production: the interpretations where seq sends every pair to one constant are not models."
+value = "not-a-value"
+
+[[reading]]
+name = "written-only"
+statement = "The text states its written axioms and what the conventions other entries rule add, and nothing else: kk:t493-injective-attribute-alone's injectivity-unless-equated states nothing of a symbol heading an equation's left side, and kk:t396-ctor-attribute-alone's constructor convention does not reach a symbol without constructor{}(), so nothing states the apartness of seq's terms from other heads."
+answer = "Whether seq(skip, brk) shares an element with brk or with skip, and whether seq is injective at (skip, brk), is undecided: seq(skip, brk) is brk in one model, skip in another, and apart from both in the terms modulo the equation's congruence."
+consequence = "A KORE text in kompile's form for an anywhere production states less than the K text it was written from: the apartness and the injectivity modulo the congruence are lost in kompile's output."
+value = "not-a-value"
+
+[[note]]
+implementation = "kompile"
+text = "Hand-written in the form kompile --backend llvm wrote for kk:t816-anywhere-production-apart's K text (texts/t816-anywhere-production-apart/kore.txt, the lines [ruling] (2) cites); kompile is not run on a KORE text. kore-parser of K 7.1.337 with --verify accepts the text (exit 0)."
+
+[[note]]
+implementation = "haskell"
+text = "Not run on this text. The kore-exec evidence on the written form is kk:t816-anywhere-production-apart's haskell note (texts/t816-anywhere-production-apart/entry.toml): on kompile's text for the K text it keeps configurations under conditions such as brk() = skip() ; brk() that the written sentences do not refute, as written-only leaves them; evidence only."
