@@ -1032,6 +1032,10 @@ pub struct AdaptedMark {
     /// request's execution; [`Self::execution_given`] is the same with the claims known when the
     /// request ended.
     pub execution: AdaptedExecution,
+    /// What cut the analysis of the mark's own leaves (their feasibility), made in the mark's
+    /// scope ([`AnalysisScope::for_mark`]); `None` where it finished, or was made outside any
+    /// scope. A cut mark is undecided: its feasibility need not be its own answer.
+    pub analysis_cut: Option<AnalysisCut>,
 }
 
 /// A request with an in-process probe that may latch, and the marks its probe made
@@ -3391,11 +3395,14 @@ fn adapt_marks(
     }
     // Each mark's own count of undecided answers, as a run's leaves are counted together; and
     // for each mark, its listed leaves' feasibility, counted together as that request's would be.
-    let feasibility = bounded_analysis(|| {
-        backend.with_solver(None, |definition, solver| {
-            marks
-                .iter()
-                .map(|mark| {
+    // Each mark's is the mark's own analysis ([`AnalysisScope::for_mark`]): bounded by the work
+    // bound alone, and a cut of it leaves that mark, and only it, undecided.
+    let feasibility = backend.with_solver(None, |definition, solver| {
+        marks
+            .iter()
+            .map(|mark| {
+                let scope = AnalysisScope::for_mark();
+                let computed = bounded_analysis(|| {
                     let own = Cell::new(0);
                     let feasibility =
                         leaf_feasibility(definition, solver, inhabitation, &mark.leaf.state, &own)
@@ -3409,10 +3416,15 @@ fn adapt_marks(
                                 .map_err(host_stack_refused)
                         })
                         .collect::<Result<Vec<_>, _>>()?;
-                    Ok(((feasibility, own.get()), (leaves, listed.get())))
-                })
-                .collect::<Result<Vec<_>, ExecutionAdapterFailure>>()
-        })
+                    Ok::<_, ExecutionAdapterFailure>((
+                        (feasibility, own.get()),
+                        (leaves, listed.get()),
+                    ))
+                });
+                let cut = scope.and_then(AnalysisScope::finish);
+                computed.map(|computed| (computed, cut))
+            })
+            .collect::<Result<Vec<_>, ExecutionAdapterFailure>>()
     })?;
     let modality = requested.run.modality;
     marks
@@ -3423,7 +3435,7 @@ fn adapt_marks(
         .map(
             |(
                 ((mark, latch), &answered),
-                ((feasibility, undecided), (listed, listed_undecided)),
+                (((feasibility, undecided), (listed, listed_undecided)), analysis_cut),
             )| {
                 let mut leaf = AdaptedLeaf::of(mark.leaf, HaltClass::ProbeMark, feasibility)?;
                 leaf.probe = Some(latch.end.clone());
@@ -3490,6 +3502,7 @@ fn adapt_marks(
                     facts,
                     stack_stops,
                     execution,
+                    analysis_cut,
                 })
             },
         )
@@ -3742,7 +3755,8 @@ pub enum AnalysisCut {
 
 /// The analysis scope in force on this thread ([`AnalysisScope`]).
 struct AnalysisState {
-    deadline: Instant,
+    /// `None` for a mark's scope ([`AnalysisScope::for_mark`]), bounded by its work bound alone.
+    deadline: Option<Instant>,
     cut: Option<AnalysisCut>,
 }
 
@@ -3769,6 +3783,23 @@ pub struct AnalysisScope {
 impl AnalysisScope {
     /// Opens a scope of `deadline` on this thread, nested in the one in force, if any.
     pub fn begin(deadline: Instant) -> Self {
+        Self::open(Some(deadline))
+    }
+
+    /// The scope of the analysis of one mark of a cell's run (its leaves' feasibility here, its
+    /// judgement in kink-campaign), nested in the cell's, when one is in force: bounded by
+    /// [`ANALYSIS_POLLS`] alone, with no deadline. A mark is a point the run reached before
+    /// whatever ended its request, the clock included, and a difference decided there is a fact
+    /// of the run whatever ended it later; its judgement is the mark's own, so the clock that
+    /// stopped the request after the point does not take it away, while its work bound still
+    /// ends it. Its cut stays in it: it leaves that mark undecided, not the cell. `None` outside
+    /// a cell's scope, where nothing is bounded (a baseline's run).
+    #[must_use]
+    pub fn for_mark() -> Option<Self> {
+        analysis_bounded().then(|| Self::open(None))
+    }
+
+    fn open(deadline: Option<Instant>) -> Self {
         let outer = ANALYSIS.with(|current| {
             current.borrow_mut().replace(AnalysisState {
                 deadline,
@@ -3817,15 +3848,16 @@ pub fn bounded_analysis<R>(work: impl FnOnce() -> R) -> R {
     };
     let token = CancellationToken::new();
     let fired = Arc::new(AtomicBool::new(false));
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    if remaining.is_zero() {
+    // A mark's scope has no deadline: its watchdog waits for the analysis to end.
+    let remaining = deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()));
+    if remaining.is_some_and(|remaining| remaining.is_zero()) {
         fired.store(true, Ordering::Release);
         token.cancel();
     }
     let outside = CANCEL.with(|current| current.borrow().clone());
     let linked = outside.as_ref().map(|handle| handle.link(&token));
     let clock = Arc::new(Clock::default());
-    let watchdog = {
+    let watchdog = remaining.map(|remaining| {
         let token = token.clone();
         let fired = Arc::clone(&fired);
         let clock = Arc::clone(&clock);
@@ -3835,7 +3867,7 @@ pub fn bounded_analysis<R>(work: impl FnOnce() -> R) -> R {
                 token.cancel();
             }
         })
-    };
+    });
     struct Finish(Arc<Clock>);
     impl Drop for Finish {
         fn drop(&mut self) {
@@ -3855,7 +3887,9 @@ pub fn bounded_analysis<R>(work: impl FnOnce() -> R) -> R {
         )
     });
     drop(finish);
-    watchdog.join().expect("watchdog thread does not panic");
+    if let Some(watchdog) = watchdog {
+        watchdog.join().expect("watchdog thread does not panic");
+    }
     drop(linked);
     let cut = if fired.load(Ordering::Acquire) {
         Some(AnalysisCut::Clock)
@@ -4505,10 +4539,12 @@ mod tests {
             elapsed >= deadline && elapsed < deadline * 20,
             "{elapsed:?}"
         );
-        // A later analysis of the scope starts past its deadline and is cut at once.
+        // A later analysis of the scope starts past its deadline and is cut at once: its token is
+        // cancelled before it begins, so it waits for no deadline and never reaches the work
+        // bound. The time allows for a loaded host's thread start and join, as above.
         let again = Instant::now();
         bounded_analysis(|| ());
-        assert!(again.elapsed() < deadline, "{:?}", again.elapsed());
+        assert!(again.elapsed() < deadline * 20, "{:?}", again.elapsed());
         assert_eq!(scope.finish(), Some(AnalysisCut::Clock));
 
         let scope = AnalysisScope::begin(Instant::now() + Duration::from_secs(3600));

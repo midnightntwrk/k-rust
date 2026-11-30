@@ -5025,10 +5025,27 @@ fn cut_cell(evidence: &mut TestEvidence, cut: kink_native::execution::AnalysisCu
     evidence.end_readings.clear();
     evidence.payloads.clear();
     evidence.undefined_steps = false;
-    // The notes too, as a run the clock stops has none: the determinacy, observation and outcome
-    // the cut judgement read are no facts of the run, and a mutant's open determinacy decides a
-    // failed run's test ([`compared_run`]).
-    evidence.notes = RunNotes::default();
+    // The notes too, as a run the clock stops has none: the determinacy and whatever else the cut
+    // judgement read are no facts of the run, and a mutant's open determinacy decides a failed
+    // run's test ([`compared_run`]). Except a difference decided at a mark: a mark's judgement
+    // is its own, made in its own scope, so a mark that kills was judged uncut (a cut one is
+    // undecided, [`Runtime::judge_marks`]), and it kills whatever later ended the request, the
+    // clock or a bound included. Its observation note and the request's outcome record stay, and
+    // the test is the observation slot's kill ([`decided_mark`], [`compared_run`]).
+    let notes = std::mem::take(&mut evidence.notes);
+    if decided_mark(&notes) {
+        evidence.notes.observation = notes.observation;
+        evidence.notes.outcome = notes.outcome;
+    }
+}
+
+/// Whether `notes`' observation holds a difference decided at a mark of the run
+/// ([`Comparison::first_kill`]).
+fn decided_mark(notes: &RunNotes) -> bool {
+    matches!(
+        &notes.observation,
+        Some(Observation::Compared(comparison)) if comparison.first_kill().is_some()
+    )
 }
 
 /// Plans `test` as a run stopped from outside ([`ExecutionFailureKind::Cancelled`],
@@ -5144,6 +5161,21 @@ fn compared_run(
         (SideRun::Sides { .. }, SideRun::Failed(_))
             if determinacy == Some(OracleOutcome::Distinguish) =>
         {
+            TestRun::Compared(
+                test.oracles
+                    .iter()
+                    .map(|_| OracleOutcome::Unknown)
+                    .chain(observation)
+                    .chain(determinacy)
+                    .collect(),
+            )
+        }
+        // A cell an analysis cut after a mark decided a difference ([`cut_cell`]): no end slot
+        // has a side, and the observation slot's kill at the mark decides the test.
+        (
+            _,
+            SideRun::Failed(ExecutionFailureKind::TimeLimit | ExecutionFailureKind::AnalysisBound),
+        ) if observation == Some(OracleOutcome::Distinguish) && decided_mark(&mutant.notes) => {
             TestRun::Compared(
                 test.oracles
                     .iter()
@@ -6830,21 +6862,37 @@ impl Runtime {
         let completed = matches!(&executed.execution, Ok(execution) if !execution.timed_out());
         let mut judged = Vec::with_capacity(executed.marks.len());
         for mark in &executed.marks {
+            // The mark's judgement is its own analysis (kink-native `AnalysisScope::for_mark`):
+            // bounded by the work bound alone, whatever the clock did to the request after the
+            // point. A cut of it, or of its leaves' feasibility, leaves the mark undecided:
+            // neither a kill nor a difference that ends anything.
+            let scope = kink_native::execution::AnalysisScope::for_mark();
             let (evidence, _) =
                 self.judge_with(campaign, test, &at(mark.execution.clone()), producing);
-            let known = marked(&evidence);
+            let cut =
+                mark.analysis_cut.is_some() || scope.and_then(|scope| scope.finish()).is_some();
+            let known = if cut {
+                Marked {
+                    facts: None,
+                    sides: false,
+                }
+            } else {
+                marked(&evidence)
+            };
             let later_claims = completed
                 && executed.execution.as_ref().is_ok_and(|execution| {
                     execution.facts().contradicted_claims != mark.facts.contradicted_claims
                 });
             let contradicted_later = later_claims && known.kills() && {
+                // Reported only: a cut leaves it unreported.
+                let scope = kink_native::execution::AnalysisScope::for_mark();
                 let (given, _) = self.judge_with(
                     campaign,
                     test,
                     &at(mark.execution_given(&executed.execution)),
                     producing,
                 );
-                !marked(&given).kills()
+                scope.and_then(|scope| scope.finish()).is_none() && !marked(&given).kills()
             };
             judged.push(JudgedMark {
                 marked: known,
