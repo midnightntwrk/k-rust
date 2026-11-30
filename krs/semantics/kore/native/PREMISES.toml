@@ -494,6 +494,10 @@ t792-closure-none-taken = ["defaults"]
 t793-closure-none-taken = ["defaults"]
 t793-any-member-taken = ["defaults"]
 t468-closure-none-taken-undescribed = ["defaults"]
+# LIBHOOK: a hook string that names no hook of K's library (t405 (14)'s other case), told by kore.k's
+# libraryHook; a function not total takes t468's point, decided rest (t468's other two readings).
+t468-closure-none-taken-foreign = ["defaults"]
+t468-any-member-taken-foreign = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
 # readings, at t468's own classes wRand and wRemove; the family hooks of t775, t781, t787 and t788 are

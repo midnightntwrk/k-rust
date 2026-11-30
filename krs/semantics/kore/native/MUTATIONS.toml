@@ -3684,6 +3684,26 @@ misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at
   replace = '''rule [t468-undescribed-rest]: undRest(undMInt) => hNoValue'''
 
 [[mutation]]
+id = "t468-closure-none-taken-foreign"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at a hook string that names no hook of K's library, declared a function and not total in an object text (kk:t405-hook-attribute reason (14), \"or a string that names no hook of the library\"; LIBHOOK): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-foreign-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest at undForeign); the id is t468's reading's mutant name with the site word foreign. native/controls/c2308-libhook-t405-foreign-rest kills it: under rest go's one final is c(fx(5)), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-foreign-rest]: undRest(undForeign) => hRest'''
+  replace = '''rule [t468-foreign-rest]: undRest(undForeign) => hNoValue'''
+
+[[mutation]]
+id = "t468-any-member-taken-foreign"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at a hook string that names no hook of K's library, declared a function and not total in an object text (kk:t405-hook-attribute reason (14); LIBHOOK): the application has one element at each argument, the same at every occurrence, none named, so it is the unnamed application (hUnnamed, as rule t296-undescribed-unnamed gives where a one-value fact is written); the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results): a residual of unknown definedness. Two edits, each inside one rule, as t793-any-member-taken's: the value, at the labelled rule t468-foreign-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest at undForeign), and the head's one value, which section 12 reads from the same answer (hookUnnamedBy): its owise rule, false at every other HArgs as before, reads undRest's answer at hargsUndRest, which no rule of kore.k makes hUnnamed but this edit's first, so the second edit alone changes nothing. native/controls/c2310-libhook-t405-foreign-defined kills it: go => c(fx(\"A\")), c(X) => d ends in the conditioned final d where fx(\"A\") is defined under rest; taken, {d}. c2308-libhook-t405-foreign-rest does not: there the application stands in the end as the same term c(fx(5)) under both"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-foreign-rest]: undRest(undForeign) => hRest'''
+  replace = '''rule [t468-foreign-rest]: undRest(undForeign) => hUnnamed'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookUnnamedBy(_, _) => false [owise]'''
+  replace = '''rule hookUnnamedBy(H, A) => A ==K hargsUndRest andBool undRest(undClass(H)) ==K hUnnamed [owise]'''
+
+[[mutation]]
 id = "t468-closure-none-taken-world"
 misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at t468's own world-dependent hooks that are not total and have no stated value, those the registry row random-and-uuid-results decides at the rule t468-world-rest: INT.rand, INT.srand and STRING.uuid (wRand), and IO.remove where a text declares it without its one-value fact (wRemove; kk:t771-io-world-hooks (13); kk:t787-io-world-results's class wIo is every IO hook but remove): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The IO, KREFLECTION, TIMER and FFI hooks the same rule answers have rows of their own (io-world-results, kreflection-world-results, timer-results, ffi-world-results; rel32), whose closure-none is t787-, t775-, t781- and t788-closure-none-taken, so this edit leaves their classes at rest. The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the classes wRand and wRemove alone; the id is t468's reading's mutant name with the site word world (it was t468-world-closure-none-taken, a name off the rule). native/controls/c1126-world-t468-rand-srand-uuid-rest kills it: under rest go's one final is c(rand(5), srand(1), uuid()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {} (krust krun of the mutant's own kcompile, kdrel32, 2026-11-29). The family controls c995, c1120, c1122, c1124, c1125 and c1430 hold no hook of these classes, and their ends are unchanged by it"
   [[mutation.edit]]
