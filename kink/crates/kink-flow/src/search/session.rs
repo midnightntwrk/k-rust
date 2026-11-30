@@ -459,6 +459,8 @@ pub(crate) fn run_session(
         jobs: jobs.map(|jobs| std::sync::Arc::new(crate::jobs::Admission::new(jobs))),
         lead: None,
         mutant_ran: false,
+        call_limit: None,
+        progress: progress::Progress::new(front.progress),
         within: None,
         within_case: None,
         selection: chosen,
@@ -847,6 +849,9 @@ pub(crate) fn run_session(
                 }
                 search.lead = leads.take(position);
             }
+            search
+                .progress
+                .start_mutation(position, selected.len(), &mutation.id);
             let (mut row, corpus_error) = match resolution {
                 Resolution::Live(resolution) => search.search_one(mutation, resolution),
                 Resolution::Memo(facts) => {
@@ -909,6 +914,7 @@ pub(crate) fn run_session(
                     mutation.id,
                     row["status"].as_str().unwrap_or("no status"),
                 ));
+                search.progress.mutation_done(position + 1, selected_count);
                 // `run --jobs`: what work ahead did so far, which depends on the schedule and no
                 // output reads ([`crate::jobs::AheadStats`]).
                 if leads.is_some()
@@ -1425,6 +1431,8 @@ pub(crate) fn search_derived(
         jobs: None,
         lead: None,
         mutant_ran: false,
+        call_limit: None,
+        progress: progress::Progress::default(),
         finished: Finished::new(vocabulary, manifest),
         // A derived search judges under no projection, so every request is cut at its first
         // decided difference, as without projections.

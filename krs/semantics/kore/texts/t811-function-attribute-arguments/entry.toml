@@ -1,0 +1,54 @@
+id = "t811-function-attribute-arguments"
+kind = "text"
+family = "attributes"
+subject = '''The function attribute written with arguments or sort parameters on a KORE symbol declaration: f carries function{}("x"), g carries function{SortA{}}(), and h, for comparison, function{}() as kompile writes it. Whether function{}("x") and function{SortA{}}() are the function attribute, whose convention states at most one value at every argument (kk:t244-eq-many-valued-no-functional), or no attribute this catalogue reads.'''
+rests_on = ["kk:t244-eq-many-valued-no-functional"]
+
+[text]
+files = ["t811-function-attribute-arguments.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) The text. One module, a sort SortA, a constant a, and three symbols of SortA to SortA with no axiom: f carrying function{}("x") (t811-function-attribute-arguments.kore:6), g carrying function{SortA{}}() (:8) and h carrying function{}() (:10). The text is valid: the validity conditions name no attribute (kore-syntax.md:299-321), and an attribute is any pattern of the attribute grammar.
+(2) What is stated. KORE's text leaves the meaning of attributes to the implementation: "The meaning of particular attributes is implementation-defined" (kore-syntax.md:223-228). K's text gives the function attribute its meaning on a production, "at most one return value" (manual:540-544), and kompile writes it as function{}(), with no sort parameter and no argument. The catalogue's convention reads the written attribute function{}() as that meaning (kk:t244-eq-many-valued-no-functional [ruling.kore] (1) and (5)): h has at most one value at every argument. No sentence of K's text or KORE's says what a pattern with the head function and a sort parameter or an argument is: K's frontend never writes one, and no sentence names one.
+(3) The readings. Two readings of the text's silence, each with support beyond it, and they part at f and g:
+  - by-name: an attribute is read by its head's name, and a sort parameter or argument of function is no part of what it states; f and g carry the function attribute as h does, each with at most one value at every argument. The convention of kk:t244-eq-many-valued-no-functional is keyed on the name.
+  - exact-pattern: only the pattern kompile writes, function{}(), is the function attribute; function{}("x") and function{SortA{}}() are other attributes, which no convention of this catalogue reads, so f and g carry no function attribute and the convention states nothing of them, as of a symbol with no attribute (kk:t13-fn-no-equation's point does not arise; nothing bounds how many values they have).
+(4) A refusal is no reading: the text is valid ((1)), so refusing it is an implementation's choice, and one implementation makes it (the [[note]]s); it stays an implementation alternative for the registry (../SCHEMA.md 2.4, "No implementation's alternative").
+(5) Not ruled here: other attributes written with unexpected arguments (functional, total, constructor, injective, hook), each its own entry's point if asked.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = '''Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = '''The `function` attribute tells K that a given symbol should be simplified immediately when it appears anywhere in the configuration. Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*).'''
+
+[[reading]]
+name = "by-name"
+statement = "An attribute is read by its head's name: function{}(\"x\") and function{SortA{}}() are the function attribute, as function{}() is."
+answer = "f and g each have at most one value at every argument, as h has."
+consequence = "A text that writes the function attribute with an argument or a sort parameter reads as if it wrote function{}()."
+
+[[reading]]
+name = "exact-pattern"
+statement = "Only the pattern function{}() is the function attribute; a function head with a sort parameter or an argument is another attribute, which states nothing."
+answer = "h has at most one value at every argument; f and g carry no function attribute, and nothing bounds how many values they have."
+consequence = "A text must write the function attribute exactly as function{}() for its convention to apply."
+
+[[note]]
+implementation = "haskell"
+text = '''Source read (haskell-backend, the copy of release 0.1.155). The kore engine parses function as a Boolean attribute (kore/src/Kore/Attribute/Function.hs: parseBoolAttribute functionId), which requires zero sort parameters and zero arguments (kore/src/Kore/Attribute/Parser.hs:202-267, getZeroParams and getZeroArguments: "expected zero parameters" / "expected zero arguments"), so it refuses a definition that writes function{}("x") or function{SortA{}}(). The booster reads the attribute by its name alone (booster/library/Booster/Definition/Attributes/Reader.hs:163, 292-295, the operator .! tests getAttribute name), so it reads both as function, the reading by-name. The two engines of one backend disagree. Not measured.'''
+
+[[note]]
+implementation = "llvm"
+text = "Source read (llvm-backend 0.1.140, the pin of K 7.1.337): attributes are keyed by name (lib/ast/attribute_set.cpp:26, key::Function for \"function\"), so function{}(\"x\") and function{SortA{}}() are the function attribute: the reading by-name. Not measured."
+
+[[note]]
+implementation = "kompile"
+text = "kompile writes the function attribute of a K production as function{}(), with no sort parameter and no argument (every kompiled text of this catalogue). Whether some K text makes it write one with an argument was not read."

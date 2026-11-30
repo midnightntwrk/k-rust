@@ -1058,7 +1058,7 @@ misunderstanding = "Under Signed, Bytes2Int takes the top bit from the byte at i
 
 [[mutation]]
 id = "hook-in-equation-unread"
-misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its literal's value, only at the start and in a rewrite rule's right side or requires, so a hook or a \\dv in an equation's premise or right side answers KK-EQ-S1 (kore.k before INTB2; against kk:t405-hook-attribute (A) and (D) with [ruling.kore] (3): a production declared with hook(H) is H's operation and a literal of a domain one element, sentences of the theory that name no place in the text). The three edits restore the place test at the application (t405-hook-anywhere), at the \\dv (t405-dv-anywhere) and at KEQUAL.ite's instance (evParam's iteAt rule, KEQSLICE). native/controls/c600-intb2-hook-in-equation kills it: f's equations hold gt(X, 0) = true and gt(X, 0) = false in their premises and plus(X, 1) and 0 in their right sides, and go => c(f(2), f(-1)) ends {c(3, 0)}; taken, KK-EQ-S1. native/controls/c730-keqite-in-equation kills it through the ite edit alone: f(C, X, Y) = ite{N}(C, X, Y) holds no literal and no other hook, and go => c(f(true, 1, 2), f(false, 1, 2)) ends {c(1, 2)}; taken, KK-EQ-S1"
+misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its literal's value, only at the start and in a rewrite rule's right side or requires, so a hook or a \\dv in an equation's premise or right side answers KK-EQ-S1 (kore.k before INTB2; against kk:t405-hook-attribute (A) and (D) with [ruling.kore] (3): a production declared with hook(H) is H's operation and a literal of a domain one element, sentences of the theory that name no place in the text). The three edits restore the place test at the application (t405-hook-anywhere), at the \\dv (t405-dv-anywhere) and at KEQUAL.ite's instance (evParam's iteAt rule, KEQSLICE). native/controls/c1288-hook-in-premise-only kills it: f's equations hold gt(X, 0) = true and gt(X, 0) = false in their premises and the literals 1 and 0 as their right sides, and go => c(f(2), f(-1)) ends {c(1, 0)}; taken, KK-EQ-S1 (krust krun of the mutant's own kcompile, answer.ts --expect; KDC600). native/controls/c600-intb2-hook-in-equation, its plus(X, 1) right side in place of 1, kills nothing now: FLOW.toml waives its expectation at KK-WAVE0-S2-ADD-EQ. native/controls/c730-keqite-in-equation kills it through the ite edit alone: f(C, X, Y) = ite{N}(C, X, Y) holds no literal and no other hook, and go => c(f(true, 1, 2), f(false, 1, 2)) ends {c(1, 2)}; taken, KK-EQ-S1"
   [[mutation.edit]]
   file = "kore.k"
   find = '''=> evAppAt(h1Sym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)'''
@@ -1071,6 +1071,30 @@ misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its
   file = "kore.k"
   find = '''requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool iteApp(cxSy(Cx), cxAt(Cx), P)'''
   replace = '''requires Stk ==K .List andBool notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool iteApp(cxSy(Cx), cxAt(Cx), P)'''
+
+[[mutation]]
+id = "equation-read-as-right-head-equality"
+misunderstanding = "an equation axiom \\implies(P, \\equals(f(T1..Tn), Q)) of a function symbol f that carries no hook is also an equality of Q's head g where Q applies a function symbol, g(..) = f(T1..Tn) under P, so a sentence about g (kore.k before KDEQOFF; against k-rust-a8's ruling of 2026-11-30, kore.k section 6: the axiom is a sentence about f's value and an equality of no symbol, its right side a term evaluated by its own symbols, and g's values are g's own sentences' to state, a hook's the hook's, kk:t405-hook-attribute (A)). The one edit, at equalitiesOf's \\implies rule, holds the equality of Q's head again. native/controls/c600-intb2-hook-in-equation kills it: f(X) = plus(X, 1) under gt(X, 0) = true is then an equality of plus, a sentence applying INT.add, and go => c(f(2), f(-1)), whose end is {c(3, 0)}, answers KK-WAVE0-S2-ADD-EQ"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> equalitiesOf(L, I +Int 1, Sy, At, #if eqDefines(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)'''
+  replace = '''=> equalitiesOf(L, I +Int 1, Sy, At, addEquality(E, At, I, P, B, A, As, R))'''
+
+[[mutation]]
+id = "equation-of-hook-read-as-definition"
+misunderstanding = "an equation axiom \\implies(P, \\equals(f(T1..Tn), Q)) of a hooked function symbol f is read as defining f's value, as at a function of the text's own, and so as an equality of no symbol, Q's head g's application then given its own value (bc9a86c704; against kk:t405-hook-attribute (A): a hooked f's values are the hook's, so the sentence defines none and is true or false of the hooks' values, and where it is false the text has no model, kk:t340-hook-eq-values, whatever the run applies; kore.k section 6, eqDefines). The one edit, at equalitiesOf's \\implies rule, takes every function symbol's application for one the equation defines. native/controls/c1289-kdeqoff-hook-eq-hook-only-g kills it: plus(X, Y) = minus(X, Y) is false of INT.add and INT.sub, the end is nomodel(kk:t340-hook-eq-values), kore.k answers INT.sub's KK-WAVE0-S2-HOOK-EQ at minus(3, 1) (FLOW.toml's waiver); taken, the finals c(2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> equalitiesOf(L, I +Int 1, Sy, At, #if eqDefines(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)'''
+  replace = '''=> equalitiesOf(L, I +Int 1, Sy, At, #if fnApp(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)'''
+
+[[mutation]]
+id = "hook-eq-false-at-application-only"
+misunderstanding = "a BOOL hook's own sentence decided false of the hooks' values leaves no model only where the run applies the symbol, so a run that applies none of the sentence's symbols ends as if it held (kore.k before KDEQOFF; against kk:t340-hook-eq-values, settled, form no-model: the text states two values of one application and has no model, a property of the text and not of the symbol applied, k-rust-a8, 2026-11-30). The edit is at hookTextBy's step from ioResultBy (kore.k, rule t340-hook-eq-false-text's reader). native/controls/c1290-kdeqoff-hook-eq-false-unapplied kills it: not(X) = and(X, X) is false at every X, the run go => c(true) applies neither hook, and the end is nomodel(kk:t340-hook-eq-values); taken, the finals c(true)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => hookTextBy(hbFalseText(Cx), Cx, S, P) </k>'''
+  replace = '''rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => hookTextBy(false, Cx, S, P) </k>'''
 
 # --- hooks: the partial INT hooks (H2) ------------------------------------------------------------
 
@@ -4310,8 +4334,26 @@ id = "hook-eq-bool-ticket-kept"
 misunderstanding = "a BOOL hook's own equations and equalities are not decided against the hook, kore.k before HOOKEQB: every application of the symbol answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though each such sentence of Bool variables is decided by its valuations at true and false (kk:t405-hook-attribute (D)) and is true of the hook (adding no value, kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)) or false of it (no model, kk:t340-hook-eq-values). The edit is at the labelled rule t193-hook-eq-sifted (kore.k, section 9, HOOKEQB). native/controls/c1841-hookeqb-t193-bool-eq-true kills it: the finals c(true, true) against the ticket; native/controls/c1840-hookeqb-t340-bool-eq-false too: nomodel(kk:t340-hook-eq-values) against the ticket [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, eqsAt(E, F), .List, false))'''
-  replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _) => E'''
+  find = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, Ex, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, Ex, eqsAt(E, F), .List, false))'''
+  replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _, _) => E'''
+
+[[mutation]]
+id = "hook-eq-false-rank-blind"
+misunderstanding = "a BOOL hook's own equation axiom is judged as written, its number dropped, so a lower-ranked equation (unmarked, of number 50, beside a priority-40 one) false of the hook only where an equation of a smaller number applies leaves the text no model (kore.k before KDRANKBOOL; against kk:t12-eq-priority-owise [ruling.kore], the priority restriction of equations: an equation axiom of number p enters the theory with the premise P and not A_p, the written form does not enter; kompile writes A_p into an [owise] axiom's premise alone). The edit is at the labelled rule t12-hook-eq-ranked (kore.k, section 9, hbRanked). native/controls/c1994-kdrankbool-hook-eq-ranked kills it: f(true, Y) = Y [priority 40] and f(X, Y) = false, false of BOOL.and only at (true, true), the run go => c(f(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t12-hook-eq-ranked]: hbRanked(R, At, Sy, Rho, Rk) => hbBelowBy(R, hbBelowAt(At, Sy, Rho, Rk)) [owise]'''
+  replace = '''rule [t12-hook-eq-ranked]: hbRanked(R, _, _, _, _) => R [owise]'''
+
+[[mutation]]
+id = "hook-eq-equality-rank-blind"
+misunderstanding = "a hooked function's equation axiom held also as an equality of its right side's head (kore.k section 6, equalitiesOf, eqDefines) is judged there as written, with no number, though it is one axiom, an equation axiom of f by its form, and enters the theory restricted by f's number (kk:t12-eq-priority-owise [ruling.kore], the form is the key and the priority restriction of equations). The edit is at ctxBy (kore.k, section 6): the equalities are read beside no equation axioms. native/controls/c1995-kdrankbool-hook-eq-ranked-equality kills it: f(true, Y) = Y [priority 40] and \\implies(\\top, f(X0, X1) = h(X0, X0)) unmarked, f and h BOOL.and, false of the hooks only at (true, false); the run go => c(h(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule ctxBy(St, At, Sy, Ex)
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
+  replace = '''rule ctxBy(St, At, Sy, Ex)
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), .Map, At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
 
 [[mutation]]
 id = "hook-eq-coll-order-ticket-kept"
