@@ -3516,7 +3516,7 @@ module KORE-NATIVE
   // t764MapsAt is false at every symbol (rule t764-rest-keeps-models). Under maps it holds at ARRAY's
   // arr (t764ArrHead: the constructor of SortArray{} at (LIST.List, INT.Int, SortKItem{})) where arr's
   // terms have a value (valuedAt, as t770PointAt reads it), and the run answers
-  // nomodel(kk:t764-array-sort#maps), t764's entry and the reading's id (README.md, "The answer":
+  // nomodel(kk:t764-array-sort#maps), t764's entry and the reading's id (README.md, "The step (L3)":
   // under a taken reading a nomodel names that reading, since no settled entry's ruling yields the
   // no model, the reading itself leaving the theory none); that reading is the mutation
   // t764-maps-taken (MUTATIONS.toml), killed by
