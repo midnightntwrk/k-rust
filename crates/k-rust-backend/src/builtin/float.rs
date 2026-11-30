@@ -1569,11 +1569,21 @@ fn int_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// or above max + ½ulp). The owner's ruling of kk:t537-rat2float-nearest (4) leaves it open with
 /// the decided default `overflow-to-infinity`, as float-literal-above-range at a literal: the
 /// infinity of the sign, or, by least distance over the finite values, the largest finite one.
-///
-/// PENDING: KCore is adding the row to `kcore/open-points.toml`; until it is on this branch no
-/// point names it, and [`rat_to_float`] leaves such an application unevaluated, claiming no
-/// value. When it lands this is `Some(OpenPoint::at("<row>"))`.
-const RAT2FLOAT_ABOVE_RANGE: Option<OpenPoint> = None;
+/// That is the row rat2float-above-range, whose readings are `overflow-to-infinity` and
+/// `nearest-finite`; [`rat_to_float`] computes both and takes the one it is given.
+const RAT2FLOAT_ABOVE_RANGE: OpenPoint = OpenPoint::at("rat2float-above-range");
+/// The two readings [`rat_to_float`] gives an answer of past the threshold, checked at compile
+/// time against the row and its entry.
+const _: [crate::open_point::ParameterReading; 2] = [
+    crate::open_point::ParameterReading::at(
+        RAT2FLOAT_ABOVE_RANGE,
+        crate::open_point::OVERFLOW_TO_INFINITY,
+    ),
+    crate::open_point::ParameterReading::at(
+        RAT2FLOAT_ABOVE_RANGE,
+        crate::open_point::NEAREST_FINITE,
+    ),
+];
 
 /// `#Rat2Float(Num, Dem, P, E)` (hook `FLOAT.rat2float`, rat.md:226), which `Rat2Float`'s two
 /// equations apply at an Int (`Dem` 1) and at `< Num, Dem >Rat` (rat.md:227-228): "the nearest
@@ -1624,18 +1634,21 @@ fn rat_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     match rounding {
         Ok(Rounding::Value(value)) => Ok(BuiltinResult::Value(datum_term(&value))),
         Ok(Rounding::Overflow { negative }) => {
-            let Some(point) = RAT2FLOAT_ABOVE_RANGE else {
-                return Ok(out_of_range(format!(
-                    "this backend does not yet evaluate {hook} above the range of {format}: the \
-                     registry row of that point is pending"
-                )));
-            };
-            use crate::open_point::OVERFLOW_TO_INFINITY;
-            let infinity = datum_term(&FloatValue::infinity(format, negative));
+            use crate::open_point::{NEAREST_FINITE, OVERFLOW_TO_INFINITY};
+            let point = RAT2FLOAT_ABOVE_RANGE;
             let reading = crate::open_point::chosen_reading(point, false);
-            super::at_open_point(point, &[reading], &arguments[0], || match reading? {
-                OVERFLOW_TO_INFINITY => Some(super::Stated::Answer(BuiltinResult::Value(infinity))),
-                _ => None,
+            super::at_open_point(point, &[reading], &arguments[0], || {
+                let value = match reading? {
+                    OVERFLOW_TO_INFINITY => FloatValue::infinity(format, negative),
+                    NEAREST_FINITE => {
+                        let max = largest_finite(&format).ok()?;
+                        if negative { max.negated() } else { max }
+                    }
+                    _ => return None,
+                };
+                Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
+                    &value,
+                ))))
             })
         }
         Err(_) => Ok(beyond_bound(hook, &format)),
@@ -5394,39 +5407,79 @@ endmodule []"#;
         let threshold64: BigInt = (pow2(54) - 1) * pow2(970);
         assert_eq!(b32(threshold32.clone() - 1, n(1)), f32::MAX.to_bits());
         assert_eq!(b64(threshold64.clone() - 1, n(1)), f64::MAX.to_bits());
-        // At and above it (max + ½ulp, -(max + ½ulp), e5's 2^128): the point.
-        for (numerator, precision, exponent_bits, negative) in [
-            (threshold32.clone(), 24, 8, false),
-            (-threshold32, 24, 8, true),
-            (pow2(128), 24, 8, false),
-            (threshold64, 53, 11, false),
-        ] {
-            let arguments = [
-                int_term(numerator),
-                int(1),
-                int(precision),
-                int(exponent_bits),
-            ];
-            match RAT2FLOAT_ABOVE_RANGE {
-                None => assert!(matches!(
-                    evaluate("FLOAT.rat2float", &arguments),
-                    Ok(BuiltinResult::Unsupported(
-                        UnsupportedHookReason::ArgumentOutOfRange { .. }
-                    ))
-                )),
-                Some(_) => {
-                    use crate::builtin::open_point_scopes::in_mode;
-                    use crate::open_point::ReadingMode;
-                    let (result, _) = in_mode(ReadingMode::Default, || {
-                        evaluate("FLOAT.rat2float", &arguments)
-                    })
-                    .expect("an evaluation");
-                    let BuiltinResult::Value(value) = result else {
-                        panic!("a value: {result:?}");
-                    };
-                    let value = computed(&value).as_f64();
-                    assert!(value.is_infinite() && value.is_sign_negative() == negative);
+        // At and above it (max + ½ulp, -(max + ½ulp), e5's 2^128): the point
+        // rat2float-above-range. A strict run stops there; a default-mode run takes the decided
+        // default overflow-to-infinity, records it and gives the infinity of r's sign; a run
+        // granted nearest-finite takes it, records it and gives the largest finite float of r's
+        // sign, in either mode; work in no scope leaves the application unevaluated.
+        {
+            use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+            use crate::open_point::{
+                NEAREST_FINITE, NamedReadings, OVERFLOW_TO_INFINITY, ParameterReading, ReadingMode,
+                ReadingScope,
+            };
+            let point = RAT2FLOAT_ABOVE_RANGE;
+            let binary32 = |value: f32| BuiltinResult::Value(float_term(KFloat::Binary32(value)));
+            let binary64 = |value: f64| BuiltinResult::Value(float_term(KFloat::Binary64(value)));
+            let granted = NamedReadings::from_ids(&["kk:t537-rat2float-nearest#nearest-finite"])
+                .expect("the entry's reading nearest-finite");
+            for (numerator, precision, exponent_bits, infinity, max) in [
+                (
+                    threshold32.clone(),
+                    24,
+                    8,
+                    binary32(f32::INFINITY),
+                    binary32(f32::MAX),
+                ),
+                (
+                    -threshold32,
+                    24,
+                    8,
+                    binary32(f32::NEG_INFINITY),
+                    binary32(-f32::MAX),
+                ),
+                (
+                    pow2(128),
+                    24,
+                    8,
+                    binary32(f32::INFINITY),
+                    binary32(f32::MAX),
+                ),
+                (
+                    threshold64,
+                    53,
+                    11,
+                    binary64(f64::INFINITY),
+                    binary64(f64::MAX),
+                ),
+            ] {
+                let arguments = [
+                    int_term(numerator),
+                    int(1),
+                    int(precision),
+                    int(exponent_bits),
+                ];
+                let evaluation = || evaluate("FLOAT.rat2float", &arguments);
+                assert_reads(point, OVERFLOW_TO_INFINITY, &infinity, evaluation);
+                for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                    let _run = ReadingScope::enter_named(mode, granted.clone());
+                    assert_eq!(
+                        in_mode(mode, evaluation),
+                        Ok((
+                            max.clone(),
+                            vec![ParameterReading::of(point, NEAREST_FINITE)]
+                        )),
+                        "{arguments:?} granted nearest-finite, {mode:?}"
+                    );
                 }
+                let result = evaluation().expect("work in no scope");
+                assert!(
+                    matches!(
+                        result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                    ),
+                    "{arguments:?} in no scope: {result:?}"
+                );
             }
         }
 
