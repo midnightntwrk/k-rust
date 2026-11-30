@@ -28959,19 +28959,18 @@ fn krun_takes_the_literal_reading_a_search_patterns_own_parse_took() {
 /// (`kk:t435-literal-rule-view`) with the claim `<k> kw(abc) => .K </k>`, which writes the literal
 /// `abc` of `Kw ::= "abc" [token, prec(1)]` where `#LowerId` at `prec(2)` is in view. The claim
 /// states its counter and its modality, so it reads no claim row. It parses literal-first, the
-/// registry's default of `literal-own-prec-in-rule-view`, and is proven. Gap (FRONTCLAIM-2,
-/// 2026-11-30): the claim's parse carries no record of that reading, as no rule-view parse does
-/// (scanner.rs: "A rule or configuration parse carries no record of a reading to its caller"),
-/// so the claim's KORE lists none (`kRustClaimReadings`): a default run reports no reading, a
-/// strict run does not stop at the claim and proves it, and the reading cannot be granted, since
-/// `--reading` names only rows a run reads. Once the claim carries the reading these assertions
-/// move: the default run lists `literal-own-prec-in-rule-view=literal-first`, the strict run
-/// stops at the claim naming the row, and a grant proves it. At a tie, the literal also written
-/// by a second token production without `prec` beside `Kw` at `prec(0)`, which
-/// `literal-two-token-productions` does not order, kprove stops at the claim that writes `abc`,
-/// naming the sentence, its place and the row; the definition module writes no `abc`.
+/// registry's default of `literal-own-prec-in-rule-view`, which the claim's parse records and its
+/// KORE lists (`kRustClaimReadings`): the claim is `kw` of a `Kw` only under that reading, so its
+/// proof rests on it. A default run proves it and records
+/// `literal-own-prec-in-rule-view=literal-first`, a strict run stops at the claim naming the row,
+/// and the grant `kk:t435-literal-rule-view#literal-first` proves it, recording the reading. At a
+/// tie, the literal also written by a second token production without `prec` beside `Kw` at
+/// `prec(0)`, which `literal-two-token-productions` does not order, kprove stops at the claim that
+/// writes `abc`, naming the sentence, its place and the row; the definition module writes no
+/// `abc`.
 #[test]
-fn kprove_reads_the_catalogue_texts_literal_in_a_claim_literal_first_recording_no_reading() {
+fn kprove_reads_the_catalogue_texts_literal_in_a_claim_literal_first_recording_the_reading() {
+    const ROW: &str = "literal-own-prec-in-rule-view=literal-first";
     let text = fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../krs/semantics/kore/texts/t435-literal-rule-view/t435-literal-rule-view.k"),
@@ -28980,17 +28979,23 @@ fn kprove_reads_the_catalogue_texts_literal_in_a_claim_literal_first_recording_n
     let spec = "module T435-SPEC\n  imports T435-LITERAL-RULE-VIEW\n  claim [lit]: <k> kw(abc) \
                 => .K </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]\nendmodule\n";
     let source = format!("{text}\n{spec}");
-    for options in [&[][..], &["--strict-readings"][..]] {
-        let (verdicts, output, readings) =
-            claim_verdicts_and_readings(&source, "T435-LITERAL-RULE-VIEW", "T435-SPEC", options);
-        assert_eq!(
-            claim_verdict(&verdicts, "lit", &output),
-            "proven",
-            "{options:?}"
-        );
-        assert!(readings.is_empty(), "{options:?}: {readings:?}");
-    }
-    let (verdicts, output, _) = claim_verdicts_and_readings(
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&source, "T435-LITERAL-RULE-VIEW", "T435-SPEC", &[]);
+    assert_eq!(claim_verdict(&verdicts, "lit", &output), "proven");
+    assert_eq!(readings, [ROW], "{output}");
+    let (verdicts, output, readings) = claim_verdicts_and_readings(
+        &source,
+        "T435-LITERAL-RULE-VIEW",
+        "T435-SPEC",
+        &["--strict-readings"],
+    );
+    assert_undecided(&verdicts, "lit", &output);
+    assert!(
+        output.contains("open(literal-own-prec-in-rule-view)"),
+        "{output}"
+    );
+    assert!(readings.is_empty(), "{readings:?}: {output}");
+    let (verdicts, output, readings) = claim_verdicts_and_readings(
         &source,
         "T435-LITERAL-RULE-VIEW",
         "T435-SPEC",
@@ -29000,12 +29005,8 @@ fn kprove_reads_the_catalogue_texts_literal_in_a_claim_literal_first_recording_n
             "kk:t435-literal-rule-view#literal-first",
         ],
     );
-    assert!(verdicts.is_empty(), "{output}");
-    assert!(
-        output.contains("--reading: ")
-            && output.contains("kk:t435-literal-rule-view#literal-first names no open point"),
-        "{output}"
-    );
+    assert_eq!(claim_verdict(&verdicts, "lit", &output), "proven");
+    assert_eq!(readings, [ROW], "{output}");
 
     let tie = "module TIE\n  syntax Kw ::= \"abc\" [token, prec(0)]\n  syntax Other ::= \"abc\" \
                [token]\n  syntax Pgm ::= kw(Kw)\n  configuration <k> $PGM:Pgm </k>\nendmodule\n\
