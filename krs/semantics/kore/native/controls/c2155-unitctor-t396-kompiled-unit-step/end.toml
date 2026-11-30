@@ -76,8 +76,9 @@ mutant's definition and answer.ts). t396-stated-laws-only-taken ends as the defa
 (measured likewise): its pairwise criterion agrees with the default's at the unit law, whose side is
 a variable. t493-injectivity-axiom-taken states plus one way, and by the argument above the end is
 nomodel; kore.k's check answers nomodel("kk:t100-ctor-unit") under it, a kill by value (measured
-likewise). t396's no-confusion has no mutation
-(native/UNMUTATED.toml).
+likewise). t396-no-confusion-taken realizes no-confusion's statement: plus one way and apart from
+.E and x whatever sentences stand; kore.k's check answers nomodel("kk:t100-ctor-unit") under it, not
+{.E}, a kill by value (measured likewise).
 '''
 
 [[end]]
