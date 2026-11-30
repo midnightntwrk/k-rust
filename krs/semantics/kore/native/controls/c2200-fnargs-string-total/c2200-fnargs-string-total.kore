@@ -1,0 +1,18 @@
+[]
+module C2200-FNARGS-STRING-TOTAL
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // h's function attribute is written with an argument; total{}() is bare
+  symbol Lblh{}(SortS{}) : SortS{} [function{}("x"), total{}()]
+  symbol Lblk{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lbld{}())) []
+  axiom{R} \implies{R} (\and{R} (\equals{SortS{}, R} (Lblh{}(Lbla{}()), Lblb{}()), \in{SortS{}, R} (X0:SortS{}, Lbla{}())), \equals{SortS{}, R} (Lblk{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblk{}(Lbla{}())) []
+endmodule []

@@ -1,0 +1,14 @@
+[]
+module C2068-KREADCTOR6-T12-PREMISE-READING-BEARS
+  sort SortS{} []
+  // a, b, c and k carry no attribute; f carries function{}(), and no other sentence applies it
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  symbol Lblf{}() : SortS{} [function{}()]
+  // the only sentence besides the rule: for every X of S, k(X) is k(a) where X is f()
+  axiom{R} \forall{R} (X:SortS{}, \implies{R} (\equals{SortS{}, R} (X:SortS{}, Lblf{}()), \equals{SortS{}, R} (Lblk{}(X:SortS{}), Lblk{}(Lbla{}())))) []
+  // k(a) steps to c; the start is k(b)
+  axiom{} \rewrites{SortS{}} (Lblk{}(Lbla{}()), Lblc{}()) []
+endmodule []

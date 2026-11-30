@@ -14,24 +14,55 @@
 #   of one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one
 #   rewrite axiom go => c(add(0.1, 0.2)), each literal a \dv of F. No name is read
 #   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
-#   0.1 and 0.2 are binary64 literals (no suffix, 1484-1486), each the datum nearest its decimal
-#   (kk:t90-float-literal-forms (2)): 3602879701896397 * 2^-55 and 3602879701896397 * 2^-54. Their exact
-#   sum is 10808639105689191 * 2^-55, between 1/4 and 1/2, where binary64's data are the multiples of
-#   2^-54; the numerator is odd, so the sum is midway between the data 5404319552844595 * 2^-54 and
-#   5404319552844596 * 2^-54 and is no datum. +Float's sentence computes the sum and names no rounding
+#   The operands, in integers. 0.1 and 0.2 are binary64 literals (no suffix, 1484-1486): 53 bits of
+#   precision, normal binades down to 2^-1022. Each is the datum nearest its rational
+#   (kk:t90-float-literal-forms (2)), and neither rational is midway, so no tie rule is read there.
+#   - 0.1 = 1/10 lies in [2^-4, 2^-3), a normal binade, whose data are the multiples of
+#     2^(-4-52) = 2^-56 by significands in [2^52, 2^53). 1/10 = (2^56 / 10) * 2^-56, and
+#     2^56 = 72057594037927936 = 10 * 7205759403792793 + 6; the remainder 6 is more than half of 10, so
+#     the nearest datum is 7205759403792794 * 2^-56 = 3602879701896397 * 2^-55.
+#   - 0.2 = 1/5 lies in [2^-3, 2^-2), unit 2^-55. 2^55 = 36028797018963968 = 5 * 7205759403792793 + 3;
+#     3 is more than half of 5, so the datum is 7205759403792794 * 2^-55 = 3602879701896397 * 2^-54.
+#   The exact sum. 3602879701896397 * 2^-55 + 7205759403792794 * 2^-55 = 10808639105689191 * 2^-55
+#   (3 * 3602879701896397). Its numerator lies in [2^53, 2^54) = [9007199254740992, 18014398509481984),
+#   so the sum lies in [2^-2, 2^-1), a normal binade (exponent -2 >= -1022, far below the largest), whose
+#   data are the multiples of 2^(-2-52) = 2^-54. 10808639105689191 is odd, so the sum is
+#   (5404319552844595 + 1/2) * 2^-54: midway between the data 5404319552844595 * 2^-54 and
+#   5404319552844596 * 2^-54, and no datum. +Float's sentence computes the sum and names no rounding
 #   (1559; kk:t140-float-ieee-references (3)), so the text leaves the value open: that is
 #   kk:t804-float-inexact-arithmetic's point, its readings nearest-even and rest.
-#   The end under nearest-even: round to nearest, ties to even. At the tie the even neighbour is
-#   5404319552844596 * 2^-54 = 1351079888211149 * 2^-52, whose exact decimal expansion is
-#   0.3000000000000000444089209850062616169452667236328125, so the end is
-#   {c(0.3000000000000000444089209850062616169452667236328125p53x11)}.
+#   The end under nearest-even: the exact result rounded to the nearest datum of the operands' format,
+#   the even datum at a tie (t804's reading nearest-even, statement; decided by the registry's row
+#   float-inexact-arithmetic-rounding, kcore/open-points.toml). Of the two neighbours 5404319552844595
+#   is odd and 5404319552844596 even, so the value is 5404319552844596 * 2^-54 = 1351079888211149 *
+#   2^-52 (5404319552844596 = 4 * 1351079888211149, an odd number), I' * 2^U' with I' = 1351079888211149,
+#   U' = -52; no overflow and no underflow.
+#   Its spelling. kore.k writes a Float value by its number writer (kore.k rules floatDv, fDatText, fOdd,
+#   fDecText, fFrac, fPad, fSuf; the form KDFLOATCANON's t90-out-of-range-canonical-spelling also gives
+#   a past-range literal): the datum's least-bit exponent U = max(E - N + 1, the format's least) with
+#   E = floor(log2 of the datum) = -2 and N = 53, so U = -54 and the significand 5404319552844596; halved while even
+#   (fOdd), I = 1351079888211149 and J = -52; at J < 0 the text is fFrac(I * 5^52, 52), the integer
+#   part of I * 5^52 / 10^52, a point, and the remainder as 52 digits padded with leading zeros (fPad),
+#   then the suffix p<precision>x<exponent bits> of the operands' format, p53x11 (fSuf). I * 5^52 =
+#   1351079888211149 * 2220446049250313080847263336181640625 =
+#   3000000000000000444089209850062616169452667236328125, 52 digits, so the integer part is 0 and the
+#   fraction those 52 digits, and the end is
+#   {c(0.3000000000000000444089209850062616169452667236328125p53x11)}: the pinned [default_end].
 #   The end under rest: each interpretation gives add(0.1, 0.2) its own Float or none, and the application
 #   stays a residual of unknown definedness. go's rule has no requires and applies at go; where
 #   add(0.1, 0.2) is one element v, c(v) is go's one successor, final; where it is none, go has no final.
 #   So in every model c(add(0.1, 0.2)) denotes exactly the finals, its definedness condition absorbed
-#   (../SCHEMA.md 2.3, CONDNF), each operand in its one spelling, the exact decimal of its datum. The
-#   operands' spellings are measured: krust krun of kore.k under the rest mutant at this control
-#   (kdbatch2, 2026-11-29, then named t140-rest-taken) answers that final.
+#   (../SCHEMA.md 2.3, CONDNF), each operand in its one spelling, the exact decimal of its datum: a
+#   literal \dv read as a value is written back by the same number writer (kore.k rule dvValue at
+#   fVal, then floatDv). 0.1's datum 3602879701896397 * 2^-55 is odd already (I = 3602879701896397,
+#   J = -55), and I * 5^55 = 1000000000000000055511151231257827021181583404541015625, 55 digits: the
+#   spelling 0.1000000000000000055511151231257827021181583404541015625p53x11. 0.2's datum
+#   3602879701896397 * 2^-54 (J = -54) gives I * 5^54 =
+#   200000000000000011102230246251565404236316680908203125, 54 digits: the spelling
+#   0.200000000000000011102230246251565404236316680908203125p53x11. So that final is c(add(those two)).
+#   No block pins it: the strict block is open, and the [default_end] is nearest-even's. A krust krun
+#   of kore.k under the rest mutant at this control (kdbatch2, 2026-11-29, then named t140-rest-taken)
+#   answered that final, which confirms the derivation and is not its ground.
 #   The strict end. The two readings give different ends, so the strict block is open on
 #   kk:t804-float-inexact-arithmetic (../SCHEMA.md 2.3, the open set).
 #   The default end. The registry's row float-inexact-arithmetic-rounding decides t804's point at its
