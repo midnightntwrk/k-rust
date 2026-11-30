@@ -9978,9 +9978,13 @@ private def localSortProblem (name : String) (params : List Kore.SortVar) (attrs
     (hooked : Bool) : Option Problem :=
   if !params.isEmpty then some (.parametricSort, name)
   else if hooked || hasAttr attrs "hook" then
-    if attrs.filter (·.head.ident.name == "hook") = [KoreAML.attrStr "hook" "INT.Int"] then
-      declarationAttrProblem .sort .sortAttribute (attrs.filter (·.head.ident.name != "hook"))
-    else some (.userHookedSort, s!"{name}: expected one INT.Int sort hook")
+    let hooks := attrs.filter (·.head.ident.name == "hook")
+    match hooks, Spec.hookAttr? hooks with
+    | [_], some h =>
+      if (carrierOf? h).isSome || libSortHookOwnTok h then
+        declarationAttrProblem .sort .sortAttribute (attrs.filter (·.head.ident.name != "hook"))
+      else some (.userHookedSort, s!"{name}: unknown library sort hook {h}")
+    | _, _ => some (.userHookedSort, s!"{name}: expected one library sort hook")
   else declarationAttrProblem .sort .sortAttribute attrs
 
 private def localSymbolProblem (text : Kore.Definition) (n : DeclarationNames) (d : Spec.SymDecl) :
@@ -10008,7 +10012,7 @@ private def localAxioms (text : Kore.Definition) : List Kore.Axiom :=
   (Spec.keptAxioms text).map (·.ax) ++ settled.map (·.ad.ax)
 
 private def localAxiomProblem (accepted : List Kore.Axiom) (a : Kore.Axiom) : Option Problem :=
-  if a.attributes.isEmpty then
+  if a.attributes.isEmpty || (placesReadable a.attributes && (functionalSym? (.axiom a)).isSome) then
     match a.pattern with
     | .equals .. | .exist .. | .not .. | .rewrites .. =>
       if accepted.any (fun ax => decide (ax = a)) then none else some (.axiomShape, "no settled sentence for this axiom")
