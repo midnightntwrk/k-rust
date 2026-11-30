@@ -26364,10 +26364,18 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
                 "{program}, {surface_pattern}: {stderr}"
             );
             // The run's readings, the match's and its start's among them, are reported once per
-            // point.
+            // point. The projection reads the end's elements and asks nothing; the run's steps
+            // ask `one-value` as `krun_completes_star_cell_heating_with_one_or_two_cells`'s do:
+            // a strictness heating rule uses its `HOLE`, bound to an application of `+`, more
+            // than once outside its left side, a repeated binding (ruling a8, which sites ask
+            // t400).
             assert_eq!(
                 readings,
-                [SET_CELL_READING, START_COUNTER_READING],
+                [
+                    CONSTRUCTOR_ONE_VALUE_READING,
+                    SET_CELL_READING,
+                    START_COUNTER_READING
+                ],
                 "{program}, {surface_pattern}: {stderr}"
             );
             let actual = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
@@ -31044,9 +31052,17 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
     }
     let (success, stdout, stderr, readings) = run("b(1)", false);
     assert!(success && stdout == done_b, "{stderr}");
+    // The join decides that the two `<x> 1 </x>` instances are one element, an identity of
+    // cell terms whose outermost constructor kk:t400's reader's test selects: it rests on
+    // constructor-term-value-count's `one-value` (ruling a8, which sites ask t400), and the
+    // default run records it.
     assert_eq!(
         readings,
-        ["hook-at-declared-sort=hook-carries", START_COUNTER_READING],
+        [
+            CONSTRUCTOR_ONE_VALUE_READING,
+            "hook-at-declared-sort=hook-carries",
+            START_COUNTER_READING
+        ],
         "{stderr}"
     );
     assert!(!stderr.contains("took the reading"), "{stderr}");
