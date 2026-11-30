@@ -1485,6 +1485,34 @@ misunderstanding = "kk:t801-injective-function-symbol's reading injective-word i
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""'''
 
 [[mutation]]
+id = "t801-injective-gloss-taken"
+misunderstanding = "kk:t801-injective-function-symbol's reading injective-gloss is taken: injective{}() on a symbol that carries function{}() and no anywhere{}() states its gloss, one output for each input, in the sense of at most one, which function{}() already states (user_manual.md:540-544), so the attribute adds no sentence: no one-way fact and no value count (against the registry's decided default injectivity-unless-equated, parameter injective-function-symbol-meaning: the no confusion of the symbol with itself where it heads the left side of no no-claim equation of the theory). The edit makes rule [t801-unless-equated-one-way] false at every symbol. The two readings part only at such a symbol that heads no equation and whose one-way fact an answer reads (where it heads one, the default states nothing either, so native/controls/c1755-kdt396-t801-function-unit, whose unit law heads one, does not tell them apart). native/controls/c2011-kdnomutstruct-t801-function-one-way kills it: k carries function{}(), functional{}() and injective{}() and heads no equation, a and b are apart, g(X, X) => c, the start g(k(a), k(b)); under the default k is one way, k(a) and k(b) are apart, the rule does not apply and the end is {g(k(a), k(b))}; taken, the matcher's comparison of X's two values is undecided on k's missing one-way fact (sameHead at an unnamed value's head) and kore.k answers silentAnswer's ticket (measured by krust krun of the mutant's own kcompile and answer.ts, lane NOMUT-STRUCT) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool equatedSym(F) in Fu'''
+  replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, _, _:KoreSymbolId) => false'''
+
+[[mutation]]
+id = "t801-unique-output-taken"
+misunderstanding = "kk:t801-injective-function-symbol's reading unique-output is taken: injective{}() on a symbol that carries function{}() and no anywhere{}() states its gloss, one output for each input, in the sense of exactly one, the functional pattern of introduction-to-matching-logic.tex:960-964, and no injectivity (against the registry's decided default injectivity-unless-equated, parameter injective-function-symbol-meaning: the no confusion of the symbol with itself where it heads no no-claim equation of the theory, and no value at any argument). Two edits: rule [t801-unless-equated-one-way] is false at every symbol, and rule [t493-unless-equated-no-value] gives the one value at the symbols t801's point reads (injective{}() and function{}(), no anywhere{}() and no hook; at t493's own symbols it stays false, t493-unique-output-taken being that point's mutation). native/controls/c2011-kdnomutstruct-t801-function-one-way kills it by the first edit: k carries functional{}() too, so its one value stands under both, and under the default k is one way and the end is {g(k(a), k(b))}; taken, k(a) and k(b), X's two values, are undecided on k's missing one-way fact and kore.k answers silentAnswer's ticket (measured by krust krun of the mutant's own kcompile and answer.ts, lane NOMUT-STRUCT). Under the reading native/controls/c1450-kdgaps2-t801-injective-function's text has no model (k's one value against k(b) = \\bottom), which the second edit gives kore.k's facts [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool equatedSym(F) in Fu'''
+  replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, _, _:KoreSymbolId) => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t493-unless-equated-no-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
+  replace = '''rule [t493-unless-equated-no-value]: injectiveOneValue(At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""'''
+
+[[mutation]]
 id = "t493-criterion-unit-law-unread"
 misunderstanding = "The criterion of kk:t493-injective-attribute-alone's injectivity-unless-equated (equatedOf, shared by kk:t396-ctor-attribute-alone's constructors-unless-equated and kk:t801-injective-function-symbol's injectivity-unless-equated) is read without the sentences a convention adds: the unit law kk:t100-ctor-unit [ruling.kore] (2) adds at a symbol c with unit{}(e()), c(K, e()) = K and c(e(), K) = K, is taken to head no equation with c, so the attributes state c's no confusion against the law (against the reading's statement, \"written or added by a convention\", and t396's [default] reason: a K user who writes unit on a constructor means its unit law, not a text with no model). The edit makes unitEquated's visiting rule add nothing. At a constructor this is t396-constructors-for-sort-taken's answer at the unit law, so native/controls/c170-nomodel-t396-unit-ctor kills it (default the finals e; taken, c and e apart and nomodel(kk:t100-ctor-unit))"
   [[mutation.edit]]
