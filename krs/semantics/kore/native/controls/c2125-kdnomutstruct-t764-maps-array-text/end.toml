@@ -54,9 +54,9 @@ What this control kills. t764-maps-taken (MUTATIONS.toml) makes kore.k's whole-t
 t764-rest-keeps-models) hold at arr, recognised by its declaration with a value, so the run answers
 nomodel("kk:t764-array-sort#maps") before any step; here that is the text's own end under maps
 (above), where at c1250 it is the mutation's reading of arr's declaration alone. It differs from the
-[default_end], {done}, so this control kills the mutation. Not yet measured (lane STRUCT4,
-2026-11-30): neither the base run nor the run of the mutant's own kcompile has been made, so the
-kill is argued only.
+[default_end], {done}, so this control kills the mutation. Measured (2026-11-30, krust 48414cea98 krun
+and answer.ts --expect): kore.k at af3a34bc48 answers {done}, equal to the [default_end]; the
+mutant's own kcompile answers nomodel("kk:t764-array-sort#maps"), which differs.
 '''
 
 [[end]]
