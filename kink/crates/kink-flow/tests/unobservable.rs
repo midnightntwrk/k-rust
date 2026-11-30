@@ -33,7 +33,7 @@ use std::{
 };
 
 fn flow() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/unobservable")
+    kink_patch::repo::kink_root().join("testdata/flow/unobservable")
 }
 
 /// A private copy of the fixture, with `extra` written as `FLOW-<name>.toml` files beside it.
@@ -612,10 +612,9 @@ fn one_sided_cell_corpus_with(name: &str, projections: &str) -> PathBuf {
         .join(name);
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    let definition = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/l1/onesidedcell.k"),
-    )
-    .unwrap();
+    let definition =
+        fs::read_to_string(kink_patch::repo::kink_root().join("testdata/k/l1/onesidedcell.k"))
+            .unwrap();
     let configuration = "configuration <k> $PGM:Prog </k> <scratch unobservable=\"\"> 0 </scratch>";
     assert!(definition.contains(configuration));
     fs::write(

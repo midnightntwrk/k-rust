@@ -33,8 +33,8 @@ use std::{
 mod flow_support;
 
 fn flow(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 
@@ -2041,7 +2041,7 @@ impl Stepper {
 /// fixture.
 #[test]
 fn the_readme_example_answers() {
-    let readme = include_str!("../README.md");
+    let readme = kink_patch::repo::repo_text("kink/crates/kink-flow/README.md");
     let section = &readme[readme.find("### `PATTERNS.toml`").unwrap()..];
     let block = &section[section.find("```toml\n").unwrap() + 8..];
     let block = &block[..block.find("```").unwrap()];
@@ -3064,7 +3064,7 @@ mod kink_tier {
     #[ignore = "kink"]
     fn a_pattern_holding_a_reducible_array_access_is_never_no() {
         let dir = scratch("n5-array");
-        let overload = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/overload");
+        let overload = kink_patch::repo::kink_root().join("testdata/k/overload");
         fs::copy(overload.join("simple.md"), dir.join("simple.md")).unwrap();
         fs::copy(
             overload.join("programs/array.simple"),

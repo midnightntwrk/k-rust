@@ -225,7 +225,7 @@ fn fold_pins_every_candidate() {
 #[test]
 fn stale_fingerprints_are_refused() {
     let baseline = support::load("counter.k");
-    let text = fs::read_to_string(Path::new(support::DIR).join("counter.k")).expect("source");
+    let text = fs::read_to_string(support::dir().join("counter.k")).expect("source");
     let changed = variant(
         "fingerprint-stale",
         &text.replace("counter(s(N), L)", "counter(s(s(N)), L)"),

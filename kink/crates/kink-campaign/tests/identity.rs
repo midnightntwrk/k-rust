@@ -57,7 +57,7 @@ fn rust_files(directory: &Path, files: &mut Vec<PathBuf>) {
 
 /// The root of k-rust's workspace, of which kink's crates are members (`kink/crates/*`).
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    kink_patch::repo::repo_root().to_path_buf()
 }
 
 fn cargo_toml(path: &Path) -> toml::Table {
@@ -235,6 +235,90 @@ fn versioned(items: &Items) -> BTreeSet<(String, String)> {
         }
         versioned.extend(aliases);
     }
+}
+
+/// The directories of the path dependencies (normal and build, and dev when `with_dev`, of every
+/// target, optional ones included) a crate's manifest names, a `workspace = true` one through the workspace's `[workspace.dependencies]`.
+fn path_dependencies(directory: &Path, with_dev: bool) -> Vec<PathBuf> {
+    let workspace_table = cargo_toml(&workspace().join("Cargo.toml"));
+    let shared = workspace_table["workspace"]["dependencies"]
+        .as_table()
+        .unwrap();
+    let package = cargo_toml(&directory.join("Cargo.toml"));
+    let mut tables = Vec::new();
+    for kind in ["dependencies", "dev-dependencies", "build-dependencies"] {
+        if kind == "dev-dependencies" && !with_dev {
+            continue;
+        }
+        tables.extend(package.get(kind).and_then(toml::Value::as_table));
+        for target in package
+            .get("target")
+            .and_then(toml::Value::as_table)
+            .into_iter()
+            .flatten()
+        {
+            tables.extend(target.1.get(kind).and_then(toml::Value::as_table));
+        }
+    }
+    let mut paths = Vec::new();
+    for table in tables {
+        for (name, dependency) in table {
+            if let Some(path) = dependency.get("path").and_then(toml::Value::as_str) {
+                paths.push(directory.join(path));
+            } else if dependency.get("workspace").and_then(toml::Value::as_bool) == Some(true)
+                && let Some(path) = shared
+                    .get(name)
+                    .and_then(|shared| shared.get("path"))
+                    .and_then(toml::Value::as_str)
+            {
+                paths.push(workspace().join(path));
+            }
+        }
+    }
+    paths
+}
+
+/// The source digest a test binary's `KINK_REPO_ROOT` guard compares (`kink_patch::repo`)
+/// covers `kink/crates/` and the crates `LINKED_CRATES` names, which are exactly the crates
+/// outside kink that a kink crate is built from: the path dependencies of the kink crates
+/// (normal, build and dev) and theirs (normal and build; a dev-dependency of k-rust is not linked
+/// into kink), transitively.
+#[test]
+fn the_guards_source_digest_covers_exactly_the_crates_kink_is_built_from() {
+    let root = workspace().canonicalize().unwrap();
+    let kink = root.join("kink/crates");
+    let mut seen = BTreeSet::new();
+    let mut queue: Vec<PathBuf> = members()
+        .into_iter()
+        .map(|(_, directory)| directory)
+        .collect();
+    while let Some(directory) = queue.pop() {
+        let directory = directory.canonicalize().unwrap();
+        if !seen.insert(directory.clone()) {
+            continue;
+        }
+        let in_kink = directory.parent() == Some(kink.as_path());
+        queue.extend(path_dependencies(&directory, in_kink));
+    }
+    let linked: BTreeSet<String> = seen
+        .iter()
+        .filter(|directory| directory.parent() != Some(kink.as_path()))
+        .map(|directory| {
+            directory
+                .strip_prefix(&root)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    let listed: BTreeSet<String> = kink_patch::repo::LINKED_CRATES
+        .iter()
+        .map(|path| (*path).to_owned())
+        .collect();
+    assert_eq!(
+        listed, linked,
+        "LINKED_CRATES of kink/crates/kink-patch/build/source_digest.rs is not the closure"
+    );
 }
 
 #[test]

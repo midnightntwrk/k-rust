@@ -17,7 +17,6 @@
 mod support;
 
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use k_rust::kompile::CompileOptions;
 use k_rust::kore::parser::parse_definition;
@@ -41,7 +40,7 @@ fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
 
 /// A compiled flow fixture's `spec.k`, loaded as kink runs it.
 fn flow_definition(flow: &str, main_module: &str) -> std::sync::Arc<BackendDefinition> {
-    let path = Path::new(support::DIR).join(format!("../flow/findings/{flow}/spec.k"));
+    let path = support::dir().join(format!("../flow/findings/{flow}/spec.k"));
     let compiled = NativeValidator::bind(
         support::load_path(&path, main_module),
         CompileOptions::default(),
@@ -125,9 +124,12 @@ fn a_name_that_names_no_finding_is_refused() {
 /// unbound is a decided finding, which no name assumes and whose name is refused.
 #[test]
 fn a_decided_finding_is_never_assumed_and_its_name_is_refused() {
-    const FIXTURE: &str =
-        include_str!("../../../../crates/k-rust-backend/tests/fixtures/overloaded-list-owise.kore");
-    let (head, tail) = FIXTURE.rsplit_once("endmodule").expect("one module");
+    fn fixture() -> &'static str {
+        kink_patch::repo::repo_text(
+            "crates/k-rust-backend/tests/fixtures/overloaded-list-owise.kore",
+        )
+    }
+    let (head, tail) = fixture().rsplit_once("endmodule").expect("one module");
     let source = format!(
         r#"{head}
     symbol any{{}}(SortExps{{}}) : SortVal{{}} [function{{}}()]
@@ -213,7 +215,7 @@ fn an_overload_application_is_data_only_where_it_is_instance_normal() {
     use kink_native::step_events::ObservationDecider;
     on_a_big_stack(|| {
         let compiled = NativeValidator::bind(
-            support::load_path(&Path::new(support::DIR).join("overload/ov.k"), "OV"),
+            support::load_path(&support::dir().join("overload/ov.k"), "OV"),
             CompileOptions::default(),
         )
         .compile_baseline()
@@ -326,10 +328,7 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
     use kink_native::step_events::ObservationDecider;
     on_a_big_stack(|| {
         let compiled = NativeValidator::bind(
-            support::load_path(
-                &Path::new(support::DIR).join("overload/anyw-anywhere.k"),
-                "AW",
-            ),
+            support::load_path(&support::dir().join("overload/anyw-anywhere.k"), "AW"),
             CompileOptions::default(),
         )
         .compile_baseline()
@@ -1495,9 +1494,12 @@ fn relate_concludes_nothing_through_the_injectivity_reading() {
 #[test]
 fn the_symbol_classes_kink_reads_are_decided_by_the_declaration() {
     use k_rust_backend::term::HeadRole;
-    const FIXTURE: &str =
-        include_str!("../../../../crates/k-rust-backend/tests/fixtures/overloaded-list-owise.kore");
-    let (head, tail) = FIXTURE.rsplit_once("endmodule").expect("one module");
+    fn fixture() -> &'static str {
+        kink_patch::repo::repo_text(
+            "crates/k-rust-backend/tests/fixtures/overloaded-list-owise.kore",
+        )
+    }
+    let (head, tail) = fixture().rsplit_once("endmodule").expect("one module");
     let source = format!(
         r#"{head}
     symbol clsCtor{{}}(SortVal{{}}) : SortVal{{}} [constructor{{}}()]
@@ -1802,7 +1804,7 @@ endmodule []
 
 fn listrow_facts(names: &[String]) -> DataFacts {
     let compiled = NativeValidator::bind(
-        support::load_path(&Path::new(support::DIR).join("kbf/listrow.k"), "LISTROW"),
+        support::load_path(&support::dir().join("kbf/listrow.k"), "LISTROW"),
         CompileOptions::default(),
     )
     .compile_baseline()

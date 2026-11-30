@@ -234,7 +234,8 @@ private theorem hvo_seeds {c : Semantics} {p : Srt × GroundTerm} (h : p ∈ Par
     rcases hv with ⟨rfl, hv⟩ | ⟨rfl, hv⟩ | ⟨rfl, hv⟩
     · exact List.any_eq_true.mpr ⟨.int 0, by simp, lit _ hv⟩
     · exact List.any_eq_true.mpr ⟨.bool true, by simp, lit (.bool false) hv⟩
-    · exact List.any_eq_true.mpr ⟨.tok "", by simp, lit _ hv⟩
+    · refine List.any_eq_true.mpr ⟨_, ?_, lit _ hv⟩
+      simp
   · obtain ⟨k, -, hv⟩ := List.mem_flatMap.mp hc
     refine Or.inl (Or.inr ?_)
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hv
@@ -249,12 +250,19 @@ private theorem hvo_seeds {c : Semantics} {p : Srt × GroundTerm} (h : p ∈ Par
       obtain ⟨k', hk, hkind, -⟩ := sortOf_listS.mp hsort
       simp [Semantics.hasEmpty, hk, hkind]
 
+/-- A successful check on a candidate keeps the sort it was paired with. -/
+private theorem hvo_checkedSort {ok : Bool} {s : Srt} {v : GroundTerm} {p : Srt × GroundTerm}
+    (h : (if ok then some (s, v) else none) = some p) : p.1 = s := by
+  split at h <;> cases h
+  rfl
+
 /-- A round keeps "each sort the list holds a value of, `hasValue` accepts". -/
 private theorem hvo_round {c : Semantics} (hg : genWf c = true) (T : Tables) {acc : List (Srt × GroundTerm)}
     (hacc : ∀ p ∈ acc, c.hasValue p.1 = true) :
     ∀ p ∈ Parse.exhibitRound c T acc, c.hasValue p.1 = true := by
   intro p hp
-  have hlk : ∀ a w, acc.lookup a = some w → c.hasValue a = true := fun a w h => hacc _ (hvo_lookup_mem h)
+  have hlk : ∀ a w, acc.lookup a = some w → c.hasValue a = true :=
+    fun a w h => hacc (a, w) (hvo_lookup_mem h)
   rcases List.mem_append.mp (hvo_firstPerSort_sub hp) with h | h
   · obtain ⟨k, hk, hkp⟩ := List.mem_filterMap.mp h
     split at hkp
@@ -265,9 +273,7 @@ private theorem hvo_round {c : Semantics} (hg : genWf c = true) (T : Tables) {ac
         have hres : p.1 = k.result := by
           simp only [hm] at hkp
           simp only [Option.bind_eq_bind, Option.bind_some] at hkp
-          split at hkp
-          · cases hkp; rfl
-          · cases hkp
+          exact hvo_checkedSort hkp
         rw [hres]
         refine Semantics.hasValue_ctor hg hk fun a ha => ?_
         obtain ⟨w, hw⟩ := hvo_mapM_some hm a ha
@@ -282,7 +288,7 @@ private theorem hvo_round {c : Semantics} (hg : genWf c = true) (T : Tables) {ac
         have hres : p.1 = b := by
           simp only [hw] at hkp
           simp only [Option.bind_eq_bind, Option.bind_some] at hkp
-          split at hkp <;> split at hkp <;> first | (cases hkp; rfl) | cases hkp
+          exact hvo_checkedSort hkp
         rw [hres]
         exact Semantics.hasValue_sub hg hab (hlk a w hw)
 

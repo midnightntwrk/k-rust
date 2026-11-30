@@ -1,0 +1,30 @@
+[]
+module C2638-MINTHOST-T562-ROUND-WIDE
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; Sort8, Sort64 and Sort256 have no attribute
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort8{} []
+  sort Sort64{} []
+  sort Sort256{} []
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortM{Sort64{}}, SortM{Sort256{}}, SortM{Sort256{}}, SortM{Sort8{}}, SortM{Sort64{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // each MINT hook by its attribute, declared function and total as K's text declares it
+  hooked-symbol Lblr8to64{}(SortM{Sort8{}}) : SortM{Sort64{}} [function{}(), total{}(), hook{}("MINT.round"), functional{}()]
+  hooked-symbol Lblr8to256{}(SortM{Sort8{}}) : SortM{Sort256{}} [function{}(), total{}(), hook{}("MINT.round"), functional{}()]
+  hooked-symbol Lblr64to256{}(SortM{Sort64{}}) : SortM{Sort256{}} [function{}(), total{}(), hook{}("MINT.round"), functional{}()]
+  hooked-symbol Lblr256to8{}(SortM{Sort256{}}) : SortM{Sort8{}} [function{}(), total{}(), hook{}("MINT.round"), functional{}()]
+  hooked-symbol Lblr256to64{}(SortM{Sort256{}}) : SortM{Sort64{}} [function{}(), total{}(), hook{}("MINT.round"), functional{}()]
+  // go steps to c(r8to64(21p8), r8to256(5p8), r64to256(277p64), r256to8(258p256), r256to64((2^64 + 7)p256))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblr8to64{}(\dv{SortM{Sort8{}}}("21p8")), Lblr8to256{}(\dv{SortM{Sort8{}}}("5p8")), Lblr64to256{}(\dv{SortM{Sort64{}}}("277p64")), Lblr256to8{}(\dv{SortM{Sort256{}}}("258p256")), Lblr256to64{}(\dv{SortM{Sort256{}}}("18446744073709551623p256")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortM{Sort64{}}, Y1:SortM{Sort256{}}, Y2:SortM{Sort256{}}, Y3:SortM{Sort8{}}, Y4:SortM{Sort64{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortM{Sort64{}}, K1:SortM{Sort256{}}, K2:SortM{Sort256{}}, K3:SortM{Sort8{}}, K4:SortM{Sort64{}}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortM{Sort64{}}, X1:SortM{Sort256{}}, X2:SortM{Sort256{}}, X3:SortM{Sort8{}}, X4:SortM{Sort64{}}), Lblc{}(Y0:SortM{Sort64{}}, Y1:SortM{Sort256{}}, Y2:SortM{Sort256{}}, Y3:SortM{Sort8{}}, Y4:SortM{Sort64{}})), Lblc{}(\and{SortM{Sort64{}}}(X0:SortM{Sort64{}}, Y0:SortM{Sort64{}}), \and{SortM{Sort256{}}}(X1:SortM{Sort256{}}, Y1:SortM{Sort256{}}), \and{SortM{Sort256{}}}(X2:SortM{Sort256{}}, Y2:SortM{Sort256{}}), \and{SortM{Sort8{}}}(X3:SortM{Sort8{}}, Y3:SortM{Sort8{}}), \and{SortM{Sort64{}}}(X4:SortM{Sort64{}}, Y4:SortM{Sort64{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort64{}}, \equals{SortM{Sort64{}}, R}(Val:SortM{Sort64{}}, Lblr8to64{}(K0:SortM{Sort8{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort256{}}, \equals{SortM{Sort256{}}, R}(Val:SortM{Sort256{}}, Lblr8to256{}(K0:SortM{Sort8{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort256{}}, \equals{SortM{Sort256{}}, R}(Val:SortM{Sort256{}}, Lblr64to256{}(K0:SortM{Sort64{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort8{}}, \equals{SortM{Sort8{}}, R}(Val:SortM{Sort8{}}, Lblr256to8{}(K0:SortM{Sort256{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort64{}}, \equals{SortM{Sort64{}}, R}(Val:SortM{Sort64{}}, Lblr256to64{}(K0:SortM{Sort256{}}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortM{Sort64{}}, \exists{SortS{}}(X1:SortM{Sort256{}}, \exists{SortS{}}(X2:SortM{Sort256{}}, \exists{SortS{}}(X3:SortM{Sort8{}}, \exists{SortS{}}(X4:SortM{Sort64{}}, Lblc{}(X0:SortM{Sort64{}}, X1:SortM{Sort256{}}, X2:SortM{Sort256{}}, X3:SortM{Sort8{}}, X4:SortM{Sort64{}})))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

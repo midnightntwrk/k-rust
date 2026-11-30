@@ -60,8 +60,8 @@ strict = false
 "kk:t142-float-inexact-rounding#up" = { status = "uncovered", waits_on = "KK-COVER" }
 "kk:t143-float-special-operands/abs-infinity#abs-infinity" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/abs-infinity#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
-"kk:t143-float-special-operands/abs-nan#abs-nan" = { status = "uncovered", waits_on = "FLOATSLICE", behind_ticket = ["KK-WAVE0-S2-FLOAT-NAN"], reason = "KDFLOATM: absFloat at a NaN literal answers KK-WAVE0-S2-FLOAT-NAN (fAbs(fNaN)) under the decided abs-nan (registry parameter float-abs-nan): the reading names no NaN datum to write (KDNANK: the NaN literal is now one element, rule t90-nan-literal-one-element, registry parameter float-nan-literal-identity; the result's identity is not read yet)." }
-"kk:t143-float-special-operands/abs-nan#rest" = { status = "uncovered", waits_on = "FLOATSLICE", behind_ticket = ["KK-WAVE0-S2-FLOAT-NAN"], reason = "KDFLOATM: absFloat at a NaN literal answers KK-WAVE0-S2-FLOAT-NAN (fAbs(fNaN)) under the decided abs-nan (registry parameter float-abs-nan): the reading names no NaN datum to write (KDNANK: the NaN literal is now one element, rule t90-nan-literal-one-element, registry parameter float-nan-literal-identity; the result's identity is not read yet)." }
+"kk:t143-float-special-operands/abs-nan#abs-nan" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t143-float-special-operands/abs-nan#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/abs-zero#abs-positive-zero" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/abs-zero#keeps-zero" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/abs-zero#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
@@ -103,9 +103,6 @@ strict = false
 "kk:t171-substr-empty-range#empty-range" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t171-substr-empty-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t171-substr-empty-range#prose-holds" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t174-chr-off-range#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t174-chr-off-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t174-chr-off-range#some-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t175-replace-negative-count#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t175-replace-negative-count#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t175-replace-negative-count#some-value" = { status = "uncovered", waits_on = "MUTCOV" }
@@ -266,8 +263,6 @@ strict = false
 "kk:t459-memset-empty-off-range#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t460-memset-negative-count#no-value" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t460-memset-negative-count#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
-"kk:t461-bytes-string-char-map#latin1" = { status = "uncovered", waits_on = "BYTESSLICE" }
-"kk:t461-bytes-string-char-map#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t464-total-attribute-alone#at-least-one" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t464-total-attribute-alone#states-nothing" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase" = { status = "uncovered", waits_on = "MUTCOV" }
