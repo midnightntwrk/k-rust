@@ -18,7 +18,8 @@
 #      tools/undescribed.ts --check, under bun: kore.k's undescribed hooks (undClass, evaluated by
 #      the compiled kore.k at each of N1's library hooks) are N1.json's hooksUndescribed, and its
 #      world-dependent hooks (worldClass) are N1's hook rows of class W, the two sets disjoint;
-#   4. n3/n3.ts --check and ../n1/n1.ts --check, under bun: N3.json and N1.json are current;
+#   4. n3/n3.ts --check and ../n1/n1.ts --check, under bun: N3.json is current; n1 runs, and N1.json's staleness is
+#      reported, not failed (n1-refresh.sh regenerates it on main as a forward step);
 #   5. parse-cases.sh, with KRUST the krust built here: kore-syntax.k parses each of its accept
 #      cases and refuses each of its reject cases (decided by its exit status alone).
 # It prints one line per check and exits 1 when any check fails, 2 when a build fails.

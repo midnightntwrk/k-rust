@@ -6,8 +6,11 @@
 // and joins (by whole-value equality) fields of the binding's JSON answers.
 //
 //   bun n1/n1.ts           regenerate n1/N1.json, and the report n1/COLUMNS.json (the corpus columns)
-//   bun n1/n1.ts --check   regenerate N1.json and compare with the committed one (exit 1 on a
-//                          difference); the corpus columns are neither computed nor checked
+//   bun n1/n1.ts --check   regenerate N1.json and compare with the committed one, reporting
+//                          staleness (the first JSON path that differs) as information, exit 0;
+//                          the corpus columns are neither computed nor checked. It exits nonzero
+//                          only where n1 cannot run: a refused binding (2), an input it refuses
+//                          (a cache entry, a row, a claim; an error, exit 1)
 //
 // It runs under Bun and under Node (erasable TypeScript only). The binding is the directory
 // K_RUST_NAPI names (a crates/k-rust-napi whose native module is built), else this checkout's
@@ -1321,15 +1324,18 @@ function main(): void {
   bindingSource()
   const { n1: fresh, columns } = generate(loadBinding<Native>(N1_FUNCTIONS), args[0] !== '--check')
   if (args[0] === '--check') {
+    // Staleness is information, not a failure (a8 for the owner, 2026-11-30): main moves faster
+    // than a land, so lands keep main's N1.json and COLUMNS.json, and one forward commit on main
+    // regenerates them (README.md, "Regenerate and check").
     if (!existsSync(OUT)) {
-      process.stderr.write(`n1: no committed ${OUT}\n`)
-      process.exit(1)
+      process.stdout.write(`n1: stale: no committed ${OUT}; \`bun n1/n1.ts\` on main writes it\n`)
+      return
     }
     const committed = JSON.parse(readFileSync(OUT, 'utf8')) as Json
     const d = firstDifference(committed, JSON.parse(JSON.stringify(fresh)) as Json)
     if (d) {
-      process.stderr.write(`n1: N1.json differs from the regenerated ledger at ${d}; run n1.ts to regenerate\n`)
-      process.exit(1)
+      process.stdout.write(`n1: stale: N1.json differs from the regenerated ledger at ${d}; \`bun n1/n1.ts\` on main regenerates it\n`)
+      return
     }
     process.stdout.write('n1: N1.json is current\n')
   } else {
