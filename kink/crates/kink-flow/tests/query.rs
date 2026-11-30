@@ -2006,6 +2006,8 @@ impl Stepper {
                     max_results: Some(1),
                     max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
                     reading_mode: READING_MODE,
+                    readings: Vec::new(),
+                    start_readings: Vec::new(),
                     schema_version: BACKEND_SCHEMA_VERSION,
                 })
                 .unwrap();

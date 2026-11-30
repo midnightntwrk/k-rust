@@ -28,6 +28,7 @@ node n1/n1.ts --check   # the same under Node (erasable TypeScript only)
 The gate `kore-native-documents` (`scripts/gates.toml`, `native/check-documents.sh`) runs `--check` under bun, on a binding it builds. `--check` computes and compares `N1.json` only: the corpus columns are not computed there.
 
 The binding is the directory `K_RUST_NAPI` names (a built `crates/k-rust-napi`), else this checkout's; only its native functions are called.
+The hook rows' dispatch is krust's as the binding is built, so n1 refuses (exit 2) a binding built from other crates than this tree's (a8, 2026-11-30, after two regenerations on stale bindings turned `--check` red on main). The binding's source commit is its directory's `SOURCE_COMMIT` file, else the directory's name where it is a commit (`/artifacts/worktrees/k-rust-bind/<commit>`). Where that commit's `crates/` differ from this tree's, uncommitted changes included (`git diff <commit> -- crates`), n1 refuses and names both commits. A binding that records no commit may run `--check`, since the gate builds its binding from this tree's crates, but may not regenerate.
 The catalogue's cache root is the one `tools/excerpt.ts` resolves (`KK_KOMPILED` moves it); the universe build has a root of its own (below).
 It reads every compiled text of the catalogue, so a run takes about a minute and a half.
 It never kompiles. The binding loader, the TOML reader, the current kore-k reader, the JSON comparison and the layout are imported from `native/n3/n3.ts`, which runs only as the entry script.

@@ -12,6 +12,13 @@
 // It runs under Bun and under Node (erasable TypeScript only). The binding is the directory
 // K_RUST_NAPI names (a crates/k-rust-napi whose native module is built), else this checkout's
 // crates/k-rust-napi; only its native functions (native.js) are called. It never kompiles.
+// N1.json's hook rows read krust's dispatch from the binding (hookPartsNative), so a binding built
+// from other crates than this tree's writes another dispatch. n1 refuses to run on such a binding
+// (bindingSource below): the binding's source commit is its directory's SOURCE_COMMIT file, else the
+// directory's name where it is a commit (/artifacts/worktrees/k-rust-bind/<commit>); where that
+// commit's crates/ differ from this tree's, n1 refuses, naming both. A binding with no recorded
+// commit may run --check (the native-documents gate builds its binding from this tree's crates) but
+// may not regenerate.
 //
 // Shared with native/n3/n3.ts (imported; n3.ts runs only as the entry script): the binding loader,
 // the TOML reader, sha256, the cache-root resolution of a build, the reader of native/kompiled.toml's
@@ -1274,12 +1281,53 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
   return { n1, columns: withColumns ? corpusColumns() : null }
 }
 
+const REPO = join(PACKAGE, '..', '..', '..')
+/**
+ * The commit the binding at `dir` is built from: its SOURCE_COMMIT file, else its directory's name
+ * where that is a commit's hex id; null where neither records one.
+ */
+function bindingCommit(dir: string): string | null {
+  const stamp = join(dir, 'SOURCE_COMMIT')
+  if (existsSync(stamp)) return readFileSync(stamp, 'utf8').trim()
+  const name = dir.replace(/\/+$/, '').split('/').pop() ?? ''
+  return /^[0-9a-f]{7,40}$/.test(name) ? name : null
+}
+
+/**
+ * Refuses (exit 2) a binding whose recorded source commit's crates/ differ from this tree's, the
+ * tree's uncommitted changes included, naming the binding's commit and this tree's HEAD; and, where
+ * `writing`, a binding that records no commit.
+ */
+function bindingSource(writing: boolean): void {
+  const dir = process.env.K_RUST_NAPI ?? join(REPO, 'crates', 'k-rust-napi')
+  const commit = bindingCommit(dir)
+  const git = (...a: string[]) => spawnSync('git', ['-C', REPO, ...a], { encoding: 'utf8' })
+  const head = git('rev-parse', '--short=10', 'HEAD').stdout.trim()
+  const refuse = (why: string): never => {
+    process.stderr.write(`n1: the binding at ${dir} ${why}; n1 would write another krust's hook dispatch. ` +
+      'Use a binding built from crates/ as this tree has them, named by its commit ' +
+      '(/artifacts/worktrees/k-rust-bind/<commit>) or with a SOURCE_COMMIT file.\n')
+    process.exit(2)
+  }
+  if (commit === null) {
+    if (writing) refuse(`records no source commit (no SOURCE_COMMIT, and its name is no commit), so this tree (HEAD ${head}) cannot be told to match it`)
+    return
+  }
+  if (git('rev-parse', '--verify', '--quiet', `${commit}^{commit}`).status !== 0) {
+    refuse(`records the source commit ${commit}, which is no commit of this repository`)
+  }
+  const diff = git('diff', '--quiet', commit, '--', 'crates')
+  if (diff.status === 1) refuse(`is built from ${commit}, whose crates/ differ from this tree's (HEAD ${head}, uncommitted changes included)`)
+  if (diff.status !== 0) refuse(`is built from ${commit}, and git could not compare its crates/ with this tree's: ${diff.stderr.trim()}`)
+}
+
 function main(): void {
   const args = process.argv.slice(2)
   if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) {
     process.stderr.write('usage: n1.ts [--check]\n')
     process.exit(2)
   }
+  bindingSource(args[0] !== '--check')
   const { n1: fresh, columns } = generate(loadBinding<Native>(N1_FUNCTIONS), args[0] !== '--check')
   if (args[0] === '--check') {
     if (!existsSync(OUT)) {
