@@ -38,8 +38,9 @@
 #   on the text alone, the mutation worseev-t12-text-alone-taken (MUTATIONS.toml), answers
 #   nomodel("kk:t12-eq-priority-owise") here (krust krun of the mutant's own kcompile and answer.ts,
 #   WORSEEV), a no model where the text has a model under t493's attribute-only: this control kills it.
-#   Without j's injective{}() the same text answers unsupported("KK-WAVE0-L3-UNSTATED") at f(a) beside
-#   go, so the no model rests on that attribute's decided default alone.
+#   Two probes of this text with h(go) replaced by go (WORSEEV, krust krun and answer.ts): it answers
+#   nomodel("kk:t12-eq-priority-owise"), and with j's injective{}() also removed it answers
+#   unsupported("KK-WAVE0-L3-UNSTATED"), so the no model rests on that attribute's decided default.
 
 [inputs]
 DEF = { "$file" = "c2206-worseev-t12-default-nomodel-beside-ticket.kore" }
