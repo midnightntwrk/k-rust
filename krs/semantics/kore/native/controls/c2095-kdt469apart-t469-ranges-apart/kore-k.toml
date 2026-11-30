@@ -27,7 +27,7 @@
 #   [t469-element-proper-range-one-way], kore.k section 4) and takes them apart: the end above (krust
 #   krun and answer.ts, T469APART). The fact holds under every reading of t469, so leaving it unread is
 #   a gap of kore.k, which no mutant realizes (a8, T469FIX): kore.k before T469APART asked oneWayWhy at
-#   the hooked elem, which reads none, and answered a ticket here.
+#   the hooked elem, which reads none, and so by the rules answered a ticket here (not measured).
 
 [inputs]
 DEF = { "$file" = "c2095-kdt469apart-t469-ranges-apart.kore" }

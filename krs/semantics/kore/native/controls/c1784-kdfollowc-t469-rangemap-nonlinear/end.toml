@@ -62,8 +62,9 @@ mutation waiver, FLOW.toml); before, the mutant differed from what kore.k reache
 finals, not two readings parting. The readings of injective-attribute give one end here, and
 with the default empty-range-no-value (row rangemap-empty-range-element) at every argument, since r|->
 has no value at an empty or reversed range and (1) makes it injective at the proper ones (a Range
-element no constructor builds aside, kk:t761-library-constructor-sorts (5), where r|->'s value is
-unstated and kore.k answers KK-WAVE0-S2-RANGE-ARG, measured, T469FIX). Until
+element that is no RangeMap:Range pair aside, kk:t761-library-constructor-sorts (5), where r|->'s
+value is unstated; kore.k answers KK-WAVE0-S2-RANGE-ARG at one a second constructor of Range builds,
+measured by krust krun, T469FIX). Until
 T469APART t423-condnf-unread-split-taken differed here from what kore.k reached (a conditioned list
 against the ticket) and from this end, and rested on a mutation waiver while_waived c1784; since,
 the verdict is apart under both, and that waiver stands on its own argument: wherever
