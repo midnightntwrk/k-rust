@@ -270,14 +270,6 @@ status = "decided"
 lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
 
 [[parameter]]
-name = "chr-ord-off-range"
-entry = "kk:t174-chr-off-range"
-default = "no-value"
-reason = '''chrChar and ordChar convert between a character, "a string containing a single code point", and its number (domains.md:1738-1739), and each is the other's inverse: chrChar(97) = "a" and ordChar("a") = 97. No character has the number 1114112 or -1, and "ab" is no single code point, so at those arguments the conversion has nothing to convert to (kk:t174-chr-off-range); clamping or wrapping a number would give a character whose number is another, which ordChar would not take back, and both are declared function and not total (1742-1743). Row chrchar-surrogate-number reads chrChar at a number no character has the same way, as row decodebytes-ill-formed-input reads decodeBytes at Bytes that encode no string.'''
-status = "decided"
-lean = "Hooks.stringChr and stringOrd give a value only at a code point 0..0x10ffff and at a string of one code point; silentTable marks both silent (Hooks.lean:977), and under the parsed default (HookParams.none) ΓFallback states the application is ⊥ there (Faithful.lean:757-762)"
-
-[[parameter]]
 name = "base2string-letter-case"
 entry = "kk:t466-string-int-conversions-off-syntax"
 point = "base2string-letter-case"
@@ -1051,7 +1043,7 @@ lean = "KCore follows the default: a String literal holds a Lean String (Core.le
 name = "chrchar-surrogate-number"
 entry = "kk:t712-chrchar-surrogate"
 default = "no-value"
-reason = '''chrChar(n) is the character whose number is n (domains.md:1738-1739). Under string-surrogate-code-points' scalar-values-only no String holds a surrogate, so no character has the number 55296 or 56320, and the case is chr-ord-off-range's, a number that is no character's, whose value is none (kk:t174-chr-off-range). chrChar is not total, so chrChar(55296) has no value; U+FFFD would be a character the caller did not name. surrogate-string stands only with string-surrogate-code-points' mutant surrogates-are-characters.'''
+reason = '''chrChar(n) is the character whose number is n (domains.md:1738-1739). Under string-surrogate-code-points' scalar-values-only no String holds a surrogate, so no character has the number 55296 or 56320, and the case is a number that is no character's, where chrChar has no value (kk:t174-chr-off-range, settled). chrChar is not total, so chrChar(55296) has no value; U+FFFD would be a character the caller did not name. surrogate-string stands only with string-surrogate-code-points' mutant surrogates-are-characters.'''
 status = "decided"
 lean = '''KCore follows the default: KStr.chr gives none at a surrogate (StringDomain.lean:225-226) and Hooks.stringChr inherits it (Hooks.lean:644).'''
 
@@ -1265,7 +1257,7 @@ name = "string-category-results"
 entry = "kk:t793-string-category-results"
 default = "rest"
 status = "decided"
-reason = '''categoryChar and directionalityChar (STRING.category, STRING.directionality) have no describing sentence, and the one sentence that speaks of them calls them hooks "which are deprecated and only are supported on certain outdated backends of K" (domains.md:1877-1883; kk:t530-string-category-directionality (4)). So K's text itself says that whether an application evaluates depends on the implementation, and a K user calling one can rely neither on a string nor on its absence, which is what rest leaves to each interpretation (kk:t793-string-category-results (3)). any-member would promise a string at every argument, even at categoryChar(""), where there is no character to categorise, as row chr-ord-off-range finds nothing to convert in a string that is no single character; closure-none would withdraw hooks the text deprecates but still declares.'''
+reason = '''categoryChar and directionalityChar (STRING.category, STRING.directionality) have no describing sentence, and the one sentence that speaks of them calls them hooks "which are deprecated and only are supported on certain outdated backends of K" (domains.md:1877-1883; kk:t530-string-category-directionality (4)). So K's text itself says that whether an application evaluates depends on the implementation, and a K user calling one can rely neither on a string nor on its absence, which is what rest leaves to each interpretation (kk:t793-string-category-results (3)). any-member would promise a string at every argument, even at categoryChar(""), where there is no character to categorise, as ordChar has nothing to convert in a string that is no single character and so no value there (kk:t174-chr-off-range); closure-none would withdraw hooks the text deprecates but still declares.'''
 lean = "KCore follows the default. categoryChar and directionalityChar are library parameters (BuiltinNames.lean:147-148; Hooks.lean:19-24), and their value is the interpretation's (Evaluation.lean:241-249, paramVal), so the theorems hold under every reading. ⊥ at HookParams.none (Core.lean:234) is one of the outcomes rest allows."
 
 [[parameter]]
