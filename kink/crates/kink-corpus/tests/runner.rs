@@ -12,10 +12,7 @@ use std::{
 };
 
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .unwrap()
+    kink_patch::repo::kink_root().canonicalize().unwrap()
 }
 fn profile() -> &'static str {
     SolverProfile::BUILD.name()
@@ -44,16 +41,20 @@ impl Drop for Scratch {
     }
 }
 fn clean() -> Value {
-    let mut value: Value = serde_json::from_str(include_str!(
-        "../../../testdata/corpus/admission-v1/clean.json"
+    let mut value: Value = serde_json::from_str(kink_patch::repo::repo_text(
+        "kink/testdata/corpus/admission-v1/clean.json",
     ))
     .unwrap();
     let d = &mut value["definitions"][0];
     d["root"]["path"] = json!("testdata/corpus/store-v1");
     d["main_module"] = json!("CS13-CLEAN");
-    d["files"][0]["sha256"] =
-        json!(sha256(include_bytes!("../../../testdata/corpus/store-v1/clean.k")).to_string());
-    d["files"].as_array_mut().unwrap().push(json!({"name":"program.txt","sha256":sha256(include_bytes!("../../../testdata/corpus/store-v1/program.txt")).to_string()}));
+    d["files"][0]["sha256"] = json!(
+        sha256(kink_patch::repo::repo_bytes(
+            "kink/testdata/corpus/store-v1/clean.k"
+        ))
+        .to_string()
+    );
+    d["files"].as_array_mut().unwrap().push(json!({"name":"program.txt","sha256":sha256(kink_patch::repo::repo_bytes("kink/testdata/corpus/store-v1/program.txt")).to_string()}));
     d["tests"][0]["input"]["program"] = json!({"file":"program.txt"});
     d["tests"][1]["input"]["program"]["text"] = json!("b");
     value
@@ -575,12 +576,12 @@ mod kink_tier {
         let ws = scratch.0.join("workspace");
         let root = ws.join("definition");
         fs::create_dir_all(&root).unwrap();
-        let source = include_bytes!("../../../testdata/corpus/store-v1/clean.k");
+        let source = kink_patch::repo::repo_bytes("kink/testdata/corpus/store-v1/clean.k");
         fs::write(root.join("clean.k"), source).unwrap();
         fs::write(root.join("other.k"), source).unwrap();
         fs::write(
             root.join("program.txt"),
-            include_bytes!("../../../testdata/corpus/store-v1/program.txt"),
+            kink_patch::repo::repo_bytes("kink/testdata/corpus/store-v1/program.txt"),
         )
         .unwrap();
         let mut value = clean();
@@ -741,10 +742,10 @@ mod kink_tier {
         fs::create_dir_all(&root).unwrap();
         fs::write(
             root.join("clean.k"),
-            include_bytes!("../../../testdata/corpus/store-v1/clean.k"),
+            kink_patch::repo::repo_bytes("kink/testdata/corpus/store-v1/clean.k"),
         )
         .unwrap();
-        let program = include_bytes!("../../../testdata/corpus/store-v1/program.txt");
+        let program = kink_patch::repo::repo_bytes("kink/testdata/corpus/store-v1/program.txt");
         fs::write(root.join("program.txt"), program).unwrap();
         let mut value = clean();
         value["definitions"][0]["root"]["path"] = json!("definition");

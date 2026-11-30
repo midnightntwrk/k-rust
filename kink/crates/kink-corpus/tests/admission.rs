@@ -12,17 +12,14 @@ use std::{
     path::{Path, PathBuf},
 };
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .unwrap()
+    kink_patch::repo::kink_root().canonicalize().unwrap()
 }
 fn fixture() -> PathBuf {
     workspace().join("testdata/corpus/admission-v1")
 }
 fn clean() -> Value {
-    serde_json::from_str(include_str!(
-        "../../../testdata/corpus/admission-v1/clean.json"
+    serde_json::from_str(kink_patch::repo::repo_text(
+        "kink/testdata/corpus/admission-v1/clean.json",
     ))
     .unwrap()
 }

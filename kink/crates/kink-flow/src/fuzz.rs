@@ -4439,7 +4439,7 @@ mod streak_tests {
     /// specification is admitted.
     #[test]
     fn a_chain_pattern_job_is_refused() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc");
+        let dir = kink_patch::repo::kink_root().join("testdata/flow/calc");
         let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
         let templates =
             TemplateList::decode("[[template]]\nid = \"t\"\ntext = \"1 + 2\"\n", &dir).unwrap();

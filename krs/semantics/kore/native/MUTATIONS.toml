@@ -1342,6 +1342,14 @@ misunderstanding = "the written sentences of an erratum entry's form are read as
   replace = '''rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""'''
 
 [[mutation]]
+id = "t446-list-collection-taken-back"
+misunderstanding = "kk:t446-cell-collection-nojunk-erratum's form and kk:t405-hook-attribute [ruling.kore] (5)'s reader's test read as before 2026-11-30, at SET.Set and MAP.Map alone: a sort hooked LIST.List that passes (a) and (b) with its element at the instance sort alone is no cell collection's sort, and the one-step no-junk sentence kompile writes at it, \\or{Y}(\\exists{Y}(V:C, inj{C, Y}(V)), \\bottom{Y}()), stays in the theory as written (against t446 [ruling.kore] (1), whose conditions name LIST.List, and kk:t813-list-cell-collection [ruling.kore] (3): the sentence is that entry's erratum, dropped by its id). The edit is at the List rule of instanceAt (kore.k section 3, errata; rule t405-cell-test-list), whose instance sort is taken back to noSort. native/controls/c2774-listcell-t446-list-nojunk-dropped tells it apart from kore.k: a List cell collection YL of instance sort YCell, ys(w) => q at the start ys(z), z and w constants of YL that no sentence names against each other; the end is the conditioned list of ys(z) cut by ys(w) and q under their meet (its [default_end]); taken, the sentence at YL, which kore.k reads with no reader, is written at YL, the sort of ys's argument, and rule t423-condnf-unread keeps KK-WAVE0-L3-UNSTATED (krust krun of the mutant's own kcompile and answer.ts, LISTCELL). That is a ticket answer of the mutant, not a different value (a8's OVERASK), so it is no kill by meaning (at c2774 the kept sentence decides nothing of whether z is w). Where the kept sentence moves the meaning, at a finite instance sort (no model under kk:t207-hook-result-sort's decided hook-carries: t446 reason (5), t813 [ruling.kore] (3)), the no-junk sentences that make it finite also block the split (rule t423-condnf-unread), and kore.k decides no model (it reads no no-junk sentence), so no control tells the mutant by a value today (LISTCELL: a variant of c2774 with them answers the ticket, krust krun). It becomes a kill where kore.k reads the LIST hooks at a List collection's sort (t207 (6)) and the no-junk sentences beside them."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule instanceAt(Cs, S:KoreSort, "LIST.List", sym(_, `kore'Sorts`(C:KoreSort, .KoreSorts), _, _)) => someSort(C)'''
+  replace = '''rule instanceAt(Cs, S:KoreSort, "LIST.List", sym(_, `kore'Sorts`(C:KoreSort, .KoreSorts), _, _)) => noSort'''
+
+[[mutation]]
 id = "kerr-unit-law-unread"
 misunderstanding = "the attribute unit{}(e{}()) states nothing, so a constructor's application at e() is a term of its own (against kk:t100-ctor-unit [ruling.kore] (2): at c : S, S -> S with one unit{}(e{}()), e of no argument and result S, a convention keyed on the attribute adds c(K, e()) = K and c(e(), K) = K). native/controls/c97-kerr-t100-unit (the end {plus(x, .E)} where {x} is due) and c98-kerr-t100-unit-step (x => .E then meets plus(x, .E) with no apart fact) kill it"
   [[mutation.edit]]
@@ -2517,11 +2525,11 @@ misunderstanding = "fField's format ticket (ticketFloatFormat) is taken at maxVa
 
 [[mutation]]
 id = "float-literal-tie-host-read"
-misunderstanding = "A Float literal midway between two data of its format is given a value, one tie rule taken as the literal's, against kk:t90-float-literal-forms (3): which value a midway mantissa rounds to is stated by no sentence, and any tie rule is a convention (HOOK-PLAN rule 2). The rule taken is fBuild's own, exact integer arithmetic in K with no host rounding asked (fRound: floor(|q| * 2^-U + 1/2), the sign applied after, so a tie goes to the neighbour of larger magnitude); the id's host-read is historical. The edit is at fNum's rule for a tie (kore.k, FLOATSLICE). native/controls/c322-floatslice-literal-tie kills it: abs(9007199254740993.0) answers KK-WAVE0-S2-FLOAT-ROUND as due; taken, c(9007199254740994.0p53x11), 2^53 + 2 (krust krun of the mutant's own kcompile, KDS2F2, 2026-11-29)"
+misunderstanding = "A Float literal midway between two data of its format is given the neighbour of larger magnitude, against kk:t90-float-literal-forms (3), settled at a tie since a8's ruling of 2026-11-30 (read with kk:t537-rat2float-nearest (4)): the literal sentence's rounding \"to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type\" (domains.md:1481-1483) is rounding to nearest with ties to even, so the literal names the datum of even significand. The rule taken is fBuild's own, exact integer arithmetic in K with no host rounding asked (fRound: floor(|q| * 2^-U + 1/2), the sign applied after, so a tie goes to the neighbour of larger magnitude); the id's host-read is historical. The edit is at rule t90-midway-ties-to-even (kore.k, fNum, KDFLOATZERO; before, fNum's tie answered KK-WAVE0-S2-FLOAT-ROUND). native/controls/c322-floatslice-literal-tie kills it: abs(9007199254740993.0) is c(9007199254740992.0p53x11), 2^53; taken, c(9007199254740994.0p53x11), 2^53 + 2 (KDS2F2's measurement of the taken value, 2026-11-29); c2520 too, at 2^-150 written at binary32 (0.0p24x8; taken, binary32's least subnormal)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fNum(fcTie, _, _, _, _, _) => fSome(ticketFloatRound())'''
-  replace = '''rule fNum(fcTie, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))'''
+  find = '''rule [t90-midway-ties-to-even]: fNum(fcTie, Neg, D, X, N, M) => fTie(Neg, D, X, N, M)'''
+  replace = '''rule [t90-midway-ties-to-even]: fNum(fcTie, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))'''
 
 [[mutation]]
 id = "float-literal-range-above-max-taken"
@@ -3699,6 +3707,14 @@ misunderstanding = "kk:t90-float-literal-forms's reading rest is taken at nan-li
   replace = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hUnnamed'''
 
 [[mutation]]
+id = "t90-nan-literal-sign-floatformat-rest-taken"
+misunderstanding = "kk:t90-float-literal-forms's reading rest is taken at nan-literal-sign where floatFormat reads it: the NaN literal of a format names one element (t90 (3)) whose sign no sentence names, so Float2String of it under a conversion of one letter, which kk:t472-floatformat-mpfr-precision (4)(d) writes nan or -nan (NAN or -NAN) as that NaN's sign is positive or negative, is one string per interpretation that no sentence names, the unnamed application of the hook (hUnnamed), against the registry's decided one-positive-nan (parameter float-nan-literal-identity: the NaN whose sign is positive, so nan or NAN). The edit is at the rule t90-nan-literal-sign-floatformat (kore.k, FLOATSLICE, fFmtStr; CLOSE3). native/controls/c2346-close3-t90-floatformat-nan kills it: c(\"nan\", \"NAN\") under the default (its default end); taken, c(ff(NaN, \"%Rf\"), ff(NaNf, \"%RG\")), both arguments the unnamed application (measured by CLOSE3: krust krun of c2346 on the mutant's own kcompile, then answer.ts --expect, differs from the default end with that done value, no ticket; on CLOSE3's unmutated kcompile c2346 equals it)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-nan-literal-sign-floatformat]: fFmtStr(fNaN(_, _), S) => hStr(#if fFmtInfUp(S) #then "NAN" #else "nan" #fi)'''
+  replace = '''rule [t90-nan-literal-sign-floatformat]: fFmtStr(fNaN(_, _), S) => hUnnamed'''
+
+[[mutation]]
 id = "t143-nan-sign-after-negation-sign-kept-taken"
 misunderstanding = "A probe, no reading (kk:t143-float-special-operands's kore.k note): --Float of a NaN literal is the literal's element, so signFloat(--Float NaN) is false and (--Float NaN) ==K NaN true, against t143's point nan-sign-after-negation, decided rest (parameter float-nan-sign-after-negation, a departure): one NaN datum of the operand's format that no sentence names. The edit is at the rule t143-nan-sign-after-negation-rest (kore.k, FLOATSLICE, fNegNaN, the NaN neg-nan gives; KDFOLLOWD split it from rule t143-neg-nan-of-format): the literal's element written in kore.k's spelling. native/controls/c933-kdnank-t143-nan-neg-rest kills it: {c(neg(NaN))} under kore.k; taken, {c(NaNp53x11)} (krust krun of the mutant's own kcompile, KDNANK). sign-flips, the other probe, is t143-nan-sign-after-negation-sign-flips-taken (KDUNNAMED)"
   [[mutation.edit]]
@@ -3986,8 +4002,8 @@ misunderstanding = "An evidence mutant of kk:t796-binder-middle-nonterminals, no
     => sCons(sw(Fa, M [ kvIs(\dv { K } ( L )) <- `kore'App`(#token("inj", "KoreId"), `kore'Sorts`(K, `kore'Sorts`(kitemSort(), .KoreSorts)), `kore'Patterns`(strDv(K, unquote(kstring(L)) +String "0"), .KorePatterns)) ], Bd, P), swRest(Fa, M, Bd, \dv { K } ( L ), `kore'Patterns`(Q, Qs)))'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ X ]}:>KorePattern) requires X in_keys(M)'''
-  replace = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ kvarOf(Fa, {M [ X ]}:>KorePattern) ] orDefault M [ X ]}:>KorePattern) requires X in_keys(M)'''
+  find = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M:Map [ X ]}:>KorePattern) requires X in_keys(M)'''
+  replace = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M:Map [ kvarOf(Fa, {M:Map [ X ]}:>KorePattern) ] orDefault M:Map [ X ]}:>KorePattern) requires X in_keys(M)'''
 
 # DEFCITE-B: kk:t796-binder-middle-nonterminals's point kvar-position (row
 # binder-middle-variable-position, default variable-last). Which argument of T[A / B] is the KVar is
@@ -4509,7 +4525,7 @@ misunderstanding = "rootFloat at a degree beyond the format is read as the float
 
 [[mutation]]
 id = "t523-two-formats-called"
-misunderstanding = "maxFloat and minFloat are read as ruled at two data of different formats, the host called there, though kk:t523-float-max-min (5) rules no such pair: the result's format would be one of the two, which no sentence names. The edit is at fMaxMin (kore.k, FLOATHOST), whose guard then drops fOneFmt. native/controls/c1563-float-max-min-two-formats kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host's value at min(1.0, 2.0f), measured a datum, 1.0p53x11 in binary64, which krust's run marks as a value of FLOAT.min the definition leaves open (its float-destination warning) (krust krun of the mutant's own kcompile)"
+misunderstanding = "maxFloat and minFloat at two nonzero data of different formats are given the host's value, the host called there as at one format, against kk:t821-float-max-min-formats (settled, 2026-11-30): where the values differ the result is the operand of larger (smaller) value, that operand itself, of its own format (t821 (3)), and where they are one value it is one of the two operands, which the text does not name (t821 (4)); a host that brings the two operands into one format, as krust's does (the wider, binary64), writes a datum no sentence names (t821 (6)'s reversal). The edit is at fMaxMin (kore.k, FLOATHOST), whose guard then drops fOneFmt, so a pair with no zero reaches t523-max-host and t523-min-host. native/controls/c3400-t821-values-differ kills it: c(2.0p24x8, 1.0p53x11, 0.5p24x8, -3.0p53x11); taken, the host's 2.0p53x11 and 0.5p53x11 at the first and third arguments. Before KDT821, t523 (5) leaving the pair unruled, c1563-float-max-min-two-formats killed it (KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host's 1.0p53x11); it no longer does, the smaller operand there being of binary64 already. Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; BATCH1 2026-11-30): c3400 and c3402 differ, values; c3401, c3403 and c1563 equal their ends"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)'''
@@ -4517,7 +4533,7 @@ misunderstanding = "maxFloat and minFloat are read as ruled at two data of diffe
 
 [[mutation]]
 id = "t523-zero-called"
-misunderstanding = "maxFloat and minFloat are read as ruled at a zero operand, the host called there, though kk:t523-float-max-min (5) rules no pair of the two zeros, one value and two data, of which the sentences name neither: the host's choice would be a sign no sentence states. The edit is at fMaxMin (kore.k, FLOATHOST), whose guard then drops the two zero tests. native/controls/c1562-float-max-min-zero kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host's zero at max(-0.0, 0.0) (krust krun of the mutant's own kcompile)"
+misunderstanding = "maxFloat and minFloat at a zero operand are given the host's value, the host called there, though at the format's two zeros, one value and two data, the sentences name neither: kk:t814-float-max-min-zero (4) (settled, 2026-11-30) states a zero of the format whose sign is unstated, and the host's choice would be a sign no sentence states. The edit is at fMaxMin (kore.k, FLOATHOST), whose guard then drops the two zero tests. native/controls/c1562-float-max-min-zero kills it: under kore.k (KDFLOATZERO) the unnamed application c(max(-0.0p53x11, 0.0p53x11)); taken, the host's zero (before KDFLOATZERO kore.k answered KK-WAVE0-S2-FLOAT-POINT-UNREAD there, against which the taken zero was measured by krust krun of the mutant's own kcompile)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)'''
@@ -4630,6 +4646,22 @@ misunderstanding = "a BOOL hook's own equations and equalities are not decided a
   file = "kore.k"
   find = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, Ex, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, Ex, eqsAt(E, F), .List, false))'''
   replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _, _) => E'''
+
+[[mutation]]
+id = "t340-hook-eq-int-unasked-taken"
+misunderstanding = "a total INT hook's own sentence whose two sides are integers is taken as true of the hook without comparing them, so the sentence adds nothing and the hook gives the symbol's value even where the sentence states another integer, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model; kk:t237-hook-eq-owed (4), kk:t193-hook-eq-user (3), which rule it at INT.add). The edit is at the labelled rule t340-hook-eq-int-values (kore.k, section 9, HOOKEQ1). native/controls/c3421-hookeq1-t340-int-ground-false kills it: times(2, 3) = 7 under INT.mul, the end nomodel(kk:t340-hook-eq-values); taken, the finals c(6). Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; BATCH1 2026-11-30): c3421 differs, finals; c3420 and c3422 equal their ends [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(A), hInt(B)) => hbSame(A ==Int B)'''
+  replace = '''rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(_), hInt(_)) => hbHolds'''
+
+[[mutation]]
+id = "t193-hook-eq-int-sentence-refused-taken"
+misunderstanding = "a total INT hook's own sentence is taken to state a second value beside the hook's whatever integers it states, so any such sentence leaves the text no model (as a refusal of every equation of a hooked symbol would), against kk:t193-hook-eq-user (settled: plus(x, 0) = x beside hook(INT.add) is a premise true of the sum, and the text has the model in which plus is the sum; (3)) and kk:t237-hook-eq-owed (3). The edit is at the labelled rule t340-hook-eq-int-values (kore.k, section 9, HOOKEQ1). native/controls/c3420-hookeq1-t193-int-ground-true kills it: plus(2, +03) = 5 under INT.add, the end the finals c(5); taken, nomodel(kk:t340-hook-eq-values). Kill measured (krust krun of the mutant's own kcompile, answer.ts --expect; BATCH1 2026-11-30): c3420 differs, a no-model against its finals; c3421 and c3422 equal their ends [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(A), hInt(B)) => hbSame(A ==Int B)'''
+  replace = '''rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(_), hInt(_)) => hbFails'''
 
 [[mutation]]
 id = "hook-eq-false-rank-blind"
@@ -4782,14 +4814,6 @@ misunderstanding = "a Set pattern in a rule's left side is unruled, the statemen
   replace = '''rule [t38-set-library-only]: lhsRoleBy(collSet, true, _:String) => roleOther'''
 
 [[mutation]]
-id = "t38-set-two-frames-taken"
-misunderstanding = "a Set pattern of two frame variables is read as kk:t38-collection-patterns [ruling.kore] (3) reads a Map pattern of two, every split of the set's items between the two frames (against kk:t38-collection-patterns, settled: its statement names one frame variable, [ruling] reason (6) reads that statement at the library's Set sort, and [ruling.kore] (3) rules two frames at Map only, from kk:t36-map-concat; no entry rules a Set pattern of two frames, so kore.k leaves it on the gate's ticket, the answer [ruling.kore] (4) states for an executor that does not match a pattern of several frames). The edit is at the labelled rule t38-set-two-frames-unread (kore.k section 12, framesRuled), which admits a Set pattern of any number of frames. native/controls/c1983-kdcollset-t38-set-two-frames kills it: a(S1 S2) => b(S1) at a(SetItem(1) SetItem(2)) ends unsupported(\"KK-WAVE0-S2-HOOK-LHS\"); taken, the four finals b(.Set), b(SetItem(1)), b(SetItem(2)) and b(SetItem(1) SetItem(2)), as c278-n16-map-two-frames at Map. c1981 does not move (one frame) (krust krun of the mutant's own kcompile, answer.ts, KDCOLLSET2) [premise: collections]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t38-set-two-frames-unread]: framesRuled(collSet, pp(_, Fs:List, _)) => size(Fs) <=Int 1'''
-  replace = '''rule [t38-set-two-frames-unread]: framesRuled(collSet, pp(_, _:List, _)) => true'''
-
-[[mutation]]
 id = "t38-set-item-twice-taken"
 misunderstanding = "at the library's Set sort a concatenation of sets with an item in common has the union as its value, as the idem attribute of _Set_ read as S S = S at every set would give, so a Set pattern's element patterns may take one item more than once and a frame may hold an item an element pattern takes (against kk:t35-set-concat-overlap, settled: the sets are nilpotent, S T has no value where S and T have an item in common, and the idem attribute states no value there, its reasons (3)-(5) and (7); kk:t38-collection-patterns [ruling] reason (6): SetItem(P1) .. SetItem(Pn) S denotes a set exactly where the Pi's values are pairwise distinct items of it and S is the set of the rest). The edit is at pick's second rule (kore.k section 12, unlabelled, shared with the Map matcher), which at a Set sort only adds, beside each assignment of an element pattern to an item, the same assignment with the item left among the items still to place, so a later element pattern may take it again and a frame keeps it: an element pattern beside a frame then also binds the frame to the whole set. The Map matcher does not move (c278, c1900, c1901, c1903, c1980 equal). native/controls/c1984-kdcollset2-t38-set-item-once kills it: a(SetItem(X) SetItem(Y)) => b(X, Y) at a(SetItem(1)) ends {a(SetItem(1))}, taken {b(1, 1)}; native/controls/c1981-kdcollset-t38-set-elem-beside-frame too (four finals, b(1, SetItem(1) SetItem(2)) and b(2, SetItem(1) SetItem(2)) added) and c1982-kdcollset-t38-set-empty-frame ({b(.Set), b(SetItem(1))}) (krust krun of the mutant's own kcompile, answer.ts, KDCOLLSET2) [premise: collections]"
   [[mutation.edit]]
@@ -4835,6 +4859,58 @@ misunderstanding = "a List pattern of element patterns and no frame matches ever
   file = "kore.k"
   find = '''rule [t38-list-no-frame-same-order]: listWalk(Fa, RB, OW, .List, Ts, A, M) => frames(Fa, RB, OW, .List, Ts, A, M)'''
   replace = '''rule [t38-list-no-frame-same-order]: listWalk(Fa, RB, OW, .List, _:List, A, M) => frames(Fa, RB, OW, .List, .List, A, M)'''
+
+[[mutation]]
+id = "t812-list-first-cut-taken"
+misunderstanding = "a List pattern's frame with another frame after it takes the shortest piece only, no item, as a matcher that stops at its first cut does, the later parts taking the rest (against kk:t812-collection-patterns-two-frames [ruling.kore] (2), settled: a concatenation of element patterns and frames denotes a list exactly at the valuations that cut it into consecutive pieces in written order, every such cut, each frame a run of items possibly empty; (4): the rule gives a successor at each). The edit is at the labelled rule t812-list-frame-each-cut (kore.k section 12, listCut), which goes on with the empty piece and drops the longer ones. native/controls/c1909-kdlistpat-t38-list-two-frames kills it: a(L1 L2) => b(L1) at a(ListItem(1) ListItem(2)) ends {b(.List), b(ListItem(1)), b(ListItem(1) ListItem(2))}, taken {b(.List)}; native/controls/c3235-kdmultiframe-t812-list-three-frames too (six finals, taken the three with L1 = .List). Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; MULTIFRAME, read by BATCH1 2026-11-30): c1909 and c3235 differ, values [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M))'''
+  replace = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M)'''
+
+[[mutation]]
+id = "t812-list-longest-cut-taken"
+misunderstanding = "a List pattern's frame with another frame after it takes the longest piece, every item left, as a greedy matcher does, the later parts matched against what remains (against kk:t812-collection-patterns-two-frames [ruling.kore] (2), settled: every cut into consecutive pieces in written order is a valuation, and (4) a successor at each). The edit is at the labelled rule t812-list-frame-each-cut (kore.k section 12, listCut), which drops each shorter piece and keeps only the last cut. native/controls/c1909-kdlistpat-t38-list-two-frames kills it: {b(.List), b(ListItem(1)), b(ListItem(1) ListItem(2))}, taken {b(ListItem(1) ListItem(2))}; native/controls/c3235-kdmultiframe-t812-list-three-frames too: six finals, taken L1 takes all three items, no item is left for ListItem(X), no valuation, and the end is the start final. Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; MULTIFRAME, read by BATCH1 2026-11-30): c1909 and c3235 differ, values [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M))'''
+  replace = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, M)'''
+
+[[mutation]]
+id = "t812-list-nonempty-piece-taken"
+misunderstanding = "a List pattern's frame with another frame after it must take at least one item, the cuts that give it the empty list dropped, as if each frame stood for a non-empty run (against kk:t812-collection-patterns-two-frames [ruling.kore] (2), settled: each frame a run of consecutive items, possibly empty, concat having .List as its unit, kk:t34-collection-values [ruling.kore] (2)(b)). It differs from t38-empty-frame-apart-taken, which makes every frame non-empty at frameMatch: this one keeps the last frame's empty piece and drops only the empty cut of a frame before another. The edit is at the labelled rule t812-list-frame-each-cut (kore.k section 12, listCut), which skips the alternative where the frame's piece is empty. native/controls/c1909-kdlistpat-t38-list-two-frames kills it: {b(.List), b(ListItem(1)), b(ListItem(1) ListItem(2))}, taken {b(ListItem(1)), b(ListItem(1) ListItem(2))}; native/controls/c3235-kdmultiframe-t812-list-three-frames too (six finals, taken one, b(ListItem(1), ListItem(2), 3, .List)). Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; MULTIFRAME, read by BATCH1 2026-11-30): c1909 and c3235 differ, values [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M))'''
+  replace = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, #if In ==K .List #then M #else listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M) #fi)'''
+
+[[mutation]]
+id = "t812-set-frames-overlap-taken"
+misunderstanding = "at the library's Set sort two frames of a Set pattern may share items, the concatenation of sets with an item in common read as their union, as the idem attribute kompile writes on _Set_ read as S S = S would give, so each item left is in the first frame, the second, or both (against kk:t812-collection-patterns-two-frames [ruling.kore] (3), settled: without the idempotency erratum, kk:t35-set-concat-overlap [ruling.kore] (3)-(4), concat has no value at two sets with an item in common, so the frames split the items left into disjoint parts, each in exactly one, k^(n-e) valuations). The edit is at the labelled rule t812-frames-disjoint-split (kore.k section 12, frameSplit, shared with the Map matcher), which at the library's Set sort only (the pattern's SET hook beside libSig true; a Set cell collection's sort is t207-dedup-taken-cellset-frames') also gives each item to both the frame and those after it. native/controls/c3236-kdmultiframe-t812-set-two-frames-three-items kills it: a(S1 S2) => b(S1, S2) at a(SetItem(1) SetItem(2) SetItem(3)) ends the eight disjoint splits, taken 27 finals (b(SetItem(1), SetItem(1) SetItem(2) SetItem(3)) among them). c1983 does not (its right side shows S1 only, whose values are the same four). Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; MULTIFRAME, read by BATCH1 2026-11-30): c3236 differs, a value; c1909, c3235 and c3590 equal their ends [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t812-frames-disjoint-split]: frameSplit(Fa, RB, OW, F:KorePattern, Fs, ListItem(X) R, In, Out, A, M)
+    => frameSplit(Fa, RB, OW, F, Fs, R, In ListItem(X), Out, A, frameSplit(Fa, RB, OW, F, Fs, R, In, Out ListItem(X), A, M))'''
+  replace = '''rule [t812-frames-disjoint-split]: frameSplit(Fa, rb(G:KoreSymbolId, U:ElemOf), OW, F:KorePattern, Fs, ListItem(X) R, In, Out, A, M)
+    => frameSplit(Fa, rb(G, U), OW, F, Fs, R, In ListItem(X), Out, A, frameSplit(Fa, rb(G, U), OW, F, Fs, R, In, Out ListItem(X), A,
+         #if collKindOf(hookOf(cxAtOf(Fa), G)) ==K collSet andBool libSig(cxSyOf(Fa), cxAtOf(Fa), G) #then frameSplit(Fa, rb(G, U), OW, F, Fs, R, In ListItem(X), Out ListItem(X), A, M) #else M #fi))'''
+
+[[mutation]]
+id = "t207-dedup-taken-cellset-frames"
+misunderstanding = "kk:t207-hook-result-sort's reading dedup is taken at (5) where a rule's left side holds a Set cell collection's pattern of two or more frames: two collections with an instance in common have the collection of the instances of either as their concatenation, so the frames may share instances, each instance left in the first frame, a later one, or several (against the registry's decided default hook-carries, parameter hook-at-declared-sort, one Set theory for library and cell Sets with idempotence left out at both: no value at a shared instance, so kk:t812-collection-patterns-two-frames [ruling.kore] (3)'s disjoint splits, k^(n-e) valuations; rule t207-hook-at-declared-sort-cell-set-frames, kore.k section 12, framesRuled). The edit is at the labelled rule t812-frames-disjoint-split (kore.k section 12, frameSplit, shared with the Map and library Set matchers), which at a Set cell collection's sort only (the pattern's SET hook beside libSig false, the place the labelled rule admits) also gives each instance to both the frame and those after it: the union at an instance in common. The Map and library Set matchers do not move. native/controls/c3590-kdmultiframe-t812-cell-set-two-frames kills it: xs(M1 M2) => r(M1, M2) at xs(xitem(x(1)) xitem(x(2))) ends the four disjoint splits; taken, nine finals (r(xitem(x(1)), xconcat(xitem(x(1)), xitem(x(2)))) among them). Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; MULTIFRAME, read by BATCH1 2026-11-30): c3590 differs, a value; c1909, c3235 and c3236 equal their ends [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t812-frames-disjoint-split]: frameSplit(Fa, RB, OW, F:KorePattern, Fs, ListItem(X) R, In, Out, A, M)
+    => frameSplit(Fa, RB, OW, F, Fs, R, In ListItem(X), Out, A, frameSplit(Fa, RB, OW, F, Fs, R, In, Out ListItem(X), A, M))'''
+  replace = '''rule [t812-frames-disjoint-split]: frameSplit(Fa, rb(G:KoreSymbolId, U:ElemOf), OW, F:KorePattern, Fs, ListItem(X) R, In, Out, A, M)
+    => frameSplit(Fa, rb(G, U), OW, F, Fs, R, In ListItem(X), Out, A, frameSplit(Fa, rb(G, U), OW, F, Fs, R, In, Out ListItem(X), A,
+         #if collKindOf(hookOf(cxAtOf(Fa), G)) ==K collSet andBool notBool libSig(cxSyOf(Fa), cxAtOf(Fa), G) #then frameSplit(Fa, rb(G, U), OW, F, Fs, R, In ListItem(X), Out ListItem(X), A, M) #else M #fi))'''
 
 [[mutation]]
 id = "t307-evaluates-to-true-taken"
@@ -4952,3 +5028,116 @@ misunderstanding = "kk:t764-array-sort's reading maps is taken: two arrays are o
   file = "kore.k"
   find = '''rule [t764-rest-keeps-models]: t764MapsAt(_:Facts, _:KoreSymbolId) => false'''
   replace = '''rule [t764-rest-keeps-models]: t764MapsAt(Fa:Facts, C:KoreSymbolId) => t764ArrHead(Fa, C) andBool valuedAt(Fa, C)'''
+
+# --- KDFLOATZERO (2026-11-30): maxFloat and minFloat at a zero (kk:t814-float-max-min-zero, settled),
+# Int2Float at 0 (kk:t143-float-special-operands (a), stated), an exact zero product or quotient and
+# roundFloat at a zero (t143's zero-product-sign and round-zero, decided operand-signs and
+# round-keeps-zero), and a midway literal (kk:t90-float-literal-forms (3), settled ties to even).
+
+[[mutation]]
+id = "t814-zero-beside-number-unnamed-taken"
+misunderstanding = "A zero result of maxFloat or minFloat at a zero beside a nonzero number is read as a zero whose sign is unstated, as at the format's two zeros, against kk:t814-float-max-min-zero (3): the two values differ, and the result is the operand of larger (smaller) value, that datum itself, so minFloat(0.0, 1.0) is the datum 0.0 names and maxFloat(-1.0, -0.0) the datum -0.0 names. The edits are at rules t814-zero-beside-number-max and t814-zero-beside-number-min (kore.k, FLOATHOST, fMaxMinZ). native/controls/c2518-floatzero-t814-zero-beside-number kills it: c(1.0p53x11, 0.0p53x11, -0.0p53x11, -1.0p53x11) under the default; taken, the unnamed applications min(0.0p53x11, 1.0p53x11) and max(-1.0p53x11, -0.0p53x11) stand at the second and third arguments"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t814-zero-beside-number-max]: fMaxMinZ(true, false, true, X, Y)  => hFloat(maxFloat(X, Y))'''
+  replace = '''rule [t814-zero-beside-number-max]: fMaxMinZ(true, false, true, X, Y)  => #if maxFloat(X, Y) ==Float 0.0 #then hZeroAny(precisionFloat(X), exponentBitsFloat(X)) #else hFloat(maxFloat(X, Y)) #fi'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t814-zero-beside-number-min]: fMaxMinZ(true, false, false, X, Y) => hFloat(minFloat(X, Y))'''
+  replace = '''rule [t814-zero-beside-number-min]: fMaxMinZ(true, false, false, X, Y) => #if minFloat(X, Y) ==Float 0.0 #then hZeroAny(precisionFloat(X), exponentBitsFloat(X)) #else hFloat(minFloat(X, Y)) #fi'''
+
+[[mutation]]
+id = "t814-zero-sign-by-value-taken"
+misunderstanding = "One zero twice and the format's two zeros are told apart by ==Float, as if two zeros of one value were one datum, against kk:t814-float-max-min-zero (4): 0.0 ==Float -0.0 is true (domains.md:1636-1638) and tells the two zeros from one zero twice not at all, so at the two zeros the result is taken as the first operand, a sign no sentence states, where t814 states a zero whose sign is unstated. The edit is at fMaxMinZ's two-zeros rule (kore.k, FLOATHOST), whose sign test becomes ==Float. native/controls/c1562-float-max-min-zero kills it: the unnamed application c(max(-0.0p53x11, 0.0p53x11)) under the default; taken, c(-0.0p53x11)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxMinZ(true, true, Max, X, Y) => fMaxMinZZ(signFloat(X) ==Bool signFloat(Y), Max, X, Y)'''
+  replace = '''rule fMaxMinZ(true, true, Max, X, Y) => fMaxMinZZ(X ==Float Y, Max, X, Y)'''
+
+[[mutation]]
+id = "t814-one-zero-twice-unnamed-taken"
+misunderstanding = "maxFloat and minFloat at one zero written twice are read as the two-zeros point, a zero whose sign is unstated, against kk:t814-float-max-min-zero (4): where the two operands are one datum the result is that datum (kk:t523-float-max-min, at one datum twice), so maxFloat(-0.0, -0.0) is the datum -0.0 names. The edit is at fMaxMinZ's two-zeros rule (kore.k, FLOATHOST), whose sign test is dropped (false). native/controls/c2519-floatzero-t814-one-zero-twice kills it: c(-0.0p53x11, 0.0p24x8) under the default; taken, the unnamed applications max(-0.0p53x11, -0.0p53x11) and min(0.0p24x8, 0.0p24x8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxMinZ(true, true, Max, X, Y) => fMaxMinZZ(signFloat(X) ==Bool signFloat(Y), Max, X, Y)'''
+  replace = '''rule fMaxMinZ(true, true, Max, X, Y) => fMaxMinZZ(false, Max, X, Y)'''
+
+[[mutation]]
+id = "t814-two-zeros-ordered-taken"
+misunderstanding = "maxFloat and minFloat at the format's two zeros are read by an order that puts the negative zero below the positive one, maxFloat the positive zero and minFloat the negative, against kk:t814-float-max-min-zero (4) and (6): no sentence orders the two zeros (the comparisons make them equal, domains.md:1636-1638), so the result is a zero whose sign is unstated. The edit is at rule t814-two-zeros-sign-unnamed (kore.k, FLOATHOST, fMaxMinZZ). native/controls/c1562-float-max-min-zero kills it: the unnamed application c(max(-0.0p53x11, 0.0p53x11)) under the default; taken, c(0.0p53x11)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t814-two-zeros-sign-unnamed]: fMaxMinZZ(false, _, X, _) => hZeroAny(precisionFloat(X), exponentBitsFloat(X))'''
+  replace = '''rule [t814-two-zeros-sign-unnamed]: fMaxMinZZ(false, Max, X, _) => fZeroOf(notBool Max, precisionFloat(X), exponentBitsFloat(X))'''
+
+[[mutation]]
+id = "t143-int2float-zero-unnamed-taken"
+misunderstanding = "Int2Float at the integer 0 is read as a zero of the format whose sign no sentence names, against kk:t143-float-special-operands (a), stated (a8, 2026-11-30, with kk:t537-rat2float-nearest (4)): the conversion brings the exact integer 0 into the format by IEEE 754's rounding to nearest, whose result takes the exact value's sign, and 0 has none, so the positive zero. The edit is at rule t143-int2float-zero-positive (kore.k, fI2fAt). native/controls/c2521-floatzero-t143-int2float-zero kills it: c(0.0p53x11, 0.0p24x8); taken, the unnamed applications i2f(0, 53, 11) and i2f(0, 24, 8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-int2float-zero-positive]: fI2fAt(fldHost, I, P, E) => hPosZero(P, E) requires I ==Int 0'''
+  replace = '''rule [t143-int2float-zero-positive]: fI2fAt(fldHost, I, P, E) => hZeroAny(P, E) requires I ==Int 0'''
+
+[[mutation]]
+id = "t143-zero-product-sign-exact-value-sign-taken"
+misunderstanding = "kk:t143-float-special-operands's reading exact-value-sign is taken at its point zero-product-sign: an exact zero product or quotient of finite operands is the exact value 0 brought into the format as a literal's rational is, the positive zero whatever the operands' signs, against the registry's decided default operand-signs (parameter float-zero-product-sign: the product of the operands' signs, a zero's included). The edits are at rules t143-zero-product-sign-operand-signs and t143-zero-quotient-sign-operand-signs (kore.k, fArithZero). native/controls/c2522-floatzero-t143-zero-product-sign kills it: c(-0.0p53x11, -0.0p53x11, 0.0p24x8) under the default; taken, c(0.0p53x11, 0.0p53x11, 0.0p24x8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-product-sign-operand-signs]: fArithZero(false, N, M, fMul, X, Y) => fZeroOf(signFloat(X) =/=Bool signFloat(Y), N, M)'''
+  replace = '''rule [t143-zero-product-sign-operand-signs]: fArithZero(false, N, M, fMul, _, _) => hPosZero(N, M)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-quotient-sign-operand-signs]: fArithZero(false, N, M, fDiv, X, Y) => fZeroOf(signFloat(X) =/=Bool signFloat(Y), N, M)'''
+  replace = '''rule [t143-zero-quotient-sign-operand-signs]: fArithZero(false, N, M, fDiv, _, _) => hPosZero(N, M)'''
+
+[[mutation]]
+id = "t143-round-zero-exact-value-sign-taken"
+misunderstanding = "kk:t143-float-special-operands's reading exact-value-sign is taken at its point round-zero: roundFloat at either zero rounds the rational 0 and gives the positive zero of the target format, against the registry's decided default round-keeps-zero (parameter float-round-zero-sign: the datum moved into the format, its sign with it). The edit is at rule t143-round-zero-round-keeps-zero (kore.k, fRoundZ). native/controls/c2523-floatzero-t143-round-zero kills it: c(-0.0p24x8, 0.0p53x11) under the default; taken, c(0.0p24x8, 0.0p53x11)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-round-zero-round-keeps-zero]: fRoundZ(true, F, P, E) => fZeroOf(signFloat(F), P, E)'''
+  replace = '''rule [t143-round-zero-round-keeps-zero]: fRoundZ(true, _, P, E) => hPosZero(P, E)'''
+
+[[mutation]]
+id = "t90-midway-zero-sign-dropped"
+misunderstanding = "A literal midway between 0 and its format's least datum, which kk:t90-float-literal-forms (3) rounds to a zero (the even value), is given the positive zero whatever its written sign, against t90 (3), which leaves which zero to kk:t290-float-literal-neg-zero, and the registry's decided written-sign there (parameter float-zero-literal-sign: -0.0 and every literal of value 0 written with a minus the negative zero). The edit is at fTieBy's zero rule (kore.k, fNum's tie, KDFLOATZERO). native/controls/c2520-floatzero-t90-midway-even kills it: c(9007199254740996.0p53x11, 0.0p24x8, -0.0p24x8) under the default; taken, 0.0p24x8 at the third argument"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fTieBy(true, Neg, _, _, N, M) => fZeroLit(Neg, N, M)'''
+  replace = '''rule fTieBy(true, _, _, _, N, M) => fZeroLit(false, N, M)'''
+
+[[mutation]]
+id = "t821-common-format-taken"
+misunderstanding = "maxFloat and minFloat at two finite data of different formats are read as bringing both operands into one format first, as a language that converts its operands to a common type does, and the host's maxFloat and minFloat asked there, against kk:t821-float-max-min-formats (settled, 2026-11-30) (3), (4) and (6): no sentence of FLOAT writes a conversion between formats but roundFloat, and the sentences of maxFloat and minFloat name none, so where the values differ the result is the operand itself, of its own format, and where they are one value one of the two operands, which the text does not name. The edit is at fMaxMinZ's two-formats rule (kore.k, FLOATHOST), zeros included. native/controls/c3400-t821-values-differ kills it: c(2.0p24x8, 1.0p53x11, 0.5p24x8, -3.0p53x11); taken, the host's data of binary64 at the first and third arguments; c3401, c3402 and c3403 too. Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; BATCH1 2026-11-30): c3400, c3401, c3402 and c3403 differ, values; c1563 equals its end"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxMinZ(false, _, Max, X, Y) => fMaxMinTwo(X ==Float Y, Max ==Bool (X <Float Y), X, Y)'''
+  replace = '''rule fMaxMinZ(false, _, Max, X, Y) => #if Max #then hFloat(maxFloat(X, Y)) #else hFloat(minFloat(X, Y)) #fi'''
+
+[[mutation]]
+id = "t821-values-differ-unnamed-taken"
+misunderstanding = "maxFloat and minFloat at two finite data of different formats whose values differ are read as a datum the text does not name, as if the format of the result were left open, against kk:t821-float-max-min-formats (settled, 2026-11-30) (3): the maximum (minimum) of two floats is the operand of larger (smaller) value, that operand itself, a datum whose format it already has, so no format is to be named. The edits are at rules t821-values-differ-second-operand and t821-values-differ-first-operand (kore.k, FLOATHOST, fMaxMinTwo). native/controls/c3400-t821-values-differ kills it: c(2.0p24x8, 1.0p53x11, 0.5p24x8, -3.0p53x11); taken, the four unnamed applications. Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; BATCH1 2026-11-30): c3400, c3401 and c1563 differ, values; c3402 and c3403 equal their ends"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t821-values-differ-second-operand]: fMaxMinTwo(false, true, _, Y) => hFloat(Y)'''
+  replace = '''rule [t821-values-differ-second-operand]: fMaxMinTwo(false, true, _, _) => hUnnamed'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t821-values-differ-first-operand]: fMaxMinTwo(false, false, X, _) => hFloat(X)'''
+  replace = '''rule [t821-values-differ-first-operand]: fMaxMinTwo(false, false, _, _) => hUnnamed'''
+
+[[mutation]]
+id = "t821-one-value-first-operand-taken"
+misunderstanding = "maxFloat and minFloat at two data of different formats of one value are read as the first operand, against kk:t821-float-max-min-formats (settled, 2026-11-30) (4): the maximum of two floats names the larger value, which both operands have, and so names neither of them, nor its format; no sentence orders two data of one value. The edit is at rule t821-one-value-datum-unnamed (kore.k, FLOATHOST, fMaxMinTwo). native/controls/c3402-t821-one-value kills it: the unnamed applications c(max(1.0p53x11, 1.0p24x8), min(1.0p24x8, 1.0p53x11)); taken, c(1.0p53x11, 1.0p24x8). Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; BATCH1 2026-11-30): c3402 and c3403 differ, values; c3400, c3401 and c1563 equal their ends"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, _, _) => hUnnamed'''
+  replace = '''rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, X, _) => hFloat(X)'''
+
+[[mutation]]
+id = "t821-one-value-wider-format-taken"
+misunderstanding = "maxFloat and minFloat at two data of different formats of one value are read as the operand of the wider format, against kk:t821-float-max-min-formats (settled, 2026-11-30) (4): an order of formats, or a rule that prefers the wider format, is the sentence of no text read there, and the text names neither operand. The edit is at rule t821-one-value-datum-unnamed (kore.k, FLOATHOST, fMaxMinTwo). native/controls/c3402-t821-one-value kills it: the unnamed applications c(max(1.0p53x11, 1.0p24x8), min(1.0p24x8, 1.0p53x11)); taken, c(1.0p53x11, 1.0p53x11). Kill measured by value (krust krun of the mutant's own kcompile, answer.ts --expect; BATCH1 2026-11-30): c3402 and c3403 differ, values; c3400, c3401 and c1563 equal their ends"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, _, _) => hUnnamed'''
+  replace = '''rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, X, Y) => hFloat(#if precisionFloat(X) >=Int precisionFloat(Y) #then X #else Y #fi)'''

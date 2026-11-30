@@ -47,3 +47,14 @@ pub use resolver::{CorpusSource, LoadError, LoadedSource, SourceFile, load_sourc
 
 pub use runner::{DefinitionOutcome, run_definition};
 pub use store::{Store, StoreError};
+
+/// Every cargo feature this crate declares, each with whether this build of the crate enabled
+/// it (`cfg!`, which reads the features cargo actually compiled the crate with, unified across
+/// the invocation: a test build of kink-flow turns `measure` on through its dev-dependency).
+/// kink-flow's evaluation identity holds it (kink-flow `evaluation`), and kink-flow's
+/// `evaluation::tests` checks the names equal this crate's `[features]` keys.
+pub const FEATURES: &[(&str, bool)] = &[
+    ("default", cfg!(feature = "default")),
+    ("measure", cfg!(feature = "measure")),
+    ("z3", cfg!(feature = "z3")),
+];

@@ -313,7 +313,7 @@ mod kink_tier {
     #[test]
     #[ignore = "kink"]
     fn structure_digest_of_an_alias_free_definition_is_the_sha256_of_its_kast_json() {
-        let mut names: Vec<_> = std::fs::read_dir(support::DIR)
+        let mut names: Vec<_> = std::fs::read_dir(support::dir())
             .unwrap()
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .filter(|name| name.ends_with(".k"))
@@ -321,7 +321,7 @@ mod kink_tier {
         names.sort();
         let mut with_alias = Vec::new();
         for name in &names {
-            let path = std::path::Path::new(support::DIR).join(name);
+            let path = support::dir().join(name);
             let module = fixture_module(&std::fs::read_to_string(&path).unwrap());
             let baseline = support::load_path(&path, &module);
             let definition = baseline.definition();

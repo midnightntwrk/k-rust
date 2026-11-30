@@ -10,24 +10,25 @@ use std::{
     path::{Path, PathBuf},
 };
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .unwrap()
+    kink_patch::repo::kink_root().canonicalize().unwrap()
 }
 fn profile() -> &'static str {
     SolverProfile::BUILD.name()
 }
 fn clean() -> Value {
-    let mut v: Value = serde_json::from_str(include_str!(
-        "../../../testdata/corpus/admission-v1/clean.json"
+    let mut v: Value = serde_json::from_str(kink_patch::repo::repo_text(
+        "kink/testdata/corpus/admission-v1/clean.json",
     ))
     .unwrap();
     let d = &mut v["definitions"][0];
     d["root"]["path"] = json!("testdata/corpus/store-v1");
     d["main_module"] = json!("CS13-CLEAN");
-    d["files"][0]["sha256"] =
-        json!(sha256(include_bytes!("../../../testdata/corpus/store-v1/clean.k")).to_string());
+    d["files"][0]["sha256"] = json!(
+        sha256(kink_patch::repo::repo_bytes(
+            "kink/testdata/corpus/store-v1/clean.k"
+        ))
+        .to_string()
+    );
     d["tests"][0]["input"]["program"]["text"] = json!("a");
     d["tests"][1]["input"]["program"]["text"] = json!("b");
     v

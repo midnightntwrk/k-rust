@@ -20,7 +20,7 @@ use std::{
 
 /// A private copy of `testdata/k/runlist` for one test, and the path of its manifest `manifest`.
 fn fixture(manifest: &str, test: &str) -> PathBuf {
-    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/runlist");
+    let from = kink_patch::repo::kink_root().join("testdata/k/runlist");
     let to = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("kink-flow-census-runlist-{}", std::process::id()))
         .join(test);

@@ -1,0 +1,18 @@
+[]
+module C2521-FLOATZERO-T143-INT2FLOAT-ZERO
+  sort SortS{} []
+  // N is Int's domain and F Float's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // i2f is FLOAT.int2float, by its hook: function, not total, as K's text declares Int2Float (domains.md:1661)
+  hooked-symbol Lbli2f{}(SortN{}, SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.int2float")]
+  // go steps to c of Int2Float at the integer 0, into binary64 and binary32
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbli2f{}(\dv{SortN{}}("0"), \dv{SortN{}}("53"), \dv{SortN{}}("11")), Lbli2f{}(\dv{SortN{}}("0"), \dv{SortN{}}("24"), \dv{SortN{}}("8")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

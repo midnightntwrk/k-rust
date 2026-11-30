@@ -40,9 +40,10 @@
 //! chain's also holds its `steps`, `crate::pattern`, "The chain route"): the document prints it
 //! when it is written, a cached hit as a live one, so the printing is in no
 //! key. The key ([`answer_key`]) names every input an answer
-//! depends on: the record's schema, the lowering version, the k-rust revision, kink's build
-//! (`kink_build`, the executable's SHA-256, so any rebuild starts a new key: packet CACHE-ID-fix-1)
-//! and its semantics identity (`kink`), the execution digest (`digest::execution_digest`: the
+//! depends on: the record's schema, the lowering version, the k-rust revision, kink's
+//! evaluation identity (`evaluation`, `crate::evaluation`: the code that computes an answer, so a
+//! rebuild of that code starts a new key; the executable's SHA-256 until 2026-11-30) and its
+//! semantics identity (`kink`), the execution digest (`digest::execution_digest`: the
 //! loaded definition without positions, the k-rust revision and the profile, so a comment or layout
 //! edit keeps every answer), the program digest (its bytes, start sort and variables), the
 //! pattern's digest (its KORE target and generated variables), the budget's bounds
@@ -244,7 +245,7 @@ pub fn answer_key(
     let mut key = json!({
         "lowering": LOWERING_VERSION,
         "k_rust_revision": K_RUST_REVISION,
-        "kink_build": build.to_string(),
+        "evaluation": build.to_string(),
         "kink": kink_campaign::kink_identity(),
         "execution": execution.value(),
         "program": program.to_string(),
@@ -732,7 +733,7 @@ fn query_unnamed(
     } else {
         Route::Search
     };
-    let build = kink_campaign::kink_build().ok();
+    let build = crate::evaluation::evaluation_identity().ok();
     let refusal = cache_refusal(build, manifest.budget.backend_options());
     let cache_build = build.filter(|_| refusal.is_none());
     let store = Store::new(&cache);
@@ -1779,7 +1780,7 @@ fn unstopped(mut row: Value) -> Value {
 /// rests on (`readings`, `crate::pattern`, "A witness") are compared as they are, an absent list
 /// equal only to an absent one: absence says the hit took no reading, which every run produces
 /// as a fact, so a hit under other readings is another answer. A stored record compared is one
-/// whose key is the current one, so of this build (`kink_build`), whose witnesses list them.
+/// whose key is the current one, so of this evaluation identity (`evaluation`), whose witnesses list them.
 fn same_witness(live: Option<&Value>, stored: &Value) -> bool {
     let Some(live) = live else {
         return false;
@@ -1954,7 +1955,7 @@ mod tests {
     }
 
     fn calc() -> (FlowManifest, PatternList) {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc");
+        let dir = kink_patch::repo::kink_root().join("testdata/flow/calc");
         (
             FlowManifest::read(&dir.join("FLOW.toml")).unwrap(),
             PatternList::read(&dir.join("PATTERNS.toml")).unwrap(),
@@ -1999,7 +2000,7 @@ mod tests {
 
     /// The witness fixture's manifest: programs A, B and C, in that order.
     fn witness_manifest() -> FlowManifest {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/witness");
+        let dir = kink_patch::repo::kink_root().join("testdata/flow/witness");
         FlowManifest::read(&dir.join("FLOW.toml")).unwrap()
     }
 
@@ -2178,8 +2179,7 @@ mod tests {
             std::thread::Builder::new()
                 .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
                 .spawn(move || {
-                    let dir =
-                        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/chain");
+                    let dir = kink_patch::repo::kink_root().join("testdata/flow/chain");
                     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
                     let list = PatternList::read(&dir.join("PATTERNS.toml")).unwrap();
                     let options = QueryOptions {

@@ -53,7 +53,7 @@ use std::{
 mod flow_support;
 
 fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    kink_patch::repo::kink_root()
 }
 
 fn flow(name: &str) -> PathBuf {

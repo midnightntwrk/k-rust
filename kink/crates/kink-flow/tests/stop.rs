@@ -49,7 +49,7 @@ fn assert_error(text: &str, key: &str, message: &str) {
 }
 
 fn flow() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/clock")
+    kink_patch::repo::kink_root().join("testdata/flow/clock")
 }
 
 /// A private copy of the fixture, with each `(name, text)` of `extra` written as
@@ -451,9 +451,9 @@ fn a_context_without_a_stop_is_the_context_before_stops() {
         [
             "budget",
             "classifier",
+            "evaluation",
             "execution_digest",
             "kink",
-            "kink_build",
             "oracles",
             "profile",
         ]
@@ -486,9 +486,9 @@ fn a_context_without_a_stop_is_the_context_before_stops() {
         keys(&key),
         [
             "budget",
+            "evaluation",
             "execution",
             "kink",
-            "kink_build",
             "program",
             "schema_version"
         ]
