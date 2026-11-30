@@ -195,6 +195,70 @@ fn nomodel_refused_and_unsupported_ends_give_their_one_name() {
     );
 }
 
+/// An `unwritable` end gives its entry as its one id and its sort as written, under `sort`, a key
+/// only this end's record carries; a control block of that end gives the same.
+#[test]
+fn unwritable_end_gives_its_entry_and_sort() {
+    let unwritable = json!({
+        "assignment": null,
+        "kind": "unwritable",
+        "ids": ["kk:t501-map-difference-removeall"],
+        "sort": "SortMap{}",
+        "finals": 0,
+        "patterns": [],
+    });
+    assert_eq!(
+        ends(
+            "[ruling.kore.end]\nunwritable = { sort = \"SortMap{}\", entry = \"kk:t501-map-difference-removeall\" }\n"
+        ),
+        json!([unwritable])
+    );
+    let control_text = "[[end]]\nunwritable = { entry = \"kk:t503-set-difference-intersection\", sort = \"SortSet{}\" }\n";
+    assert_eq!(
+        control(control_text, &[]),
+        json!({
+            "hypotheses": null,
+            "kind": "unwritable",
+            "ids": ["kk:t503-set-difference-intersection"],
+            "finals": 0,
+            "sort": "SortSet{}",
+        })
+    );
+    assert_eq!(
+        control_entry_ends(control_text)[0]["sort"],
+        json!("SortSet{}")
+    );
+}
+
+/// An `unwritable` end is a table of exactly `sort` and `entry`, each a string.
+#[test]
+fn malformed_unwritable_end_is_refused() {
+    assert_error(
+        "[ruling.kore.end]\nunwritable = \"kk:t501-map-difference-removeall\"\n",
+        &["unwritable is a string", "not a table of sort and entry"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nunwritable = { sort = \"SortMap{}\" }\n",
+        &["unwritable has no entry"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nunwritable = { entry = \"kk:t501-map-difference-removeall\" }\n",
+        &["unwritable has no sort"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nunwritable = { sort = \"SortMap{}\", entry = \"kk:t1-a\", ticket = \"KK-X\" }\n",
+        &["unwritable has the unknown key \"ticket\""],
+    );
+    assert_error(
+        "[ruling.kore.end]\nunwritable = { sort = 3, entry = \"kk:t1-a\" }\n",
+        &["unwritable.sort", "not a string"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nunwritable = { sort = \"SortMap{}\", entry = [\"kk:t1-a\"] }\n",
+        &["unwritable.entry", "not a string"],
+    );
+}
+
 #[test]
 fn default_end_is_a_second_record_under_its_readings() {
     let text = r#"

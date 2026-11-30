@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2103-c36trace-t405-cell-map-add-instance.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text is c2100-c36trace-t405-cell-map-element-one-value's but for its rewrite axiom: XM hooked
+#   MAP.Map with the element xbind at (I, XCell); the cells x : I -> XCell and xs : XM -> S; r : XM -> S,
+#   no cell; xunit, xbind and xconcat declared with function{}() and their MAP hooks alone, as kompile
+#   writes a cell collection's (kk:c36-cell-key-twice's kore.txt:32, 56, 62); the one-value axioms of x-,
+#   xs- and r-terms; the apart axiom \not(\and(xs(X0), r(Y0))); and the rewrite axiom
+#   xs(M) => r(xconcat(xbind(1, x(1)), M)), M an element variable of XM, the form of c36's R_new
+#   (its kore.txt:422). The start is xs(xunit()).
+#   XM is a cell collection's sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (as at
+#   c2100). So by (5), "The convention at a sort S that passes": xunit denotes the map of no binding;
+#   xbind(k, c) the binding of k to c; xconcat, at two maps with no key in common, the map of the bindings
+#   of both (kk:t39-cell-collection-map [ruling.kore], kk:t36-map-concat [ruling.kore] at XM). No sentence
+#   of the text states a value of these symbols, and none is needed (c36's ruling, "The collection").
+#   \dv{I}("1") is the integer 1 and x(1) one element (kk:t405-hook-attribute [ruling.kore] (3); x's
+#   one-value axiom). So the start xs(xunit()) is one element.
+#   The step. xs(M) holds the start at M = the empty map. The right side's collection term concatenates
+#   the map of the one binding 1 |-> x(1) with the empty map: no key in common, so it denotes the map of
+#   that one binding, one element, and r of it one element by r's one-value axiom. So the start has the
+#   one successor r of that map (kk:t02-step-successors [ruling.kore] (2) and (3)), and no other. No
+#   r-term is an xs-term by the apart axiom, so it is final (kk:t06-final-configuration). The right side
+#   has a value, so kk:t03-applied-rule-blocks's point is not met, and no unsettled entry bears.
+#   The end: the one final r(xbind(1, x(1))), the one-binding map written in ../SCHEMA.md 2.3's normal
+#   form of a collection (the concatenation's operands flattened, units dropped).
+
+[inputs]
+DEF = { "$file" = "c2103-c36trace-t405-cell-map-add-instance.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2103-C36TRACE-T405-CELL-MAP-ADD-INSTANCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblxbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

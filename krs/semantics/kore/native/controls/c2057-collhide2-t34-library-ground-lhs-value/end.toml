@@ -1,0 +1,46 @@
+# The end the native kore.k must give the control c2057-collhide2-t34-library-ground-lhs-value (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane COLLHIDE2); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. Two rules whose left sides hold a ground collection at the library's Set sort:
+# the one written in the other order than the start's items matches it as a value, the unit does not.
+module = "C2057-COLLHIDE2-T34-LIBRARY-GROUND-LHS-VALUE"
+argument = '''
+The text: KItem declared with hook{}("INT.Int"); T with hook{}("SET.Set"), its element symbol elem
+declared at (KItem); unit, elem and concat by their SET hooks, at () : T, (KItem) : T and (T, T) : T,
+which pass kk:t405-hook-attribute [ruling.kore] (2)'s test (as in c1984-kdcollset2-t38-set-item-once):
+T is the library's Set sort. a of one argument at T, and the constants done and empty, all of sort S;
+the one-value axioms of every a-term, done, empty, unit-term and elem-term; a's no-confusion axiom; the
+apart axioms of a-terms, done and empty, pairwise; S's no-junk axiom; and two rewrite axioms with no
+variable: a(concat(elem(2), elem(1))) => done and a(unit()) => empty. The start is
+a(concat(elem(1), elem(2))).
+The values. By kk:t405-hook-attribute D, T "has the values kk:t34-collection-values rules, and no other":
+the finite sets of KItem's elements (kk:t34-collection-values [ruling], [ruling.kore] (3)). elem(1) and
+elem(2) are the sets of one item each, 1 and 2 apart (kk:t405-hook-attribute [ruling.kore] (3)), so they
+have no item in common and concat gives their union (kk:t35-set-concat-overlap [ruling]):
+concat(elem(1), elem(2)) and concat(elem(2), elem(1)) are each the one set t = {1, 2}, the same items
+whatever the order (kk:t34-collection-values [ruling.kore] (2)(b), (2)(c)). The start is a(t), one
+element by a's one-value axiom.
+The point. A left side with no variable denotes, at every valuation, the one element its terms give (an
+application denotes its symbol's interpretation at its arguments' denotations,
+introduction-to-matching-logic.tex:727-729), and by kk:t38-collection-patterns [ruling] reason (2), said
+of any left side, a state has a successor by a rule exactly where the left side denotes it. The first
+left side is a(t), which is the start: the first rule gives the successor done. The second is a(unit()),
+a of the set of no item; t has two items, so unit() and t are two elements (kk:t34-collection-values
+[ruling.kore] (2)(c): P is \bottom where one length is 0 and the other not), and with a's no-confusion
+axiom a(unit()) and a(t) are apart: the second rule gives the start no successor. The match is of two
+values, not of two terms: the first left side writes 2 first and the start 1 first (SCHEMA 2.3's
+order, so the left side is out of the normal form whichever form the start stands in).
+done is apart from every a-term and from empty (its apart axioms), so neither left side holds it, and it
+is final (kk:t06-final-configuration). The start is not final.
+The end: the one final done. No unsettled entry bears: kk:t34-collection-values, kk:t35-set-concat-overlap
+and kk:t38-collection-patterns are settled, and every one-value and no-confusion fact used is written.
+kore.k before COLLHIDE2 left both ground left sides to the gate, whose unit, element and concatenation
+answered KK-WAVE0-S2-HOOK-LHS before any step: its gap, not a reading.
+What this control kills. t34-set-written-order-taken (MUTATIONS.toml) compares two ground Set values
+item by item at their written positions, as two lists, against kk:t34-collection-values [ruling.kore]
+(2)(c) ("the same items (pairs), whatever their order"): the first left side's 2, 1 is not the start's
+1, 2, the second's unit is not either, and the start is final: {a(concat(elem(1), elem(2)))}.
+'''
+
+[[end]]
+finals = ['Lbldone{}()']
