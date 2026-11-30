@@ -3727,6 +3727,7 @@ fn jobs_flow(
     ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("runs")).unwrap();
+    std::fs::create_dir_all(dir.join("started")).unwrap();
     for entry in std::fs::read_dir(&flow).unwrap() {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|extension| extension == "k") {
@@ -3754,6 +3755,22 @@ fn jobs_flow(
 fn sleeping(seconds: f64) -> String {
     format!(
         "start=$(date +%s%N)\ncat > /dev/null\nsleep {seconds}\nrun=$(mktemp runs/run.XXXXXX)\n\
+         echo \"$start $(date +%s%N)\" > \"$run\"\n{FAKE_ANSWER}\n"
+    )
+}
+
+/// A fake implementation that, once started, waits until `want` runs of the flow have started
+/// (each marks `started/`), or 30 seconds have passed, then sleeps `seconds` and answers, writing
+/// its start and end as [`sleeping`] does. Admission's lower bounds (that `want` runs do run at
+/// once where the memory holds them) are then read from the runs themselves, whatever the
+/// host's load: with a fixed sleep, a run could end before a peer it was admitted beside had
+/// started, so a loaded host showed fewer at once than were admitted. Its upper bounds are
+/// unchanged, since a run past `want` waits for no one and still overlaps those in flight.
+fn meeting(want: usize, seconds: f64) -> String {
+    format!(
+        "start=$(date +%s%N)\ncat > /dev/null\nmktemp started/run.XXXXXX > /dev/null\ni=0\n\
+         while [ \"$(ls started | wc -l)\" -lt {want} ] && [ $i -lt 600 ]; do sleep 0.05; \
+         i=$((i + 1)); done\nsleep {seconds}\nrun=$(mktemp runs/run.XXXXXX)\n\
          echo \"$start $(date +%s%N)\" > \"$run\"\n{FAKE_ANSWER}\n"
     )
 }
@@ -4014,12 +4031,33 @@ fn compared_at(
     reserve_kib: Option<u64>,
     memory: jobs::MemoryReader,
 ) -> (Value, String, usize) {
+    compared_with(
+        name,
+        programs,
+        implementations,
+        &sleeping(seconds),
+        jobs,
+        reserve_kib,
+        memory,
+    )
+}
+
+/// [`compared_at`] with each fake run by `script` ([`sleeping`] or [`meeting`]).
+fn compared_with(
+    name: &str,
+    programs: &[(&str, &str)],
+    implementations: &str,
+    script: &str,
+    jobs: Option<usize>,
+    reserve_kib: Option<u64>,
+    memory: jobs::MemoryReader,
+) -> (Value, String, usize) {
     with_memory(memory);
     let dir = jobs_flow(
         name,
         programs,
         implementations,
-        &[("a.sh", sleeping(seconds)), ("b.sh", sleeping(seconds))],
+        &[("a.sh", script.to_owned()), ("b.sh", script.to_owned())],
     );
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     let options = CompareOptions {
@@ -4090,21 +4128,21 @@ fn compare_jobs_admits_runs_as_memory_holds_them() {
     let (none, none_lock, none_most) =
         compared_at("memory-0", &FOUR, A_ALONE, 0.4, Some(4), None, no_memory);
     assert_eq!(none_most, 1);
-    let (two, two_lock, two_most) = compared_at(
+    let (two, two_lock, two_most) = compared_with(
         "memory-2",
         &FOUR,
         A_ALONE,
-        1.0,
+        &meeting(2, 0.2),
         Some(4),
         Some(50 * 1024),
         memory_for_two,
     );
     assert_eq!(two_most, 2);
-    let (unknown, unknown_lock, unknown_most) = compared_at(
+    let (unknown, unknown_lock, unknown_most) = compared_with(
         "memory-unknown",
         &FOUR,
         A_ALONE,
-        1.0,
+        &meeting(3, 0.2),
         Some(4),
         None,
         unknown_memory,

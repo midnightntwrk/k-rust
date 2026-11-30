@@ -387,6 +387,9 @@ t90-out-of-range-literal-rest-taken = ["defaults"]
 # changed no baseline run. float-literal-range-host-read is retired too: its rule is gone, and the
 # host's overflow value at binary32 and binary64 is the decided infinity, no misunderstanding.
 t90-out-of-range-hook-arg-unread = ["hooks"]
+# KDFLOATCANON: a past-range literal written back in its one spelling (the exact decimal and pNxM),
+# as hooks' "a value is written back in its one spelling" for Int; a8's ruling with e1 (t90 (2)-(3)).
+t90-out-of-range-canonical-spelling-unread = ["hooks"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
