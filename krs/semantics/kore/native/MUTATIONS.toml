@@ -2475,6 +2475,30 @@ misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is tak
   replace = '''rule fRoundAt(fldNone, _, _, _) => hRest'''
 
 [[mutation]]
+id = "t442-productions-taken"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading productions is taken: a zero field names a format of the literal syntax (kk:t90-float-literal-forms read at its productions), whose finite data no sentence states, so the value at a zero field, and at a negative field, which names no format under either reading, is as rest leaves it (t442 (4), (7); the reading's value some-or-none): maxValueFloat and Int2Float at a field not positive are a residual of unknown definedness (hRest), against the registry's decided default no-value (parameter float-format-nonpositive-field). kore.k holds no fact that a zero field names a format (fField gives fldNone at every field not positive), so the reading moves kore.k's answer only through its value, and its edits are t442-rest-taken's: at fMaxAt's and fI2fAt's rules for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides, one edit per rule. native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default maxv(-1, 11) has no value and the end is {}; taken, the residual c(maxv(-1, 11))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMaxAt(fldNone, _, _) => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fI2fAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fI2fAt(fldNone, _, _, _) => hRest'''
+
+[[mutation]]
+id = "t442-prose-form-taken"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading prose-form is taken: N and M are positive (kk:t90-float-literal-forms read at its prose), so a zero field names no format, as a negative field names none, and the value at either is as rest leaves it (t442 (4), (5), (7); the reading's value some-or-none): maxValueFloat and Int2Float at a field not positive are a residual of unknown definedness (hRest), against the registry's decided default no-value (parameter float-format-nonpositive-field). kore.k already reads a zero field as the negative field's point (fField gives fldNone at both), so the reading moves kore.k's answer only through its value, and its edits are t442-rest-taken's: at fMaxAt's and fI2fAt's rules for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides, one edit per rule. native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default maxv(-1, 11) has no value and the end is {}; taken, the residual c(maxv(-1, 11))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMaxAt(fldNone, _, _) => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fI2fAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fI2fAt(fldNone, _, _, _) => hRest'''
+
+[[mutation]]
 id = "t525-min-no-positive-datum-some-value-taken"
 misunderstanding = "kk:t525-float-bounds-no-positive-datum's reading some-value is taken (FLOATMIN11): minValueFloat(1, 1), at p1x1, whose finite data are its two zeros, has some value, a Float no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed), against the registry's decided default no-value (parameter float-min-value-off-domain). The edit is at the rule t525-min-no-positive-datum-no-value (kore.k, fMinTk). native/controls/c1333-float-minvalue-t525-p1x1 kills it: under the default mv(1, 1) has no value and the end is {d}; taken, {c(mv(1, 1)), d} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30)"
   [[mutation.edit]]
@@ -2869,6 +2893,62 @@ misunderstanding = "kk:t144-float-comparisons's reading rest is taken at floatFo
     => hStr(#if Neg #then "-" #else "" #fi +String #if fFmtInfUp(S) #then "INF" #else "inf" #fi)'''
   replace = '''rule [t144-floatformat-infinity-ends]: fFmtStr(fInf(_, _, _), S)
     => hTicket(ticketFloatInfinity())'''
+
+[[mutation]]
+id = "t797-digit-1-taken"
+misunderstanding = "kk:t797-floatformat-hex-binary's reading digit-1 is taken (T797REST): under a and A, at every nonzero real value, the exponent puts the first hexadecimal digit in [1, 2), so Float2String at \"%Ra\" of a positive power of two 2^K is \"0x1p\", the exponent's sign and K in decimal (\"0X1P\" under \"%RA\", \"-\" first at a negative value; t797 (4), the reading's answer \"0x1p+4\" at 16.0), against the registry's decided default rest (parameter floatformat-hex-leading-digit), each interpretation's choice among the four exponents, one string none names, the unnamed application. The edit is at the rule t797-floatformat-hex-leading-digit-rest (kore.k, FLOATREST, fFmtHexAt). native/controls/c2001-string-floatformat-hex-t797-rest kills it: under the default the end is {c(ff(16.0, \"%Ra\"))}; taken, {c(\"0x1p+4\")} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30). Since KDFLOATFMT the rule covers every nonzero number; the edit writes the reading's string where |F| is 2^K (no digit after the point), the one shape it computes, and leaves rest's unnamed application at any other nonzero number."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed'''
+  replace = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, F, K, S) => #if absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)) #then hStr(#if signFloat(F) #then "-" #else "" #fi +String #if S ==String "%RA" #then "0X1P" #else "0x1p" #fi +String #if K >=Int 0 #then "+" #else "" #fi +String Int2String(K)) #else hUnnamed #fi'''
+
+[[mutation]]
+id = "t797-digit-2-taken"
+misunderstanding = "kk:t797-floatformat-hex-binary's reading digit-2 is taken (T797REST): under a and A, at every nonzero real value, the exponent puts the first hexadecimal digit in [2, 4), so Float2String at \"%Ra\" of a positive power of two 2^K is \"0x2p\", the sign of K - 1 and K - 1 in decimal (\"0X2P\" under \"%RA\", \"-\" first at a negative value; t797 (4), the reading's answer \"0x2p+3\" at 16.0), against the registry's decided default rest (parameter floatformat-hex-leading-digit), each interpretation's choice among the four exponents, one string none names, the unnamed application. The edit is at the rule t797-floatformat-hex-leading-digit-rest (kore.k, FLOATREST, fFmtHexAt). native/controls/c2001-string-floatformat-hex-t797-rest kills it: under the default the end is {c(ff(16.0, \"%Ra\"))}; taken, {c(\"0x2p+3\")} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30). Since KDFLOATFMT the rule covers every nonzero number; the edit writes the reading's string where |F| is 2^K (no digit after the point), the one shape it computes, and leaves rest's unnamed application at any other nonzero number."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed'''
+  replace = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, F, K, S) => #if absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)) #then hStr(#if signFloat(F) #then "-" #else "" #fi +String #if S ==String "%RA" #then "0X2P" #else "0x2p" #fi +String #if K -Int 1 >=Int 0 #then "+" #else "" #fi +String Int2String(K -Int 1)) #else hUnnamed #fi'''
+
+[[mutation]]
+id = "t797-digit-4-taken"
+misunderstanding = "kk:t797-floatformat-hex-binary's reading digit-4 is taken (T797REST): under a and A, at every nonzero real value, the exponent puts the first hexadecimal digit in [4, 8), so Float2String at \"%Ra\" of a positive power of two 2^K is \"0x4p\", the sign of K - 2 and K - 2 in decimal (\"0X4P\" under \"%RA\", \"-\" first at a negative value; t797 (4), the reading's answer \"0x4p+2\" at 16.0), against the registry's decided default rest (parameter floatformat-hex-leading-digit), each interpretation's choice among the four exponents, one string none names, the unnamed application. The edit is at the rule t797-floatformat-hex-leading-digit-rest (kore.k, FLOATREST, fFmtHexAt). native/controls/c2001-string-floatformat-hex-t797-rest kills it: under the default the end is {c(ff(16.0, \"%Ra\"))}; taken, {c(\"0x4p+2\")} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30). Since KDFLOATFMT the rule covers every nonzero number; the edit writes the reading's string where |F| is 2^K (no digit after the point), the one shape it computes, and leaves rest's unnamed application at any other nonzero number."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed'''
+  replace = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, F, K, S) => #if absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)) #then hStr(#if signFloat(F) #then "-" #else "" #fi +String #if S ==String "%RA" #then "0X4P" #else "0x4p" #fi +String #if K -Int 2 >=Int 0 #then "+" #else "" #fi +String Int2String(K -Int 2)) #else hUnnamed #fi'''
+
+[[mutation]]
+id = "t797-digit-8-taken"
+misunderstanding = "kk:t797-floatformat-hex-binary's reading digit-8 is taken (T797REST): under a and A, at every nonzero real value, the exponent puts the first hexadecimal digit in [8, 16), so Float2String at \"%Ra\" of a positive power of two 2^K is \"0x8p\", the sign of K - 3 and K - 3 in decimal (\"0X8P\" under \"%RA\", \"-\" first at a negative value; t797 (4), the reading's answer \"0x8p+1\" at 16.0), against the registry's decided default rest (parameter floatformat-hex-leading-digit), each interpretation's choice among the four exponents, one string none names, the unnamed application. The edit is at the rule t797-floatformat-hex-leading-digit-rest (kore.k, FLOATREST, fFmtHexAt). native/controls/c2001-string-floatformat-hex-t797-rest kills it: under the default the end is {c(ff(16.0, \"%Ra\"))}; taken, {c(\"0x8p+1\")} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30). Since KDFLOATFMT the rule covers every nonzero number; the edit writes the reading's string where |F| is 2^K (no digit after the point), the one shape it computes, and leaves rest's unnamed application at any other nonzero number."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed'''
+  replace = '''rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, F, K, S) => #if absFloat(F) ==Float fPow2(K, precisionFloat(F), exponentBitsFloat(F)) #then hStr(#if signFloat(F) #then "-" #else "" #fi +String #if S ==String "%RA" #then "0X8P" #else "0x8p" #fi +String #if K -Int 3 >=Int 0 #then "+" #else "" #fi +String Int2String(K -Int 3)) #else hUnnamed #fi'''
+
+[[mutation]]
+id = "t472-input-precision-rest-taken"
+misunderstanding = "kk:t472-floatformat-mpfr-precision's reading rest of its point input-precision (6) is taken: the mpfr_t that carries a Float to mpfr_printf has some precision p per interpretation, so Float2String(F, \"%Re\") and Float2String(F, \"%RE\"), whose digits after the point are ceil(p log(2)/log(10)) (t472 (4)(b)), are each one string no sentence names, the unnamed application, against the registry's decided own-precision (parameter floatformat-input-precision: p is the Float's own N, 16 digits at binary64 and 8 at binary32). The edit is at the rule t472-floatformat-own-precision (kore.k, FLOATREST, fFmtEBy, T472PREC). native/controls/c2061-string-floatformat-t472-own-precision kills it: c(\"1.5000000000000000e+00\", \"1.00000000e+00\") under the default; taken, c(ff(1.5p53x11, \"%Re\"), ff(1.0p24x8, \"%Re\")) (krust krun of the mutant's own kcompile, T472PREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t472-floatformat-own-precision]: fFmtEBy(true, F, S) => hStr(fFmtEText(F, fSigAt(F, fUlpOf(F)), fUlpOf(F), fDig10(precisionFloat(F), 0), S ==String "%RE"))'''
+  replace = '''rule [t472-floatformat-own-precision]: fFmtEBy(true, _, _) => hUnnamed'''
+
+[[mutation]]
+id = "t472-exponent-digits-minimal-taken"
+misunderstanding = "kk:t472-floatformat-mpfr-precision's reading minimal of its point exponent-digits (5)(d) is taken: the exponent under e and E is written as the manual's instance '8e+1' writes it, with as many digits as it needs and no leading zero, against the registry's decided two-digit (parameter floatformat-exponent-digits: printf's sentence, at least two digits, more only as needed). The edit is at the rule t472-floatformat-exponent-two-digit (kore.k, FLOATREST, fFmtEOut, T472PREC). native/controls/c2061-string-floatformat-t472-own-precision kills it: c(\"1.5000000000000000e+00\", \"1.00000000e+00\") under the default; taken, c(\"1.5000000000000000e+0\", \"1.00000000e+0\") (krust krun of the mutant's own kcompile, T472PREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => fPad(Int2String(X), 2)'''
+  replace = '''rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => Int2String(X)'''
+
+[[mutation]]
+id = "t472-zero-sign-negative-value-taken"
+misunderstanding = "kk:t472-floatformat-mpfr-precision's reading negative-value of its point zero-sign (5)(e) is taken: with no + flag a conversion begins with a sign only where the value is less than zero (N1570's + sentence read alone), so the negative zero is written with no sign, against the registry's decided negative-sign (parameter floatformat-negative-zero-sign: a minus sign where the value's sign is negative, the negative zero among them). The edit is at the rule t472-floatformat-negative-sign (kore.k, FLOATREST, fFmtSign, T472PREC): the sign read from the significand I, negative exactly at a value less than zero. native/controls/c2062-string-floatformat-t472-zero-sign kills it: c(\"-0.0000000000000000e+00\", \"0.0000000000000000E+00\") under the default; taken, c(\"0.0000000000000000e+00\", \"0.0000000000000000E+00\") (krust krun of the mutant's own kcompile, T472PREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t472-floatformat-negative-sign]: fFmtSign(F, _) => #if signFloat(F) #then "-" #else "" #fi'''
+  replace = '''rule [t472-floatformat-negative-sign]: fFmtSign(_, I) => #if I <Int 0 #then "-" #else "" #fi'''
 
 [[mutation]]
 id = "t90-out-of-range-one-value-unread"
