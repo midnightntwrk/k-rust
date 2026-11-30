@@ -41,6 +41,12 @@
 #   What this control tells. t733-every-index-taken gives {c(2, 2)}, and t733-rest-taken, the decision
 #   rel64 replaces, leaves the residual {c(cnt("aaa", "aa"), 2)}; neither is the end under left-to-right.
 #   (Before rel64 the row was a departure decided rest, and the end was that residual.)
+#   The count of the c-term (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). Under either
+#   t733 reading the count n is one integer (1 or 2) and go steps to c(n, 2); under
+#   kk:t400-ctor-functional's at-least-one c's written one-value axiom keeps its at-least part alone, so
+#   c(n, 2) may denote {e1, e2}: go's step reaches e1 only in one model and both in another, so no
+#   pattern list gives the finals in every model, and t400 joins the open set. Under one-value, the
+#   registry's decided default, the default end is {c(1, 2)}, above.
 
 [inputs]
 DEF = { "$file" = "c1470-kdgaps-t733-count-overlap.kore" }

@@ -29,11 +29,17 @@ KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value no sentence names. Neither is 
 The strict end. Since prose-holds and rest move the end, the strict end is open on
 kk:t171-substr-empty-range, and the default end {c("")} follows from the registry's decided reading
 (row substr-empty-range-inside, empty-range, kcore/open-points.toml).
+The count of c("") (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). Under empty-range
+sub("abc", 1, 1) is "" and go steps to c(""); under kk:t400-ctor-functional's at-least-one c's
+written one-value axiom keeps its at-least part alone, so c("") may denote {e1, e2}: go's step
+reaches e1 only in one model and both in another, so no pattern list gives the finals in every
+model, and t400 joins the open set. Under one-value, the registry's decided default, the default end
+is {c("")}.
 '''
 
 [[end]]
-open = "kk:t171-substr-empty-range"
+open = ["kk:t171-substr-empty-range", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}(""))']
-defaults = { substr-empty-range-inside = "empty-range" }
+defaults = { substr-empty-range-inside = "empty-range", constructor-term-value-count = "one-value" }

@@ -27,11 +27,18 @@ d(-0.0, true) to e.
 The strict end. Since rest moves the end, the strict end is open on kk:t290-float-literal-neg-zero,
 and the default end above follows from the registry's decided reading (row float-zero-literal-sign,
 written-sign, kcore/open-points.toml).
+The count of the d-term (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). d carries
+constructor{}() without function{}(), so kk:t400-ctor-functional's test selects it. Under each t290
+reading go steps to a final d-term, its arguments one element each, and under t400's at-least-one
+d's written one-value axiom keeps its at-least part alone, so d(-0.0, true) may denote {v1, v2}:
+go's step reaches v1 only in one model and both in another, so no pattern list gives the finals in
+every model, and t400 joins the open set. Under one-value, the registry's decided default, the
+default end is the one above.
 '''
 
 [[end]]
-open = "kk:t290-float-literal-neg-zero"
+open = ["kk:t290-float-literal-neg-zero", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['Lbld{}(\dv{SortF{}}("-0.0p53x11"), \dv{SortB{}}("true"))']
-defaults = { float-zero-literal-sign = "written-sign" }
+defaults = { float-zero-literal-sign = "written-sign", constructor-term-value-count = "one-value" }
