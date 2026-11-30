@@ -6618,6 +6618,40 @@ mod tests {
         Term::raw_domain_value(Sort::simple("SortFloat"), value)
     }
 
+    /// `hook` (`FLOAT.round` or `FLOAT.int2float`) at `arguments`, an inexact conversion: its
+    /// input is no datum of the target format, so its value is the open point
+    /// float-inexact-conversion (kk:t142-float-inexact-rounding). A default-mode run takes
+    /// `nearest-even`, records it and gives `expected`, the input rounded to nearest, ties to
+    /// even; a strict run stops at the point.
+    fn assert_converts_to_nearest_even(hook: &str, arguments: &[Term], expected: &str) {
+        use crate::open_point::{
+            NEAREST_EVEN, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+        };
+        const POINT: OpenPoint = OpenPoint::FLOAT_INEXACT_CONVERSION;
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(
+                evaluate_hook(hook, arguments),
+                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
+                "{hook}{arguments:?}"
+            );
+            assert_eq!(
+                scope.readings(),
+                [ParameterReading::of(POINT, NEAREST_EVEN)],
+                "{hook}{arguments:?}"
+            );
+        }
+        let _scope = ReadingScope::enter(ReadingMode::Strict);
+        let result = evaluate_hook(hook, arguments);
+        assert!(
+            matches!(
+                result,
+                Ok(Err(BuiltinError::OpenPoint { point, .. })) if point == POINT
+            ),
+            "{hook}{arguments:?} strict: {result:?}"
+        );
+    }
+
     /// `hook` at `arguments`, whose value rests on which zero a zero token among them names
     /// (float-zero-literal-sign, kk:t290-float-literal-neg-zero): a default-mode run takes
     /// `written-sign`, records it and gives `expected`, and work in no scope leaves the
@@ -7218,19 +7252,25 @@ mod tests {
 
     #[test]
     fn float_round_uses_ieee_ties_to_even_and_target_format() {
+        // 1 + 2^-24 and 1 + 3 * 2^-24 are ties in binary32, no datum of it: an inexact conversion,
+        // whose value a default-mode run takes as `nearest-even`'s, the even neighbour (1 and
+        // 1 + 2^-22).
+        for (value, expected) in [
+            ("1.000000059604644775390625p53x11", "1.00000000e+00p24x8"),
+            ("1.000000178813934326171875p53x11", "1.00000024e+00p24x8"),
+        ] {
+            assert_converts_to_nearest_even(
+                "FLOAT.round",
+                &[
+                    float_term(value),
+                    int_term(BigInt::from(24)),
+                    int_term(BigInt::from(8)),
+                ],
+                expected,
+            );
+        }
+        // A datum of the target format converts to itself under every reading.
         let cases = [
-            (
-                "1.000000059604644775390625p53x11",
-                24,
-                8,
-                "1.00000000e+00p24x8",
-            ),
-            (
-                "1.000000178813934326171875p53x11",
-                24,
-                8,
-                "1.00000024e+00p24x8",
-            ),
             ("0.1f", 53, 11, "1.0000000149011612e-01p53x11"),
             ("Infinity", 24, 8, "Infinityp24x8"),
             ("NaN", 24, 8, "NaNp24x8"),
@@ -7299,12 +7339,25 @@ mod tests {
                 vec![float_term("1.0p113x15"), int(53), int(11)],
                 "1.0000000000000000e+00p53x11",
             ),
+            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "1e0p11x5"),
+        ];
+        for (hook, arguments, expected) in computed {
+            assert_eq!(
+                evaluate_hook(hook, &arguments),
+                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
+                "{}",
+                case(hook, &arguments)
+            );
+        }
+        // A computed format whose input is no datum of it is an inexact conversion (0.1; 70000,
+        // beyond p11x5's largest finite 65504; -2049, a tie): a default-mode run takes
+        // `nearest-even` of float-inexact-conversion and gives its value there.
+        let inexact = [
             (
                 "FLOAT.round",
                 vec![float_term("0.1"), int(11), int(5)],
                 "999755859375e-13p11x5",
             ),
-            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "1e0p11x5"),
             (
                 "FLOAT.int2float",
                 vec![int(70_000), int(11), int(5)],
@@ -7316,13 +7369,8 @@ mod tests {
                 "-2048e0p11x5",
             ),
         ];
-        for (hook, arguments, expected) in computed {
-            assert_eq!(
-                evaluate_hook(hook, &arguments),
-                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
-                "{}",
-                case(hook, &arguments)
-            );
+        for (hook, arguments, expected) in inexact {
+            assert_converts_to_nearest_even(hook, &arguments, expected);
         }
         for hook in ["FLOAT.maxValue", "FLOAT.minValue"] {
             assert!(matches!(
@@ -7472,18 +7520,18 @@ mod tests {
                 "Infinityp53x11",
             ),
         ];
+        // Each integer is no datum of its format (2^24 + 1 and 2^53 + 1 are ties, 10^363 is
+        // beyond binary64's range): an inexact conversion, whose value a default-mode run takes
+        // as `nearest-even`'s.
         for (integer, precision, exponent_bits, expected) in int_to_float_cases {
-            assert_eq!(
-                evaluate_hook(
-                    "FLOAT.int2float",
-                    &[
-                        int_term(integer),
-                        int_term(BigInt::from(precision)),
-                        int_term(BigInt::from(exponent_bits)),
-                    ],
-                ),
-                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
-                "int2float(_, {precision}, {exponent_bits})"
+            assert_converts_to_nearest_even(
+                "FLOAT.int2float",
+                &[
+                    int_term(integer),
+                    int_term(BigInt::from(precision)),
+                    int_term(BigInt::from(exponent_bits)),
+                ],
+                expected,
             );
         }
 

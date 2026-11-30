@@ -228,7 +228,7 @@ Each entry has these fields:
   ```
 
   and, in "Floating-point mathematics", "Compute the Nth integer root `rootFloat` of a float, correctly rounded to nearest with ties to even" and "Round a floating-point number to a specified precision and exponent range (`roundFloat`), to nearest with ties to even."
-- Status: local (the roots); the conversions are the registry row `float-inexact-conversion`, decided `nearest-even`
+- Status: local
 - Replaces: class `float-rounding` at `rootFloat` of a positive finite value in a positive degree whose root no float is; the class keeps `Float2Int` at a tie. It replaced the class at `Int2Float` of an integer the format does not hold (an overflow included) and `roundFloat` of a value the destination does not hold too, which are now the open point `float-inexact-conversion`, a recorded reading.
 
 ### AM-5: Int2Float of 0 is the positive zero

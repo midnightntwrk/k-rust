@@ -11366,6 +11366,12 @@ fn folded_and_evaluated_applications_agree() {
 ///   index and counting disjoint matches left to right differ: `countAllOccurrences("aaaa",
 ///   "aa")`, 3 or 2; a run takes the default left-to-right, 2. Moved: the report marked it
 ///   `(krust pick)` while the row was decided `rest` (cause: KCore's rel64).
+/// - float-inexact-arithmetic-rounding (decided `nearest-even`), an arithmetic result that is no
+///   datum of its format: `0.1 +Float 0.2`, `0.1f +Float 0.2f`, `1.0 /Float 3.0`, and the
+///   subnormal ties `1.4e-45f *Float 1.5f` (1.5 units of the least subnormal, to 2) and
+///   `4.9406564584124654e-324 *Float 0.5` (half the least subnormal, to +0); a run takes
+///   nearest-even. Moved: the fold computed them to that value while arithmetic rounding was
+///   no open point (cause: FLOATARITH made an inexact result the registry's row).
 ///
 /// Beside them, the cases whose value is of a class no registry row reads, with no reading:
 /// `Float2String(1.5)` and `Float2String(1.5p20x8)`, one string each that reads back as the Float,
@@ -11378,10 +11384,40 @@ fn folded_and_evaluated_applications_agree() {
 /// disjoint matches), so the fold computes them with no reading.
 const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
     (
+        "FLOAT.add",
+        &["0.1", "0.2"],
+        Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("3.0000000000000004e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.add",
+        &["0.1f", "0.2f"],
+        Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("3.00000012e-01p24x8")"#,
+    ),
+    (
+        "FLOAT.div",
+        &["1.0", "3.0"],
+        Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("3.3333333333333331e-01p53x11")"#,
+    ),
+    (
         "FLOAT.mul",
         &["-0.0", "1.0"],
         Some("float-zero-literal-sign=written-sign"),
         r#"\dv{SortFloat{}}("-0e+00p53x11")"#,
+    ),
+    (
+        "FLOAT.mul",
+        &["1.4e-45f", "1.5f"],
+        Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("2.80259693e-45p24x8")"#,
+    ),
+    (
+        "FLOAT.mul",
+        &["4.9406564584124654e-324", "0.5"],
+        Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("0e+00p53x11")"#,
     ),
     (
         "FLOAT.round",
