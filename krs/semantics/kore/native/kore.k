@@ -5444,16 +5444,18 @@ module KORE-NATIVE
   //     the matching's valuation (k(c) is a);
   //   - where they are apart or the premise fails, it says nothing of Q(Vs);
   //   - where the match or the premise has no verdict (k(b) against k(c) = a, b and c stated apart
-  //     by no sentence), whether it applies is not known, and Q(Vs) is that element whether it does
-  //     or not (where b is c's element, k(b) is a's): the term stands (rule
-  //     [t12-ctor-equation-undecided]).
-  // So no undecided verdict of the equation stops the evaluation. What it leaves: a step at Q(Vs)
-  // may rest on a fact the equation decides together with other sentences (c = b written beside
-  // k(c) = k(a), at k(b) against k(a)) that this does not derive, as a function's read equations
-  // may (f(a) = b and f(c) = d, b and d apart, decide that a is not c, which the matcher does not
-  // derive). The alternative, an undecided verdict stopping on its reason as an overload equality's
-  // does (mutation t12-ctor-equation-undecided-stops-taken), answers k(b)'s reason where the
-  // equation does not apply.
+  //     by no sentence), whether it applies is not known: Q(Vs) is that element whether it does or
+  //     not (where b is c's element, k(b) is a's), but which other element the equation makes it is
+  //     a fact the matcher does not decide, and the evaluation stops on that verdict's reason, as an
+  //     overload equality's does (rule [t12-ctor-equation-undecided]; k-rust-a8's ruling of
+  //     2026-11-30, READCTOR2).
+  // The reason it stops: an equation that bears on Q(Vs) at an undecided verdict may, together with
+  // other sentences, decide a fact the step at Q(Vs) rests on (c = b written beside k(c) = k(a), at
+  // k(b) against k(a)), and that combination is not derived here, as a function's read equations'
+  // is not (f(a) = b and f(c) = d, b and d apart, decide that a is not c, which the matcher does not
+  // derive). The alternative, the term standing at an undecided verdict (mutation
+  // t12-ctor-equation-undecided-stands-taken, kore.k from READCTOR to READCTOR2), gives the step the
+  // term Q(Vs) as if the equation said nothing of it.
   syntax EqAx ::= written(EqAx) [symbol(written)]
   syntax List ::= ovlEqsOnly(List)  [function, total, symbol(ovlEqsOnly)]
                 | writtenOnly(List) [function, total, symbol(writtenOnly)]
@@ -5471,7 +5473,7 @@ module KORE-NATIVE
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(_) Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws) [owise]
   rule writtenBy(eqHolds(Th), Cx, Sg, Stk, _, _, E:EqAx, _) => oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqHolds(Th)))
   rule writtenBy(eqFails, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
-  rule [t12-ctor-equation-undecided]: writtenBy(eqStop(_), Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
+  rule [t12-ctor-equation-undecided]: writtenBy(eqStop(X), _, _, _, _:KoreSymbolId, _:KorePatterns, _, _) => X
   rule evApp(fnKind, Cx, Sg, Stk, F:KoreSymbolId, A) => evFnUnit(unitOf(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, F, A)
   // The unit law (kk:t100-ctor-unit [ruling.kore] (2); "the unit law", section "axiom kinds"). At a
   // constructor c with unitLaw(e), c(V, e()) is V and c(e(), V) is V; where neither argument is

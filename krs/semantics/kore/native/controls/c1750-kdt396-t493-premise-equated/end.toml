@@ -43,9 +43,12 @@ k(1) = k(2) = {0}: it is, and a loops with no final; k(0) = k(1) = {2}, k(2) = {
 is final). Until SPLITGATE2 kore.k computed it by rules [t423-condnf-split], [t13-condnf-cut-apart],
 [t14-condnf-decided], [t423-condnf-final]. Until CTL9 this control expected the interim
 unsupported("KK-WAVE0-L3-UNSTATED"), and since SPLITGATE2 kore.k answers it again (FLOW.toml's
-waiver, k-rust-a8's ruling (B) of 2026-11-30): the axiom \implies(\top, k(c) = a), which no reader
-takes, applies k and a, and rule [t423-condnf-unread] keeps the ticket where such a sentence may bear
-on the fact. It bears on none here: c1660's models satisfy it, so the end stays the list.
+waiver, k-rust-a8's ruling (B) of 2026-11-30): the axiom \implies(\top, k(c) = a), then read by no
+reader, applies k and a, and rule [t423-condnf-unread] keeps the ticket where such a sentence may bear
+on the fact. It bears on none here: c1660's models satisfy it, so the end stays the list. Since
+READCTOR kore.k reads it as k(c) = a (rule [t12-ctor-equation-read]), and since READCTOR2 its
+undecided verdict at k(b) stops the evaluation on its reason (rule [t12-ctor-equation-undecided]), so
+the ticket stands by that rule.
 So t493's point bears, and the strict end is open on it. In default mode the end is the conditioned
 list, the [default_end] below. What this control kills: t493-criterion-premise-unread
 (MUTATIONS.toml) reads no equation under a premise, so k heads none, k is one way and the end is

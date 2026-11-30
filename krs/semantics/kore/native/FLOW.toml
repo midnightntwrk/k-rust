@@ -230,14 +230,17 @@ reason = "at an odd n t332's decided default terms-only gives done(1): every ele
 # applies a symbol of the left side or the state, or is written at a sort of their terms. Each end
 # below is the conditioned list its end.toml argues, kept as written, and in each the unread
 # sentence holds in both models of the argument's pair (c99's no-junk \or: every element of the
-# binary trees and of the carrier {.E, x} is .E, x or a plus term; c1660's family's k(c) = a, bare,
-# under the premise \top, with the left side \and(k(c), \top), or under \forall X. X = c: k(2) = {0}
-# = a in the pairs on {0, 1, 2}, and k(4) = {0, 3} = a in t400's pair on {0, .., 4}); so the
-# sentence bears on no fact the split rests on there, and the test, which reads its form and not its
-# models, blocks where nothing bears (a8's ruling allows it). kore.k answers KK-WAVE0-L3-UNSTATED at
-# each (krust krun of this branch's kore.k plus answer.ts --expect, SPLITGATE2 and SPLITGATE3). While
-# waived these controls kill nothing: the t493 criterion mutants each was written for rest on the
-# mutation waivers below; kerr-errata-read keeps c101-kerr-t35-left-out.
+# binary trees and of the carrier {.E, x} is .E, x or a plus term); so the sentence bears on no fact
+# the split rests on there, and the test, which reads its form and not its models, blocks where
+# nothing bears (a8's ruling allows it). kore.k answers KK-WAVE0-L3-UNSTATED there (krust krun of
+# this branch's kore.k plus answer.ts --expect, SPLITGATE2 and SPLITGATE3). c1660's family's
+# k(c) = a, bare, under the premise \top, with the left side \and(k(c), \top), or under \forall X.
+# X = c, is read since READCTOR (rule t12-ctor-equation-read) and no longer blocks the split; since
+# READCTOR2 (k-rust-a8's ruling of 2026-11-30) its verdict at k(b), undecided, stops the evaluation
+# on its reason (rule t12-ctor-equation-undecided), so those four answer KK-WAVE0-L3-UNSTATED still,
+# by that rule (krust krun of kdreadctor's kore.k plus answer.ts). While waived these controls kill
+# nothing: the t493 criterion mutants each was written for rest on the mutation waivers below;
+# kerr-errata-read keeps c101-kerr-t35-left-out.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c99-kerr-t100-unit-unruled/kore-k.toml"
@@ -252,7 +255,7 @@ program = "native/controls/c1660-kdt493new-injective-equated/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "under t493's and t400's defaults whether k(b) is k(a)'s element is a fact the theory does not decide, so the default end is the conditioned list of k(b) cut by k(a) and a under their meet (end.toml's argument); the equation k(c) = a, which no reader takes (k is no function), applies k and a, and kore.k answers KK-WAVE0-L3-UNSTATED where such a sentence may bear on the fact (rule t423-condnf-unread)"
+reason = "under t493's and t400's defaults whether k(b) is k(a)'s element is a fact the theory does not decide, so the default end is the conditioned list of k(b) cut by k(a) and a under their meet (end.toml's argument); kore.k reads the equation k(c) = a as an equality of k (rule t12-ctor-equation-read), whose verdict at k(b) is undecided, b and c being stated apart by no sentence, and it stops on that verdict's reason, KK-WAVE0-L3-UNSTATED, since the equation may with other sentences decide a fact it does not derive (rule t12-ctor-equation-undecided; k-rust-a8's ruling of 2026-11-30, READCTOR2)"
 
 [[waiver]]
 check = "expectation"
@@ -260,7 +263,7 @@ program = "native/controls/c1750-kdt396-t493-premise-equated/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c1660's default end, the text having c1660's models (end.toml's argument); the equation k(c) = a under the premise \\top, which no reader takes, applies k and a, and kore.k answers KK-WAVE0-L3-UNSTATED where such a sentence may bear on the fact (rule t423-condnf-unread)"
+reason = "c1660's default end, the text having c1660's models (end.toml's argument); kore.k reads the equation k(c) = a under the premise \\top as c1660's (rule t12-ctor-equation-read), undecided at k(b), and stops on that verdict's reason, KK-WAVE0-L3-UNSTATED (rule t12-ctor-equation-undecided, READCTOR2)"
 
 [[waiver]]
 check = "expectation"
@@ -268,7 +271,7 @@ program = "native/controls/c1751-kdt396-t493-and-equated/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c1660's default end, the text having c1660's models (end.toml's argument); the equation \\and(k(c), \\top) = a, which no reader takes, applies k and a, and kore.k answers KK-WAVE0-L3-UNSTATED where such a sentence may bear on the fact (rule t423-condnf-unread)"
+reason = "c1660's default end, the text having c1660's models (end.toml's argument); kore.k reads the equation \\and(k(c), \\top) = a as c1660's k(c) = a (rule t12-ctor-equation-read), undecided at k(b), and stops on that verdict's reason, KK-WAVE0-L3-UNSTATED (rule t12-ctor-equation-undecided, READCTOR2)"
 
 [[waiver]]
 check = "expectation"
@@ -276,7 +279,7 @@ program = "native/controls/c1754-kdt396-t493-forall-equated/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c1660's default end, the text having c1660's models (end.toml's argument); the equation \\forall X. X = c -> k(X) = a, which no reader takes, applies k, c and a, and kore.k answers KK-WAVE0-L3-UNSTATED where such a sentence may bear on the fact (rule t423-condnf-unread)"
+reason = "c1660's default end, the text having c1660's models (end.toml's argument); kore.k reads the equation \\forall X. X = c -> k(X) = a (rule t12-ctor-equation-read), whose premise b = c is undecided at k(b), and stops on that verdict's reason, KK-WAVE0-L3-UNSTATED (rule t12-ctor-equation-undecided, READCTOR2)"
 
 [[waiver]]
 check = "mutation"
@@ -284,7 +287,7 @@ mutation = "t493-injectivity-axiom-taken"
 while_waived = ["native/controls/c1660-kdt493new-injective-equated/kore-k.toml"]
 cites = "kk:t493-injective-attribute-alone"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1660's waived expectation: taken, k is one way, k(a) and k(b) are apart and c1660 answers {k(b)}, against kore.k's KK-WAVE0-L3-UNSTATED; once kore.k reads, or finds bearing on nothing, the unread equation k(c) = a and the waiver goes, c1660 kills it against the conditioned list again"
+reason = "depends on c1660's waived expectation: taken, k is one way, k(a) and k(b) are apart and c1660 answers {k(b)}, against kore.k's KK-WAVE0-L3-UNSTATED; once kore.k decides the equation k(c) = a at k(b), or derives what it decides with the other sentences, and the waiver goes, c1660 kills it against the conditioned list again"
 
 [[waiver]]
 check = "mutation"
