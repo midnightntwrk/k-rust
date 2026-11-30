@@ -400,27 +400,24 @@ def depart_row(evidence='krs/semantics/kore/texts/t95-settled/entry.toml', kind=
 
 
 class SettledDeparture(unittest.TestCase):
-    """A DEFAULTS.toml row at a settled entry the registry decides by a departure (a8, 2026-11-28):
-    the entry has no [default], the registry row carrying the decision, so the row's reading agrees
-    with the registry row alone; wherever that row is not a departure from the settled text, the
-    entry's [default] is required as before."""
+    """A DEFAULTS.toml row at a settled entry the registry decides by a departure: the entry has no
+    [default], and no registry row stands in for it, a departure as any other (a8, 2026-11-30, which
+    removed the settled departure of 2026-11-28), so the row needs the entry's [default] as
+    everywhere."""
     CITE = cite('kk:t95-settled', 'negative-meaning', 'kk:t95-settled#rest')
     NO_DEFAULT = 'DEFAULTS.toml [[default]] 1: kk:t95-settled has no [default] reading'
 
     def premcheck(self, registry, entry=SETTLED, defaults=CITE, pending=None):
         return Package([entry], defaults=defaults, registry=registry, pending=pending).report()['premcheck']
 
-    def test_settled_departure_is_cited(self):
-        prem = self.premcheck(depart_row())
-        self.assertEqual(prem['faults'], [])
-        self.assertEqual(prem['cites'], {'kk:t95-settled#rest': ['KORE-NATIVE.choice']})
-        self.assertEqual(prem['decided_without_row'], [])
+    def test_settled_departure_needs_the_entry_default(self):
+        self.assertEqual(self.premcheck(depart_row())['faults'], [self.NO_DEFAULT])
 
     def test_reading_is_still_the_registry_default(self):
         prem = self.premcheck(depart_row(), defaults=cite('kk:t95-settled', 'negative-meaning',
                                                           'kk:t95-settled#from-start'))
         self.assertEqual(prem['faults'], ['DEFAULTS.toml [[default]] 1: reading kk:t95-settled#from-start is '
-                                          'not the registry default kk:t95-settled#rest'])
+                                          'not the registry default kk:t95-settled#rest', self.NO_DEFAULT])
 
     def test_non_departure_row_needs_the_entry_default(self):
         self.assertEqual(self.premcheck(depart_row(kind=None))['faults'], [self.NO_DEFAULT])

@@ -417,57 +417,54 @@ class Departure(unittest.TestCase):
                 else:
                     self.assertIn("FAIL schema: default.reading 'rest' is no [[reading]] of the entry", line)
 
-    # a settled entry (a8, 2026-11-28): a decided departure row with no [default] carries the decision,
-    # departing from the settled text, which its text column cites (t184: from-start, decided rest)
+    # a settled entry: a decided row decides no settled entry, a departure as any other (a8,
+    # 2026-11-30, which removed the settled departure of 2026-11-28), and its default is no reading
+    # of the entry, which has none
 
-    def test_settled_departure_without_a_default(self):
-        self.assertEqual(self.faults(settled_entry(), [decided('negative', 'rest', depart=True)], SETTLED_INDEX), [])
+    SETTLED_FAULTS = ['the registry decides parameter negative of this entry, which has no default',
+                      "the registry's parameter negative gives default 'rest', no [[reading]] of this entry"]
 
-    def test_settled_departure_cites_its_own_entry(self):
-        # the text column's evidence is this entry's entry.toml; a :line is allowed, another entry's is not
+    def test_settled_departure_refused(self):
+        self.assertEqual(self.faults(settled_entry(), [decided('negative', 'rest', depart=True)], SETTLED_INDEX),
+                         self.SETTLED_FAULTS)
+
+    def test_settled_departure_citing_its_own_entry_refused(self):
+        # a text column citing the entry's settled ruling makes no difference now
         row = decided('negative', 'rest', depart=True)
         row['columns'] = [dict(COLUMNS[0], evidence=f'krs/semantics/kore/texts/{DEPARTS}/entry.toml:12'), COLUMNS[1]]
-        self.assertEqual(self.faults(settled_entry(), [row], SETTLED_INDEX), [])
-        row['columns'] = [dict(COLUMNS[0], evidence='krs/semantics/kore/texts/t97-other/entry.toml:12'), COLUMNS[1]]
-        self.assertEqual(self.faults(settled_entry(), [row], SETTLED_INDEX),
-                         ["the registry's departure negative decides this settled entry with no default, and "
-                          "its text column cites no settled ruling of it: the evidence of a column of source "
-                          f"'text' is this entry's {DEPARTS}/entry.toml"])
+        self.assertEqual(self.faults(settled_entry(), [row], SETTLED_INDEX), self.SETTLED_FAULTS)
 
     def test_settled_departure_with_a_default_refused(self):
         faults = self.faults(settled_entry(at('negative', 'rest')), [decided('negative', 'rest', depart=True)],
                              SETTLED_INDEX)
-        # rest is no reading of the entry, departure or not (a settled entry has none)
         self.assertEqual(faults, ['default stands at an unsettled entry only: a settled entry leaves no point open',
-                                  "default.reading 'rest' is no [[reading]] of the entry"])
+                                  "default.reading 'rest' is no [[reading]] of the entry",
+                                  self.REST_NOT_READ])
 
     def test_settled_non_departure_without_a_default_refused(self):
         faults = self.faults(settled_entry(), [decided('negative', 'rest')], SETTLED_INDEX)
-        self.assertEqual(faults, ['the registry decides parameter negative of this entry, which has no default'])
+        self.assertEqual(faults, self.SETTLED_FAULTS)
 
     def test_unsettled_departure_without_a_default_refused(self):
-        # the exemption is of a settled entry: an unsettled one states its default
         e = full_entry(ONE_POINT, None)
         del e['default']
         faults = self.faults(e, [decided('negative', 'rest', depart=True)])
         self.assertEqual(faults, ['the registry decides parameter negative of this entry, which has no default',
                                   self.REST_NOT_READ])
 
-    def test_check_entry_reads_a_settled_departure(self):
-        # a settled entry with a departure row and no default passes causes 1 and 4 and stops at the
-        # missing evidence.json; with a row of no kind, it fails cause 4
+    def test_check_entry_refuses_a_settled_departure(self):
+        # a settled entry with a decided row and no default fails cause 4, the row a departure or not
         with tempfile.TemporaryDirectory() as tmp:
             directory = os.path.join(tmp, 'texts', DEPARTS)
             os.makedirs(directory)
             with open(os.path.join(directory, f'{DEPARTS}.kore'), 'w') as f:
                 f.write('placeholder\n')
             with mock.patch.object(check, 'load', return_value=(settled_entry(), None)):
-                _, line, _, _ = check.check_entry(directory, SETTLED_INDEX, None,
-                                                  [decided('negative', 'rest', depart=True)])
-                self.assertIn('FAIL stale: no evidence.json', line)
-                _, line, _, _ = check.check_entry(directory, SETTLED_INDEX, None, [decided('negative', 'rest')])
-                self.assertIn('FAIL registry: the registry decides parameter negative of this entry, '
-                              'which has no default', line)
+                for row in (decided('negative', 'rest', depart=True), decided('negative', 'rest')):
+                    with self.subTest(depart=row.get('kind')):
+                        _, line, _, _ = check.check_entry(directory, SETTLED_INDEX, None, [row])
+                        self.assertIn('FAIL registry: the registry decides parameter negative of this entry, '
+                                      'which has no default', line)
 
 
 class ReadingIds(unittest.TestCase):
