@@ -22,11 +22,11 @@ fn layout(test: &str) -> PathBuf {
     };
     write("Cargo.toml", "[workspace]\n");
     write("Cargo.lock", "# lock\n");
-    write("crates/a/Cargo.toml", "[package]\nname = \"a\"\n");
-    write("crates/a/src/lib.rs", "pub fn a() {}\n");
-    write("crates/a/builtin/b.md", "embedded\n");
-    write("crates/a/tests/fixture.kore", "fixture\n");
-    write("crates/a/README.md", "readme\n");
+    write("crates/k-rust/Cargo.toml", "[package]\nname = \"k-rust\"\n");
+    write("crates/k-rust/src/lib.rs", "pub fn a() {}\n");
+    write("crates/k-rust/builtin/b.md", "embedded\n");
+    write("crates/k-rust/tests/fixture.kore", "fixture\n");
+    write("crates/k-rust/README.md", "readme\n");
     write("kink/crates/k/Cargo.toml", "[package]\nname = \"k\"\n");
     write("kink/crates/k/src/lib.rs", "pub fn k() {}\n");
     write("kink/crates/k/tests/t.rs", "#[test]\nfn t() {}\n");
@@ -83,8 +83,8 @@ fn files_a_test_reads_at_run_time_leave_the_digest() {
     let root = layout("data");
     let before = digest(&root);
     for (path, text) in [
-        ("crates/a/tests/fixture.kore", "other\n"),
-        ("crates/a/README.md", "other\n"),
+        ("crates/k-rust/tests/fixture.kore", "other\n"),
+        ("crates/k-rust/README.md", "other\n"),
         (
             "kink/crates/k/tests/data/expected.k",
             "module F endmodule\n",
@@ -92,8 +92,12 @@ fn files_a_test_reads_at_run_time_leave_the_digest() {
         ("kink/testdata/k/a.k", "module B endmodule\n"),
         ("krs/semantics/kore/texts/t1/text.md", "other\n"),
         ("docs/compatibility.md", "other\n"),
-        ("crates/a/target/debug/x", "build output\n"),
-        ("crates/a/src/.lock", "editor\n"),
+        ("crates/k-rust/target/debug/x", "build output\n"),
+        (
+            "crates/k-rust-napi/dist/native.js",
+            "a crate kink does not link\n",
+        ),
+        ("crates/k-rust/src/.lock", "editor\n"),
     ] {
         fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
         fs::write(root.join(path), text).unwrap();
@@ -105,9 +109,9 @@ fn files_a_test_reads_at_run_time_leave_the_digest() {
 fn a_change_of_a_source_the_binary_is_built_from_refuses_the_root() {
     for (path, text) in [
         ("Cargo.lock", "# other\n"),
-        ("crates/a/src/lib.rs", "pub fn b() {}\n"),
-        ("crates/a/builtin/b.md", "other\n"),
-        ("crates/a/Cargo.toml", "[package]\nname = \"b\"\n"),
+        ("crates/k-rust/src/lib.rs", "pub fn b() {}\n"),
+        ("crates/k-rust/builtin/b.md", "other\n"),
+        ("crates/k-rust/Cargo.toml", "[package]\nname = \"b\"\n"),
         ("kink/crates/k/src/lib.rs", "pub fn j() {}\n"),
         ("kink/crates/k/tests/t.rs", "#[test]\nfn u() {}\n"),
         ("kink/crates/k/tests/added.rs", "\n"),
