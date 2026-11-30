@@ -1,0 +1,31 @@
+[]
+module C2152-MINTHOST-T562-ROUND
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; Sort4, Sort8, Sort16 and Sort64 have no attribute
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort4{} []
+  sort Sort8{} []
+  sort Sort16{} []
+  sort Sort64{} []
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortM{Sort4{}}, SortM{Sort16{}}, SortM{Sort4{}}, SortM{Sort16{}}, SortM{Sort8{}}, SortM{Sort8{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // each MINT hook by its attribute, declared function and total as K's text declares it
+  hooked-symbol Lblrfour{}(SortM{Sort8{}}) : SortM{Sort4{}} [function{}(), total{}(), hook{}("MINT.round"), functional{}()]
+  hooked-symbol Lblrsixteen{}(SortM{Sort8{}}) : SortM{Sort16{}} [function{}(), total{}(), hook{}("MINT.round"), functional{}()]
+  hooked-symbol Lblreight{}(SortM{Sort64{}}) : SortM{Sort8{}} [function{}(), total{}(), hook{}("MINT.round"), functional{}()]
+  hooked-symbol Lblrsame{}(SortM{Sort8{}}) : SortM{Sort8{}} [function{}(), total{}(), hook{}("MINT.round"), functional{}()]
+  hooked-symbol Lblpw{}(SortM{Sort8{}}, SortM{Sort8{}}) : SortM{Sort8{}} [function{}(), total{}(), hook{}("MINT.pow"), functional{}()]
+  // go steps to c(rfour(21p8), rsixteen(5p8), rfour(P), rsixteen(P), reight(277p64), rsame(5p8)), P = pw(3p8, 5p8)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrfour{}(\dv{SortM{Sort8{}}}("21p8")), Lblrsixteen{}(\dv{SortM{Sort8{}}}("5p8")), Lblrfour{}(Lblpw{}(\dv{SortM{Sort8{}}}("3p8"), \dv{SortM{Sort8{}}}("5p8"))), Lblrsixteen{}(Lblpw{}(\dv{SortM{Sort8{}}}("3p8"), \dv{SortM{Sort8{}}}("5p8"))), Lblreight{}(\dv{SortM{Sort64{}}}("277p64")), Lblrsame{}(\dv{SortM{Sort8{}}}("5p8")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortM{Sort4{}}, Y1:SortM{Sort16{}}, Y2:SortM{Sort4{}}, Y3:SortM{Sort16{}}, Y4:SortM{Sort8{}}, Y5:SortM{Sort8{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortM{Sort4{}}, K1:SortM{Sort16{}}, K2:SortM{Sort4{}}, K3:SortM{Sort16{}}, K4:SortM{Sort8{}}, K5:SortM{Sort8{}}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortM{Sort4{}}, X1:SortM{Sort16{}}, X2:SortM{Sort4{}}, X3:SortM{Sort16{}}, X4:SortM{Sort8{}}, X5:SortM{Sort8{}}), Lblc{}(Y0:SortM{Sort4{}}, Y1:SortM{Sort16{}}, Y2:SortM{Sort4{}}, Y3:SortM{Sort16{}}, Y4:SortM{Sort8{}}, Y5:SortM{Sort8{}})), Lblc{}(\and{SortM{Sort4{}}}(X0:SortM{Sort4{}}, Y0:SortM{Sort4{}}), \and{SortM{Sort16{}}}(X1:SortM{Sort16{}}, Y1:SortM{Sort16{}}), \and{SortM{Sort4{}}}(X2:SortM{Sort4{}}, Y2:SortM{Sort4{}}), \and{SortM{Sort16{}}}(X3:SortM{Sort16{}}, Y3:SortM{Sort16{}}), \and{SortM{Sort8{}}}(X4:SortM{Sort8{}}, Y4:SortM{Sort8{}}), \and{SortM{Sort8{}}}(X5:SortM{Sort8{}}, Y5:SortM{Sort8{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort4{}}, \equals{SortM{Sort4{}}, R}(Val:SortM{Sort4{}}, Lblrfour{}(K0:SortM{Sort8{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort16{}}, \equals{SortM{Sort16{}}, R}(Val:SortM{Sort16{}}, Lblrsixteen{}(K0:SortM{Sort8{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort8{}}, \equals{SortM{Sort8{}}, R}(Val:SortM{Sort8{}}, Lblreight{}(K0:SortM{Sort64{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort8{}}, \equals{SortM{Sort8{}}, R}(Val:SortM{Sort8{}}, Lblrsame{}(K0:SortM{Sort8{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort8{}}, \equals{SortM{Sort8{}}, R}(Val:SortM{Sort8{}}, Lblpw{}(K0:SortM{Sort8{}}, K1:SortM{Sort8{}}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortM{Sort4{}}, \exists{SortS{}}(X1:SortM{Sort16{}}, \exists{SortS{}}(X2:SortM{Sort4{}}, \exists{SortS{}}(X3:SortM{Sort16{}}, \exists{SortS{}}(X4:SortM{Sort8{}}, \exists{SortS{}}(X5:SortM{Sort8{}}, Lblc{}(X0:SortM{Sort4{}}, X1:SortM{Sort16{}}, X2:SortM{Sort4{}}, X3:SortM{Sort16{}}, X4:SortM{Sort8{}}, X5:SortM{Sort8{}}))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

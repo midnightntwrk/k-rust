@@ -13,7 +13,6 @@
 #[path = "../../../testdata/k/support.rs"]
 mod support;
 
-use std::path::Path;
 use std::time::Duration;
 
 use k_rust::kast::{Sort, Term};
@@ -50,7 +49,7 @@ fn normal(_: &Pattern) -> ExecutionTerminalKind {
 fn validator(name: &str) -> NativeValidator {
     NativeValidator::bind(
         support::load_path(
-            &Path::new(support::DIR).join(format!("r0c/{name}.k")),
+            &support::dir().join(format!("r0c/{name}.k")),
             &name.to_ascii_uppercase(),
         ),
         CompileOptions::default(),

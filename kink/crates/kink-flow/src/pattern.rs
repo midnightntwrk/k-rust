@@ -4606,7 +4606,7 @@ mod tests {
         std::thread::Builder::new()
             .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
             .spawn(move || {
-                let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc");
+                let dir = kink_patch::repo::kink_root().join("testdata/flow/calc");
                 let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
                 let (_, admitted) = crate::admit::admit_spec(&manifest);
                 let (spec, mut inputs) = admitted.expect("calc is admitted");
@@ -4900,11 +4900,11 @@ mod tests {
         let dirs = [
             (
                 "calc",
-                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc"),
+                kink_patch::repo::kink_root().join("testdata/flow/calc"),
             ),
             (
                 "loop",
-                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/loop"),
+                kink_patch::repo::kink_root().join("testdata/flow/loop"),
             ),
             ("cells", dir.clone()),
         ];
@@ -5008,8 +5008,8 @@ mod tests {
             .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
             .spawn(|| {
                 for fixture in ["calc", "loop"] {
-                    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-                        .join("../../testdata/flow")
+                    let dir = kink_patch::repo::kink_root()
+                        .join("testdata/flow")
                         .join(fixture);
                     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
                     let list = PatternList::read(&dir.join("PATTERNS.toml")).unwrap();
@@ -5049,7 +5049,7 @@ mod tests {
         std::thread::Builder::new()
             .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
             .spawn(|| {
-                let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc");
+                let dir = kink_patch::repo::kink_root().join("testdata/flow/calc");
                 let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
                 let (_, admitted) = crate::admit::admit_spec(&manifest);
                 let (spec, mut inputs) = admitted.expect("calc is admitted");

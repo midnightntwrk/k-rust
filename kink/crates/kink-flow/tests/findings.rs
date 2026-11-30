@@ -486,7 +486,7 @@ mod kink_tier {
             let list = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
             let resolved = resolve(&manifest, &spec.loaded, &list.mutations[0]).unwrap();
             let identity = mutation_identity(&spec.loaded.baseline, &resolved.patch).unwrap();
-            let Ok(build) = kink_campaign::kink_build() else {
+            let Ok(build) = kink_flow::evaluation::evaluation_identity() else {
                 return;
             };
             let store = OutcomeStore::new(

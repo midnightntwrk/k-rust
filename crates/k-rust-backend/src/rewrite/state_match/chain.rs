@@ -1010,6 +1010,7 @@ mod tests {
         simplify::{SimplificationOptions, simplify},
         smt::NoSolver,
         term::Sort,
+        tests::kompiled::with_constructor_axioms,
     };
 
     const DEFINITION: &str = r#"[] module MAIN
@@ -1030,9 +1031,12 @@ mod tests {
         symbol h{}(SortInt{}) : SortInt{} [function{}()]
     endmodule []"#;
 
+    /// [`DEFINITION`] with kompile's no-confusion and injectivity sentences for its constructors
+    /// ([`with_constructor_axioms`]).
     fn load() -> BackendDefinition {
         let syntax = parse_definition(DEFINITION).expect("the definition parses");
-        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("the definition internalizes")
     }
 
     fn term(definition: &BackendDefinition, source: &str) -> Term {

@@ -80,7 +80,7 @@ mod kink_tier {
     const PERMUTED: &str = "open-two";
 
     fn fixtures() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/answers-k9")
+        kink_patch::repo::kink_root().join("testdata/answers-k9")
     }
 
     fn recut() -> bool {
@@ -1133,6 +1133,14 @@ mod kink_tier {
                 (constructor @ ("nomodel" | "refused" | "unsupported"), [value]) => {
                     json!({ constructor: string_value(value, what) })
                 }
+                // SCHEMA 2.3's `unwritable = { sort, entry }`: a value the entry settles that the
+                // text's signature has no symbol to write.
+                ("unwritable", [sort, entry]) => json!({
+                    "unwritable": {
+                        "sort": string_value(sort, what),
+                        "entry": string_value(entry, what),
+                    }
+                }),
                 (constructor, arguments) => panic!(
                     "{what}: no view of `{constructor}` of {} arguments",
                     arguments.len()

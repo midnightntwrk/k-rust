@@ -135,11 +135,18 @@ use k_rust_backend::substitution::Substitution;
 use k_rust_backend::unification::{UnificationResult, unify_term_pairs};
 use k_rust_kore::kore::parser::parse_definition;
 
-use crate::support::{FUNCTIONAL_AXIOM, internal_term};
+use crate::support::{FUNCTIONAL_AXIOM, internal_term, with_constructor_axioms};
 
+/// The module `MAIN` of `sentences`, with kompile's no-confusion and injectivity sentences for
+/// its constructors (`support::with_constructor_axioms`). The texts here stand for definitions a
+/// frontend wrote (rules, subsort, overload and cell sentences in its shape), and no test here
+/// asserts or names kk:t396-ctor-attribute-alone, so two constructor roots are apart, and a
+/// constructor is decomposed, by a written sentence. A constructor against a non-constructor
+/// head is apart by no written sentence, and still reads kk:t396 where a test meets one.
 fn load(sentences: &str) -> BackendDefinition {
     let source = format!("[]\nmodule MAIN\n{sentences}\nendmodule []\n");
-    let syntax = parse_definition(&source).expect("the definition parses");
+    let syntax =
+        with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
 

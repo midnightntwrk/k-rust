@@ -1586,6 +1586,11 @@ pub struct RunRecording {
     pub test_id: String,
     pub wall: Duration,
     pub census: LeafCensus,
+    /// The requests of a mutant's run (A2: one, and one more per difference of its stop set a
+    /// request ended at undecided, [`Runtime::run_keeping`]); 1 for every other run.
+    pub requests: usize,
+    /// The wall time of the run's last request, which `wall` includes.
+    pub last_request: Duration,
 }
 
 /// One baseline request of a campaign call: the recording of the live run that answered it
@@ -1943,6 +1948,13 @@ impl<'v> BaselineSession<'v> {
         self
     }
 
+    /// [`Self::with_mutant_test_limit`] on a session in place, or no limit with `None` (kink-flow
+    /// `run`'s first slice of a first-kill call, which keeps every other part of the unsliced
+    /// call: its baseline requests, its drift check and its order).
+    pub fn set_mutant_test_limit(&mut self, limit: Option<usize>) {
+        self.mutants.limit = limit;
+    }
+
     /// The session, each mutant of its calls kept once its tests ran, its load and check
     /// ([`StoredLoad`]) for [`Self::adopt_mutant_runs`] (a fork's lead call, kink-flow `run
     /// --jobs`), where the load is shareable.
@@ -2246,7 +2258,7 @@ impl<'v> BaselineSession<'v> {
         if let Some(capture) = &mut self.capture {
             runtime.values = Some(capture.channels.clone());
             let (evidence, mut executed) =
-                runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None);
+                runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None, None);
             runtime.values = None;
             capture.taken = executed.values.take();
             return (evidence, executed.cache);
@@ -2303,7 +2315,7 @@ impl<'v> BaselineSession<'v> {
             return (evidence, cache);
         }
         let (evidence, executed) =
-            runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None);
+            runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None, None);
         let cache = executed.cache.clone();
         self.record_baseline(&cache, false);
         self.live += 1;
@@ -2637,6 +2649,10 @@ pub fn run_mutant_alone(
             {
                 return failed(ExecutionFailureKind::InputGate);
             }
+            // The cell's run and its analyses end by its run's deadline, each analysis within its
+            // work bound ([`cut_cell`]), as a pair's do ([`run_tests_sharing`]).
+            let deadline = Instant::now() + campaign.budget.time;
+            let analysis = kink_native::execution::AnalysisScope::begin(deadline);
             let (mut mutant, _) = mutant_runtime.run_compared(
                 campaign,
                 test,
@@ -2645,6 +2661,7 @@ pub fn run_mutant_alone(
                     max_polls,
                 },
                 None,
+                deadline,
             );
             // No baseline side: only the mutant's ends are judged, under the baseline's
             // definition. A one-sided terminal distinguishes only from a baseline's complete set,
@@ -2659,6 +2676,9 @@ pub fn run_mutant_alone(
                 &mut mutant_runtime,
             );
             mutant.one_sided_ends = BTreeSet::new();
+            if let Some(cut) = analysis.finish() {
+                cut_cell(&mut mutant, cut);
+            }
             mutant
         })
         .collect();
@@ -4755,6 +4775,12 @@ fn run_tests_sharing(
         let gated = pair.mutant_test.as_ref().is_some_and(|started| {
             validate_test_initial_state(&mut sides.runtime.backend, &started.initial_state).is_err()
         });
+        // The cell's run (every request of it, [`Runtime::run_keeping`]) and its analyses (its
+        // run's leaves' feasibility, the judgement of its run and of the pair's ends) end by one
+        // deadline, the cell's start plus the time budget, each analysis within its work bound
+        // ([`cut_cell`]).
+        let deadline = Instant::now() + campaign.budget.time;
+        let analysis = kink_native::execution::AnalysisScope::begin(deadline);
         let (mut mutant, cache) = match &cached {
             Some(cached) => (
                 cached.evidence.clone(),
@@ -4812,9 +4838,10 @@ fn run_tests_sharing(
                                     max_polls: pair.mutant_max_polls,
                                 },
                                 baseline_record(baseline),
+                                deadline,
                             )
                         };
-                        let (made, cache) = match &mutants.cancel {
+                        let (mut made, mut cache) = match &mutants.cancel {
                             Some(cancel) => {
                                 // A test's stop from outside as the run starts: kink-native links
                                 // the run's token already cancelled.
@@ -4837,6 +4864,10 @@ fn run_tests_sharing(
                             });
                             cancelled_test(test, &mut tests, &mut evidence);
                             continue;
+                        }
+                        if let Some(cut) = analysis.cut() {
+                            cut_cell(&mut made, cut);
+                            cache.one_sided.clear();
                         }
                         if let Some(key) = shared.filter(|_| mutants.keep) {
                             mutants.runs.push(StoredMutantRun {
@@ -4928,6 +4959,10 @@ fn run_tests_sharing(
             observations.runtime,
             &mut sides.runtime,
         );
+        if let Some(cut) = analysis.finish() {
+            cut_cell(&mut mutant, cut);
+            one_sided.clear();
+        }
         // CF-16: the kept one-sided terminals, for a reader of the kill (kink-flow `evidence`).
         mutant.one_sided_ends = one_sided
             .iter()
@@ -4970,8 +5005,10 @@ fn run_tests_sharing(
             &mutant,
             prefix,
             &one_sided,
-            observed,
-            determinacy,
+            LaterSlots {
+                observation: observed,
+                determinacy,
+            },
             diverged(&mutant, prefix),
         );
         complete_outcome(
@@ -4992,6 +5029,46 @@ fn run_tests_sharing(
         evidence.push(mutant);
     }
     (tests, evidence, recordings)
+}
+
+/// `evidence`, a mutant cell's, made a failed run by the cut of one of its analyses (kink-native
+/// `AnalysisScope`): the clock's a time limit, as a run the watchdog stopped is (a `timeout`, which
+/// kink-flow never caches and its lock reads as stopped by the clock), the work bound's
+/// [`ExecutionFailureKind::AnalysisBound`]. What the cut analyses answered is dropped with the
+/// ends and payloads they read, since an analysis a stop ended need not give its own answer; so
+/// the cell is never a kill or an agreement on it.
+fn cut_cell(evidence: &mut TestEvidence, cut: kink_native::execution::AnalysisCut) {
+    evidence.run = SideRun::Failed(match cut {
+        kink_native::execution::AnalysisCut::Clock => ExecutionFailureKind::TimeLimit,
+        kink_native::execution::AnalysisCut::Work => ExecutionFailureKind::AnalysisBound,
+    });
+    evidence.ends.clear();
+    evidence.one_sided_ends.clear();
+    evidence.stop_ends.clear();
+    evidence.end_readings.clear();
+    evidence.payloads.clear();
+    evidence.undefined_steps = false;
+    // The notes too, as a run the clock stops has none: the determinacy and whatever else the cut
+    // judgement read are no facts of the run, and a mutant's open determinacy decides a failed
+    // run's test ([`compared_run`]). Except a difference decided at a mark: a mark's judgement
+    // is its own, made in its own scope, so a mark that kills was judged uncut (a cut one is
+    // undecided, [`Runtime::judge_marks`]), and it kills whatever later ended the request, the
+    // clock or a bound included. Its observation note and the request's outcome record stay, and
+    // the test is the observation slot's kill ([`decided_mark`], [`compared_run`]).
+    let notes = std::mem::take(&mut evidence.notes);
+    if decided_mark(&notes) {
+        evidence.notes.observation = notes.observation;
+        evidence.notes.outcome = notes.outcome;
+    }
+}
+
+/// Whether `notes`' observation holds a difference decided at a mark of the run
+/// ([`Comparison::first_kill`]).
+fn decided_mark(notes: &RunNotes) -> bool {
+    matches!(
+        &notes.observation,
+        Some(Observation::Compared(comparison)) if comparison.first_kill().is_some()
+    )
 }
 
 /// Plans `test` as a run stopped from outside ([`ExecutionFailureKind::Cancelled`],
@@ -5069,17 +5146,26 @@ fn determinacy_outcome(baseline: &TestEvidence, mutant: &TestEvidence) -> Oracle
     }
 }
 
+/// The outcomes of the slots a pair's test run carries after its end slots, each judged by the
+/// caller and `None` where the run has no such slot: the observation slot's (`observation`, under
+/// a declaration), then the determinacy slot's (`determinacy`, under
+/// [`RunOptions::determinacy`], [`determinacy_outcome`]), which follows every other slot.
+#[derive(Clone, Copy, Default)]
+struct LaterSlots {
+    observation: Option<OracleOutcome>,
+    determinacy: Option<OracleOutcome>,
+}
+
 /// The test run of a pair: the end slots of `test` compared on the paired sides `baseline` and
-/// `mutant`, followed by the observation slot's outcome `observation` under a declaration; or the
-/// failure that leaves the test uncompared. An end slot agrees where the baseline is a prefix
-/// program (`prefix`: it has no end to compare within its horizon); a pattern slot is unknown
-/// where the baseline's side is no value; a state slot of a mutant whose run is proven to have no
-/// end (`diverged`) compares the empty set of ends, the projection of no end, with the baseline's
-/// side; and a state slot that compared `Unknown` distinguishes where it does one-sidedly from the
-/// mutant run's kept terminals `one_sided` (re-pin L1-2). Under [`RunOptions::determinacy`] the
-/// determinacy slot's outcome `determinacy` ([`determinacy_outcome`]) follows every other slot,
-/// and a mutant run whose only obstacle is reaching an open value, which gives no side, is
-/// compared on it: its other slots are `Unknown`, and the determinacy slot distinguishes.
+/// `mutant`, followed by the slots after them, `later`; or the failure that leaves the test
+/// uncompared. An end slot agrees where the baseline is a prefix program (`prefix`: it has no end
+/// to compare within its horizon); a pattern slot is unknown where the baseline's side is no
+/// value; a state slot of a mutant whose run is proven to have no end (`diverged`) compares the
+/// empty set of ends, the projection of no end, with the baseline's side; and a state slot that
+/// compared `Unknown` distinguishes where it does one-sidedly from the mutant run's kept
+/// terminals `one_sided` (re-pin L1-2). Under [`RunOptions::determinacy`] a mutant run whose only
+/// obstacle is reaching an open value, which gives no side, is compared on the determinacy slot:
+/// its other slots are `Unknown`, and the determinacy slot distinguishes.
 ///
 /// A proven divergence is a fact of the run, which every instance of its initial state follows
 /// forever (`crate::observation`, "Cycles"): the run has no final configuration, so the set of
@@ -5093,10 +5179,13 @@ fn compared_run(
     mutant: &TestEvidence,
     prefix: bool,
     one_sided: &[ExecutionTerminal],
-    observation: Option<OracleOutcome>,
-    determinacy: Option<OracleOutcome>,
+    later: LaterSlots,
     diverged: bool,
 ) -> TestRun {
+    let LaterSlots {
+        observation,
+        determinacy,
+    } = later;
     match (&baseline.run, &mutant.run) {
         // Admission keeps a baseline run that contradicts a claim: the test is unknown.
         (SideRun::Failed(ExecutionFailureKind::ContradictedClaim), _) => {
@@ -5107,6 +5196,21 @@ fn compared_run(
         (SideRun::Sides { .. }, SideRun::Failed(_))
             if determinacy == Some(OracleOutcome::Distinguish) =>
         {
+            TestRun::Compared(
+                test.oracles
+                    .iter()
+                    .map(|_| OracleOutcome::Unknown)
+                    .chain(observation)
+                    .chain(determinacy)
+                    .collect(),
+            )
+        }
+        // A cell an analysis cut after a mark decided a difference ([`cut_cell`]): no end slot
+        // has a side, and the observation slot's kill at the mark decides the test.
+        (
+            _,
+            SideRun::Failed(ExecutionFailureKind::TimeLimit | ExecutionFailureKind::AnalysisBound),
+        ) if observation == Some(OracleOutcome::Distinguish) && decided_mark(&mutant.notes) => {
             TestRun::Compared(
                 test.oracles
                     .iter()
@@ -5225,8 +5329,7 @@ fn complete_outcome(
             request,
             prefix,
             &one_sided,
-            None,
-            None,
+            LaterSlots::default(),
             outcome.diverged,
         ) {
             TestRun::Compared(outcomes) => outcomes,
@@ -5285,6 +5388,34 @@ fn ended_undecided(executed: &Executed, evidence: &TestEvidence) -> bool {
     }
 }
 
+/// Whether the difference of the stop set at `mark`, a mark of a mutant's request, is one its
+/// facts do not decide, as [`ended_undecided`] reads the end of the request a `Differs` answer at
+/// its point ends ([`Runtime::judge_marks`]: that request's execution, judged as its own is): the
+/// mark's leaf is not settled though its execution gave sides. That request ends at a difference
+/// (its extent is [`Extent::Cut`]) and completes, since the request making the mark went on past
+/// its point. A mark whose analysis was cut is not known to be undecided (its judgement reads no
+/// sides): only that request's own judgement can tell.
+fn undecided_end(mark: &JudgedMark) -> bool {
+    mark.marked.sides && !mark.marked.facts.is_some_and(LeafFacts::settled)
+}
+
+/// One request of a mutant's chain after its first ([`Runtime::run_keeping`]).
+struct ChainStep {
+    /// The request, and its marks judged ([`Runtime::judge_marks`]).
+    made: Executed,
+    marks: Vec<JudgedMark>,
+    /// How many differences of the stop set the request latches.
+    latches: usize,
+    /// Whether the chain ends with it whatever its judgement: a scout that is the chain's last
+    /// request ([`Runtime::scout`]).
+    last: bool,
+    /// Whether the clock stopped the chain behind the previous request's end, whatever the
+    /// request reached ([`Runtime::scout`]).
+    behind: bool,
+    /// The wall time of the request.
+    took: Duration,
+}
+
 /// The classifier-independent part of one run ([`Runtime::execute`]): the adapter's execution,
 /// the side a pattern slot gets when stepping failed, and the run cache.
 struct Executed {
@@ -5309,6 +5440,7 @@ struct Executed {
 }
 
 /// One mark of a mutant's request, judged ([`Runtime::judge_marks`]).
+#[derive(Clone)]
 struct JudgedMark {
     /// What the observation slot reads of the mark ([`Comparison::marks`]).
     marked: Marked,
@@ -5670,8 +5802,21 @@ fn judgement<T>(
             "the backend refused the operation (a unit test's refusal)",
         ));
     }
+    // Within a mutant's cell the judgement is bounded by the cell's deadline and work bound
+    // (kink-native `bounded_analysis`); the cell reads a cut from its scope, not from the answer.
     let (result, record) = k_rust::k_rust_backend::stop::with_operation_record(|| {
-        backend.with_solver(None, operation)
+        kink_native::execution::bounded_analysis(|| {
+            #[cfg(test)]
+            if tests::SPIN_JUDGEMENTS.with(std::cell::Cell::get)
+                && kink_native::execution::analysis_bounded()
+            {
+                while k_rust::k_rust_backend::stop::check()
+                    .map_err(k_rust::k_rust_backend::stop::Stop::into_cause)
+                    .is_ok()
+                {}
+            }
+            backend.with_solver(None, operation)
+        })
     });
     *stack_stopped |= record.stack_stops > 0;
     #[cfg(test)]
@@ -6053,7 +6198,7 @@ impl Runtime {
         test: &TestCase,
         bounds: RunBounds,
     ) -> (TestEvidence, RunCache) {
-        let (evidence, executed) = self.run_keeping(campaign, test, bounds, None);
+        let (evidence, executed) = self.run_keeping(campaign, test, bounds, None, None);
         (evidence, executed.cache)
     }
 
@@ -6067,34 +6212,141 @@ impl Runtime {
         test: &TestCase,
         bounds: RunBounds,
         against: Option<&BaselineRecord>,
+        deadline: Instant,
     ) -> (TestEvidence, RunCache) {
-        let (mut evidence, executed) = self.run_keeping(campaign, test, bounds, against);
+        let (mut evidence, executed) =
+            self.run_keeping(campaign, test, bounds, against, Some(deadline));
         no_start(test, &executed, &mut evidence);
         (evidence, executed.cache)
     }
 
     /// [`Runtime::run_bounded`], also returning the classifier-independent part of the run (the
     /// execution and its run cache), which a [`BaselineSession`] stores.
+    ///
+    /// A mutant's run ends by its cell's `deadline`, its start plus the time budget, which also
+    /// bounds the cell's analyses (kink-native `AnalysisScope`): each of its requests is given
+    /// the time left to it. A run without one (a baseline's, one request) is given the budget.
     fn run_keeping(
         &mut self,
         campaign: &Campaign<'_>,
         test: &TestCase,
         bounds: RunBounds,
         against: Option<&BaselineRecord>,
+        deadline: Option<Instant>,
     ) -> (TestEvidence, Executed) {
         let started = Instant::now();
-        let mut executed = self.execute_against(campaign, test, bounds, against, 0);
-        let (mut evidence, mut one_sided) = self.judge_with(campaign, test, &executed, None);
+        let budget = || match deadline {
+            Some(deadline) => ExecutionBudget {
+                time: deadline.saturating_duration_since(Instant::now()),
+                ..campaign.budget
+            },
+            None => campaign.budget,
+        };
+        let mut executed = self.execute_against(campaign, test, budget(), bounds, against, 0);
+        let mut marks = self.judge_marks(campaign, test, &executed, None);
+        let (mut evidence, mut one_sided) =
+            self.judge_marked(campaign, test, &executed, None, marks.clone());
+        let mut last_request = started.elapsed();
         // A difference on a channel of the stop set ends the request only where it is decided
-        // (Foldiboy round 3, A2): where the request ended at one its facts do not decide, it is
-        // made again, latching that difference and the ones before it of the set, and so on. The
-        // request is a function of the test and the probe's answers up to each point, so each
-        // request repeats the previous one up to its end and goes on past it.
+        // (Foldiboy round 3, A2): where the request ended at one its facts do not decide, the
+        // run goes on past it, to the chain's last request: the request that latches that
+        // difference and every later one of the set its facts do not decide, and ends at the
+        // first one they do (or at its paths' ends, a return, a bound or the clock). The request
+        // is a function of the test and the probe's answers up to each point, so the request
+        // latching `j` differences of the set repeats every request latching fewer up to its end
+        // and goes on past it.
+        //
+        // The chain is found by scouting: one request latching every difference of the set (the
+        // scout), whose marks at them ([`Trace::ending_marks`]) are, point for point, where each
+        // request latching fewer ends, judged as that request's own end is ([`Self::judge_marks`],
+        // [`undecided_end`]). Its first such mark past the request that ended undecided whose
+        // difference is not known undecided gives `K`, and the chain's last request is made once,
+        // latching `K`: it is the request a chain made one latch at a time ends with, so its
+        // evidence is that chain's by construction. Where no later mark is decided, the scout is
+        // itself that last request. A scout read no further (a failure, or no mark past the
+        // request's end) goes on one latch at a time, as does the restarting chain kept for tests
+        // ([`tests::RESTART_CHAIN`]).
+        //
+        // The chain is the program's one run on the mutant, so the clock (`time_ms`) bounds the
+        // chain, not each request: a request is given the time left to the deadline, none once
+        // it has passed, and the clock stops it as it stops a single request. Where it stops the
+        // request before the end of the previous one (with no mark past that one's: each mark of
+        // the previous request is a mark of this one, and its end this one's next), or stops the
+        // scout past the end of the chain's last request with no kill at a mark up to it (a kill
+        // there kills, [`Runtime::scout`]), the last request then having no time left, the chain
+        // went furthest at the previous request, and is that request stopped by the clock at its
+        // end: timed out, keeping its marks as they were judged, each in its own scope (kink-native
+        // `AnalysisScope::for_mark`, which the deadline does not cut: the facts at a mark are
+        // known at its point, so a kill there holds whatever later ends the request), with no
+        // later claim known, as a request that did not complete has none.
         let mut latches = 0;
+        let mut requests = 1;
+        #[cfg(not(test))]
+        let mut scouting = true;
+        #[cfg(test)]
+        let mut scouting = !tests::RESTART_CHAIN.with(std::cell::Cell::get);
         while against.is_some() && ended_undecided(&executed, &evidence) {
-            latches += 1;
-            executed = self.execute_against(campaign, test, bounds, against, latches);
-            (evidence, one_sided) = self.judge_with(campaign, test, &executed, None);
+            #[cfg(test)]
+            if let Some(pause) = tests::PAUSE_BEFORE_REREQUEST.with(std::cell::Cell::get) {
+                std::thread::sleep(pause);
+            }
+            let scouted = if scouting {
+                self.scout(
+                    campaign,
+                    test,
+                    &budget,
+                    bounds,
+                    against,
+                    latches,
+                    &mut requests,
+                )
+            } else {
+                None
+            };
+            let step = scouted.unwrap_or_else(|| {
+                scouting = false;
+                requests += 1;
+                let request = Instant::now();
+                let made =
+                    self.execute_against(campaign, test, budget(), bounds, against, latches + 1);
+                let marks = self.judge_marks(campaign, test, &made, None);
+                ChainStep {
+                    made,
+                    marks,
+                    latches: latches + 1,
+                    last: false,
+                    behind: false,
+                    took: request.elapsed(),
+                }
+            });
+            last_request = step.took;
+            let behind = step.behind
+                || matches!(&step.made.execution, Ok(execution) if execution.timed_out())
+                    && step.made.marks.len() <= executed.marks.len();
+            #[cfg(test)]
+            let behind = behind && !tests::NO_CLOCK_FALLBACK.with(std::cell::Cell::get);
+            if behind {
+                let modality = executed
+                    .execution
+                    .as_ref()
+                    .map_or(self.modality, AdaptedExecution::modality);
+                executed.execution = Ok(AdaptedExecution::stopped_by_clock(modality));
+                executed.cache.polls = None;
+                for mark in &mut marks {
+                    mark.contradicted_later = false;
+                }
+                (evidence, one_sided) =
+                    self.judge_marked(campaign, test, &executed, None, marks.clone());
+                break;
+            }
+            executed = step.made;
+            marks = step.marks;
+            latches = step.latches;
+            (evidence, one_sided) =
+                self.judge_marked(campaign, test, &executed, None, marks.clone());
+            if step.last {
+                break;
+            }
         }
         executed.cache.one_sided = one_sided;
         // Recording only (flow F-13): read from the execution the run already has.
@@ -6102,8 +6354,152 @@ impl Runtime {
             test_id: test.id.clone(),
             wall: started.elapsed(),
             census: LeafCensus::of(executed.execution.as_ref(), &self.functions),
+            requests,
+            last_request,
         });
         (evidence, executed)
+    }
+
+    /// The next request of a mutant's chain after the request latching `latches` differences of
+    /// the stop set ended at one undecided ([`Self::run_keeping`]), found by scouting: one request
+    /// latching every difference of the set, whose marks at them give the chain's last request.
+    /// The `j`-th such mark (from 0) is the point where the request latching `j` ends, with that
+    /// request's execution there; the first one past `latches` whose difference is not known to
+    /// be undecided ([`undecided_end`]) is the end of the chain's last request, which is then made,
+    /// latching `j`. Where there is none, the scout is the chain's last request: it latches
+    /// exactly the differences the request latching all of them would, and goes on as that one
+    /// does. Where the clock stopped the scout after such a mark, the scout stopped there is the
+    /// chain's last request where one of its marks up to it kills, cut at that mark (its marks up
+    /// to it, its trace right after it, the clock's execution); otherwise the last request has no
+    /// time left: the clock stopped the chain behind it ([`ChainStep::behind`]). `None` where the
+    /// scout tells nothing of the chain: it failed, or it completed with no mark at the end of the
+    /// request latching `latches`. `requests` counts the requests made.
+    #[allow(clippy::too_many_arguments)]
+    fn scout(
+        &mut self,
+        campaign: &Campaign<'_>,
+        test: &TestCase,
+        budget: &impl Fn() -> ExecutionBudget,
+        bounds: RunBounds,
+        against: Option<&BaselineRecord>,
+        latches: usize,
+        requests: &mut usize,
+    ) -> Option<ChainStep> {
+        *requests += 1;
+        let request = Instant::now();
+        let (scout, mut ending_traces) =
+            self.execute_keeping(campaign, test, budget(), bounds, against, usize::MAX, true);
+        let took = request.elapsed();
+        #[cfg(test)]
+        let fault = tests::SCOUT_FAULT.with(std::cell::Cell::take);
+        #[cfg(test)]
+        let scout = tests::faulted(scout, fault);
+        let timed_out = match &scout.execution {
+            Ok(execution) => execution.timed_out(),
+            Err(_) => return None,
+        };
+        let marks = self.judge_marks(campaign, test, &scout, None);
+        let ending = scout
+            .observed
+            .as_ref()
+            .map(|(trace, _)| trace.ending_marks().collect::<Vec<_>>())
+            .unwrap_or_default();
+        #[cfg(test)]
+        let ending = match fault {
+            Some(tests::ScoutFault::Short) => Vec::new(),
+            _ => ending,
+        };
+        let end = ending
+            .iter()
+            .enumerate()
+            .skip(latches + 1)
+            .find(|(_, mark)| marks.get(**mark).is_none_or(|mark| !undecided_end(mark)))
+            .map(|(end, _)| end);
+        #[cfg(test)]
+        let end = match fault {
+            Some(tests::ScoutFault::Early) if ending.len() > latches + 1 => Some(latches + 1),
+            _ => end,
+        };
+        match end {
+            // The clock stopped the scout past the end of the chain's last request. A difference
+            // decided at a mark kills whatever later ended the request, the clock included, and
+            // the scout is a request: where one of its marks up to that end kills (its first
+            // kill, [`Comparison::first_kill`], is the chain's), the scout stopped by the clock
+            // is the chain's last request, killed there. Otherwise the last request, which
+            // would end at that point, has no time left: the clock stopped the chain behind it.
+            //
+            // The scout taken as that request is the request the clock stopped right after the
+            // mark at that end (`at`): its evidence is what it knew there, and nothing past the
+            // point is read. Its marks are those up to `at`, each judged on its own execution
+            // (the facts known at its point); its trace is the one its probe had right after
+            // `at` (`ObservationProbe::take_ending_traces`), which holds no element, latch or
+            // end the scout met past the point; and its execution is the clock's, with no leaf
+            // or fact of its own. The facts a kill rests on are its mark's, so a kill up to `at`
+            // holds as it does in the request the chain made one latch at a time ends with, and
+            // a channel no kill reads is judged as that request stopped there would leave it.
+            // Where the trace at `at` was not kept (no probe), nothing locates the scout's
+            // channels at the point, and the chain falls back to its previous request.
+            Some(end) if timed_out => {
+                let at = ending[end];
+                let at_end = (end < ending_traces.len())
+                    .then(|| ending_traces.swap_remove(end))
+                    .filter(|_| scout.observed.is_some());
+                let killed = at_end.as_ref().is_some_and(|trace| {
+                    (0..=at).any(|mark| {
+                        marks.get(mark).is_some_and(|mark| mark.marked.kills())
+                            && !trace.pass_mark(mark)
+                    })
+                });
+                let (mut scout, mut marks) = (scout, marks);
+                #[cfg(test)]
+                let at_end =
+                    at_end.filter(|_| !tests::KEEP_SCOUT_PAST_END.with(std::cell::Cell::get));
+                if let Some(trace) = at_end.filter(|_| killed) {
+                    let modality = scout
+                        .execution
+                        .as_ref()
+                        .map_or(self.modality, AdaptedExecution::modality);
+                    scout.execution = Ok(AdaptedExecution::stopped_by_clock(modality));
+                    scout.cache.polls = None;
+                    scout.undecided = None;
+                    scout.values = None;
+                    scout.observed = Some((trace, true));
+                    scout.marks.truncate(at + 1);
+                    marks.truncate(at + 1);
+                }
+                Some(ChainStep {
+                    made: scout,
+                    marks,
+                    latches: end,
+                    last: true,
+                    behind: !killed,
+                    took,
+                })
+            }
+            Some(end) => {
+                *requests += 1;
+                let request = Instant::now();
+                let made = self.execute_against(campaign, test, budget(), bounds, against, end);
+                let marks = self.judge_marks(campaign, test, &made, None);
+                Some(ChainStep {
+                    made,
+                    marks,
+                    latches: end,
+                    last: false,
+                    behind: false,
+                    took: request.elapsed(),
+                })
+            }
+            None if !timed_out && ending.len() <= latches => None,
+            None => Some(ChainStep {
+                made: scout,
+                marks,
+                latches: ending.len(),
+                last: true,
+                behind: false,
+                took,
+            }),
+        }
     }
 
     /// The execution of one test and what is read from it alone: the stepped evidence when a
@@ -6126,7 +6522,14 @@ impl Runtime {
         test: &TestCase,
         max_work: Option<u64>,
     ) -> Executed {
-        self.execute_against(campaign, test, RunBounds::work(max_work), None, 0)
+        self.execute_against(
+            campaign,
+            test,
+            campaign.budget,
+            RunBounds::work(max_work),
+            None,
+            0,
+        )
     }
 
     /// [`Runtime::execute`], with the side's observation probe on a result run under an
@@ -6134,15 +6537,44 @@ impl Runtime {
     /// baseline's record `against` on a mutant's run ([`crate::observation`]). A mutant's run
     /// without a record to compare with (its baseline's run gave none) carries no probe. The
     /// probe latches the request's first `ending_latches` differences on a channel of its stop
-    /// set instead of ending at them (`ObservationProbe::with_ending_latches`, A2).
+    /// set instead of ending at them (`ObservationProbe::with_ending_latches`, A2). `budget` is
+    /// the campaign's, with the time left to the run ([`Runtime::run_keeping`]).
     fn execute_against(
         &mut self,
         campaign: &Campaign<'_>,
         test: &TestCase,
+        budget: ExecutionBudget,
         bounds: RunBounds,
         against: Option<&BaselineRecord>,
         ending_latches: usize,
     ) -> Executed {
+        self.execute_keeping(
+            campaign,
+            test,
+            budget,
+            bounds,
+            against,
+            ending_latches,
+            false,
+        )
+        .0
+    }
+
+    /// [`Self::execute_against`], also returning, where `keep_ending` and the run has a mutant's
+    /// probe, the trace right after each of its marks at a difference of its stop set
+    /// (`ObservationProbe::take_ending_traces`): what the request the clock stopped there keeps
+    /// of its channels. Empty otherwise.
+    #[allow(clippy::too_many_arguments)]
+    fn execute_keeping(
+        &mut self,
+        campaign: &Campaign<'_>,
+        test: &TestCase,
+        budget: ExecutionBudget,
+        bounds: RunBounds,
+        against: Option<&BaselineRecord>,
+        ending_latches: usize,
+        keep_ending: bool,
+    ) -> (Executed, Vec<Trace>) {
         stage_log::note(campaign, stage_log::Stage::Execute);
         let mut cache = RunCache {
             max_polls: bounds.max_polls,
@@ -6157,10 +6589,11 @@ impl Runtime {
         let mut observed = None;
         let mut values = None;
         let mut marks = Vec::new();
+        let mut ending_traces = Vec::new();
         let execution = if has_pattern {
             match self
                 .adapter
-                .execute_steps(&mut self.backend, test.start(), campaign.budget)
+                .execute_steps(&mut self.backend, test.start(), budget)
             {
                 Ok(Ok(stepped)) => {
                     let adapted = stepped.adapted.clone();
@@ -6173,7 +6606,7 @@ impl Runtime {
                         &mut self.backend,
                         &mut self.tables,
                         test.start(),
-                        campaign.budget,
+                        budget,
                         ResultRun {
                             modality: ResultModality::PathSet,
                             max_work: bounds.max_work,
@@ -6236,6 +6669,11 @@ impl Runtime {
                         )
                         .with_stops(stops)
                         .with_ending_latches(ending_latches);
+                        let probe = if keep_ending && against.is_some() {
+                            probe.keeping_ending_traces()
+                        } else {
+                            probe
+                        };
                         match capture {
                             Some(channels) => probe.with_values(channels),
                             None => probe,
@@ -6251,14 +6689,25 @@ impl Runtime {
                         &mut self.tables,
                         &test.id,
                         test.start(),
-                        campaign.budget,
+                        budget,
                         run,
                         request,
                         None,
                     );
                     let kept = probe.as_mut().and_then(ObservationProbe::take_values);
-                    (marked, asked, probe.map(ObservationProbe::finish), kept)
+                    let ending = probe
+                        .as_mut()
+                        .map(ObservationProbe::take_ending_traces)
+                        .unwrap_or_default();
+                    (
+                        marked,
+                        asked,
+                        probe.map(ObservationProbe::finish),
+                        (kept, ending),
+                    )
                 });
+            let (kept, ending) = kept;
+            ending_traces = ending;
             observed = trace.map(|trace| (trace, against.is_some()));
             values = kept;
             undecided = asked;
@@ -6274,15 +6723,18 @@ impl Runtime {
             .ok()
             .filter(|execution| !execution.timed_out())
             .map(AdaptedExecution::polls);
-        Executed {
-            execution,
-            pattern_failure,
-            cache,
-            undecided,
-            observed,
-            values,
-            marks,
-        }
+        (
+            Executed {
+                execution,
+                pattern_failure,
+                cache,
+                undecided,
+                observed,
+                values,
+                marks,
+            },
+            ending_traces,
+        )
     }
 
     /// The evidence of one executed test: its execution bridged with the campaign's classifier
@@ -6328,6 +6780,19 @@ impl Runtime {
         producing: Option<&DefinitionExclusions>,
     ) -> (TestEvidence, Vec<ExecutionTerminal>) {
         let marks = self.judge_marks(campaign, test, executed, producing);
+        self.judge_marked(campaign, test, executed, producing, marks)
+    }
+
+    /// [`Runtime::judge_with`] of `executed` whose marks are judged as `marks`
+    /// ([`Runtime::judge_marks`]).
+    fn judge_marked(
+        &mut self,
+        campaign: &Campaign<'_>,
+        test: &TestCase,
+        executed: &Executed,
+        producing: Option<&DefinitionExclusions>,
+        marks: Vec<JudgedMark>,
+    ) -> (TestEvidence, Vec<ExecutionTerminal>) {
         let one_sided =
             self.one_sided != OneSided::Off && test.initial_state.free_variables().is_empty();
         let mut terminals = Vec::new();
@@ -6703,21 +7168,37 @@ impl Runtime {
         let completed = matches!(&executed.execution, Ok(execution) if !execution.timed_out());
         let mut judged = Vec::with_capacity(executed.marks.len());
         for mark in &executed.marks {
+            // The mark's judgement is its own analysis (kink-native `AnalysisScope::for_mark`):
+            // bounded by the work bound alone, whatever the clock did to the request after the
+            // point. A cut of it, or of its leaves' feasibility, leaves the mark undecided:
+            // neither a kill nor a difference that ends anything.
+            let scope = kink_native::execution::AnalysisScope::for_mark();
             let (evidence, _) =
                 self.judge_with(campaign, test, &at(mark.execution.clone()), producing);
-            let known = marked(&evidence);
+            let cut =
+                mark.analysis_cut.is_some() || scope.and_then(|scope| scope.finish()).is_some();
+            let known = if cut {
+                Marked {
+                    facts: None,
+                    sides: false,
+                }
+            } else {
+                marked(&evidence)
+            };
             let later_claims = completed
                 && executed.execution.as_ref().is_ok_and(|execution| {
                     execution.facts().contradicted_claims != mark.facts.contradicted_claims
                 });
             let contradicted_later = later_claims && known.kills() && {
+                // Reported only: a cut leaves it unreported.
+                let scope = kink_native::execution::AnalysisScope::for_mark();
                 let (given, _) = self.judge_with(
                     campaign,
                     test,
                     &at(mark.execution_given(&executed.execution)),
                     producing,
                 );
-                !marked(&given).kills()
+                scope.and_then(|scope| scope.finish()).is_none() && !marked(&given).kills()
             };
             judged.push(JudgedMark {
                 marked: known,
@@ -7578,6 +8059,11 @@ mod tests {
         /// backend's.
         pub(super) static STACK_STOP_JUDGEMENTS: std::cell::Cell<bool> =
             const { std::cell::Cell::new(false) };
+        /// Whether every judgement kink makes of a run on this thread ([`judgement`]) first polls
+        /// k-rust's interruption point until a stop is raised, as a judgement that does not end
+        /// does: only a mutant cell's analysis bounds (kink-native `AnalysisScope`) end it.
+        pub(super) static SPIN_JUDGEMENTS: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
         /// Whether every mutant load prepared on this thread ([`prepare_mutant`]) reads as one
         /// that met a stack stop (`load_stack_stops`), a definition-level exclusion.
         pub(super) static STACK_STOPPED_MUTANT_LOADS: std::cell::Cell<bool> =
@@ -7590,6 +8076,62 @@ mod tests {
         /// discarded.
         pub(super) static CANCELLED_MADE: std::cell::RefCell<Vec<SideRun>> =
             const { std::cell::RefCell::new(Vec::new()) };
+        /// A pause on this thread before each request of a mutant's run after its first
+        /// ([`Runtime::run_keeping`]), as a chain whose earlier requests took that much longer.
+        pub(super) static PAUSE_BEFORE_REREQUEST: std::cell::Cell<Option<std::time::Duration>> =
+            const { std::cell::Cell::new(None) };
+        /// Whether a mutant's chain of requests on this thread keeps a request the clock stopped
+        /// behind the end of the previous one as it gave it ([`Runtime::run_keeping`]), as a chain
+        /// without the fallback to the previous request would.
+        pub(super) static NO_CLOCK_FALLBACK: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
+        /// Whether a mutant's chain of requests on this thread is made one latch at a time, each
+        /// request restarting from the initial state, instead of by scouting
+        /// ([`Runtime::run_keeping`]).
+        pub(super) static RESTART_CHAIN: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
+        /// What the next scout made on this thread meets ([`Runtime::scout`], [`faulted`]).
+        pub(super) static SCOUT_FAULT: std::cell::Cell<Option<ScoutFault>> =
+            const { std::cell::Cell::new(None) };
+        /// Whether a scout the clock stopped, taken as the chain's last request on this thread,
+        /// keeps what it met past that request's end ([`Runtime::scout`]), as a scout not cut
+        /// there would.
+        pub(super) static KEEP_SCOUT_PAST_END: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
+    }
+
+    /// What a scout meets in a test ([`SCOUT_FAULT`]).
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    pub(super) enum ScoutFault {
+        /// It fails.
+        Fails,
+        /// It completes with no mark of the stop set, short of the end of the request before it.
+        Short,
+        /// The clock stops it at its end, after every mark it made.
+        ClockAtEnd,
+        /// Its first mark of the stop set past the request before it is read as decided, as a
+        /// cut analysis may leave the mark while the request ending there is undecided.
+        Early,
+    }
+
+    /// `scout` as `fault` leaves it ([`ScoutFault`]): failed, or stopped by the clock at its end,
+    /// with its marks (`AdaptedExecution::stopped_by_clock`).
+    pub(super) fn faulted(mut scout: Executed, fault: Option<ScoutFault>) -> Executed {
+        match fault {
+            Some(ScoutFault::Fails) => {
+                scout.execution = Err(ExecutionAdapterFailure::Backend("a failed scout".into()));
+            }
+            Some(ScoutFault::ClockAtEnd) => {
+                let modality = scout
+                    .execution
+                    .as_ref()
+                    .map_or(ResultModality::PathSet, AdaptedExecution::modality);
+                scout.execution = Ok(AdaptedExecution::stopped_by_clock(modality));
+                scout.cache.polls = None;
+            }
+            _ => {}
+        }
+        scout
     }
 
     /// CF-33d: a judgement of a run the backend refuses leaves its slots unknown for a reason
@@ -7807,7 +8349,7 @@ mod tests {
                 use kink_native::feasibility::LeafFeasibility;
                 let validator = NativeValidator::bind(
                     input_test_support::load_path(
-                        &std::path::Path::new(input_test_support::DIR).join("counter.k"),
+                        &input_test_support::dir().join("counter.k"),
                         "COUNTER",
                     ),
                     k_rust::kompile::CompileOptions::default(),
@@ -8100,7 +8642,7 @@ mod tests {
                 use kink_native::feasibility::LeafFeasibility;
                 let validator = NativeValidator::bind(
                     input_test_support::load_path(
-                        &std::path::Path::new(input_test_support::DIR).join("counter.k"),
+                        &input_test_support::dir().join("counter.k"),
                         "COUNTER",
                     ),
                     k_rust::kompile::CompileOptions::default(),
@@ -8710,10 +9252,7 @@ mod tests {
             .stack_size(16 * 1024 * 1024)
             .spawn(move || {
                 let validator = NativeValidator::bind(
-                    input_test_support::load_path(
-                        &std::path::Path::new(input_test_support::DIR).join(file),
-                        module,
-                    ),
+                    input_test_support::load_path(&input_test_support::dir().join(file), module),
                     k_rust::kompile::CompileOptions::default(),
                 );
                 let compiled = validator.compile_baseline().unwrap();
@@ -8768,7 +9307,7 @@ mod tests {
             .stack_size(64 * 1024 * 1024)
             .spawn(|| {
                 use input_test_support as support;
-                let dir = std::path::Path::new(support::DIR).join("r0c");
+                let dir = support::dir().join("r0c");
                 let compile = |file: &str| {
                     NativeValidator::bind(
                         support::load_path(&dir.join(file), "A12"),
@@ -8941,7 +9480,7 @@ mod tests {
         use kink_patch::{Edit, SelectionPolicy, SiteSelector, TermRef, derive_sites, select};
         let validator = NativeValidator::bind(
             input_test_support::load_path(
-                &std::path::Path::new(input_test_support::DIR).join("partialreq.k"),
+                &input_test_support::dir().join("partialreq.k"),
                 "TV01UNSAT",
             ),
             k_rust::kompile::CompileOptions::default(),
@@ -9204,8 +9743,7 @@ mod tests {
 
                 let plainq = NativeValidator::bind(
                     input_test_support::load_path(
-                        &std::path::Path::new(input_test_support::DIR)
-                            .join("../flow/findings/r3-plainq/spec.k"),
+                        &input_test_support::dir().join("../flow/findings/r3-plainq/spec.k"),
                         "PQ",
                     ),
                     k_rust::kompile::CompileOptions::default(),
@@ -9241,7 +9779,7 @@ mod tests {
         std::thread::Builder::new()
             .stack_size(64 * 1024 * 1024)
             .spawn(|| {
-                let dir = std::path::Path::new(input_test_support::DIR).join("overload");
+                let dir = input_test_support::dir().join("overload");
                 let validator = |file: &str| {
                     NativeValidator::bind(
                         input_test_support::load_path(&dir.join(file), "AW"),
@@ -9565,7 +10103,7 @@ mod tests {
             .stack_size(64 * 1024 * 1024)
             .spawn(|| {
                 use input_test_support as support;
-                let dir = std::path::Path::new(support::DIR).join("overload");
+                let dir = support::dir().join("overload");
                 let validator = |file: &str| {
                     NativeValidator::bind(
                         support::load_path(&dir.join(file), "TICK"),
@@ -9762,6 +10300,1019 @@ mod tests {
     mod kink_tier {
         use super::*;
 
+        /// A mutant cell whose post-run analysis does not end (every judgement kink makes of it
+        /// polls until stopped: `SPIN_JUDGEMENTS`, which leaves a baseline's judgements, made
+        /// outside any cell's scope, as they are) ends by its run's deadline as a `timeout`, or,
+        /// with a deadline far off, by its work bound as `unknown` (`analysis-bound`): never a
+        /// kill and never an agreement, whatever the cut judgements returned. The same campaign
+        /// without the switch judges every cell, and the baseline is the same in all three.
+        #[test]
+        #[ignore = "kink"]
+        fn a_mutant_cell_whose_analysis_does_not_end_is_cut_by_its_deadline_or_work_bound() {
+            use k_rust::kast::{Sort, Term};
+            use kink_patch::{Discovery, Edit, SiteSelector, TermRef, derive_sites, select};
+            std::thread::Builder::new()
+                .stack_size(16 * 1024 * 1024)
+                .spawn(|| {
+                    let validator = NativeValidator::bind(
+                        input_test_support::load("counter.k"),
+                        k_rust::kompile::CompileOptions::default(),
+                    );
+                    let baseline = validator.baseline();
+                    let at = input_test_support::rule(baseline, "COUNTER.branch");
+                    let term_at = TermRef::new(at, [1]);
+                    let discovery = Discovery::empty(baseline, false, false)
+                        .union(
+                            &derive_sites(
+                                baseline,
+                                "site",
+                                &[
+                                    SiteSelector::RuleLabel("COUNTER.branch".into()),
+                                    SiteSelector::Path(vec![1]),
+                                ],
+                            )
+                            .unwrap(),
+                        )
+                        .unwrap();
+                    let patch = Patch::new(vec![Edit::ReplaceTerm {
+                        expected: baseline.term(&term_at).unwrap().clone(),
+                        at: term_at,
+                        replacement: Term::Token {
+                            token: "false".into(),
+                            sort: Sort::new("Bool"),
+                        },
+                    }])
+                    .unwrap();
+                    let generation = select(&discovery, kink_patch::SelectionPolicy::Each, 1)
+                        .unwrap()
+                        .fold("requires-false", |_| patch.clone())
+                        .unwrap();
+                    let z = |b: &str| Pattern::DomainValue {
+                        sort: k_rust::kompile::initial_configuration::kore_sort("SortBool"),
+                        value: b.into(),
+                    };
+                    let tests = ["true", "false"].map(|b| TestCase {
+                        start_readings: Vec::new(),
+                        id: format!("choose-{b}"),
+                        initial_state: input_test_support::initial_state(
+                            input_test_support::app("Lblchoose", vec![z(b)]),
+                            "SortControl",
+                        ),
+                        oracles: vec![
+                            OracleDeclaration::new(
+                                CrashPolicy::CompareIdentity,
+                                Projection::State(StateProjection::WholeTerm),
+                            )
+                            .unwrap(),
+                        ],
+                    });
+                    let run = |time: std::time::Duration, spin: bool| {
+                        let campaign = Campaign {
+                            validator: &validator,
+                            module: "COUNTER",
+                            observation: &[],
+                            classify: &|_| ExecutionTerminalKind::Normal,
+                            tests: &tests,
+                            budget: ExecutionBudget {
+                                time,
+                                max_depth: Some(32),
+                                max_simplification_iterations: 1000,
+                                max_breadth: None,
+                            },
+                        };
+                        SPIN_JUDGEMENTS.with(|on| on.set(spin));
+                        let started = Instant::now();
+                        let run = run_campaign(&campaign, &generation, ScheduleMode::Full);
+                        SPIN_JUDGEMENTS.with(|on| on.set(false));
+                        (run.unwrap(), started.elapsed())
+                    };
+                    let runs = |run: &CampaignRun| {
+                        run.mutants[0]
+                            .evidence
+                            .iter()
+                            .map(|evidence| evidence.run.clone())
+                            .collect::<Vec<_>>()
+                    };
+                    let long = std::time::Duration::from_secs(600);
+                    let (judged, _) = run(long, false);
+                    assert_eq!(judged.mutants.len(), 1);
+                    let judged_runs = runs(&judged);
+                    assert_eq!(judged_runs.len(), 2, "{judged_runs:?}");
+                    assert!(
+                        judged_runs
+                            .iter()
+                            .all(|run| matches!(run, SideRun::Sides { .. })),
+                        "{judged_runs:?}"
+                    );
+
+                    // Short enough that the clock cuts before the work bound (10M polls of a spin take longer),
+                    // whether it cuts the run or its analysis: either is a time limit of the cell.
+                    let short = std::time::Duration::from_millis(100);
+                    let (clocked, elapsed) = run(short, true);
+                    assert_eq!(clocked.baseline, judged.baseline);
+                    assert_eq!(
+                        runs(&clocked),
+                        vec![SideRun::Failed(ExecutionFailureKind::TimeLimit); 2]
+                    );
+                    assert_eq!(clocked.mutants[0].report.status, MutantStatus::Timeout);
+                    // Each cell ends by its deadline (with a few seconds' slack for the load, the
+                    // baseline and the mutant's compilation), never after a spin without end.
+                    assert!(
+                        elapsed < short * 2 + std::time::Duration::from_secs(60),
+                        "{elapsed:?}"
+                    );
+
+                    let (bounded, _) = run(long, true);
+                    assert_eq!(bounded.baseline, judged.baseline);
+                    assert_eq!(
+                        runs(&bounded),
+                        vec![SideRun::Failed(ExecutionFailureKind::AnalysisBound); 2]
+                    );
+                    assert_eq!(bounded.mutants[0].report.status, MutantStatus::Unknown);
+                })
+                .unwrap()
+                .join()
+                .unwrap();
+        }
+
+        /// How a mutant's chain of requests is made in [`chained`] ([`Runtime::run_keeping`]).
+        #[derive(Clone, Copy, Default)]
+        struct ChainSwitches {
+            /// The pause before each request after the first ([`PAUSE_BEFORE_REREQUEST`]).
+            pause: Option<std::time::Duration>,
+            /// [`NO_CLOCK_FALLBACK`].
+            no_clock_fallback: bool,
+            /// [`RESTART_CHAIN`].
+            restart: bool,
+            /// [`SCOUT_FAULT`].
+            fault: Option<ScoutFault>,
+            /// [`KEEP_SCOUT_PAST_END`].
+            keep_past_end: bool,
+        }
+
+        /// The one test of `file` (main module `module`): `<k> program </k>`, then `cells`, each
+        /// 0 but `<n>`, from 20, under discard.k's slot, an exit-stop slot comparing crashes. Its
+        /// mutant has the rules `deleted` deleted, and runs under the point classes `classes`
+        /// (name, rules after which, cell read), the test's stop set `stops` and the time budget
+        /// `time`, its chain of requests made under `switches` ([`Runtime::run_keeping`]).
+        /// The campaign's run, the mutant's recording of the test and the call's wall time.
+        #[allow(clippy::too_many_arguments)]
+        fn chained(
+            file: &'static str,
+            module: &'static str,
+            program: &'static str,
+            cells: &'static [&'static str],
+            deleted: &'static [&'static str],
+            classes: &'static [(&'static str, &'static [&'static str], &'static str)],
+            stops: Option<&'static [&'static str]>,
+            time: std::time::Duration,
+            switches: ChainSwitches,
+        ) -> (CampaignRun, RunRecording, std::time::Duration) {
+            use kink_patch::{Edit, SiteSelector, derive_sites, select};
+            std::thread::Builder::new()
+                .stack_size(256 << 20)
+                .spawn(move || {
+                    let validator = NativeValidator::bind(
+                        input_test_support::load_path(
+                            &input_test_support::dir().join(file),
+                            module,
+                        ),
+                        k_rust::kompile::CompileOptions::default(),
+                    );
+                    let baseline = validator.baseline();
+                    let patch = Patch::new(
+                        deleted
+                            .iter()
+                            .map(|rule| Edit::DeleteSentence {
+                                at: input_test_support::rule(baseline, rule),
+                            })
+                            .collect(),
+                    )
+                    .unwrap();
+                    // One candidate whose origin is the sites of every deleted rule.
+                    let discovery = deleted.iter().fold(
+                        kink_patch::Discovery::empty(baseline, false, false),
+                        |discovery, rule| {
+                            discovery
+                                .union(
+                                    &derive_sites(
+                                        baseline,
+                                        "site",
+                                        &[
+                                            SiteSelector::RuleLabel((*rule).into()),
+                                            SiteSelector::Path(vec![0]),
+                                        ],
+                                    )
+                                    .unwrap(),
+                                )
+                                .unwrap()
+                        },
+                    );
+                    let generation = select(&discovery, kink_patch::SelectionPolicy::AllMatches, 1)
+                        .unwrap()
+                        .fold("chain", |_| patch.clone())
+                        .unwrap();
+                    assert_eq!(generation.candidates().len(), 1);
+                    let initial = input_test_support::initial_state(
+                        input_test_support::app(program, Vec::new()),
+                        "SortCmd",
+                    );
+                    let Pattern::Application { symbol, arguments } = &initial else {
+                        unreachable!("a configuration is an application");
+                    };
+                    let mut held = vec![arguments[0].clone()];
+                    held.extend(cells.iter().map(|cell| {
+                        input_test_support::app(
+                            &format!("Lbl'-LT-'{cell}'-GT-'"),
+                            vec![input_test_support::int(if *cell == "n" { 20 } else { 0 })],
+                        )
+                    }));
+                    held.push(arguments[1].clone());
+                    let tests = [TestCase {
+                        id: "t".into(),
+                        initial_state: Pattern::Application {
+                            symbol: symbol.clone(),
+                            arguments: held,
+                        },
+                        start_readings: Vec::new(),
+                        oracles: vec![
+                            OracleDeclaration::new(
+                                CrashPolicy::CompareIdentity,
+                                Projection::State(StateProjection::ExitStop {
+                                    exit_code_cell: None,
+                                }),
+                            )
+                            .unwrap(),
+                        ],
+                    }];
+                    let campaign = Campaign {
+                        validator: &validator,
+                        module,
+                        observation: &[],
+                        classify: &|_| ExecutionTerminalKind::Normal,
+                        tests: &tests,
+                        budget: ExecutionBudget {
+                            time,
+                            max_depth: Some(8),
+                            max_simplification_iterations: 10_000,
+                            max_breadth: None,
+                        },
+                    };
+                    let points = classes
+                        .iter()
+                        .map(|(name, after, cell)| crate::PointClass {
+                            name: (*name).into(),
+                            before: BTreeSet::new(),
+                            after: after.iter().map(|rule| (*rule).to_owned()).collect(),
+                            cells: vec![(*cell).into()],
+                            stutter: crate::Stutter::Collapse,
+                        })
+                        .collect();
+                    let mut observe = Observe::new(points, Vec::new()).unwrap();
+                    if let Some(stops) = stops {
+                        observe = observe
+                            .with_test_stops("t", stops.iter().map(|name| (*name).to_owned()));
+                    }
+                    let options = CampaignOptions {
+                        schedule: ScheduleMode::Full,
+                        selection: SelectionPolicy::None,
+                        share_evidence: false,
+                        run: RunOptions {
+                            observe,
+                            ..RunOptions::default()
+                        },
+                        compile_workers: 1,
+                    };
+                    let mut session = BaselineSession::new(&validator);
+                    PAUSE_BEFORE_REREQUEST.with(|at| at.set(switches.pause));
+                    NO_CLOCK_FALLBACK.with(|at| at.set(switches.no_clock_fallback));
+                    RESTART_CHAIN.with(|at| at.set(switches.restart));
+                    SCOUT_FAULT.with(|at| at.set(switches.fault));
+                    KEEP_SCOUT_PAST_END.with(|at| at.set(switches.keep_past_end));
+                    let started = Instant::now();
+                    let run = run_campaign_multi_with(
+                        &campaign,
+                        std::slice::from_ref(&generation),
+                        &options,
+                        &mut session,
+                    );
+                    let wall = started.elapsed();
+                    PAUSE_BEFORE_REREQUEST.with(|at| at.set(None));
+                    NO_CLOCK_FALLBACK.with(|at| at.set(false));
+                    RESTART_CHAIN.with(|at| at.set(false));
+                    SCOUT_FAULT.with(|at| at.set(None));
+                    KEEP_SCOUT_PAST_END.with(|at| at.set(false));
+                    let run = run.unwrap();
+                    let recording = session
+                        .last_call()
+                        .mutants
+                        .first()
+                        .and_then(|(_, runs)| runs.first())
+                        .cloned()
+                        .unwrap_or_else(|| panic!("no live mutant run: {run:?}"));
+                    (run, recording, wall)
+                })
+                .unwrap()
+                .join()
+                .unwrap()
+        }
+
+        /// The clock (`time_ms`) bounds a mutant's run, which is its chain of requests (A2), not
+        /// each request. discard.k with its lemma deleted: the mutant's request ends at the
+        /// difference of `finished` after `finish`, in a state that holds `⌈f(20)⌉`, which
+        /// nothing decides, so it is made again, latching it, and goes on to the depth bound: two
+        /// requests, the mutant `unknown`. With a pause before the second request that takes the
+        /// cell past its deadline (as a chain whose earlier requests took that long), the second
+        /// request is given no time: the clock stops it as it stops a single request, so the cell
+        /// is a `timeout` by about the time budget, where a request given the budget of its own
+        /// would have run on and left the mutant `unknown`.
+        #[test]
+        #[ignore = "kink"]
+        fn a_chain_past_its_deadline_is_a_timeout() {
+            // Scouted and restarted alike ([`RESTART_CHAIN`]).
+            for restart in [false, true] {
+                a_chain_past_its_deadline_is_a_timeout_chained(restart);
+            }
+        }
+
+        fn a_chain_past_its_deadline_is_a_timeout_chained(restart: bool) {
+            const DISCARD: (&str, &str, &str, &[&str]) =
+                ("discard.k", "DISCARD", "Lblrun", &["n", "junk"]);
+            const FINISHED: &[(&str, &[&str], &str)] = &[("finished", &["DISCARD.finish"], "n")];
+            let chain = |time, switches| {
+                let (file, module, program, cells) = DISCARD;
+                chained(
+                    file,
+                    module,
+                    program,
+                    cells,
+                    &["DISCARD.fceil"],
+                    FINISHED,
+                    None,
+                    time,
+                    ChainSwitches {
+                        restart,
+                        ..switches
+                    },
+                )
+            };
+            let (open, recording, _) = chain(
+                std::time::Duration::from_secs(600),
+                ChainSwitches::default(),
+            );
+            assert_eq!(open.mutants[0].report.status, MutantStatus::Unknown);
+            assert_eq!(recording.requests, 2, "{recording:?}");
+
+            let time = std::time::Duration::from_secs(20);
+            let (clocked, recording, _) = chain(
+                time,
+                ChainSwitches {
+                    pause: Some(time),
+                    ..ChainSwitches::default()
+                },
+            );
+            assert_eq!(
+                clocked.mutants[0].evidence[0].run,
+                SideRun::Failed(ExecutionFailureKind::TimeLimit)
+            );
+            assert_eq!(clocked.mutants[0].report.status, MutantStatus::Timeout);
+            assert_eq!(recording.requests, 2, "{recording:?}");
+            // The pause took the chain to its deadline, and the second request ended at once.
+            assert!(recording.wall >= time, "{recording:?}");
+            assert!(
+                recording.last_request < std::time::Duration::from_secs(10),
+                "{recording:?}"
+            );
+        }
+
+        /// A kill at a mark holds whatever later ends the request, the clock included, also where
+        /// the clock stops the chain of requests. chain.k with `bump` and the lemma deleted, under
+        /// the stop set `finished`: the mutant's `started` (`<m>` after `ready`) is 0
+        /// where the baseline's is 1, a decided difference outside the set, which the request
+        /// latches at its mark 0 and goes on; it ends at the difference of `finished` after
+        /// `finish`, which `⌈f(20)⌉` leaves undecided, so it is made again. With a pause that
+        /// takes the cell past its deadline before the second request, the clock stops the chain
+        /// past the first request's end: the chain is that request stopped by the clock there, a
+        /// timed-out request whose mark kills, so the mutant is killed at `started` 0 as without
+        /// the pause.
+        #[test]
+        #[ignore = "kink"]
+        fn a_chain_the_clock_stops_keeps_the_kill_at_its_mark() {
+            // Scouted and restarted alike ([`RESTART_CHAIN`]).
+            for restart in [false, true] {
+                a_chain_the_clock_stops_keeps_the_kill_at_its_mark_chained(restart);
+            }
+        }
+
+        fn a_chain_the_clock_stops_keeps_the_kill_at_its_mark_chained(restart: bool) {
+            const CLASSES: &[(&str, &[&str], &str)] = &[
+                ("started", &["CHAIN.ready"], "m"),
+                ("finished", &["CHAIN.finish"], "n"),
+            ];
+            let chain = |time, switches| {
+                chained(
+                    "chain.k",
+                    "CHAIN",
+                    "Lblbegin",
+                    &["m", "n", "junk"],
+                    &["CHAIN.bump", "CHAIN.fceil"],
+                    CLASSES,
+                    Some(&["finished"]),
+                    time,
+                    ChainSwitches {
+                        restart,
+                        ..switches
+                    },
+                )
+            };
+            let position = |run: &CampaignRun| match &run.mutants[0].evidence[0].notes.observation {
+                Some(Observation::Compared(comparison)) => comparison
+                    .verdict
+                    .as_ref()
+                    .and_then(|verdict| verdict.position.clone()),
+                other => panic!("no comparison: {other:?}"),
+            };
+            let (whole, recording, _) = chain(
+                std::time::Duration::from_secs(600),
+                ChainSwitches::default(),
+            );
+            assert_eq!(
+                whole.mutants[0].report.status,
+                MutantStatus::Killed,
+                "{:?}",
+                whole.mutants[0]
+            );
+            assert_eq!(recording.requests, 2, "{recording:?}");
+            let killed_at = position(&whole);
+            assert_eq!(
+                killed_at.as_ref().map(|at| (at.channel.as_str(), at.index)),
+                Some(("started", 0))
+            );
+
+            let time = std::time::Duration::from_secs(20);
+            let (clocked, recording, _) = chain(
+                time,
+                ChainSwitches {
+                    pause: Some(time),
+                    ..ChainSwitches::default()
+                },
+            );
+            assert_eq!(
+                clocked.mutants[0].report.status,
+                MutantStatus::Killed,
+                "{:?}",
+                clocked.mutants[0]
+            );
+            assert_eq!(recording.requests, 2, "{recording:?}");
+            assert_eq!(position(&clocked), killed_at);
+            let request = clocked.mutants[0].evidence[0]
+                .notes
+                .outcome
+                .as_deref()
+                .and_then(|outcome| outcome.evidence.as_ref())
+                .expect("the request's own evidence");
+            assert_eq!(
+                request.run,
+                SideRun::Failed(ExecutionFailureKind::TimeLimit),
+                "{request:?}"
+            );
+        }
+
+        /// The chain's fallback when the clock stops a request behind the end of the previous
+        /// one ([`Runtime::run_keeping`], `AdaptedExecution::stopped_by_clock`): chain.k as in
+        /// [`a_chain_the_clock_stops_keeps_the_kill_at_its_mark`], whose second request, given no
+        /// time, reaches no mark. With the fallback the chain is its first request stopped by the
+        /// clock at its end, whose mark 0 kills at `started` 0; without it the chain would be the
+        /// second request as the clock left it, a timed-out request with no mark, a `timeout`.
+        #[test]
+        #[ignore = "kink"]
+        fn a_chain_the_clock_stops_behind_its_last_request_is_that_request_stopped() {
+            // Scouted and restarted alike ([`RESTART_CHAIN`]).
+            for restart in [false, true] {
+                a_chain_the_clock_stops_behind_its_last_request_is_that_request_stopped_chained(
+                    restart,
+                );
+            }
+        }
+
+        fn a_chain_the_clock_stops_behind_its_last_request_is_that_request_stopped_chained(
+            restart: bool,
+        ) {
+            const CLASSES: &[(&str, &[&str], &str)] = &[
+                ("started", &["CHAIN.ready"], "m"),
+                ("finished", &["CHAIN.finish"], "n"),
+            ];
+            let time = std::time::Duration::from_secs(20);
+            let chain = |no_clock_fallback| {
+                chained(
+                    "chain.k",
+                    "CHAIN",
+                    "Lblbegin",
+                    &["m", "n", "junk"],
+                    &["CHAIN.bump", "CHAIN.fceil"],
+                    CLASSES,
+                    Some(&["finished"]),
+                    time,
+                    ChainSwitches {
+                        pause: Some(time),
+                        no_clock_fallback,
+                        restart,
+                        ..ChainSwitches::default()
+                    },
+                )
+            };
+            let request = |run: &CampaignRun| {
+                run.mutants[0].evidence[0]
+                    .notes
+                    .outcome
+                    .as_deref()
+                    .and_then(|outcome| outcome.evidence.clone())
+            };
+
+            let (fallen_back, recording, _) = chain(false);
+            assert_eq!(
+                fallen_back.mutants[0].report.status,
+                MutantStatus::Killed,
+                "{:?}",
+                fallen_back.mutants[0]
+            );
+            assert_eq!(recording.requests, 2, "{recording:?}");
+            let own = request(&fallen_back).expect("the request's own evidence");
+            assert_eq!(own.run, SideRun::Failed(ExecutionFailureKind::TimeLimit));
+            assert_eq!(own.notes.polls, None, "{own:?}");
+
+            let (kept, recording, _) = chain(true);
+            assert_eq!(
+                kept.mutants[0].report.status,
+                MutantStatus::Timeout,
+                "{:?}",
+                kept.mutants[0]
+            );
+            assert_eq!(recording.requests, 2, "{recording:?}");
+        }
+
+        /// The fields in which `a` and `b`, evidence of one test from two runs, differ, by name,
+        /// the request's own evidence (`notes.outcome`) included; the traces are compared but for
+        /// the handles they hold, which no two runs share (`Trace::eq_but_handles`). Empty where
+        /// they are equal.
+        fn evidence_differences(a: &TestEvidence, b: &TestEvidence) -> Vec<String> {
+            let mut differ = Vec::new();
+            let mut field = |name: &str, equal: bool| {
+                if !equal {
+                    differ.push(name.to_owned());
+                }
+            };
+            // Every field, so a field added to either struct is compared too.
+            let TestEvidence {
+                test_id: _,
+                run: _,
+                notes: _,
+                ends: _,
+                undefined_steps: _,
+                one_sided_ends: _,
+                stop_ends: _,
+                end_readings: _,
+                payloads: _,
+            } = a;
+            let RunNotes {
+                contradicted_claims: _,
+                short_circuit_readings: _,
+                smt_unknowns: _,
+                decider_smt_unknowns: _,
+                leaf_contradiction: _,
+                across: _,
+                unjudged: _,
+                incomplete_leaves: _,
+                stop_condition: _,
+                observation: _,
+                polls: _,
+                max_polls: _,
+                poll_bound: _,
+                determinacy: _,
+                outcome: _,
+            } = &a.notes;
+            field("run", a.run == b.run);
+            field("ends", a.ends == b.ends);
+            field("undefined_steps", a.undefined_steps == b.undefined_steps);
+            field("one_sided_ends", a.one_sided_ends == b.one_sided_ends);
+            field("stop_ends", a.stop_ends == b.stop_ends);
+            field("end_readings", a.end_readings == b.end_readings);
+            field("payloads", a.payloads == b.payloads);
+            field("test_id", a.test_id == b.test_id);
+            let (x, y) = (&a.notes, &b.notes);
+            field(
+                "notes.short_circuit_readings",
+                x.short_circuit_readings == y.short_circuit_readings,
+            );
+            field(
+                "notes.leaf_contradiction",
+                x.leaf_contradiction == y.leaf_contradiction,
+            );
+            field("notes.across", x.across == y.across);
+            field("notes.unjudged", x.unjudged == y.unjudged);
+            field("notes.stop_condition", x.stop_condition == y.stop_condition);
+            field(
+                "notes.contradicted_claims",
+                x.contradicted_claims == y.contradicted_claims,
+            );
+            field("notes.smt_unknowns", x.smt_unknowns == y.smt_unknowns);
+            field(
+                "notes.decider_smt_unknowns",
+                x.decider_smt_unknowns == y.decider_smt_unknowns,
+            );
+            field(
+                "notes.incomplete_leaves",
+                x.incomplete_leaves == y.incomplete_leaves,
+            );
+            field("notes.polls", x.polls == y.polls);
+            field("notes.max_polls", x.max_polls == y.max_polls);
+            field("notes.poll_bound", x.poll_bound == y.poll_bound);
+            field("notes.determinacy", x.determinacy == y.determinacy);
+            match (&x.observation, &y.observation) {
+                (Some(Observation::Compared(x)), Some(Observation::Compared(y))) => {
+                    let Comparison {
+                        trace: _,
+                        leaf: _,
+                        every: _,
+                        marks: _,
+                        verdict: _,
+                    } = x;
+                    field("observation.trace", x.trace.eq_but_handles(&y.trace));
+                    field("observation.leaf", x.leaf == y.leaf);
+                    field("observation.every", x.every == y.every);
+                    field("observation.marks", x.marks == y.marks);
+                    field("observation.verdict", x.verdict == y.verdict);
+                }
+                (x, y) => field("observation", x == y),
+            }
+            match (&x.outcome, &y.outcome) {
+                (Some(x), Some(y)) => {
+                    let Outcome {
+                        extent: _,
+                        evidence: _,
+                        one_sided: _,
+                        outcomes: _,
+                        diverged: _,
+                        channels: _,
+                        contradicted_later: _,
+                    } = x.as_ref();
+                    field("outcome.extent", x.extent == y.extent);
+                    field("outcome.diverged", x.diverged == y.diverged);
+                    field("outcome.one_sided", x.one_sided == y.one_sided);
+                    field("outcome.outcomes", x.outcomes == y.outcomes);
+                    field("outcome.channels", x.channels == y.channels);
+                    field(
+                        "outcome.contradicted_later",
+                        x.contradicted_later == y.contradicted_later,
+                    );
+                    match (&x.evidence, &y.evidence) {
+                        (Some(x), Some(y)) => differ.extend(
+                            evidence_differences(x, y)
+                                .into_iter()
+                                .map(|name| format!("outcome.evidence.{name}")),
+                        ),
+                        (x, y) => field("outcome.evidence", x == y),
+                    }
+                }
+                (x, y) => field("outcome", x == y),
+            }
+            differ
+        }
+
+        /// Scouting makes the chain's last request a chain made one latch at a time ends with
+        /// ([`Runtime::run_keeping`], [`Runtime::scout`]), in at most three requests: the first,
+        /// the scout and that last one. scout.k with `bump` and the lemma deleted, its classes
+        /// `p1` to `p4` reading `<c1>` to `<c4>` after `one` to `four` on the left path, and `q`
+        /// reading `<m>` after `ready` on the right one: each of `p1` to `p4` differs where
+        /// `⌈f(20)⌉` leaves it undecided, and `q` where it is decided. Under a stop set of `j` of
+        /// `p1` to `p4` and `q`, a request ends at each of the `j` in turn, undecided, until the
+        /// one latching all of them ends at `q`: `j + 1` requests restarting, 3 scouting. Under
+        /// the stop set `p1` to `p4` the request latching all four ends at its paths' ends, past
+        /// `q`'s mark: 5 requests restarting, 2 scouting, the scout being the last. Every way,
+        /// the mutant is killed at `q` 0, and the evidence and the last request's leaves are the
+        /// same whether the chain was scouted or restarted.
+        #[test]
+        #[ignore = "kink"]
+        fn a_scouted_chain_is_the_restarted_one() {
+            const CLASSES: &[(&str, &[&str], &str)] = &[
+                ("p1", &["SCOUT.one"], "c1"),
+                ("p2", &["SCOUT.two"], "c2"),
+                ("p3", &["SCOUT.three"], "c3"),
+                ("p4", &["SCOUT.four"], "c4"),
+                ("q", &["SCOUT.ready"], "m"),
+            ];
+            let chain = |stops: &'static [&'static str], restart| {
+                chained(
+                    "scout.k",
+                    "SCOUT",
+                    "Lblbegin",
+                    &["m", "c1", "c2", "c3", "c4", "n", "junk"],
+                    &["SCOUT.bump", "SCOUT.fceil"],
+                    CLASSES,
+                    Some(stops),
+                    std::time::Duration::from_secs(600),
+                    ChainSwitches {
+                        restart,
+                        ..ChainSwitches::default()
+                    },
+                )
+            };
+            let position = |run: &CampaignRun| match &run.mutants[0].evidence[0].notes.observation {
+                Some(Observation::Compared(comparison)) => comparison
+                    .verdict
+                    .as_ref()
+                    .and_then(|verdict| verdict.position.clone())
+                    .map(|at| (at.channel, at.index)),
+                other => panic!("no comparison: {other:?}"),
+            };
+            // The stop set, the undecided ends of the chain, and whether its last request ends at
+            // a decided one.
+            let sets: [(&'static [&'static str], usize, bool); 4] = [
+                (&["p1", "p2", "q"], 2, true),
+                (&["p1", "p2", "p3", "q"], 3, true),
+                (&["p1", "p2", "p3", "p4", "q"], 4, true),
+                (&["p1", "p2", "p3", "p4"], 4, false),
+            ];
+            for (stops, undecided, decided) in sets {
+                let (restarted, by_restart, _) = chain(stops, true);
+                let (scouted, by_scout, _) = chain(stops, false);
+                assert_eq!(
+                    by_restart.requests,
+                    undecided + 1,
+                    "{stops:?}: {by_restart:?}"
+                );
+                assert_eq!(
+                    by_scout.requests,
+                    if decided { 3 } else { 2 },
+                    "{stops:?}: {by_scout:?}"
+                );
+                assert_eq!(
+                    scouted.mutants[0].report.status,
+                    MutantStatus::Killed,
+                    "{stops:?}: {:?}",
+                    scouted.mutants[0]
+                );
+                assert_eq!(position(&scouted), Some(("q".to_owned(), 0)), "{stops:?}");
+                assert_eq!(
+                    evidence_differences(
+                        &scouted.mutants[0].evidence[0],
+                        &restarted.mutants[0].evidence[0]
+                    ),
+                    Vec::<String>::new(),
+                    "{stops:?}"
+                );
+                assert_eq!(
+                    scouted.mutants[0].report, restarted.mutants[0].report,
+                    "{stops:?}"
+                );
+                assert_eq!(by_scout.census, by_restart.census, "{stops:?}");
+            }
+        }
+
+        /// scout.k as in [`a_scouted_chain_is_the_restarted_one`], under the stop set `stops`, with
+        /// the classes of that test, scouted with `fault` met by its first scout and restarted:
+        /// the scouted run and its recording, and the restarted one's.
+        fn scouted_and_restarted(
+            stops: &'static [&'static str],
+            fault: Option<ScoutFault>,
+        ) -> ((CampaignRun, RunRecording), (CampaignRun, RunRecording)) {
+            const CLASSES: &[(&str, &[&str], &str)] = &[
+                ("p1", &["SCOUT.one"], "c1"),
+                ("p2", &["SCOUT.two"], "c2"),
+                ("p3", &["SCOUT.three"], "c3"),
+                ("p4", &["SCOUT.four"], "c4"),
+                ("q", &["SCOUT.ready"], "m"),
+            ];
+            let chain = |switches| {
+                let (run, recording, _) = chained(
+                    "scout.k",
+                    "SCOUT",
+                    "Lblbegin",
+                    &["m", "c1", "c2", "c3", "c4", "n", "junk"],
+                    &["SCOUT.bump", "SCOUT.fceil"],
+                    CLASSES,
+                    Some(stops),
+                    std::time::Duration::from_secs(600),
+                    switches,
+                );
+                (run, recording)
+            };
+            (
+                chain(ChainSwitches {
+                    fault,
+                    ..ChainSwitches::default()
+                }),
+                chain(ChainSwitches {
+                    restart: true,
+                    ..ChainSwitches::default()
+                }),
+            )
+        }
+
+        /// Where `run` kills by its observation slot: the channel and index.
+        fn killed_at(run: &CampaignRun) -> Option<(String, usize)> {
+            match &run.mutants[0].evidence[0].notes.observation {
+                Some(Observation::Compared(comparison)) => comparison
+                    .verdict
+                    .as_ref()
+                    .and_then(|verdict| verdict.position.clone())
+                    .map(|at| (at.channel, at.index)),
+                other => panic!("no comparison: {other:?}"),
+            }
+        }
+
+        /// A difference decided at a mark kills whatever later ended the request, the clock
+        /// included, and a scout is a request ([`Runtime::scout`]). scout.k under the stop set
+        /// `p1`, `p2` and `q`, whose chain's last request ends at the decided difference of `q`
+        /// (three requests restarting), with the clock stopping the scout at its end, past
+        /// `q`'s mark: the scout stopped there is the chain's last request, killed at `q` 0 by
+        /// its mark, as the restarted chain is by its end, in two requests, its own evidence a
+        /// time limit. A fallback to the first request stopped by the clock would leave the
+        /// mutant a `timeout`.
+        #[test]
+        #[ignore = "kink"]
+        fn a_scout_the_clock_stops_past_a_kill_at_a_mark_kills() {
+            let ((scouted, by_scout), (restarted, by_restart)) =
+                scouted_and_restarted(&["p1", "p2", "q"], Some(ScoutFault::ClockAtEnd));
+            assert_eq!(by_restart.requests, 3, "{by_restart:?}");
+            assert_eq!(restarted.mutants[0].report.status, MutantStatus::Killed);
+            assert_eq!(by_scout.requests, 2, "{by_scout:?}");
+            assert_eq!(
+                scouted.mutants[0].report.status,
+                MutantStatus::Killed,
+                "{:?}",
+                scouted.mutants[0]
+            );
+            assert_eq!(killed_at(&scouted), Some(("q".to_owned(), 0)));
+            assert_eq!(killed_at(&scouted), killed_at(&restarted));
+            let own = scouted.mutants[0].evidence[0]
+                .notes
+                .outcome
+                .as_deref()
+                .and_then(|outcome| outcome.evidence.as_ref())
+                .expect("the request's own evidence");
+            assert_eq!(own.run, SideRun::Failed(ExecutionFailureKind::TimeLimit));
+        }
+
+        /// A scout the clock stopped, taken as the chain's last request, is that request stopped
+        /// by the clock right after the mark at its end: nothing the scout met past the point is
+        /// read ([`Runtime::scout`]). scout.k with `bump` and the lemma deleted, its classes `p1`
+        /// and `p2` reading `<c1>` and `<c2>` after `one` and `two` on the left path (undecided
+        /// differences), `s` reading `<m>` after `skip`, which only the mutant takes, on the right
+        /// path, and `q` reading `<m>` after `ready` there (decided differences), under the stop
+        /// set `p1`, `p2` and `s`: the chain's last request ends at `s` (three requests
+        /// restarting), and the scout, the clock stopping it at its end, is killed at `s` 0 by its
+        /// mark 2, in two requests. Past that mark the scout latched `q`'s difference (mark 3), on
+        /// a channel the kill does not read. Kept, it judges `q` alone a difference decided at
+        /// that mark; cut, the scout keeps marks 0 to 2 and `q` differs nowhere, as in the
+        /// restarted chain's last request, which ends at `s`.
+        #[test]
+        #[ignore = "kink"]
+        fn a_scout_the_clock_stops_keeps_nothing_past_its_end() {
+            const CLASSES: &[(&str, &[&str], &str)] = &[
+                ("p1", &["SCOUT.one"], "c1"),
+                ("p2", &["SCOUT.two"], "c2"),
+                ("s", &["SCOUT.skip"], "m"),
+                ("q", &["SCOUT.ready"], "m"),
+            ];
+            let chain = |switches| {
+                let (run, recording, _) = chained(
+                    "scout.k",
+                    "SCOUT",
+                    "Lblbegin",
+                    &["m", "c1", "c2", "c3", "c4", "n", "junk"],
+                    &["SCOUT.bump", "SCOUT.fceil"],
+                    CLASSES,
+                    Some(&["p1", "p2", "s"]),
+                    std::time::Duration::from_secs(600),
+                    switches,
+                );
+                (run, recording)
+            };
+            let clock = ChainSwitches {
+                fault: Some(ScoutFault::ClockAtEnd),
+                ..ChainSwitches::default()
+            };
+            let (scouted, by_scout) = chain(clock);
+            let (kept, by_kept) = chain(ChainSwitches {
+                keep_past_end: true,
+                ..clock
+            });
+            let (restarted, by_restart) = chain(ChainSwitches {
+                restart: true,
+                ..ChainSwitches::default()
+            });
+            assert_eq!(by_restart.requests, 3, "{by_restart:?}");
+            assert_eq!(by_scout.requests, 2, "{by_scout:?}");
+            assert_eq!(by_kept.requests, 2, "{by_kept:?}");
+            for run in [&scouted, &kept, &restarted] {
+                assert_eq!(
+                    run.mutants[0].report.status,
+                    MutantStatus::Killed,
+                    "{:?}",
+                    run.mutants[0]
+                );
+                assert_eq!(killed_at(run), Some(("s".to_owned(), 0)));
+            }
+            let marks = |run: &CampaignRun| match &run.mutants[0].evidence[0].notes.observation {
+                Some(Observation::Compared(comparison)) => comparison.marks.len(),
+                other => panic!("no comparison: {other:?}"),
+            };
+            let channel = |run: &CampaignRun, name: &str| {
+                run.mutants[0].evidence[0]
+                    .notes
+                    .outcome
+                    .as_deref()
+                    .and_then(|outcome| {
+                        outcome
+                            .channels
+                            .iter()
+                            .find(|channel| channel.name == name)
+                            .cloned()
+                    })
+                    .unwrap_or_else(|| panic!("no channel `{name}`: {:?}", run.mutants[0]))
+            };
+            // Kept, the scout's mark past its end judges `q`.
+            assert_eq!(marks(&kept), 4);
+            let q = channel(&kept, "q");
+            assert_eq!(q.difference.and_then(|at| at.mark), Some(3), "{q:?}");
+            assert_eq!(q.verdict.outcome, OracleOutcome::Distinguish, "{q:?}");
+            // Cut, nothing past `s`'s mark is read: `q` differs nowhere, as in the restarted
+            // chain's last request.
+            assert_eq!(marks(&scouted), 3);
+            let q = channel(&scouted, "q");
+            assert_eq!(q.difference, None, "{q:?}");
+            assert_ne!(q.verdict.outcome, OracleOutcome::Distinguish, "{q:?}");
+            assert_eq!(channel(&restarted, "q").difference, None);
+            let s = channel(&scouted, "s");
+            assert_eq!(s.difference.and_then(|at| at.mark), Some(2), "{s:?}");
+            assert_eq!(s.verdict.outcome, OracleOutcome::Distinguish, "{s:?}");
+            let own = scouted.mutants[0].evidence[0]
+                .notes
+                .outcome
+                .as_deref()
+                .and_then(|outcome| outcome.evidence.as_ref())
+                .expect("the request's own evidence");
+            assert_eq!(own.run, SideRun::Failed(ExecutionFailureKind::TimeLimit));
+        }
+
+        /// A scout that tells nothing of the chain ([`Runtime::scout`]: one that fails, or one
+        /// that completes with no mark of the stop set at the first request's end) leaves the
+        /// chain to go on one latch at a time. scout.k under the stop set `p1` to `p3` and `q`:
+        /// the first request, the scout, and the three requests latching one, two and three
+        /// differences, the last of which is the restarted chain's, with its evidence.
+        #[test]
+        #[ignore = "kink"]
+        fn a_scout_that_tells_nothing_goes_on_one_latch_at_a_time() {
+            for fault in [ScoutFault::Fails, ScoutFault::Short] {
+                let ((scouted, by_scout), (restarted, by_restart)) =
+                    scouted_and_restarted(&["p1", "p2", "p3", "q"], Some(fault));
+                assert_eq!(by_restart.requests, 4, "{fault:?}: {by_restart:?}");
+                assert_eq!(by_scout.requests, 5, "{fault:?}: {by_scout:?}");
+                assert_eq!(
+                    scouted.mutants[0].report.status,
+                    MutantStatus::Killed,
+                    "{fault:?}"
+                );
+                assert_eq!(
+                    evidence_differences(
+                        &scouted.mutants[0].evidence[0],
+                        &restarted.mutants[0].evidence[0]
+                    ),
+                    Vec::<String>::new(),
+                    "{fault:?}"
+                );
+                assert_eq!(
+                    scouted.mutants[0].report, restarted.mutants[0].report,
+                    "{fault:?}"
+                );
+            }
+        }
+
+        /// A last request whose end its own judgement leaves undecided, though its scout's mark
+        /// read it decided (as a cut analysis of the mark may), is scouted past again
+        /// ([`Runtime::run_keeping`]). scout.k under the stop set `p1` to `p3` and `q`, its first
+        /// scout reading `p2`'s mark as decided: the request latching one difference ends at
+        /// `p2`, undecided, a second scout finds `q`, and the request latching three is the
+        /// restarted chain's last: five requests, with the restarted chain's evidence.
+        #[test]
+        #[ignore = "kink"]
+        fn a_rerun_left_undecided_is_scouted_past_again() {
+            let ((scouted, by_scout), (restarted, by_restart)) =
+                scouted_and_restarted(&["p1", "p2", "p3", "q"], Some(ScoutFault::Early));
+            assert_eq!(by_restart.requests, 4, "{by_restart:?}");
+            assert_eq!(by_scout.requests, 5, "{by_scout:?}");
+            assert_eq!(scouted.mutants[0].report.status, MutantStatus::Killed);
+            assert_eq!(
+                evidence_differences(
+                    &scouted.mutants[0].evidence[0],
+                    &restarted.mutants[0].evidence[0]
+                ),
+                Vec::<String>::new()
+            );
+            assert_eq!(scouted.mutants[0].report, restarted.mutants[0].report);
+        }
+
         /// Equal patched KORE does not identify the mutant's claim-free side: an equation metadata
         /// edit still withdraws claims whose support it touched, while the transition-only twin does
         /// not, so the two run on different definitions (re-pin R0c-fix-2: every test runs on the
@@ -9776,8 +11327,7 @@ mod tests {
                     use kink_patch::{Edit, TermRef};
                     let validator = NativeValidator::bind(
                         input_test_support::load_path(
-                            &std::path::Path::new(input_test_support::DIR)
-                                .join("symbolic-claim-survivor.k"),
+                            &input_test_support::dir().join("symbolic-claim-survivor.k"),
                             "SYMPARTIAL",
                         ),
                         k_rust::kompile::CompileOptions::default(),
@@ -10549,7 +12099,7 @@ mod tests {
                 .spawn(|| {
                     let validator = NativeValidator::bind(
                         input_test_support::load_path(
-                            &std::path::Path::new(input_test_support::DIR).join("counter.k"),
+                            &input_test_support::dir().join("counter.k"),
                             "COUNTER",
                         ),
                         k_rust::kompile::CompileOptions::default(),

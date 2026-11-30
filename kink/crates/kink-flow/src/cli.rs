@@ -1865,8 +1865,11 @@ pub struct FrontEnd<'a> {
     /// ([`crate::search::run_front`]). `admit` reports as its tier-1 coverage starts, and with
     /// `--mutations` as the corpus's kill search and each candidate's run start, each run then
     /// reporting its rows as `run` does ([`crate::candidates`]).
-    /// The lines are functions of the corpus and the cache, never of time, and nothing else
-    /// reads them; the document is the same with or without them. `None` reports nothing.
+    /// `run` also reports each finished slice of a live call with its rate and an estimate,
+    /// a heartbeat at least every minute while a slice runs, and the run's rate after each
+    /// mutation's line (`crate::search`'s progress module); those read the clock. The other
+    /// lines are functions of the corpus and the cache. Nothing else reads them; the document is
+    /// the same with or without them. `None` reports nothing.
     pub progress: Option<&'a (dyn Fn(&str) + Sync)>,
     /// The condition flips the front end derives from the definition's source, which `coverage`
     /// runs as its flips family under tier 2 ([`crate::flips`]), or why it derives none.

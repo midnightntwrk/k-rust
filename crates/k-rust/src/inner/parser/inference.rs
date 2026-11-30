@@ -49,6 +49,7 @@ use k_rust_kore::measure::{self, Algorithm, Counter};
 
 use crate::definition::production_kind::mentions_parameter;
 use crate::definition::{PartialOrder, ProductionItem};
+use crate::inner::rules::Z3Pick;
 use crate::kast::{FrontendSort, GeneratedLabel, InternalLabel, Label, Sort, Term, TermSpan};
 
 mod forest_decision;
@@ -359,12 +360,16 @@ impl Grammar {
                         explicitly_anywhere,
                     )?);
                 }
-                return self.infer_ambiguous_sorts_portable(
+                let decided = self.infer_ambiguous_sorts_portable(
                     &term,
                     top_sort,
                     explicitly_anywhere,
                     lower,
                 );
+                if matches!(decided, Err(ParseError::Z3InferenceRequired { .. })) {
+                    self.record_refused_ambiguities(&term, None);
+                }
+                return decided;
             }
         }
         let unpacked = term.unpack();
@@ -510,16 +515,29 @@ impl Grammar {
         explicitly_anywhere: bool,
         lower: &impl Lowering<T>,
     ) -> Result<T, ParseError> {
-        if let Ok(decided) =
-            self.decide_ambiguous_sorts_portable(&term, top_sort, explicitly_anywhere, lower)
-        {
+        let decided =
+            self.decide_ambiguous_sorts_portable(&term, top_sort, explicitly_anywhere, lower);
+        // An ambiguous forest the portable decision refuses is one a build without Z3 rejects;
+        // `KRUST_TYPE_INFERENCE_MODE=list` lists it with what Z3 keeps.
+        let refused = matches!(
+            decided,
+            Err(ParseError::Z3InferenceRequired {
+                ambiguity: true,
+                ..
+            })
+        )
+        .then(|| Rc::clone(&term));
+        if let Ok(decided) = decided {
             let lowered = lower.lower_forest(&decided.forest);
             if lowered.is_ok() || decided.final_rejection {
                 return lowered;
             }
         }
-        let inferred = self.infer_packed_forest_z3(term, top_sort, explicitly_anywhere)?;
-        lower.lower_forest(&inferred)
+        let inferred = self.infer_packed_forest_z3(term, top_sort, explicitly_anywhere);
+        if let Some(refused) = refused {
+            self.record_refused_ambiguities(&refused, Some(&inferred));
+        }
+        lower.lower_forest(&inferred?)
     }
 
     /// Checked mode on an ambiguous forest in the z3 build: `None` when the forest is on the
@@ -2454,6 +2472,147 @@ fn substitute_sort_ref(sort: &Sort, substitution: &BTreeMap<Sort, SortRef>) -> S
 #[cfg(feature = "z3-inference")]
 pub(super) fn checked_inference_requested() -> bool {
     std::env::var("KRUST_TYPE_INFERENCE_MODE").as_deref() == Ok("checked")
+}
+
+/// Whether `KRUST_TYPE_INFERENCE_MODE=list` asks a load to list every rule-like sentence whose
+/// ambiguous parse the portable decision refuses (`ParseError::Z3InferenceRequired`), instead
+/// of stopping at the first; read in every build (`resolve_rule_bubbles_with_resolved`).
+pub(crate) fn z3_required_listing_requested() -> bool {
+    std::env::var("KRUST_TYPE_INFERENCE_MODE").as_deref() == Ok("list")
+}
+
+/// An ambiguous node of a forest the portable decision refused to decide.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct RefusedAmbiguity {
+    pub(crate) span: Option<TermSpan>,
+    /// The root production of each alternative, as `Grammar::describe_root` writes it, each
+    /// once and in the forest's order.
+    pub(crate) alternatives: Vec<String>,
+    pub(crate) z3_pick: Z3Pick,
+}
+
+std::thread_local! {
+    /// The refusals of the parse `collect_refused_ambiguities` runs; `None` outside one, so a
+    /// parse that nobody lists records nothing.
+    static REFUSED: std::cell::RefCell<Option<Vec<RefusedAmbiguity>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Run `parse`, returning with its result the ambiguous nodes of every forest the portable
+/// decision refused during it (`Grammar::record_refused_ambiguities`).
+pub(crate) fn collect_refused_ambiguities<R>(
+    parse: impl FnOnce() -> R,
+) -> (R, Vec<RefusedAmbiguity>) {
+    let outer = REFUSED.with(|refused| refused.replace(Some(Vec::new())));
+    let result = parse();
+    let collected = REFUSED.with(|refused| refused.replace(outer));
+    (result, collected.unwrap_or_default())
+}
+
+impl Grammar {
+    /// Record, for `collect_refused_ambiguities`, every ambiguous node of `term`, a forest the
+    /// portable decision refused, with the alternatives Z3 keeps there: `z3` is Z3's inferred
+    /// forest of `term`, or its rejection, and `None` in a build without Z3 inference.
+    ///
+    /// The node Z3 keeps is found by its span: the kept trees are trees of `term`, so each
+    /// covers the text the ambiguity covers with one of the ambiguity's alternatives. A node
+    /// without a span of its own (its alternatives cover different texts) has no pick listed.
+    fn record_refused_ambiguities(
+        &self,
+        term: &Rc<PackedTerm>,
+        z3: Option<&Result<Rc<PackedTerm>, ParseError>>,
+    ) {
+        if REFUSED.with(|refused| refused.borrow().is_none()) {
+            return;
+        }
+        let mut ambiguities = Vec::new();
+        collect_packed_nodes(term, &mut HashSet::new(), &mut |node| {
+            let PackedNode::Ambiguity(alternatives) = &node.node else {
+                return;
+            };
+            let mut described = Vec::new();
+            for alternative in alternatives {
+                if let Some(root) = self.describe_root(alternative)
+                    && !described.contains(&root)
+                {
+                    described.push(root);
+                }
+            }
+            let span = node.span();
+            let z3_pick = match z3 {
+                None => Z3Pick::Unavailable,
+                Some(Err(rejection)) => Z3Pick::Rejected(rejection.to_string()),
+                Some(Ok(_)) if span.is_none() => Z3Pick::Kept(Vec::new()),
+                Some(Ok(inferred)) => {
+                    let mut kept = Vec::new();
+                    collect_packed_nodes(inferred, &mut HashSet::new(), &mut |kept_node| {
+                        if kept_node.span() == span
+                            && let Some(root) = self.describe_root(kept_node)
+                            && described.contains(&root)
+                            && !kept.contains(&root)
+                        {
+                            kept.push(root);
+                        }
+                    });
+                    Z3Pick::Kept(kept)
+                }
+            };
+            ambiguities.push(RefusedAmbiguity {
+                span,
+                alternatives: described,
+                z3_pick,
+            });
+        });
+        REFUSED.with(|refused| {
+            if let Some(refused) = refused.borrow_mut().as_mut() {
+                refused.extend(ambiguities);
+            }
+        });
+    }
+
+    /// The root production of a forest node: its result sort, with its label when it has one;
+    /// `None` for a leaf or an ambiguity.
+    fn describe_root(&self, term: &PackedTerm) -> Option<String> {
+        let production = match &term.node {
+            PackedNode::Production { production, .. }
+            | PackedNode::InstantiatedProduction { production, .. } => {
+                &self.productions[*production]
+            }
+            PackedNode::Term(_) | PackedNode::Ambiguity(_) => return None,
+        };
+        Some(match &production.label {
+            Some(label) => format!("{} ({label})", production.result),
+            None => production.result.to_string(),
+        })
+    }
+}
+
+/// Visit every node of a forest once, the root first.
+fn collect_packed_nodes(
+    term: &Rc<PackedTerm>,
+    visited: &mut HashSet<*const PackedTerm>,
+    visit: &mut dyn FnMut(&PackedTerm),
+) {
+    crate::stack::guarded(|| {
+        if !visited.insert(Rc::as_ptr(term)) {
+            return;
+        }
+        visit(term);
+        match &term.node {
+            PackedNode::Ambiguity(alternatives) => {
+                for alternative in alternatives {
+                    collect_packed_nodes(alternative, visited, visit);
+                }
+            }
+            PackedNode::Production { children, .. }
+            | PackedNode::InstantiatedProduction { children, .. } => {
+                for child in children {
+                    collect_packed_nodes(child, visited, visit);
+                }
+            }
+            PackedNode::Term(_) => {}
+        }
+    });
 }
 
 #[cfg(feature = "z3-inference")]

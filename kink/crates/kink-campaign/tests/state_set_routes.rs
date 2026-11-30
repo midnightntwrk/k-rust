@@ -28,7 +28,6 @@
 #[path = "../../../testdata/k/support.rs"]
 mod support;
 
-use std::path::Path;
 use std::time::Duration;
 
 use k_rust::backend::{Backend, BackendOptions};
@@ -93,10 +92,7 @@ fn normal(_: &Pattern) -> ExecutionTerminalKind {
 
 fn validator(name: &str, module: &str) -> NativeValidator {
     NativeValidator::bind(
-        support::load_path(
-            &Path::new(support::DIR).join(format!("l1/{name}.k")),
-            module,
-        ),
+        support::load_path(&support::dir().join(format!("l1/{name}.k")), module),
         CompileOptions::default(),
     )
 }
@@ -509,7 +505,7 @@ mod kink_tier {
             use kink_campaign::ExecutionFailureKind;
             let validator = NativeValidator::bind(
                 support::load_path(
-                    &Path::new(support::DIR).join("stateset/remainder.k"),
+                    &support::dir().join("stateset/remainder.k"),
                     "REMAINDER-RECORD",
                 ),
                 CompileOptions::default(),
@@ -587,7 +583,7 @@ mod kink_tier {
         on_a_big_stack(|| {
             use kink_campaign::ExecutionFailureKind;
             let validator = NativeValidator::bind(
-                support::load_path(&Path::new(support::DIR).join("stateset/guards.k"), "GUARDS"),
+                support::load_path(&support::dir().join("stateset/guards.k"), "GUARDS"),
                 CompileOptions::default(),
             );
             let generation = replace(validator.baseline(), "GUARDS.join", "0", "1");

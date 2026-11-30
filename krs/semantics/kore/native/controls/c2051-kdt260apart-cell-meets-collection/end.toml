@@ -1,0 +1,52 @@
+# The end the native kore.k must give the control c2051-kdt260apart-cell-meets-collection (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane T260APART); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. A cell's injection into KItem meets a collection's injection
+# into KItem at a rule's left side: the end is the registry default one-cell-collection's, which t260's
+# other reading apart moves to no model.
+module = "C2051-KDT260APART-CELL-MEETS-COLLECTION"
+argument = '''
+The text: I declared with hook{}("INT.Int"); XS with hook{}("SET.Set"), its element symbol xitem
+declared at (XCell); the instance cell x : I -> XCell and the collection cell xs : XS -> S, both declared
+with cell{}(), as in c1985-kdcollset2-t38-cell-set-pattern; xunit, xitem and xconcat by their SET hooks;
+SortKItem{} declared with no hook; w : KItem -> S and ok : S, no cells; the injection symbol inj declared
+with sortInjection{}(); the subsort axioms of XCell < XS, XS < KItem and XCell < KItem, as kompile writes
+them for a cell collection (kk:t260-cell-collection-subsort [ruling.kore]), and the prelude's triangle
+axiom; the one-value axioms of every x-, xs-, w-, ok-, xunit- and xitem-term; the no-confusion axioms of
+x, xs and w; the apart axioms of xs, w and ok two by two; the no-junk axioms of XCell and S; and the
+rewrite axiom w(inj{XS,KItem}(M)) => ok(), M of XS an element variable. The text writes no no-junk axiom
+of XS (kk:t446-cell-collection-nojunk-erratum's form, which the theory leaves out) and none of KItem. The
+start is w(inj{XCell,KItem}(x(1))).
+XS is a cell collection's sort and XCell its instance sort by kk:t405-hook-attribute [ruling.kore] (5)'s
+reader's test (xs declared with cell{}() at (XS), xitem declared at (XCell), XCell the result sort of x,
+declared with cell{}()). The start is one element: x(1) is one element of XCell (x's one-value axiom),
+inj{XCell,KItem} of it one element of KItem (the subsort axiom of XCell < KItem is its one-value
+sentence), and w of that one element of S.
+What every reading that keeps the subsort and the triangle states (kk:t260-cell-collection-subsort (2)
+and (5), the meet): the subsort axiom of XCell < XS gives s = inj{XCell,XS}(x(1)), one element of XS,
+and the triangle at the chain XCell < XS < KItem, which the text writes and which is in its theory by
+kk:t399-inj-coherence-convention, gives inj{XS,KItem}(s) = inj{XCell,KItem}(x(1)). So the start is
+w(inj{XS,KItem}(s)), and the left side w(inj{XS,KItem}(M)) matches it at M = s (kk:t16-match-inj: inj{XS,
+KItem} is one-to-one at a pair of the relation, so M's one value there is s). The rewrite applies, its
+right side the one element ok(), the start's one successor (kk:t02-step-successors). ok is apart from
+every w-term (the apart axiom), so no rule applies to it: it is final (kk:t06-final-configuration).
+The point. Which element of XS s is, is t260's open point (3), the registry's parameter
+cell-below-its-collection (kcore/open-points.toml), decided by KCore at the default one-cell-collection:
+s is the collection of the one instance x(1), xitem(x(1)). The end above reads no more of s than that
+it is one element of XS, so it holds under the default: the end is {ok()}.
+Under apart a cell's injection into KItem is the injection into KItem of no collection; the subsort
+axiom of XCell < XS with the triangle at XCell < XS < KItem states that inj{XCell,KItem}(x(1)) is
+inj{XS,KItem}(s), which the reading denies, so the text has no model (t260's reading apart, its answer),
+the clash being the triangle's instance that kk:t399-inj-coherence-convention puts in the theory:
+nomodel(kk:t399-inj-coherence-convention) (mutation t260-apart-taken).
+The strict end. The readings part here, so it is open on kk:t260-cell-collection-subsort, and the
+default end above follows from the registry's decided reading (row cell-below-its-collection,
+one-cell-collection, kcore/open-points.toml).
+'''
+
+[[end]]
+open = "kk:t260-cell-collection-subsort"
+
+[default_end]
+defaults = { cell-below-its-collection = "one-cell-collection" }
+finals = ['Lblok{}()']

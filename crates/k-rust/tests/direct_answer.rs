@@ -194,6 +194,37 @@ module M
 endmodule []
 "#;
 
+/// A hooked `chrChar` declared `total`, reached off the code points: kk:t174-chr-off-range
+/// settles no value there, which the declaration contradicts.
+const TOTAL_CHR_OFF_RANGE: &str = r#"
+[]
+module M
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortString{} [hasDomainValues{}(), hook{}("STRING.String")]
+  sort SortS{} []
+  hooked-symbol LbltotalChrChar{}(SortInt{}) : SortString{}
+    [function{}(), total{}(), hook{}("STRING.chr")]
+  symbol Lblgo{}() : SortS{} [constructor{}()]
+  symbol LbldoneS{}(SortString{}) : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), LbldoneS{}(LbltotalChrChar{}(\dv{SortInt{}}("-1")))) []
+endmodule []
+"#;
+
+/// A `total` declaration against a hook's settled no value leaves the text no model
+/// (kk:t174-chr-off-range, with the declaration; a8's ruling): the run records a contradicted
+/// `total` claim of `totalChrChar` by its hook, and the answer is unsupported with the no-model
+/// ticket, not the run's ends.
+#[test]
+fn a_total_declaration_against_a_hooks_settled_no_value_answers_no_model() {
+    match answer(TOTAL_CHR_OFF_RANGE, "M", "Lblgo{}()") {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NO_MODEL, "{cause}");
+            assert!(cause.contains("contradicted claim"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 const GROWING: &str = r"
 []
 module M
@@ -357,18 +388,16 @@ endmodule []
 /// A theory with a unit law inside one of `kore::unit_law::UnitFragment`'s fragments, whose run
 /// meets no application of the law's symbol once the start is in the law's normal form, answers
 /// the finals of that start, in either mode and resting on no reading: c97 (`plus(x, .E)` is
-/// `x`, no rewrite axiom; the ground terms modulo the law are a model), c98 (the same start, then
-/// `x => .E`), c171 (`c(e, e)` is `e`; `c` one way under kk:t396's constructors-for-sort, and a
-/// one-element `S` is a model under every reading, kk:t400's both among them) and c173 (`c(a, e)`
-/// is `a`; `c`'s `anywhere{}()` leaves it out of t396's and t400's facts).
+/// `x`, no rewrite axiom; the ground terms modulo the law are a model) and c98 (the same start,
+/// then `x => .E`).
+///
+/// c171 and c173 left this list when kk:t710-ctor-terms-finite was ruled (KRS kdfinfollow,
+/// d6bbe66107): their ends are now open, finals under t710's `one-step` and no model under its
+/// default `generated`. krust reads no t710 point yet and still answers the finals resting on no
+/// reading; that is a krust gap (lane T710NOMODEL), not something this test pins.
 #[test]
 fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
-    for control in [
-        "c97-kerr-t100-unit",
-        "c98-kerr-t100-unit-step",
-        "c171-nomodel-t396-unit-near-miss",
-        "c173-nomodel-unit-c-unvalued",
-    ] {
+    for control in ["c97-kerr-t100-unit", "c98-kerr-t100-unit-step"] {
         let directory = catalogue().join(format!("native/controls/{control}"));
         let (text, start, module) = case_inputs(&directory.join("kore-k.toml"));
         // The control's one end, its `[[end]]` block's finals.
@@ -855,16 +884,30 @@ fn compile(source: &str, program: &str) -> (String, String) {
     (artifacts.definition_kore, start)
 }
 
-/// A strict run stopped at an open point (chrChar off its range, the parameter
-/// chr-ord-off-range) answers the strict-stop ticket, never `open`: krust does not run the
-/// readings to compare their ends. The contrast, chrChar inside its range, answers finals.
+/// A strict run stopped at an open point (chrChar of a surrogate's number, the parameter
+/// string-surrogate-code-points) answers the strict-stop ticket, never `open`: krust does not
+/// run the readings to compare their ends. The contrast, chrChar inside its range, answers
+/// finals. Moved: the stop was chrChar off its range, kk:t174's former row; settled, it has no
+/// value and the strict run stops at the step's rule-blocks-with-undefined-result instead
+/// (cause: CHRROWS).
 #[test]
 fn a_strict_stop_is_unsupported_until_the_readings_are_compared() {
+    let (definition, start) = compile(HOOKS, "chr(55296)");
+    match answer(&definition, "MAIN", &start) {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("string-surrogate-code-points"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
     let (definition, start) = compile(HOOKS, "chr(-1)");
     match answer(&definition, "MAIN", &start) {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
-            assert!(cause.contains("chr-ord-off-range"), "{cause}");
+            assert!(
+                cause.contains("rule-blocks-with-undefined-result"),
+                "{cause}"
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -1117,21 +1160,26 @@ fn a_marks_answer_names_its_row() {
     );
 }
 
-/// A default run past chrChar's range takes the registry's reading of chr-ord-off-range and the
-/// record names it by its full id; the same text in strict mode stops there and the record
-/// names no reading. Under `no-value` the rule `chr(N) => done(chrChar(N))` applies with no value
-/// on its right-hand side, so the run also takes rule-blocks-with-undefined-result's default
-/// `applied-blocks` (kk:t03-applied-rule-blocks): `chr(-1)` has no successor and is not final,
-/// so the run has no final state, where under `undefined-rhs-does-not-block` `chr(-1)` would be
-/// one. The record names both.
+/// A default run at chrChar of a surrogate's number takes the registry's reading of
+/// string-surrogate-code-points and the record names it by its full id; the same text in strict
+/// mode stops there and the record names no reading. Under `scalar-values-only` the rule
+/// `chr(N) => done(chrChar(N))` applies with no value on its right-hand side, so the run also
+/// takes rule-blocks-with-undefined-result's default `applied-blocks`
+/// (kk:t03-applied-rule-blocks): `chr(55296)` has no successor and is not final, so the run has
+/// no final state, where under `undefined-rhs-does-not-block` it would be one. The record names
+/// both. Moved: the text was `chr(-1)`, which recorded kk:t174's former row's `no-value`; settled,
+/// it records `applied-blocks` alone (cause: CHRROWS).
 #[test]
 fn a_default_run_records_its_readings_and_a_strict_run_none() {
-    let (definition, start) = compile(HOOKS, "chr(-1)");
+    let (definition, start) = compile(HOOKS, "chr(55296)");
     let default =
         direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
     assert_eq!(
         default.readings,
-        [APPLIED_BLOCKS, "kk:t174-chr-off-range#no-value"],
+        [
+            APPLIED_BLOCKS,
+            "kk:t802-string-surrogate-characters#scalar-values-only"
+        ],
         "{:?}",
         default.answer
     );
@@ -1198,11 +1246,13 @@ fn pick(row: &str, pick: &str) -> PickOutput {
 
 /// A default run's record names, beside its readings, krust's own picks at rows whose choice
 /// gives `rest`, by row and pick: `unspecified` at `Float2Int` of NaN (float-to-int-non-finite,
-/// the hook declared `total`). A run reading only decided rows (chr-ord-off-range's `no-value`
-/// at chrChar(-1), and the `applied-blocks` of rule-blocks-with-undefined-result its step then
-/// takes, kk:t03; chrchar-surrogate-number's default `no-value` at chrChar(55296)) and a strict
-/// run record none, and the document writes `picks` as `[]`. A find from a negative index
-/// searches from 0 and reads no row. Moved: chrChar(55296) recorded the pick `no-value` and
+/// the hook declared `total`). A run reading only decided rows (the `applied-blocks` of
+/// rule-blocks-with-undefined-result at the step that writes chrChar(-1), which has no value,
+/// kk:t174 settled; string-surrogate-code-points' default `scalar-values-only` at chrChar(55296))
+/// and a strict run record none, and the document writes `picks` as `[]`. A find from a
+/// negative index searches from 0 and reads no row. Moved: chrChar(-1) also recorded kk:t174's
+/// former row's `no-value`, and chrChar(55296) kk:t712's former row's (cause: CHRROWS). Moved:
+/// chrChar(55296) recorded the pick `no-value` and
 /// find(-1) the pick `from-start` of find-negative-index; the first is now the row's default,
 /// the second the value of a settled entry, no row (cause: KCore's rel51).
 #[test]
@@ -1228,18 +1278,17 @@ fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
     let (definition, start) = compile(PICKS, "chr(-1)");
     let decided =
         direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
-    assert_eq!(
-        decided.readings,
-        [APPLIED_BLOCKS, "kk:t174-chr-off-range#no-value"],
-        "{decided:?}"
-    );
+    assert_eq!(decided.readings, [APPLIED_BLOCKS], "{decided:?}");
     assert!(decided.picks.is_empty(), "{decided:?}");
     let document = serde_json::to_value(decided.document().unwrap()).unwrap();
     assert_eq!(document["picks"], json!([]));
     for (program, readings) in [
         (
             "chr(55296)",
-            &[APPLIED_BLOCKS, "kk:t712-chrchar-surrogate#no-value"][..],
+            &[
+                APPLIED_BLOCKS,
+                "kk:t802-string-surrogate-characters#scalar-values-only",
+            ][..],
         ),
         ("find(-1)", &[][..]),
     ] {
@@ -1373,14 +1422,19 @@ fn sort_s() -> k_rust::kore::ast::Sort {
     }
 }
 
-/// `normal_end` of the finals written `finals` over `SYMBOLIC`.
+/// The start of the symbolic run over `SYMBOLIC`, whose free variable `X` its finals may say.
+fn symbolic_start() -> Pattern {
+    parse_pattern("Lblf{}(X:SortS{})").unwrap()
+}
+
+/// `normal_end` of the finals written `finals` over `SYMBOLIC`, of [`symbolic_start`].
 fn end_of(finals: &[&str]) -> Result<Vec<Pattern>, DirectFailure> {
     let definition = parse_definition(SYMBOLIC).unwrap();
     let finals: Vec<_> = finals
         .iter()
         .map(|text| parse_pattern(text).unwrap())
         .collect();
-    normal_end(&definition, "M", &sort_s(), &finals)
+    normal_end(&definition, "M", &sort_s(), &symbolic_start(), &finals)
 }
 
 /// A conditioned end, a final whose state carries the condition under which it is reached, is
@@ -1395,7 +1449,10 @@ fn a_conditioned_end_is_answered_in_normal_form() {
         r"\and{SortS{}}(\top{SortS{}}(), \not{SortS{}}(Lblf{}(Lbla{}())), Lblf{}(X:SortS{}))";
     let normal = end_of(&[written]).expect("a conditioned end is answered");
     assert_eq!(normal.len(), 1);
-    assert!(end_form::is_normal_end(&sort_s(), &normal, &laws));
+    assert_eq!(
+        end_form::is_normal_end(&sort_s(), &normal, &symbolic_start(), &laws),
+        Ok(true)
+    );
     assert_eq!(end_form::end_shape_violation(&sort_s(), &normal), None);
     assert_ne!(normal, [parse_pattern(written).unwrap()]);
     assert_eq!(
@@ -1403,7 +1460,12 @@ fn a_conditioned_end_is_answered_in_normal_form() {
         [parse_pattern("Lblb{}()").unwrap()]
     );
     let split = end_of(&[r"\or{SortS{}}(Lbla{}(), Lblb{}())"]).unwrap();
-    assert!(end_form::is_normal_end(&sort_s(), &split, &laws));
+    assert_eq!(
+        end_form::is_normal_end(&sort_s(), &split, &symbolic_start(), &laws),
+        Ok(true)
+    );
+    let unbound = end_of(&["Lblf{}(Y:SortS{})"]).unwrap_err();
+    assert!(unbound.0.contains("unbound name"), "{unbound}");
     assert_eq!(split.len(), 2);
 }
 
@@ -1418,8 +1480,10 @@ fn a_final_is_sort_checked_before_its_normal_form() {
     let after = end_form::normalize_end(
         &sort_s(),
         std::slice::from_ref(&absorbed),
+        &symbolic_start(),
         &CollectionLaws::of(&definition),
-    );
+    )
+    .unwrap();
     assert!(after.is_empty(), "the normal form drops it: {after:?}");
     assert_eq!(end_form::end_shape_violation(&sort_s(), &after), None);
     let failure = end_of(&[r"\and{SortS{}}(\bottom{SortS{}}(), Lblw{}())"]).unwrap_err();
@@ -1454,7 +1518,8 @@ fn a_symbolic_run_answers_its_end_in_normal_form() {
                 printed(&finals)
             );
             assert!(
-                end_form::is_normal_end(&sort_s(), &finals, &laws),
+                end_form::is_normal_end(&sort_s(), &finals, &symbolic_start(), &laws)
+                    == Ok(true),
                 "{:?}",
                 printed(&finals)
             );

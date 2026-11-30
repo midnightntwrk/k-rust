@@ -815,7 +815,15 @@ fn reading_groups_state_and_record_what_the_pairwise_checks_do() {
     );
     let literal = |text: &str| Term::domain_value_of(crate::term::DomainKind::Token, id, text);
     assert!(literal("a").holds_hookless_literal());
-    let pair = Arc::new(Symbol::constructor("pair", vec![int, id], kitem));
+    // `pair`'s injectivity is written (form F3, as kompile writes it): keys separated by an Int
+    // argument are apart without reading `constructor{}()`'s meaning (kk:t396).
+    let pair = {
+        let mut symbol = Symbol::constructor("pair", vec![int, id], kitem);
+        symbol.attributes = crate::term::SymbolAttributes::constructor().with_stated_facts(
+            crate::term::StatedSymbolFacts::new(false, true, std::collections::BTreeSet::new()),
+        );
+        Arc::new(symbol)
+    };
     let paired = |number: usize, text: &str| {
         Term::application(
             pair.clone(),

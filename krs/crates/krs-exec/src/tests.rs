@@ -1654,7 +1654,9 @@ fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
     let decided = reading(two.name, "priority-smaller");
     let other = reading(two.name, "priority-larger");
     // A row the registry does not carry yet (one of `PENDING_ROWS`), so it decides no reading.
-    let pending_row = k_rust::k_rust_backend::registry_rows::STRING_TO_INT_OFF_SYNTAX;
+    // (Moved: it was string-to-int-off-syntax, which left `PENDING_ROWS` when
+    // kk:t466-string-int-conversions-off-syntax settled its point.)
+    let pending_row = k_rust::k_rust_backend::registry_rows::DECODE_BYTES_UNDECODABLE;
     assert!(k_rust::k_rust_backend::registry_rows::pending(pending_row).is_some());
     let pending = reading(pending_row, "some-reading");
     let unknown = reading("no-such-row", "some-reading");

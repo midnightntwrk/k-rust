@@ -6,11 +6,10 @@
 //! - No retired word is still a term.
 
 use std::collections::BTreeSet;
-use std::path::Path;
 
 #[test]
 fn the_vocabulary_is_a_well_formed_registry() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../terminology.toml");
+    let path = kink_patch::repo::kink_root().join("terminology.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let document: toml::Table = toml::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
     let keys: BTreeSet<&str> = document.keys().map(String::as_str).collect();

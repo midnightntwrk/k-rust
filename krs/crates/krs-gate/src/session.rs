@@ -8,7 +8,7 @@ use crate::{
 use k_rust::{
     backend::{
         Backend, ChosenValueOutput, ExecuteRequest, InProcess, LeafState, ProbeRules, ProveRequest,
-        ReadingModeArg, SearchRequest,
+        ReadingModeArg, SearchRequest, StartReadingArg,
     },
     k_rust_backend::definition::Admission,
     kast::identifier,
@@ -47,6 +47,27 @@ fn required_string<'a>(request: &'a Value, key: &str) -> Result<&'a str, Box<dyn
         .ok_or_else(|| format!("request field `{key}` must be a string").into())
 }
 
+/// The readings of KCore's registry an `execute` or `search` request's `pattern` rests on
+/// (request field `start_readings`): an array of `{"parameter": NAME, "reading": NAME}` as the
+/// registry names them, the shape of the `readings` a configure step returns beside its pattern
+/// (the napi binding's `kompiledStart`), passed through unchanged. A pattern krust configured is
+/// that term only under those readings, so a caller that executes it passes them; absent or
+/// null, the pattern is as written and rests on no reading. The run takes each at its start
+/// (`ExecuteRequest::start_readings`): the gate's default mode records it on every path. A pair
+/// that names no reading of a registry parameter is refused before the run, naming it.
+fn start_readings(request: &Value) -> Result<Vec<StartReadingArg>, Box<dyn Error>> {
+    match request.get("start_readings") {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(value) => Vec::<StartReadingArg>::deserialize(value).map_err(|error| {
+            format!(
+                "request field `start_readings` must be an array of \
+                 {{\"parameter\", \"reading\"}} objects: {error}"
+            )
+            .into()
+        }),
+    }
+}
+
 fn execute(
     backend: &mut Backend,
     request: &Value,
@@ -62,6 +83,7 @@ fn execute(
     let mut execute = ExecuteRequest::new(parse_pattern(required_string(request, "pattern")?)?);
     execute.max_depth = max_depth;
     execute.reading_mode = GATE_READING_MODE;
+    execute.start_readings = start_readings(request)?;
     if let Some(value) = request.get("max_simplification_iterations") {
         execute.max_simplification_iterations =
             usize::try_from(value.as_u64().ok_or(
@@ -214,6 +236,7 @@ fn search(backend: &mut Backend, request: &Value) -> Result<SearchOutcome, Box<d
     search.max_depth = limit("max_depth")?;
     search.max_results = limit("max_results")?.map(usize::try_from).transpose()?;
     search.reading_mode = GATE_READING_MODE;
+    search.start_readings = start_readings(request)?;
     let result = backend.search_kore(search)?;
     if request.get("keep_each").is_some() {
         let retained = result
@@ -1379,6 +1402,47 @@ mod tests {
         )
         .unwrap();
         assert!(kept["leaves"][0].get("readings").is_none(), "{kept:#}");
+    }
+
+    /// A pattern a configure step built rests on the readings it returned beside it; an
+    /// `execute` or `search` passing them as `start_readings` runs from the pattern under them,
+    /// so the gate's default mode records them on every leaf and on the search. Absent, the
+    /// pattern is as written: a run that takes no reading lists none. A pair naming no
+    /// parameter of the registry is refused, naming it.
+    #[test]
+    fn gate_runs_record_the_readings_their_start_rests_on() {
+        let reading = json!([{"parameter": "start-counter", "reading": "initializer-value"}]);
+        let run = |extra: Option<Value>| {
+            let mut request =
+                json!({"id": "run", "operation": "execute", "pattern": "left{}()", "keep": "case"});
+            if let Some(readings) = extra {
+                request["start_readings"] = readings;
+            }
+            execute(&mut search_backend(), &request)
+        };
+        let (kept, _) = run(Some(reading.clone())).unwrap();
+        assert_eq!(kept["leaves"][0]["readings"], reading, "{kept:#}");
+        let (plain, _) = run(None).unwrap();
+        assert!(plain["leaves"][0].get("readings").is_none(), "{plain:#}");
+        let (searched, _) = search(
+            &mut search_backend(),
+            &json!({
+                "id": "search", "operation": "search", "pattern": "left{}()",
+                "start_readings": reading,
+            }),
+        )
+        .unwrap();
+        assert_eq!(searched["readings"], reading, "{searched:#}");
+        let error = run(Some(
+            json!([{"parameter": "no-such-parameter", "reading": "x"}]),
+        ))
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("no-such-parameter"), "{error}");
+        let error = run(Some(json!([{"parameter": "start-counter"}])))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("start_readings"), "{error}");
     }
 
     #[test]

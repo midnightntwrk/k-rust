@@ -7,7 +7,8 @@
 //! - an evaluation that read a value the definition leaves open ([`PathFact::ChosenValue`],
 //!   `builtin::chosen_value`): a leaf whose path read one is one model's answer;
 //! - an evaluation that found a claim of the definition contradicted by its own equations
-//!   ([`PathFact::ContradictedClaim`]): a `total` claim one of the symbol's equations refutes,
+//!   ([`PathFact::ContradictedClaim`]): a `total` claim one of the symbol's equations, or its
+//!   hook's stated semantics, refutes,
 //!   a rule's `preserves-definedness` claim its result term's normalization refutes, or a ceil
 //!   equation's `\top` that an equation applied to the application it states defined refutes; a leaf
 //!   whose path's decisions rest on one rests on an input where the definition has no model
@@ -278,8 +279,9 @@ pub enum ObservedIn {
 #[non_exhaustive]
 pub enum Claim {
     /// A symbol declared `total` (or `functional`) whose own equation reduced an application to
-    /// defined arguments to bottom. Boxed: it carries the equation's attributes whole, several
-    /// times the other kinds' size.
+    /// defined arguments to bottom, or whose own hook's stated semantics give it no value there
+    /// (`crate::simplify::ContradictingAxiom`). Boxed: it carries the equation's attributes
+    /// whole, several times the other kinds' size.
     Total(Box<ContradictedTotal>),
     /// A rewrite rule declared `preserves-definedness` whose result term, as a step that applied
     /// it built it, the normalization found `\bottom`, or whose right-hand side is `#Bottom`.

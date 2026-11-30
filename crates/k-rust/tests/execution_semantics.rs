@@ -405,17 +405,20 @@ fn a_search_finds_the_renamings_of_one_state_once() {
     assert_eq!(states(SearchTypeArg::All), ["0", "1", "2", "3", "4"]);
 }
 
-/// Whether a String holds a surrogate code point is the registry row chrchar-surrogate-number,
-/// whose default is `no-value` (K's string syntax writes one, KORE's literals cannot). There
-/// krust, as an executor, gives no value (`STRING.chr` is not declared total) and records the
-/// reading: the rule whose right side is `chrChar(55296)` has no successor, so the default-mode
-/// run stays at its start, with no `\bottom` state, and its leaf records
-/// (chrchar-surrogate-number, no-value). Before the owner's rest-row ruling the run kept the
-/// application unevaluated with an unsupported-hook diagnostic. Moved: `no-value` was krust's
-/// pick at the row decided `rest`, listed under `picks`; it is now the row's default, the same
-/// value (cause: KCore's rel51).
+/// Whether a String holds a surrogate code point is the registry row
+/// string-surrogate-code-points (kk:t802-string-surrogate-characters), whose default is
+/// `scalar-values-only` (K's string syntax writes one, KORE's literals cannot). Under it no
+/// character has a surrogate's number, so krust, as an executor, gives `chrChar(55296)` no value
+/// (`STRING.chr` is not declared total) and records the reading: the rule whose right side is
+/// `chrChar(55296)` has no successor, so the default-mode run stays at its start, with no
+/// `\bottom` state, and its leaf records (string-surrogate-code-points, scalar-values-only).
+/// Before the owner's rest-row ruling the run kept the application unevaluated with an
+/// unsupported-hook diagnostic. Moved: `no-value` was krust's pick at kk:t712's row decided
+/// `rest`, listed under `picks`; then that row's default, the same value (cause: KCore's
+/// rel51); now t712's readings are t802's, and the reading recorded is t802's row's default,
+/// the same value (cause: CHRROWS).
 #[test]
-fn chr_of_a_surrogate_is_krusts_no_value_pick() {
+fn chr_of_a_surrogate_takes_the_default_scalar_values_only() {
     let fixtures =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference/hooks");
     let source = std::fs::read_to_string(fixtures.join("hook-boundaries.k")).unwrap();
@@ -437,7 +440,8 @@ fn chr_of_a_surrogate_is_krusts_no_value_pick() {
     );
     assert!(
         result.leaves.iter().all(|leaf| leaf.readings.iter().any(|taken| {
-            taken.parameter == "chrchar-surrogate-number" && taken.reading == "no-value"
+            taken.parameter == "string-surrogate-code-points"
+                && taken.reading == "scalar-values-only"
         })),
         "{:?}",
         result.leaves.iter().map(|leaf| &leaf.readings).collect::<Vec<_>>()

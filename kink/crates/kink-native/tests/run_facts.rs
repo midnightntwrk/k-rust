@@ -12,7 +12,7 @@ mod support;
 #[path = "../../../testdata/k/passage.rs"]
 mod passage;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use k_rust::backend::{
@@ -39,7 +39,7 @@ type Record = (
 );
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    kink_patch::repo::kink_root()
 }
 
 fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
@@ -55,10 +55,7 @@ fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
 /// name).
 fn fixture(name: &str) -> (ValidatedDefinition, String) {
     let module = name.to_ascii_uppercase();
-    let loaded = support::load_path(
-        &Path::new(support::DIR).join(format!("a1/{name}.k")),
-        &module,
-    );
+    let loaded = support::load_path(&support::dir().join(format!("a1/{name}.k")), &module);
     let side = NativeValidator::bind(loaded, CompileOptions::default())
         .compile_baseline()
         .unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -679,7 +676,7 @@ fn the_run_facts_carry_the_short_circuit_readings_as_recorded() {
     use k_rust::backend::{ReadingOutcomeOutput, ResultModalityOutput, ShortCircuitReadingOutput};
     use kink_native::execution::RecordedRun;
     on_a_big_stack(|| {
-        let loaded = support::load_path(&Path::new(support::DIR).join("r0c/scrhs.k"), "SCRHS");
+        let loaded = support::load_path(&support::dir().join("r0c/scrhs.k"), "SCRHS");
         let side = NativeValidator::bind(loaded, CompileOptions::default())
             .compile_baseline()
             .unwrap();
@@ -1155,10 +1152,16 @@ mod kink_tier {
     /// they still list nothing and are not excluded, their ends holding under that decided
     /// reading (kink `trust.md`, "What every verdict holds under"). `enc(255)` and the seed of
     /// "Ā" read no reading, as before: no reading names a byte sequence above 255.
+    ///
+    /// Re-pin for KCore's T461ROWS (k-rust krust-t461-rows): the map is settled by
+    /// `kk:t461-bytes-string-char-map`'s text, latin1, and the registry row
+    /// `bytes-string-char-map` is dropped. A settled point leaves no reading for a run to take, so
+    /// `enc(232)`, `dec(232)` and the seed of "é" record no reading on their leaf; their values
+    /// are the same (`done(233)`, `done(233)`, `done(1)`), they list nothing and are not excluded,
+    /// their ends holding under the text. `enc(255)` and the seed of "Ā" are unchanged.
     #[test]
     #[ignore = "kink"]
     fn the_decided_bytes_string_map_is_judged_per_run() {
-        const LATIN1: &str = "kk:t461-bytes-string-char-map#latin1";
         const STRING2BYTES: &str =
             "LblString2Bytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'String";
         on_a_big_stack(|| {
@@ -1183,7 +1186,7 @@ mod kink_tier {
                 };
                 assert!(holds_value(leaf, "233"), "{program:?}: {leaf:?}");
                 assert!(!holds(leaf, STRING2BYTES), "{program:?}");
-                assert_eq!(leaf.readings, [LATIN1], "{program:?}: {leaf:?}");
+                assert!(leaf.readings.is_empty(), "{program:?}: {leaf:?}");
                 assert_eq!(exclusions.run_exclusion(&execution), None, "{program:?}");
             }
             let wide = run(&side, &module, call("enc", 255));
@@ -1234,7 +1237,7 @@ mod kink_tier {
                 panic!("done(lengthBytes(String2Bytes(\"é\"))): {seeded:?}")
             };
             assert!(holds_value(leaf, "1"), "{leaf:?}");
-            assert_eq!(leaf.readings, [LATIN1], "{leaf:?}");
+            assert!(leaf.readings.is_empty(), "{leaf:?}");
             assert!(seeded.facts().unsupported_hooks.is_empty(), "{seeded:?}");
             assert_eq!(exclusions.run_exclusion(&seeded), None);
             let seeded = run(&side, &module, program("Ā"));
@@ -1556,9 +1559,12 @@ mod kink_tier {
                     exclusions.run_exclusion(&execution)
                 ));
             }
-            // A state written with `Base2String` or `Float2String` (k-rust's classes, which the
-            // state's normalization marks) is no initial-state exclusion; one written with `#read`
-            // or `Float2String` with a format is (the check's positive controls).
+            // A state written with `Base2String` (on `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` until
+            // PENDROWS, on no open list since: its letter case is a decided reading the run
+            // records, and off its radix domain it has no value) or `Float2String`
+            // (k-rust's class, which the state's normalization marks) is no initial-state
+            // exclusion; one written with `#read` or `Float2String` with a format is (the check's
+            // positive controls).
             let written = |name: &str, arguments: &str| {
                 k_rust::kore::parser::parse_pattern(&format!(
                     r#"Lbldone{{}}(inj{{{SORT}, SortKItem{{}}}}({name}{{}}({arguments})))"#,
@@ -1824,6 +1830,81 @@ mod kink_tier {
             assert!(failures.is_empty(), "{failures:#?}");
         });
     }
+
+    /// krust's picks at the registry rows decided `rest` (k-rust `c440d33d52`): a default-mode run,
+    /// kink's mode, takes krust's own value there and records it by its pick name, which the row's
+    /// choice does not admit, so the leaf rests on a reading that is not decided
+    /// (`execution::reading_decided`) and is an open-point leaf, never an end a verdict compares.
+    /// `pick(0)` reads `choice([0, 2) r|-> 0)`, a map binding the keys 0 and 1: which key is row
+    /// `rangemap-choice-which-key` (kk:t716), krust's pick `least-first` (0), recorded beside the
+    /// decided `choice-key` (kk:t469). Two controls beside it record no pick and end `Stuck`:
+    /// `find(-1)` reads `findString("abc", "c", -1)`, settled, 2 and no reading; `chr(55296)` reads
+    /// `chrChar` of a surrogate on the rule `[chr]`, beside `[zero]`, which reads nothing: since
+    /// KCore's CHRROWS that is row `string-surrogate-code-points`' case (kk:t712 reduces to
+    /// kk:t802), whose decided default `scalar-values-only` gives no character that number, so
+    /// `[chr]` has no successor and the leaf that stays (`[zero]`'s) records that decided
+    /// reading, a decided end.
+    ///
+    /// Re-pin for KCore's rel51 (`bea277367d`), after which this test failed: both of its cases
+    /// were krust picks at `rest` rows and neither is now. `find-negative-index` (kk:t184) is
+    /// dropped, the entry's text settling `from-start`, so `find(-1)` gives the same 2 with no
+    /// reading; `chrchar-surrogate-number` (kk:t712) is decided `no-value`, so `chr(55296)` records
+    /// the same `no-value` as a decided reading. Both leaves are `Stuck` ends with the same values,
+    /// where the test expected `Indeterminate`. The one krust pick left at a `rest` row is
+    /// `rangemap-choice-which-key`'s `least-first`, so the fixture gained `pick` to keep the
+    /// property the test exists for, and the two old cases stay as controls.
+    ///
+    /// Re-pin for KCore's CHRROWS (krust-chrrows): the row `chrchar-surrogate-number` is dropped;
+    /// kk:t712's case is kk:t802's, row `string-surrogate-code-points`, decided by a registry row,
+    /// so `chr(55296)` records `kk:t802-string-surrogate-characters#scalar-values-only` where it
+    /// recorded `kk:t712-chrchar-surrogate#no-value`: the same no value, a decided reading, the
+    /// same `Stuck` end.
+    #[test]
+    #[ignore = "kink"]
+    fn krusts_picks_at_rest_rows_are_not_decided() {
+        on_a_big_stack(|| {
+            let (side, module) = fixture("restpicks");
+            let pick = run(&side, &module, call("pick", 0));
+            let [leaf] = pick.leaves() else {
+                panic!("pick(0): one leaf: {pick:?}")
+            };
+            assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
+            assert!(
+                leaf.readings
+                    .iter()
+                    .any(|reading| reading == "kk:t716-rangemap-choice-which-key#least-first"),
+                "{leaf:?}"
+            );
+            assert!(holds(leaf, "Lblgot") && holds_value(leaf, "0"), "{leaf:?}");
+            // Settled: kk:t184's text gives from-start, 2, and nothing is recorded.
+            let find = run(&side, &module, call("find", -1));
+            let [leaf] = find.leaves() else {
+                panic!("find(-1): one leaf: {find:?}")
+            };
+            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+            assert!(leaf.readings.is_empty(), "{leaf:?}");
+            assert!(holds(leaf, "Lbldone") && holds_value(leaf, "2"), "{leaf:?}");
+            // Decided `scalar-values-only` gives no character, so `[chr]` has no successor; the
+            // leaf that stays (`[zero]`'s) records the decided reading, an end.
+            let chr = run(&side, &module, call("chr", 55296));
+            let [leaf] = chr.leaves() else {
+                panic!("chr(55296): one leaf: {chr:?}")
+            };
+            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+            assert_eq!(
+                leaf.readings,
+                ["kk:t802-string-surrogate-characters#scalar-values-only"]
+            );
+            assert!(holds(leaf, "Lbldone") && holds_value(leaf, "0"), "{leaf:?}");
+            // Control: a number that is no surrogate reads nothing, and both rules end.
+            let control = run(&side, &module, call("chr", 65));
+            assert_eq!(control.leaves().len(), 2, "{control:?}");
+            for leaf in control.leaves() {
+                assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+                assert!(leaf.readings.is_empty(), "{leaf:?}");
+            }
+        });
+    }
 }
 
 /// KDEFRUN: a guard at the open point `bytes-negative-start` (`testdata/k/a1/openguard.k`).
@@ -1935,70 +2016,6 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
                     "{symbol}(7) {mode}"
                 );
             }
-        }
-    });
-}
-
-/// krust's picks at the registry rows decided `rest` (k-rust `c440d33d52`): a default-mode run,
-/// kink's mode, takes krust's own value there and records it by its pick name, which the row's
-/// choice does not admit, so the leaf rests on a reading that is not decided
-/// (`execution::reading_decided`) and is an open-point leaf, never an end a verdict compares.
-/// `pick(0)` reads `choice([0, 2) r|-> 0)`, a map binding the keys 0 and 1: which key is row
-/// `rangemap-choice-which-key` (kk:t716), krust's pick `least-first` (0), recorded beside the
-/// decided `choice-key` (kk:t469). Two controls beside it record no pick and end `Stuck`:
-/// `find(-1)` reads `findString("abc", "c", -1)`, settled, 2 and no reading; `chr(55296)` reads
-/// `chrChar` of a surrogate on the rule `[chr]`, beside `[zero]`, which reads nothing: row
-/// `chrchar-surrogate-number`'s decided `no-value` leaves `[chr]` no successor, and the leaf
-/// that stays (`[zero]`'s) records that decided reading, a decided end.
-///
-/// Re-pin for KCore's rel51 (`bea277367d`), after which this test failed: both of its cases
-/// were krust picks at `rest` rows and neither is now. `find-negative-index` (kk:t184) is
-/// dropped, the entry's text settling `from-start`, so `find(-1)` gives the same 2 with no
-/// reading; `chrchar-surrogate-number` (kk:t712) is decided `no-value`, so `chr(55296)` records
-/// the same `no-value` as a decided reading. Both leaves are `Stuck` ends with the same values,
-/// where the test expected `Indeterminate`. The one krust pick left at a `rest` row is
-/// `rangemap-choice-which-key`'s `least-first`, so the fixture gained `pick` to keep the property
-/// the test exists for, and the two old cases stay as controls.
-#[test]
-#[ignore = "kink"]
-fn krusts_picks_at_rest_rows_are_not_decided() {
-    on_a_big_stack(|| {
-        let (side, module) = fixture("restpicks");
-        let pick = run(&side, &module, call("pick", 0));
-        let [leaf] = pick.leaves() else {
-            panic!("pick(0): one leaf: {pick:?}")
-        };
-        assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
-        assert!(
-            leaf.readings
-                .iter()
-                .any(|reading| reading == "kk:t716-rangemap-choice-which-key#least-first"),
-            "{leaf:?}"
-        );
-        assert!(holds(leaf, "Lblgot") && holds_value(leaf, "0"), "{leaf:?}");
-        // Settled: kk:t184's text gives from-start, 2, and nothing is recorded.
-        let find = run(&side, &module, call("find", -1));
-        let [leaf] = find.leaves() else {
-            panic!("find(-1): one leaf: {find:?}")
-        };
-        assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
-        assert!(leaf.readings.is_empty(), "{leaf:?}");
-        assert!(holds(leaf, "Lbldone") && holds_value(leaf, "2"), "{leaf:?}");
-        // Decided `no-value` leaves `[chr]` no successor; the leaf that stays (`[zero]`'s)
-        // records the decided reading, an end.
-        let chr = run(&side, &module, call("chr", 55296));
-        let [leaf] = chr.leaves() else {
-            panic!("chr(55296): one leaf: {chr:?}")
-        };
-        assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
-        assert_eq!(leaf.readings, ["kk:t712-chrchar-surrogate#no-value"]);
-        assert!(holds(leaf, "Lbldone") && holds_value(leaf, "0"), "{leaf:?}");
-        // Control: a number that is no surrogate reads nothing, and both rules end.
-        let control = run(&side, &module, call("chr", 65));
-        assert_eq!(control.leaves().len(), 2, "{control:?}");
-        for leaf in control.leaves() {
-            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
-            assert!(leaf.readings.is_empty(), "{leaf:?}");
         }
     });
 }

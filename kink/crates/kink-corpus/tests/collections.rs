@@ -26,17 +26,10 @@ use kink_native::{
 use kink_patch::{Discovery, SelectionPolicy, canonical_json, select, sha256};
 use kink_pattern::SymbolSorts;
 use serde_json::{Value, json};
-use std::{
-    path::{Path, PathBuf},
-    sync::Mutex,
-    time::Duration,
-};
+use std::{path::PathBuf, sync::Mutex, time::Duration};
 
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .unwrap()
+    kink_patch::repo::kink_root().canonicalize().unwrap()
 }
 fn with_stack(body: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new()
@@ -55,8 +48,8 @@ fn admission(
     depth: u64,
 ) -> AdmissionResult {
     let workspace = workspace();
-    let mut v: Value = serde_json::from_str(include_str!(
-        "../../../testdata/corpus/admission-v1/clean.json"
+    let mut v: Value = serde_json::from_str(kink_patch::repo::repo_text(
+        "kink/testdata/corpus/admission-v1/clean.json",
     ))
     .unwrap();
     let d = &mut v["definitions"][0];

@@ -25,7 +25,6 @@ mod support;
 #[path = "../../../testdata/k/one_sided_support.rs"]
 mod one_sided_support;
 
-use std::path::Path;
 use std::time::Duration;
 
 use k_rust::kast::{Sort, Term};
@@ -100,10 +99,7 @@ fn validator() -> NativeValidator {
 /// The validator of `testdata/k/l1/<name>.k`, main module `module`.
 fn validator_of(name: &str, module: &str) -> NativeValidator {
     NativeValidator::bind(
-        support::load_path(
-            &Path::new(support::DIR).join(format!("l1/{name}.k")),
-            module,
-        ),
+        support::load_path(&support::dir().join(format!("l1/{name}.k")), module),
         CompileOptions::default(),
     )
 }
@@ -1086,10 +1082,7 @@ mod kink_tier {
     fn a_work_bound_state_set_with_an_undefined_step_kills_one_sidedly_unless_a_fact_voids_it() {
         on_a_big_stack(|| {
             let validator = NativeValidator::bind(
-                support::load_path(
-                    &Path::new(support::DIR).join("stateset/onesidedz.k"),
-                    "ONESIDEDZ",
-                ),
+                support::load_path(&support::dir().join("stateset/onesidedz.k"), "ONESIDEDZ"),
                 CompileOptions::default(),
             );
             let tests = flow_slots();

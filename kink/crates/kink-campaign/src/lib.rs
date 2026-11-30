@@ -86,3 +86,12 @@ pub use runner::{
     run_campaign_multi_ordered, run_campaign_multi_started, run_campaign_multi_with,
     run_campaign_with, run_mutant_alone, slot_outcome, state_side, tally,
 };
+
+/// Every cargo feature this crate declares, each with whether this build of the crate enabled
+/// it (`cfg!`, which reads the features cargo actually compiled the crate with, unified across
+/// the invocation). kink-flow's evaluation identity holds it (kink-flow `evaluation`), and
+/// kink-flow's `evaluation::tests` checks the names equal this crate's `[features]` keys.
+pub const FEATURES: &[(&str, bool)] = &[
+    ("default", cfg!(feature = "default")),
+    ("z3", cfg!(feature = "z3")),
+];

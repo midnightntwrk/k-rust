@@ -774,10 +774,9 @@ fn stale_baseline_is_refused(declaration: &ReplayDeclaration<'_>, original: &Val
     let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("si04-variant");
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("counter.k");
-    let source = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/counter.k"),
-    )
-    .unwrap();
+    let source =
+        std::fs::read_to_string(kink_patch::repo::kink_root().join("testdata/k/counter.k"))
+            .unwrap();
     let source = source.replace("counter(s(N), L)", "counter(s(s(N)), L)");
     std::fs::write(&path, source).unwrap();
     let variant = SemanticInput::of(&support::load_path(&path, "COUNTER")).unwrap();

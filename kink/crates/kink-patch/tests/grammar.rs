@@ -16,7 +16,6 @@ use kink_patch::{
 };
 use serde_json::Value;
 use std::collections::BTreeSet;
-use std::path::Path;
 
 const SYNTAX: &str = "GRAMMAR-SYNTAX";
 
@@ -382,7 +381,7 @@ fn each_default_candidate_is_admitted_again_as_a_supplied_patch() {
 }
 
 fn k_rust_tree() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    kink_patch::repo::repo_root().to_path_buf()
 }
 
 /// A production, a token, a lexical, a priority and an associativity declaration are replaced
@@ -678,7 +677,7 @@ fn a_parse_only_edit_leaves_every_claim() {
 /// grammar.k with `print`'s copy without its `;` written by hand as the macro
 /// `alternative-without-terminal` inserts, under the label kink-patch gives it.
 fn hand_written_macro() -> Baseline {
-    let text = std::fs::read_to_string(Path::new(support::DIR).join("grammar.k"))
+    let text = std::fs::read_to_string(support::dir().join("grammar.k"))
         .expect("grammar.k")
         .replace(
             "  syntax Stmt ::= \"print\" Exp \";\" [symbol(print)]\n",

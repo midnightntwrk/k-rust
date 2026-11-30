@@ -52,7 +52,7 @@ fn decode(text: &str) -> Result<FlowManifest, ManifestError> {
 }
 
 fn flow() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/console")
+    kink_patch::repo::kink_root().join("testdata/flow/console")
 }
 
 /// A private copy of the fixture, with each `(name, text)` of `extra` written as
@@ -373,9 +373,9 @@ fn a_key_and_a_context_without_observe_are_the_ones_before_observations() {
         keys(&key),
         [
             "budget",
+            "evaluation",
             "execution",
             "kink",
-            "kink_build",
             "program",
             "schema_version"
         ]
@@ -1325,7 +1325,7 @@ fn a_difference_of_prefix_sets_names_the_side_outside() {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("mutations")).unwrap();
     fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/choice.k"),
+        kink_patch::repo::kink_root().join("testdata/k/choice.k"),
         dir.join("choice.k"),
     )
     .unwrap();

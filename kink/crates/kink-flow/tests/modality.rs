@@ -89,7 +89,7 @@ use kink_patch::{
 use kink_pattern::{ExecutionTerminalKind, SymbolSorts};
 
 fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    kink_patch::repo::kink_root()
 }
 
 /// Every manifest under `testdata/flow` (nested directories included), in path order.
@@ -1264,10 +1264,7 @@ mod kink_tier {
                 let mut tally = Tally::default();
                 for (name, module, start, classify, mutations, max_depth) in FIXTURES {
                     let validator = NativeValidator::bind(
-                        support::load_path(
-                            &Path::new(support::DIR).join(format!("l1/{name}.k")),
-                            module,
-                        ),
+                        support::load_path(&support::dir().join(format!("l1/{name}.k")), module),
                         CompileOptions::default(),
                     );
                     let budget = ExecutionBudget {

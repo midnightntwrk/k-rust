@@ -61,8 +61,8 @@ fn fixture(name: &str, tag: &str) -> PathBuf {
         .join(format!("{}-{tag}", name.replace('/', "_")));
     let _ = fs::remove_dir_all(&dir);
     copy_dir(
-        &Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../testdata/flow")
+        &kink_patch::repo::kink_root()
+            .join("testdata/flow")
             .join(name),
         &dir,
     );
@@ -210,7 +210,7 @@ fn key_parts(dir: &Path, list: &str, id: &str) -> KeyParts {
     let mutations = MutationList::read(&dir.join(list)).unwrap();
     KeyParts {
         spec: spec_digest(&manifest, &spec.loaded.files),
-        build: kink_campaign::kink_build().expect("the test binary is readable"),
+        build: kink_flow::evaluation::evaluation_identity().expect("the build is described"),
         mutation: mutations
             .mutations
             .into_iter()
@@ -255,7 +255,7 @@ fn resolution_key_of(
 ) -> Value {
     with_solver(json!({
         "version": version,
-        "kink_build": build.to_string(),
+        "evaluation": build.to_string(),
         "kink": kink,
         "spec": spec.to_string(),
         "mutation": edits_of(mutation),
@@ -267,7 +267,7 @@ fn resolution_key_of(
 fn census_key_of(version: &str, build: Sha256Digest, kink: &Value, spec: Sha256Digest) -> Value {
     with_solver(json!({
         "version": version,
-        "kink_build": build.to_string(),
+        "evaluation": build.to_string(),
         "kink": kink,
         "spec": spec.to_string(),
     }))
@@ -393,7 +393,7 @@ mod kink_tier {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/t13tok.k"),
+            kink_patch::repo::kink_root().join("testdata/k/t13tok.k"),
             dir.join("t13tok.k"),
         )
         .unwrap();
@@ -429,7 +429,7 @@ mod kink_tier {
             })
             .collect::<Vec<_>>();
         let spec = spec_digest(&manifest, &files);
-        let build = kink_campaign::kink_build().expect("the test binary is readable");
+        let build = kink_flow::evaluation::evaluation_identity().expect("the build is described");
         let (key, path) = (
             memo::census_key(spec, build, budget()),
             memo::census_path(&cache, spec),
@@ -969,84 +969,88 @@ mod kink_tier {
             }
         }
     }
-}
 
-/// RESOLVE: `run --jobs 4` resolves the list on the command's jobs and gives the serial run's
-/// outputs: over calc's statuses list (an unresolvable mutation among them, made again on the
-/// calling thread), cold, then warm over two forged records under exactly their keys with and
-/// without `--only`, and under `--verify` with and without `--only`, each document (wall times
-/// and `admitted_on_reserve` removed), exit, memo file, outcome record, lock and stored report
-/// equal, and `--verify`'s `mismatches` in the same order.
-#[test]
-#[ignore = "kink"]
-fn a_jobs_run_resolves_the_list_as_the_serial_run() {
-    let serial = fixture("calc", "resolve-serial");
-    let parallel = fixture("calc", "resolve-jobs");
-    let forged_ids = ["add-becomes-sub", SURVIVOR];
-    let rounds: [(&str, RunMode, &[&str]); 5] = [
-        ("cold", RunMode::Search, &[]),
-        ("forged --only", RunMode::Search, &["add-unbound"]),
-        ("forged --verify", RunMode::Verify, &[]),
-        ("forged --verify --only", RunMode::Verify, &["add-unbound"]),
-        ("forged", RunMode::Search, &[]),
-    ];
-    for (round, mode, only) in rounds {
-        let run = |dir: &Path, jobs| {
-            let (mut document, ok) = search_jobs(dir, LIST, MemoUse::On, mode, only, jobs);
-            assert_eq!(
-                document
-                    .as_object_mut()
-                    .unwrap()
-                    .remove("admitted_on_reserve"),
-                jobs.map(|_| json!(true)),
-                "{round}"
-            );
-            let cache = dir.join(CACHE_DIRECTORY);
-            let report = fs::read(cache.join("report.json")).ok().map(|bytes| {
-                let mut report = serde_json::from_slice::<Value>(&bytes).unwrap();
-                report
-                    .as_object_mut()
-                    .unwrap()
-                    .remove("admitted_on_reserve");
-                timeless(&report)
-            });
-            (
-                timeless(&document),
-                ok,
-                files(&cache, memo::MEMO_DIRECTORY),
-                stores(&cache),
-                report,
-            )
-        };
-        let one = run(&serial, None);
-        let four = run(&parallel, std::num::NonZeroUsize::new(4));
-        if mode == RunMode::Verify {
-            let mismatched = one.0["mismatches"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|mismatch| mismatch["mutation"].as_str().unwrap())
-                .collect::<Vec<_>>();
-            assert_eq!(mismatched, forged_ids, "{round}: {:#}", one.0);
-        }
-        assert_eq!(four.0, one.0, "{round}: the document");
-        assert_eq!(four.1, one.1, "{round}: the exit");
-        assert_eq!(four.2, one.2, "{round}: the memo files");
-        assert_eq!(four.3, one.3, "{round}: the outcome records and the lock");
-        assert_eq!(four.4, one.4, "{round}: the stored report");
-        if round == "cold" {
-            assert!(!one.2.is_empty(), "the cold run wrote resolution records");
-            // The same lie in both copies, under exactly each record's key.
-            for dir in [&serial, &parallel] {
+    /// RESOLVE: `run --jobs 4` resolves the list on the command's jobs and gives the serial run's
+    /// outputs: over calc's statuses list (an unresolvable mutation among them, made again on the
+    /// calling thread), cold, then warm over two forged records under exactly their keys with and
+    /// without `--only`, and under `--verify` with and without `--only`, each document (wall times
+    /// and `admitted_on_reserve` removed), exit, memo file, outcome record, lock and stored report
+    /// equal, and `--verify`'s `mismatches` in the same order.
+    #[test]
+    #[ignore = "kink"]
+    fn a_jobs_run_resolves_the_list_as_the_serial_run() {
+        let serial = fixture("calc", "resolve-serial");
+        let parallel = fixture("calc", "resolve-jobs");
+        let forged_ids = ["add-becomes-sub", SURVIVOR];
+        let rounds: [(&str, RunMode, &[&str]); 5] = [
+            ("cold", RunMode::Search, &[]),
+            ("forged --only", RunMode::Search, &["add-unbound"]),
+            ("forged --verify", RunMode::Verify, &[]),
+            ("forged --verify --only", RunMode::Verify, &["add-unbound"]),
+            ("forged", RunMode::Search, &[]),
+        ];
+        for (round, mode, only) in rounds {
+            let run = |dir: &Path, jobs| {
+                let (mut document, ok) = search_jobs(dir, LIST, MemoUse::On, mode, only, jobs);
+                assert_eq!(
+                    document
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("admitted_on_reserve"),
+                    jobs.map(|_| json!(true)),
+                    "{round}"
+                );
                 let cache = dir.join(CACHE_DIRECTORY);
-                let store = Store::new(&cache);
-                for id in forged_ids {
-                    let parts = key_parts(dir, LIST, id);
-                    let key =
-                        memo::resolution_key(parts.spec, parts.build, budget(), &parts.mutation);
-                    let path = memo::resolution_path(&cache, parts.spec, &parts.mutation);
-                    let facts = memo::read_facts(&path, &key).expect("the cold run wrote it");
-                    memo::write_facts(&store, &path, &key, &forged(&facts));
+                let report = fs::read(cache.join("report.json")).ok().map(|bytes| {
+                    let mut report = serde_json::from_slice::<Value>(&bytes).unwrap();
+                    report
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("admitted_on_reserve");
+                    timeless(&report)
+                });
+                (
+                    timeless(&document),
+                    ok,
+                    files(&cache, memo::MEMO_DIRECTORY),
+                    stores(&cache),
+                    report,
+                )
+            };
+            let one = run(&serial, None);
+            let four = run(&parallel, std::num::NonZeroUsize::new(4));
+            if mode == RunMode::Verify {
+                let mismatched = one.0["mismatches"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|mismatch| mismatch["mutation"].as_str().unwrap())
+                    .collect::<Vec<_>>();
+                assert_eq!(mismatched, forged_ids, "{round}: {:#}", one.0);
+            }
+            assert_eq!(four.0, one.0, "{round}: the document");
+            assert_eq!(four.1, one.1, "{round}: the exit");
+            assert_eq!(four.2, one.2, "{round}: the memo files");
+            assert_eq!(four.3, one.3, "{round}: the outcome records and the lock");
+            assert_eq!(four.4, one.4, "{round}: the stored report");
+            if round == "cold" {
+                assert!(!one.2.is_empty(), "the cold run wrote resolution records");
+                // The same lie in both copies, under exactly each record's key.
+                for dir in [&serial, &parallel] {
+                    let cache = dir.join(CACHE_DIRECTORY);
+                    let store = Store::new(&cache);
+                    for id in forged_ids {
+                        let parts = key_parts(dir, LIST, id);
+                        let key = memo::resolution_key(
+                            parts.spec,
+                            parts.build,
+                            budget(),
+                            &parts.mutation,
+                        );
+                        let path = memo::resolution_path(&cache, parts.spec, &parts.mutation);
+                        let facts = memo::read_facts(&path, &key).expect("the cold run wrote it");
+                        memo::write_facts(&store, &path, &key, &forged(&facts));
+                    }
                 }
             }
         }
