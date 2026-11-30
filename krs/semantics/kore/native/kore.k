@@ -17450,7 +17450,7 @@ module KORE-NATIVE
   // symbol per instance, and the instance is the symbol a declaration without sort parameters at the
   // instance's sorts is (t454 (1)). So F{V1, ..., Vk}(A1, ..., An) : R declared with the hook{}() of a
   // hook the table reads at one width (msig: section 11's MINT hooks, MINTSLICE, and BYTES's MInt
-  // variants, KDBYTES5), applied at sorts S1, ..., Sk, is read where its instance, each Vj replaced by
+  // variants, KDBYTES5; and roundMInt, hsig, PARAM1, below), applied at sorts S1, ..., Sk, is read where its instance, each Vj replaced by
   // Sj, passes the table's test at those sorts (sigPasses at msig: every MInt place one sort
   // SortMInt{X}, each other place by its sort hook; rule t454-mint-instance), as at a declaration
   // without sort parameters. X writes the width of the MInt literals at SortMInt{X}, wherever they are
@@ -17465,10 +17465,11 @@ module KORE-NATIVE
   // here. A literal whose suffix differs from the numeral the sort's name writes (by-name, decided),
   // unruled (kk:t800-mint-kore-width (8)), answers ticketMIntWidth where it is read (litOf,
   // rule t800-mint-marks-part, MINTSLICE), here as at a declaration without sort parameters.
-  // Not read here, each keeping the gate's ticketParam:
-  // roundMInt (hsig, two width parameters: no argument carries its result's width, which where no
-  // literal reaches the result sort is t800's point), LIST's MInt variants, a MINT hook the table
-  // does not read, an instance that fails the test, and the symbol in a left side.
+  // roundMInt (hsig, two width parameters) is read at an instance too since PARAM1 (rule
+  // t454-round-instance): its result's width is the instance's result sort's, by mint-kore-width's
+  // pick where no literal reaches it (t800, decided by-name), as at a declaration without sort
+  // parameters (MINTHOST). Not read here, each keeping the gate's ticketParam: LIST's MInt variants,
+  // a MINT hook the table does not read, an instance that fails the test, and the symbol in a left side.
   syntax Bool ::= mintParamApp(Map, Map, KorePattern)                       [function, total, symbol(mintParamApp)]
                 | mintParamSig(HookSig)                                     [function, total, symbol(mintParamSig)]
                 | mintParamDecl(Map, HookSig, SymDecl, KoreSorts)           [function, total, symbol(mintParamDecl)]
@@ -17478,12 +17479,25 @@ module KORE-NATIVE
     requires F in_keys(Sy)
   rule mintParamApp(_, _, _) => false [owise]
   rule mintParamSig(msig(_, _)) => true
+  rule mintParamSig(hsig(ListItem("MINT.MInt"), "MINT.MInt")) => true   // PARAM1: roundMInt's (MINT.round), below
   rule mintParamSig(_) => false [owise]
   rule mintParamDecl(At, G, sym(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), As:KoreSorts, R:KoreSort, _), Ss:KoreSorts)
     => mintParamInst(At, G, instOf(`kore'SortVars`(V, Vs), Ss, .Map), As, R)
   rule mintParamDecl(_, _, _, _) => false [owise]   // no sort parameters (section 11 reads it), or an alias
   rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(Th), As:KoreSorts, R:KoreSort)
     => sigPasses(At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), msig(Ds, D))
+  // PARAM1: roundMInt at an instance of its {Width1, Width2} declaration. t454 (1): the instance is the
+  // symbol a declaration without sort parameters at the instance's sorts is; t454 [ruling.kore] (2) and
+  // (4): it passes where those sorts pass, each MInt place a sort SortMInt{X}, Width1 and Width2 two
+  // parameters, so the argument and the result each at an instance of its own (no one-sort test, as
+  // msig's). The test is the one section 11 applies at a declaration without sort parameters (hsig,
+  // each place by its sort hook), at the substituted sorts. The value is then MINTHOST's
+  // (kk:t562-mint-round, settled): the argument's width its literal's suffix, the result's width the
+  // one the instance's result sort writes (instResult, read by resultWidth, kk:t800-mint-kore-width),
+  // the unnamed application at one width (t562-round-same-width-unnamed), written with its sort
+  // arguments.
+  rule [t454-round-instance]: mintParamInst(At, hsig(ListItem("MINT.MInt"), "MINT.MInt"), theta(Th), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), hsig(ListItem("MINT.MInt"), "MINT.MInt"))
   rule mintParamInst(_, _, _, _, _) => false [owise]   // another number of sort arguments (paramCount)
   // The instance's result sort: the declaration's, each sort parameter replaced by the instance's sort.
   syntax KoreSort ::= instResult(SymDecl, KoreSorts) [function, total, symbol(instResult)]
