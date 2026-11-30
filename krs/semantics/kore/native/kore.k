@@ -4634,8 +4634,13 @@ module KORE-NATIVE
   // state a second visit, so such a term reached again (as a state under no condition, the only
   // kind a queued state's successors are) is explored once more under no condition, which reaches
   // what it reached before: the finals are the same Set (done reads the Set, endAnswer).
+  // The two cases are two rules with complementary requires, not an #if: the Set an #if does not
+  // select would still owe its definedness (a Set is a concatenation, defined only where its items
+  // are apart), so whether the states seen are defined would rest on whether the branch not taken
+  // is evaluated, which is no meaning of the search (SHORTCIRC).
   syntax Set ::= condSeen(Map, Set, List) [function, total, symbol(condSeen)]
-  rule condSeen(Sg, Seen, Q) => #if pCond in_keys(Sg) #then Seen #else listSet(Q) #fi
+  rule condSeen(Sg, Seen, _) => Seen requires pCond in_keys(Sg)
+  rule condSeen(Sg, _, Q) => listSet(Q) requires notBool pCond in_keys(Sg)
 
   // W2's predicate, the start meets L: \ceil{S, S}(\and{S}(L, T)), the \and's operands in order.
   syntax KorePattern ::= condMeet(KoreSort, KorePattern, KorePattern) [function, total, symbol(condMeet)]
