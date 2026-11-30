@@ -10,7 +10,9 @@
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::open_point::{NamedReadings, OpenPoint, ReadingMode, ReadingScope};
-use k_rust_backend::rewrite::{ExecutionOptions, HaltReason, IndeterminateReason, Pattern};
+use k_rust_backend::rewrite::{
+    ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern,
+};
 use k_rust_backend::rule::{ClassifiedAxiom, Predicate, PremiseReading};
 use k_rust_backend::simplify::{SimplificationError, SimplificationOptions};
 use k_rust_backend::smt::NoSolver;
@@ -22,6 +24,24 @@ use crate::support::{
 };
 
 const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
+
+/// kk:t397's `functional-axiom`: every constant of these fixtures is declared `constructor{}()`
+/// and `functional{}()`, so that a step reaches a successor holding them rests on it (the
+/// successor's count, kk:t400-ctor-functional, asked first at `functional-attribute-meaning`). A
+/// default-mode run records it on every step it takes; a strict run that takes a step names it.
+const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functional-axiom");
+const FUNCTIONAL_AXIOM_ID: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+
+/// The readings a run in `mode` names so that its steps are taken, beside `also`:
+/// [`FUNCTIONAL_AXIOM`] in a strict run, only `also` in a default-mode one, which takes it as the
+/// registry's default.
+fn step_count(mode: ReadingMode, also: &[&str]) -> NamedReadings {
+    let mut ids = also.to_vec();
+    if mode == ReadingMode::Strict {
+        ids.push(FUNCTIONAL_AXIOM_ID);
+    }
+    NamedReadings::from_ids(&ids).expect("the readings are named")
+}
 
 /// A definition of module `M` at the one sort `SortS{}`: the constructor constants `Lbla` to
 /// `Lbld`, `Lblone` and `Lbltwo`, each with its one-value sentence (form F1) as a kompiled text
@@ -161,6 +181,9 @@ fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option
 /// step also takes `applied-blocks` of `rule-blocks-with-undefined-result` there
 /// (kk:t03-applied-rule-blocks): under it those instances are no final configuration, under
 /// `undefined-rhs-does-not-block` they would be, d having no rule of a larger priority number.
+/// That step is taken, to a successor holding a constant of these fixtures, so its count also
+/// takes [`FUNCTIONAL_AXIOM`]; where the application is a rule's condition instead, no step is
+/// taken and no successor counted.
 fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: bool) {
     let subject = Pattern {
         term: internal_term(definition, source),
@@ -193,16 +216,18 @@ fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: b
     let mut expected = vec!["kk:t214-eq-nonexec-owise#in-order"];
     if blocks {
         expected.insert(0, "kk:t03-applied-rule-blocks#applied-blocks");
+        expected.push(FUNCTIONAL_AXIOM_ID);
     }
     assert_eq!(ids.into_iter().collect::<Vec<_>>(), expected, "{source}");
 }
 
-/// [`run`] from `source`, with each leaf's halt reason as it prints.
-fn run_from(
+/// The leaves of the run from `source` in `mode` naming `named`, two steps deep.
+fn execute_from(
     definition: &BackendDefinition,
     source: &str,
     mode: ReadingMode,
-) -> Vec<(String, Option<OpenPoint>, String)> {
+    named: NamedReadings,
+) -> Vec<ExecutionLeaf> {
     let subject = Pattern {
         term: internal_term(definition, source),
         constraints: Vec::new(),
@@ -213,25 +238,61 @@ fn run_from(
         ExecutionOptions {
             max_depth: 2,
             reading_mode: mode,
+            named_readings: named,
             ..ExecutionOptions::default()
         },
         &k_rust_backend::smt::NoSolver,
     )
     .leaves
-    .iter()
-    .map(|leaf| {
-        (
-            format!("{:?}", leaf.pattern.term),
-            match &leaf.halt_reason {
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
-                    Some(*point)
-                }
-                _ => None,
-            },
-            format!("{:?}", leaf.halt_reason),
-        )
-    })
+}
+
+/// [`run`] from `source`, with each leaf's halt reason as it prints. A strict run names
+/// [`FUNCTIONAL_AXIOM`] ([`step_count`]).
+fn run_from(
+    definition: &BackendDefinition,
+    source: &str,
+    mode: ReadingMode,
+) -> Vec<(String, Option<OpenPoint>, String)> {
+    halts(execute_from(
+        definition,
+        source,
+        mode,
+        step_count(mode, &[]),
+    ))
+}
+
+/// The strict run from `source` naming nothing, which pins where it stops before a successor
+/// exists: each leaf's term as the internal term prints, and the open point it halted at.
+fn stopped_from(definition: &BackendDefinition, source: &str) -> Vec<(String, Option<OpenPoint>)> {
+    halts(execute_from(
+        definition,
+        source,
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    ))
+    .into_iter()
+    .map(|(term, point, _)| (term, point))
     .collect()
+}
+
+/// Each of `leaves`' term as the internal term prints, the open point it halted at, if it did,
+/// and its halt reason as it prints.
+fn halts(leaves: Vec<ExecutionLeaf>) -> Vec<(String, Option<OpenPoint>, String)> {
+    leaves
+        .iter()
+        .map(|leaf| {
+            (
+                format!("{:?}", leaf.pattern.term),
+                match &leaf.halt_reason {
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
+                        Some(*point)
+                    }
+                    _ => None,
+                },
+                format!("{:?}", leaf.halt_reason),
+            )
+        })
+        .collect()
 }
 
 /// c60's text (kk:t211-eq-owise-prio250's shape): f(X) = X with priority 250 beside
@@ -554,7 +615,8 @@ endmodule []"#
 /// condition: its evaluation meets the owise equation in the scan, and a strict run stops at
 /// equation-nonexecutable-beside-owise, while a default-mode run takes `in-order`, records it,
 /// and keeps g(1) unevaluated, so the condition is undecided and the leaf indeterminate
-/// ([`assert_reads_in_order`]); at g(2) the run steps to b in both modes, taking no reading.
+/// ([`assert_reads_in_order`]); at g(2) the run steps to b in both modes, taking no reading of
+/// the owise point (the step to b rests on [`FUNCTIONAL_AXIOM`], which the strict run names).
 #[test]
 fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
     let at_one = deferred_definition("1");
@@ -594,10 +656,7 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
         );
     }
     assert_eq!(
-        run_from(&at_one, "Lblc{}()", ReadingMode::Strict)
-            .into_iter()
-            .map(|(term, point, _)| (term, point))
-            .collect::<Vec<_>>(),
+        stopped_from(&at_one, "Lblc{}()"),
         [(
             printed(&at_one, "Lblc{}()"),
             Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
@@ -622,7 +681,7 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
 /// non-executable sibling may match (f(a), and f(V) with V a variable) the owise equation's
 /// application stops at equation-nonexecutable-beside-owise in strict mode, and in default mode
 /// takes `in-order`, recorded, and is kept unevaluated; where it cannot (f(b)) the owise equation
-/// applies in both modes, taking no reading (the contrast).
+/// applies in both modes, taking no reading of the point (the contrast).
 fn beside_a_nonexecutable_sibling(start: &str) -> BackendDefinition {
     definition(
         1,
@@ -670,7 +729,7 @@ fn an_owise_equation_where_a_nonexecutable_sibling_may_match_stops() {
         assert_stops_strict_and_keeps_in_order(&definition, source);
     }
     assert_eq!(
-        run(&definition, ReadingMode::Strict),
+        stopped_from(&definition, "Lbld{}()"),
         [(
             printed(&definition, "Lbld{}()"),
             Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
@@ -772,7 +831,7 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
     }
     let at_a = beside_a_conditional_nonexecutable_sibling("Lblf{}(Lbla{}())");
     assert_eq!(
-        run(&at_a, ReadingMode::Strict),
+        stopped_from(&at_a, "Lbld{}()"),
         [(
             printed(&at_a, "Lbld{}()"),
             Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
@@ -783,58 +842,72 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
 }
 
 /// The run from d in `mode`, two steps deep: each leaf's term as the internal term prints, its
-/// readings as (parameter, reading), and the open point it halted at, if it did.
+/// readings as (parameter, reading), and the open point it halted at, if it did. A strict run
+/// names [`FUNCTIONAL_AXIOM`] ([`step_count`]).
 #[allow(clippy::type_complexity)]
 fn run_with_readings(
     definition: &BackendDefinition,
     mode: ReadingMode,
 ) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
-    run_with_readings_under(definition, mode, NamedReadings::default())
+    run_with_readings_under(definition, mode, &[])
 }
 
-/// [`run_with_readings`] under the named readings `named` (`ExecutionOptions::named_readings`).
+/// [`run_with_readings`] naming `named` too (`ExecutionOptions::named_readings`).
 #[allow(clippy::type_complexity)]
 fn run_with_readings_under(
     definition: &BackendDefinition,
     mode: ReadingMode,
-    named: NamedReadings,
+    named: &[&str],
 ) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
-    let subject = Pattern {
-        term: internal_term(definition, "Lbld{}()"),
-        constraints: Vec::new(),
-    };
-    k_rust_backend::rewrite::execute_with_solver(
+    with_readings(execute_from(
         definition,
-        subject,
-        ExecutionOptions {
-            max_depth: 2,
-            reading_mode: mode,
-            named_readings: named,
-            ..ExecutionOptions::default()
-        },
-        &k_rust_backend::smt::NoSolver,
-    )
-    .leaves
-    .iter()
-    .map(|leaf| {
-        (
-            format!("{:?}", leaf.pattern.term),
-            leaf.readings()
-                .iter()
-                .map(|reading| (reading.parameter, reading.reading))
-                .collect(),
-            match &leaf.halt_reason {
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
-                    Some(*point)
-                }
-                HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-                    Some(*point)
-                }
-                _ => None,
-            },
-        )
-    })
-    .collect()
+        "Lbld{}()",
+        mode,
+        step_count(mode, named),
+    ))
+}
+
+/// The strict run from d naming nothing, which pins where it stops before a successor exists,
+/// as [`run_with_readings`] gives it.
+#[allow(clippy::type_complexity)]
+fn stopped_with_readings(
+    definition: &BackendDefinition,
+) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
+    with_readings(execute_from(
+        definition,
+        "Lbld{}()",
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    ))
+}
+
+/// Each of `leaves`' term as the internal term prints, its readings as (parameter, reading), and
+/// the open point it halted at, if it did.
+#[allow(clippy::type_complexity)]
+fn with_readings(
+    leaves: Vec<ExecutionLeaf>,
+) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
+    leaves
+        .iter()
+        .map(|leaf| {
+            (
+                format!("{:?}", leaf.pattern.term),
+                leaf.readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect(),
+                match &leaf.halt_reason {
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
+                        Some(*point)
+                    }
+                    HaltReason::Simplification(SimplificationError::OpenPoint {
+                        point, ..
+                    }) => Some(*point),
+                    _ => None,
+                },
+            )
+        })
+        .collect()
 }
 
 /// kk:t425-eq-owise-beside-another-priority's text: f(X0) = b where X0 is a, marked `owise`
@@ -879,10 +952,10 @@ fn an_owise_equation_beside_another_number_takes_the_least_candidate_where_it_be
         let b = printed(&definition, "Lblb{}()");
         assert_eq!(
             run_with_readings(&definition, ReadingMode::Default),
-            [(b, vec![reading], None)],
+            [(b, vec![reading, FUNCTIONAL_AXIOM], None)],
             "{first} beside {second}"
         );
-        let strict = run_with_readings(&definition, ReadingMode::Strict);
+        let strict = stopped_with_readings(&definition);
         assert_eq!(strict.len(), 1, "{strict:?}");
         assert_eq!(
             (&strict[0].1, strict[0].2),
@@ -899,7 +972,8 @@ fn an_owise_equation_beside_another_number_takes_the_least_candidate_where_it_be
     }
 }
 
-/// Where the readings give one value the run takes none, in either mode: owise beside 200 states
+/// Where the readings give one value the run takes none of them, in either mode (its leaf lists
+/// only the step's [`FUNCTIONAL_AXIOM`], which the strict run names): owise beside 200 states
 /// one number, of no form (before a sibling of 250); a sibling below both candidates (30) comes
 /// first under either; a sibling above both (250 beside 40) comes after under either; and a
 /// sibling whose number lies between them but which does not apply at the argument (e2 at b,
@@ -937,7 +1011,7 @@ fn an_owise_equation_beside_another_number_reads_nothing_where_the_readings_agre
         for mode in MODES {
             assert_eq!(
                 run_with_readings(&definition, mode),
-                [(end.clone(), vec![], None)],
+                [(end.clone(), vec![FUNCTIONAL_AXIOM], None)],
                 "{first} beside {second} at {second_at}, {mode:?}"
             );
         }
@@ -985,9 +1059,9 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
     let b = printed(&definition, "Lblb{}()");
     assert_eq!(
         run_with_readings(&definition, ReadingMode::Default),
-        [(b.clone(), vec![AS_INTEGER], None)]
+        [(b.clone(), vec![FUNCTIONAL_AXIOM, AS_INTEGER], None)]
     );
-    let strict = run_with_readings(&definition, ReadingMode::Strict);
+    let strict = stopped_with_readings(&definition);
     assert_eq!(strict.len(), 1, "{strict:?}");
     assert_eq!(
         (&strict[0].1, strict[0].2),
@@ -1003,7 +1077,7 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
     let apart = two_equations(r#"priority{}("+5")"#, "Lblb{}()", FIFTY);
     let b = printed(&apart, "Lblb{}()");
     assert_eq!(
-        run_with_readings(&apart, ReadingMode::Strict),
+        stopped_with_readings(&apart),
         [(
             printed(&apart, "Lbld{}()"),
             vec![],
@@ -1012,7 +1086,7 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
     );
     assert_eq!(
         run_with_readings(&apart, ReadingMode::Default),
-        [(b, vec![AS_INTEGER], None)]
+        [(b, vec![FUNCTIONAL_AXIOM, AS_INTEGER], None)]
     );
 }
 
@@ -1023,13 +1097,19 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
 /// `open_point::unread_load_verdict_reading`).
 #[test]
 fn a_strict_run_naming_as_integer_steps_on_the_equation_order_and_the_load_verdicts() {
-    let named = NamedReadings::from_ids(&["kk:t409-priority-not-numeral#as-integer"])
-        .expect("as-integer is a reading krust takes");
     for second_at in ["Lbla{}()", "Lblb{}()"] {
         let definition = two_equations(r#"priority{}("+5")"#, second_at, FIFTY);
         assert_eq!(
-            run_with_readings_under(&definition, ReadingMode::Strict, named.clone()),
-            [(printed(&definition, "Lblb{}()"), vec![AS_INTEGER], None)],
+            run_with_readings_under(
+                &definition,
+                ReadingMode::Strict,
+                &["kk:t409-priority-not-numeral#as-integer"]
+            ),
+            [(
+                printed(&definition, "Lblb{}()"),
+                vec![FUNCTIONAL_AXIOM, AS_INTEGER],
+                None
+            )],
             "e2 at {second_at}"
         );
     }
@@ -1042,7 +1122,7 @@ fn a_strict_run_naming_as_integer_steps_on_the_equation_order_and_the_load_verdi
 /// no two equations both apply). The load records `as-integer` (coarse), so a default-mode run
 /// steps d to f(b) = b by the owise equation and its leaf lists it; a strict run stops at d
 /// before its first step, naming the point and taking no reading. Contrast: with the digits
-/// `"5"` the strict run steps to b.
+/// `"5"` the strict run naming [`FUNCTIONAL_AXIOM`] steps to b.
 #[test]
 fn a_strict_run_stops_before_its_first_step_where_the_load_rests_on_as_integer() {
     let with = |sibling: &str| {
@@ -1077,10 +1157,10 @@ fn a_strict_run_stops_before_its_first_step_where_the_load_rests_on_as_integer()
     let b = printed(&signed, "Lblb{}()");
     assert_eq!(
         run_with_readings(&signed, ReadingMode::Default),
-        [(b.clone(), vec![AS_INTEGER], None)]
+        [(b.clone(), vec![FUNCTIONAL_AXIOM, AS_INTEGER], None)]
     );
     assert_eq!(
-        run_with_readings(&signed, ReadingMode::Strict),
+        stopped_with_readings(&signed),
         [(
             printed(&signed, "Lbld{}()"),
             vec![],
@@ -1090,14 +1170,14 @@ fn a_strict_run_stops_before_its_first_step_where_the_load_rests_on_as_integer()
     let digits = with("5");
     assert_eq!(
         run_with_readings(&digits, ReadingMode::Strict),
-        [(printed(&digits, "Lblb{}()"), vec![], None)]
+        [(printed(&digits, "Lblb{}()"), vec![FUNCTIONAL_AXIOM], None)]
     );
 }
 
 /// c59's shape: the owise equation of 40 has kompile's premise, which negates its sibling of 50,
 /// so the load discharges it by trying the equation after every sibling group, and the two never
 /// both apply: f(a) = c by the sibling, f(b) = b by the owise equation, in both modes and with no
-/// reading. Beside another `owise` equation of 200, which the premise does not name and which
+/// reading (a run from d lists only its step's [`FUNCTIONAL_AXIOM`]). Beside another `owise` equation of 200, which the premise does not name and which
 /// the equation of 40 restricts, the premise is evaluated as written instead, at 40.
 #[test]
 fn an_owise_equation_beside_another_number_keeps_its_premise() {
@@ -1143,7 +1223,11 @@ fn an_owise_equation_beside_another_number_keeps_its_premise() {
         drop(scope);
         assert_eq!(
             run_with_readings(&definition, mode),
-            [(printed(&definition, "Lblc{}()"), vec![], None)],
+            [(
+                printed(&definition, "Lblc{}()"),
+                vec![FUNCTIONAL_AXIOM],
+                None
+            )],
             "{mode:?}"
         );
     }
