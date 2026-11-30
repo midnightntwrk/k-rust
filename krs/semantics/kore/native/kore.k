@@ -4272,7 +4272,7 @@ module KORE-NATIVE
   rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
     requires condTaken(L) andBool condRhsOk(L, R)
      andBool splitRead(Cx, lhsTerm(L), T)
-     andBool notBool unreadBears(cxSens(Cx), cxAt(Cx), cxSy(Cx), symsIn(lhsTerm(L)) |Set symsIn(T), factSorts(cxSy(Cx), lhsTerm(L)) |Set factSorts(cxSy(Cx), T))
+     andBool notBool unreadBears(cxSens(Cx), cxSy(Cx),symsIn(lhsTerm(L)) |Set symsIn(T), factSorts(cxSy(Cx), lhsTerm(L)) |Set factSorts(cxSy(Cx), T))
   rule splitWhere(_, _, _, _, _) => noSplit [owise]
   // The split's ground is a fact the theory does not decide (kk:t423-unstated-fact-conditional-end
   // (6)(ii)); a verdict undecided because kore.k does not read a sentence that states the fact is
@@ -4339,46 +4339,50 @@ module KORE-NATIVE
   //         declared argument and result sorts), the sentence's sorts taken the same way (a
   //         binder's and its variable's, a connective's, an equality's two, an injection's
   //         arguments, each applied symbol's declared ones), \forall X:S. X = a among them; a sort
-  //         variable counts as every sort, since the sentence holds at every instance of it;
-  //   (iii) it is a subsort or injection axiom at one of those sorts: it carries subsort{S1, S2}()
-  //         with S1 or S2 one of them, or applies a symbol declared with sortInjection{}() whose
-  //         sort argument is one of them (or a sort variable).
-  // A sentence none of the three meets applies none of L's or T's symbols, at none of their sorts,
-  // so it constrains no value the fact reads. (iii)'s sorts are among (ii)'s (an attribute's are
-  // the body's, an injection's sort arguments are written in the sentence): it is stated for its own
-  // sake, and no answer rests on it alone.
-  syntax Bool ::= unreadBears(List, Map, Map, Set, Set) [function, total, symbol(unreadBears)]   // the unread sentences, the attributes, the symbols, L's and T's symbols, their sorts
+  //         variable counts as every sort where it can constrain an element (termSortVars): as a
+  //         variable's sort (a bound one's too), an application's sort argument (inj{S, R}), a
+  //         \dv's sort, or \next's or \rewrites's, a sort variable within a sort application
+  //         included. Elsewhere it is the sort of a connective or a predicate, as R in axiom{R}
+  //         \equals{S, R}(t, u) or \implies{R}(\top{R}(), ..): carriers being non-empty, a pattern at
+  //         R built from connectives, \top, \bottom and predicates alone denotes nothing or all of
+  //         R, whichever model and whichever instance of R, so R there constrains no element of any
+  //         sort, and the sentence holds at one instance exactly where it holds at every other.
+  // A sentence neither meets applies none of L's or T's symbols, at none of their sorts, so it
+  // constrains no value the fact reads. A subsort or injection axiom is no third case: an
+  // injection's sort arguments are its application's, (ii)'s, and a subsort{S1, S2}() attribute is
+  // read, from every axiom of the scope, by section 18's closure (subPairs, convCtx), not unread.
+  syntax Bool ::= unreadBears(List, Map, Set, Set) [function, total, symbol(unreadBears)]   // the unread sentences, the symbols, L's and T's symbols, their sorts
                 | sortsTouch(Map, KorePattern, Set)  [function, total, symbol(sortsTouch)]
-                | injTouch(Map, KorePattern, List, Set) [function, total, symbol(injTouch)]
-                | unreadInjAll(Map, List, Set)      [function, total, symbol(unreadInjAll)]
-                | unreadInj(Map, KorePattern, Set)  [function, total, symbol(unreadInj)]
-                | sortsHit(List, Set)               [function, total, symbol(sortsHit)]   // KoreSort items: one a sort variable or in the Set
-                | subsortHit(List, Set)             [function, total, symbol(subsortHit)]  // attributes
   syntax Set ::= factSorts(Map, KorePattern)        [function, total, symbol(factSorts)]   // symbols, a term
                | factSortsAll(Map, List)            [function, total, symbol(factSortsAll)]
                | declSorts(Map, KorePattern)        [function, total, symbol(declSorts)]
-  rule unreadBears(.List, _, _, _, _) => false
-  rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, As)) Us, At, Sy, Fs, Ss)
+               | termSortVars(KorePattern)          [function, total, symbol(termSortVars)]
+               | termSortVarsHere(KorePattern)      [function, total, symbol(termSortVarsHere)]
+               | termSortVarsAll(List)              [function, total, symbol(termSortVarsAll)]
+  rule unreadBears(.List, _, _, _) => false
+  rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, _)) Us, Sy, Fs, Ss)
     => intersectSet(symsIn(P), Fs) =/=K .Set
        orBool sortsTouch(Sy, P, Ss)
-       orBool injTouch(At, P, As, Ss)
-       orBool unreadBears(Us, At, Sy, Fs, Ss)
-  rule unreadBears(ListItem(_) Us, At, Sy, Fs, Ss) => unreadBears(Us, At, Sy, Fs, Ss) [owise]
-  rule sortsTouch(Sy, P:KorePattern, Ss) => patSortVars(P) =/=K .Set orBool intersectSet(factSorts(Sy, P), Ss) =/=K .Set
-  rule injTouch(At, P:KorePattern, As, Ss) => subsortHit(As, Ss) orBool unreadInj(At, P, Ss)
-  rule unreadInj(At, `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ps:KorePatterns), Ss)
-    => (symHasNamed(At, F, #token("sortInjection", "KoreId")) andBool sortsHit(sortList(Fs), Ss)) orBool unreadInjAll(At, patList(Ps), Ss)
-  rule unreadInj(At, P:KorePattern, Ss) => unreadInjAll(At, subPatterns(P), Ss) [owise]
-  rule unreadInjAll(_, .List, _) => false
-  rule unreadInjAll(At, ListItem(P:KorePattern) L, Ss) => unreadInj(At, P, Ss) orBool unreadInjAll(At, L, Ss)
-  rule unreadInjAll(At, ListItem(_) L, Ss) => unreadInjAll(At, L, Ss) [owise]
-  rule sortsHit(.List, _) => false
-  rule sortsHit(ListItem(S:KoreSort) L, Ss) => sortVarsOf(S) =/=K .Set orBool S in Ss orBool sortsHit(L, Ss)
-  rule sortsHit(ListItem(_) L, Ss) => sortsHit(L, Ss) [owise]
-  rule subsortHit(.List, _) => false
-  rule subsortHit(ListItem(`kore'App`(N:KoreSymbolId, Fs:KoreSorts, _:KorePatterns)) L, Ss)
-    => (N ==K #token("subsort", "KoreId") andBool sortsHit(sortList(Fs), Ss)) orBool subsortHit(L, Ss)
-  rule subsortHit(ListItem(_) L, Ss) => subsortHit(L, Ss) [owise]
+       orBool unreadBears(Us, Sy, Fs, Ss)
+  rule unreadBears(ListItem(_) Us, Sy, Fs, Ss) => unreadBears(Us, Sy, Fs, Ss) [owise]
+  rule sortsTouch(Sy, P:KorePattern, Ss) => termSortVars(P) =/=K .Set orBool intersectSet(factSorts(Sy, P), Ss) =/=K .Set
+  rule termSortVars(P:KorePattern) => termSortVarsHere(P) |Set termSortVarsAll(subPatterns(P))
+  rule termSortVarsAll(.List) => .Set
+  rule termSortVarsAll(ListItem(P:KorePattern) L) => termSortVars(P) |Set termSortVarsAll(L)
+  rule termSortVarsAll(ListItem(_) L) => termSortVarsAll(L) [owise]
+  rule termSortVarsHere(`kore'ElemVar`(_:KoreId, S:KoreSort)) => sortVarsOf(S)
+  rule termSortVarsHere(`kore'SetVar`(_:KoreSetVarId, S:KoreSort)) => sortVarsOf(S)
+  rule termSortVarsHere(`kore'App`(_:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => sortVarsIn(sortList(Ss))
+  rule termSortVarsHere(\dv { S:KoreSort } ( _:KoreString )) => sortVarsOf(S)
+  rule termSortVarsHere(\next { S:KoreSort } ( _:KorePattern )) => sortVarsOf(S)
+  rule termSortVarsHere(\rewrites { S:KoreSort } ( _:KorePattern , _:KorePattern )) => sortVarsOf(S)
+  rule termSortVarsHere(\exists { _:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , _:KorePattern )) => sortVarsOf(T)
+  rule termSortVarsHere(\forall { _:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , _:KorePattern )) => sortVarsOf(T)
+  rule termSortVarsHere(\mu { } ( `kore'SetVar`(_:KoreSetVarId, T:KoreSort) , _:KorePattern )) => sortVarsOf(T)
+  rule termSortVarsHere(\nu { } ( `kore'SetVar`(_:KoreSetVarId, T:KoreSort) , _:KorePattern )) => sortVarsOf(T)
+  rule termSortVarsHere(\left-assoc { } ( `kore'App`(_:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) )) => sortVarsIn(sortList(Ss))
+  rule termSortVarsHere(\right-assoc { } ( `kore'App`(_:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) )) => sortVarsIn(sortList(Ss))
+  rule termSortVarsHere(_:KorePattern) => .Set [owise]
   rule factSorts(Sy, P:KorePattern) => listSet(sortsHere(P)) |Set declSorts(Sy, P) |Set factSortsAll(Sy, subPatterns(P))
   rule factSortsAll(_, .List) => .Set
   rule factSortsAll(Sy, ListItem(P:KorePattern) L) => factSorts(Sy, P) |Set factSortsAll(Sy, L)
