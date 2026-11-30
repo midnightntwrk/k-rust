@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2194-fincount-no-base-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("BOOL.Bool"), whose one symbol is s(T) : T, carrying
+#   constructor{}(); a sort P with go of no argument, carrying constructor{}(). No sentence is an axiom.
+#   The start is go.
+#   The carrier. kk:t405-hook-attribute's D (settled): T is the two values true and false, distinct, and
+#   no other.
+#   The generators. At a sort with a sort hook the domain values are generators beside the constructors
+#   (kk:t396-ctor-attribute-alone (13), a8's ruling of 2026-11-30): no junk reads as every element of T
+#   being a constructor term or a domain value, and nothing makes s apart from a domain value.
+#   Every reading has a model.
+#     - kk:t396-ctor-attribute-alone. Under every reading s is one way and has at least one value at
+#       every argument (reasons (4), (5)). Under constructors-for-sort and constructors-unless-equated
+#       (the registry's default) no junk holds of T: true and false are domain values. Under
+#       no-confusion and stated-laws-only no no junk is stated.
+#     - kk:t710-ctor-terms-finite. Under generated every element of T is the value of a finite term of
+#       the generators: true and false are such terms, leaves with no subterm, so T has a base (before
+#       FINFOLLOW this argument read s alone as T's generators and found no finite term, which (13)
+#       takes away). Under one-step every element is a generator's image: the domain values again.
+#     So s the identity, or the swap of true and false, meets s's no confusion with itself, its value,
+#     no junk in both senses and the carrier, P = {go}: a model under every reading. No rewrite axiom
+#     stands, so go is final in every model (kk:t06-final-configuration), and no point bears: the end
+#     is go's finals.
+#   What kore.k reaches. Since FINFOLLOW its no-base check (section 3, finNoBase, rule
+#   t710-generated-no-base) reads only sorts with no hook and no domain values, so it no longer reads T.
+#   s is a constructor with an argument at a sort hooked BOOL.Bool that no check decides, so the run
+#   answers KK-NOMODEL-FINITE-CARRIER (finOpen) before any step, never a value; FLOW.toml's expectation
+#   waiver records it. Before FINFOLLOW (kore.k at b5afb1654a) the run answered
+#   nomodel("kk:t710-ctor-terms-finite"), an end of a theory that has models.
+
+[inputs]
+DEF = { "$file" = "c2194-fincount-no-base-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2194-FINCOUNT-NO-BASE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
