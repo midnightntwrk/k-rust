@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c57-h3-keq-literals-apart.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c56-h3-keq-true's sorts and symbols, c now at (B, B), with a symbol nek declared with
@@ -24,14 +23,8 @@
 #   The step. go is go's left side, and c(false, true) is one element by c's one-value axiom, so go steps
 #   to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element,
 #   so it is final (kk:t06-final-configuration).
-#   The end: the finals pattern c(\dv{B}("false"), \dv{B}("true")). No unsettled entry bears but
-#   kk:t400-ctor-functional: under its default the end is the same in every model.
-#   The count of the c-term (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). eqk and nek have
-#   fixed values (the literals' written apartness keeps them so at every element pair, whatever k's
-#   count), but under t400's at-least-one c's written one-value axiom keeps its at-least part alone, so
-#   c(false, true) may denote {v1, v2}: go's step reaches v1 only in one model and both in another, so no
-#   pattern list gives the finals in every model, and the strict end is open on t400. Under one-value,
-#   the registry's decided default, the end is that one final, the [default_end] below.
+#   The end: the finals pattern c(\dv{B}("false"), \dv{B}("true")). No unsettled entry bears: the end is
+#   the same in every model.
 
 [inputs]
 DEF = { "$file" = "c57-h3-keq-literals-apart.kore" }
