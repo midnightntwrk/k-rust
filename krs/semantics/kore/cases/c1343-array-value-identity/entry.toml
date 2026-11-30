@@ -10,7 +10,8 @@ kompile = "accepts"
 
 [ruling]
 status = "unsettled"
-interpreter = "not-run"
+interpreter = "unsupported"
+unsupported_ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = """
 A bare line number is a line of domains.md.
 (1) The two arrays. makeArray(2, 0) is arr(.List, 2, 0) by makeArray's equation (168). makeArray(2, 0) [ 0 <- 0 ] is, by update's equation (177), arr(ensureOffsetList(.List, 0, 0) [ 0 <- 0 ], 2, 0); ensureOffsetList(.List, 0, 0) is .List makeList(1, 0), since 0 >=Int size(.List) (174), that is ListItem(0); and ListItem(0) [ 0 <- 0 ] is ListItem(0) (kk:t34-collection-values). So the second is arr(ListItem(0), 2, 0). Both have length 2 and default 0, and give 0 at each index 0 and 1 (170-171): they are kk:t764-array-sort's pair, two arr terms whose lists differ and which give the same value at every index. Each application has one value at its arguments, so it denotes that value (kk:t10-fn-innermost).
@@ -76,4 +77,4 @@ finals = ["false"]
 
 [[note]]
 implementation = "kore.k"
-text = "interpreter = \"not-run\" (SCHEMA.md 2.2): kore.k was not run on this case, since the case's definition is over 128 KiB and the integration krust that runs kore.k has no --config-file to take it from. Read in kore.k, not run: ==K's arguments are matched by the matcher's facts (keqArgs, section 11 H3), and at arr(.List, 2, 0) against arr(ListItem(0), 2, 0) the heads .List and ListItem, both hooked, carry no written apart pair and no constructor{}(), so apartWhy gives KK-WAVE0-L3-UNSTATED; if the run gets there it would answer unsupported(\"KK-WAVE0-L3-UNSTATED\"), no reading. The links not read (the gate, the LIST hooks inside ensureOffsetList, matchOther) may answer first. The first run of kore.k on this case replaces the field with what it computes."
+text = "Measured (T764VAL, 2026-11-30): kore.k, kcompiled at main and at kdt764val, run with krust krun on the case's kompiled definition passed by --config-file (the definition is over 128 KiB), answers unsupported(\"KK-WAVE0-S2-HOOK-EQ\") under both. It stops at a BOOL.not application inside a sentence of the text, before the pair's ==K is read, so the case is no evidence yet on t764's point, and interpreter is \"unsupported\" with that ticket (it was \"not-run\" until this run)."

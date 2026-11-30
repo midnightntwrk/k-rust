@@ -1,0 +1,68 @@
+# The end the native kore.k must give the control c1264-kdt397inj-t397-functional-inj-several
+# (README.md, "Controls"; T397INJ2, k-rust-a8's ruling of 2026-11-30 on functional{}() at an
+# injection's instance off the subsort relation, here in a text declaring two injection symbols):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1264-KDT397INJ-T397-FUNCTIONAL-INJ-SEVERAL"
+argument = '''
+The text: sorts S, T and U; a of S, go of U and c of T to U, each denoting exactly one element
+(their one-value axioms); two injection symbols, inj{From, To}(From) : To carrying sortInjection{}()
+and functional{}(), and injb{From, To}(From) : To carrying sortInjection{}() alone; no sentence
+carrying a subsort attribute, and no one-value sentence of either at any instance; the apart axiom
+\not(\and(go, c(X0))); and the rewrite axiom go => c(inj{S, T}(a)). It is
+c1258-kdt397inj-t397-functional-inj-off-relation's text with the second injection symbol injb added.
+The point. The step from go to c(inj{S, T}(a)) needs that term to denote one element (the result
+restriction, kk:t02-step-successors [ruling.kore] (3)). c has one value by its axiom and a is one
+element, so the term is one element exactly where inj{S, T}(a) is.
+The application is valid and has a meaning (kk:t413-inj-no-subsort-pair [ruling] (1)): inj{S, T} is
+an instance of a declared symbol, whatever the subsort relation. The relation is empty here (no
+sentence carries subsort{A, B}()), so whichever symbol the conventions of
+kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct would key on, they have no pair and
+add nothing at (S, T) (t413 [ruling] (3), (5)). That the text declares two sortInjection{}() symbols,
+a case t399 does not rule, bears on which symbol those conventions key on, and so bears on nothing
+here.
+What the text itself writes of inj{S, T} is its declaration's functional{}(). A declaration with sort
+parameters is one operation for each assignment of sorts to its parameters
+(kk:t454-sort-parametric-hook-signature (1)), so the attribute sits on the whole family, inj{S, T}
+among it. The sentence it stands for, if it stands for one, is the symbol's functional axiom
+(kk:t397-functional-attribute-alone (1)), itself sort-parametric: it holds at every instance, on the
+relation or off it, and whatever other symbols carry sortInjection{}(), since nothing in it names a
+subsort or another symbol. Whether the attribute states it is t397's open point (4), which the
+registry decides at its default functional-axiom (parameter functional-attribute-meaning). Under
+functional-axiom inj{S, T}(a) is one element.
+Why kk:t413-inj-no-subsort-pair [ruling] (4) does not forbid this. (4) forbids carrying a written
+subsort pair's conventions (one element per element, injectivity, coherence, distinctness) over to
+a pair the text does not write, because those sentences come from the subsort relation, which is
+absent there. The one element here comes from functional{}(), the text's own attribute on inj's
+declaration, which under t397's default states the functional axiom at every instance (t397 (1)
+through t454 (1)); nothing is borrowed from a written pair. injb carries no functional{}(), and
+nothing is stated of its instances; the text does not apply it.
+The default run. kore.k computes the decided defaults in every run (KDEFAULTS): go steps to
+c(inj{S, T}(a)), the value of inj{S, T}(a) being the injection of a's value, written as the
+application. It has no successor: the one rule's left side go and a c-term are apart by the written
+axiom, so no rule applies (kk:t06-final-configuration). The end is {c(inj{S, T}(a))}, the
+[default_end] below.
+Under stated-laws-only (no hypothesis kore.k reads; the mutation t397-functional-instance-unread
+reads it at instances) inj{S, T}(a) may be empty or several elements, and the end differs by models.
+kore.k there answers ticketInj, unsupported("KK-WAVE0-S2-INJ"): with two injection symbols section 18
+adds no oneInj item, so an injection's unwritten fact keeps the ticket (rule
+t413-off-relation-unstated, unreadAt(true)), which is not {c(inj{S, T}(a))} (krust krun of that
+mutant's own kcompile, T397INJ2).
+The readings of t397 give different ends, so its point bears and the strict end is
+open("kk:t397-functional-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears").
+What this control kills. t397-functional-instance-off-relation-inj-unread (MUTATIONS.toml) reads the
+attribute at every instance but an injection's off the relation, where it keeps the injection's
+written sentences alone (injUnread). In a text of several injection symbols no oneInj item is held,
+so injRelAt is false at every pair and injUnread answers ticketInj: kore.k answers
+unsupported("KK-WAVE0-S2-INJ") here, not {c(inj{S, T}(a))} (krust krun of the mutant's own kcompile
+and answer.ts, T397INJ2). c1258 kills it at one injection symbol, where injUnread answers the
+missing fact's KK-WAVE0-L3-UNSTATED; this control reaches its ticketInj branch.
+'''
+
+[[end]]
+open = "kk:t397-functional-attribute-alone"
+
+[default_end]
+finals = ['Lblc{}(inj{SortS{}, SortT{}}(Lbla{}()))']
+defaults = { functional-attribute-meaning = "functional-axiom" }
