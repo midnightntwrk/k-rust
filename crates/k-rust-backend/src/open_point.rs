@@ -477,6 +477,16 @@ open_points! {
     /// operands of one format krust computes (`builtin::float`).
     pub const FLOAT_ZERO_DIVISOR: Self = Self::at("float-zero-divisor");
 
+    /// kk:t804-float-inexact-arithmetic: `+Float`, `-Float`, `*Float` and `/Float` at two finite
+    /// operands of one format krust computes whose exact sum, difference, product or quotient is
+    /// nonzero and no datum of that format, so that the operation changes the number (a tie, any
+    /// other inexact value, an overflow, a nonzero result that rounds to a zero)
+    /// (`builtin::float`). The registry decides the row's default [`NEAREST_EVEN`]. An exact
+    /// result is that datum under every reading and reads nothing; an exact zero result's sign
+    /// is [`Self::FLOAT_ZERO_RESULT_SIGN`]'s, and a zero divisor [`Self::FLOAT_ZERO_DIVISOR`]'s.
+    pub const FLOAT_INEXACT_ARITHMETIC_ROUNDING: Self =
+        Self::at("float-inexact-arithmetic-rounding");
+
     /// kk:t143-float-special-operands, point floor-infinity: `floorFloat` of `Infinity` or
     /// `-Infinity`, of either format krust computes (`builtin::float`).
     pub const FLOAT_FLOOR_INFINITY: Self = Self::at("float-floor-infinity");
@@ -1233,6 +1243,12 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
 /// a value of another text, reads it so and records the pick. No reading of the entry, so no
 /// registry choice admits it ([`Parameter::krust_pick`]).
 pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
+/// The reading `nearest-even` of kk:t804-float-inexact-arithmetic, the registry's default at
+/// float-inexact-arithmetic-rounding: an inexact `+Float`, `-Float`, `*Float` or `/Float` of two
+/// operands of one format is the exact result rounded to nearest, ties to even, in that format,
+/// IEEE 754's roundTiesToEven with an overflow to the infinity and an underflow to the zero of the
+/// exact result's sign.
+pub(crate) const NEAREST_EVEN: &str = "nearest-even";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -3802,6 +3818,7 @@ mod tests {
             SIGN_KEPT,
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
+            NEAREST_EVEN,
             ENDS,
             WRITTEN_SIGN,
             EMPTY_STRING,

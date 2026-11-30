@@ -1,7 +1,7 @@
 //! Portable IEEE binary32/binary64 implementations of K's `FLOAT` hooks.
 
 use num_bigint::BigInt;
-use num_traits::{FromPrimitive, Signed, ToPrimitive};
+use num_traits::{FromPrimitive, Signed, ToPrimitive, Zero};
 
 use std::cmp::Ordering;
 
@@ -1807,8 +1807,90 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
     if let Some((point, pick)) = binary_point(hook, left, right) {
         return binary_at_point(hook, operation, point, pick, &operands);
     }
-    at_zero_operand_signs(&operands, left.binary(right, operation), |operands| {
+    let result = left.binary(right, operation);
+    // At one format the result is the exact one where that is a datum of the format, and
+    // float-inexact-arithmetic-rounding's `nearest-even` elsewhere, asked once the value is
+    // computed. An inexact result has no zero operand (a zero addend leaves the other operand,
+    // a zero factor or dividend gives an exact zero, a zero divisor is [`binary_point`]'s), so
+    // no zero token's sign is read there.
+    if left.format() == right.format() && !keeps_the_exact_result(operation, left, right, result) {
+        return inexact_arithmetic(float_term(result), &arguments[1]);
+    }
+    at_zero_operand_signs(&operands, result, |operands| {
         binary_value(hook, operation, operands[0], operands[1])
+    })
+}
+
+/// Whether `result`, `operation` of `left` and `right`, two values of one format, is the exact
+/// sum, difference, product or quotient the sentences compute (`domains.md`:1556-1559): true
+/// where an operand is a NaN or an infinity (kk:t143-float-special-operands, no rounding of a
+/// finite exact result), at a zero divisor (float-zero-divisor), at `minFloat` and `maxFloat`
+/// (one operand), and where the exact result is a datum of the format, an exact zero of either
+/// sign included (its sign is float-zero-result-sign's, or IEEE 754's sign of a product or
+/// quotient). False where the exact result is nonzero and no datum: rounded to another value,
+/// overflowed to an infinity, or underflowed to a zero.
+fn keeps_the_exact_result(
+    operation: BinaryOperation,
+    left: KFloat,
+    right: KFloat,
+    result: KFloat,
+) -> bool {
+    let signed = |negative: bool, magnitude: num_bigint::BigUint| {
+        let magnitude = BigInt::from(magnitude);
+        if negative { -magnitude } else { magnitude }
+    };
+    let (Some((left_negative, left_numerator, left_denominator)), Some(right_ratio)) =
+        (left.exact().ratio(), right.exact().ratio())
+    else {
+        return true;
+    };
+    let (right_negative, right_numerator, right_denominator) = right_ratio;
+    let (left, left_denominator) = (
+        signed(left_negative, left_numerator),
+        BigInt::from(left_denominator),
+    );
+    let (right, right_denominator) = (
+        signed(right_negative, right_numerator),
+        BigInt::from(right_denominator),
+    );
+    let (numerator, denominator) = match operation {
+        BinaryOperation::Add => (
+            &left * &right_denominator + &right * &left_denominator,
+            &left_denominator * &right_denominator,
+        ),
+        BinaryOperation::Sub => (
+            &left * &right_denominator - &right * &left_denominator,
+            &left_denominator * &right_denominator,
+        ),
+        BinaryOperation::Mul => (&left * &right, &left_denominator * &right_denominator),
+        BinaryOperation::Div if right.is_zero() => return true,
+        BinaryOperation::Div => (&left * &right_denominator, &left_denominator * &right),
+        BinaryOperation::Min | BinaryOperation::Max => return true,
+    };
+    // A finite exact result that the format does not hold as a finite value overflowed.
+    let Some((negative, result_numerator, result_denominator)) = result.exact().ratio() else {
+        return false;
+    };
+    signed(negative, result_numerator) * denominator == numerator * BigInt::from(result_denominator)
+}
+
+/// A `+Float`, `-Float`, `*Float` or `/Float` of two finite operands of one format whose exact
+/// result is nonzero and no datum of the format: the open point float-inexact-arithmetic-rounding
+/// (kk:t804-float-inexact-arithmetic), read as `super::at_open_point` says. `rounded`, the exact
+/// result rounded to nearest, ties to even, with an overflow to the infinity and an underflow to
+/// the zero of its sign (IEEE 754's operation under roundTiesToEven, which Rust's `f32` and `f64`
+/// arithmetic is), is what the reading `nearest-even` states, the registry's decided default: a
+/// default-mode run takes it, records it and gives `rounded`, a strict run stops at the
+/// application, and work that holds in every reading withholds. `rest` states nothing, so the
+/// application is left unevaluated there. The caller computes `rounded` first, after every
+/// refusal, so the point is asked only where the hook answers.
+fn inexact_arithmetic(rounded: Term, at: &Term) -> HookResult<BuiltinResult> {
+    use crate::open_point::NEAREST_EVEN;
+    let point = OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || match reading? {
+        NEAREST_EVEN => Some(super::Stated::Answer(BuiltinResult::Value(rounded))),
+        _ => None,
     })
 }
 
@@ -2344,6 +2426,143 @@ mod tests {
         match read_float("test", term) {
             Ok(Some(Operand::Computed(value))) => value,
             other => panic!("a computed Float: {term:?}: {other:?}"),
+        }
+    }
+
+    /// kk:t804-float-inexact-arithmetic: `+Float`, `-Float`, `*Float` and `/Float` at two finite
+    /// operands of one format whose exact result is nonzero and no datum of the format are the
+    /// open point float-inexact-arithmetic-rounding. A default-mode run takes the registry's
+    /// default `nearest-even`, records it and gives the exact result rounded to nearest, ties to
+    /// even (a tie to the lower and to the upper even neighbour, an inexact value off a tie, an
+    /// overflow to the infinity and an underflow to the zero of the exact result's sign); a
+    /// strict run stops there; a strict run granted `nearest-even` takes it; work in no scope
+    /// withholds. An exact result is that datum in every mode and in no scope, reading nothing;
+    /// an exact zero difference, a zero divisor and a zero factor read their own points, never
+    /// this one.
+    #[test]
+    fn inexact_arithmetic_reads_float_inexact_arithmetic_rounding() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{
+            NEAREST_EVEN, NamedReadings, ParameterReading, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING;
+        let binary32 = |value: f32| BuiltinResult::Value(float_term(KFloat::Binary32(value)));
+        let binary64 = |value: f64| BuiltinResult::Value(float_term(KFloat::Binary64(value)));
+        // The smallest positive subnormal of binary64, 2^-1074.
+        let u = f64::from_bits(1);
+        let inexact: Vec<(&str, [&str; 2], BuiltinResult)> = vec![
+            // 0.1 + 0.2: midway between 5404319552844595 * 2^-54 and the even
+            // 5404319552844596 * 2^-54 (c505).
+            (
+                "FLOAT.add",
+                ["0.1", "0.2"],
+                binary64(f64::from_bits(0x3FD3_3333_3333_3334)),
+            ),
+            // 2^24 + 1 in binary32: a tie to the even lower neighbour 2^24.
+            ("FLOAT.add", ["16777216.0f", "1.0f"], binary32(16_777_216.0)),
+            // (2^24 + 2) - (-1) = 2^24 + 3: a tie to the even upper neighbour 2^24 + 4.
+            (
+                "FLOAT.sub",
+                ["16777218.0f", "-1.0f"],
+                binary32(16_777_220.0),
+            ),
+            // 1/3 is no binary64 datum: off a tie, the nearest.
+            (
+                "FLOAT.div",
+                ["1.0", "3.0"],
+                binary64(f64::from_bits(0x3FD5_5555_5555_5555)),
+            ),
+            // An overflow to the infinity of the exact product's sign.
+            ("FLOAT.mul", ["1.0e308", "10.0"], binary64(f64::INFINITY)),
+            (
+                "FLOAT.mul",
+                ["-1.0e308", "10.0"],
+                binary64(f64::NEG_INFINITY),
+            ),
+            // An underflow: u / 2 is midway between 0 and u, the even 0 of the quotient's sign.
+            ("FLOAT.div", ["5.0e-324", "2.0"], binary64(0.0)),
+            ("FLOAT.div", ["-5.0e-324", "2.0"], binary64(-0.0)),
+            // (3u) / 2 is midway between u and the even 2u.
+            ("FLOAT.div", ["1.5e-323", "2.0"], binary64(2.0 * u)),
+        ];
+        let granted =
+            NamedReadings::from_ids(&["kk:t804-float-inexact-arithmetic#nearest-even"]).unwrap();
+        for (hook, [left, right], expected) in &inexact {
+            let arguments = [float(left), float(right)];
+            let evaluation = || evaluate(hook, &arguments);
+            assert_reads(point, NEAREST_EVEN, expected, evaluation);
+            let run = ReadingScope::enter_named(ReadingMode::Strict, granted.clone());
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Ok((
+                    expected.clone(),
+                    vec![ParameterReading::of(point, NEAREST_EVEN)]
+                )),
+                "{hook}({left}, {right}) granted"
+            );
+            drop(run);
+            let result = evaluation().expect("work in no scope");
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                ),
+                "{hook}({left}, {right}) in no scope: {result:?}"
+            );
+        }
+        // Exact: the datum itself, in every mode and in no scope, reading nothing.
+        let exact: Vec<(&str, [&str; 2], BuiltinResult)> = vec![
+            ("FLOAT.add", ["1.5", "2.25"], binary64(3.75)),
+            ("FLOAT.sub", ["1.0", "3.5"], binary64(-2.5)),
+            ("FLOAT.mul", ["3.0f", "0.5f"], binary32(1.5)),
+            ("FLOAT.div", ["1.0", "4.0"], binary64(0.25)),
+            ("FLOAT.add", ["16777216.0f", "2.0f"], binary32(16_777_218.0)),
+            // 2u / 2 = u, a subnormal datum: no underflow to a zero.
+            ("FLOAT.div", ["1.0e-323", "2.0"], binary64(u)),
+            ("FLOAT.mul", ["1.0e308", "1.0"], binary64(1.0e308)),
+            // An infinite operand: no rounding of a finite exact result.
+            ("FLOAT.add", ["Infinity", "1.0"], binary64(f64::INFINITY)),
+            ("FLOAT.min", ["0.1", "0.2"], binary64(0.1)),
+        ];
+        for (hook, [left, right], expected) in &exact {
+            let arguments = [float(left), float(right)];
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, &arguments)),
+                    Ok((expected.clone(), Vec::new())),
+                    "{hook}({left}, {right}) {mode:?}"
+                );
+            }
+            assert_eq!(
+                evaluate(hook, &arguments).expect("work in no scope"),
+                *expected,
+                "{hook}({left}, {right}) in no scope"
+            );
+        }
+        // Exact zero results and a zero divisor read their own points, not this one.
+        for (hook, [left, right], own) in [
+            ("FLOAT.sub", ["1.0", "1.0"], OpenPoint::FLOAT_ZERO_RESULT_SIGN),
+            ("FLOAT.add", ["0.1", "-0.1"], OpenPoint::FLOAT_ZERO_RESULT_SIGN),
+            ("FLOAT.div", ["1.0", "0.0"], OpenPoint::FLOAT_ZERO_DIVISOR),
+            ("FLOAT.mul", ["0.0", "2.0"], OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
+        ] {
+            let arguments = [float(left), float(right)];
+            let (_, readings) = in_mode(ReadingMode::Default, || evaluate(hook, &arguments))
+                .unwrap_or_else(|stop| panic!("{hook}({left}, {right}) stopped at {stop}"));
+            assert!(
+                readings
+                    .iter()
+                    .all(|reading| reading.parameter != point.parameter_name())
+                    && readings
+                        .iter()
+                        .any(|reading| reading.parameter == own.parameter_name()),
+                "{hook}({left}, {right}): {readings:?}"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, || evaluate(hook, &arguments)),
+                Err(own),
+                "{hook}({left}, {right}) strict"
+            );
         }
     }
 

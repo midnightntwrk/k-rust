@@ -508,7 +508,8 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 /// whether the text says that the backend decides or says nothing; k-rust states no reading of
 /// an under-specified contract. Not open, because a text fixes them: the one NaN of each format
 /// (`Float2String` round-trips every `Float` through a syntax with one `NaN` lexeme per format),
-/// the one-format arithmetic hooks (their `smt-hook`s name `roundNearestTiesToEven`), `minFloat`
+/// the one-format arithmetic hooks at an exact result, a datum of the format (an inexact one is
+/// the open point float-inexact-arithmetic-rounding, `float::inexact_arithmetic`), `minFloat`
 /// and `maxFloat` with one NaN operand (`fp.min` gives the other operand), the raw digests and
 /// the digest bytes (named standard hash functions), the hex digests in lowercase (AM-2 of
 /// `docs/amendments.md`), `ECDSARecover` and `ECDSAPubKey` on their documented inputs (a key's
@@ -3520,6 +3521,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::COLLECTION_MEMBER_ORDER,
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
+        OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
         OpenPoint::FLOAT_TO_INT_NON_FINITE,
         OpenPoint::BYTES_TO_INT_EMPTY,
         OpenPoint::REPLACEAT_END_BOUND,
@@ -6962,14 +6964,29 @@ mod tests {
         }
     }
 
+    /// The one-format arithmetic hooks give IEEE 754's results. An inexact result
+    /// (`0.1 +Float 0.2`, a tie) is float-inexact-arithmetic-rounding's default `nearest-even`,
+    /// which a default-mode run takes; the exact ones hold in no scope. Moved: `0.1 +Float 0.2`
+    /// was evaluated in no scope, which now withholds it (cause: the hooks rounded an inexact
+    /// result without asking the row).
     #[test]
     fn float_arithmetic_hooks_match_native_ieee_results() {
+        {
+            let _run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            assert_eq!(
+                evaluate_hook("FLOAT.add", &[float_term("0.1"), float_term("0.2")]),
+                Ok(Ok(BuiltinResult::Value(float_term(
+                    "3.0000000000000004e-01p53x11"
+                )))),
+                "FLOAT.add(0.1, 0.2) in a default-mode run"
+            );
+        }
         let cases = [
             ("FLOAT.add", "1.5f", "2.25f", "3.75000000e+00p24x8"),
             ("FLOAT.sub", "1.5f", "2.25f", "-7.50000000e-01p24x8"),
             ("FLOAT.mul", "1.5f", "2.25f", "3.37500000e+00p24x8"),
             ("FLOAT.div", "1.5f", "2.0f", "7.50000000e-01p24x8"),
-            ("FLOAT.add", "0.1", "0.2", "3.0000000000000004e-01p53x11"),
             (
                 "FLOAT.add",
                 "1.40129846e-45p24x8",
