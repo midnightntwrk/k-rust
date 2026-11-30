@@ -2398,7 +2398,8 @@ fn io_write(
     let TermKind::DomainValue { sort, value } = arguments[1].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    if !sort.is_builtin(BuiltinSort::String) {
+    // A sort hooked `STRING.String` is the Strings whatever its name (kk:t405-hook-attribute D).
+    if !reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
         return Ok(BuiltinResult::NotApplicable);
     }
     // Each character is written as one byte, its code point, as `IO.putc` writes one; a code
@@ -2496,7 +2497,8 @@ fn io_log_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let TermKind::DomainValue { sort, value } = arguments[0].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    if !sort.is_builtin(BuiltinSort::String) {
+    // A sort hooked `STRING.String` is the Strings whatever its name (kk:t405-hook-attribute D).
+    if !reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
         return Ok(BuiltinResult::NotApplicable);
     }
     let Ok(value) = value.as_utf8() else {
