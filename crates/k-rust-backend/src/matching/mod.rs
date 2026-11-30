@@ -346,25 +346,58 @@ impl MissingFact {
 /// given in both readings of kk:t400, its count only under `one-value`. So of a ceil-free term
 /// only those constructors are asked ([`Term::constructor_resting_on_one_value`]).
 fn missing_one_value(term: &Term) -> Option<MissingFact> {
-    if term.attributes().ceil_free() {
-        return term
-            .constructor_resting_on_one_value()
-            .filter(|symbol| !symbol.attributes.constructor_one_value_read())
-            .map(|symbol| MissingFact::OneValue(symbol.name.clone()));
+    match missing_one_value_owing(term) {
+        Err(fact) => Some(fact),
+        Ok(resting) => missing_constructor_one_value(&resting),
     }
+}
+
+/// [`missing_one_value`] asking no constructor reading: the fact missing whatever those
+/// readings say, else the constructors whose readings the term owes, one per reading, in
+/// pre-order. Such a constructor is asked only once every other application is known to have
+/// at most one value ([`missing_constructor_one_value`]): a fact missing elsewhere decides the
+/// answer whatever its reading says, and that answer relies on no reading, so it records none
+/// (ruling a8, which sites ask t400 (3)).
+fn missing_one_value_owing(
+    term: &Term,
+) -> Result<Vec<std::sync::Arc<crate::term::Symbol>>, MissingFact> {
+    let ceil_free = term.attributes().ceil_free();
+    let mut resting: Vec<std::sync::Arc<crate::term::Symbol>> = Vec::new();
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
-        if let TermKind::Application { symbol, .. } = term.kind()
-            && !symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::AtMost)
-        {
-            return Some(MissingFact::OneValue(symbol.name.clone()));
+        if let TermKind::Application { symbol, .. } = term.kind() {
+            if symbol.attributes.one_value_rests_on_constructor_reading() {
+                let reading = symbol.attributes.value_count_reading();
+                if !resting
+                    .iter()
+                    .any(|seen| seen.attributes.value_count_reading() == reading)
+                {
+                    resting.push(std::sync::Arc::clone(symbol));
+                }
+            } else if !ceil_free
+                && !symbol
+                    .attributes
+                    .has_one_value(crate::term::OneValue::AtMost)
+            {
+                return Err(MissingFact::OneValue(symbol.name.clone()));
+            }
         }
         let children = crate::term::immediate_children(term.kind());
         pending.extend(children.into_iter().rev());
     }
-    None
+    Ok(resting)
+}
+
+/// The first of `resting`, constructors a decision owes the readings of
+/// ([`missing_one_value_owing`]), whose reading the work does not take, asking each until one
+/// is not taken; asked only where the decision takes the answer that rests on one value.
+fn missing_constructor_one_value(
+    resting: &[std::sync::Arc<crate::term::Symbol>],
+) -> Option<MissingFact> {
+    resting
+        .iter()
+        .find(|symbol| !symbol.attributes.constructor_one_value_read())
+        .map(|symbol| MissingFact::OneValue(symbol.name.clone()))
 }
 
 /// The fact the instance of `rule` under `substitution`, a match of its left side, needs where
@@ -1797,11 +1830,11 @@ struct Matcher<'a> {
     /// Whether a variable was bound twice to one term holding a hookless literal: both bindings
     /// name one element only where the literal denotes at most one.
     hookless_shared: bool,
-    /// The first constructor whose at most one value rests on kk:t400-ctor-functional's
-    /// `one-value` in a term a variable was bound to twice
-    /// (`Term::constructor_resting_on_one_value`): both bindings name one element only where
-    /// that term denotes at most one, and the reading is asked once the match succeeds.
-    constructor_shared: Option<std::sync::Arc<crate::term::Symbol>>,
+    /// The constructors, one per reading, whose at most one value rests on a reading in a term
+    /// a variable was bound to twice ([`missing_one_value_owing`]): both bindings name one
+    /// element only where that term denotes at most one, and the readings are asked once the
+    /// match succeeds otherwise, never on a decline (ruling a8, which sites ask t400 (3)).
+    constructor_shared: Vec<std::sync::Arc<crate::term::Symbol>>,
     /// Whether a pair of applications of one non-free symbol ([`Matcher::instance_application`])
     /// is compared by its arguments as an instance only, its bindings sufficient
     /// ([`Bindings::Sufficient`]): set on the second run of [`match_terms_reporting_bindings`].
@@ -1951,7 +1984,7 @@ impl<'a> Matcher<'a> {
             float_clash: None,
             split_writings: None,
             hookless_shared: false,
-            constructor_shared: None,
+            constructor_shared: Vec::new(),
             tentative_arguments: false,
             overload_lifts: Vec::new(),
             overloaded_decomposition: None,
@@ -2129,14 +2162,12 @@ impl<'a> Matcher<'a> {
         // at most one value only kk:t400-ctor-functional's `one-value` gives: asked here, where
         // the match rests on it; not read, the term may denote several elements and the two
         // bindings need not name one.
-        if let Some(symbol) = self.constructor_shared.take()
-            && self.undecided.is_none()
-            && !symbol.attributes.constructor_one_value_read()
+        let shared = std::mem::take(&mut self.constructor_shared);
+        if self.undecided.is_none()
+            && let Some(fact) = missing_constructor_one_value(&shared)
         {
             return (
-                MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::OneValue(
-                    symbol.name.clone(),
-                ))),
+                MatchResult::Undecided(UndecidedReason::UnstatedFact(fact)),
                 Bindings::Forced,
             );
         }
@@ -4123,15 +4154,24 @@ impl<'a> Matcher<'a> {
                 // The variable binds one element at both places only where the term denotes at
                 // most one: where its literals do ([`crate::hookless`]), and where each plain
                 // application in it has at most one value ([`MissingFact::OneValue`]).
+                // A constructor's reading is owed here and asked once the match succeeds
+                // otherwise (`finish`), so that a later pair that refutes it records nothing.
                 self.hookless_shared |= term.holds_hookless_literal();
-                if self.constructor_shared.is_none()
-                    && let Some(symbol) = term.constructor_resting_on_one_value()
-                {
-                    self.constructor_shared = Some(std::sync::Arc::clone(symbol));
-                }
-                return match missing_one_value(&term) {
-                    Some(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
-                    None => Ok(()),
+                return match missing_one_value_owing(&term) {
+                    Err(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
+                    Ok(resting) => {
+                        for symbol in resting {
+                            let reading = symbol.attributes.value_count_reading();
+                            if !self
+                                .constructor_shared
+                                .iter()
+                                .any(|seen| seen.attributes.value_count_reading() == reading)
+                            {
+                                self.constructor_shared.push(symbol);
+                            }
+                        }
+                        Ok(())
+                    }
                 };
             }
             let old = old.clone();
