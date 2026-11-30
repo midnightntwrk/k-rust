@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c2103-c36trace-t405-cell-map-add-instance
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane C36TRACE); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file. kk:c36-cell-key-twice's first step in small: an
+# instance added beside an empty Map cell collection, the unit, element and concatenation declared
+# as kompile writes them.
+module = "C2103-C36TRACE-T405-CELL-MAP-ADD-INSTANCE"
+argument = '''
+The text is c2100-c36trace-t405-cell-map-element-one-value's but for its rewrite axiom: XM hooked
+MAP.Map with the element xbind at (I, XCell); the cells x : I -> XCell and xs : XM -> S; r : XM -> S,
+no cell; xunit, xbind and xconcat declared with function{}() and their MAP hooks alone, as kompile
+writes a cell collection's (kk:c36-cell-key-twice's kore.txt:32, 56, 62); the one-value axioms of x-,
+xs- and r-terms; the apart axiom \not(\and(xs(X0), r(Y0))); and the rewrite axiom
+xs(M) => r(xconcat(xbind(1, x(1)), M)), M an element variable of XM, the form of c36's R_new
+(its kore.txt:422). The start is xs(xunit()).
+XM is a cell collection's sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (as at
+c2100). So by (5), "The convention at a sort S that passes": xunit denotes the map of no binding;
+xbind(k, c) the binding of k to c; xconcat, at two maps with no key in common, the map of the bindings
+of both (kk:t39-cell-collection-map [ruling.kore], kk:t36-map-concat [ruling.kore] at XM). No sentence
+of the text states a value of these symbols, and none is needed (c36's ruling, "The collection").
+\dv{I}("1") is the integer 1 and x(1) one element (kk:t405-hook-attribute [ruling.kore] (3); x's
+one-value axiom). So the start xs(xunit()) is one element.
+The step. xs(M) holds the start at M = the empty map. The right side's collection term concatenates
+the map of the one binding 1 |-> x(1) with the empty map: no key in common, so it denotes the map of
+that one binding, one element, and r of it one element by r's one-value axiom. So the start has the
+one successor r of that map (kk:t02-step-successors [ruling.kore] (2) and (3)), and no other. No
+r-term is an xs-term by the apart axiom, so it is final (kk:t06-final-configuration). The right side
+has a value, so kk:t03-applied-rule-blocks's point is not met, and no unsettled entry bears.
+The end: the one final r(xbind(1, x(1))), the one-binding map written in ../SCHEMA.md 2.3's normal
+form of a collection (the concatenation's operands flattened, units dropped).
+'''
+
+[[end]]
+finals = [
+  '''Lblr{}(Lblxbind{}(\dv{SortI{}}("1"), Lblx{}(\dv{SortI{}}("1"))))''',
+]

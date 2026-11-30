@@ -8,8 +8,9 @@ The text: native/controls/c170-nomodel-t396-unit-ctor's, one sort S, e of no arg
 constructor{}(), c of (S, S) to S carrying constructor{}() and unit{}(e()); and two rewrite axioms
 at S, r1: e => e with priority{}("-1"), and r2: e => e with no priority mark. The start is c(e, e).
 Under constructors-for-sort and no-confusion. c170's argument holds word for word: under
-kk:t396-ctor-attribute-alone's readings constructors-for-sort (its registry default, parameter
-constructor-attribute-meaning) and no-confusion no element is both a c-term's and e()'s, while the
+kk:t396-ctor-attribute-alone's readings constructors-for-sort (the registry's default of parameter
+constructor-attribute-meaning until KCore's rel53, now constructors-unless-equated, below) and
+no-confusion no element is both a c-term's and e()'s, while the
 unit law of kk:t100-ctor-unit [ruling.kore] (2) puts every element u of e() in c(u, u1) for some u1
 of e() (t100 [ruling.kore] (3)'s steps). That argument reads no rewrite axiom, and a theory with
 more sentences than one that has no model has none either: the two rules give the theory no model.

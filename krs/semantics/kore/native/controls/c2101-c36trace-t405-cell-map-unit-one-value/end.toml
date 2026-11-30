@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c2101-c36trace-t405-cell-map-unit-one-value
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane C36TRACE); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file. c2100's text, at a step from and to a Map cell
+# collection's unit, as kk:c36-cell-key-twice's start holds <accts>(.AcctCellMap).
+module = "C2101-C36TRACE-T405-CELL-MAP-UNIT-ONE-VALUE"
+argument = '''
+The text is c2100-c36trace-t405-cell-map-element-one-value's: XM hooked MAP.Map with the element xbind
+at (I, XCell); the cells x : I -> XCell and xs : XM -> S; r : XM -> S, no cell; xunit, xbind and
+xconcat declared with function{}() and their MAP hooks alone, as kompile writes a cell collection's
+(kk:c36-cell-key-twice's kore.txt:32, 56, 62); the one-value axioms of x-, xs- and r-terms; the apart
+axiom \not(\and(xs(X0), r(Y0))); the rewrite axiom xs(M) => r(M). The start is xs(xunit()).
+XM is a cell collection's sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (as at
+c2100: xs declared with cell{}() at XM; xbind at (I, XCell), XCell x's result sort and I its first
+argument sort). So by (5), "The convention at a sort S that passes", the unit's symbol denotes the
+collection of no instance, one element, though no sentence of the text states a value of xunit
+(kk:t39-cell-collection-map [ruling.kore]; c36's ruling, "The collection": ".AcctCellMap is the map of
+no binding"). So the start xs(xunit()) is one element by xs's one-value axiom.
+The step. xs(M) holds the start at M = the empty map; r(M) is one element by r's one-value axiom, so
+the start has the one successor r(xunit()) (kk:t02-step-successors [ruling.kore] (2) and (3)). No
+r-term is an xs-term by the apart axiom, so it is final (kk:t06-final-configuration). Every right side
+has a value, so kk:t03-applied-rule-blocks's point is not met, and no unsettled entry bears.
+The end: the one final r(xunit()), the empty map written as its unit term (../SCHEMA.md 2.3's normal
+form of a collection).
+'''
+
+[[end]]
+finals = [
+  '''Lblr{}(Lblxunit{}())''',
+]
