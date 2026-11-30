@@ -40,3 +40,73 @@ pub(crate) use rules::{
     resolve_rule_bubbles_with_resolved, rule_language_productions,
 };
 pub(crate) use sort_universe::unbound_sorts;
+
+use crate::definition::{AttributeKey, Attributes};
+use k_rust_backend::open_point::ParameterReading;
+
+/// Write on `attributes` the readings of registry rows a parse of its sentence took
+/// ([`AttributeKey::ParseReadings`]), adding each not already listed, in order; nothing where
+/// `readings` is empty.
+pub(crate) fn record_parse_readings(attributes: &mut Attributes, readings: &[ParameterReading]) {
+    if readings.is_empty() {
+        return;
+    }
+    let mut listed = parse_readings(attributes);
+    for reading in readings {
+        let pair = (reading.parameter.to_owned(), reading.reading.to_owned());
+        if !listed.contains(&pair) {
+            listed.push(pair);
+        }
+    }
+    attributes.set(
+        AttributeKey::ParseReadings,
+        serde_json::Value::Array(
+            listed
+                .into_iter()
+                .map(|(parameter, reading)| serde_json::json!([parameter, reading]))
+                .collect(),
+        ),
+    );
+}
+
+/// The readings of registry rows a parse of the sentence carrying `attributes` took, as
+/// `(parameter, reading)` names ([`AttributeKey::ParseReadings`]); empty without the key.
+#[must_use]
+pub fn parse_readings(attributes: &Attributes) -> Vec<(String, String)> {
+    attributes
+        .value(AttributeKey::ParseReadings)
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|pair| match pair.as_array()?.as_slice() {
+            [parameter, reading] => Some((
+                parameter.as_str()?.to_owned(),
+                reading.as_str()?.to_owned(),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+/// [`parse_readings`], each as the registry row's reading a KORE list carries
+/// (`k_rust_backend::open_point::Parameter::listed`): what an emitted axiom's
+/// `kRustAxiomReadings`, a claim's `kRustClaimReadings` and a start's readings list of the
+/// sentence's parse. Every pair is one the parse wrote from a row's own reading
+/// ([`record_parse_readings`]), so each names one.
+pub(crate) fn listed_parse_readings(attributes: &Attributes) -> Vec<ParameterReading> {
+    parse_readings(attributes)
+        .iter()
+        .filter_map(|(parameter, reading)| {
+            let row = k_rust_backend::open_point::Parameter::listed(parameter);
+            let listed = row.and_then(|row| {
+                let reading = row.readings.iter().copied().find(|known| known == reading)?;
+                Some(ParameterReading {
+                    parameter: row.name,
+                    reading,
+                })
+            });
+            debug_assert!(listed.is_some(), "{parameter}={reading} names a registry reading");
+            listed
+        })
+        .collect()
+}

@@ -13,7 +13,17 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use k_rust_backend::open_point::{Choice, PARAMETERS, Parameter};
+use k_rust_backend::definition::BackendDefinition;
+use k_rust_backend::open_point::{
+    Choice, FRONTEND_PARAMETERS, NamedReadingError, NamedReadings, PARAMETERS, Parameter,
+    ParameterReading, ReadingMode,
+};
+use k_rust_backend::rewrite::{ExecutionOptions, HaltReason, IndeterminateReason, Pattern};
+use k_rust_backend::simplify::SimplificationError;
+use k_rust_backend::term::Term;
+use k_rust_kore::kore::parser::parse_definition;
+
+use crate::support::internal_term;
 use k_rust_backend::registry_rows::{FRONTEND_ROWS, PENDING_ROWS, is_frontend_row};
 
 fn repository() -> PathBuf {
@@ -160,11 +170,15 @@ fn every_default_and_pick_is_a_reading_of_its_entry() {
 /// KRS's `krs/semantics/kore/FRONTEND-TESTS.toml`, not on main yet) is a row of the registry
 /// file with the entry the list states, once; its entry's text is one kompile rejects
 /// (`[text] kompile = "rejects"`), so no KORE of kompile's reaches a backend at the point; its
-/// decided default is one of the entry's readings; and no parameter of `PARAMETERS` is the row
-/// or shares its entry. A registry row that is a backend parameter fails here as a frontend
-/// row: the contrast is `rule-owise-beside-priority`, whose entry's text kompile accepts.
+/// decided default is one of the entry's readings; no parameter of `PARAMETERS` is the row or
+/// shares its entry, so no point constant names it (`OpenPoint::at`) and no step resolves it
+/// (`Parameter::named`); and `FRONTEND_PARAMETERS` holds it with that entry and default, the
+/// row a KORE list of readings may carry (`Parameter::listed`). A registry row that is a backend
+/// parameter fails here as a frontend row: the contrast is `rule-owise-beside-priority`, whose
+/// entry's text kompile accepts. What the backend does with a listed reading of one is
+/// [`a_frontend_rows_listed_reading_is_asked_recorded_and_granted_and_decides_nothing`]'s.
 #[test]
-fn the_frontend_rows_are_registry_rows_the_backend_has_no_kore_of() {
+fn the_frontend_rows_are_listed_readings_no_step_resolves() {
     let tables = registry_tables();
     // The problems of `name` with `entry` as a frontend row.
     let problems = |name: &str, entry: &str| {
@@ -193,15 +207,27 @@ fn the_frontend_rows_are_registry_rows_the_backend_has_no_kore_of() {
         if kompile != Some("rejects") {
             problems.push(format!("{name}: kompile {kompile:?} the text of {entry}"));
         }
-        match string(table, "default") {
+        let default = string(table, "default");
+        match default {
             Some(default) if readings_at(&catalogue, None).contains(default) => {}
             default => problems.push(format!("{name}: default {default:?} is no reading")),
         }
         if PARAMETERS
             .iter()
             .any(|parameter| parameter.name == name || parameter.entry == entry)
+            || Parameter::named(name).is_some()
         {
             problems.push(format!("{name}: a backend parameter"));
+        }
+        let listed = FRONTEND_PARAMETERS
+            .iter()
+            .filter(|row| row.name == name)
+            .collect::<Vec<_>>();
+        match listed.as_slice() {
+            [row] if row.entry == entry
+                && matches!(row.choice, Choice::Default(chosen) if Some(chosen) == default)
+                && Parameter::listed(name) == Some(*row) => {}
+            rows => problems.push(format!("{name}: {} listed rows, not this one", rows.len())),
         }
         problems
     };
@@ -219,6 +245,148 @@ fn the_frontend_rows_are_registry_rows_the_backend_has_no_kore_of() {
                 .any(|problem| problem.ends_with("a backend parameter")),
         "{contrast:?}"
     );
+}
+
+/// A rewrite axiom `a() => b()`, listing `listed` as its `kRustAxiomReadings` when given.
+fn listing_definition(listed: Option<(&str, &str)>) -> BackendDefinition {
+    let list = listed.map_or_else(String::new, |(parameter, reading)| {
+        format!(r#", kRustAxiomReadings{{}}("{parameter}", "{reading}")"#)
+    });
+    let source = format!(
+        r#"[]
+module MAIN
+  sort SortS{{}} []
+  symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{}} \rewrites{{SortS{{}}}}(
+      \and{{SortS{{}}}}(a{{}}(), \top{{SortS{{}}}}()),
+      \and{{SortS{{}}}}(b{{}}(), \top{{SortS{{}}}}())
+  ) [label{{}}("listing"){list}]
+endmodule []
+"#
+    );
+    let syntax = parse_definition(&source).expect("the definition parses");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+}
+
+/// The one leaf of a run of `definition` from `initial`, in `mode`, under `named`, its start
+/// resting on `start`: its term, whether it stopped at the point of `stopped`, and its readings.
+fn listing_run(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+    named: &NamedReadings,
+    start: &[ParameterReading],
+    stopped: &str,
+) -> (Term, bool, Vec<ParameterReading>) {
+    let leaves = k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, initial),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            named_readings: named.clone(),
+            start_readings: start.to_vec(),
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves;
+    let [leaf] = leaves.as_slice() else {
+        panic!("one leaf: {leaves:#?}");
+    };
+    // A step stops at the point as indeterminate, a start before any step as a simplification.
+    let at_point = match &leaf.halt_reason {
+        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+        | HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
+            point.parameter_name() == stopped
+        }
+        _ => false,
+    };
+    (leaf.pattern.term.clone(), at_point, leaf.readings())
+}
+
+/// a8's ruling (A) on the frontend rows: a frontend row's reading, taken by the frontend's
+/// kompile-time parse, is carried in the KORE's lists, and the backend asks, records, stops at
+/// and grants it as any listed reading, where the listing axiom applies or the listing start is
+/// taken, and decides nothing by it. For each frontend row and its default, on a rewrite axiom
+/// `a() => b()` listing it: a default-mode run steps to `b()` and records it; a strict run stops
+/// at `a()` at the row's point, taking nothing; a strict run granted the default's id steps to
+/// `b()` and records it; and the id of any other reading of the row is refused, since no code
+/// path parses by it. The axiom without the list steps to the same `b()` in either mode and
+/// records nothing, so no behaviour rests on which reading is listed. A start resting on the
+/// reading (`ExecutionOptions::start_readings`) is recorded by a default-mode run and stops a
+/// strict one at the start, as the listing axiom does.
+#[test]
+fn a_frontend_rows_listed_reading_is_asked_recorded_and_granted_and_decides_nothing() {
+    let none = NamedReadings::default();
+    let plain = listing_definition(None);
+    let a = internal_term(&plain, "a{}()");
+    let b = internal_term(&plain, "b{}()");
+    for row in FRONTEND_PARAMETERS {
+        let Choice::Default(default) = row.choice else {
+            panic!("{}: a frontend row's choice is a default", row.name);
+        };
+        let reading = ParameterReading {
+            parameter: row.name,
+            reading: default,
+        };
+        let listing = listing_definition(Some((row.name, default)));
+        let granted = NamedReadings::from_ids(&[row.reading_id(default)]).expect("granted");
+        let run = |definition, mode, named: &NamedReadings, start: &[ParameterReading]| {
+            listing_run(definition, "a{}()", mode, named, start, row.name)
+        };
+        assert_eq!(
+            run(&listing, ReadingMode::Default, &none, &[]),
+            (b.clone(), false, vec![reading]),
+            "{}: default",
+            row.name
+        );
+        assert_eq!(
+            run(&listing, ReadingMode::Strict, &none, &[]),
+            (a.clone(), true, Vec::new()),
+            "{}: strict",
+            row.name
+        );
+        assert_eq!(
+            run(&listing, ReadingMode::Strict, &granted, &[]),
+            (b.clone(), false, vec![reading]),
+            "{}: granted",
+            row.name
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                run(&plain, mode, &none, &[]),
+                (b.clone(), false, Vec::new()),
+                "{}: {mode:?} without the list",
+                row.name
+            );
+        }
+        assert_eq!(
+            run(&plain, ReadingMode::Default, &none, &[reading]),
+            (b.clone(), false, vec![reading]),
+            "{}: a start resting on it, default",
+            row.name
+        );
+        assert_eq!(
+            run(&plain, ReadingMode::Strict, &none, &[reading]),
+            (a.clone(), true, Vec::new()),
+            "{}: a start resting on it, strict",
+            row.name
+        );
+        for other in row.readings.iter().filter(|other| **other != default) {
+            assert!(
+                matches!(
+                    NamedReadings::from_ids(&[row.reading_id(other)]),
+                    Err(NamedReadingError::NoCodePath { .. })
+                ),
+                "{}: {other} is refused",
+                row.name
+            );
+        }
+    }
 }
 
 /// The readings of an entry of two points, at each point and at none: a point's readings are

@@ -297,7 +297,13 @@ fn parse_rule_like_sentence(
     // where lexing halts at a token whose lexing may depend on an open point; the parse of a
     // context alias is not ruled, and keeps krust's lexing (a known gap).
     let halts = sentence_type != "alias";
-    let parsed = if let Some(source) = attributes.source_id() {
+    // The readings of registry rows the parse took lexing a token of the contents
+    // (`Grammar::lexing_walk`), kept on the sentence (`AttributeKey::ParseReadings`): under
+    // another reading of a row the lexer may give another token there, so the sentence parsed
+    // rests on them. A rule's or claim's KORE, and a context's rules', cannot list them yet
+    // (`module_to_kore`).
+    let mut attributes = attributes;
+    let (parsed, readings) = if let Some(source) = attributes.source_id() {
         grammar.parse_with_context(
             &Sort::new("#RuleContent"),
             contents,
@@ -313,8 +319,10 @@ fn parse_rule_like_sentence(
             is_anywhere,
             halts,
         )
-    }
-    .map_err(|error| bubble_error(module, sentence_type, &attributes, Some(contents), error))?;
+    };
+    let parsed = parsed
+        .map_err(|error| bubble_error(module, sentence_type, &attributes, Some(contents), error))?;
+    super::record_parse_readings(&mut attributes, &readings);
     up_sentence(module, sentence_type, parsed, attributes)
 }
 
