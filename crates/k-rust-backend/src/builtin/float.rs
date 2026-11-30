@@ -3669,7 +3669,10 @@ mod tests {
         for text in ["1e-1000000p53x32", "1e1000000p53x32", "0.1p99999999999x8"] {
             resource_bound(evaluate("STRING.string2float", &[string(text)]), text);
         }
-        // minValueFloat at a format whose least positive value has a text beyond the bound.
+        // minValueFloat at a format whose least positive value has a text beyond the bound: at 32
+        // exponent bits, emin is about -2^31, so `2^(emin - 52)` has a decimal of about
+        // 2.32 * 2^31 bits, decided from the exponent width before any power is built.
+        let int = |value: i64| int_term(BigInt::from(value));
         resource_bound(
             evaluate("FLOAT.minValue", &[int(53), int(32)]),
             "minValueFloat(53, 32)",
