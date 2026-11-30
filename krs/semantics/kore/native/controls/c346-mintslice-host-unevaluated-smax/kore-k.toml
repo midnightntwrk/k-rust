@@ -13,11 +13,14 @@
 #   under both readings (kk:t427-mint-literal-width (2), (3)), one width at the one sort: a literal marks
 #   its sort's width (t454 (6), t427 (4)), so Eight writes 8; a sort no literal marks is
 #   kk:t800-mint-kore-width's point, not met here. Their signed maximum is 2p8 (kk:t560-mint-min-max), and K's text gives the end {c(2p8)}.
-#   What kore.k answers. krust's backend, kore.k's host, does not evaluate MINT.smax (e1's E4
-#   inventory), and such a gap is a kore.k ticket at that hook, never a reason to compute the hook in K
-#   (a8, 2026-11-28). The width guard passes (one width), so smax's application answers its own ticket,
-#   KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMAX (native/TICKETS.toml). This end is open work, never coverage:
-#   it moves to {c(2p8)} when krust evaluates MINT.smax.
+#   The hook gives the operation's value, one element (kk:t405-hook-attribute (A)), and 2p8 has top bit
+#   0, so its spelling is reading-free (t427 (2)). go steps to c(2p8) and to no other, which is final
+#   (kk:t02-step-successors [ruling.kore] (2), (3); kk:t06-final-configuration).
+#   History. Until MINTHOST (2026-11-30) krust's backend, kore.k's host, did not evaluate MINT.smax, and
+#   the end was the hook's host ticket, KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMAX, as open work. t560 shows
+#   no dispute inside sMaxMInt, so its value is the host's by HOOK-PLAN 6.2 (a)'s standing rule; krust
+#   evaluates it since main 48414cea98, kore.k applies it past the width guard, and the end is the
+#   text's.
 
 [inputs]
 DEF = { "$file" = "c346-mintslice-host-unevaluated-smax.kore" }
@@ -26,4 +29,4 @@ MODULE = "C346-MINTSLICE-HOST-UNEVALUATED-SMAX"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMAX\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"2p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
