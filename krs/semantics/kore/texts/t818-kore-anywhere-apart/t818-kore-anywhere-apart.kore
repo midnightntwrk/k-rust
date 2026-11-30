@@ -1,0 +1,33 @@
+[]
+module T818-KORE-ANYWHERE-APART
+  sort SortStmt{} []
+  // skip and brk, as kompile writes two constants of a sort: constructors
+  symbol Lblskip{}() : SortStmt{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblbrk{}() : SortStmt{} [constructor{}(), functional{}(), injective{}()]
+  // seq, as kompile writes a production with no function attribute under an anywhere rule: no constructor{}()
+  symbol Lblseq{}(SortStmt{}, SortStmt{}) : SortStmt{} [anywhere{}(), functional{}(), injective{}()]
+  // the functional axioms of skip, brk and seq
+  axiom{R} \exists{R}(Val:SortStmt{}, \equals{SortStmt{}, R}(Val:SortStmt{}, Lblskip{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortStmt{}, \equals{SortStmt{}, R}(Val:SortStmt{}, Lblbrk{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortStmt{}, \equals{SortStmt{}, R}(Val:SortStmt{}, Lblseq{}(K0:SortStmt{}, K1:SortStmt{}))) [functional{}()]
+  // the no confusion of brk and skip; no axiom of no confusion names seq
+  axiom{} \not{SortStmt{}}(\and{SortStmt{}}(Lblbrk{}(), Lblskip{}())) [constructor{}()]
+  // the no junk of Stmt, with brk, a seq term and skip as its disjuncts
+  axiom{} \or{SortStmt{}}(Lblbrk{}(), \exists{SortStmt{}}(X0:SortStmt{}, \exists{SortStmt{}}(X1:SortStmt{}, Lblseq{}(X0:SortStmt{}, X1:SortStmt{}))), Lblskip{}(), \bottom{SortStmt{}}()) [constructor{}()]
+  // the anywhere rule (S1 ; S2) ; S3 => S1 ; (S2 ; S3), as kompile writes it: an equation carrying anywhere{}()
+  axiom{R}
+    \implies{R}(
+      \and{R}(
+        \top{R}(),
+        \and{R}(
+          \in{SortStmt{}, R}(X0:SortStmt{}, Lblseq{}(VarS1:SortStmt{}, VarS2:SortStmt{})),
+          \and{R}(\in{SortStmt{}, R}(X1:SortStmt{}, VarS3:SortStmt{}), \top{R}())
+        )
+      ),
+      \equals{SortStmt{}, R}(
+        Lblseq{}(X0:SortStmt{}, X1:SortStmt{}),
+        \and{SortStmt{}}(Lblseq{}(VarS1:SortStmt{}, Lblseq{}(VarS2:SortStmt{}, VarS3:SortStmt{})), \top{SortStmt{}}())
+      )
+    )
+    [anywhere{}()]
+endmodule []
