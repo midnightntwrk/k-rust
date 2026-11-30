@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c3621-rename2-setvar-eq-arg (README.md, "Controls";
+# KDRENAME2): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3621-RENAME2-SETVAR-EQ-ARG"
+argument = '''
+The text: sort S, constants a and c, f a function of one argument from S to S; written sentences state
+that a and c have one value each. The one equation is f(@X) = c(), @X a set variable of S. The start is
+f(a).
+No model. A sentence with a set variable states its two sides equal at every assignment of a set of
+elements of the variable's sort, the empty set among them (kk:t91-set-variable-lemmas, settled). At
+@X the empty set, f(@X) is f applied to the empty set, which denotes nothing (a symbol applied to the
+empty set is empty; kk:t308-rule-rhs-bottom-inside [ruling] (1)), and c() denotes one element (its
+one-value sentence). \equals of two patterns that denote different sets denotes nothing
+(introduction-to-matching-logic.tex:882-883, as kk:t191-eq-rhs-unbound-var [ruling.kore] quotes it), so
+the equation does not hold at that assignment, in any model: the text has no model. No open point is
+met, so the end is no model whatever is started: nomodel("kk:t91-set-variable-lemmas").
+What kore.k reaches. It evaluates f(a) by the equation, whose argument pattern @X is no term the
+matcher reads: the form ticket of a set variable, KK-WAVE0-S2-SETVAR (formTicket, KDRENAME2;
+KK-WAVE0-S2-SIDE before, and KK-EQ-S1 before KDONETICKET), waived in FLOW.toml. A reader that read @X as
+an element variable would end at {c}, and one that read it at its non-empty sets only would too.
+'''
+
+[[end]]
+nomodel = "kk:t91-set-variable-lemmas"
