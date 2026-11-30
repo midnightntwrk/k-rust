@@ -1,0 +1,67 @@
+# The end the native kore.k must give the control c2125-kdnomutstruct-t764-maps-array-text (README.md,
+# "Controls", "A control's default-mode end"; lane STRUCT4, 2026-11-30): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C2125-KDNOMUTSTRUCT-T764-MAPS-ARRAY-TEXT"
+argument = '''
+kk:t764-array-sort's maps at a text that holds ARRAY's sentences its no model rests on, so that under
+maps the no model follows from the text itself (k-rust-a8's ruling, 2026-11-30), where
+native/controls/c1250-kdt764val-t764-rest-pair, which writes none of ARRAY's equations, only meets
+kore.k's reading of arr's declaration.
+The text, K-shaped: sorts KItem and Array, named SortKItem{} and SortArray{}, the sort t764 rules by
+its whole name (its [rules]); B, N and L declared with the sort hooks BOOL.Bool, INT.Int and LIST.List
+(L's concat, element and unit attributes naming cat, el and nil); the injection inj with the subsort
+axioms N < KItem and Array < KItem; done : S, a constant constructor with its one-value axiom; arr at
+(L, N, KItem) : Array, as ARRAY-IN-K declares arr (domains.md:166), a constructor with the three
+axioms kompile writes at every constructor, one value, no confusion with itself and no junk (t764
+[ruling.kore] (1)); lookup at (Array, N) : KItem, carrying function{}() and no hook, as ARRAY-SYNTAX
+declares _[_] (domains.md:86; cases/c1343-array-value-identity's kompiled text); cat, el, nil, sz and
+get hooked LIST.concat, LIST.element, LIST.unit, LIST.size and LIST.get, le, lt and andb hooked
+INT.le, INT.lt and BOOL.and, each but get total with its one-value axiom; and lookup's equation in
+range as kompile writes ARRAY-IN-K's (domains.md:170, c1343's kompiled text): lookup(X0, X1) is
+get(L, IDX) where X0 is arr(L, _, _), X1 is IDX and andb(le(0, IDX), lt(IDX, sz(L))) is true. No
+rewrite axiom. The start is done.
+It holds of ARRAY's sentences those t764 [ruling.kore] (4)(b) and (c) use, arr with its axioms and
+lookup's equation in range; not makeArray's, update's and ensureOffsetList's, through which (4)(a)
+builds its two arrays, here written as arr terms, nor lookup's owise equation (171), which gives no
+value where the one written applies.
+Under maps the text has no model. Write [x, y, z] for cat(el(x), cat(el(y), el(z))), with 0, 7 and 9
+the injections into KItem of the N literals; let A be arr([0, 0, 7], 2, 0) and B be arr([0, 0, 9],
+2, 0). Each is one element of Array (arr's one-value axiom and the hooked list's; kk:t34-collection-values),
+the list of three items 0, 0 and 7 (or 9), whose size is 3 (LIST.size, kk:t405-hook-attribute (A)).
+(b) Both have the length 2. At the indices 0 and 1, le(0, IDX) and lt(IDX, 3) are true, so the
+equation's requires holds and lookup gives get(L, IDX), the item there, 0 at each (LIST.get in range,
+kk:t791-list-get-in-range). So maps, which makes two arrays one element where they have one length and
+give one value at each index from 0 to the length less one, whatever their lists and defaults (t764's
+reading maps), makes A and B one element. (c) At 2 the requires holds as well, 2 < 3, and lookup gives
+7 at A and 9 at B. lookup carries function{}(), so at one array and one index it has at most one
+value (kk:t244-eq-many-valued-no-functional's convention), and 7 and 9 are two different elements of
+KItem (two different literals of N, and inj one way at a written subsort pair). No model satisfies
+the text's sentences and maps' identification together, whatever the program. The no model is
+t764's own reading's, no settled entry's, so the end under maps names the reading:
+nomodel("kk:t764-array-sort#maps") (native/README.md, "The step (L3)"; ../SCHEMA.md 2.3, the nomodel
+row: an end under a reading names the reading under which the text has no model).
+Under representations arr's no-confusion axiom holds at every pair; under rest its instance is held
+open at t764's pair alone, arr(.List, 2, 0) and arr(ListItem(0), 2, 0) (t764 [ruling.kore] (3)). Under
+each the text has a model, the one in which Array's elements are the arr terms and lookup is what its
+equation gives, and no rewrite axiom applies to done: the start is final (kk:t06-final-configuration),
+the finals {done}.
+The readings part the end, no model under maps and {done} under the others, so the strict end is
+t764's open point, open("kk:t764-array-sort") (../SCHEMA.md 2.3, `open`). In default mode the
+registry's array-value-identity is decided rest (kcore/open-points.toml): the end is {done}, the
+[default_end] below.
+What this control kills. t764-maps-taken (MUTATIONS.toml) makes kore.k's whole-text check of maps (rule
+t764-rest-keeps-models) hold at arr, recognised by its declaration with a value, so the run answers
+nomodel("kk:t764-array-sort#maps") before any step; here that is the text's own end under maps
+(above), where at c1250 it is the mutation's reading of arr's declaration alone. It differs from the
+[default_end], {done}, so this control kills the mutation. Not yet measured (lane STRUCT4,
+2026-11-30): neither the base run nor the run of the mutant's own kcompile has been made, so the
+kill is argued only.
+'''
+
+[[end]]
+open = "kk:t764-array-sort"
+
+[default_end]
+finals = ["Lbldone{}()"]
+defaults = { array-value-identity = "rest" }

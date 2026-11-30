@@ -1327,7 +1327,9 @@ labels = ["KORE-NATIVE.t307-req-predicate-default"]
 # (t764 [ruling.kore] (4)), not at the pair, and is no edit of that rule: under rest the whole-text
 # check t764MapsAt is false at every symbol (rule t764-rest-keeps-models, read before any step,
 # arrayMapsBy; NOMUT-STRUCT, 2026-11-30). Alternative maps: t764-maps-taken
-# (c1250-kdt764val-t764-rest-pair, nomodel(kk:t764-array-sort#maps) taken against its finals).
+# (c2125-kdnomutstruct-t764-maps-array-text, whose text holds arr and lookup's equation in range, so
+# that under maps its no model follows from the text itself, STRUCT4; and
+# c1250-kdt764val-t764-rest-pair; each nomodel(kk:t764-array-sort#maps) taken against its finals).
 [[default]]
 entry = "kk:t764-array-sort"
 parameter = "array-value-identity"
