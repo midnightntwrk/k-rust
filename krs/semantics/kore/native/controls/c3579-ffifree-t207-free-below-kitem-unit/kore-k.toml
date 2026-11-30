@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3579-ffifree-t207-free-below-kitem-unit.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by hand: the marks, no-confusion and no-junk axioms native/tools/kshape.ts writes for
+#   c3580-ffifree-t207-free-not-kitem-none's same declarations (kshape leaves this text as
+#   hypothesis-left, at inj's sortInjection mark), and no no-junk axiom at KItem; the derivation below
+#   uses only the hand-written sentences, which the shaped text keeps.
+#   The text: sorts S, K, KItem and N, N declared below KItem (the subsort{SortN{}, SortKItem{}}()
+#   axiom), the empty sequence dotk{}() : SortK{} as every text declares it (kk:t104-kseq-attributes;
+#   prelude.kore:9), a constant a of N, fr declared with hook{}("FFI.free") at (N) : K, function{}() and
+#   no total{}(), and the rewrite axiom go => c(fr(a)) (c998-kdworld-t778-free-unit's shape at another
+#   argument sort). The names read are dotk, the empty sequence's symbol, and the sorts SortK{} and
+#   SortKItem{}, which K's text names (kk:t405-hook-attribute [ruling.kore] (2)); no other.
+#   The point. K's text states #free's value, .K, at every KItem, at its signature (KItem) : K
+#   (kk:t778-ffi-hooks-ffitype (2), ffi.md:178). (N) : K is not that signature, so the symbol convention
+#   adds nothing at fr by t405 A: a production of the text's own at sorts at which K's text does not
+#   state its hook is kk:t207-hook-result-sort's point (7).
+#   The strict end. t207's readings part at fr(a). Under rest the value is not stated: each interpretation
+#   gives fr(a) an element of K or none, and where it is none go's right side denotes nothing
+#   (kk:t10-fn-innermost), where kk:t03-applied-rule-blocks's readings part as well. Under hook-carries
+#   fr is the library operation's graph at the declared sorts. No one end follows from the text: the end
+#   is open on kk:t207-hook-result-sort and kk:t03-applied-rule-blocks.
+#   The end under the registry's decided defaults, hook-at-declared-sort's hook-carries
+#   (kcore/open-points.toml; its reason, at FFI.free: "where the text declares N below SortKItem, an
+#   element of N is a KItem and the application is .K") and rule-blocks-with-undefined-result's
+#   applied-blocks. a is one element of N, so a KItem, and the library operation takes it to .K
+#   (kk:t778-ffi-hooks-ffitype (2)), dotk{}() (kk:t104-kseq-attributes). So fr(a) is dotk{}() (kore.k
+#   section 11, KKWORLD, [t207-free-below-kitem-unit], then [t778-ffi-free-unit]); go's rule applies at
+#   go, and c(dotk()) is its one successor, final (kk:t06-final-configuration). The end is that one final.
+#   What this control tells. t207-free-below-kitem-rest-taken, rest's reading at (7) (an element of K or
+#   none per interpretation), gives the residual c(fr(a)); that is not .K. Before FFIFREE kore.k answered
+#   the ticket KK-T207-FFI-FREE-SIG here.
+
+[inputs]
+DEF = { "$file" = "c3579-ffifree-t207-free-below-kitem-unit.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3579-FFIFREE-T207-FREE-BELOW-KITEM-UNIT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
