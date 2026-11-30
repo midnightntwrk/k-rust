@@ -4313,6 +4313,14 @@ misunderstanding = "A probe of the policy's other pick at kk:t456-list-mint-vari
   replace = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, _, _, _) => vals(.List)'''
 
 [[mutation]]
+id = "t456-size-residue-taken"
+misunderstanding = "LIST.sizeMInt at a list longer than the width's unsigned bound (kk:t456-list-mint-variants-off-range (8)'s point) is read as the machine integer whose unsigned value is the size's residue modulo 2^W, truncation carried over from roundMInt's sentence. No reading of t456 names it: (8) finds that no sentence states a residue there, truncation being roundMInt's sentence, of another operation, and the registry's decided policy unsigned-index-else-none (parameter list-mint-variants-off-range) picks no-value. The edit is at the labelled rule t456-size-beyond-bound (kore.k section 12, sizeMIntOut, PARAM3). native/controls/c3599-param3-t456-size-beyond-bound kills it: sz{Sort2} of a list of four is done of the empty set under the policy; taken, q(0p2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t456-size-beyond-bound]: sizeMIntOut(_, rwN(W), N) => vals(.List) requires 2 ^Int W <=Int N'''
+  replace = '''rule [t456-size-beyond-bound]: sizeMIntOut(R:KoreSort, rwN(W), N) => vals(ListItem(mintDv(R, W, N modInt (2 ^Int W)))) requires 2 ^Int W <=Int N'''
+
+[[mutation]]
 id = "c1-list-in-empty-true"
 misunderstanding = "E in L is read as true at the empty list, against kk:t504-list-membership-list2set (2): the list with zero elements holds no item, so E in .List is false for every E (domains.md:935). The edit is at rule [t504-list-in] (kore.k section 12, inBy): at no item the membership is kSame in place of crossOne's kApart. native/controls/c1024-listin-t504-values kills it: li(k(0), nil) is false; taken, true, and the final q(true, true, false, true)"
   [[mutation.edit]]

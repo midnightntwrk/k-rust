@@ -607,6 +607,9 @@ t456-rest-taken = ["defaults"]
 t456-rest-taken-get = ["defaults"]
 t456-rest-taken-update = ["defaults"]
 t456-update-top-bit-no-value = ["defaults"]
+# PARAM3: LIST.sizeMInt beyond the width's bound read as the size's residue (no reading of
+# kk:t456-list-mint-variants-off-range (8) names one; the policy picks no-value).
+t456-size-residue-taken = ["defaults"]
 # Lane T799: LIST.fill at a negative length, rest at kk:t799-list-fill-negative-length's points and at
 # kk:t356-list-off-range's.
 t799-rest-taken = ["defaults"]
