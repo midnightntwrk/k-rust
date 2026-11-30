@@ -461,6 +461,7 @@ mod heavy {
     compiled_catalogue_sweep_of_annotated: "annotated.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_b1coll: "b1coll.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_cellmap: "cellmap.k" BOTH 0 / 1,
+    compiled_catalogue_sweep_of_chain: "chain.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_choice: "choice.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_claims: "claims.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_clock: "clock.k" BOTH 0 / 1,
