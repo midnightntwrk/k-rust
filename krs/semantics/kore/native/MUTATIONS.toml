@@ -355,11 +355,11 @@ misunderstanding = "k-rust-a8's ruling (b) on KDT691K is taken at a symbol head 
 
 [[mutation]]
 id = "t691-one-operand-alias-expansion-stop-taken"
-misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader but not by the alias expansion: a one-operand chain at an alias declared binary is taken for sugar of applications of the alias, which the expansion does not read, so it stops there with KK-WAVE0-S2-ALIAS (against (1)(e): the chain of one operand is P1 and has no application of its head, so no alias is applied there and nothing is left to expand but P1). The edit is rule [t691-one-operand-alias-expand], whose sugarStop holds at every alias head. c1920-kdt691alias-assoc-one-operand-alias-head (the rewrite axioms at the start's sort, so the stop bears: KK-WAVE0-S2-ALIAS against {done}) kills it"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader but not by the alias expansion: a one-operand chain at an alias declared binary is taken for sugar of applications of the alias, which the expansion does not read, so it stops there with KK-WAVE0-S2-ALIAS (against (1)(e): the chain of one operand is P1 and has no application of its head, so no alias is applied there and nothing is left to expand but P1). The edit is rule [t691-one-operand-alias-expand], whose sugarStop holds at every alias head but a chain of two or more operands at a binary alias (which ALIAS expands, a reading this mutation does not touch). c1920-kdt691alias-assoc-one-operand-alias-head (the rewrite axioms at the start's sort, so the stop bears: KK-WAVE0-S2-ALIAS against {done}) kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool oneAtBinAlias(Ad, F, Ps)'''
-  replace = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, _:KorePatterns) => F in_keys(Ad)'''
+  find = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool oneAtBinAlias(Ad, F, Ps) andBool notBool chainAtBinAlias(Ad, F, Ps)'''
+  replace = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool chainAtBinAlias(Ad, F, Ps)'''
 
 [[mutation]]
 id = "t691-one-operand-alias-applied-taken"
@@ -618,10 +618,18 @@ id = "t481-least-fixpoint-taken"
 misunderstanding = "kk:t481-recursive-alias's reading least-fixpoint is taken: an alias reached again in its own expansion is defined as the least solution of its defining equation, so a pattern applying it is a pattern (loop(X) the empty set) and the theory keeps an axiom that applies it (against the registry's decided default undefined, parameter recursive-alias-application: the definition by := names a pattern only where the replacement ends, so such a pattern stands for none, an axiom applying it leaves the module no theory, and the request is refused naming the entry; KDALSET, kore.k section 15). kore.k computes no least fixpoint, so the reading taken answers the construct ticket KK-WAVE0-S2-ALIAS-REC, its answer before KDALSET. The edit is rule [t481-undefined], whose refusal becomes that ticket. native/controls/c92-alias-recursive kills it (a => loop(b) read by the run: refused against the ticket), as do c96-alias-recursive-unread (the axiom at another sort than the start's, never read) and c650-alias-recursive-start (the start applies loop, no axiom does)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t481-undefined]: <k> aliasVerdict(C, _) => .K </k>
+  find = '''rule [t481-undefined]: <k> aliasVerdict(C, Ax) => .K </k>
        <answer> _ => refused(recursiveAlias()) </answer>'''
-  replace = '''rule [t481-undefined]: <k> aliasVerdict(C, _) => .K </k>
+  replace = '''rule [t481-undefined]: <k> aliasVerdict(C, Ax) => .K </k>
        <answer> _ => unsupported("KK-WAVE0-S2-ALIAS-REC") </answer>'''
+
+[[mutation]]
+id = "t481-named-before-t751-taken"
+misunderstanding = "k-rust-a8's ruling (3) on ASSOCSTR is not taken: where kk:t481-recursive-alias's refusal (an axiom of $MODULE's scope applies a recursive alias) and kk:t751-string-literal-pattern's (an axiom of the scope is a string literal alone) both stand, t481 is named, by String order of the entries' ids (against the ruling: the refusal named is the one resting on the fewest unsettled readings; t751 is settled and refuses under every reading of t481's point, while t481 is unsettled and refuses only under its default reading undefined, so t751 is named). The edit is rule [t751-before-t481], whose literal test no longer sets t481's refusal aside. native/controls/c3506-alias-rec-literal-axiom kills it: refused naming kk:t481-recursive-alias against refused naming kk:t751-string-literal-pattern"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t751-before-t481]: litStands(C, Ax) => litRefused(recLifted(C) &&C literalAxioms(Ax))'''
+  replace = '''rule [t751-before-t481]: litStands(C, Ax) => litRefused(C &&C literalAxioms(Ax))'''
 
 [[mutation]]
 id = "t409-unread-is-50-taken"

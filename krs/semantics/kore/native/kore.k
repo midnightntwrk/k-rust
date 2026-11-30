@@ -776,7 +776,8 @@ module KORE-NATIVE
   //   4c  P is of sort R (that P is a valid pattern is 5 and 6);
   //   4d  every variable free in P, by name and sort, is one of the Xi.
   // An element and a set variable are both variables. Where a sort in P is not read (\mu, \nu, a
-  // string, sugar), 4c is not decided: KK-VALIDITY-UNDECIDED-4C (aliasBodiesCheck, 15).
+  // string operand, sugar), 4c is not decided: KK-VALIDITY-UNDECIDED-4C (aliasBodiesCheck, 15); P a
+  // string literal alone answers KK-WAVE0-S2-STRING (kk:t751 (5), e5 dd24cf4fdb; aliasBody, 15).
 
   syntax Bool ::= aliasesFail(Names, KoreSentences)     [function, total, symbol(aliasesFail)]
                 | aliasFails(Names, KoreSentence)        [function, total, symbol(aliasFails)]
@@ -1050,6 +1051,17 @@ module KORE-NATIVE
   // another arity, the construct's ticket and its operands checked.
   syntax SortOf ::= chainSort(Names, AssocHead, KorePattern, KorePatterns) [function, total, symbol(chainSort)]   // .., the chain, the operands
   rule [t691-chain-sort]: chainSort(Ns, binHead(_, _, _), C:KorePattern, _) => sortOf(Ns, C)
+  // At a bareHead the verdict is checked per application, not assumed from the head (k-rust-a8's
+  // ruling (2) on ASSOCSTR: where every reading fails the same condition 1a, 2 or 3 at that
+  // application the verdict is reading-free; where any reading passes, it is open): sortOf of the
+  // chain built reads each application by appSort. Every application of every reading, either
+  // grouping or the written application, is F{Ss} with the same F and Ss, so each fails alike: an
+  // undeclared F (3, undeclared), Ss not of the declaration's number (1a, ill), or a sort of Ss
+  // undeclared or of another arity (sortsKnown: 3 or 2, at least ill). No reading passes. A
+  // grouping could show only in 1b, the argument sorts read where instOf succeeds; there 1b adds at
+  // most ill, which &&C absorbs into the fault already met (undeclared above ill), and every other
+  // part of the Check is an operand's own check, the same under each reading. So the verdict is
+  // reading-free, and is sortOf of the chain.
   rule [t691-chain-bare]: chainSort(Ns, bareHead(_, _), C:KorePattern, _) => sortOf(Ns, C)
   rule chainSort(Ns, noBinHead, _, Ps:KorePatterns) => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, Ps))
 
@@ -15181,17 +15193,21 @@ module KORE-NATIVE
   //     it is applied). Where a sort in the right side is not read (\mu, \nu, a string, sugar but a
   //     chain at a head declared binary, kk:t691-assoc-chain (1)(a)-(e), ASSOCSTR), 4c
   //     (kk:t419) is not decided and the text may be invalid: KK-VALIDITY-UNDECIDED-4C, whether
-  //     or not the alias is applied (aliasBodiesCheck). An alias sentence alone adds nothing else
+  //     or not the alias is applied (aliasBodiesCheck); but a right side that is a string literal
+  //     alone answers the literal's ticket, KK-WAVE0-S2-STRING (aliasBody; kk:t751 (5), e5's
+  //     dd24cf4fdb: one construct, one ticket). An alias sentence alone adds nothing else
   //     to the verdict (readSentence); an alias applied is checked as a symbol is (declSort).
   //   kore.k's expansion limits, lazy: met only in the axioms a run reads and in the start.
   //     KK-WAVE0-S2-ALIAS-CAPTURE  a binder of the right side binds a name free in an argument, so
   //                                the replacement could capture it; no renaming is done here, and
   //                                the test is conservative (any binder of such a name, in the
   //                                right side being instantiated);
-  //     KK-WAVE0-S2-ALIAS          an alias at the head of \left-assoc or \right-assoc, sugar no
-  //                                reader here expands (ticketAlias, section 10); not one operand
-  //                                at an alias declared binary, which stands for the operand and
-  //                                applies no alias (kk:t691-assoc-chain (1)(e), sugarStop).
+  //     KK-WAVE0-S2-ALIAS          an alias of another arity than two at the head of \left-assoc
+  //                                or \right-assoc (kk:t691-assoc-chain (3)(a), unstated), sugar
+  //                                no reader here expands (ticketAlias, section 10); not an alias
+  //                                declared binary: one operand stands for the operand and applies
+  //                                no alias ((1)(e)), and two or more for the chain of the alias's
+  //                                applications, which is expanded ((1)(a)-(d), ALIAS; sugarStop).
   //     Where. Every axiom of $MODULE's scope is expanded (axiomsRead, before the axioms are
   //     classified, so that an axiom written through an alias is classified by its meaning), and
   //     the start (startExp, before stepFrom reads it). An axiom whose expansion stops has no known
@@ -15256,7 +15272,8 @@ module KORE-NATIVE
 
   // The validity of a module's patterns (checkModuleSig): every axiom's and claim's as before, and
   // each alias's right side for its validity alone: a fault refuses, and a sort in it not read (a
-  // construct's ticket there) leaves 4c undecided, KK-VALIDITY-UNDECIDED-4C, applied or not.
+  // construct's ticket there) leaves 4c undecided, KK-VALIDITY-UNDECIDED-4C, applied or not; a
+  // right side that is a string literal alone answers KK-WAVE0-S2-STRING (aliasBody, below).
   syntax List ::= axiomPatternsOf(KoreSentences) [function, total, symbol(axiomPatternsOf)]
   rule axiomPatternsOf(.KoreSentences) => .List
   rule axiomPatternsOf(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs Ss:KoreSentences)
@@ -15266,12 +15283,21 @@ module KORE-NATIVE
   rule axiomPatternsOf(_:KoreSentence Ss:KoreSentences) => axiomPatternsOf(Ss) [owise]
 
   syntax Check ::= aliasBodiesCheck(Names, KoreSentences) [function, total, symbol(aliasBodiesCheck)]
+                 | aliasBody(Names, KorePattern)          [function, total, symbol(aliasBody)]
                  | bodyCheck(SortOf)                      [function, total, symbol(bodyCheck)]
                  | validity4c(Check)                      [function, total, symbol(validity4c)]
                  | constructsOf(Check)                    [function, total, symbol(constructsOf)]
   rule aliasBodiesCheck(_, .KoreSentences) => pass
   rule aliasBodiesCheck(Ns, alias _:KoreHead ( _:KoreSorts ) : _:KoreSort where _:KoreApp := P:KorePattern _:KoreAttrs Ss:KoreSentences)
-    => bodyCheck(sortOf(Ns, P)) &&C aliasBodiesCheck(Ns, Ss)
+    => aliasBody(Ns, P) &&C aliasBodiesCheck(Ns, Ss)
+  // A right side that is a string literal standing alone (kk:t751-string-literal-pattern (5), e5's
+  // sentence at dd24cf4fdb): whether it fails 4c or falls outside it is unstated, with no reading,
+  // as at a literal operand (conditions 4 and 1b), and under either answer the text has no theory
+  // where the alias is in $MODULE's scope (t751 (3); kk:t419-alias-sentence (2)). One construct,
+  // one ticket: it answers the literal's own ticket, KK-WAVE0-S2-STRING, as a literal operand does,
+  // not the generic KK-VALIDITY-UNDECIDED-4C. Any other right side: its sort read for 4c.
+  rule [t751-alias-literal-body]: aliasBody(_, _:KoreString) => partial(ticketString())
+  rule aliasBody(Ns, P:KorePattern) => bodyCheck(sortOf(Ns, P)) [owise]
   rule aliasBodiesCheck(Ns, _:KoreSentence Ss:KoreSentences) => aliasBodiesCheck(Ns, Ss) [owise]
   rule bodyCheck(sorted(_, C)) => validity4c(C)
   rule bodyCheck(unsorted(C)) => validity4c(C &&C partial(ticketValidity4c()))   // P's own sort not read
@@ -15343,9 +15369,9 @@ module KORE-NATIVE
   syntax Bool ::= recRefused(Check) [function, total, symbol(recRefused)]
   rule recRefused(partial(T)) => T ==String recursiveAlias()
   rule recRefused(_) => false [owise]
-  rule [t481-undefined]: <k> aliasVerdict(C, _) => .K </k>
+  rule [t481-undefined]: <k> aliasVerdict(C, Ax) => .K </k>
        <answer> _ => refused(recursiveAlias()) </answer>
-    requires recRefused(C)
+    requires recRefused(C) andBool notBool litStands(C, Ax)
   // kk:t751-string-literal-pattern (3), (7) (settled, refuses): an axiom of $MODULE's scope whose
   // whole pattern is a string literal is no pattern of matching logic at any sort, so the axioms of
   // $MODULE's theory would hold a non-pattern: no theory is the module's, and a run asked of it has
@@ -15355,19 +15381,32 @@ module KORE-NATIVE
   // sort left out; a literal is none of these, and no alias reading changes it). Like t481's
   // refusal it presupposes a text whose constructs are read: it is carried as partial of the
   // entry's id, which by String order comes after every KK- ticket, so &&C keeps any construct's
-  // ticket before it; where t481's refusal also stands, that one is answered (the rule before).
+  // ticket before it.
+  // Where t481's refusal also stands, t751's is answered (litStands, [t751-before-t481]), by
+  // k-rust-a8's ruling (3) on ASSOCSTR: of two refusals that both stand, the one named rests on the
+  // fewest unsettled readings, and either is right where both are settled, the choice kept
+  // consistent. t751 is settled (refuses = true) and its refusal holds under every reading of t481's
+  // point; t481 is unsettled, and its refusal is its default reading undefined's (under
+  // least-fixpoint the alias's application is a pattern and t481 refuses nothing). So t751 is
+  // named, whatever the alias; t481's refusal is answered only where no literal axiom stands.
   syntax Check ::= literalAxioms(List) [function, total, symbol(literalAxioms)]   // axiom sentences
+                 | recLifted(Check)    [function, total, symbol(recLifted)]
   syntax Bool ::= litRefused(Check) [function, total, symbol(litRefused)]
+                | litStands(Check, List) [function, total, symbol(litStands)]
   rule literalAxioms(.List) => pass
   rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString _:KoreAttrs) L) => partial(stringLiteralPattern()) &&C literalAxioms(L)
   rule literalAxioms(ListItem(_) L) => literalAxioms(L) [owise]
   rule litRefused(partial(T)) => T ==String stringLiteralPattern()
   rule litRefused(_) => false [owise]
+  // t481's refusal set aside, so that only a construct's ticket or a fault comes before t751's.
+  rule recLifted(C) => pass requires recRefused(C)
+  rule recLifted(C) => C requires notBool recRefused(C)
+  rule [t751-before-t481]: litStands(C, Ax) => litRefused(recLifted(C) &&C literalAxioms(Ax))
   rule [t751-no-theory]: <k> aliasVerdict(C, Ax) => .K </k>
        <answer> _ => refused(stringLiteralPattern()) </answer>
-    requires notBool recRefused(C) andBool litRefused(C &&C literalAxioms(Ax))
+    requires litStands(C, Ax)
   rule <k> aliasVerdict(C, Ax) => verdict(C, Ax) </k>
-    requires notBool recRefused(C) andBool notBool litRefused(C &&C literalAxioms(Ax))
+    requires notBool recRefused(C) andBool notBool litStands(C, Ax)
 
   // The lazy stops the run reads: those at the start's sort S, the one sort of every term the step
   // reaches, where the rules of S are read (prepare, t02 (2)). A start whose sort is not read, or
@@ -15481,14 +15520,27 @@ module KORE-NATIVE
   rule expandAt(Ad, Vi, Th, Sb, Fn, notVar, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
     => aliasExp(Ad, Vi, F, substSorts(Th, Ss), expandAll(Ad, Vi, Th, Sb, Fn, patList(Ps)))
     requires F in_keys(Ad)
-  // Sugar at an alias head stops (sugarStop), but one operand at a binary alias: that chain is
-  // rebuilt with its operand read (the rule after), and the verdict reads it as P1 (oneRead).
+  // Sugar at an alias head stops (sugarStop) only at an alias of another arity (t691 (3)(a),
+  // unstated). One operand at a binary alias: that chain is rebuilt with its operand read (the
+  // owise rule), and the verdict reads it as P1 (oneRead); two or more: the chain is expanded below.
   rule expandAt(Ad, _, _, _, _, notVar, \left-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) ))
     => expStop(ticketAlias())
     requires sugarStop(Ad, F, Ps)
   rule expandAt(Ad, _, _, _, _, notVar, \right-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) ))
     => expStop(ticketAlias())
     requires sugarStop(Ad, F, Ps)
+  // Two or more operands at a binary alias (kk:t691-assoc-chain (1)(a)-(d), (2); ALIAS): the
+  // construct stands for its chain, nested on the left for \left-assoc and on the right for
+  // \right-assoc, the alias applied at its written sort arguments at each application of it
+  // ((1)(d) reads a binary alias as a binary symbol). So the chain is built (chainOf) and expanded
+  // as any pattern is: each application of the alias is read by its meaning, its arguments first
+  // (the operands, each once, and the inner application), at the instance Th.
+  rule [t691-chain-alias-expand]: expandAt(Ad, Vi, Th, Sb, Fn, notVar, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns) ))
+    => expand(Ad, Vi, Th, Sb, Fn, chainOf(\left-assoc { } ( `kore'App`(F, Ss, Ps) )))
+    requires chainAtBinAlias(Ad, F, Ps)
+  rule [t691-chain-alias-expand-right]: expandAt(Ad, Vi, Th, Sb, Fn, notVar, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns) ))
+    => expand(Ad, Vi, Th, Sb, Fn, chainOf(\right-assoc { } ( `kore'App`(F, Ss, Ps) )))
+    requires chainAtBinAlias(Ad, F, Ps)
   rule expandAt(Ad, Vi, Th, Sb, Fn, _, P:KorePattern)
     => rebuild(P, Th, expandAll(Ad, Vi, Th, Sb, Fn, subPatterns(P)))
     [owise]
@@ -15534,12 +15586,18 @@ module KORE-NATIVE
   syntax Bool ::= oneAtBinAlias(Map, KoreSymbolId, KorePatterns) [function, total, symbol(oneAtBinAlias)]
                 | binAliasDef(AliasDef)                          [function, total, symbol(binAliasDef)]
                 | sugarStop(Map, KoreSymbolId, KorePatterns)     [function, total, symbol(sugarStop)]
+                | chainAtBinAlias(Map, KoreSymbolId, KorePatterns) [function, total, symbol(chainAtBinAlias)]
   rule oneAtBinAlias(Ad, F:KoreSymbolId, `kore'Patterns`(_:KorePattern, .KorePatterns)) => binAliasDef({Ad:Map [ F ]}:>AliasDef)
     requires F in_keys(Ad)
   rule oneAtBinAlias(_, _, _) => false [owise]
+  // Two or more operands at a binary alias (ALIAS): the sugar is its chain of applications of the
+  // alias, which the expansion reads ([t691-chain-alias-expand]), so it is no stop either.
+  rule chainAtBinAlias(Ad, F:KoreSymbolId, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, _:KorePatterns))) => binAliasDef({Ad:Map [ F ]}:>AliasDef)
+    requires F in_keys(Ad)
+  rule chainAtBinAlias(_, _, _) => false [owise]
   rule binAliasDef(aliasDef(_, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)), _)) => true
   rule binAliasDef(_) => false [owise]
-  rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool oneAtBinAlias(Ad, F, Ps)
+  rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool oneAtBinAlias(Ad, F, Ps) andBool notBool chainAtBinAlias(Ad, F, Ps)
 
   // Each form rebuilt from its operands read, its sorts at the instance Th.
   rule rebuild(_, _, expsStop(T)) => expStop(T)

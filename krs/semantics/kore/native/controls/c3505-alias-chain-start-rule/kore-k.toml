@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3505-alias-chain-start-rule.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: a sort S, constructors p(S, S) : S and a, b, c, go : S, with kompile's one-value,
+#   injectivity, no-confusion and no-junk axioms; an alias pal(S, S) : S where pal(X:S, Y:S) := p(Y:S, X:S),
+#   declared binary, whose right side swaps its arguments. Two rewrite axioms at S:
+#   p(p(c, b), a) => go and go => \left-assoc{}(pal(c, b, a)). The start is \right-assoc{}(pal(a, b, c)).
+#   What the constructs stand for. A chain of two or more operands stands for the chain nested on the
+#   left for \left-assoc and on the right for \right-assoc (kk:t691-assoc-chain (1)(a), (b)), at every
+#   binary head, and (1)(d) with (3)(a) reads an alias declared binary as such a head; the chain's
+#   applications are applications of the alias, each standing for its right side with the parameters
+#   replaced by the arguments (kk:t481-recursive-alias (3): := is a definition by abbreviation, and pal
+#   is not recursive). So the start \right-assoc{}(pal(a, b, c)) is pal(a, pal(b, c)), which is
+#   p(pal(b, c), a), which is p(p(c, b), a); and \left-assoc{}(pal(c, b, a)) is pal(pal(c, b), a), which is
+#   p(a, pal(c, b)), which is p(a, p(b, c)).
+#   Validity. Every sort and symbol named is declared; pal's left side is two variables of its declared
+#   argument sorts and its right side p(Y:S, X:S) is of its declared result sort S, with no free variable
+#   but the left side's (kk:t419-alias-sentence); each application of each chain applies pal to two
+#   arguments of sort S (t691 (2)), so the text is valid and the start is a pattern of sort S.
+#   The theory. The two axioms are p(p(c, b), a) => go and go => p(a, p(b, c)).
+#   The run. The start is p(p(c, b), a). The first rule's left side is that term, which it matches with no
+#   condition (kk:t01-rule-applies), and its right side is one element, a constructor with one value, so
+#   the start has the one successor go (kk:t02-step-successors); the second rule's left side go does not
+#   match a p-term. At go the second rule applies and the first does not, so go has the one successor
+#   p(a, p(b, c)). No left side matches that term (the first asks a p-term at the first argument, which
+#   is a, and the second asks go), so it is final (kk:t06-final-configuration); no point of
+#   kk:t03-applied-rule-blocks is met. The end is that one final.
+#   What this control tells. Reading \right-assoc{}(pal(a, b, c)) nested on the left gives the start
+#   pal(pal(a, b), c), that is p(c, p(b, a)), which no left side matches, and it is the final; reading
+#   \left-assoc{}(pal(c, b, a)) nested on the right gives pal(c, pal(b, a)), that is p(p(a, b), c), the
+#   final. Reading 1b of the written application of three arguments refuses the text. Stopping at the sugar
+#   because its head is an alias answers KK-WAVE0-S2-ALIAS (the start and the rules at the start's sort
+#   hold it), a ticket.
+
+[inputs]
+DEF = { "$file" = "c3505-alias-chain-start-rule.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3505-ALIAS-CHAIN-START-RULE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
