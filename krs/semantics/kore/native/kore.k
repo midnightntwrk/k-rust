@@ -4176,7 +4176,7 @@ module KORE-NATIVE
   rule dropAt(ListItem(R) Rs, I) => ListItem(R) dropAt(Rs, I) [owise]
 
   rule <k> stepped(Cx, _, Sg, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(steppedWhy(cxFa(Cx), Sg, T, Us)))) ... </k>
-    requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy
+    requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy andBool notBool dropStated(Cx, Sg, T, Us)
   rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
     requires steppedWhy(cxFa(Cx), Sg, T, Us) ==K noWhy andBool notBool pCond in_keys(Sg)
   // A step from T to the successors Us passes where T and each successor is read so (stepValuesWhy,
@@ -4186,12 +4186,13 @@ module KORE-NATIVE
   // successors are the states reached only where R has a value. A successor U holding R denotes
   // nothing exactly where R does, so U is those states in every model. A successor U that does not
   // hold R (a rule c(X) => d whose match binds X to R and whose right side drops X) denotes its
-  // states in every model, also where R has none and no state was reached: the end would be
-  // conditioned on R's definedness, silentAnswer's until the end writer writes that form. So for
-  // go => c(1.0 /Float 0.0), c(X) => d (control c741) the end is {d} where the quotient has a value
-  // and, where it has none, {} under t03's applied-blocks (go's rule applies and gives no
-  // successor, and go is no final configuration, stepEmpty above) and {go} under
-  // undefined-rhs-does-not-block (go's rule failed, no other applies, go is final). Where the
+  // states in every model, also where R has none and no state was reached: U is reached exactly
+  // where R has a value, the state U under the predicate \ceil(R). Section 5b writes that
+  // conditioned state (rule [t13-rest-dropped]); silentAnswer stands where the condition cannot be
+  // stated (dropStated). So for go => c(root(2.0, 2)), c(X) => d (control c741) the end is {d}
+  // where the root has a value and, where it has none, {} under t03's applied-blocks (go's rule
+  // applies and gives no successor, and go is no final configuration, stepEmpty above) and {go}
+  // under undefined-rhs-does-not-block (go's rule failed, no other applies, go is final). Where the
   // residual stays in every successor nothing changes; a defined residual (resDefined) and an
   // unnamed value (hUnnamed, one element by a fact) are not read here. A residual that a right side
   // takes and drops within itself does not reach this point: an equation's argument that is a
@@ -4774,8 +4775,17 @@ module KORE-NATIVE
 
   // The final of a state under conditions ([t423-condnf-final]): the state in the canonical form
   // (section 13), cut by each left side it is cut by (W1), under its predicates (W2).
-  rule condFinal(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAlpha(condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) Ps))
+  rule condFinal(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAlpha(condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) condAbsorbed(T, Ps)))
   rule condFinal(_, _, _, T:KorePattern) => T [owise]
+  // Absorption (../SCHEMA.md 2.3, CONDNF, law 5): a predicate \ceil(R) that a dropped residual left
+  // ([t13-rest-dropped]) is not written beside a state that holds R again under applications, where
+  // the state already denotes nothing wherever R does; so the written final stays a fixed point of
+  // the normal form. No other predicate is a \ceil of a term the state holds (W2's is of an \and).
+  syntax List ::= condAbsorbed(KorePattern, List) [function, total, symbol(condAbsorbed)]
+  rule condAbsorbed(_, .List) => .List
+  rule condAbsorbed(T:KorePattern, ListItem(\ceil { _:KoreSort , _:KoreSort } ( R:KorePattern )) Ps) => condAbsorbed(T, Ps)
+    requires heldIn(R, T)
+  rule condAbsorbed(T:KorePattern, ListItem(P) Ps) => ListItem(P) condAbsorbed(T, Ps) [owise]
   // The variables of a conditioned final, named in the end normal form's way (k-rust-kore's
   // normalizeEnd, crates/k-rust-napi/README.md: each final's variables renamed on its own; SCHEMA
   // 2.3 rules the laws, not the names): VarAlpha0, VarAlpha1, .. in order of first occurrence, the
@@ -4874,6 +4884,83 @@ module KORE-NATIVE
   rule condCutPreds(_, .List, _, Ps) => Ps
   rule condCutPreds(S:KoreSort, ListItem(L:KorePattern) Ns, T:KorePattern, Ps) => condCutPreds(S, Ns, T, condAdd(\not { S } ( condMeet(S, L, T) ), Ps))
   rule condCutPreds(S:KoreSort, ListItem(_) Ns, T:KorePattern, Ps) => condCutPreds(S, Ns, T, Ps) [owise]
+
+  // A residual a step drops ([t13-rest-dropped]; kk:t13-fn-no-equation's rest, the registry's decided
+  // default of function-application-without-equation, and a hook's rest, which reads the same; the
+  // conditioned end of kk:t423-unstated-fact-conditional-end (5) and ../SCHEMA.md 2.3, CONDNF).
+  // Take d => e(f(c)), e(X) => g, f declared function{}() alone and c uncovered (native/controls/
+  // c2080-dropres-residual-dropped). The state T = e(f(c)) holds the residual R = f(c), of unknown
+  // definedness: in each interpretation R is one element or none. Where it is none, T denotes
+  // nothing (an application whose argument denotes nothing denotes nothing), so no state T is
+  // reached. Where it is one element, T is one state, and e(X) => g matches it at X := R without
+  // reading which element R is, so T steps to g. g does not hold R, so g alone would denote g's
+  // element also in the models where no state T is reached: the successor is g under the predicate
+  // \ceil(R), which holds exactly where R has a value (introduction-to-matching-logic.tex:836-845),
+  // and the end is \and{S}(g, \ceil{S', S}(R)), the step's result conditioned on the dropped
+  // application's definedness, one list in every model while what it denotes varies (t423 (5)).
+  // Absorption (CONDNF law 5) does not apply, since g does not hold R; a successor that holds R gets
+  // no \ceil of it, which absorption would drop (c182: e(f(c)) final stays the residual alone).
+  // What the condition rests on. That T is reached only where R has a value holds whichever
+  // reading of kk:t03-applied-rule-blocks the run is under: under undefined-rhs-does-not-block the
+  // step that built T from d already answers silentAnswer (residStepBy), so only applied-blocks and
+  // a start that holds R reach here. Under kk:t13-fn-no-equation's closure-none R has no value and
+  // the run never reaches T; under any-member R is one unnamed element in every model, which kore.k
+  // reads as resting on a one-value fact (t13-any-member-taken, KK-WAVE0-L3-UNSTATED); both part
+  // from this end, so it is the default's end (control c2080's [default_end]).
+  // When it is written: every successor's step values pass (stepValuesWhy), some successor drops an
+  // unknown residual T holds (residsKeptWhy's silentAnswer), T's sort is a state sort the conditions
+  // can be written at, and each dropped residual's head has a declared result sort, the \ceil's
+  // operand sort (stateSort of R). Otherwise the ticket KK-EQ-SILENT stands (the rule above in
+  // section 8). A successor U gets one \ceil per residual of T it does not hold (dropsAt), beside
+  // the predicates and carried cuts of T's own conditions (condCarry); the first condition of a run
+  // makes its queue states under conditions as the first split does (condQueue, condSeen).
+  // This builds the ticket KK-RESID-DROPPED-CONDITIONED-END (native/TICKETS.toml, lane DROPRES).
+  syntax Bool ::= dropStated(Ctx, Map, KorePattern, List) [function, total, symbol(dropStated)]
+                | dropSorted(Map, List, List)             [function, total, symbol(dropSorted)]
+                | residSortedAll(Map, List)               [function, total, symbol(residSortedAll)]
+                | condSortKnown(CondSort)                    [function, total, symbol(condSortKnown)]
+  syntax List ::= dropsAt(List, KorePattern)              [function, total, symbol(dropsAt)]
+                | dropSuccs(Map, List, CondSet, List)     [function, total, symbol(dropSuccs)]
+                | dropCeils(Map, KoreSort, List, List)    [function, total, symbol(dropCeils)]
+  syntax KorePattern ::= residCeil(CondSort, KoreSort, KorePattern) [function, total, symbol(residCeil)]
+  syntax KItem ::= droppedAt(CondSort, Ctx, List, Map, KorePattern, List, List, Set, Set, List) [symbol(droppedAt)]
+  rule dropStated(Cx, Sg, T:KorePattern, Us)
+    => steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy
+       andBool stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us) ==K noWhy
+       andBool condSortKnown(stateSort(cxSy(Cx), T))
+       andBool dropSorted(cxSy(Cx), unknownResids(Sg, T), Us)
+  rule dropSorted(_, _, .List) => true
+  rule dropSorted(Sy, Ds, ListItem(U:KorePattern) Us) => residSortedAll(Sy, dropsAt(Ds, U)) andBool dropSorted(Sy, Ds, Us)
+  rule dropSorted(Sy, Ds, ListItem(_) Us) => dropSorted(Sy, Ds, Us) [owise]
+  rule residSortedAll(_, .List) => true
+  rule residSortedAll(Sy, ListItem(R:KorePattern) Rs) => condSortKnown(stateSort(Sy, R)) andBool residSortedAll(Sy, Rs)
+  rule residSortedAll(_, _) => false [owise]
+  rule condSortKnown(condSortOf(_)) => true
+  rule condSortKnown(_) => false [owise]
+  rule dropsAt(.List, _) => .List
+  rule dropsAt(ListItem(R:KorePattern) Ds, U:KorePattern) => #if heldIn(R, U) #then dropsAt(Ds, U) #else ListItem(R) dropsAt(Ds, U) #fi
+  rule dropsAt(ListItem(_) Ds, U:KorePattern) => dropsAt(Ds, U) [owise]
+  rule dropSuccs(_, _, _, .List) => .List
+  rule dropSuccs(Sy, Ds, conds(S:KoreSort, Ps, Ns, A:Answer), ListItem(U:KorePattern) Us)
+    => ListItem(cst(U, conds(S, dropCeils(Sy, S, dropsAt(Ds, U), Ps), .List, A))) dropSuccs(Sy, Ds, conds(S, Ps, Ns, A), Us)
+  rule dropSuccs(Sy, Ds, C, ListItem(X) Us) => ListItem(X) dropSuccs(Sy, Ds, C, Us) [owise]
+  rule dropCeils(_, _, .List, Ps) => Ps
+  rule dropCeils(Sy, S:KoreSort, ListItem(R:KorePattern) Rs, Ps) => dropCeils(Sy, S, Rs, condAdd(residCeil(stateSort(Sy, R), S, R), Ps))
+  rule dropCeils(Sy, S:KoreSort, ListItem(_) Rs, Ps) => dropCeils(Sy, S, Rs, Ps) [owise]
+  rule residCeil(condSortOf(S2:KoreSort), S:KoreSort, R:KorePattern) => \ceil { S2 , S } ( R )
+  // Not reached: dropStated requires each dropped residual's sort (residSortedAll).
+  rule residCeil(_, S:KoreSort, _) => \top { S } ( ) [owise]
+  rule [t13-rest-dropped]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
+        => droppedAt(stateSort(cxSy(Cx), St), Cx, Rs, Sg, St, Us, Q, Seen, Fs, FL) ... </k>
+    requires dropStated(Cx, Sg, St, Us)
+  rule <k> droppedAt(condSortOf(S:KoreSort), Cx, Rs, Sg, St:KorePattern, Us, Q, _, Fs, FL)
+        => explore(Cx, Rs, Sg, condQueue(S, silentAnswer(), Q) unseen(dropSuccs(cxSy(Cx), unknownResids(Sg, St), conds(S, .List, .List, silentAnswer()), Us), listSet(condQueue(S, silentAnswer(), Q))),
+                   listSet(condQueue(S, silentAnswer(), Q)) |Set listSet(dropSuccs(cxSy(Cx), unknownResids(Sg, St), conds(S, .List, .List, silentAnswer()), Us)), Fs, FL) ... </k>
+    requires notBool pCond in_keys(Sg)
+  rule <k> droppedAt(condSortOf(_), Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, Q unseen(dropSuccs(cxSy(Cx), unknownResids(Sg, St), condCarry(condsOf(Sg), St), Us), Seen),
+                   Seen |Set listSet(dropSuccs(cxSy(Cx), unknownResids(Sg, St), condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>
+    requires pCond in_keys(Sg)
 
   // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
   // the end. Every fork is of one reading, a mark (evNeeds is made by residual's pResid and by
