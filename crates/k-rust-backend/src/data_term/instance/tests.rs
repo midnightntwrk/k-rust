@@ -95,7 +95,8 @@ fn a_stuck_partial_side_is_marked_partial() {
 /// genuine there, which this test sees.
 ///
 /// `two` is a nullary constructor outside every overload family, so `g(one)` and `h(one)` are
-/// stuck by the freeness of constructors alone. Moved: the agreeing equations were at
+/// stuck by the freeness of constructors alone; `one` apart from `two` is written (form F2, as
+/// kompile writes it), so telling them apart reads no `constructor{}()` meaning (kk:t396). Moved: the agreeing equations were at
 /// `listVal(_)`, a production of the meet-closed `listExp`/`listVal` family; telling `one` apart
 /// from `listVal(_)` is overload-equal's distinctness at uncovered arguments
 /// (overload-uncovered-arguments, kk:t407-overload-uncovered), a reading that work outside a run
@@ -107,6 +108,7 @@ fn reading_a_stuck_partial_application_as_a_value_is_caught() {
         with_sentences(&format!(
             r#"
     symbol two{{}}() : SortVal{{}} [constructor{{}}()]
+    axiom{{R}} \not{{SortVal{{}}}}(\and{{SortVal{{}}}}(one{{}}(), two{{}}())) [constructor{{}}()]
     symbol g{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
     symbol h{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
     symbol f{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]
