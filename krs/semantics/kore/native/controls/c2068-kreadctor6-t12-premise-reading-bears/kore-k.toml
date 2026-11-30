@@ -1,0 +1,76 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2068-kreadctor6-t12-premise-reading-bears.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c1286-kreadctor4-t12-ctor-equation-decides-start's, its equation written
+#   in the \forall form with a premise that applies a function symbol no other sentence applies. One sort
+#   S; constants a, b and c, and k from S to S, which carry no attribute; a constant f that carries
+#   function{}(); the axiom \forall X. \implies(\equals(X, f()), \equals(k(X), k(a))), which carries no
+#   attribute; and the rewrite axiom k(a) => c. No other sentence is written. The start is k(b).
+#   The equation. It is a sentence of the theory as written (kk:t12-eq-priority-owise [ruling.kore], 3rd
+#   bullet): at every X that is f()'s one element, k(X) and k(a) denote one set
+#   (introduction-to-matching-logic.tex:880-885). No sentence fixes f()'s value, so whether the premise
+#   holds at b's element, and so whether k(b) is k(a)'s element, is not decided: the equation bears on
+#   that fact in the models where f() is b's element, and decides it in none.
+#   The step at k(b). Under kk:t400-ctor-functional's default one-value (below) each of a, b, c and k(X)
+#   has exactly one value. Whether k(a)'s rule applies at k(b) is whether k(b) is k(a)'s element
+#   (kk:t02-step-successors [ruling.kore] (1) and (2)): in the model S = {0}, every symbol 0, it is; in
+#   the model S = {0, 1, 2}, a = f() = 0, b = 1, c = 2 and k(x) = x, it is not (at X = 0, k(0) = k(0));
+#   both satisfy every written sentence. That is kk:t423-unstated-fact-conditional-end's kind (its
+#   reason (6)(ii); k-rust-a8's ruling of 2026-11-30, CONDEND2), the facts beside it (t423 (7)) being
+#   k(b), k(a) and c one element each, t400's default. So the end is one conditioned list (../SCHEMA.md
+#   2.3, CONDNF):
+#   - where k(b) shares no element with k(a), k(b) is final, W1's \and{SortS{}}(k(b), \not{SortS{}}(k(a)));
+#   - where it is k(a)'s element (W2's predicate \ceil{SortS{}, SortS{}}(\and{SortS{}}(k(a), k(b)))), it
+#     steps to c's element, and the rule is asked again at c, whether c is k(a)'s element being again not
+#     stated: in the model S = {0} it is, and c steps to c again under the same conditions, a state seen,
+#     with no final; in the model S = {0, 1, 2}, a = b = f() = 0, c = 2 and k(x) = 0 at every x, it is
+#     not, and c is final, \and{SortS{}}(c, \not{SortS{}}(k(a)), \ceil{..}(..)).
+#   f's point. f carries function{}() and no sentence but the equation applies it, so whether f() is none
+#   or one element, and which, is kk:t13-fn-no-equation's point (its default rest; the readings
+#   closure-none and any-member). Under each the end is the list above: every model named here satisfies
+#   every written sentence with f() = {0}, which each reading admits, and with f() empty, which
+#   closure-none requires, the equation states nothing and the two models of the step at k(b) stand with
+#   k as given. The list denotes the right set in every model whatever f() denotes, so t13's point does
+#   not bear.
+#   t400's point. a, b, c and k carry no attribute and are declared by symbol sentences at S, so the
+#   reader's test selects them ([ruling.kore] (3)); f carries function{}(), which the test excludes.
+#   Under one-value the end is the list above. Under at-least-one no sentence gives an upper bound, and
+#   t423 (7)'s limit is met: c is no longer one element. Two models with S = {0, 1, 2, 3}, a = b = f() =
+#   {0}, k(0) = {1}, k(x) = {0} at every other x, c = {2, 3}: in one 1 steps to 2 alone, in the other to
+#   3 alone, and nothing else steps. Each satisfies every written sentence (at X = 0 k(0) = k(a); the
+#   rewrite axiom: 1, all of k(a), has a successor in c). From the start the finals are {2} in one and
+#   {3} in the other, while every pattern without \next or \rewrites denotes the same set in both. So
+#   under at-least-one no end of t423 (5)'s kind exists, t423 (7) rules no other form, and none is
+#   stated here: the strict end is open on t400, and in default mode it is the conditioned list, the
+#   [default_end] below.
+#   What this control shows (READCTOR6: the stand of rule [t12-ctor-equation-undecided] where the premise
+#   raises a reading request). kore.k reads the sentence as an equality of k under the premise
+#   \equals(X, f()) (rule [t12-ctor-equation-read], its \forall form). At the start the match of k(X)
+#   against k(b) binds X to b, and the premise asks for f()'s value: f has no equation, no fact and no
+#   unread sentence, so the value is t13's rest, a residual whose definedness no reading fixes (rule
+#   [t13-rest]; residual), a request for a reading of pResid(f()); the mutation
+#   t12-ctor-equation-undecided-stops-taken forks on that request here and answers no ticket of the gate
+#   (krust krun of its own kcompile and answer.ts, READCTOR6). So k(b) stands (rule
+#   [t12-ctor-equation-undecided]), and the step rests on whether k(b) is k(a)'s element, on which the
+#   equation bears and which kore.k does not derive. The split gate counts the equation among the
+#   unread, and it applies k and a of the split's left side (rules [t423-condnf-ctor-combined] and
+#   [t423-condnf-unread]), so kore.k keeps the ticket there: unsupported("KK-WAVE0-L3-UNSTATED"), which
+#   FLOW.toml waives (krust krun of kdreadctor's kore.k and answer.ts, READCTOR6). Here the theory does
+#   not decide the fact (the two models of the step at k(b)), so the list a split would give is the
+#   default end; the ticket is the gate's promise kept (it may block where nothing decides, never splits
+#   where something could), not a guard against a wrong list. A request can come from such a premise only
+#   where no sentence fixes f()'s value (one that kore.k does not read makes f()'s value
+#   unsupported("KK-EQ-OFF-FORM") instead), so at a request the equation can bear on the fact and never
+#   decide it alone.
+
+[inputs]
+DEF = { "$file" = "c2068-kreadctor6-t12-premise-reading-bears.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2068-KREADCTOR6-T12-PREMISE-READING-BEARS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

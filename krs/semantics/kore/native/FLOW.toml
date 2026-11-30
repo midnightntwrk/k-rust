@@ -391,6 +391,40 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "k(a) = e makes the start e k(a)'s element, so it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k uses the equation at terms headed by k the evaluation builds, and the start e is none, so k(a)'s verdict at e is undecided for it; its split gate counts the equation among the unread, and it applies k and a of the split's left side, so it answers KK-WAVE0-L3-UNSTATED where the equation decides the fact it does not derive (rules t423-condnf-ctor-combined and t423-condnf-unread, READCTOR4)"
 
+# READCTOR6 (k-rust-a8's condition of 2026-11-30 on READCTOR5's stand for every way the verdict can
+# stop): c1286's text with its equation in the \forall form, k(X) = k(a) where X = C, the match binding
+# X to b decidedly, so that only the premise stops, once per kind no earlier control hits: C a pattern
+# kore.k does not evaluate (c2066, \not(\not(b)): KK-EQ-S1), a ticket raised by the evaluation C starts
+# (c2067, g() with b = g() under the premise \forall Y. \top: KK-EQ-S1 from g's equality), and a request
+# for a reading (c2068, f() a function with no sentence: t13's rest). At each k(b) stands (rule
+# t12-ctor-equation-undecided) and the split gate keeps the ticket at the split k(b) reaches, the
+# equation applying k and a (rules t423-condnf-ctor-combined and t423-condnf-unread); the stop mutation
+# t12-ctor-equation-undecided-stops-taken answers the stop's own reason at each instead (krust krun of
+# both kcompiles and answer.ts, READCTOR6).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2066-kreadctor6-t12-premise-unevaluated-decides/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "\\not(\\not(b)) is b's element, so the equation makes the start k(b) k(a)'s element, it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = \\not(\\not(b)) (rule t12-ctor-equation-read), whose value it does not evaluate (KK-EQ-S1), so k(b) stands (rule t12-ctor-equation-undecided) and k(a)'s left side is undecided at it; its split gate counts the equation among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR6)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2067-kreadctor6-t12-premise-ticket-decides/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "b = g() holds everywhere, so the equation makes the start k(b) k(a)'s element, it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = g() (rule t12-ctor-equation-read), and g()'s evaluation stops at its equality's premise \\forall Y. \\top (KK-EQ-S1), so k(b) stands (rule t12-ctor-equation-undecided) and k(a)'s left side is undecided at it; its split gate counts the equation among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR6)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2068-kreadctor6-t12-premise-reading-bears/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "no sentence fixes f()'s value, so whether k(b) is k(a)'s element is a fact the theory does not decide and the default end is the conditioned list of k(b) cut by k(a) and c under their meet (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = f() (rule t12-ctor-equation-read), and f() is t13's rest, a request for a reading (rule t13-rest), so k(b) stands (rule t12-ctor-equation-undecided) and k(a)'s left side is undecided at it; its split gate counts the equation, which may bear on that fact, among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR6)"
+
 # r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2).
 # t469 (1) makes the two range maps two elements under every reading, so the text settles the start
 # final (end.toml's argument); kore.k reads no one-way fact at a hooked function symbol (rule
