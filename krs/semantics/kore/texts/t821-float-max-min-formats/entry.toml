@@ -1,0 +1,87 @@
+id = "t821-float-max-min-formats"
+kind = "text"
+family = "float"
+subject = "maxFloat(Float, Float) and minFloat(Float, Float) (FLOAT.max, FLOAT.min, function and not total) at two finite floats of different formats, the point kk:t523-float-max-min (5) leaves out: two values that differ, here maxFloat(1.0, 2.0f), minFloat(1.0, 2.0f), maxFloat(0.5f, -3.0) and minFloat(0.0f, 1.0); and one value, of which the two operands are two data, here maxFloat(1.0, 1.0f), minFloat(1.0, 1.0f) and maxFloat(0.0, 0.0f)."
+rests_on = ["kk:t140-float-ieee-references", "kk:t523-float-max-min", "kk:t814-float-max-min-zero"]
+holds_under = ["kk:t290-float-literal-neg-zero"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1622-1623 (K 7.1.337)", quote = "| maxFloat(Float, Float) [function, smt-hook(fp.max), hook(FLOAT.max)] | minFloat(Float, Float) [function, smt-hook(fp.min), hook(FLOAT.min)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.max", "FLOAT.min"]
+statement = "At two finite floats of different formats whose values differ, maxFloat and minFloat are the operand of larger and of smaller value, that operand itself, of its own format: maxFloat(1.0, 2.0f) is 2.0f, minFloat(1.0, 2.0f) is 1.0, maxFloat(0.5f, -3.0) is 0.5f, and minFloat(0.0f, 1.0) is the datum the literal 0.0f names. At two finite floats of different formats that have one value, both are one of the two operands, a datum of that value, and the text names neither: maxFloat(1.0, 1.0f) and minFloat(1.0, 1.0f) are each 1.0 or 1.0f, of value 1, the text naming neither the datum nor its format, and maxFloat(0.0, 0.0f) is a zero of binary64 or of binary32, of value 0, the text naming neither."
+points = [
+  { at = "maxFloat(1.0, 2.0f), minFloat(1.0, 2.0f)", value = "2.0f, 1.0" },
+  { at = "maxFloat(0.5f, -3.0)", value = "0.5f" },
+  { at = "minFloat(0.0f, 1.0)", value = "the operand 0.0f (the datum the literal names)" },
+  { at = "maxFloat(1.0, 1.0f), minFloat(1.0, 1.0f)", value = "1.0 or 1.0f, value 1, the datum unstated" },
+  { at = "maxFloat(0.0, 0.0f)", value = "a zero of binary64 or of binary32, value 0, the datum unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentences. "Compute the maximum `maxFloat` of two floats." and "Compute the minimum `minFloat` of two floats." (1598-1599). The declarations carry the hooks FLOAT.max and FLOAT.min, function and not total (1622-1623): at most one value at each pair of arguments (user_manual.md:540-544). An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)).
+(2) Two formats. The sentences speak of "two floats" and name no format, and the declarations take two arguments of the one sort Float (1622-1623). A format belongs to a datum, not to the sort: a literal's suffix names the format of the datum it writes (1484-1490), and Float holds the data of every format. A float names a real value by its format's representation (1478-1490): 1.0 is 1 in binary64 and 2.0f is 2 in binary32, 0.5f is 1/2 in binary32 and -3.0 is -3 in binary64, 1.0f is 1 in binary32, and 0.0 and 0.0f have the value 0 whichever zero of its format each literal names. So two floats of different formats have two real values, which are ordered as numbers are whatever formats name them, and no sentence sets such a pair aside.
+(3) Values that differ. kk:t523-float-max-min (2) reads the sentences: the maximum (minimum) of two numbers is the one of larger (smaller) value, one of the two, so the sentences name an operand, the datum itself, with no rounding and no choice of format. It is said of any two values that differ; kk:t523-float-max-min's statement keeps to one format only because its (5) sets two formats aside, as kk:t814-float-max-min-zero (3) reads it at a zero beside a number. 2 is above 1, so maxFloat(1.0, 2.0f) is 2.0f and minFloat(1.0, 2.0f) is 1.0; 1/2 is above -3, so maxFloat(0.5f, -3.0) is 0.5f; 0 is below 1, so minFloat(0.0f, 1.0) is the zero operand, the datum its literal names. The result is that operand, so its format is the operand's own, binary32 at 2.0f and binary64 at 1.0. This is why the point is not kk:t145-float-arith-two-formats's: a sum of two floats of different formats is a value no operand has, which a datum of some format must carry and no sentence names that format, while the maximum and the minimum of two floats is one of them, a datum whose format it already has, so no format is to be named.
+(4) One value. 1.0 and 1.0f both have the value 1, and 0.0 and 0.0f both the value 0; each pair is two data, one of binary64 and one of binary32. The maximum and the minimum of the two values is that value, and the result is one of the two operands ((3)), a datum of that value. "The maximum of two floats" names the larger value, which both operands have, and so names neither of them: the text gives the application the value and does not state which datum it is, and so not which format either, as kk:t814-float-max-min-zero (4) records at the two zeros of one format. No sentence orders two data of one value: the sentences are said of values, and the section's naming of IEEE 754 states no value (kk:t140-float-ieee-references), so an order of formats, or a rule that prefers the wider format, is the sentence of no text read here. So each point is recorded as the value with the datum unstated, with no reading: no sentence carries a sense that picks either operand. maxFloat is a function, so the application is one datum of the two, the text naming none (SCHEMA.md 2.2, "A value the text leaves open"); it is no open point.
+(5) Which datum a zero literal names. kk:t290-float-literal-neg-zero leaves open which zero a literal of value 0 names (its readings written-sign and rest). The statement holds under each: minFloat(0.0f, 1.0) is the zero operand, whichever datum its literal names ((3)); and at maxFloat(0.0, 0.0f) the two operands are of different formats under every reading, so they are two data of the value 0, and (4) gives one of them, which the text does not name. So the entry does not rest on t290 and lists it in holds_under.
+(6) The step most open to reversal is (3)'s claim that the result keeps the format of the operand it is. If "the maximum of two floats" were held to bring both operands into one format first, as a programming language that converts its operands to a common type does, maxFloat(1.0, 2.0f) would be a datum of binary64 of value 2 rather than 2.0f; no sentence of FLOAT writes a conversion between formats but roundFloat, which a text applies itself (1579-1582), and the sentences of maxFloat and minFloat name none. Next is (4)'s claim that no sentence picks one of two data of one value; kk:t814-float-max-min-zero (6) weighs the same step at the zeros.
+(7) Not ruled here: of maxFloat and minFloat, as kk:t523-float-max-min (5) lists them, a NaN operand, an infinite operand and the tokens Infinity and -Infinity, whatever the other operand's format. A KORE text: the entry has no [ruling.kore].
+(8) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1598-1599 (K 7.1.337)"
+quote = '''* Compute the maximum `maxFloat` of two floats.
+* Compute the minimum `minFloat` of two floats.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1622-1623 (K 7.1.337)"
+quote = '''                 | maxFloat(Float, Float)       [function, smt-hook(fp.max), hook(FLOAT.max)]
+                 | minFloat(Float, Float)       [function, smt-hook(fp.min), hook(FLOAT.min)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1579-1582 (K 7.1.337)"
+quote = '''* Round a floating-point number to a specified precision and exponent
+  range (`roundFloat`). The resulting `Float` will yield the specified values
+  when calling `precisionFloat` and `exponentBitsFloat` and when performing
+  further computation.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k answers KK-WAVE0-S2-FLOAT-POINT-UNREAD at maxFloat and minFloat at two operands of different formats (native/kore.k, fMaxMinBy's guard fOneFmt, which compares the two precisions and exponent widths; native/TICKETS.toml, the ticket's prose; control native/controls/c1563-float-max-min-two-formats, whose argument says that no entry rules the point and that the result's format would be one no sentence names). Its argument and end move when kore.k reads this entry."
+
+[[note]]
+implementation = "llvm"
+text = "Unmeasured: crates/k-rust/tests/fixtures/reference/hooks/README.md records no probe of maxFloat or minFloat, at one format or two."
+
+[[note]]
+implementation = "haskell"
+text = "Unmeasured: crates/k-rust/tests/fixtures/reference/hooks/README.md records no probe of maxFloat or minFloat."
