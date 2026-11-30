@@ -5,31 +5,28 @@
 module = "C3489-FLOATNAN-EXPONENT-NAN"
 argument = '''
 The text: c1005-float-float2int-nan's shape: sorts F and N declared with hook{}("FLOAT.Float") and
-hook{}("INT.Int"); expo at (F) : N declared with hook{}("FLOAT.exponent"), function and total, as K's
-text declares exponentFloat (domains.md:1527), with the functional axiom kompile writes for a symbol
-declared total; constructors go and c of one argument, K-shaped; and the one rewrite axiom
-go => c(expo(NaN)), NaN a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+hook{}("INT.Int"); expo at (F) : N declared with hook{}("FLOAT.exponent"), function{}() and total{}(),
+as K's text declares exponentFloat (domains.md:1527), with the functional axiom kompile writes for a
+symbol declared total (the text's line 12: every expo-term denotes exactly one element); constructors
+go and c of one argument, K-shaped; and the one rewrite axiom go => c(expo(NaN)), NaN a \dv of F. No
+name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 The literal. NaN names one NaN of binary64 (kk:t90-float-literal-forms (3)).
-The value of expo(NaN). kk:t728-float-exponent (3): exponentFloat is a total function to Int, so it
-has one value at every Float under every reading, and where a reading names none, that value is one
-integer the text does not name (kk:t296-total-silent-hook). Its open point is decided exponent
-(registry float-exponent-value): the value is the e of the datum's value (+ or -) 1.f x 2^e, and a NaN,
-no number, has none (t728 (6): "under exponent no exponent"), whichever NaN it is. So expo(NaN) is one
-integer none names, the application standing for it (rule t728-exponent-nan-unnamed, lane FLOATNAN),
-as at a zero (c1004-float-exponent-value). c is a constructor and nothing applies to c-terms, so the
-default end is {c(expo(NaN))}. t728 (6) and kk:t825-float-exponent-subnormal (6) list a NaN as not
-ruled there; this end takes (3) at the decided reading, a step named for a8.
-The strict end. Under t728's other reading, field, the value is the integer the M exponent bits of the
-datum's representation spell, at a NaN the encoding's all-ones field (t728 (6)), 2047 at binary64: the
-end {c(2047)}. So the strict end is open on kk:t728-float-exponent, and the default end follows from the
-registry's decided reading.
-What this control tells. Before lane FLOATNAN kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under
-t728-exponent-nan-field-taken the run ends at {c(2047)}.
+The value of expo(NaN). No sentence of K's text states exponentFloat's value at a NaN:
+kk:t728-float-exponent (6) lists a NaN as not ruled under either of its readings, and the one sentence
+(1524) names none there (k-rust-a8's ruling of 2026-11-30: t728 (3) is not read beyond its own
+words). So only the declaration constrains the application, and this text writes expo's one-value
+fact, the functional axiom above: expo(NaN) is exactly one integer, which no sentence names
+(kk:t296-total-silent-hook, settled): the application standing for it (kore.k's rule
+t296-exponent-nan-declared, decided by section 9's declSilentEv at the written fact). No open point
+bears: t728's readings name no value at a NaN, and which NaN the literal names does not move an
+integer no sentence names. c is a constructor and nothing applies to c-terms, so the end is
+{c(expo(NaN))}, strict.
+What this control tells. Before lane FLOATNAN kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under the
+probe t296-exponent-nan-field-taken (the all-ones field) the run ends at {c(2047)}; under
+t296-declared-none-unread (no value where no sentence states one) go has no successor, {}. Where a
+text writes no one-value fact for expo, the point is kk:t468-rand-uuid-results's (t405 (14)),
+decided rest: c3682-floatnan2-exponent-nan-not-total.
 '''
 
 [[end]]
-open = "kk:t728-float-exponent"
-
-[default_end]
 finals = ['Lblc{}(Lblexpo{}(\dv{SortF{}}("NaN")))']
-defaults = { float-exponent-value = "exponent" }

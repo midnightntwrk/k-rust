@@ -4461,11 +4461,11 @@ misunderstanding = "Two buffer terms are one element only where they are spelled
 
 [[mutation]]
 id = "t143-floor-infinity-nan-and-negative-zero-taken"
-misunderstanding = "kk:t143-float-special-operands's point floor-infinity is taken at its reading nan-and-negative-zero: an infinite operand of floorFloat gives NaN, which kore.k's writer does not carry (KK-WAVE0-S2-FLOAT-NAN, as at a host NaN), against the registry's decided default signed-limits (parameter float-floor-infinity, measured: the operand itself). The edit is at the rule t143-floor-infinity-signed-limits (kore.k, FLOATHOST, fRnd). native/controls/c1560-float-floor-infinity kills it: c(Infinityp53x11, -Infinityp24x8) under the default; taken, unsupported(KK-WAVE0-S2-FLOAT-NAN)"
+misunderstanding = "kk:t143-float-special-operands's point floor-infinity is taken at its reading nan-and-negative-zero: an infinite operand of floorFloat gives NaN (the reading's answer, floorFloat(Infinity) is NaN, value some), a NaN of the operand's format whose datum the reading does not name, written as kore.k writes such a NaN, hNaNAny(N, M) (t143's neg-nan and abs-nan carrier: the unnamed application, read back as a NaN of that format), against the registry's decided default signed-limits (parameter float-floor-infinity, measured: the operand itself). The edit is at the rule t143-floor-infinity-signed-limits (kore.k, FLOATHOST, fRnd). native/controls/c1560-float-floor-infinity kills it by value: c(Infinityp53x11, -Infinityp24x8) under the default; taken, the unnamed applications floor(Infinity) and floor(-Infinityf) stand in the c-term (the same term t143-floor-infinity-rest-taken gives there: c1560 holds no step that reads the class, so the two readings print alike; each differs from the end) (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2; it wrote the ticket KK-WAVE0-S2-FLOAT-NAN before, which is no kill)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)'''
-  replace = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(_, _, _)) => hTicket(ticketFloatNaN())'''
+  replace = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(_, N, M)) => hNaNAny(N, M)'''
 
 [[mutation]]
 id = "t143-floor-infinity-rest-taken"
@@ -5056,19 +5056,67 @@ misunderstanding = "An unnamed value whose class leaves a match against a litera
   replace = '''rule [t423-unnamed-inspected-which]: unnWhich(true) => apart'''
 
 [[mutation]]
-id = "t728-exponent-nan-field-taken"
-misunderstanding = "kk:t728-float-exponent's reading field is taken at a NaN: exponentFloat gives the integer the exponent bits of the datum's representation spell, at a NaN the encoding's all-ones field 2^M - 1 (t728 (6)'s parenthetical; 2047 at binary64), against the registry's decided exponent (parameter float-exponent-value), under which a NaN has no e and exponentFloat, declared total, is one integer the text does not name (t728 (3); kk:t296-total-silent-hook). The edit is at the rule t728-exponent-nan-unnamed (kore.k, FLOATNAN, fExpo). native/controls/c3489-floatnan-exponent-nan kills it: {c(expo(NaN))} under the default; taken, {c(2047)} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN)"
+id = "t296-exponent-nan-field-taken"
+misunderstanding = "A probe, no reading: exponentFloat at a NaN literal is the integer the encoding's all-ones exponent field spells, 2^M - 1 (2047 at binary64), as t728 (6)'s parenthetical describes a NaN under the reading field, though t728 (6) lists a NaN as not ruled under either reading and no sentence states a value there (k-rust-a8's ruling of 2026-11-30): only the declaration constrains the application, and where the text writes its one-value fact (the functional axiom kompile writes for K's declaration, function and total, domains.md:1527) it is exactly one integer no sentence names (kk:t296-total-silent-hook), the unnamed application. The edit is at the rule t296-exponent-nan-declared (kore.k, FLOATNAN, fExpo). native/controls/c3489-floatnan-exponent-nan kills it: {c(expo(NaN))}, its text writing expo's functional axiom; taken, {c(2047)} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2) [premise: silent]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t728-exponent-nan-unnamed]: fExpo(fNaN(_, _)) => hUnnamed'''
-  replace = '''rule [t728-exponent-nan-unnamed]: fExpo(fNaN(_, M)) => hInt(2 ^Int M -Int 1)'''
+  find = '''rule [t296-exponent-nan-declared]: fExpo(fNaN(_, _)) => hDeclSilent'''
+  replace = '''rule [t296-exponent-nan-declared]: fExpo(fNaN(_, M)) => hInt(2 ^Int M -Int 1)'''
+
+[[mutation]]
+id = "t468-any-member-taken-exponent"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at exponentFloat at a NaN literal in a text that writes no one-value fact for it (FLOATNAN, k-rust-a8's ruling of 2026-11-30): the declaration is read as if total wherever K's is, so the application is one integer none names (the unnamed application), against kk:t405-hook-attribute reason (14): no sentence states a value at a NaN (t728 (6)), only the text's own declaration constrains the application, and declared a function with no one-value fact it is at most one integer, whether it has one being t468's point, decided rest (registry parameter random-and-uuid-results): the residual. The edit is at the rule t296-exponent-nan-declared (kore.k, FLOATNAN, fExpo), which then answers hUnnamed whatever the declaration. native/controls/c3682-floatnan2-exponent-nan-not-total kills it: go => c(expo(NaN)), c(X) => d, expo not total; under rest the conditioned final d where expo(NaN) is defined; taken, {d} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-exponent-nan-declared]: fExpo(fNaN(_, _)) => hDeclSilent'''
+  replace = '''rule [t296-exponent-nan-declared]: fExpo(fNaN(_, _)) => hUnnamed'''
+
+[[mutation]]
+id = "t296-declared-none-unread"
+misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects (its (4)), at a FLOAT hook's point no sentence states (FLOATNAN: exponentFloat, logFloat, tanFloat, asinFloat, acosFloat, atan2Float, maxFloat and minFloat at a NaN literal): a hook has no value where no sentence states one, so a symbol hooked FLOAT.exponent, declared total with its functional axiom, has no value at NaN (against t296's settled statement: exactly one value, none named, the unnamed application). The edit is at the labelled rule t296-declared-one-unnamed (kore.k section 9, declSilentEv). native/controls/c3489-floatnan-exponent-nan kills it: under t296 the end is {c(expo(NaN))}; taken, go's rule gives go no successor (t03's decided default applied-blocks), {} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-declared-one-unnamed]: declSilentEv(true, evHookDeclSilent) => evHookUnnamed'''
+  replace = '''rule [t296-declared-one-unnamed]: declSilentEv(true, evHookDeclSilent) => vals(.List)'''
+
+[[mutation]]
+id = "t468-closure-none-taken-declared"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at a FLOAT hook's point no sentence states, in a text that writes no one-value fact for the symbol (FLOATNAN: logFloat, tanFloat, asinFloat, acosFloat, atan2Float, maxFloat and minFloat at a NaN literal as K declares them, function and not total; exponentFloat so declared): the application has no value there; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results), the residual of unknown definedness (kk:t405-hook-attribute reason (14)). The edit is at the labelled rule t468-declared-none-rest (kore.k section 9, declSilentEv). native/controls/c3683-floatnan2-log-nan-rest kills it: go => c(log(NaN)), c(X) => d; under rest the conditioned final d where log(NaN) is defined; taken, go's rule gives go no successor (t03's decided default applied-blocks), {} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-declared-none-rest]: declSilentEv(false, evHookDeclSilent) => evHookRest'''
+  replace = '''rule [t468-declared-none-rest]: declSilentEv(false, evHookDeclSilent) => vals(.List)'''
+
+[[mutation]]
+id = "t468-any-member-taken-fpart"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at logFloat, tanFloat, asinFloat and acosFloat at a NaN literal (FLOATNAN, k-rust-a8's ruling of 2026-11-30): the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): no sentence states a value at a NaN operand (kk:t531-float-log-tan-asin-acos (6), kk:t824-float-log-tan-asin-acos-operands (9)), K declares the four functions and not total (domains.md:1614, 1617-1619) and kompile writes no one-value fact for them, so by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t531-nan-declared (kore.k, FLOATNAN, fPart), which then answers hUnnamed whatever the declaration. native/controls/c3683-floatnan2-log-nan-rest kills it: under rest the conditioned final d where log(NaN) is defined; taken, {d} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t531-nan-declared]: fPart(_, fNaN(_, _)) => hDeclSilent'''
+  replace = '''rule [t531-nan-declared]: fPart(_, fNaN(_, _)) => hUnnamed'''
+
+[[mutation]]
+id = "t468-any-member-taken-atan2"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at atan2Float with a NaN literal operand (FLOATNAN, k-rust-a8's ruling of 2026-11-30): the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): no sentence states a value at a NaN operand (kk:t532-float-atan2 (6)), K declares atan2Float a function and not total (domains.md:1621), so by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t532-nan-declared (kore.k, FLOATNAN, fAtan2Nan). native/controls/c3684-floatnan2-atan2-nan-rest kills it: under rest the conditioned final d where atan2(1.0, NaN) is defined; taken, {d} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t532-nan-declared]: fAtan2Nan(true, _, _) => hDeclSilent'''
+  replace = '''rule [t532-nan-declared]: fAtan2Nan(true, _, _) => hUnnamed'''
+
+[[mutation]]
+id = "t468-any-member-taken-maxmin"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at maxFloat and minFloat with a NaN literal operand (FLOATNAN, k-rust-a8's ruling of 2026-11-30): the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): no sentence states a value at a NaN operand (kk:t523-float-max-min (5)), K declares both functions and not total (domains.md:1622-1623), so by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t523-nan-declared (kore.k, FLOATNAN, fMaxMinNan). native/controls/c3685-floatnan2-max-nan-rest kills it: under rest the conditioned final d where max(NaN, 1.0) is defined; taken, {d} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t523-nan-declared]: fMaxMinNan(true, _, _) => hDeclSilent'''
+  replace = '''rule [t523-nan-declared]: fMaxMinNan(true, _, _) => hUnnamed'''
 
 [[mutation]]
 id = "t296-round-integral-nan-of-format-taken"
 misunderstanding = "A probe, no reading: floorFloat, ceilFloat and truncFloat at a NaN literal give a NaN of the operand's format (IEEE 754's propagation, which naming IEEE 754 does not state, kk:t140-float-ieee-references), against kk:t296-total-silent-hook: the three are declared total (domains.md:1610-1612), their sentences (1583-1588) have no referent at a NaN and no sentence states their value there, so each is exactly one Float the text does not name, nor states to be a NaN (the unnamed application). The edit is at the rule t296-round-integral-nan-unnamed (kore.k, FLOATNAN, fRnd). native/controls/c3488-floatnan-floor-nan kills it: the conditioned list of c(floor(NaN)) cut by c(1.0) and e under their meet under kore.k (whether floor(NaN) is 1.0 no sentence says); taken, {c(floor(NaN))}, a NaN apart from 1.0 (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t296-round-integral-nan-unnamed]: fRnd(_, fNaN(_, _)) => hUnnamed'''
+  find = '''rule [t296-round-integral-nan-unnamed]: fRnd(_, fNaN(_, _)) => hDeclSilent'''
   replace = '''rule [t296-round-integral-nan-unnamed]: fRnd(_, fNaN(N, M)) => hNaNAny(N, M)'''
 
 [[mutation]]

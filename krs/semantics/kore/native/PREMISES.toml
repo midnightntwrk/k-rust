@@ -772,9 +772,18 @@ t764-maps-taken = ["defaults"]
 t143-unnamed-nan-class-unread = ["hooks"]
 t143-unnamed-zero-class-unread = ["hooks"]
 t423-unnamed-inspected-apart-taken = ["silent"]
-# FLOATNAN: exponentFloat at a NaN under t728's field; floorFloat at a NaN taken as a NaN (a probe);
-# String2Float at a NaN literal's string taken as some NaN, not the literal's element (a probe).
-t728-exponent-nan-field-taken = ["defaults"]
+# FLOATNAN: exponentFloat at a NaN as the all-ones field (a probe against t296) and as unnamed whatever
+# the declaration (t468's any-member); a total hook's silent point given no value (t296's rejected
+# reading); t468's closure-none and any-member at log/tan/asin/acos, atan2, max and min at a NaN;
+# floorFloat at a NaN taken as a NaN (a probe); String2Float at a NaN literal's string taken as some
+# NaN, not the literal's element (a probe).
+t296-exponent-nan-field-taken = ["silent"]
+t468-any-member-taken-exponent = ["defaults"]
+t296-declared-none-unread = ["hooks"]
+t468-closure-none-taken-declared = ["defaults"]
+t468-any-member-taken-fpart = ["defaults"]
+t468-any-member-taken-atan2 = ["defaults"]
+t468-any-member-taken-maxmin = ["defaults"]
 t296-round-integral-nan-of-format-taken = ["silent"]
 t470-string2float-nan-some-nan-taken = ["hooks"]
 # KDFLOATZERO: t814's three cases of maxFloat and minFloat at a zero (settled), t143 (a)'s Int2Float(0)
