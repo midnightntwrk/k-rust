@@ -4242,7 +4242,7 @@ module KORE-NATIVE
                | selfVals(KorePattern, Map)      [function, total, symbol(selfVals)]
                | selfValsAll(KorePatterns, Map)  [function, total, symbol(selfValsAll)]
   rule startVals(P:KorePattern) => selfVals(P, .Map)
-  rule selfVals(`kore'ElemVar`(X:KoreId, S:KoreSort), M) => M [ `kore'ElemVar`(X, S) <- `kore'ElemVar`(X, S) ]
+  rule selfVals(`kore'ElemVar`(X:KoreId, S:KoreSort), M:Map) => M:Map [ `kore'ElemVar`(X, S) <- `kore'ElemVar`(X, S) ]
   rule selfVals(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), M) => selfValsAll(Ps, M)
   rule selfVals(_, M) => M [owise]   // ngStart admits no other form that holds a variable
   rule selfValsAll(.KorePatterns, M) => M
@@ -12922,9 +12922,9 @@ module KORE-NATIVE
   // argument variable, for the argument variable Xi of its sort, each Vi once.
   rule fnBoundRen(.List, _, M) => fnRen(M)
   rule fnBoundRen(ListItem(\top { _:KoreSort } ( )) L, Xs, M) => fnBoundRen(L, Xs, M)
-  rule fnBoundRen(ListItem(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(V:KoreId, S) )) L, Xs, M)
-    => fnBoundRen(L, Xs, M[`kore'ElemVar`(V, S) <- `kore'ElemVar`(X, S)])
-    requires X in Xs andBool notBool V in Xs andBool notBool `kore'ElemVar`(V, S) in_keys(M)
+  rule fnBoundRen(ListItem(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(V:KoreId, S) )) L, Xs:Set, M:Map)
+    => fnBoundRen(L, Xs, M:Map[`kore'ElemVar`(V, S) <- `kore'ElemVar`(X, S)])
+    requires X in Xs:Set andBool notBool V in Xs:Set andBool notBool `kore'ElemVar`(V, S) in_keys(M:Map)
   rule fnBoundRen(_, _, _) => fnRenNone [owise]   // a condition (3), or a binding of another shape (2)
   // (2): the right side, \and(G(W1, .., Wn), \top) (an ensures \top, kk:t15-eq-ensures) or G(W1, .., Wn),
   // whose arguments, each Vi read as its Xi, are the argument variables in their order.
@@ -12934,7 +12934,7 @@ module KORE-NATIVE
     => #if fnRenAll(Ws, M) ==K Ts #then SetItem(fnBoundSym(G)) #else .Set #fi
   rule fnBoundRhs(_, _, _) => .Set [owise]
   rule fnRenAll(.KorePatterns, _) => .KorePatterns
-  rule fnRenAll(`kore'Patterns`(W:KorePattern, Ws:KorePatterns), M) => `kore'Patterns`({M[W] orDefault W}:>KorePattern, fnRenAll(Ws, M))
+  rule fnRenAll(`kore'Patterns`(W:KorePattern, Ws:KorePatterns), M:Map) => `kore'Patterns`({M:Map[W] orDefault W}:>KorePattern, fnRenAll(Ws, M))
   // (5) and the item of (1)-(4). Both operands total, so the value does not hang on whether andBool
   // reads its second.
   rule fnBoundAt(facts(Fu, _, _, At, _), G:KoreSymbolId)
