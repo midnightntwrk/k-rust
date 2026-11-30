@@ -199,14 +199,14 @@ mod tests {
     /// sorted without duplicates: a new module cannot escape the classification.
     #[test]
     fn every_source_file_is_classified() {
-        let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let crate_dir = kink_patch::repo::kink_crate("kink-flow");
         let mut present = Vec::new();
         files_under(&crate_dir.join("src"), &mut present);
         let present: Vec<String> = {
             let mut names: Vec<String> = present
                 .iter()
                 .map(|path| {
-                    path.strip_prefix(crate_dir)
+                    path.strip_prefix(&crate_dir)
                         .unwrap()
                         .components()
                         .map(|c| c.as_os_str().to_string_lossy().into_owned())
@@ -238,7 +238,7 @@ mod tests {
     /// presentation file that has one).
     fn shipped_text(path: &str) -> String {
         let text =
-            std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
+            std::fs::read_to_string(kink_patch::repo::kink_crate("kink-flow").join(path)).unwrap();
         match text.find("\n#[cfg(test)]\nmod tests") {
             Some(at) => text[..at].to_owned(),
             None => text,
@@ -327,12 +327,12 @@ mod tests {
         for (path, named_as, referrers) in INPUT_ONLY {
             let mut files = Vec::new();
             files_under(
-                &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+                &kink_patch::repo::kink_crate("kink-flow").join("src"),
                 &mut files,
             );
             for file in files {
                 let relative = file
-                    .strip_prefix(env!("CARGO_MANIFEST_DIR"))
+                    .strip_prefix(kink_patch::repo::kink_crate("kink-flow"))
                     .unwrap()
                     .to_string_lossy()
                     .trim_start_matches('/')
@@ -364,7 +364,10 @@ mod tests {
     /// declares, sorted: a feature added to a manifest cannot escape the identity.
     #[test]
     fn every_declared_feature_is_read() {
-        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let crates = kink_patch::repo::kink_crate("kink-flow")
+            .parent()
+            .unwrap()
+            .to_path_buf();
         for (name, features) in [
             ("kink-campaign", kink_campaign::FEATURES),
             ("kink-corpus", kink_corpus::FEATURES),

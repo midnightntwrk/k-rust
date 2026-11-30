@@ -711,7 +711,9 @@ pub(super) fn connections(
             .map(|(invariant, _)| BTreeSet::from([invariant.symbol.clone()]))
             .unwrap_or_default()
     };
-    let build = crate::evaluation::evaluation_identity().ok().filter(|_| !verify);
+    let build = crate::evaluation::evaluation_identity()
+        .ok()
+        .filter(|_| !verify);
     let store = kink_corpus::Store::new(cache.to_path_buf());
     let execution = execution.value();
     let ask = |definition: &BackendDefinition, solver: &dyn SmtSolver| {
