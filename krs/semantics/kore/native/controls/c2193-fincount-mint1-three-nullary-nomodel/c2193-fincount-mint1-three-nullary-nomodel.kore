@@ -1,0 +1,9 @@
+[]
+module C2193-FINCOUNT-MINT1-THREE-NULLARY-NOMODEL
+  // M is MInt by its sort hook, at one parameter; Sort1 is its width by its name: two elements
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort1{} []
+  symbol Lbla{}() : SortM{Sort1{}} [constructor{}()]
+  symbol Lblb{}() : SortM{Sort1{}} [constructor{}()]
+  symbol Lblc{}() : SortM{Sort1{}} [constructor{}()]
+endmodule []

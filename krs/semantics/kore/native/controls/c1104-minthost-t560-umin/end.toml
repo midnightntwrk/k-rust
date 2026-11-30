@@ -28,10 +28,10 @@ bit 0, so its spelling "<unsigned>p8" is reading-free (t427 (2)).
 The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
 steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
 by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
-What kore.k answers today. krust's backend, kore.k's host, does not evaluate MINT.umin (e1's E4
-inventory), and such a gap is a kore.k ticket at that hook, never a reason to compute the hook
-in K (a8, 2026-11-28): kore.k answers KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN there (mintGap). That is open
-work; this end is the text's, which kore.k reaches when krust evaluates MINT.umin. Once reached, it kills a mutant that swaps min and max (5p8 against 3p8), or that answers one fixed operand.
+What kore.k answers. t560 shows no dispute inside uMinMInt, so by HOOK-PLAN 6.2 (a)'s standing rule
+its value is the host's MINT.umin, which krust evaluates since main 48414cea98; since MINTHOST
+(2026-11-30) kore.k applies it past the width guard and reaches this end (until then it answered
+the retired host ticket KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN, under a waiver). It kills a mutant that swaps min and max (5p8 against 3p8), or that answers one fixed operand.
 '''
 
 [[end]]

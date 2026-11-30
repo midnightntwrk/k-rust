@@ -1,0 +1,24 @@
+[]
+module C2183-NONGROUND-SUCCESSOR-HOLDS-VAR
+  sort SortT{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortT{} []
+  symbol Lblgo{}(SortT{}) : SortP{} []
+  symbol Lblh{}(SortT{}) : SortP{} []
+  symbol Lbld{}() : SortP{} []
+  // z, every go-term, every h-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblgo{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblh{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lbld{}())) []
+  // no element is two of a go-term, an h-term and d
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblgo{}(X0:SortT{}), Lblh{}(Y0:SortT{}))) []
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblgo{}(X0:SortT{}), Lbld{}())) []
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblh{}(X0:SortT{}), Lbld{}())) []
+  // r1: go(X) => #Bottom (no priority attribute: 50), kk:t127-rule-rhs-bottom's rule
+  axiom{} \rewrites{SortP{}} (Lblgo{}(X:SortT{}), \bottom{SortP{}}()) []
+  // r2: go(X) => h(X), of priority 60: its successor holds the start's variable
+  axiom{} \rewrites{SortP{}} (Lblgo{}(X:SortT{}), Lblh{}(X:SortT{})) [priority{}("60")]
+  // r3: h(X) => d (no priority attribute: 50)
+  axiom{} \rewrites{SortP{}} (Lblh{}(X:SortT{}), Lbld{}()) []
+endmodule []

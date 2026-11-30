@@ -326,7 +326,8 @@ ALIAS_KEYS = {'name', SAME_AS}
 # reading's finals. An alias at a text entry holds none: there its answer is its target's (ALIAS_KEYS)
 ALIAS_FINALS = ('finals', 'finals_canonical')
 # or, in their place, `kore` (k-rust-a8, 2026-11-29): [reading.kore.end] nomodel = "kk:<target entry>",
-# where the target's reading leaves the case's text no model (alias_faults, reading_end_faults)
+# or the target's reading id itself (k-rust-a8, 2026-11-30), where the target's reading leaves the
+# case's text no model (alias_faults, reading_end_faults)
 CASE_ALIAS_KEYS = ALIAS_KEYS | set(ALIAS_FINALS) | {'kore'}
 ALIAS_FORM = re.compile(r'kk:([^/#\s]+)(?:/([^/#\s]+))?#([^/#\s]+)\Z')
 # a [[reading]]'s value (SCHEMA.md 2.4, "A reading's value"; k-rust-a8, READVALUE): the reading's own
@@ -1617,7 +1618,7 @@ def end_faults(entry, directory, index):
 
 def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at=None,
                     open_rule='an id of ruling.kore.end whose entry decides no default',
-                    alias_nomodel=None):
+                    alias_nomodel=None, taken=None):
     """The faults of one end table at `where`, of the forms of [ruling.kore].end. `open_at` is None for
     the strict end. For the default-mode end it is the set of ids an open default end may name: the
     strict end's ids whose entry decides no default; and there finals and nomodel are answers under
@@ -1642,7 +1643,12 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
     (reading_end_faults): its nomodel names that entry, the one whose ruling yields the no model,
     settled or not, and no other, the case's own included (k-rust-a8, 2026-11-29); every other end
     keeps the settled
-    rule."""
+    rule.
+    `taken` is the set of reading ids the end is under, at a reading's end only (reading_end_faults:
+    a case alias's target, a reading's own ids): its nomodel may name one of them, the reading under
+    which the text has no model (k-rust-a8, 2026-11-30); an existing reading, since each is the
+    alias's target (alias_faults checks it is a reading id of the catalogue) or one of
+    reading_ids. A nomodel naming a reading id elsewhere is a fault."""
     ruling = entry['ruling']
     if not isinstance(end, dict) or len(end) != 1 or next(iter(end)) not in END_KEYS:
         return [f'{where} has exactly one of {", ".join(END_KEYS)}']
@@ -1682,7 +1688,19 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
             elif one != own and one not in rests:
                 out.append(f'{where}.open: {one} is neither this entry nor one of rests_on')
     elif key == 'nomodel':
-        if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
+        m = ALIAS_FORM.match(value) if is_text(value) else None
+        if m is not None:
+            # a taken reading's no model (k-rust-a8, 2026-11-30): under a reading under which the
+            # text has no model, the end names that reading's id, kk:<id>[/<point>]#<reading>; only
+            # an end under that reading names it (`taken`: at a case alias's end its target, at a
+            # reading's end the reading's own ids), never a strict or a default-mode end
+            if m.group(1) not in index:
+                out.append(f'{where}.nomodel: {value} names no entry by its full id')
+            elif not taken or value not in taken:
+                out.append(f'{where}.nomodel: {value} is a reading id, and the end is not under that '
+                           'reading' + (f' (it is under {", ".join(sorted(taken))})' if taken else
+                                        ': a strict or default-mode end names an entry'))
+        elif not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
             out.append(f'{where}.nomodel: {value!r} names no entry by its full id')
         elif alias_nomodel is not None:
             # a case alias's end (k-rust-a8, 2026-11-29): a nomodel end names the entry whose ruling
@@ -1852,8 +1870,9 @@ def reading_end_faults(entry, directory, index):
     under a reading"): a table holding end alone, beside an open [ruling.kore].end that names the
     entry, its one end key of the forms of ruling.kore.end, answered under the reading (so finals
     and nomodel stand at an unsettled entry), an open naming only the strict end's other ids. A case
-    alias's end is nomodel naming its target entry, beside a strict end open on that entry
-    (alias_nomodel; k-rust-a8, 2026-11-29). Beside an open reading end, kore may also hold
+    alias's end is nomodel naming its target entry, or its target's reading id, beside a strict end
+    open on that entry (alias_nomodel; k-rust-a8, 2026-11-29, 2026-11-30); a reading's own end may
+    name the reading's own id in nomodel (taken). Beside an open reading end, kore may also hold
     default_end (reading_default_end_faults; SCHEMA.md 2.3, "The default-mode end under a reading",
     k-rust-a8, 2026-11-30); carrying none is no fault. And
     the reading default_end restates (restated_readings) carries one: without it expect.ts's
@@ -1874,7 +1893,8 @@ def reading_end_faults(entry, directory, index):
         if is_alias(r):
             # a case alias's end (k-rust-a8, 2026-11-29): nomodel alone (its form is alias_faults'),
             # the end of the case under its target's reading, which fixes the target entry's point,
-            # so the strict end is open on that entry; its id is that entry's (alias_nomodel)
+            # so the strict end is open on that entry; its id is that entry's (alias_nomodel), or
+            # the target's reading id, the reading the alias takes (taken; k-rust-a8, 2026-11-30)
             m = ALIAS_FORM.match(r[SAME_AS]) if isinstance(r[SAME_AS], str) else None
             if entry.get('kind') != 'case' or not alias_nomodel_end(r) or m is None:
                 continue
@@ -1884,7 +1904,8 @@ def reading_end_faults(entry, directory, index):
                            f'target entry, {target}, whose point the alias fixes')
                 continue
             out += end_form_faults(entry, directory, index, value['end'], f'{where}.end',
-                                   open_at=strict - {target}, alias_nomodel=target)
+                                   open_at=strict - {target}, alias_nomodel=target,
+                                   taken={r[SAME_AS]})
             continue
         if not isinstance(value, dict) or set(value) not in (READING_KORE_KEYS, READING_KORE_DEFAULT_KEYS):
             out.append(f'{where} is a table holding end alone, or end and default_end')
@@ -1892,8 +1913,9 @@ def reading_end_faults(entry, directory, index):
         if own not in strict:
             out.append(f'{where}.end stands beside an open ruling.kore.end that names the entry only')
             continue
+        mine = {h for h, _, name in reading_ids(entry) if name == r.get('name')}
         out += end_form_faults(entry, directory, index, value['end'], f'{where}.end',
-                               open_at=strict - {own},
+                               open_at=strict - {own}, taken=mine,
                                open_rule='an id of ruling.kore.end other than the entry, whose point the reading fixes')
         if 'default_end' in value:
             out += reading_default_end_faults(entry, directory, index, value['default_end'],

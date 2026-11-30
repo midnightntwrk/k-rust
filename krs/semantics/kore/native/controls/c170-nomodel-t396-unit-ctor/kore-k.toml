@@ -10,8 +10,9 @@
 #   unit{}(e()), e of no argument and result S: kk:t100-ctor-unit [ruling.kore] (2)'s convention adds
 #   c(K, e()) = K and c(e(), K) = K.
 #   Under constructors-for-sort and no-confusion. kk:t396-ctor-attribute-alone's readings
-#   constructors-for-sort (its registry default, parameter constructor-attribute-meaning) and
-#   no-confusion state, at every symbol that carries constructor{}(), whatever sentences stand, its no
+#   constructors-for-sort (the registry's default until KCore's rel53, parameter
+#   constructor-attribute-meaning, whose default is constructors-unless-equated since) and no-confusion
+#   state, at every symbol that carries constructor{}(), whatever sentences stand, its no
 #   confusion with the sort's other symbols that carry it (t396 [ruling.kore] (4), "The readings do
 #   reach the symbol"): no element is both a c-term's and e()'s. S's carrier is not empty; take an
 #   element x. c(x, e()) is x, so e() is not empty (a symbol applied to the empty set is empty,
