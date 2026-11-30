@@ -1311,6 +1311,7 @@ distinct; the cell tree as `cellsOK` says; each carried sentence of one of the f
 def Presentation.ok (p : Presentation) (c : Semantics) : Bool :=
   (let l := libOf p.imports
    c.lib == { l with tokenSorts := l.tokenSorts ++ c.lib.tokenSorts.filter (fun s => decide (nRegSorts ≤ s)),
+                     kvarSorts := c.lib.kvarSorts.filter (fun s => decide (nRegSorts ≤ s) && c.lib.tokenSorts.contains s),
                      carriers := c.lib.carriers.filter fun p => decide (nRegSorts ≤ p.1) }) &&
   sortedNat p.imports &&
   p.rules.all (fun rp => rp.attrs.all inertRuleAttrs.contains && rp.argAttrs.all (inertArgAttrs.contains ·.1)) &&

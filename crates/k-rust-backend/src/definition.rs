@@ -4428,6 +4428,11 @@ impl BackendDefinition {
             .map(|(index, _)| index.clone())
             .collect();
         result.declares_claims |= !result.ceil_claim_heads.is_empty();
+        // A hooked symbol declared `total`: its hook's stated `\bottom` refutes the claim
+        // (`simplify::ContradictingAxiom::Hook`).
+        result.declares_claims |= result.symbols.values().any(|symbol| {
+            symbol.attributes.hook.is_some() && symbol.attributes.is_total_function()
+        });
         // A predicate equation's left-hand side is brought to the written form subjects are
         // matched in (`simplify::written_lemma_left_side`), once the ceil equations it reads are
         // all loaded. The sentence's open literals and the rows its `requires` reads are the
@@ -4805,8 +4810,9 @@ impl BackendDefinition {
 
     /// Whether the definition makes a claim that evaluation can find contradicted
     /// (`crate::path_facts::ContradictedClaim`): a rewrite rule declared `preserves-definedness`,
-    /// an equation of a symbol declared `total`, whose result is the only place a `total`
-    /// claim can be refuted, or a ceil equation that may state an application it matches defined
+    /// an equation of a symbol declared `total` or a hooked symbol declared `total` (an
+    /// equation's result and the hook's stated `\bottom` are the only places a `total` claim can
+    /// be refuted), or a ceil equation that may state an application it matches defined
     /// (`definedness::may_state_defined`). The work done only to find a contradicted claim is
     /// done only for such a definition.
     pub(crate) fn declares_claims(&self) -> bool {

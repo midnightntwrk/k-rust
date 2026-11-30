@@ -9,11 +9,13 @@
 //   row and kk:t184's text settles from-start, so the run gives 2 and records nothing: a settled
 //   control beside pick(0).
 // - chr(I): two rules compete. [chr] ends in lengthString(chrChar(I)); [zero] ends in done(0).
-//   From chr(55296) the number is a surrogate: the row chrchar-surrogate-number (kk:t712), first
-//   decided rest with krust's pick no-value, decided no-value since KCore's rel51. Under it
-//   chrChar(55296) has no value and [chr] has no successor; a default-mode run records the
-//   decided reading, so [zero]'s leaf, the one that stays, is a decided end, no pick: the control
-//   beside pick(0).
+//   From chr(55296) the number is a surrogate's (kk:t712, the same case as kk:t802): under the
+//   row string-surrogate-code-points' decided default scalar-values-only no character has that
+//   number, so chrChar(55296) has no value and [chr] has no successor; a default-mode run records
+//   that decided reading, so [zero]'s leaf, the one that stays, is a decided end, no pick: the
+//   control beside pick(0). Moved: it was the row chrchar-surrogate-number (kk:t712), first
+//   decided rest with krust's pick no-value, then decided no-value (KCore's rel51), and CHRROWS
+//   drops the row.
 module RESTPICKS-SYNTAX
   imports INT-SYNTAX
   syntax Prog ::= find(Int) [symbol(find)]

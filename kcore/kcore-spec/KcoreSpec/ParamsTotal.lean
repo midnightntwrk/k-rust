@@ -8,7 +8,8 @@
   these symbols `total` (or `functional`): K's `_&Int_`, `lengthBytes`, `.Bytes`. The statements
   of a definition with parameters are about the interpretations that give each of those a value
   of its result sort at every argument list of its argument sorts (`ParamsTotal`); a parameter the
-  text does not declare total may be undefined anywhere, and a function through it stays named.
+  text does not declare total may be undefined where its graph is unspecified. For
+  STRING.string2token the definition also fixes the graph on literals (`Definition.ParamsAdmitted`).
 
   - `Definition.totalParams d`: the parameter symbols no registry hook implements that the text
     declares total: the imported modules' (`BModule.totals`, the symbols kompile writes a
@@ -54,6 +55,56 @@ of its declared argument sorts. -/
 def ParamsTotal (c : Semantics) (tp : List Sym) (H : HookParams) : Prop :=
   ∀ k ∈ c.params, k.impl = none → k.sig.name ∈ tp → ∀ vs, c.sortsOf vs = some k.sig.args →
     ∃ v, H.app k.sig.name vs = some v ∧ c.sortOf v = some k.sig.result
+
+/-- Whether the parameter carries STRING.string2token in the definition's own
+declarations or in a module it imports. -/
+def Definition.isStringToToken (d : Definition) (f : Sym) : Bool :=
+  if nRegSyms ≤ f then
+    (withPres (d.sem.params.filter fun k => decide (nRegSyms ≤ k.sig.name)) d.pres.params).any
+      fun (k, p) => k.sig.name == f && p.hook == "STRING.string2token"
+  else
+    d.pres.imports.any fun i => (moduleText d.pres.simpArg i).any fun
+      | .hookedSymbol s => regSymNames[f]? == some s.symbol.ident.ident.name &&
+          Spec.hookAttr? s.attributes == some "STRING.string2token"
+      | _ => false
+
+/-- The part of a parameter's graph fixed by a domain value (kk:t529).
+Read the decoded argument at the result sort, then apply the ordinary domain-value
+membership check through sortOf. -/
+def Definition.stringTokenLiteral? (d : Definition) (f : Sym) (vs : List GroundTerm) : Option GroundTerm :=
+  (d.sem.lookupParam f).bind fun k =>
+    let value : Option GroundTerm := do
+      let [.dv a (.tok text)] := vs | none
+      guard (k.impl.isNone && k.sig.args == [a] && d.sem.lib.carrier a == Srt.string &&
+        d.isStringToToken f)
+      let s := k.sig.result
+      return GroundTerm.dv s (← Parse.lit? (d.sem.lib.carrier s) text (d.sem.lib.isKVar s))
+    value.filter fun v => d.sem.sortOf v == some k.sig.result
+
+theorem Definition.stringTokenLiteral_sorted {d : Definition} {f : Sym} {k : ParamSig}
+    (hk : d.sem.lookupParam f = some k) {vs : List GroundTerm} {v : GroundTerm}
+    (hv : d.stringTokenLiteral? f vs = some v) : d.sem.sortOf v = some k.sig.result := by
+  simp only [Definition.stringTokenLiteral?, hk, Option.bind_some] at hv
+  exact beq_iff_eq.mp (Option.filter_eq_some_iff.mp hv).2
+
+/-- The interpretations of a definition's parameters admitted by totality and the
+literal graph of STRING.string2token. At other arguments only totality applies. -/
+def Definition.ParamsAdmitted (d : Definition) (H : HookParams) : Prop :=
+  ParamsTotal d.sem d.totalParams H ∧
+    ∀ f vs v, d.stringTokenLiteral? f vs = some v → H.app f vs = some v
+
+/-- Extend the specified literal graph with a chosen interpretation at its other points. -/
+def Definition.withTokenLiterals (d : Definition) (H : HookParams) : HookParams :=
+  ⟨fun f vs => (d.stringTokenLiteral? f vs).orElse fun _ => H.app f vs⟩
+
+theorem Definition.withTokenLiterals_admitted {d : Definition} {H : HookParams}
+    (lookup : ∀ k ∈ d.sem.params, d.sem.lookupParam k.sig.name = some k)
+    (total : ParamsTotal d.sem d.totalParams H) : d.ParamsAdmitted (d.withTokenLiterals H) := by
+  refine ⟨?_, fun f vs v hv => by simp [Definition.withTokenLiterals, hv]⟩
+  intro k hk hi ht vs hs
+  cases hl : d.stringTokenLiteral? k.sig.name vs with
+  | none => simpa [Definition.withTokenLiterals, hl] using total k hk hi ht vs hs
+  | some v => exact ⟨v, by simp [Definition.withTokenLiterals, hl], stringTokenLiteral_sorted (lookup k hk) hl⟩
 
 theorem ParamsTotal.nil {c : Semantics} {H : HookParams} : ParamsTotal c [] H :=
   fun _ _ _ h => absurd h List.not_mem_nil
@@ -358,7 +409,7 @@ theorem shape_float {c : Semantics} (h : c.floatShapeOK = true) {v : GroundTerm}
     | tok t =>
       simp only [dvOK, Lib.carrier_int, Lib.carrier_bool, Lib.carrier_float, Lib.carrier_string, Lib.carrier_bytes, Lib.carrier_kconfigVar, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
       simp only [List.contains_append, Bool.or_eq_false_iff] at htok
-      rcases hok with ((h1 | h1) | h1) | ⟨h1 | h1, -⟩
+      rcases hok with ((h1 | h1) | ⟨h1, -⟩) | ⟨h1 | h1, -⟩
       · exact absurd h1 (by decide)
       · exact absurd h1 (by decide)
       · rw [htok.1] at h1; cases h1

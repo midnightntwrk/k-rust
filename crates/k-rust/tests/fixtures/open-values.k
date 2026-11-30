@@ -3,8 +3,9 @@ requires "substitution.md"
 // Rules whose results read values the definition leaves open (minFloat of the two zeros,
 // substOne's names under a binder, a Float2Int tie, an inexact Int2Float or root, a floor
 // rounding to a zero, the ECDSA failure value) beside rules that read determined values (a hex
-// digest among them, AM-2) and rules that read a decided open point (Base2String's letter case,
-// base2string-letter-case; String2Bytes, bytes-string-char-map).
+// digest among them, AM-2, and String2Bytes, which the settled kk:t461-bytes-string-char-map
+// states) and a rule that reads a decided open point (Base2String's letter case,
+// base2string-letter-case).
 // `kprove_proves_no_claim_that_depends_on_an_open_value` in cli.rs.
 module OPEN
   imports DOMAINS

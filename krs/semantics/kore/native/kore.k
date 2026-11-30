@@ -10708,19 +10708,21 @@ module KORE-NATIVE
                 | findDom(List)    [function, total, symbol(findDom)]
                 | replaceDom(List) [function, total, symbol(replaceDom)]
                 | countDom(List)   [function, total, symbol(countDom)]
-  // kk:t174-chr-off-range, parameter chr-ord-off-range, decided default no-value: chrChar has no
-  // value at a number that is no code point, ordChar none at a string that is not one code point.
-  // The alternatives: some-value (t174-some-value-taken: a value no sentence names, which kore.k
-  // does not carry, ticketStrUnnamed) and rest (t174-rest-taken: the point's ticket, ticketChrOrd).
-  // A surrogate's number is a code point, no point of t174's: chrChar there is kk:t712-chrchar-surrogate's
-  // point, parameter chrchar-surrogate-number, decided default no-value. Under string-surrogate-code-points'
-  // decided scalar-values-only (kk:t802-string-surrogate-characters's point) no String holds a surrogate, so no character has the
-  // number: chrChar is not total, and no string of one code point of that number exists, so it has no
-  // value there (no-value; row chrchar-surrogate-number decided so by a8's ruling on KCore's rel51,
-  // 2026-11-29; h2None, no host call). Alternatives: rest, t712-rest-taken (the application a
-  // residual, the decision this replaces, as t176-rest-taken leaves one); fffd-substitution,
-  // t712-fffd-substitution (an implementation's U+FFFD). surrogate-string stands only
-  // with t802's surrogates-are-characters, a String no host value holds (native/UNMUTATED.toml).
+  // kk:t174-chr-off-range, settled by the text (a8's re-read, 2026-11-30): chrChar has no value at
+  // a number that is no code point (below 0 or above 0x10FFFF), ordChar none at a string that is not
+  // one code point (its reasons (4) and (5)). No registry row decides it, and no reading stands
+  // beside it. Evidence mutants, no readings: t174-some-value-evidence (a value no sentence names,
+  // which kore.k does not carry, ticketStrUnnamed) and t174-rest-evidence (each interpretation's
+  // choice, which its reason (3) makes no reading; ticketChrOrd).
+  // A surrogate's number is a code point, no point of t174's. chrChar there is
+  // kk:t712-chrchar-surrogate, whose readings are aliases of kk:t802-string-surrogate-characters's
+  // (a8, 2026-11-30): t712's point is t802's, decided by row string-surrogate-code-points,
+  // scalar-values-only. No String then holds a surrogate, so no character has the number, and
+  // chrChar, not total, has no value there (t712's no-value, t174 (5)'s argument; h2None, no host
+  // call). Alternatives: rest, t802-rest-taken (the application a residual; t712's readings, aliases
+  // of t802's, carry no mutant); t712-fffd-substitution-evidence (an implementation's
+  // U+FFFD, no reading). surrogates-are-characters (t712's surrogate-string) is a String no host
+  // value holds (native/UNMUTATED.toml).
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111
   rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V >=Int 55296 andBool V <=Int 57343
   rule chrDom(_) => h2In [owise]
@@ -11216,11 +11218,11 @@ module KORE-NATIVE
   rule digitOf(C) => maxInt(findString("0123456789abcdefghijklmnopqrstuvwxyz", C, 0), findString("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", C, 0))
 
   // The tickets of the STRING points (native/TICKETS.toml).
-  syntax String ::= ticketChrOrd()         [function, total, symbol(ticketChrOrd)]          // t174's point, under its rest
+  syntax String ::= ticketChrOrd()         [function, total, symbol(ticketChrOrd)]          // t174's settled point, only under t174-rest-evidence
                   | ticketReplaceNeg()     [function, total, symbol(ticketReplaceNeg)]      // t175's point, under its rest
                   | ticketStrUnnamed()     [function, total, symbol(ticketStrUnnamed)]      // a value no sentence names, under some-value
   // KK-WAVE0-S2-STR-SURROGATE is retired (KDDEFCITE): chrChar at a surrogate's number is computed
-  // under its decided default no-value ([t712-chrchar-surrogate-no-value]).
+  // as no value under t802's decided scalar-values-only ([t712-chrchar-surrogate-no-value]).
   rule ticketChrOrd()         => "KK-WAVE0-S2-CHR-ORD"
   rule ticketReplaceNeg()     => "KK-WAVE0-S2-REPLACE-NEG"
   rule ticketStrUnnamed()     => "KK-WAVE0-S2-STR-UNNAMED"
@@ -11236,22 +11238,24 @@ module KORE-NATIVE
   // back. Each call sits behind its domain (rule 2), and every point a catalogue entry rules is a
   // rule of kore.k's own, citing its entry and registry row, decided before any host call. No
   // function of the family is computed in K: no catalogue entry shows a convention dispute inside
-  // a value kore.k computes (t461's, Bytes2String's map, is a ticket at every argument, below;
-  // kk:t177-bytes-valid-index is settled, one reading, and only guards the calls).
+  // a value kore.k computes (kk:t461-bytes-string-char-map, Bytes2String's map, is settled latin1,
+  // the host's inside kore.k's guard, below; kk:t177-bytes-valid-index is settled, one reading, and
+  // only guards the calls).
   //
   // The carrier. Between steps a value stands in the term as a \dv of its sort spelled as strDv
   // spells the string of one character per byte, the code point b for the byte b (dvLitBytes), an
   // internal form only kore.k's writer builds. It becomes host Bytes in one application only
   // (litArg: textBytes, by Int2Bytes(1, b, LE) at each byte, kk:t180-int2bytes-length, and +Bytes)
   // and a carrier again in encodeH (bytesText, by lengthBytes and the lookup at each valid index,
-  // t177). It never goes through the host's String2Bytes or Bytes2String, whose map is
-  // kk:t461-bytes-string-char-map's open point.
+  // t177). It never goes through the host's String2Bytes or Bytes2String: it was built while
+  // kk:t461-bytes-string-char-map's map was open, and it does not depend on t461's settled latin1.
   //
   // What is not read, and why.
-  //   - A \dv of a Bytes sort written in a text: K's text states no value of a Bytes literal (t405
-  //     D, reason (12): "K's text states no value of a Bytes literal"; [ruling.kore] (3) gives no
-  //     sentence at BYTES.Bytes). So dvRead stays false at a Bytes sort, and such a \dv answers
-  //     KK-WAVE0-S2-DV at the gate, as before. A Bytes value reaches a term only from an operation
+  //   - A \dv of a Bytes sort written in a text. kk:t405-hook-attribute (12), as re-read
+  //     2026-11-30 (a8's ruling), states its value: the bytes of its decoded code points, one byte
+  //     per code point, and no denotation at a code point above 0xFF. kore.k does not read it yet:
+  //     dvRead stays false at a Bytes sort, and such a \dv answers KK-WAVE0-S2-DV at the gate, as
+  //     before, a reading kore.k lacks (gap G10), not the text's silence. A Bytes value reaches a term only from an operation
   //     (.Bytes, Int2Bytes, and the operations over those).
   //   - A Bytes value in an end: no written form of a Bytes value is given (gap G10, a design item
   //     of D1's kind). The carrier (above) is kore.k's own form between steps (the gate refuses
@@ -11285,7 +11289,7 @@ module KORE-NATIVE
   // (KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX), and at one holding a letter digit is one String
   // no sentence names (KK-WAVE0-S2-STR-UNNAMED). padLeft and padRight (no value at a negative
   // length or a value off 0..255, t181's settled part; elsewhere t181's decided fewest, the host's)
-  // and bytes2string and string2bytes (t461's decided latin1, the host's at code points at most
+  // and bytes2string and string2bytes (t461's settled latin1, the host's at code points at most
   // 255) are host calls inside kore.k's own guards. The six MInt variants that take an MInt
   // argument (getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt, padRightMInt) are read
   // below (KDBYTES5): each MInt argument by the integer kk:t538-bytes-mint-signedness's decided
@@ -11419,7 +11423,7 @@ module KORE-NATIVE
   rule hookValue("BYTES.memset", L)    => h2Value(memsetDom(L), "BYTES.memset", L)
   rule hookValue("BYTES.padLeft", L)   => h2Value(padDom(L), "BYTES.padLeft", L)
   rule hookValue("BYTES.padRight", L)  => h2Value(padDom(L), "BYTES.padRight", L)
-  // kk:t461-bytes-string-char-map, decided default latin1 (bytes-string-char-map): a byte b is the
+  // kk:t461-bytes-string-char-map, settled latin1 (a8's re-read, 2026-11-30): a byte b is the
   // code point b. Bytes2String is then the host's at every Bytes, each byte at most 255; String2Bytes
   // the host's at a string each of whose code points is at most 255 (allBytes). Above 255 latin1
   // names no Bytes, and the function is total: one Bytes no sentence names (KK-WAVE0-S2-BYTES-UNNAMED).
