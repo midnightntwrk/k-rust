@@ -356,6 +356,15 @@ status = "decided"
 lean = "FaithOK.distinctSorts lists Srt.kconfigVar and c.lib.tokenSorts (FaithOK.lean:100-102). A token at either is a value (Value.lean:169/182)."
 
 [[parameter]]
+name = "dv-outside-domain"
+entry = "kk:t815-dv-outside-domain"
+default = "no-sentence"
+reason = '''The question is not new. kk:t405-hook-attribute, settled, asks it at three hooked sorts with a literal language and answers it the same way at each. A \dv of Int whose string is no literal of Int, a \dv of Bytes holding a code point above 0xff, and a \dv of Bool that is neither true nor false belong to a valid text, and the convention states nothing of them (kk:t405-hook-attribute (11), (12), (13)). At FLOAT.Float and any other hooked sort, the case is the same: a hook whose literal language the string is outside. No sentence sets Float apart from Int there (kk:t815-dv-outside-domain (4): the text decides neither reading). So no-sentence answers the open case as the settled cases are answered. Under not-valid, \dv{SortInt{}}("7.0") would be a valid text and \dv{SortFloat{}}("f") an invalid one, for one and the same reason. Validity would then depend on which hooks kk:t405-hook-attribute happened to name, which no sentence says. The same holds at a sort with no hook and no hasDomainValues{}() (case (b)). kore-syntax.md:301 defines a valid definition by the grammar and the conditions it lists, and none of them names a \dv or an attribute. The attributes are hints whose "semantic information ... should correspond to axioms declared explicitly" (kore-syntax.md:223-228), so an attribute's absence does not turn a pattern of the grammar into an invalid one. The manual's token sentence (user_manual.md:610-612) says which sorts K's generator fills with domain values. It does not say that a text writing one elsewhere is no definition. no-sentence keeps the \dv a pattern of its sort that only the text's own sentences constrain: a run that needs its value meets a value the text does not fix, as at Int, Bool and Bytes, and native/controls/c80-h1-unhooked-sortint's end stays its start. That K never writes such a \dv bears on neither reading. kore-exec's refusal at (b) is an implementation's choice. So is its refusal at Int, Bool and Bytes, which departs from settled kk:t405-hook-attribute. Both are evidence only.'''
+status = "decided"
+lean = "Refuses where the default reads the text: the reader refuses a \\dv whose string is no literal of its sort's carrier (Parse.lean:1507, lit? under need .literal), at Float as at Int, where it already departs from settled kk:t405-hook-attribute (11). At (b) not checked. Fix: read such a \\dv as a constant of its sort that only the text's sentences constrain."
+differs = "kore-exec 0.1.155 refuses a \\dv at a sort with no hasDomainValues at definition load (kk:t815-dv-outside-domain [[note]] haskell; PROBE28), and refuses off-literal \\dv at Int, Bool and Bytes against settled kk:t405-hook-attribute. At Float it loads \"f\" (no Float builtin). Each refusal of a valid text is an implementation alternative, not a reading."
+
+[[parameter]]
 name = "replaceat-end-bound"
 entry = "kk:t178-replaceat-end-bound"
 default = "description"
@@ -383,7 +392,7 @@ lean = '''KCore follows the default, weaker at one point. ReadingId.injectiveAtt
 name = "anywhere-production-value"
 entry = "kk:t491-anywhere-production-value"
 default = "is-value"
-reason = '''A production with no function attribute under an anywhere rule is still a constructor production (user_manual.md:1338-1340), and what K's text states of constructor terms holds of its terms: at arguments with values, its application has a value (kk:t400-ctor-functional (2); exactly one under constructor-term-value-count). The anywhere attribute adds no sentence (kk:t490-anywhere-symbol-attribute, settled). "Distinct unless an equation equates them" is not a reading: it is not a set of sentences but a choice of one model, so it is no alternative here. The sentence-level "still a constructor" (no-confusion and no-junk with the head) has no model whenever an anywhere rule equates the head's term to another constructor term (kk:t491-anywhere-production-value's case).'''
+reason = '''A production with no function attribute under an anywhere rule is still a constructor production (user_manual.md:1338-1340), and what K's text states of constructor terms holds of its terms: at arguments with values, its application has a value (kk:t400-ctor-functional (2); exactly one under constructor-term-value-count). The anywhere attribute adds no sentence (kk:t490-anywhere-symbol-attribute, settled). What "still a constructor" states of apartness is settled at kk:t816-anywhere-production-apart: a constructor modulo the anywhere axioms, whose terms share no element except where the anywhere equations' congruence relates them. That is one sentence per pair of terms, with many models (kk:t816-anywhere-production-apart (8)). It bears on which terms are apart, not on whether an application at value arguments has a value, so it is no alternative at this point. No confusion without the modulo has no model whenever an anywhere rule equates the head's term to another constructor term (kk:t816-anywhere-production-apart (5); kk:t491-anywhere-production-value's case).'''
 status = "decided"
 lean = "A K-to-KORE translation point. KCore reads kompiled KORE, where kompile writes the default's sentences itself (the functional axiom and the generator disjunct, no no-confusion), so no Lean reading is selected."
 
@@ -480,6 +489,24 @@ default = "signed-limits"
 reason = "floorFloat is total (domains.md:1610) and rounds a float down to an integral value (1583-1584), so its result is never above its operand. At -Infinity, the end below every other value (row float-infinity-token-order), the one Float not above it is -Infinity itself, as for ceilFloat the one Float not below Infinity is Infinity, and the roundings should treat both ends alike, each leaving an infinity where it is; nan-and-negative-zero's NaN is below or equal to nothing (1636-1638), so it would break the one relation floor promises between operand and result. So floorFloat(Infinity) is Infinity and floorFloat(-Infinity) is -Infinity (kk:t143-float-special-operands), as C's floor and IEEE 754's roundToIntegral give and a K user implementing floor expects. LLVM gives those values (crates/k-rust/tests/fixtures/reference/hooks, evidence-probes), as evidence only."
 status = "decided"
 lean = "KCore returns the input infinity with its sign and format. test/SchemaDomainPoints.lean checks the decided values."
+
+[[parameter]]
+name = "float-zero-product-sign"
+entry = "kk:t143-float-special-operands"
+point = "zero-product-sign"
+default = "operand-signs"
+reason = '''A Float has two zeros, and a zero's sign says on which side of 0 it stands. The literals 0.0 and -0.0 write it (domains.md:1495; row float-zero-literal-sign), --Float flips it (1554; row float-neg-zero), and row float-zero-divisor reads x /Float -0.0 as the infinity on that side. operand-signs keeps that one sense through *Float and /Float: the sign of a product or a quotient is the product of the operands' signs at a zero, as at every nonzero result the sentences compute (1556-1558). So x *Float -1.0 and --Float x are one value at every x, zeros included. 1.0 /Float (x *Float y) has the sign of the product of 1.0 /Float x and 1.0 /Float y, and multiplying by 1.0 changes no value. exact-value-sign would make -0.0 *Float 1.0 the positive zero and 0.0 *Float -1.0 another value than --Float 0.0. A zero's side, which the other zero rows keep, would then be lost at the first product, and 1.0 /Float (-0.0 *Float 1.0) would be the opposite infinity of 1.0 /Float -0.0. The literal sentence that exact-value-sign carries over brings a written rational, which has no zero side, into a format (kk:t537-rat2float-nearest (4)). Here an operand that is a zero already names its side, and the product's value 0 does not undo that. This is IEEE 754's sign of a product and a quotient, which a K user implementing a language's * and / expects. Neither backend is measured.'''
+status = "decided"
+lean = "Weaker than the default: KFloat.prod? and the quotient leave a zero result of a zero operand open (FloatDomain.lean:250-254, 286-291: 'A zero factor leaves the sign open'), where the default states the zero of the operands' sign product. Fix: give prod? and divWithZero's zero-dividend case that zero."
+
+[[parameter]]
+name = "float-round-zero-sign"
+entry = "kk:t143-float-special-operands"
+point = "round-zero"
+default = "round-keeps-zero"
+reason = '''roundFloat rounds a float to a specified precision and exponent range (domains.md:1579-1582). Rounding matters only where the operand is no value of the target format (row float-inexact-conversion), and a datum whose value the format holds is that value there, as the sentence gives every nonzero such datum its own value. Both zeros are values of every format, and a zero's sign is part of the datum: the literals write it (row float-zero-literal-sign), and --Float, *Float and /Float keep it (rows float-neg-zero, float-zero-product-sign). So roundFloat(-0.0, p, e) is the negative zero of (p, e): round-keeps-zero. Changing a format then never changes a zero's side, and 1.0 /Float roundFloat(-0.0, 24, 8) is the negative infinity, as 1.0 /Float -0.0 is (row float-zero-divisor). exact-value-sign would read roundFloat at -0.0 as rounding the rational 0, which has no side, and give the positive zero. That would make roundFloat change a datum the format already holds, the one case where it would. This is IEEE 754's convertFormat, which keeps a zero's sign. Neither backend is measured.'''
+status = "decided"
+lean = "Weaker than the default: roundFloat leaves the result open at a zero operand (Hooks.lean:907-908), where the default states the zero of the operand's sign. Fix: give roundFloat at a zero the zero of its sign in the target format."
 
 [[parameter]]
 name = "substr-start-after-end"
@@ -957,6 +984,15 @@ reason = "A Float literal whose value lies where IEEE 754 rounding to nearest ov
 status = "decided"
 lean = '''KCore follows the default. floatLit? rounds a decimal literal by roundRatio, which compares an overflowing magnitude with the midpoint on the grid at MAX's binade (ties to even there) and gives the infinity of the literal's sign past it, at thin formats too; the band between MAX and that midpoint reads as MAX.'''
 columns = [{source = "text", outcome = "no rounding stated past the format; the default reads 1481-1483 as IEEE rounding to nearest", relation = "unsettled", evidence = "krs/semantics/kore/texts/t90-float-literal-forms/entry.toml"}, {source = "llvm", outcome = "a finite value outside the format", relation = "departs", mutant = "finite-outside-format", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:92"}, {source = "krust", outcome = "+Infinity", relation = "agrees", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:92"}, {source = "haskell", outcome = "unmeasured"}, {source = "kompile", outcome = "unmeasured"}]
+
+[[parameter]]
+name = "rat2float-above-range"
+entry = "kk:t537-rat2float-nearest"
+point = "above-range"
+default = "overflow-to-infinity"
+reason = '''Rat2Float(r, P, E) is the float of the format nearest r (rat.md:73-75), and every reading states it so up to MAX plus half a unit in MAX's last place (kk:t537-rat2float-nearest (4)). At and above that threshold "nearest" parts as at a literal. The format is "represented like an IEEE754 floating-point type" (domains.md:1481-1483), and in that representation the nearest value is IEEE 754's rounding to nearest, under which such a magnitude overflows to the infinity of r's sign: overflow-to-infinity. nearest-finite reads "nearest" as least distance over the finite floats and saturates at MAX, which IEEE rounding never does. It would also make Rat2Float(r, P, E) one value for every r past the threshold, however far. Rat2Float brings an exact value into a format as a literal does, and FLOAT rounds one way throughout: the literal past the threshold (row float-literal-above-range), Int2Float and roundFloat (row float-inexact-conversion) and an operation's result (row float-inexact-arithmetic-rounding) all overflow there. So Rat2Float(2^128, 24, 8) is Infinityf, as the literal 2^128 written at binary32 and Int2Float(2^128, 24, 8) are, and a rational and the float it converts to keep their order against every finite float. Neither backend is measured.'''
+status = "decided"
+lean = "Weaker than the default: KCore reads RAT-SYNTAX's Rat2Float as a parameter symbol with no hook and no clause (test/LibEvCeilModRatKore.lean:31-34, rat2float_param), so it states no value at any rational, here included. Fix: read FLOAT.rat2float's nearest float, overflowing past the threshold as floatLit?'s roundRatio does."
 
 [[parameter]]
 name = "float-inexact-arithmetic-rounding"

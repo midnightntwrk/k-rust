@@ -36,15 +36,21 @@ pub enum EndKind {
     Open,
     Refused,
     Unsupported,
+    /// `unwritable = { sort, entry }`: the run reaches a value of `sort` that `entry` states, the
+    /// same in every model, and the text's signature names no symbol to write it. A terminal end:
+    /// the value is settled, only its writing is missing. Its entry is the end's one id and its
+    /// sort is [`ExpectedEnd::sort`].
+    Unwritable,
 }
 
 impl EndKind {
-    const ALL: [EndKind; 5] = [
+    const ALL: [EndKind; 6] = [
         EndKind::Finals,
         EndKind::Nomodel,
         EndKind::Open,
         EndKind::Refused,
         EndKind::Unsupported,
+        EndKind::Unwritable,
     ];
 
     /// The end's key in `entry.toml`, which is also its `kind` in the JSON.
@@ -55,6 +61,7 @@ impl EndKind {
             EndKind::Open => "open",
             EndKind::Refused => "refused",
             EndKind::Unsupported => "unsupported",
+            EndKind::Unwritable => "unwritable",
         }
     }
 
@@ -70,8 +77,11 @@ pub struct ExpectedEnd {
     pub assignment: Option<BTreeMap<String, String>>,
     pub kind: EndKind,
     /// An open end's ids in written order; the one id of `nomodel` and `refused`; the ticket of
-    /// `unsupported`; none for `finals`.
+    /// `unsupported`; the `entry` of `unwritable`; none for `finals`.
     pub ids: Vec<String>,
+    /// The `sort` of an `unwritable` end, exactly as written (a KORE sort's text, which this
+    /// reader checks only as a string); `None` for the other forms.
+    pub sort: Option<String>,
     /// The number of patterns of a `finals` end, each of which parses as a KORE pattern; 0 for
     /// the other forms. It is `patterns.len()`.
     pub finals: usize,
@@ -135,6 +145,9 @@ struct EndRecord<'a> {
     assignment: &'a Option<BTreeMap<String, String>>,
     kind: &'static str,
     ids: &'a [String],
+    /// Written on an `unwritable` end only, so every other record keeps its keys.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sort: &'a Option<String>,
     finals: usize,
     patterns: Vec<SerializedPattern>,
 }
@@ -160,8 +173,8 @@ fn serialized_pattern(pattern: &Pattern) -> Result<SerializedPattern, String> {
 }
 
 /// The JSON of `ends`: `null` for no end, else the list of its records, per end `assignment`
-/// (`null` or an object of strings), `kind`, `ids`, `finals` and `patterns`, each final of a
-/// `finals` end in written order as `{text, kore}`.
+/// (`null` or an object of strings), `kind`, `ids`, `sort` (on an `unwritable` end only), `finals`
+/// and `patterns`, each final of a `finals` end in written order as `{text, kore}`.
 pub fn to_json(ends: Option<&[ExpectedEnd]>) -> Result<String, String> {
     let records = ends
         .map(|ends| {
@@ -171,6 +184,7 @@ pub fn to_json(ends: Option<&[ExpectedEnd]>) -> Result<String, String> {
                         assignment: &end.assignment,
                         kind: end.kind.key(),
                         ids: &end.ids,
+                        sort: &end.sort,
                         finals: end.finals,
                         patterns: end
                             .patterns
@@ -485,15 +499,18 @@ pub fn control_end_under<'a>(
 }
 
 /// The JSON record of a control's end: `hypotheses` (`null` or a list of strings), `kind`, `ids`
-/// and `finals`.
+/// and `finals`, and `sort` on an `unwritable` end only.
 pub fn control_end_json(control: &ControlEnd) -> String {
-    json!({
+    let mut record = json!({
         "hypotheses": control.hypotheses,
         "kind": control.end.kind.key(),
         "ids": control.end.ids,
         "finals": control.end.finals,
-    })
-    .to_string()
+    });
+    if let Some(sort) = &control.end.sort {
+        record["sort"] = json!(sort);
+    }
+    record.to_string()
 }
 
 /// The hypotheses of an `[[end]]` block's `readings`: a list of distinct strings, each kept whole.
@@ -567,7 +584,7 @@ fn read_end(
         }
         let kind = EndKind::of_key(key).ok_or_else(|| {
             format!(
-                "{entry}: {name} has the unknown key {key:?}; an end is one of finals, nomodel, open, refused, unsupported"
+                "{entry}: {name} has the unknown key {key:?}; an end is one of finals, nomodel, open, refused, unsupported, unwritable"
             )
         })?;
         keys.push((kind, value));
@@ -578,20 +595,58 @@ fn read_end(
             keys.len()
         ));
     };
+    let mut sort = None;
     let (ids, patterns) = match kind {
         EndKind::Finals => (Vec::new(), read_finals(entry, name, value)?),
         EndKind::Open => (read_open(entry, name, value)?, Vec::new()),
         EndKind::Nomodel | EndKind::Refused | EndKind::Unsupported => {
             (vec![string(entry, name, kind.key(), value)?], Vec::new())
         }
+        EndKind::Unwritable => {
+            let (written_sort, id) = read_unwritable(entry, name, value)?;
+            sort = Some(written_sort);
+            (vec![id], Vec::new())
+        }
     };
     Ok(ExpectedEnd {
         assignment,
         kind,
         ids,
+        sort,
         finals: patterns.len(),
         patterns,
     })
+}
+
+/// The `sort` and `entry` of an `unwritable` end: a table of exactly those two keys, each a
+/// string. The sort is kept exactly as written; k-rust has no public reader of a KORE sort from
+/// text, so it is checked here as a string only.
+fn read_unwritable(
+    entry: &str,
+    name: &str,
+    value: &toml::Value,
+) -> Result<(String, String), String> {
+    let toml::Value::Table(table) = value else {
+        return Err(format!(
+            "{entry}: {name} unwritable is a {}, not a table of sort and entry",
+            value.type_str()
+        ));
+    };
+    if let Some(key) = table
+        .keys()
+        .find(|key| !["sort", "entry"].contains(&key.as_str()))
+    {
+        return Err(format!(
+            "{entry}: {name} unwritable has the unknown key {key:?}; its keys are sort and entry"
+        ));
+    }
+    let field = |key: &str| {
+        let value = table
+            .get(key)
+            .ok_or_else(|| format!("{entry}: {name} unwritable has no {key}"))?;
+        string(entry, name, &format!("unwritable.{key}"), value)
+    };
+    Ok((field("sort")?, field("entry")?))
 }
 
 fn string(entry: &str, name: &str, key: &str, value: &toml::Value) -> Result<String, String> {

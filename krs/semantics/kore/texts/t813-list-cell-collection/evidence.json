@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t813-list-cell-collection.k": "30ce0123952031f6dc236c33d891b047e1b6b0db6363909d2e41b90db16fbd5e"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t813-list-cell-collection.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "5e880c52b6748b75500410e4f185095ff842b96dd5d38ef03bf234a88b8ca852",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}
