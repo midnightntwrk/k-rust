@@ -482,6 +482,27 @@ status = "decided"
 lean = "KCore returns the input infinity with its sign and format. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
+name = "float-int2float-zero-sign"
+entry = "kk:t143-float-special-operands"
+point = "int2float-zero"
+reason = "Undecided: the row is added so that the entry's reading of the point may be written (krs/semantics/kore/SCHEMA.md 2.4, 'A reading's points'); KCore decides it."
+status = "undecided"
+
+[[parameter]]
+name = "float-zero-product-sign"
+entry = "kk:t143-float-special-operands"
+point = "zero-product-sign"
+reason = "Undecided: the row is added so that the entry's readings of the point may be written (krs/semantics/kore/SCHEMA.md 2.4, 'A reading's points'); KCore decides it."
+status = "undecided"
+
+[[parameter]]
+name = "float-round-zero-sign"
+entry = "kk:t143-float-special-operands"
+point = "round-zero"
+reason = "Undecided: the row is added so that the entry's readings of the point may be written (krs/semantics/kore/SCHEMA.md 2.4, 'A reading's points'); KCore decides it."
+status = "undecided"
+
+[[parameter]]
 name = "substr-start-after-end"
 entry = "kk:t170-substr-invalid-indices"
 default = "empty-string"
