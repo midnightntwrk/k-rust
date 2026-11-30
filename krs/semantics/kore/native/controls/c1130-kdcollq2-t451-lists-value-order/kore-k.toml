@@ -6,7 +6,8 @@
 #   Lanes KDCOLLQ2 and KKCOLLQ2b: MAP.keys_list, MAP.values and SET.set2list where no order is reached
 #   (n1 CASEPLAN group map-set-lists-one-entry-per-key, its one-member and empty rows). The listings at
 #   two or more entries, whose end the order fixes, are c1131, c1132 and c1133: a run has one end, and
-#   those are refused under the decided default.
+#   those end at the unnamed application since lane LISTRES (refused under the decided default from
+#   KKCOLLQ2b until then).
 #   The text: N declared with INT.Int's sort hook; M with MAP.Map's, its element bind at (SortKItem{},
 #   SortKItem{}); T with SET.Set's, its element el at (SortKItem{}); L with LIST.List's, its element li at
 #   (SortKItem{}). merge, bind, empty, cat, el, nil, lcat, li and lnil are the units, elements and

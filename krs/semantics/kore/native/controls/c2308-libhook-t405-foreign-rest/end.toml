@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c2308-libhook-t405-foreign-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2308-LIBHOOK-T405-FOREIGN-REST"
+argument = '''
+The text: c993-kdundesc-t468-sext-rest's, K-shaped as it is, with fx declared with
+hook{}("MYLIB.frob") at (N) : N, N a sort hooked INT.Int, function{}() and no total{}(), and the
+rewrite axiom go => c(fx(5)). MYLIB.frob is no hook of K's library: no sentence of the two universe
+compiles (K 7.1.337's builtin modules) declares it (n1/n1.ts treeHookSets' library; kore.k
+libraryHook). No name is read.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone; fx is not total and gains no one-value axiom, so "no one-value fact is written" stands
+of fx.
+The value of fx(5). A hook string that names no hook of the library is described by no sentence of
+K's text, so the hook attribute states nothing at any argument, and at the written text the symbol
+convention adds nothing at any sort, no sort being one at which K's text states the hook
+(kk:t405-hook-attribute reason (14), "or a string that names no hook of the library", [ruling.kore]
+(2)). Only the declaration's other attributes constrain the application. fx is a function, so fx(5)
+is one integer or nothing; no one-value fact is written. Whether it has a value is the point
+kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no stated value (t405
+(14)), decided rest (registry parameter random-and-uuid-results): the application stays a residual of
+unknown definedness (kore.k section 11, HOOK-UNDESCRIBED, [t405-foreign-hook], [t468-foreign-rest]).
+As at c993, the end under rest is the one final c(fx(5)), unconditioned (../SCHEMA.md 2.3, CONDNF).
+The strict end. The text does not decide t468's point: under closure-none fx(5) has no value and go
+has no final, {}; under any-member and rest the final holds a value no sentence names. No one end
+follows from the text, so the strict end is open on kk:t468-rand-uuid-results. The end above is the
+[default_end], under the registry's decided default rest (parameter random-and-uuid-results).
+What this control tells. t468-closure-none-taken-foreign (no value at any argument) gives go no
+successor under applied-blocks, {}; that is not the residual. Before LIBHOOK kore.k answered the
+gate's KK-WAVE0-S2-HOOK here, holding no list of the library's hooks to tell a foreign string by.
+'''
+
+[[end]]
+open = "kk:t468-rand-uuid-results"
+
+[default_end]
+finals = ['Lblc{}(Lblfx{}(\dv{SortN{}}("5")))']
+defaults = { random-and-uuid-results = "rest" }
