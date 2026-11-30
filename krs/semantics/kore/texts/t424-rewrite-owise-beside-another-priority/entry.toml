@@ -24,7 +24,7 @@ reason = '''
 - "Implicitly" (user_manual.md:1727-1728, 1740) says how owise sets the number, without writing it; it says nothing of which number holds where another mark states another. Read as "an explicit number holds", it is priority-attribute, which (2) keeps a reading and no sentence settles. The tutorial's "However, it is also possible to directly assign a numerical priority to a rule via the `priority` attribute" (:133-135) introduces "an alternative way we could express the same two rules", a rule with a priority in place of owise, not a rule carrying both. Neither sentence reads the count of priority attributes, so neither can leave priority-owise a reading beside one stated number and none beside two.
 - So the marks of such an axiom state the numbers of its priority attributes and 200. A rule has one number (user_manual.md:1727-1730), no sentence says which of them holds, and each is a candidate: the point is kk:t410-two-priority-attributes's, whose (3) makes every stated number a candidate where three or more are stated, 200 among them here. Leaving 200 out would hold that a priority attribute's number holds over owise's, this entry's priority-attribute, which no sentence settles. Readings only add, so the candidates are all of them, and by t02 (1) a sentence keeps its form only where it is the same under every candidate, 200 included ([ruling.kore], the form).
 - This entry's text states one number beside owise, so no reading's answer changes.
-(7) kk:t400-ctor-functional's point at this text. Its reader's test ([ruling.kore] (3)) selects a, b and c: each is declared by a symbol sentence, not a hooked one, at SortS{}, with no attribute, and :8-10 are each the written one-value sentence of a selected symbol. Under its reading one-value each is a sentence the text states, and the ends of [ruling.kore]'s two bullets are the ends under the two numbers. Under at-least-one the at-most part of each is set aside (its [ruling.kore] (1), (4)), and only its at-least part stands: each constant denotes at least one element. No other sentence bounds b or c: :12-14 state only that no two constants share an element, the marks and the conventions say nothing of how many elements a constant denotes, and no symbol carries function{}(), whose bound (kk:t244-eq-many-valued-no-functional) is keyed on it. Under priority-attribute take two models of what then stands, with the same carrier {0, 1, 2, 3} and the same symbols: a denotes {0}, b denotes {1, 2}, and c denotes {3}. In one 0 steps to 1 alone, and in the other 0 steps to 2 alone. Each satisfies every sentence that stands: the at-least parts of :8-10, :12-14 (no two of the three sets share an element), r at 40 (0, all of a, has a successor in b), r' at 50 guarded by r's App (its left side denotes nothing), the result restriction (\ceil(b) holds) and the closure (only 0 steps, and only into b). Their finals from a are {1} and {2}, neither 1 nor 2 having a successor, while every pattern without \next, \rewrites or \mu denotes the same set in both: Lblb{}() denotes {1, 2} in both. Under priority-owise the same pair with c denoting {2, 3} and b {1}, 0 stepping to 2 in one and to 3 in the other by r' at 50, r at 200 guarded, gives the finals {2} and {3}. So under at-least-one the text has no end of finals form under either number, and this entry rules no other form. Two assignments that differ only at kk:t400-ctor-functional give different ends, so its point bears and the strict end is open on it beside this entry's own; under one-value each reading's end is the one its bullet states, and under the defaults the end is priority-attribute's, [ruling.kore.default_end]. That is why each reading's [reading.kore.end] is open on kk:t400-ctor-functional, the id of the strict end the reading leaves open.'''
+(7) kk:t400-ctor-functional's point at this text. Its reader's test ([ruling.kore] (3)) selects a, b and c: each is declared by a symbol sentence, not a hooked one, at SortS{}, with no attribute, and :8-10 are each the written one-value sentence of a selected symbol. Under its reading one-value each is a sentence the text states, and the ends of [ruling.kore]'s two bullets are the ends under the two numbers. Under at-least-one the at-most part of each is set aside (its [ruling.kore] (1), (4)), and only its at-least part stands: each constant denotes at least one element. No other sentence bounds b or c: :12-14 state only that no two constants share an element, the marks and the conventions say nothing of how many elements a constant denotes, and no symbol carries function{}(), whose bound (kk:t244-eq-many-valued-no-functional) is keyed on it. Under priority-attribute take two models of what then stands, with the same carrier {0, 1, 2, 3} and the same symbols: a denotes {0}, b denotes {1, 2}, and c denotes {3}. In one 0 steps to 1 alone, and in the other 0 steps to 2 alone. Each satisfies every sentence that stands: the at-least parts of :8-10, :12-14 (no two of the three sets share an element), r at 40 (0, all of a, has a successor in b), r' at 50 guarded by r's App (its left side denotes nothing), the result restriction (\ceil(b) holds) and the closure (only 0 steps, and only into b). Their finals from a are {1} and {2}, neither 1 nor 2 having a successor, while every pattern without \next, \rewrites or \mu denotes the same set in both: Lblb{}() denotes {1, 2} in both. Under priority-owise the same pair with c denoting {2, 3} and b {1}, 0 stepping to 2 in one and to 3 in the other by r' at 50, r at 200 guarded, gives the finals {2} and {3}. So under at-least-one the text has no end of finals form under either number, and this entry rules no other form. Two assignments that differ only at kk:t400-ctor-functional give different ends, so its point bears and the strict end is open on it beside this entry's own; under one-value each reading's end is the one its bullet states, and under the defaults the end is priority-attribute's, [ruling.kore.default_end]. That is why each reading's [reading.kore.end] is open on kk:t400-ctor-functional, the id of the strict end the reading leaves open, and why each reading's end under one-value, the one its bullet states ({Lblb{}()} under priority-attribute, {Lblc{}()} under priority-owise), is its [reading.kore.default_end] (SCHEMA.md 2.3, "The default-mode end under a reading").'''
 
 [[ruling.basis]]
 source = "manual"
@@ -97,6 +97,10 @@ value = "not-a-value"
 [reading.kore.end]
 open = "kk:t400-ctor-functional"
 
+[reading.kore.default_end]
+finals = ["Lblb{}()"]
+readings = { constructor-term-value-count = "one-value" }
+
 [[reading]]
 name = "priority-owise"
 statement = "owise's number holds, whatever the priority attribute states: the axiom has 200, the number owise alone states."
@@ -106,6 +110,10 @@ value = "not-a-value"
 
 [reading.kore.end]
 open = "kk:t400-ctor-functional"
+
+[reading.kore.default_end]
+finals = ["Lblc{}()"]
+readings = { constructor-term-value-count = "one-value" }
 
 [[note]]
 implementation = "kompile"
@@ -130,7 +138,8 @@ text = "KD-PRIO (KDEFAULTS, k-rust-a8's ruling, 2026-11-27): the native kore.k c
 # since r's one stated number, 40, is below owise's 200; r has 40, below r''s 50, and under
 # kk:t400-ctor-functional's default one-value b denotes one element, so a steps to b alone
 # ([ruling.kore] statement, its priority-attribute bullet). priority-attribute's [reading.kore.end]
-# is open on kk:t400-ctor-functional (reason (7)); this end is under both defaults.
+# is open on kk:t400-ctor-functional (reason (7)); this end is under both defaults, and restates
+# priority-attribute's [reading.kore.default_end], its end under one-value.
 [ruling.kore.default_end]
 finals = ["Lblb{}()"]
 readings = { rule-owise-beside-priority = "priority-attribute", constructor-term-value-count = "one-value" }

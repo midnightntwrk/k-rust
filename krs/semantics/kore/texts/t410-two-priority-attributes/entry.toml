@@ -20,7 +20,7 @@ reason = '''
 So the readings are the stated numbers only, as for owise beside a priority (kk:t213-rule-owise-prio40).
 (4b) A reading holds at every axiom of the form together. The readings are senses of the form, keyed by the relation of the stated numbers ((3)), and a reading "holds wherever that form stands" ((4)). KORE gives an attribute one implementation-defined meaning (kore-syntax.md:223-228), and no sentence of K's text or KORE's lets two axioms' marks be read by different relations. Weighed with the implementations, whose evidence is in this entry's notes: one refuses the form outright, and the other gives, at a text with two axioms of the form, the end of one rule applied to both (a rule by position, which (3) rules out as a reading, but one rule). Neither reads one axiom by one rule and another by another. So where two or more axioms of the form stand, a reading gives each its number by the same relation. At native/controls/c133-kd400-prio-pair this makes the end {c, d} under both readings.
 (5) This entry has no K text, since no K source produces the form; its text is hand-written KORE (t410-two-priority-attributes.kore), the form of [ruling.kore], and the attribute as the manual writes it is quoted in the basis.
-(6) kk:t400-ctor-functional's point at this text. Its reader's test ([ruling.kore] (3)) selects a, b and c: each is declared by a symbol sentence, not a hooked one, at SortS{}, with no attribute, and :8-10 are each the written one-value sentence of a selected symbol. Under its reading one-value each is a sentence the text states, and the ends of [ruling.kore]'s two bullets are the ends under the two numbers. Under at-least-one the at-most part of each is set aside (its [ruling.kore] (1), (4)), and only its at-least part stands: each constant denotes at least one element. No other sentence bounds b or c: :12-14 state only that no two constants share an element, the numbers and the conventions say nothing of how many elements a constant denotes, and no symbol carries function{}(), whose bound (kk:t244-eq-many-valued-no-functional) is keyed on it. Under priority-smaller take two models of what then stands, with the same carrier {0, 1, 2, 3} and the same symbols: a denotes {0}, b denotes {1, 2}, and c denotes {3}. In one 0 steps to 1 alone, and in the other 0 steps to 2 alone. Each satisfies every sentence that stands: the at-least parts of :8-10, :12-14 (no two of the three sets share an element), r at 40 (0, all of a, has a successor in b), r' guarded by r's App (its left side denotes nothing), the result restriction (\ceil(b) holds) and the closure (only 0 steps, and only into b). Their finals from a are {1} and {2}, neither 1 nor 2 having a successor, while every pattern without \next, \rewrites or \mu denotes the same set in both: Lblb{}() denotes {1, 2} in both. Under priority-larger the same pair with c denoting {2, 3} and b {1}, 0 stepping to 2 in one and to 3 in the other by r' at 50, r guarded, gives the finals {2} and {3}. So under at-least-one the text has no end of finals form under either number, and this entry rules no other form. Two assignments that differ only at kk:t400-ctor-functional give different ends, so its point bears and the strict end is open on it beside this entry's own; under one-value each reading's end is the one its bullet states, and under the defaults the end is priority-smaller's, [ruling.kore.default_end]. That is why each reading's [reading.kore.end] is open on kk:t400-ctor-functional, the id of the strict end the reading leaves open.'''
+(6) kk:t400-ctor-functional's point at this text. Its reader's test ([ruling.kore] (3)) selects a, b and c: each is declared by a symbol sentence, not a hooked one, at SortS{}, with no attribute, and :8-10 are each the written one-value sentence of a selected symbol. Under its reading one-value each is a sentence the text states, and the ends of [ruling.kore]'s two bullets are the ends under the two numbers. Under at-least-one the at-most part of each is set aside (its [ruling.kore] (1), (4)), and only its at-least part stands: each constant denotes at least one element. No other sentence bounds b or c: :12-14 state only that no two constants share an element, the numbers and the conventions say nothing of how many elements a constant denotes, and no symbol carries function{}(), whose bound (kk:t244-eq-many-valued-no-functional) is keyed on it. Under priority-smaller take two models of what then stands, with the same carrier {0, 1, 2, 3} and the same symbols: a denotes {0}, b denotes {1, 2}, and c denotes {3}. In one 0 steps to 1 alone, and in the other 0 steps to 2 alone. Each satisfies every sentence that stands: the at-least parts of :8-10, :12-14 (no two of the three sets share an element), r at 40 (0, all of a, has a successor in b), r' guarded by r's App (its left side denotes nothing), the result restriction (\ceil(b) holds) and the closure (only 0 steps, and only into b). Their finals from a are {1} and {2}, neither 1 nor 2 having a successor, while every pattern without \next, \rewrites or \mu denotes the same set in both: Lblb{}() denotes {1, 2} in both. Under priority-larger the same pair with c denoting {2, 3} and b {1}, 0 stepping to 2 in one and to 3 in the other by r' at 50, r guarded, gives the finals {2} and {3}. So under at-least-one the text has no end of finals form under either number, and this entry rules no other form. Two assignments that differ only at kk:t400-ctor-functional give different ends, so its point bears and the strict end is open on it beside this entry's own; under one-value each reading's end is the one its bullet states, and under the defaults the end is priority-smaller's, [ruling.kore.default_end]. That is why each reading's [reading.kore.end] is open on kk:t400-ctor-functional, the id of the strict end the reading leaves open, and why each reading's end under one-value, the one its bullet states ({Lblb{}()} under priority-smaller, {Lblc{}()} under priority-larger), is its [reading.kore.default_end] (SCHEMA.md 2.3, "The default-mode end under a reading").'''
 
 [[ruling.basis]]
 source = "manual"
@@ -73,6 +73,10 @@ value = "not-a-value"
 [reading.kore.end]
 open = "kk:t400-ctor-functional"
 
+[reading.kore.default_end]
+finals = ["Lblb{}()"]
+readings = { constructor-term-value-count = "one-value" }
+
 [[reading]]
 name = "priority-larger"
 statement = "The larger of the stated numbers holds, whatever the order of the attributes, on a rewrite or an equation axiom: the axiom has 60."
@@ -82,6 +86,10 @@ value = "not-a-value"
 
 [reading.kore.end]
 open = "kk:t400-ctor-functional"
+
+[reading.kore.default_end]
+finals = ["Lblc{}()"]
+readings = { constructor-term-value-count = "one-value" }
 
 [[note]]
 implementation = "kompile"
@@ -112,7 +120,8 @@ text = "K 7.1.337's LLVM backend reads an axiom with two priority attributes at 
 # The end in default mode (SCHEMA.md 2.3): under the default's reading priority-smaller, r has 40,
 # below r''s 50, and under kk:t400-ctor-functional's default one-value b denotes one element, so a
 # steps to b alone ([ruling.kore] statement, its priority-smaller bullet). priority-smaller's
-# [reading.kore.end] is open on kk:t400-ctor-functional (reason (6)); this end is under both defaults.
+# [reading.kore.end] is open on kk:t400-ctor-functional (reason (6)); this end is under both defaults,
+# and restates priority-smaller's [reading.kore.default_end], its end under one-value.
 [ruling.kore.default_end]
 finals = ["Lblb{}()"]
 readings = { rule-with-two-priorities = "priority-smaller", constructor-term-value-count = "one-value" }
