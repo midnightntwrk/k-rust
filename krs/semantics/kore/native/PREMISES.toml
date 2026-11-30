@@ -389,6 +389,10 @@ t90-out-of-range-one-value-unread = ["defaults"]
 t90-out-of-range-finite-outside-format-taken = ["defaults"]
 # KDINF: a token Infinity against a past-range literal, decided by t90's overflow-to-infinity.
 t90-out-of-range-match-token-unread = ["defaults"]
+# SMALL3: KK-WAVE0-S2-FLOAT-INFINITY's token part (a8, 2026-11-30): two spellings of one token are
+# one datum (t90 (3), 1541; a probe), a token against a number apart (t144's decided ends).
+t90-infinity-token-spelling-distinct-taken = ["defaults"]
+t144-infinity-token-number-rest-taken = ["defaults"]
 # KDT90: t90's out-of-range-literal as a8 ruled it, overflow-to-infinity (the registry row still
 # rest); the reading rest is the mutant. t90-out-of-range-match-unread is retired: with no fSome of
 # ticketFloatRange in kore.k its edit was a no-op.

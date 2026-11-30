@@ -860,11 +860,14 @@ labels = ["KORE-NATIVE.t290-written-sign"]
 # t144-rest-taken, killed by native/controls/c762-kdfloat6-t144-infinity-ends. REVIEW3: floatFormat
 # at a token under one conversion letter (t472 (4)(d)): rule t144-floatformat-infinity-ends;
 # alternative t144-floatformat-rest-taken, killed by native/controls/c1323-string-floatformat-infinity.
+# SMALL3: a token against a number literal of other text is apart, the token naming an infinite
+# value: rule t144-infinity-token-number-apart; alternative t144-infinity-token-number-rest-taken,
+# told by native/controls/c2940-small3-t144-infinity-token-number-apart.
 [[default]]
 entry = "kk:t144-float-comparisons"
 parameter = "float-infinity-token-order"
 reading = "kk:t144-float-comparisons#ends"
-labels = ["KORE-NATIVE.t144-infinity-token-order-ends", "KORE-NATIVE.t144-infinity-isnan-ends", "KORE-NATIVE.t144-floatformat-infinity-ends"]
+labels = ["KORE-NATIVE.t144-infinity-token-order-ends", "KORE-NATIVE.t144-infinity-isnan-ends", "KORE-NATIVE.t144-floatformat-infinity-ends", "KORE-NATIVE.t144-infinity-token-number-apart"]
 
 # FOLLOWC (kore.k, FLOATSLICE, fCmpBy): isInfinite has no hook; its value at a token is its equation's
 # (domains.md:1673), whose comparisons at the token are those of row float-infinity-token-order, so the

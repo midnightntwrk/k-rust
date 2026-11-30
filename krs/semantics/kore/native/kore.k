@@ -14440,12 +14440,11 @@ module KORE-NATIVE
   // A token Infinity is one element (KDFLOAT7): under both of kk:t144-float-comparisons's readings
   // it names one value of its suffix's format in each interpretation (ends: the value above, or
   // below, every other; rest: some value of the format), as t90 (3) reads the token, and the
-  // registry decides ends (parameter float-infinity-token-order). A match of a token keeps the
-  // ticket it had (fInfMatchWhy, below), and only the one-value fact changes: kore.k does not
-  // decide when a token and a literal of other text name one datum (two spellings of one token,
-  // Infinity and +Infinity, or Infinityf and Infinityp24x8; a token against a number), which no
-  // registry row reads. A token against a past-range literal is t90's decided point instead
-  // (t90-out-of-range-match-token, below).
+  // registry decides ends (parameter float-infinity-token-order). A match of a token against a
+  // literal of other text is decided where the literal is a token (t90-infinity-token-spellings-one,
+  // below), a number (t144-infinity-token-number-apart) or a past-range literal
+  // (t90-out-of-range-match-token); against a NaN literal or a literal kore.k does not compute it
+  // keeps the ticket it had (fInfMatchWhy, below).
   rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => noWhy
   // A literal at or above its format's overflow threshold (fcRange, below; KDFLOAT8, KDT90):
   // kk:t90-float-literal-forms's point out-of-range-literal, ruled overflow-to-infinity (a8, KDT90;
@@ -14464,14 +14463,50 @@ module KORE-NATIVE
   // fVal); a match of one \dv text is matched before (dvMatchBy(true, ..)). Under rest a past-range
   // literal names a datum the text leaves open, so it is neither stated one with a number nor apart
   // from it (the reading's consequence: no point that depends on which datum is stated). A token
-  // against a past-range literal under overflow-to-infinity (fOvf) is not this rule's: it is decided
-  // below (t90-out-of-range-match-token), so the side condition leaves that pair out, either order.
+  // against another token, a number or a past-range literal under overflow-to-infinity (fOvf) is not
+  // this rule's: each pair is decided below (fInfMet), so the side condition leaves those pairs out,
+  // either order. What stays here at a token: a NaN literal, and a literal kore.k does not compute
+  // (KK-WAVE0-S2-FLOAT-INFINITY against that literal's ticket).
   syntax Why ::= fInfMatchWhy(FDat) [function, total, symbol(fInfMatchWhy)]
   rule fInfMatchWhy(fInf(_, _, _)) => why(unsupported(ticketFloatInfinity()))
   rule fInfMatchWhy(fSome(T)) => why(unsupported(T)) requires T ==String ticketFloatRange()
   rule fInfMatchWhy(D) => litWhy(dvLitFloat(D)) [owise]
   rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
-    requires (isFInf(A) andBool notBool isFOvf(B)) orBool (isFInf(B) andBool notBool isFOvf(A)) orBool isFRange(A) orBool isFRange(B) [priority(40)]
+    requires (isFInf(A) andBool notBool fInfMet(B)) orBool (isFInf(B) andBool notBool fInfMet(A)) orBool isFRange(A) orBool isFRange(B) [priority(40)]
+  // The literals a token's match is decided against (SMALL3, KK-WAVE0-S2-FLOAT-INFINITY's token part):
+  // another token, a number (fVal) and a past-range literal under overflow-to-infinity (fOvf).
+  syntax Bool ::= fInfMet(FDat) [function, total, symbol(fInfMet)]
+  rule fInfMet(fInf(_, _, _)) => true
+  rule fInfMet(fVal(_)) => true
+  rule fInfMet(fOvf(_, _, _, _, _)) => true
+  rule fInfMet(_) => false [owise]
+  // Two tokens Infinity of other text (SMALL3, a8's ruling of 2026-11-30): kk:t90-float-literal-forms
+  // (3) reads the second production (domains.md:1496-1497) as naming, by its optional sign and its
+  // suffix, the infinite value of that sign in the suffix's format, and domains.md:1541 gives a format
+  // its infinite values, one of each sign. The reader holds a token by its sign and its suffix's
+  // format alone (fInf(Neg, N, M): no sign and + are one sign; no suffix, d, D and p53x11 one format,
+  // 1484-1490), so its spelling is never read. So two tokens of one sign and one format are one
+  // datum, whatever their spelling (Infinity, +Infinity and Infinityd at binary64; Infinityf and
+  // +InfinityP24X8 at binary32), and apart where the signs or the formats differ (signFloat, a
+  // function, tells the two infinities of a format apart, 1532-1536; precisionFloat or
+  // exponentBitsFloat two formats, 1511, 1519), as t90-nan-literal-spellings-one reads a NaN literal.
+  // Alternative, a probe with no reading: t90-infinity-token-spelling-distinct-taken (each spelling
+  // its own datum).
+  rule [t90-infinity-token-spellings-one]: dvMatchBy(false, dvLitFloat(fInf(G1, N1, M1)), dvLitFloat(fInf(G2, N2, M2)))
+    => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
+  // A token Infinity against a number (fVal), either order (SMALL3, a8's ruling of 2026-11-30): a
+  // number is a literal of the first production whose rational lies below its format's rounding
+  // threshold T (t90 (2), (3): at or above T the reader holds fOvf, matched by
+  // t90-out-of-range-match-token), so it names a finite datum of its format, while the token names an
+  // infinite value by kk:t144-float-comparisons's decided ends (parameter float-infinity-token-order;
+  // as at fArg): isInfiniteFloat, a function (1541), tells the two apart, of one format or two. One
+  // rule per order of the pair, each handing to the one choice rule. Alternative: t144's reading rest
+  // (mutation t144-infinity-token-number-rest-taken: the token names some value of its format, a
+  // finite one among them, so whether it is the number's datum is open per interpretation).
+  syntax Match ::= fInfNum() [function, total, symbol(fInfNum)]
+  rule dvMatchBy(false, dvLitFloat(fInf(_, _, _)), dvLitFloat(fVal(_))) => fInfNum() [priority(40)]
+  rule dvMatchBy(false, dvLitFloat(fVal(_)), dvLitFloat(fInf(_, _, _))) => fInfNum() [priority(40)]
+  rule [t144-infinity-token-number-apart]: fInfNum() => apart
   // A token Infinity against a past-range literal of other text (KDINF, a8's ruling (a), 2026-11-29):
   // kk:t90-float-literal-forms's out-of-range-literal, decided overflow-to-infinity (registry parameter
   // float-literal-above-range; KCore's rel51), whose consequence is that such a literal "is ==K the
@@ -14520,9 +14555,10 @@ module KORE-NATIVE
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
   rule encodeH(R:KoreSort, hInf(Neg, N, M)) => vals(ListItem(fTextDv(R, #if Neg #then "-Infinity" #else "Infinity" #fi +String fSuf(N, M))))
-  // A Float \dv as a value: a number and a past-range literal in their one spelling; any other held as written (a token's
-  // other spelling would assert an identity the text leaves open; a NaN literal is held as written
-  // too, its spellings of one format matched as one element by t90-nan-literal-spellings-one).
+  // A Float \dv as a value: a number and a past-range literal in their one spelling; any other held as written (a token,
+  // its spellings of one sign and format matched as one element by t90-infinity-token-spellings-one;
+  // a NaN literal, its spellings of one format matched as one element by t90-nan-literal-spellings-one;
+  // a canonical spelling of either is not written yet).
   rule dvValue(dvLitFloat(fVal(F)), R:KoreSort, _) => floatDv(R, F)
   // A literal at or above its format's overflow threshold (fOvf; a8's ruling with e1, KDFLOATCANON,
   // from kk:t90-float-literal-forms (2)-(3)): every reading of the point out-of-range-literal is a
