@@ -1,0 +1,25 @@
+[]
+module C1261-STR2TOK-T529-HOOKED-VALUES
+  sort SortS{} []
+  // T is String's domain, N Int's, B Bool's and V KVar's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortB{} [hasDomainValues{}(), hook{}("BOOL.Bool")]
+  hooked-sort SortV{} [hasDomainValues{}(), hook{}("KVAR.KVar")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortB{}, SortB{}, SortV{}, SortV{}) : SortS{} []
+  // s2n, s2b and s2v are STRING.string2token into N, B and V, by their hooks, each declared total
+  hooked-symbol Lbls2n{}(SortT{}) : SortN{} [function{}(), total{}(), hook{}("STRING.string2token")]
+  hooked-symbol Lbls2b{}(SortT{}) : SortB{} [function{}(), total{}(), hook{}("STRING.string2token")]
+  hooked-symbol Lbls2v{}(SortT{}) : SortV{} [function{}(), total{}(), hook{}("STRING.string2token")]
+  // go, every c-term and every application of the three conversions denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortB{}, K4:SortB{}, K5:SortV{}, K6:SortV{}))) []
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lbls2n{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lbls2b{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lbls2v{}(K0:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortB{}, X4:SortB{}, X5:SortV{}, X6:SortV{}))) []
+  // go steps to c of each conversion at a literal of its sort's token syntax and at a string that is none
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2n{}(\dv{SortT{}}("07")), Lbls2n{}(\dv{SortT{}}("+7")), Lbls2n{}(\dv{SortT{}}("abc")), Lbls2b{}(\dv{SortT{}}("true")), Lbls2b{}(\dv{SortT{}}("maybe")), Lbls2v{}(\dv{SortT{}}("x1")), Lbls2v{}(\dv{SortT{}}("1x")))) []
+endmodule []

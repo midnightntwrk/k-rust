@@ -222,3 +222,23 @@ paths = [
   "krs/semantics/kore/native/kompiled.toml",
 ]
 kink = ["package(kink-flow) & binary(answers_k9)"]
+
+# `affected` sets: the kink tests that read other kink crates' files without naming them (a walk
+# over every kink member), so that `kink-tier.py affected` cannot see them from the sources it
+# searches. `kink/scripts/kink-tier.py affected` maps a change inside kink/ to the kink crates
+# whose tests it can fail (the crate a path is in and its reverse dependencies; for kink/testdata,
+# kink/examples and kink's other files, the crates whose sources name them) and adds the terms of
+# every set here whose triggers match a changed path. A set has the keys of an input set; its
+# terms run in the gate tier's run of every kink package, and `kink-tier.py lint` holds its
+# triggers and terms as it holds an input set's.
+
+# kink-campaign's identity test parses the sources, build script and manifest of every kink member
+# (tests/identity.rs, `members`), so a change to any of them can move its classification.
+[affected.identity]
+about = "kink-campaign's identity scan of every kink member's sources and manifest"
+paths = [
+  "kink/crates/*/src/**",
+  "kink/crates/*/build.rs",
+  "kink/crates/*/Cargo.toml",
+]
+light = ["binary_id(kink-campaign::identity)"]
