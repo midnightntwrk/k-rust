@@ -284,7 +284,10 @@
 //! `outcome-mismatch:<program id>`; a killer that differs implies such an outcome. A compiled
 //! edit the outcome file keeps that differs from the cold call's is reported in `mismatches`
 //! (`{cached: {witness}, live: {witness}}`) and leaves the row's status alone, since it decides
-//! none. It writes no record and no lock.
+//! none. Where the flow has a waived program at its waiver's `reaches`, it runs the waived phase
+//! where `run` does, every waived program live (`search::waived`), folds its kills into the
+//! status, and re-proves the waived programs' outcome and mutant ends records too. It writes no
+//! record and no lock.
 //!
 //! Memos (re-pin L1-4, [`crate::memo`]): the declaration census of the admission and the facts
 //! of each mutation's resolution are memoised under keys that name every input they depend on,
