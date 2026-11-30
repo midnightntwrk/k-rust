@@ -2919,6 +2919,22 @@ file = "kore.k"
 find = "rule [t330-overload-equal]: ovlFnEqual() => true"
 replace = "rule [t330-overload-equal]: ovlFnEqual() => false"
 
+[[mutation]]
+id = "t12-ctor-equation-unread-taken"
+misunderstanding = "A written equation between two constructor terms is not read (kore.k before READCTOR): \\equals{S, R}(A, B), bare, under the premise \\top{R}() or under \\forall X. X = C, A and B applications of constructor-like symbols, an operand \\and{S}(t, \\top{S}()) read as t, is held as no equality and counted among the sentences no reader takes (readAxiom, unreadSyms), against kk:t12-eq-priority-owise [ruling.kore] (3rd bullet: an equality that is no equation axiom is a sentence of the theory as written) and the meaning of \\equals (introduction-to-matching-logic.tex:880-885: A and B have one value set at every valuation). The edit is rule [t12-ctor-equation-read]'s right side, false. On main no control tells it from the reading: at native/controls/c1660-kdt493new-injective-equated (k(c) = a, the start k(b)), c1750 (under \\top), c1751 (\\and(k(c), \\top)) and c1754 (\\forall X. X = c) the equation does not apply at k(b), whose term stands, and section 5b's split gives the conditioned end either way. Its killers are those four under kdsplitgate2's rule [t423-condnf-unread], which blocks the split where an unread sentence may bear: taken, the equation is unread and they answer unsupported(\"KK-WAVE0-L3-UNSTATED\"); read, they keep their conditioned end (to be measured once SPLITGATE lands) [premise: equations]"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t12-ctor-equation-read]: ctorEqRead() => true"
+replace = "rule [t12-ctor-equation-read]: ctorEqRead() => false"
+
+[[mutation]]
+id = "t12-ctor-equation-undecided-stops-taken"
+misunderstanding = "A written equation between constructor terms whose argument match or premise has no verdict at a constructor term Q(Vs) stops the evaluation on its reason, as an overload equality's does (section 7, ctorEqs), against its meaning: the equation names Q(Vs)'s element again where it applies, and Q(Vs) names that element whether it applies or not, so the term stands (rule [t12-ctor-equation-undecided]). The edit makes that rule's right side the reason. native/controls/c1660-kdt493new-injective-equated kills it on main: k(c) = a, b and c stated apart by no sentence, the start k(b); read, the equation is undecided at k(b), k(b) stands and section 5b's split gives the two conditioned finals; taken, k(b) answers unsupported(\"KK-WAVE0-L3-UNSTATED\") (measured by krust krun of a scratch definition with this behaviour and answer.ts --expect). So do c1750, c1751 and c1754, the same text with the equation under \\top, with \\and(k(c), \\top) and under \\forall X. X = c (not measured) [premise: equations]"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t12-ctor-equation-undecided]: writtenBy(eqStop(_), Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)"
+replace = "rule [t12-ctor-equation-undecided]: writtenBy(eqStop(X), _, _, _, _:KoreSymbolId, _:KorePatterns, _, _) => X"
+
 # --- the subsort relation closed, and an injection apart from a constructor (kore.k section 18)
 
 [[mutation]]
