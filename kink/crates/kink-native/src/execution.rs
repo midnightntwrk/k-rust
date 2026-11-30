@@ -828,11 +828,14 @@ pub const READING_MODE: ReadingModeArg = ReadingModeArg::Default;
 /// its `default`, or one of its policy's `picks` (k-rust-backend `Choice::admits`). This is the
 /// one test k-rust's default mode applies before it takes and records a reading
 /// (`open_point::answer`), so a default-mode run records no other; k-rust's build generates
-/// `PARAMETERS` from `kcore/open-points.toml` row by row, so the answer is the registry's. A
-/// parameter this build's registry does not hold is not decided.
+/// `PARAMETERS` from `kcore/open-points.toml` row by row, so the answer is the registry's. The
+/// row is found as a reading list carries it (k-rust-backend `Parameter::listed`): a backend
+/// parameter, or a frontend row whose reading a parse took and a start or an axiom lists
+/// (`literal-own-prec-in-rule-view`, where a program a macro expands rests on the macro rule's
+/// parse), which a run takes as a listed reading. A parameter neither holds is not decided.
 #[must_use]
 pub fn reading_decided(reading: &ReadingOutput) -> bool {
-    k_rust_backend::open_point::Parameter::named(&reading.parameter)
+    k_rust_backend::open_point::Parameter::listed(&reading.parameter)
         .is_some_and(|parameter| parameter.choice.admits(&reading.reading))
 }
 
@@ -861,7 +864,7 @@ pub fn under_decided_readings_taking<T>(
     match read_request(ReadingMode::Default, definition, &[], work) {
         RequestAnswer::Answered { value, readings }
             if readings.iter().all(|taken| {
-                Parameter::named(taken.parameter)
+                Parameter::listed(taken.parameter)
                     .is_some_and(|parameter| parameter.choice.admits(taken.reading))
             }) =>
         {
@@ -881,14 +884,15 @@ pub fn undecided_reading(readings: &[ReadingOutput]) -> Option<&ReadingOutput> {
 /// `<entry>#<reading>`: the catalogue entry that rules on the parameter (its registry `entry`,
 /// `kk:t440-hookless-token-dv`) and the entry's reading the step took (`distinct-elements`);
 /// for a parameter that decides one point of an entry of several, `<entry>/<point>#<reading>`
-/// (`open_point::Parameter::reading_id`).
+/// (`open_point::Parameter::reading_id`). A frontend row a reading list carries has an id too
+/// (`Parameter::listed`, [`reading_decided`]).
 ///
 /// # Errors
 ///
 /// Why it has none: the result names a parameter this build's registry does not hold, so the
 /// result is not of this build's backend.
 pub fn reading_id(reading: &ReadingOutput) -> Result<String, String> {
-    k_rust_backend::open_point::Parameter::named(&reading.parameter)
+    k_rust_backend::open_point::Parameter::listed(&reading.parameter)
         .map(|parameter| parameter.reading_id(&reading.reading))
         .ok_or_else(|| {
             format!(
