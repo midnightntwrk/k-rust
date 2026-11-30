@@ -1999,3 +1999,105 @@ fn c1203_free_at_an_int_sort_has_no_value_under_hook_carries() {
         );
     }
 }
+
+/// The native Float controls whose finals hold a binary32 or binary64 value in range: c326's
+/// maxValueFloat, Int2Float of -3 and the literal 0.1, c932's MAP.lookup value 2.0 at a KItem
+/// hooked FLOAT.Float, and the t142 pair's Int2Float at a tie, c327 (2^24 + 1) and c1756
+/// (2^24 + 3), under the decided nearest-even. krust's values were the datums end.toml derives;
+/// its finals wrote them in its own term text, a decimal rounded to 9 or 17 digits
+/// (`1.67772160e+07p24x8`, `3.40282347e+38p24x8`), where end.toml writes each in kore.k's one
+/// spelling of a number, the datum's exact decimal expansion and `pNxM`
+/// (`16777216.0p24x8`, `340282346638528859811704183484516925440.0p24x8`). Both name one datum, so
+/// the disagreement was spelling alone, which SCHEMA.md 2.3 ("What stays out") leaves to the
+/// writers. krust now writes a final's Float `\dv`s in kore.k's spelling
+/// (`direct_answer::normal_end`, stage 2), as the Haskell and LLVM legs do, and each pinned mode's
+/// end is end.toml's (`control_end_in`): c326 and c932 in both modes, the t142 pair in the
+/// default mode, its `[default_end]`.
+#[test]
+fn float_controls_answer_their_values_in_kore_ks_spelling() {
+    let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
+    let default = [ReadingModeArg::Default];
+    for (control, modes) in [
+        ("c326-floatslice-host-values", &both[..]),
+        ("c932-kdnank-nan-spelling-map", &both[..]),
+        ("c327-floatslice-t142-int2float-inexact", &default[..]),
+        ("c1756-kdfollowa-t142-int2float-down", &default[..]),
+    ] {
+        for &mode in modes {
+            let expected = control_end_in(control, mode)
+                .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
+            match control_record(control, mode).answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(&finals), expected, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// The finals end.toml states for `control` in `mode` (`control_end_in`), each Float `\dv` in
+/// krust's canonical text of the literal (`llvm_wrap::normalize_llvm_end`), which keys an
+/// above-range literal by its format and exact rational, the element it names under both
+/// readings of kk:t90-float-literal-forms's out-of-range-literal: (2) reads a literal as its
+/// rational rounded into its format, so two literals of one format and one rational name one
+/// datum, whichever it is.
+fn control_end_by_value(control: &str, mode: ReadingModeArg) -> Vec<String> {
+    let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+    let (text, _, _) = case_inputs(&document);
+    let mut expected: Vec<String> = control_end_in(control, mode)
+        .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"))
+        .iter()
+        .flat_map(|final_| {
+            printed(
+                &k_rust::llvm_wrap::normalize_llvm_end(&text, final_)
+                    .unwrap()
+                    .finals,
+            )
+        })
+        .collect();
+    expected.sort();
+    expected
+}
+
+/// The KDFLOAT8 and KDFLOAT10 controls, whose finals hold a Float literal above range:
+/// c831's `1.0e39f` and `-1.0e309`, c833's `1.0e39f` and c836's binary32 threshold T itself. Each
+/// literal is one element, held as written (end.toml), and no hook reads it, so the end is the
+/// c-term (d-term) of the literals in both modes for c831 and c836, and in the default mode for
+/// c833, whose strict end is open on kk:t90-float-literal-forms (whether 1.0e39f is 1.0f).
+/// krust's end is end.toml's by value: krust's term of such a literal is one per format and
+/// exact rational (`1.e39p24x8`), which names what `1.0e39f` names under every reading
+/// (`control_end_by_value`). kore.k's spelling of a number has no text for a literal that names
+/// no stated value, and kore.k writes it as the text wrote it, which krust's term no longer
+/// carries, so the spelling of these finals is not end.toml's (an open question of the writing
+/// convention, not of the end); this test pins the end by value.
+#[test]
+fn above_range_float_controls_answer_their_ends_by_value() {
+    let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
+    let default = [ReadingModeArg::Default];
+    for (control, modes) in [
+        ("c831-kdfloat8-range-one-value", &both[..]),
+        ("c836-kdfloat10-threshold-one-value", &both[..]),
+        ("c833-kdfloat8-range-match-number", &default[..]),
+    ] {
+        for &mode in modes {
+            match control_record(control, mode).answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(
+                        printed(&finals),
+                        control_end_by_value(control, mode),
+                        "{control} {mode:?}"
+                    );
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+    }
+    match control_record("c833-kdfloat8-range-match-number", ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("float-literal-above-range"), "{cause}");
+        }
+        other => panic!("c833 strict: {other:?}"),
+    }
+}
