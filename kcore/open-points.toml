@@ -8,10 +8,11 @@
 # Fields of each [[parameter]]:
 #   name     a stable descriptive name: the Rust identifier, error code and wire value. Never a catalogue id.
 #   entry    the catalogue entry's full id, kk:<dir> (krs/semantics/kore/texts/<dir>/entry.toml).
-#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. On a
-#            departure (kind = "depart") it may also be "rest", the decision's reserved outcome, with no
-#            [[reading]] of that name: where the text gives a value and the decision is rest (a8, 2026-11-28).
-#            Strict mode answers open there, and default mode rest.
+#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. Every
+#            row's default and picks name a [[reading]] of its entry, an aliasing reading (same_as)
+#            included, on a departure as on any row. "rest" is no exception: it names the entry's reading
+#            rest, which states the choice per interpretation (krs/semantics/kore/SCHEMA.md 2.2; a8,
+#            2026-11-30, withdrawing the 2026-11-28 reserved outcome).
 #   policy   instead of `default`: a stated rule that picks one named reading per instance. `picks`
 #            lists every reading it can pick. The run records the reading picked at each instance.
 #   reason   KCore's one-line reason for the default.
@@ -37,8 +38,7 @@
 # the catalogue's readings fails the check only when it removes a default or a reading a policy picks.
 # The check (with the full-id checker, L18a):
 #   - every entry exists;
-#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, or, on a departure,
-#     rest;
+#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, rest included;
 #   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
 #   - names are unique and contain neither "kk:" nor a t<digits> id.
 #   - rows of one entry carry distinct points, and a point is lower-case words joined by hyphens;
