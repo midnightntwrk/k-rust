@@ -8,9 +8,12 @@ and of a default_end it checks which reading or picks it claims to restate: each
 readings is the [default] of the entry or of one it rests on, with that default's reading, one of
 its policy's picks, or the policy's own name (k-rust-a8, 2026-11-30). That default_end equals the end of the reading it restates is compared by
 native/tools/expect.ts through the binding (DEFAULT_END_RESTATES), never here; that the reading
-it restates states that end, [reading.kore.end], is checked here (reading_end_faults). The entries are
-built as dicts, the tables an entry.toml parses to; no file is read, and the one end form used is
-refused, which names an entry and needs no start, so that no test here holds KORE or K text."""
+it restates states that end, [reading.kore.end], is checked here (reading_end_faults), and so is the
+form of a reading's own default-mode end, [reading.kore.default_end] (ReadingDefaultEnd). The entries
+are built as dicts, the tables an entry.toml parses to, and the end forms used are refused and open,
+which name entries, so that no test here holds KORE or K text. Only ReadingDefaultEnd reads files: a
+scratch package holding the entry.toml of another entry with a [default] (TOML, no KORE) and an empty
+start.kore, whose presence alone an open end at a text needs."""
 import os
 import sys
 import unittest

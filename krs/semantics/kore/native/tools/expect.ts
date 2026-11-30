@@ -105,8 +105,10 @@
 // the entry's own default (its `reading`, or the pick of its `policy` that `readings` names), it must
 // equal that reading's end. The comparand is the reading's structured end, `[reading.kore.end]` (a
 // `[[reading]]`'s `kore.end`, in the form of `[ruling.kore].end`; ../SCHEMA.md 2.3, "The end under
-// a reading"). A reading without it, or a default_end under several readings, is named on stdout as
-// `unchecked` and fails nothing here (tools/check.py faults the first); a
+// a reading"). A reading without it, or a default_end under several readings none or more than one
+// of which is the entry's own default's, is named on stdout as `unchecked` and fails nothing here
+// (tools/check.py faults the first); one under the entry's own and other entries' defaults is
+// compared by DEFAULT_END_UNDER_A_READING, below; a
 // disagreement is named as `mismatch` with the entry, the default and both ends, and fails `--check`
 // (and makes a write write nothing). Ends are compared by meaning through the binding (ENDS_AGREE).
 // DEFAULT_END_UNDER_A_READING (k-rust-a8's ruling, 2026-11-30, at kk:t410-two-priority-attributes
@@ -130,7 +132,7 @@
 // counts them, text entries and cases apart. A parameter's policy is read from the text entries'
 // defaults: a [default] (or a table of [[default]]) with a `policy` and no `reading`. A case is
 // counted although DEFAULT_END_RESTATES never compares it, and an entry under several readings
-// although it is counted `unchecked` for that: in each, the no-hypothesis document's end is
+// whether or not DEFAULT_END_RESTATES compares it: in each, the no-hypothesis document's end is
 // default_end (DEFAULT_MODE_DOCUMENT, CASE_DEFAULT_END), and that is what kore.k's run is compared
 // against, with no reading's end restating it.
 // ENDS_AGREE: two ends agree where they have one key and, for `open`, one set of ids; for `nomodel`,

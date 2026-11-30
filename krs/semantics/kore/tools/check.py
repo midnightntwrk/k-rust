@@ -1795,11 +1795,14 @@ def reading_default_end_faults(entry, directory, index, value, where, reading_en
 
 
 def restated_readings(entry):
-    """The names of the readings [ruling.kore.default_end] restates, as native/tools/expect.ts's
-    DEFAULT_END_RESTATES reads it: where the entry has its own [default] (or [[default]]) and
+    """The names of the readings whose [reading.kore.end] [ruling.kore.default_end] restates, as
+    native/tools/expect.ts's DEFAULT_END_RESTATES reads it: where the entry has its own [default]
+    (or [[default]]) and
     default_end is under exactly one parameter, one of that default's, the reading readings names
-    there; else none (no default, no default_end, a restatement under several readings, which
-    no one reading's end restates, or one under a policy's own name, k-rust-a8, 2026-11-30: the
+    there; else none (no default, no default_end, a restatement under several readings, where the
+    comparand is no reading's [reading.kore.end]: expect.ts compares it with the reading's
+    [reading.kore.default_end] where that reading carries one (DEFAULT_END_UNDER_A_READING), and
+    carrying none is no fault here, or one under a policy's own name, k-rust-a8, 2026-11-30: the
     end under the policy is the decided default's, which no one pick's end restates where its
     instances pick differently)."""
     kore = entry.get('ruling', {}).get('kore') if isinstance(entry.get('ruling'), dict) else None
