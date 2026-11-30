@@ -13,7 +13,7 @@ use crate::{
     },
     definition::BackendDefinition,
     evaluation::{EvaluationMode, with_evaluation},
-    open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope},
+    open_point::{NamedReadings, OpenPoint, ParameterReading, ReadingMode, ReadingScope},
     term::{Sort, Term, TermKind},
 };
 
@@ -177,7 +177,7 @@ fn string_to_token_of_a_text_that_names_no_element_has_no_value() {
 /// `String2MyInt("abc")` at a sort hooked `INT.Int`, declared `total`, is one integer no
 /// sentence names. A default-mode execution takes the default, records it, and leaves the
 /// application unevaluated as defined; a strict one stops at the application, taking no
-/// reading. A partial declaration's application is at the point too, and under the default it
+/// reading, unless granted the default, when it reads as the default-mode run. A partial declaration's application is at the point too, and under the default it
 /// is left unevaluated with its definedness unknown: the reading rests on `total`. `"07"` names
 /// the integer 7 and reads no point in either mode.
 #[test]
@@ -221,6 +221,25 @@ fn string_to_token_of_no_element_takes_unnamed_element_or_stops_strict() {
             "{pattern}: strict: {strict:?}"
         );
         assert!(readings.is_empty(), "{pattern}: strict: {readings:?}");
+        // A strict run granted the default takes it there and goes on, as a default-mode run.
+        let granted = {
+            let named = NamedReadings::from_ids(&["kk:t529-string2token-hooked-sort#unnamed-element"])
+                .expect("the default is a reading krust's code takes");
+            let scope = ReadingScope::enter_named(ReadingMode::Strict, named);
+            let result = with_evaluation(EvaluationMode::Execution, || {
+                evaluate_in_definition(&term(&definition, &pattern), &definition)
+                    .expect("evaluation should not stop")
+            });
+            (result, scope.readings())
+        };
+        assert_eq!(
+            granted,
+            (
+                default,
+                vec![ParameterReading::of(point, "unnamed-element")]
+            ),
+            "{pattern}: granted"
+        );
     }
     let seven = term(&definition, r#"\dv{SortMyInt{}}("7")"#);
     for mode in [ReadingMode::Default, ReadingMode::Strict] {

@@ -2397,7 +2397,8 @@ fn the_registered_hook_points_are_readings_not_marks() {
 /// `STRING.string2token` at `Int`, of a text naming no integer, is the open point
 /// string-to-token-no-element. A default-mode run takes its default `unnamed-element` and records
 /// it on every leaf, with no mark; the reading rests on a `total` declaration, so at this partial
-/// one the application is left unevaluated with its definedness unknown. A strict run stops
+/// one the application is left unevaluated with its definedness unknown, and the step splits on
+/// it. A strict run stops
 /// there, taking no reading. `tok("7")` names 7 and reads nothing. (Moved: an `outside-domain`
 /// mark on k-rust's `\bottom`.)
 #[test]
@@ -2405,10 +2406,17 @@ fn a_string_to_token_of_no_element_is_a_reading_not_a_mark() {
     let parameter = "string-to-token-no-element";
     let (kore, initial) = compile(OUTSIDE_BOTTOM, r#"tok("x")"#);
     let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
-    assert!(!leaves(&default).is_empty(), "{default:#}");
+    // Two leaves: the step under the application's definedness, stuck at `done(String2PInt("x"))`,
+    // and the start kept under its negation (`trivial`), where the rule applies with an undefined
+    // result, which takes rule-blocks-with-undefined-result's `applied-blocks`.
+    assert_eq!(leaves(&default).len(), 2, "{default:#}");
     for leaf in leaves(&default) {
-        assert!(
-            readings(leaf).contains(&(parameter.to_owned(), "unnamed-element".to_owned())),
+        assert_eq!(
+            readings(leaf),
+            [
+                applied_blocks(),
+                (parameter.to_owned(), "unnamed-element".to_owned())
+            ],
             "{default:#}"
         );
         assert!(marks(leaf).is_empty(), "{default:#}");
