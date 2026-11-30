@@ -1019,7 +1019,7 @@ fn the_passages_the_bytes_end_codec_rests_on_are_pinned() {
             ),
             strings(
                 "The writers write printable ASCII as itself",
-                "e317ce5698f333f38b3f7edc07fa4851448fe4b0ce312636005477000d920e13",
+                "9475749a7f2ee4b22a5344d28f435925de64d1c7b8c46997294f31abe81cf81b",
             ),
             passage(
                 "docs/compatibility.md",
