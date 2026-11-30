@@ -751,3 +751,10 @@ t143-int2float-zero-unnamed-taken = ["hooks"]
 t143-zero-product-sign-exact-value-sign-taken = ["defaults"]
 t143-round-zero-exact-value-sign-taken = ["defaults"]
 t90-midway-zero-sign-dropped = ["defaults"]
+# KDT821: kk:t821-float-max-min-formats (settled) at two formats: the operand itself where the values
+# differ, an unnamed one of the two where they are one value; a common format, an unnamed result, the
+# first operand and the wider format taken instead.
+t821-common-format-taken = ["hooks"]
+t821-values-differ-unnamed-taken = ["hooks"]
+t821-one-value-first-operand-taken = ["hooks"]
+t821-one-value-wider-format-taken = ["hooks"]

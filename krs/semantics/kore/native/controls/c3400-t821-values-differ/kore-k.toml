@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3400-t821-values-differ.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); max and min at (F, F) : F declared with
+#   hook{}("FLOAT.max") and hook{}("FLOAT.min"), function and not total, as K's text declares maxFloat and
+#   minFloat (domains.md:1622-1623); constructors go and c of four arguments, K-shaped; and the one
+#   rewrite axiom go => c(max(1.0, 2.0f), min(1.0, 2.0f), max(0.5f, -3.0), min(-3.0, 0.5f)), each literal a
+#   \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   1.0 and -3.0 are data of binary64 (no suffix), 2.0f and 0.5f data of binary32 (kk:t90-float-literal-forms
+#   (2); the suffix names the format, domains.md:1484-1490), none a zero, each exact in its format.
+#   The values, by kk:t821-float-max-min-formats (settled), its (3): at two finite floats of different
+#   formats whose values differ, maxFloat and minFloat are the operand of larger and of smaller value, that
+#   operand itself, of its own format; no sentence brings the two operands into one format (t821 (6)). 2
+#   is above 1, so max(1.0, 2.0f) is 2.0f and min(1.0, 2.0f) is 1.0; 1/2 is above -3, so max(0.5f, -3.0)
+#   is 0.5f and min(-3.0, 0.5f) is -3.0. Each application has that one value, so c of them is one element,
+#   and c is a constructor that no rule rewrites: the one successor of go is final
+#   (kk:t06-final-configuration). Each datum is written in its one spelling, of its own format. No open
+#   point bears (t821 has none; no operand is a zero, so kk:t290-float-literal-neg-zero does not), so the
+#   end is strict.
+#   What this control tells. A reader that brings the two operands into one format, the wider one (t821
+#   (6)'s reversal: the host's maxFloat and minFloat at two formats, mutation t821-common-format-taken,
+#   and t523-two-formats-called, which drops the one-format guard before the zero tests), writes 2.0 and 0.5 of binary64 at the first and third arguments; a reader that takes the result for a
+#   datum the text does not name (mutation t821-values-differ-unnamed-taken) writes the four applications.
+#   Before KDT821, with t523 (5) leaving the pair unruled, kore.k answered
+#   KK-WAVE0-S2-FLOAT-POINT-UNREAD here.
+
+[inputs]
+DEF = { "$file" = "c3400-t821-values-differ.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3400-T821-VALUES-DIFFER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2.0p24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.5p24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-3.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

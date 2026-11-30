@@ -17208,20 +17208,40 @@ module KORE-NATIVE
   //     t814-two-zeros-sign-unnamed), never the host's zero, whose sign would be its own choice. ==Float
   //     is true at both pairs (1636-1638) and cannot tell one zero twice from the two zeros, so the test
   //     is of the signs (signFloat, 1532-1536, a zero's sign being part of its datum).
-  // Two formats, a NaN and a token are not ruled (t523 (5), t814 (7)): ticketFloatPointUnread, or the
-  // operand's ticket. Dispatched by Bool (fMaxMinBy, fMaxMinZ, fMaxMinZZ), so no two rules overlap.
+  // At two finite data of two formats, by kk:t821-float-max-min-formats (settled, 2026-11-30), every
+  // number literal being finite (fVal), zeros included:
+  //   - values that differ: the operand of larger (smaller) value, that operand itself, of its own
+  //     format (t821 (3): maxFloat(1.0, 2.0f) is 2.0f, minFloat(0.0f, 1.0) the datum 0.0f names). Which
+  //     operand is the comparison of the two values, the host's <Float, which kk:t144-float-comparisons
+  //     (1) reads at two numbers of any formats (as fCmp asks it). kore.k writes the operand itself and
+  //     never asks the host's maxFloat or minFloat there: no sentence brings the two operands into one
+  //     format (t821 (6)), and a host that does so would write a datum of a format the result does not
+  //     have (rules t821-values-differ-first-operand, t821-values-differ-second-operand);
+  //   - one value (==Float, t144 (1), true at the two zeros too): the result is one of the two operands,
+  //     a datum of that value, and the text names neither datum nor format (t821 (4); at the zeros (5)).
+  //     maxFloat is a function, so the application is one element of the two, the text naming none:
+  //     the unnamed application hUnnamed (rule t821-one-value-datum-unnamed), never the host's datum,
+  //     nor an order of formats, which no sentence states.
+  // A NaN and a token are not ruled (t523 (5), t814 (7), t821 (7)): the operand's ticket. Dispatched by
+  // Bool (fMaxMinBy, fMaxMinZ, fMaxMinZZ, fMaxMinTwo), so no two rules overlap.
   // Alternatives: t814-zero-beside-number-unnamed-taken, t814-zero-sign-by-value-taken,
-  // t814-one-zero-twice-unnamed-taken, t814-two-zeros-ordered-taken (MUTATIONS.toml).
+  // t814-one-zero-twice-unnamed-taken, t814-two-zeros-ordered-taken; t821-common-format-taken and
+  // t523-two-formats-called (the host at two formats, t821 (6)'s common format), t821-values-differ-unnamed-taken,
+  // t821-one-value-first-operand-taken, t821-one-value-wider-format-taken (MUTATIONS.toml).
   syntax HVal ::= fMaxMin(Bool, FDat, FDat)         [function, total, symbol(fMaxMin)]     // max, the operands
                 | fMaxMinBy(Bool, Bool, Float, Float) [function, total, symbol(fMaxMinBy)] // one format and no zero, max
                 | fMaxMinZ(Bool, Bool, Bool, Float, Float) [function, total, symbol(fMaxMinZ)]  // one format, both zeros, max
                 | fMaxMinZZ(Bool, Bool, Float, Float) [function, total, symbol(fMaxMinZZ)] // one sign, max
+                | fMaxMinTwo(Bool, Bool, Float, Float) [function, total, symbol(fMaxMinTwo)] // two formats: one value, the second operand
   rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)
   rule fMaxMin(_, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
   rule [t523-max-host]: fMaxMinBy(true, true, X, Y)  => hFloat(maxFloat(X, Y))
   rule [t523-min-host]: fMaxMinBy(true, false, X, Y) => hFloat(minFloat(X, Y))
   rule fMaxMinBy(false, Max, X, Y) => fMaxMinZ(fOneFmt(X, Y), X ==Float 0.0 andBool Y ==Float 0.0, Max, X, Y)
-  rule fMaxMinZ(false, _, _, _, _) => hTicket(ticketFloatPointUnread())
+  rule fMaxMinZ(false, _, Max, X, Y) => fMaxMinTwo(X ==Float Y, Max ==Bool (X <Float Y), X, Y)
+  rule [t821-values-differ-second-operand]: fMaxMinTwo(false, true, _, Y) => hFloat(Y)
+  rule [t821-values-differ-first-operand]: fMaxMinTwo(false, false, X, _) => hFloat(X)
+  rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, _, _) => hUnnamed
   rule [t814-zero-beside-number-max]: fMaxMinZ(true, false, true, X, Y)  => hFloat(maxFloat(X, Y))
   rule [t814-zero-beside-number-min]: fMaxMinZ(true, false, false, X, Y) => hFloat(minFloat(X, Y))
   rule fMaxMinZ(true, true, Max, X, Y) => fMaxMinZZ(signFloat(X) ==Bool signFloat(Y), Max, X, Y)
