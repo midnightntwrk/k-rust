@@ -2406,6 +2406,81 @@ fn kore_simplify_of_a_string_to_token_of_no_element_takes_unnamed_element_and_st
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A definition importing K's `KVAR` (`substitution.md`), with `String2KVar` and `freshKVar`.
+const STRING_TO_KVAR_DEFINITION: &str = r#"
+requires "substitution.md"
+module KV
+  imports KVAR
+  imports INT
+  imports STRING
+  configuration <k> $PGM:KVar </k>
+endmodule
+"#;
+
+/// KVar is a sort of identifiers (kk:t742-kvar-sort (2)-(3)), so `String2KVar("1x")`, and
+/// `freshKVar(-1)`, which is `String2KVar("_-1")` by its rule, name no KVar: each is the open
+/// point string-to-token-no-element (kk:t529-string2token-hooked-sort), as `String2MyInt("abc")`
+/// is at Int. `kore-simplify` in default mode records `unnamed-element` and leaves the
+/// application unevaluated; with `--strict-readings` it stops there, taking no reading.
+/// `String2KVar("x1")` and `freshKVar(3)` are the KVars `x1` and `_3`, reading nothing.
+#[test]
+fn kore_simplify_of_a_string_to_kvar_of_no_identifier_takes_unnamed_element_and_strict_stops() {
+    let (root, definition) = fixture();
+    fs::write(&definition, STRING_TO_KVAR_DEFINITION).unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_krun(&definition, &["--main-module", "KV"], &compiled);
+    let definition = compiled.join("definition.kore");
+    let string2kvar = |text: &str| {
+        format!(
+            r#"LblString2KVar'LParUndsRParUnds'KVAR-COMMON'Unds'KVar'Unds'String{{}}(\dv{{SortString{{}}}}("{text}"))"#
+        )
+    };
+    let fresh = |counter: &str| {
+        format!(
+            r#"LblfreshKVar'LParUndsRParUnds'KVAR-COMMON'Unds'KVar'Unds'Int{{}}(\dv{{SortInt{{}}}}("{counter}"))"#
+        )
+    };
+    let pattern = root.join("pattern.kore");
+    for (application, named) in [(string2kvar("x1"), "x1"), (fresh("3"), "_3")] {
+        fs::write(&pattern, &application).unwrap();
+        for strict in [false, true] {
+            let (output, readings) = kore_simplify_readings(&definition, "KV", &pattern, strict);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{application}: {stderr}");
+            let stdout: String = String::from_utf8(output.stdout)
+                .unwrap()
+                .split_whitespace()
+                .collect();
+            assert!(
+                stdout.contains(&format!(r#"\dv{{SortKVar{{}}}}("{named}")"#)),
+                "{application}: {stdout}"
+            );
+            assert!(readings.is_empty(), "{application}: {readings:?}");
+        }
+    }
+    for application in [string2kvar("1x"), fresh("-1")] {
+        fs::write(&pattern, &application).unwrap();
+        let (output, readings) = kore_simplify_readings(&definition, "KV", &pattern, false);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{application}: {stderr}");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            stdout.contains("LblString2KVar") && !stdout.contains("SortKVar{}}("),
+            "{application}: {stdout}"
+        );
+        assert!(reading_warnings(&stderr).is_empty(), "{stderr}");
+        assert_eq!(
+            readings,
+            ["string-to-token-no-element=unnamed-element"],
+            "{application}: {stderr}"
+        );
+        let (strict, readings) = kore_simplify_readings(&definition, "KV", &pattern, true);
+        assert_open_point_halt(&strict, "string-to-token-no-element");
+        assert!(readings.is_empty(), "{application}: {readings:?}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// Rules that distinguish the binary64 value 1.0 and the p113x15 value 1.0 from every other value
 /// of their formats (repro `map-set-choice-difference-hooks/r2/fq.k`).
 const FLOAT_SPELLINGS: &str = r#"
