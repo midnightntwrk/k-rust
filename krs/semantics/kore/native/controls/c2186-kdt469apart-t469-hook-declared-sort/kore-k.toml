@@ -1,0 +1,55 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2186-kdt469apart-t469-hook-declared-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane T469PSIG: r|-> at a signature K's text does not state, T469FIX3's probe psig made a control.
+#   The text: c2095-kdt469apart-t469-ranges-apart's, renamed, with one change: elem, hooked
+#   RANGEMAP.elementRng with function{}() and injective{}(), is declared at (Range, N) : R, its value
+#   argument at N (hooked INT.Int) where K's r|-> takes KItem (domains.md:525). K's text does not state
+#   RANGEMAP.elementRng at that signature (kk:t405-hook-attribute [ruling.kore] (2)), so no convention
+#   equation of t405 heads elem: the production is kk:t207-hook-result-sort (7)'s. Write m1 for
+#   elem([0, 1), 1) and m2 for elem([0, 1), 2); the start is g(m1, m2), beside the one rewrite axiom
+#   g(X, X) => b.
+#   The default end, under the registry's hook-carries (parameter hook-at-declared-sort, decided; a8's
+#   ruling of 2026-11-30 that it governs here). A production of the text's own at sorts at which K's
+#   text does not state its hook is the library operation at its declared signature, its arguments and
+#   result taken at the declared sorts (t207's hook-carries). So elem is RANGEMAP.elementRng at
+#   (Range, N) : R, and kk:t469-rangemap-element-choice-writings's point governs it as at a signature
+#   t405 (2) covers. 1 and 2 are elements of N, two different Int values, which the injection into
+#   KItem keeps apart (kk:t399-inj-coherence-convention (3)); each element is at a proper Int range, so
+#   by t469 (1) m1 is the range map binding the key 0 to 1 and m2 the one binding 0 to 2, both elements
+#   of R, RANGEMAP.RangeMap's domain by its sort hook (so t207's scope note at (7), a library value
+#   outside the declared result sort, is not met). A range map binds each key to one value
+#   (kk:t467-rangemap-inclusion (2)), so m1 and m2 are two different range maps in every model, under
+#   every reading of t469's point injective-attribute: (1) states it, not the attribute, as at
+#   c2096-kdt469apart-t469-no-attribute. g(X, X) holds an element of S only where both arguments are one
+#   element X denotes (kk:t17-nonlinear), so the rule does not apply, no other rule exists, and the start
+#   is final (kk:t06-final-configuration): the [default_end] is {g(m1, m2)}, the end c2095's and c2096's
+#   texts give at the covered signature.
+#   The strict end. Under t207's rest, elem's value at this signature is not stated: each interpretation
+#   gives an element of R, or none. The end then turns on what the attribute injective states at elem,
+#   the symbol carrying function{}() and hooked RANGEMAP.elementRng, K's r|->, so read by t469 (its scope
+#   key, (3)). Under t469's default injectivity-unless-equated no sentence heads an equation with elem
+#   there (t405 (2) covers no such signature, and rest carries no hook to it), so the attribute states
+#   elem's no confusion: m1 and m2, where both have values, are two elements, and in each model the end
+#   is {g(m1, m2)}, or {} where the start denotes nothing. Under t469's injective-gloss the attribute adds
+#   nothing, and some model gives m1 and m2 one element, where g(X, X) applies and the end is {b}. So two
+#   assignments that differ only at t207's point (hook-carries and rest, both under injective-gloss) give
+#   different ends, and two that differ only at t469's (injectivity-unless-equated and injective-gloss,
+#   both under t207's rest) do: the strict end is open on both (../SCHEMA.md 2.3). Under hook-carries
+#   every reading of t469 gives the default end.
+#   What kore.k does. It does not carry RANGEMAP.elementRng to a declared signature K's text does not
+#   state, and answers KK-WAVE0-S2-HOOK (krust krun of a fresh kcompile of kore.k at 6e99e2002d, and
+#   answer.ts, T469PSIG). That is the gap TICKETS.toml names KK-HOOK-DECLARED-SORT-UNREAD (NOT BUILT),
+#   behind which this control's expectation stands waived (FLOW.toml).
+
+[inputs]
+DEF = { "$file" = "c2186-kdt469apart-t469-hook-declared-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2186-KDT469APART-T469-HOOK-DECLARED-SORT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

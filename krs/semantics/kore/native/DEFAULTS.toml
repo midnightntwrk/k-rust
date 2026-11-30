@@ -1206,9 +1206,12 @@ labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
 # kk:t761 (5))
 # kore.k answers a ticket (T469FIX), so it rests on a mutation waiver (FLOW.toml), its equivalence
 # argument with the owner; injective-gloss adds no sentence, as the default does at r|-> at every
-# signature kk:t405 [ruling.kore] (2) covers, so no edit expresses it and it has no mutant. At a
-# signature (2) does not cover the attribute is kk:t801-injective-function-symbol's point, not
-# t469's (a8, 2026-11-30, SMALLFIX; READINGS-BASELINE.toml).
+# signature kk:t405 [ruling.kore] (2) covers, and at one it does not cover under the decided
+# hook-carries (kk:t207-hook-result-sort (7)), where the symbol is RANGEMAP.elementRng at its declared
+# sorts and t469's point governs as at a covered one (a8, 2026-11-30, T469PSIG), so no edit expresses
+# it and it has no mutant. At such a signature kore.k answers KK-WAVE0-S2-HOOK now (TICKETS.toml,
+# KK-HOOK-DECLARED-SORT-UNREAD; native/controls/c2186-kdt469apart-t469-hook-declared-sort;
+# READINGS-BASELINE.toml).
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-element-injective"
