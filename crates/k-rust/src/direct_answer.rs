@@ -377,7 +377,9 @@ pub fn start_reason(condition: Condition) -> Reason {
         | Condition::OperandSort
         | Condition::BinderSort => Reason::Refused(START_NOT_VALID_PATTERN),
         Condition::UnlistedSortVariable => Reason::Unsupported(tickets::START),
-        Condition::RawCharacterInLiteral => Reason::Refused(condition.entry()),
+        Condition::RawCharacterInLiteral | Condition::ControlCharacterInLiteral => {
+            Reason::Refused(condition.entry())
+        }
         Condition::DuplicateModule
         | Condition::DifferingDuplicate
         | Condition::IdenticalDuplicate
@@ -937,7 +939,7 @@ fn class_and_row(class: &str, row: Option<&str>) -> String {
 /// # Errors
 /// [`DirectFailure`] for a parameter the registry does not name: a defect of krust.
 pub fn reading_id(parameter: &str, reading: &str) -> Result<String, DirectFailure> {
-    let named = k_rust_backend::open_point::Parameter::named(parameter).ok_or_else(|| {
+    let named = k_rust_backend::open_point::Parameter::listed(parameter).ok_or_else(|| {
         DirectFailure(format!(
             "a reading of {parameter}, which krust's registry does not name"
         ))
