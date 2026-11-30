@@ -2712,7 +2712,7 @@ misunderstanding = "kk:t143-float-special-operands's point abs-nan is taken at i
 
 [[mutation]]
 id = "t143-neg-nan-rest-taken"
-misunderstanding = "kk:t143-float-special-operands's point neg-nan is taken at its reading rest: --Float at a NaN is the value an interpretation gives, one Float (--Float is total, domains.md:1562) that no sentence names and none states to be a NaN, the unnamed application of which nothing is read back (hUnnamed), against the registry's decided default neg-nan (parameter float-neg-nan, measured: a NaN of the operand's format, its datum left unnamed by nan-sign-after-negation's rest). The edit is at the rule t143-neg-nan-of-format (kore.k, FLOATSLICE, fNeg). native/controls/c1786-kdfollowd-t143-neg-nan-compare kills it: {c(false)} under the default, ==Float being false at every NaN (kk:t144-float-comparisons (2)); taken, eq at the unnamed argument keeps the ticket KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile and answer.ts, KDFOLLOWD). native/controls/c980-kdweaker-keq-neg-nan-number rests on the same default but does not kill it: ==K over the unnamed value is the unnamed application under both, its expectation waived (KK-UNNAMED-DATA)"
+misunderstanding = "kk:t143-float-special-operands's point neg-nan is taken at its reading rest: --Float at a NaN is the value an interpretation gives, one Float (--Float is total, domains.md:1562) that no sentence names and none states to be a NaN, the unnamed application of which nothing is read back (hUnnamed), against the registry's decided default neg-nan (parameter float-neg-nan, measured: a NaN of the operand's format, its datum left unnamed by nan-sign-after-negation's rest). The edit is at the rule t143-neg-nan-of-format (kore.k, FLOATSLICE, fNeg). native/controls/c1786-kdfollowd-t143-neg-nan-compare kills it: {c(false)} under the default, ==Float being false at every NaN (kk:t144-float-comparisons (2)); taken, eq at the unnamed argument keeps the ticket KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile and answer.ts, KDFOLLOWD). native/controls/c980-kdweaker-keq-neg-nan-number rests on the same default: since UNNAMEDDATA kore.k reads the NaN's class there and ends at {c(false)}, and taken, ==K over a value of no class is the unnamed application (by the rules, not measured; before UNNAMEDDATA the expectation was waived under KK-UNNAMED-DATA)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t143-neg-nan-of-format]: fNeg(fNaN(N, M)) => fNegNaN(N, M)'''
@@ -4951,3 +4951,29 @@ misunderstanding = "kk:t764-array-sort's reading maps is taken: two arrays are o
   file = "kore.k"
   find = '''rule [t764-rest-keeps-models]: t764MapsAt(_:Facts, _:KoreSymbolId) => false'''
   replace = '''rule [t764-rest-keeps-models]: t764MapsAt(Fa:Facts, C:KoreSymbolId) => t764ArrHead(Fa, C) andBool valuedAt(Fa, C)'''
+
+# UNNAMEDDATA (KK-UNNAMED-DATA): an unnamed value matched against a literal, read by the data the
+# value can be (kore.k, unnClassMatch beside dvMatch).
+[[mutation]]
+id = "t143-unnamed-nan-class-unread"
+misunderstanding = "A NaN of a format whose datum no sentence names (hNaNAny: kk:t143-float-special-operands's decided neg-nan and abs-nan) is matched against a number literal as an unnamed value of no class: the verdict is left to which element the value is, though isNaN, a total function, is true at every NaN and false at every number (domains.md:1541, 1544; kk:t141-float-thin-formats (4)), so no NaN is a number's element. The edit is at the rule t143-unnamed-nan-class-apart (kore.k, unnClassMatch). native/controls/c980-kdweaker-keq-neg-nan-number kills it: {c(false)} under the default; taken, ==K over the unnamed NaN is the unnamed application c(eqk(...)). native/controls/c3481-unnamed-neg-nan-number-rule kills it: {c(neg(NaN))} under the default; taken, the conditioned list of c(neg(NaN)) cut by c(1.0) and e under their meet [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-unnamed-nan-class-apart]: unnClassMatch(hNaNAny(N, M), dvLitFloat(D)) => unnNaNVs(N, M, D)'''
+  replace = '''rule [t143-unnamed-nan-class-apart]: unnClassMatch(hNaNAny(_, _), dvLitFloat(_)) => unnWhich(true)'''
+
+[[mutation]]
+id = "t143-unnamed-zero-class-unread"
+misunderstanding = "A zero of a format whose sign no sentence names (hZeroAny: kk:t247-float-round-integral (4), FLOATZERO's t531, t532, t725) is matched against a nonzero number literal as an unnamed value of no class: the verdict is left to which element the value is, though both zeros compare unequal to every nonzero number under ==Float (domains.md:1636-1638), a function, so neither zero is the literal's element. The edit is at the rule t143-unnamed-zero-class-apart (kore.k, unnClassMatch). native/controls/c3483-unnamed-floor-zero-number-rule kills it: {c(floor(0.5))}; taken, the conditioned list of c(floor(0.5)) cut by c(1.0) and e under their meet [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-unnamed-zero-class-apart]: unnClassMatch(hZeroAny(N, M), dvLitFloat(D)) => unnZeroVs(N, M, D)'''
+  replace = '''rule [t143-unnamed-zero-class-apart]: unnClassMatch(hZeroAny(_, _), dvLitFloat(_)) => unnWhich(true)'''
+
+[[mutation]]
+id = "t423-unnamed-inspected-apart-taken"
+misunderstanding = "An unnamed value whose class leaves a match against a literal to which member it is (a NaN against a NaN literal of its format, a zero against a zero of its format, an unnamed value of no class against a literal kore.k reads) is taken apart from the literal, as though no member could be the literal's element: the inspecting step is dropped where kk:t423-unstated-fact-conditional-end conditions the end on whether the state meets the left side (../SCHEMA.md 2.3, \"A value the text names none of\"). The edit is at the rule t423-unnamed-inspected-which (kore.k, unnWhich). native/controls/c3482-unnamed-neg-nan-literal-rule kills it: the conditioned list of c(neg(NaN)) cut by c(NaN) and e under their meet; taken, {c(neg(NaN))} alone [premise: silent]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t423-unnamed-inspected-which]: unnWhich(true) => undecided(silentAnswer())'''
+  replace = '''rule [t423-unnamed-inspected-which]: unnWhich(true) => apart'''

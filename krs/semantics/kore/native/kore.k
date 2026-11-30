@@ -9416,9 +9416,11 @@ module KORE-NATIVE
   // only where the matcher's undecided answer is one an unnamed value gives (unnLeafAnswer: ticketDvMatch
   // against a \dv, silentAnswer against another head, unnamedApart); any other answer (an open point,
   // a missing fact) stands, as where ==K's one value is not stated (unnTotal: the matcher's answer).
-  // The matcher does not read which data an unnamed value may be, so where a sentence decides the
-  // equality through them (neg-nan's NaN against a number, false) the answer is the unnamed
-  // application too, a weaker end. A match the facts decide (matched, apart) is read as before (keqBy).
+  // Where a sentence decides the equality through which data an unnamed value may be (neg-nan's NaN
+  // against a number, false), the matcher reads that class against a Float literal (unnClassMatch,
+  // beside dvMatch, lane UNNAMEDDATA) and the match is decided (apart), so ==K is read by keqBy; against
+  // anything else no class is read and the answer is the unnamed application, a weaker end
+  // (KK-UNNAMED-DATA). A match the facts decide (matched, apart) is read as before (keqBy).
   syntax HArgs ::= "hargsUnnamed" [symbol(hargsUnnamed)]   // each argument a literal or an unnamed value, one at least unnamed
                  | hargsUnnKeq(Answer) [symbol(hargsUnnKeq)]   // ==K over an unnamed value the facts leave undecided, the matcher's answer
   syntax Bool ::= unnLeafAnswer(Answer) [function, total, symbol(unnLeafAnswer)]

@@ -740,3 +740,8 @@ t562-round-same-width-identity-taken = ["hooks"]
 # NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
 # decided default rest (registry row array-value-identity).
 t764-maps-taken = ["defaults"]
+# UNNAMEDDATA: an unnamed NaN or zero read without its class against a number literal (isNaN, ==Float);
+# an unnamed value whose class leaves the match open taken apart, its inspecting step dropped.
+t143-unnamed-nan-class-unread = ["hooks"]
+t143-unnamed-zero-class-unread = ["hooks"]
+t423-unnamed-inspected-apart-taken = ["silent"]
