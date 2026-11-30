@@ -1715,7 +1715,10 @@ mod kink_tier {
             let sum_case = case("1 + 2", "ends = [\"<k> 4 </k>\"]");
             let choice_case = case("choose", "ends = [\"<k> 1 </k>\", \"<k> 2 </k>\"]");
             let one_case = case("1 + 1", "ends = [\"<k> 2 </k>\"]");
-            let mut cases = vec![("sum.toml", sum_case.as_str()), ("choice.toml", &choice_case)];
+            let mut cases = vec![
+                ("sum.toml", sum_case.as_str()),
+                ("choice.toml", &choice_case),
+            ];
             if counting {
                 cases.push(("one.toml", &one_case));
             }

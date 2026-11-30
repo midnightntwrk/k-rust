@@ -19,8 +19,8 @@
 #      the compiled kore.k at each of N1's library hooks) are the catalogue's undescribed hooks, and
 #      its world-dependent hooks (worldClass) are N1's hooks of class W, the two sets disjoint, both
 #      computed from this tree (n1.ts's treeHookSets), not read from N1.json;
-#   4. n3/n3.ts --check, under bun: N3.json is current; and ../n1/n1.ts --check, under bun: n1 runs
-#      on this tree (N1.json's staleness is reported as information, n1/README.md);
+#   4. n3/n3.ts --check and ../n1/n1.ts --check, under bun: N3.json is current; n1 runs, and N1.json's staleness is
+#      reported, not failed (n1-refresh.sh regenerates it on main as a forward step);
 #   5. parse-cases.sh, with KRUST the krust built here: kore-syntax.k parses each of its accept
 #      cases and refuses each of its reject cases (decided by its exit status alone).
 # It prints one line per check and exits 1 when any check fails, 2 when a build fails.
