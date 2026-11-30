@@ -4561,7 +4561,13 @@ module KORE-NATIVE
         => judging(Cx, Rs, Sg [ pCond <- C ], T, judgeReqs(Cx, Sg [ pCond <- C ], condResults(Cx, Sg [ pCond <- C ], Rs, T)), Q, Seen, Fs, FL) ... </k>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => explore(Cx, Rs, Sg, ListItem(cst(T, condsOf(Sg))) Q, Seen, Fs, FL) ... </k>
-    requires pCond in_keys(Sg)
+    requires pCond in_keys(Sg) andBool freeVars(T, .Set) ==K .Set
+  // A queued state that holds a free variable of the start (section 4b: a successor read as the start
+  // is) once a ground state has split the run: its verdicts would be judged without ngSteps's guards
+  // and its finals written with the start's variables renamed as bound ones (condAlpha), so the end,
+  // conditioned both on the split and on the valuation, is not built: KK-WAVE0-S2-NONGROUND.
+  rule <k> explore(_, _, Sg, ListItem(T:KorePattern) _, _, _, _) => ended(stopEnd(unsupported(ticketNonGround()))) ... </k>
+    requires pCond in_keys(Sg) andBool freeVars(T, .Set) =/=K .Set
 
   // The verdicts at a state under conditions: a ground left side with no requires that the state's
   // predicates say it meets is matched ([t14-condnf-decided]), one it is cut by, or whose cut a
