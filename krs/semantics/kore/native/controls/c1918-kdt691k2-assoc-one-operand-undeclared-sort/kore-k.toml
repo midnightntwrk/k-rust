@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1918-kdt691k2-assoc-one-operand-undeclared-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts T and R, a symbol cat{X}(X, X) : X with one sort parameter and no attribute, and
+#   constructors b : T, go : R, r(T) : R and done : R, with kompile's one-value, injectivity,
+#   no-confusion and no-junk axioms for them. Two rewrite axioms: go => r(\left-assoc{}(cat{U}(b))) and
+#   r(b) => done. No sentence declares the sort U; the head is written with one sort argument, as many
+#   as cat's declaration has parameters.
+#   What the chain stands for. \left-assoc{}(cat(P1)) stands for its operand P1 (kk:t691-assoc-chain
+#   (1)(e)), and by k-rust-a8's ruling (b) on KDT691K a head whose sort arguments name an undeclared sort
+#   is judged as the bare application cat{U}(b) is, by the validity conditions on that application.
+#   Validity. The application cat{U}(b) names the sort U, which has no declaration in the module's scope,
+#   so it fails pattern condition 3 (kk:t417-undeclared-use). The text fails no condition that kore.k
+#   decides before it: no name is declared twice, cat's sort variable X is in its sentence's list and
+#   the axioms use none, the chain has an operand, there is no import, and every sort of a symbol sentence
+#   is declared or a parameter. A text that is not valid is refused, naming the entry that rules the
+#   condition, whatever its run would be. The end is refused("kk:t417-undeclared-use").
+#   What this control tells. Keeping the chain's ticket at such a head answers KK-WAVE0-S2-ASSOC; reading
+#   the chain as b and ignoring its head makes the text valid, with the end {done} (go => r(b), r(b) =>
+#   done).
+
+[inputs]
+DEF = { "$file" = "c1918-kdt691k2-assoc-one-operand-undeclared-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1918-KDT691K2-ASSOC-ONE-OPERAND-UNDECLARED-SORT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t417-undeclared-use\\\"\",\"String\"))" } }]

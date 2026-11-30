@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c1917-kdt691k2-assoc-one-operand-undeclared-symbol
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C1917-KDT691K2-ASSOC-ONE-OPERAND-UNDECLARED-SYMBOL"
+argument = '''
+The text, K-shaped: sorts S, T and R, constructors p(S, S) : S, a : S, b : T, go : R, r(T) : R and
+done : R, with kompile's one-value, injectivity, no-confusion and no-junk axioms. Two rewrite axioms:
+go => r(\right-assoc{}(q(b))) and r(b) => done. No sentence of the text declares q.
+What the chain stands for. \right-assoc{}(q(P1)) stands for its operand P1 (kk:t691-assoc-chain (1)(e)),
+and by k-rust-a8's ruling (b) on KDT691K a head with no declaration is judged as the bare application
+q(b) is, by the validity conditions on that application.
+Validity. The application q(b) applies a symbol with no declaration in the module's scope, so it fails
+pattern condition 3 (kk:t417-undeclared-use). The text fails no condition that kore.k decides before
+it: no name is declared twice, the axioms use no sort variable and bind none, the chain has an operand,
+there is no import, and every sort of a symbol sentence is declared. A text that is not valid is
+refused, naming the entry that rules the condition, whatever its run would be. The end is
+refused("kk:t417-undeclared-use").
+What this control tells. Keeping the chain's ticket at such a head answers KK-WAVE0-S2-ASSOC; reading
+the chain as b and ignoring its head makes the text valid, with the end {done} (go => r(b), r(b) =>
+done).
+'''
+
+[[end]]
+refused = "kk:t417-undeclared-use"
