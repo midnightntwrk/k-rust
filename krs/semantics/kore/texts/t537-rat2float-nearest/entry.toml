@@ -69,6 +69,13 @@ also avoids the double-rounding that is present in `ceilFloat` and `floorFloat`
 if the nearest integer is not representable in the specified floating-point
 type.'''
 
+[[default]]
+parameter = "rat2float-above-range"
+point = "above-range"
+reading = "overflow-to-infinity"
+decided_by = "KCore"
+reason = "Rat2Float(r, P, E) is the float of the format nearest r (rat.md:73-75), and every reading states it so up to MAX plus half a unit in MAX's last place (kk:t537-rat2float-nearest (4)). At and above that threshold \"nearest\" parts as at a literal. The format is \"represented like an IEEE754 floating-point type\" (domains.md:1481-1483), and in that representation the nearest value is IEEE 754's rounding to nearest, under which such a magnitude overflows to the infinity of r's sign: overflow-to-infinity. nearest-finite reads \"nearest\" as least distance over the finite floats and saturates at MAX, which IEEE rounding never does. It would also make Rat2Float(r, P, E) one value for every r past the threshold, however far. Rat2Float brings an exact value into a format as a literal does, and FLOAT rounds one way throughout: the literal past the threshold (row float-literal-above-range), Int2Float and roundFloat (row float-inexact-conversion) and an operation's result (row float-inexact-arithmetic-rounding) all overflow there. So Rat2Float(2^128, 24, 8) is Infinityf, as the literal 2^128 written at binary32 and Int2Float(2^128, 24, 8) are, and a rational and the float it converts to keep their order against every finite float. Neither backend is measured."
+
 [[reading]]
 name = "overflow-to-infinity"
 points = ["above-range"]

@@ -12,11 +12,12 @@
 #   The values. Rat2Float's equations give the hook its value at the numerator and positive denominator of
 #   the rational in RAT's canonical form (rat.md:227-228), -1 / 2^151 and 1 / 2^150 being in that form, and
 #   24, 8 binary32's fields. The hook gives what K's text states of Rat2Float (kk:t537-rat2float-nearest,
-#   settled, (4), a8 2026-11-30): below the least normal float the rational rounds to nearest, ties to
+#   (4), a8 2026-11-30, stated under both readings of its one open point, above-range, which no
+#   argument here reaches): below the least normal float the rational rounds to nearest, ties to
 #   even, among the subnormal floats and the zero of its sign. binary32's least subnormal float is 2^-149,
 #   its significand 1, odd. -2^-151 is a quarter of it from -0.0f and three quarters from -2^-149, so its
-#   value is -0.0f, the zero of its sign (t537's point). 2^-150 is halfway between 0.0f (significand 0,
-#   even) and 2^-149 (odd), so its value is 0.0f (t537's point).
+#   value is -0.0f, the zero of its sign (t537's reason, above). 2^-150 is halfway between 0.0f
+#   (significand 0, even) and 2^-149 (odd), so its value is 0.0f (t537's reason, above).
 #   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
 #   final (kk:t06-final-configuration). The end is {c(-0.0p24x8, 0.0p24x8)}, settled.
 #   What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float, so kore.k
