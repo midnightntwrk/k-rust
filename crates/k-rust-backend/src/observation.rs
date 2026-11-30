@@ -449,6 +449,8 @@ impl Selectors {
 /// catalog would decide an image or a field on k-rust's element of it.
 fn plain(rule: &RewriteRule) -> bool {
     rule.computed_attributes.open_literals.is_empty()
+        // Nor one resting on a reading of its K text (`RuleAttributes::frontend_readings`).
+        && !rule.attributes.rests_on_readings()
         && rule.attributes.executable
         && rule.attributes.concreteness == crate::rule::Concreteness::Unconstrained
         && rule.ensures.is_empty()

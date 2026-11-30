@@ -49,6 +49,12 @@ pub(super) struct RuleEmissionContext<'a, 'definition> {
     pub injector: &'a SortInjector<'definition, 'definition>,
     pub converter: &'a TermConverter<'definition, 'definition>,
     pub module_rules: &'a [Sentence],
+    /// The modality the emitted module's own `one-path` or `all-path` attribute gives its claims.
+    pub module_reachability: Option<ReachabilityMode>,
+    /// The modality of a claim that neither it nor the module marks
+    /// ([`ModuleToKoreOptions::default_claims_to_all_path`]): krust's reading of
+    /// `claim-without-path-attribute`, which the claim then lists
+    /// ([`KoreAttribute::ClaimReadings`]).
     pub default_reachability: Option<ReachabilityMode>,
     /// The claims of every production of `productions`; the equation-head check reads them.
     pub roles: &'a SymbolRoles,
@@ -68,6 +74,7 @@ pub(super) fn emit_rule_or_claim(
         injector,
         converter,
         module_rules,
+        module_reachability,
         default_reachability,
         roles,
         condition_form,
@@ -219,7 +226,27 @@ pub(super) fn emit_rule_or_claim(
             Ok(free_names([&left, &right]))
         })?
     };
-    if let Some(mode) = reachability_mode(attributes).or(*default_reachability) {
+    // The readings of KCore's open parameters this emission takes at points of the K text the
+    // KORE does not show, which the claim lists for its proof ([`KoreAttribute::ClaimReadings`]).
+    let mut readings = Vec::new();
+    let written_reachability = reachability_mode(attributes).or(*module_reachability);
+    // A claim neither it nor its module marks one-path or all-path states no claim type of its
+    // own (kk:t230-claim-reading (d)); the modality written here is the reading
+    // `claim-all-path` of `claim-without-path-attribute`, so the claim states what it states
+    // under that reading only.
+    if claim
+        && written_reachability.is_none()
+        && *default_reachability == Some(ReachabilityMode::AllPath)
+    {
+        readings.push(k_rust_backend::open_point::CLAIM_ALL_PATH);
+    }
+    // A claim that does not mention the generated counter says nothing of it (kk:t230-claim-reading
+    // (e)); the right side's counter bound by an existential, which `resolve_fresh_constants`
+    // wrote and marked, is the reading `counter-any` of `claim-unmentioned-counter`.
+    if claim && attributes.has(AttributeKey::ClaimUnmentionedCounter) {
+        readings.push(k_rust_backend::open_point::CLAIM_COUNTER_ANY);
+    }
+    if let Some(mode) = written_reachability.or(*default_reachability) {
         right = Pattern::Application {
             symbol: Symbol {
                 name: match mode {
@@ -251,7 +278,11 @@ pub(super) fn emit_rule_or_claim(
             right: Box::new(right),
         }
     };
-    let attributes = emit_attributes(attributes.semantic_entries(), valued, &attribute_overrides);
+    let mut attributes =
+        emit_attributes(attributes.semantic_entries(), valued, &attribute_overrides);
+    if !readings.is_empty() {
+        attributes.0.push(claim_readings_attribute(&readings));
+    }
     Ok(if claim {
         KoreSentence::Claim {
             parameters: sort_variables.names().map(str::to_owned).collect(),
@@ -265,6 +296,22 @@ pub(super) fn emit_rule_or_claim(
             attributes,
         }
     })
+}
+
+/// The [`KoreAttribute::ClaimReadings`] of a claim whose emission took `readings`: string
+/// arguments in pairs, each a parameter's registry name followed by the reading.
+fn claim_readings_attribute(readings: &[k_rust_backend::open_point::ParameterReading]) -> Pattern {
+    Pattern::Application {
+        symbol: Symbol {
+            name: KoreAttribute::ClaimReadings.as_str().into(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: readings
+            .iter()
+            .flat_map(|reading| [reading.parameter, reading.reading])
+            .map(|text| Pattern::String(text.into()))
+            .collect(),
+    }
 }
 
 /// The axiom `m(params) = right` of a macro rule. A macro is textual substitution, so a `?`
@@ -701,6 +748,8 @@ fn emit_owise_equation(
     condition_form: ConditionForm,
 ) -> Result<KoreSentence, ModuleToKoreError> {
     owise_competitors.scan_once(module_rules, injector, productions);
+    // Every candidate, accepted below or not, is noted: a wider set only lists more readings.
+    owise_competitors.premise_rules = owise_competitors.candidates(&equation).0.to_vec();
     let (candidates, failure) = owise_competitors.candidates(&equation);
     // Each competitor's classified variables are predicate sorts, so equal names may share a
     // binder without identifying symbol instances or term carriers.
@@ -1009,6 +1058,9 @@ pub(super) struct OwiseCompetitors {
     failure: Option<ModuleToKoreError>,
     /// The generated equations by the name of their head symbol, in emission order.
     generated: BTreeMap<String, Vec<GeneratedEquation>>,
+    /// The positions in the module's rules of the competitors whose sides the last emitted
+    /// `owise` premise holds, until taken ([`Self::take_premise_rules`]).
+    premise_rules: Vec<usize>,
 }
 
 /// An equation `\equals(g(p0..pn), _)` that a generated axiom of the module states.
@@ -1061,6 +1113,13 @@ impl OwiseCompetitors {
             generated,
             ..Self::default()
         }
+    }
+
+    /// The positions in the module's rules of the competitors whose sides the `owise` premise
+    /// emitted since the last call holds (none where no `owise` equation was emitted): what that
+    /// axiom states rests on what their terms denote too.
+    pub(super) fn take_premise_rules(&mut self) -> Vec<usize> {
+        std::mem::take(&mut self.premise_rules)
     }
 
     /// The generated equations whose head symbol is named `name`, in emission order.
@@ -2414,6 +2473,7 @@ mod tests {
             by_signature: BTreeMap::from([((Label::new("f"), vec![int]), vec![0])]),
             failure: None,
             generated: BTreeMap::new(),
+            premise_rules: Vec::new(),
         };
         let attributes = KAttributes::default();
         let equation = equation_info(&left, &attributes, &catalog)
@@ -2512,6 +2572,7 @@ mod tests {
                 by_signature: BTreeMap::from([((Label::new("f"), vec![int.clone()]), vec![0])]),
                 failure: None,
                 generated: BTreeMap::new(),
+                premise_rules: Vec::new(),
             };
             let left = Term::apply("f", vec![variable("X")]);
             let attributes = KAttributes::default();
@@ -2609,6 +2670,7 @@ mod tests {
             by_signature: BTreeMap::from([((Label::new("f"), vec![pair.clone()]), vec![0])]),
             failure: None,
             generated: BTreeMap::new(),
+            premise_rules: Vec::new(),
         };
         let x = Term::Variable {
             name: "X".into(),
@@ -2984,6 +3046,7 @@ mod tests {
             by_signature: BTreeMap::from([((Label::new("f"), vec![int]), vec![0])]),
             failure: None,
             generated: BTreeMap::new(),
+            premise_rules: Vec::new(),
         };
         let attributes = KAttributes::default();
         let equation = equation_info(&left, &attributes, &catalog)

@@ -511,6 +511,13 @@ pub fn value_claim_findings(definition: &BackendDefinition) -> Vec<ValueClaimFin
                     "the equation {} holds the literal `{literal}`, which its width cannot hold (mint-literal-out-of-range): a run applies it with the reading residue and records it, --strict-readings stops at a step depending on it, taking no reading of it, every other evaluation does not apply it, and no overlap of it is decided on that element{claims}",
                     equation(&pair.first),
                 )
+            } else if let UnjoinedReason::AxiomReading(parameter) = &pair.reason {
+                // Reported only where it withdraws a claim, as an open literal's equation: a run
+                // in default reading mode applies it and records the reading; strict mode stops.
+                format!(
+                    "the equation {} states its K text only under a reading of {parameter}: a run applies it with that reading and records it, --strict-readings stops at a step depending on it, every other evaluation does not apply it, and no overlap of it is decided{claims}",
+                    equation(&pair.first),
+                )
             } else if matches!(pair.reason, UnjoinedReason::ComputedBelowRoot(_)) {
                 // The equation matches the application as written: it applies where the subject
                 // spells the same application (a stuck or symbolic one), never where the

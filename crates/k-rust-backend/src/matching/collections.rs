@@ -2138,7 +2138,13 @@ pub(super) fn set_elements_pairwise_apart<'e>(
     let elements = elements.into_iter().collect::<Vec<_>>();
     elements.iter().enumerate().all(|(index, left)| {
         elements[index + 1..].iter().all(|right| {
-            (left.attributes().constructor_like && right.attributes().constructor_like)
+            // Two constructor-like terms holding a Float value whose separation rests on a
+            // reading (the two zero tokens of a format) may differ only there: the apartness
+            // search decides them, reading the point where no other pair does.
+            (left.attributes().constructor_like
+                && right.attributes().constructor_like
+                && !left.holds_reading_float()
+                && !right.holds_reading_float())
                 || crate::definedness::terms_apart(Some(sorts), left, right).is_some()
         })
     })
@@ -2169,7 +2175,12 @@ pub(super) fn element_held_by_no_subject_element<'p>(
     pattern_elements.into_iter().find(|element| {
         subject_elements.search(element).is_err()
             && subject_elements.iter().all(|candidate| {
-                (element.attributes().constructor_like && candidate.attributes().constructor_like)
+                // As in `set_elements_pairwise_apart`: a pair holding a Float value whose
+                // separation rests on a reading is left to `refutes`, which reads it.
+                (element.attributes().constructor_like
+                    && candidate.attributes().constructor_like
+                    && !element.holds_reading_float()
+                    && !candidate.holds_reading_float())
                     || refutes(element, candidate)
             })
     })
@@ -3233,6 +3244,24 @@ impl Way {
                     next.open = true;
                 }
                 Some(old) if old == value => {}
+                // Two constructor-like terms that differ only at the two zero tokens of a Float
+                // format are different values only under `written-sign`, the reading of
+                // float-zero-literal-sign that names two zeros: the refutation below rests on
+                // it, so it is asked here (`ReadingPair::separates`). A default-mode run takes
+                // and records it, and the way is refuted; a strict run stops there, and work
+                // outside a run withholds it, leaving the way open.
+                Some(old)
+                    if old.attributes().constructor_like
+                        && value.attributes().constructor_like
+                        && (old.holds_reading_float() || value.holds_reading_float())
+                        && matches!(
+                            crate::definedness::terms_apart_reading_free_or_pair(None, old, value),
+                            Err(Some(pair @ crate::term::head::ReadingPair::FloatZeroSigns))
+                                if pair.separates().is_none()
+                        ) =>
+                {
+                    next.open = true;
+                }
                 Some(old)
                     if old.attributes().constructor_like && value.attributes().constructor_like =>
                 {
@@ -4144,6 +4173,85 @@ mod tests {
                     "{length}"
                 );
             }
+        }
+    }
+
+    /// float-zero-literal-sign at the collection solver's two bindings of one variable: a
+    /// placement that binds `X` to `0.0` in one part and to `-0.0` in another is refuted only
+    /// where the work takes `written-sign`, which names two zeros. A default-mode run takes and
+    /// records it and refutes the way; a strict run stops there, and work outside a run
+    /// withholds, each leaving the way open. Bindings that differ elsewhere too (`pair(1.0,
+    /// 0.0)` and `pair(2.0, -0.0)`), at a nonzero value, or at a zero of another format, are
+    /// refuted with no reading, and one zero bound twice is one binding.
+    #[test]
+    fn two_bindings_of_one_variable_at_the_two_zeros_read_written_sign() {
+        use crate::open_point::{
+            OpenPoint, ParameterReading, ReadingMode, ReadingScope, WRITTEN_SIGN,
+        };
+        use crate::term::DomainKind;
+        use k_rust_kore::names::BuiltinSort;
+        let point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+        let float_sort = Sort::builtin(BuiltinSort::Float);
+        let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+        let pair = Arc::new(crate::term::Symbol::constructor(
+            "pair",
+            vec![float_sort, float_sort],
+            Sort::simple("Pair"),
+        ));
+        let pair_of = |left: &str, right: &str| {
+            Term::application(
+                Arc::clone(&pair),
+                Vec::new(),
+                vec![float(left), float(right)],
+            )
+        };
+        let merged = |old: &Term, value: &Term| {
+            let x = Variable::new("X", old.sort());
+            let first = Substitution::from([(x.clone(), old.clone())]);
+            let second = Substitution::from([(x, value.clone())]);
+            Way::default()
+                .merge(&first, Bindings::Forced)
+                .expect("one binding")
+                .merge(&second, Bindings::Forced)
+                .map(|way| way.open)
+        };
+        let reading_free = [
+            (float("0.0"), float("0.0"), Some(false)),
+            (float("0.0"), float("1.0"), None),
+            (float("0.0"), float("-0.0f"), None),
+            (pair_of("1.0", "0.0"), pair_of("2.0", "-0.0"), None),
+        ];
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            for (old, value, expected) in &reading_free {
+                assert_eq!(merged(old, value), *expected, "{mode:?} {old:?} {value:?}");
+            }
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), Vec::new());
+        }
+        for (old, value) in [
+            (float("0.0"), float("-0.0")),
+            (pair_of("1.0", "-0.0"), pair_of("1.0", "0.0")),
+        ] {
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                assert_eq!(merged(&old, &value), None, "{old:?} {value:?}");
+                assert_eq!(scope.opened(), None);
+                assert_eq!(
+                    scope.readings(),
+                    vec![ParameterReading::of(point, WRITTEN_SIGN)]
+                );
+            }
+            {
+                let scope = ReadingScope::enter(ReadingMode::Strict);
+                assert_eq!(merged(&old, &value), Some(true), "{old:?} {value:?}");
+                assert_eq!(scope.opened(), Some(point));
+                assert_eq!(scope.readings(), Vec::new());
+            }
+            let withholding = ReadingScope::withholding();
+            assert_eq!(merged(&old, &value), Some(true), "{old:?} {value:?}");
+            assert_eq!(withholding.opened(), None);
+            assert!(withholding.readings().is_empty());
         }
     }
 }
