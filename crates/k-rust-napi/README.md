@@ -465,10 +465,14 @@ once in one order, with each `\dv` at a sort hooked to `FLOAT.Float` in its cano
 `floats` listing each value respelled. A `\dv` at an undeclared sort, or a Float text with no
 canonical text, throws, naming it. `normalizeLlvmEndKoreSpelling(definitionText, endText)` is
 the same with each Float `\dv` in kore.k's spelling of its value (below), a NaN or an infinity
-kept as written, and an above-range one refused. `koreKFloatText(literal)` gives kore.k's spelling of the value
+kept as written. `koreKFloatText(literal)` gives kore.k's spelling of the value
 a Float literal names (`k_rust_domain::kore_k_float_text`: its exact decimal expansion and the
 suffix `pNxM`, `1.5e3` giving `1500.0p53x11`) as `{ text }`, or `{ refused, reason }` with
-`refused` one of `nan`, `infinity`, `above-range` and `unreadable`; it never throws.
+`refused` one of `nan`, `infinity` and `unreadable`; it never throws. An above-range literal is a
+`text` too: its own rational's exact decimal, unrounded, and `pNxM` (`1.0e39f` gives `1` and 39
+zeros, then `.0p24x8`); writing it adds no size bound, so a huge exponent meets the process's
+memory bound (the reading still declines a literal beyond `MAX_FLOAT_CANONICAL_BITS`, or with a
+decimal exponent of more than 20 digits, as `unreadable`).
 
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher
