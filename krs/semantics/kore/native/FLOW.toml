@@ -274,6 +274,20 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WAVE0-S2-NONGROUND"
 reason = "at a sort hooked INT.Int s the identity and s the shift are both models (t396 (13)), so r1's verdict at check(Y, s(Y)) varies with the model and the valuation and the end is the list conditioned on Y; kore.k builds no end whose verdict varies by valuation and answers KK-WAVE0-S2-NONGROUND"
 
+# SMALL4 (2026-11-30, k-rust-a8's ruling (1)): c2093's strict end was the ticket itself, a ticket used
+# as an end. Re-ended by meaning: the start check(Y, z) meets r1's left side exactly at y = z's
+# element, a verdict that varies with the valuation in every model, so the end is the list conditioned
+# on Y (../SCHEMA.md 2.3, the finals row), open on kk:t400-ctor-functional, the list its [default_end].
+# kore.k does not build an end whose verdict varies by valuation (section 4b) and answers the ticket of
+# the non-ground start. `reaches` by krust krun of this branch's kore.k on mac-worker plus answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2093-nonground-verdict-varies/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-NONGROUND\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-NONGROUND"
+reason = "the start's variable Y is read at each valuation (t750 (2); SCHEMA 2.3, the finals row), and check(Y, z) meets r1's left side exactly where Y is z's element, so the end is the list conditioned on Y; kore.k builds no end whose verdict varies by valuation and answers KK-WAVE0-S2-NONGROUND"
+
 # The odd n of the same text (KDV2, 2026-11-30): run(inj(3)), where t332's readings part. Its default
 # end is {done(1)} under the registry's overloading-constructor-in-left-side = terms-only (rel51: under
 # constructor-terms-finite's generated every element of Exp is an injected integer, none taken by
