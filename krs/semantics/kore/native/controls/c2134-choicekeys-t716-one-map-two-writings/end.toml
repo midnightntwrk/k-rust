@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c2134-choicekeys-t716-one-map-two-writings (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2134-CHOICEKEYS-T716-ONE-MAP-TWO-WRITINGS"
+argument = '''
+Lane CHOICEKEYS: RANGEMAP.choice at one range map written in two orders, compared.
+The text: c2132-choicekeys-t716-same-keys-two-maps's (p(X, X) => same, p and same constructors).
+The map. ([0, 1) r|-> 1) ([10, 11) r|-> 2) and ([10, 11) r|-> 2) ([0, 1) r|-> 1): range map concatenation
+is comm (domains.md:508; kk:t102-fn-comm), so the two are one range map M, binding 0 to 1 and 10 to 2
+(kk:t716-rangemap-choice-which-key (3)).
+The end, strict and default alike. "The same key will always be returned for the same range map"
+(domains.md:676-678): under every reading of kk:t716 (value-order, least-first, rest: each takes t716
+(1)-(3)) and under both of kk:t469-rangemap-element-choice-writings's choice-key and choice-range ("the
+same at every occurrence of M"), the start's two choices are one element. So p(X, X) => same applies in
+every model (kk:t02-step-successors), at X that element, and same is final, no rule having same in its
+left side (kk:t06-final-configuration). The end is settled. kore.k reads the two maps as one by their
+entries (rule t716-choice-same-map: each binds every key the other does, to the same value, rmDiff
+empty both ways); before lane CHOICEKEYS it answered the unstated apart fact's ticket,
+KK-WAVE0-L3-UNSTATED (krust krun, 2026-11-30).
+The end: the one final same.
+'''
+
+[[end]]
+finals = ['''Lblsame{}()''']

@@ -459,6 +459,8 @@ pub(crate) fn run_session(
         jobs: jobs.map(|jobs| std::sync::Arc::new(crate::jobs::Admission::new(jobs))),
         lead: None,
         mutant_ran: false,
+        call_limit: None,
+        progress: progress::Progress::new(front.progress),
         within: None,
         within_case: None,
         selection: chosen,
@@ -609,14 +611,23 @@ pub(crate) fn run_session(
         let resolutions = jobs.map(|jobs| {
             crate::jobs::Admission::new(jobs.for_resolutions(manifest.budget.resolve_memory_mb))
         });
-        resolve_live(
+        let before = kink_patch::bubble_parse_stats();
+        let resolved = resolve_live(
             manifest,
             &spec.loaded,
             &live,
             resolutions.as_ref(),
             front.progress,
-        )
-        .into_iter()
+        );
+        if let Some(progress) = front.progress
+            && !live.is_empty()
+        {
+            progress(&bubble_parses_line(
+                before,
+                kink_patch::bubble_parse_stats(),
+            ));
+        }
+        resolved.into_iter()
     };
     // Last, on the calling thread in list order, each live resolution's generation, facts, memo
     // record and `--verify` comparison, exactly as when it was resolved here.
@@ -833,6 +844,9 @@ pub(crate) fn run_session(
                 }
                 search.lead = leads.take(position);
             }
+            search
+                .progress
+                .start_mutation(position, selected.len(), &mutation.id);
             let (mut row, corpus_error) = match resolution {
                 Resolution::Live(resolution) => search.search_one(mutation, resolution),
                 Resolution::Memo(facts) => {
@@ -895,6 +909,7 @@ pub(crate) fn run_session(
                     mutation.id,
                     row["status"].as_str().unwrap_or("no status"),
                 ));
+                search.progress.mutation_done(position + 1, selected_count);
                 // `run --jobs`: what work ahead did so far, which depends on the schedule and no
                 // output reads ([`crate::jobs::AheadStats`]).
                 if leads.is_some()
@@ -1411,6 +1426,8 @@ pub(crate) fn search_derived(
         jobs: None,
         lead: None,
         mutant_ran: false,
+        call_limit: None,
+        progress: progress::Progress::default(),
         finished: Finished::new(vocabulary, manifest),
         // A derived search judges under no projection, so every request is cut at its first
         // decided difference, as without projections.
@@ -1595,6 +1612,27 @@ impl Settled<'_> {
 /// refused mutations' targets, is not computed ([`only_document`]).
 #[derive(Clone, Copy)]
 struct Narrowed(bool);
+
+/// The progress line of what the process's bubble-parse cache did while the live resolutions
+/// loaded their edited definitions, from its counters `before` and `after` them
+/// ([`kink_patch::bubble_parse_cache`]). A self-checked hit is also counted as a hit. Only
+/// progress reads it: the counts depend on which loads ran first under `--jobs`.
+fn bubble_parses_line(
+    before: k_rust::inner::BubbleParseCacheStats,
+    after: k_rust::inner::BubbleParseCacheStats,
+) -> String {
+    format!(
+        "run: bubble parses while resolving: {} hit, {} missed, {} not cacheable, {} \
+         self-checked, {} evicted, {} loads uncached (checked inference); {} cached",
+        after.hits - before.hits,
+        after.misses - before.misses,
+        after.uncacheable - before.uncacheable,
+        after.self_checks - before.self_checks,
+        after.evictions - before.evictions,
+        after.bypassed - before.bypassed,
+        after.entries,
+    )
+}
 
 /// The live resolution of each of `mutations` over `loaded`, at its place. With `admission`
 /// (`run --jobs`) each is a job of the command's admission ([`crate::jobs::run_admitted`]),

@@ -9111,6 +9111,10 @@ mod tests {
             true
         }
 
+        fn is_kvar_sort(&self, _: &Sort) -> bool {
+            false
+        }
+
         fn check_subsort(&self, sub: &Sort, sup: &Sort) -> bool {
             sub == sup
         }
