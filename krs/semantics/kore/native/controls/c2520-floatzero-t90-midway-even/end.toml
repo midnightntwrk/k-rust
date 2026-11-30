@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c2520-floatzero-t90-midway-even (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2520-FLOATZERO-T90-MIDWAY-EVEN"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); constructors go and c of three arguments,
+K-shaped; and the one rewrite axiom go => c(9007199254740995.0, L, -L), each argument a \dv of F, where
+L is the decimal expansion of 2^-150, 7.00649232162408535461864791644958065640130970938257885878534141944895541342930300743319094181060791015625e-46,
+with the suffix f. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values, by kk:t90-float-literal-forms (2) and (3), settled at a tie (a8, 2026-11-30, read with
+kk:t537-rat2float-nearest (4)): a literal's rational is rounded to the nearest value of its format, and
+where it lies midway between two adjacent finite values, rounding to nearest with ties to even names
+the one whose significand's last bit is 0.
+9007199254740995.0 (binary64, no suffix) is 2^53 + 3, midway between 2^53 + 2 and 2^53 + 4, binary64's
+data being 2 apart there (53 bits of precision): 2^53 + 2 is 4503599627370497 * 2, of odd significand,
+and 2^53 + 4 is 4503599627370498 * 2, of even, so the literal names 2^53 + 4, 9007199254740996 (t90
+(3)'s own example).
+L (binary32) is 2^-150, midway between 0 and binary32's least subnormal 2^-149, whose significand 1 is
+odd: the tie gives a zero, the even value, and which zero is kk:t290-float-literal-neg-zero's point
+(t90 (3)), decided written-sign: L names the positive zero and -L, written with a minus, the negative
+zero of binary32.
+c of the three is one element, and c is a constructor that no rule rewrites, so go's one successor is
+final (kk:t06-final-configuration), each datum written in its one spelling. c322 holds the tie that
+goes down, 2^53 + 1 to 2^53.
+The strict end. Which zero L and -L name is kk:t290-float-literal-neg-zero's point (t90 (3)): under its
+rest (mutation t290-rest-taken) each names a zero the text does not name. So the strict end is open on
+kk:t290-float-literal-neg-zero, and {c(9007199254740996.0, 0.0f, -0.0f)} is the default end, under
+t290's decided written-sign (row float-zero-literal-sign).
+What this control tells. A reader that rounds a tie to the neighbour of larger magnitude (mutation
+float-literal-tie-host-read) agrees here at 2^53 + 3, but writes binary32's least subnormals 2^-149
+and -2^-149 for L and -L (and 2^53 + 2 for c322's 2^53 + 1);
+a reader that builds the zero of a midway literal without its written sign (mutation
+t90-midway-zero-sign-dropped) writes 0.0f for -L.
+'''
+
+[[end]]
+open = "kk:t290-float-literal-neg-zero"
+
+[default_end]
+defaults = { float-zero-literal-sign = "written-sign" }
+finals =['Lblc{}(\dv{SortF{}}("9007199254740996.0p53x11"), \dv{SortF{}}("0.0p24x8"), \dv{SortF{}}("-0.0p24x8"))']

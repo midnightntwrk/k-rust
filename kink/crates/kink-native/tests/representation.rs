@@ -5,7 +5,7 @@ mod passage;
 #[path = "../../../testdata/k/support.rs"]
 mod support;
 
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
 use k_rust::{
     backend::{Backend, BackendOptions},
@@ -919,7 +919,7 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
         digest,
     };
     passage::assert_pinned(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."),
+        kink_patch::repo::repo_root(),
         &[
             passage(
                 "## Domain values",
@@ -1033,7 +1033,7 @@ fn the_passages_the_bytes_end_codec_rests_on_are_pinned() {
         )
     };
     passage::assert_pinned(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."),
+        kink_patch::repo::repo_root(),
         &[
             strings(
                 "A K `String` is a sequence of code points too",
@@ -1088,7 +1088,7 @@ mod kink_tier {
     #[test]
     #[ignore = "kink"]
     fn audit_vi_t12_macros_compiled_sentences_are_scanned() {
-        let file = Path::new(support::DIR).join("t12macro.k");
+        let file = support::dir().join("t12macro.k");
         let mut rows = Vec::new();
         for module in ["T12MACRO", "T12ALIAS", "T12MACROFLOAT", "T12MACROFOLD"] {
             let side =
@@ -1138,7 +1138,7 @@ mod kink_tier {
     #[test]
     #[ignore = "kink"]
     fn review1_constant_folded_string_tokens_are_refused_in_the_execution_definition() {
-        let file = Path::new(support::DIR).join("t12fold.k");
+        let file = support::dir().join("t12fold.k");
         for module in ["T12FOLDCHR", "T12FOLDCAT", "T12FOLDPAIR"] {
             let side =
                 NativeValidator::bind(support::load_path(&file, module), CompileOptions::default())

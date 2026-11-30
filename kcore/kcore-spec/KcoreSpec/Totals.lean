@@ -180,7 +180,7 @@ theorem enumerable_value {s : Srt} {v : GroundTerm} (he : c.enumerable s = true)
     | bool _ => simp only [dvOK, hcs, beq_iff_eq] at hok; exact absurd hok hbool
     | tok _ =>
       simp only [dvOK, hcs, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at hok
-      rcases hok with ((h | h) | h) | ⟨h | h, -⟩
+      rcases hok with ((h | h) | ⟨h, -⟩) | ⟨h | h, -⟩
       · exact absurd h hkc
       · exact absurd h hstr
       · rw [htok] at h; cases h

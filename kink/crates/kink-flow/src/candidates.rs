@@ -110,6 +110,7 @@
 //! (`implementation-answers/`), which change no verdict of a later command: the baselines'
 //! records and the definition traces stay in the scratch.
 
+use crate::progress::{Line, say};
 use crate::{
     RejectedStage,
     cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, FrontEnd, exit_join},
@@ -443,13 +444,13 @@ pub fn command(
     let cache = Some(scratch.0.clone());
 
     // One tier-1 coverage of the corpus followed by every candidate.
-    if let Some(progress) = front.progress {
-        progress(&format!(
-            "admit: the tier-1 coverage of the corpus's {} and {}",
-            crate::search::plural(corpus.len(), "case"),
-            crate::search::plural(candidates.len(), "candidate"),
-        ));
-    }
+    say(
+        front.progress,
+        Line::AdmitCoverage {
+            cases: corpus.len(),
+            candidates: candidates.len(),
+        },
+    );
     let mut overlay = manifest.clone();
     overlay.programs = corpus.clone();
     overlay
@@ -1175,12 +1176,12 @@ fn candidates_compared(
             })
         })
         .collect::<Vec<_>>();
-    if let Some(progress) = front.progress {
-        progress(&format!(
-            "admit: compare's run of the flow's implementations on {}",
-            crate::search::plural(asked.len(), "candidate")
-        ));
-    }
+    say(
+        front.progress,
+        Line::AdmitCompare {
+            candidates: asked.len(),
+        },
+    );
     // The overlay holds the candidates alone, its behavioral domains resolved over them as a
     // `compare` of a corpus resolves them over its programs.
     let mut overlay = unresolved(manifest);
@@ -1489,11 +1490,7 @@ fn mutation_kills(
         only: only.to_vec(),
         ..RunOptions::default()
     };
-    let tell = |line: String| {
-        if let Some(progress) = front.progress {
-            progress(&line);
-        }
-    };
+    let tell = |line: Line<'_>| say(front.progress, line);
     // A behavioral domain's ids are checked once, against the flow's pattern list
     // (`crate::domain`); each session resolves its own overlay, so a candidate's membership is
     // decided on its own baseline as a corpus case's is.
@@ -1525,10 +1522,9 @@ fn mutation_kills(
     let corpus_verdicts = match &kills.lock {
         Some(lock) => CorpusVerdicts::of_lock(lock, declares),
         None => {
-            tell(format!(
-                "admit: the corpus's kill search of the list (no --lock), on {}",
-                crate::search::plural(corpus.len(), "case")
-            ));
+            tell(Line::AdmitCorpusKills {
+                cases: corpus.len(),
+            });
             let document = session(corpus.to_vec(), None, None);
             if let Some(refusal) = run_refusal(&document) {
                 return Err(refusal);
@@ -1539,11 +1535,11 @@ fn mutation_kills(
     let mut out = BTreeMap::new();
     for (place, candidate) in judged.iter().enumerate() {
         let id = candidate.program.id.as_str();
-        tell(format!(
-            "admit: candidate {} of {}, `{id}`: its cells of the list's mutations",
-            place + 1,
-            judged.len()
-        ));
+        tell(Line::AdmitCandidate {
+            place,
+            count: judged.len(),
+            id,
+        });
         let mut judged = CandidateKills::default();
         let mut failed = None;
         let mut then = |document: &Value, _: bool, cells: &mut dyn KillCells| {

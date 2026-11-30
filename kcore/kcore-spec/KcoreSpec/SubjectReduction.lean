@@ -852,7 +852,7 @@ bytes below 256: where its arguments are literals of their sort, so is it (`dvOK
 
 /-- A token literal at `s` whose characters are characters of literals admitted at `s`, or below 256, is
 admitted at `s`. -/
-theorem dvOK_tok_of {l : Lib} {s : Srt} {ts : List String} {t₀ : String} (h₀ : t₀ ∈ ts)
+theorem dvOK_tok_of {l : Lib} {s : Srt} (hk : l.isKVar (l.carrier s) = false) {ts : List String} {t₀ : String} (h₀ : t₀ ∈ ts)
     (hts : ∀ t ∈ ts, dvOK l s (.tok t) = true) {r : List Char}
     (hr : ∀ ch ∈ r, (∃ t ∈ ts, ch ∈ t.toList) ∨ ch.toNat < 256) :
     dvOK l s (.tok (String.ofList r)) = true := by
@@ -860,9 +860,9 @@ theorem dvOK_tok_of {l : Lib} {s : Srt} {ts : List String} {t₀ : String} (h₀
       (((l.carrier s == Srt.bytes) = true ∨ l.byteSorts.contains (l.carrier s) = true) ∧ ∀ ch ∈ t.toList, ch.toNat < 256) := by
     intro t ht
     have := hts t ht
-    simp only [dvOK, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at this
+    simp only [dvOK, hk, Bool.not_false, Bool.true_or, Bool.and_true, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at this
     exact this
-  simp only [dvOK, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, String.toList_ofList]
+  simp only [dvOK, hk, Bool.not_false, Bool.true_or, Bool.and_true, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, String.toList_ofList]
   rcases key t₀ h₀ with h | ⟨hb, -⟩
   · exact Or.inl h
   · by_cases hA : ((l.carrier s == Srt.kconfigVar) = true ∨ (l.carrier s == Srt.string) = true) ∨ l.tokenSorts.contains (l.carrier s) = true
@@ -900,13 +900,13 @@ theorem asBytes_some {w : GroundTerm} {x : List Char} (h : asBytes w = some x) :
 theorem strV_sorted {ts : List String} {t₀ : String} (h₀ : t₀ ∈ ts)
     (hts : ∀ t ∈ ts, c.sortOf (.dv Srt.string (.tok t)) = some Srt.string) {r : List Char}
     (hr : ∀ ch ∈ r, ∃ t ∈ ts, ch ∈ t.toList) : c.sortOf (strV r) = some Srt.string :=
-  sortOf_dv.mpr ⟨dvOK_tok_of h₀ (fun t ht => (sortOf_dv.mp (hts t ht)).1) fun ch hc => Or.inl (hr ch hc), rfl⟩
+  sortOf_dv.mpr ⟨dvOK_tok_of (by rfl) h₀ (fun t ht => (sortOf_dv.mp (hts t ht)).1) fun ch hc => Or.inl (hr ch hc), rfl⟩
 
 /-- A Bytes made of bytes of Bytes values and bytes below 256 is a Bytes value. -/
 theorem bytesV_sorted {ts : List String} {t₀ : String} (h₀ : t₀ ∈ ts)
     (hts : ∀ t ∈ ts, c.sortOf (.dv Srt.bytes (.tok t)) = some Srt.bytes) {r : List Char}
     (hr : ∀ ch ∈ r, (∃ t ∈ ts, ch ∈ t.toList) ∨ ch.toNat < 256) : c.sortOf (bytesV r) = some Srt.bytes :=
-  sortOf_dv.mpr ⟨dvOK_tok_of h₀ (fun t ht => (sortOf_dv.mp (hts t ht)).1) hr, rfl⟩
+  sortOf_dv.mpr ⟨dvOK_tok_of (by rfl) h₀ (fun t ht => (sortOf_dv.mp (hts t ht)).1) hr, rfl⟩
 
 /-- Every String literal is a String value. -/
 theorem sortOf_strV (r : List Char) : c.sortOf (strV r) = some Srt.string :=

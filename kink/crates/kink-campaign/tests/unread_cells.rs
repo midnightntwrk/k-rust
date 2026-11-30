@@ -8,7 +8,6 @@
 mod support;
 
 use std::collections::BTreeSet;
-use std::path::Path;
 use std::time::Duration;
 
 use k_rust::kast::{Sort, Term};
@@ -38,7 +37,7 @@ fn normal(_: &Pattern) -> ExecutionTerminalKind {
 
 fn validator() -> NativeValidator {
     NativeValidator::bind(
-        support::load_path(&Path::new(support::DIR).join("unread/buslog.k"), "BUSLOG"),
+        support::load_path(&support::dir().join("unread/buslog.k"), "BUSLOG"),
         CompileOptions::default(),
     )
 }

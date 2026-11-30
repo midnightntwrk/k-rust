@@ -68,7 +68,7 @@ theorem boolValues {c : Semantics} (h : c.coreOK = true) (hl : c.litSort Srt.boo
     | float _ _ _ => simp only [dvOK, Lib.carrier_bool, Bool.and_eq_true, beq_iff_eq] at hok; exact absurd hok.1 (by decide)
     | tok t =>
       simp only [dvOK, Lib.carrier_bool, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
-      rcases hok with ((hk | hk) | hk) | ⟨hk, -⟩
+      rcases hok with ((hk | hk) | ⟨hk, -⟩) | ⟨hk, -⟩
       · cases hk
       · cases hk
       · exact absurd hk (by simpa using htok)

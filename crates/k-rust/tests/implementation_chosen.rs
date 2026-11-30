@@ -599,8 +599,7 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
 /// (`outside-domain`: a root of a negative value, `floorFloat` of a non-integer rounding to a
 /// zero, the ECDSA failure values, a BN128 sum of a non-point). A hex output and a BN128 value on
 /// points are determined (AM-2 and AM-3 of `docs/amendments.md`) and unmarked; a byte conversion
-/// is the open point bytes-string-char-map (kk:t461-bytes-string-char-map), a recorded reading,
-/// and unmarked too.
+/// is the value the settled kk:t461-bytes-string-char-map states (latin1), and unmarked too.
 ///
 /// GAP A2: the inexact and zero `Int2Float`, the inexact `roundFloat` and root and `floorFloat`
 /// to a zero are IEEE 754's (`docs/amendments.md`, AM-4 to AM-6), so they are unmarked; the
@@ -642,6 +641,72 @@ module MAIN
   rule valid(X, Y) => done(isValidPoint(g1(X, Y)))
 endmodule
 "#;
+
+/// The settled kk:t461-bytes-string-char-map states `String2Bytes` of a string whose code points
+/// are each at most U+00FF and `Bytes2String` of every `Bytes` (latin1), so a run of either
+/// reading mode, in both modalities, gives those values (the state of the run that writes the
+/// value itself), records no reading, carries no mark and does not stop. Of a string holding a
+/// code point above U+00FF the entry names no value: in both modes the application is left
+/// unevaluated, the hook is on the result's `unsupportedHooks`, and no reading is recorded.
+/// (Moved: while the entry was open a default run took and recorded the reading `latin1` of
+/// KCore's row bytes-string-char-map, and a strict run stopped there.)
+#[test]
+fn the_byte_conversions_are_the_settled_map_in_every_mode() {
+    let run = |program: &str, modality, mode| {
+        let (kore, initial) = compile(GAP_VALUES, program);
+        execute_edited(
+            &kore,
+            &initial,
+            modality,
+            ExecutionStrategy::All,
+            |request| request.reading_mode = mode,
+        )
+    };
+    let states = |result: &Value| {
+        leaves(result)
+            .iter()
+            .map(|leaf| leaf["state"].clone())
+            .collect::<Vec<_>>()
+    };
+    let unsupported = |result: &Value| {
+        result["unsupportedHooks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|entry| entry["hook"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    for modality in MODALITIES {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            for (program, value) in [
+                (r#"s2b("a\xe9\xff")"#, r#"done(b"a\xe9\xff")"#),
+                (r#"b2s(b"a\xc3\xa9\xff")"#, r#"done("a\xc3\xa9\xff")"#),
+            ] {
+                let result = run(program, modality, mode);
+                let context = format!("{program} {modality:?} {mode:?}: {result:#}");
+                assert!(!leaves(&result).is_empty(), "{context}");
+                assert_eq!(
+                    states(&result),
+                    states(&run(value, modality, mode)),
+                    "{context}"
+                );
+                for leaf in leaves(&result) {
+                    assert_ne!(leaf["reason"], "indeterminate", "{context}");
+                    assert!(readings(leaf).is_empty(), "{context}");
+                    assert!(marks(leaf).is_empty(), "{context}");
+                }
+                assert!(unsupported(&result).is_empty(), "{context}");
+            }
+            let result = run(r#"s2b("aĀ")"#, modality, mode);
+            let context = format!("{modality:?} {mode:?}: {result:#}");
+            assert!(!leaves(&result).is_empty(), "{context}");
+            for leaf in leaves(&result) {
+                assert!(readings(leaf).is_empty(), "{context}");
+            }
+            assert_eq!(unsupported(&result), ["BYTES.string2bytes"], "{context}");
+        }
+    }
+}
 
 #[test]
 fn only_open_conversion_root_and_crypto_values_are_marked_at_run_time() {
@@ -711,7 +776,7 @@ endmodule
 /// defined, so it is marked (`zr(29)`); where it is `\bottom` (`zb(1, 3)`), the `#if` is
 /// undefined, the step is undefined and its leaf, the unstepped state, is marked. The controls
 /// are determined: a BN128 sum of points (`zb(1, 2)`, AM-3) and the `total` `String2Bytes`
-/// (a value in every reading of bytes-string-char-map), whose operands are defined in every
+/// (a value at every string, its declaration's), whose operands are defined in every
 /// model, so the leaf is unmarked.
 #[test]
 fn a_discarded_operand_whose_definedness_is_an_outcome_k_rust_picks_is_marked() {
@@ -796,25 +861,28 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
     assert_marked(OUTSIDE_BOTTOM, "upd(0)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "rng(1)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "ul(0)", &[]);
-    // Moved: `ordChar("ab")` is the open point chr-ord-off-range (kk:t174-chr-off-range), a
-    // reading, no longer an `outside-domain` mark (`the_registered_hook_points_are_readings_not_marks`).
+    // Moved: `ordChar("ab")` has no value (kk:t174-chr-off-range, settled), no longer an
+    // `outside-domain` mark, and since CHRROWS no reading of a row either
+    // (`the_registered_hook_points_are_readings_not_marks`).
     assert_marked(OUTSIDE_BOTTOM, r#"ord("ab")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"ord("a")"#, &[]);
-    assert_marked(OUTSIDE_BOTTOM, r#"s2i("x")"#, &outside("STRING.string2int"));
-    assert_marked(OUTSIDE_BOTTOM, r#"s2i("-7")"#, &[]);
-    assert_marked(
-        OUTSIDE_BOTTOM,
+    // Moved: `String2Int("x")`, `String2Base("12", 2)`, `String2Base("1", 37)` and
+    // `Base2String(1, 1)` were `outside-domain` marks; off the domains their sentences state
+    // they have no value in every model (kk:t466-string-int-conversions-off-syntax,
+    // kk:t173-string2base-sign, settled), a determined `\bottom`, unmarked as `div(0)` is.
+    // `Base2String(-5, 2)` is the signed numeral (t466 (7)), unmarked.
+    for settled in [
+        r#"s2i("x")"#,
         r#"s2b("12", 2)"#,
-        &outside("STRING.string2base"),
-    );
-    assert_marked(
-        OUTSIDE_BOTTOM,
         r#"s2b("1", 37)"#,
-        &outside("STRING.string2base"),
-    );
+        "b2s(1, 1)",
+    ] {
+        assert_marked(OUTSIDE_BOTTOM, settled, &[]);
+    }
+    assert_marked(OUTSIDE_BOTTOM, r#"s2i("-7")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"s2b("ff", 16)"#, &[]);
-    assert_marked(OUTSIDE_BOTTOM, "b2s(1, 1)", &outside("STRING.base2string"));
     assert_marked(OUTSIDE_BOTTOM, "b2s(9, 10)", &[]);
+    assert_marked(OUTSIDE_BOTTOM, "b2s(-5, 2)", &[]);
     assert_marked(
         OUTSIDE_BOTTOM,
         r#"dec(b"\xff")"#,
@@ -2330,8 +2398,7 @@ fn the_list_and_power_points_are_readings_not_marks() {
 }
 
 /// kk:t174-chr-off-range, kk:t206-collection-order-choice, kk:t178-replaceat-end-bound and
-/// kk:t445-bytes2int-empty: `ordChar("ab")` and `chrChar(-1)` (chr-ord-off-range, `no-value`),
-/// `choice(.Map)` (collection-order-and-choice, `empty-no-value`), `replaceAtBytes` whose end is
+/// kk:t445-bytes2int-empty: `choice(.Map)` (collection-order-and-choice, `empty-no-value`), `replaceAtBytes` whose end is
 /// the length (replaceat-end-bound, `description`, the replaced `Bytes`) and
 /// `Bytes2Int(.Bytes, BE, Unsigned)` (bytes-to-int-empty, `zero`) are open points whose default a
 /// default-mode run takes and records on every leaf, with no mark. A strict run stops at each,
@@ -2344,12 +2411,22 @@ fn the_list_and_power_points_are_readings_not_marks() {
 /// (kk:t03-applied-rule-blocks): the start has no successor and is not final, where under
 /// `undefined-rhs-does-not-block` it would be final. Each such leaf records it beside the
 /// point's reading; `rpl(1)` and `b2i` step to a value and take no such reading.
+///
+/// `ordChar("ab")` and `chrChar(-1)` have no value (kk:t174-chr-off-range, settled), no point of
+/// the hook: their step reads rule-blocks-with-undefined-result alone, recording its
+/// `applied-blocks` with no mark, and a strict run stops there, at that row. Moved: they were
+/// kk:t174's registry row, `no-value` recorded beside `applied-blocks`, and a strict run stopped
+/// at that row (cause: CHRROWS).
 #[test]
 fn the_registered_hook_points_are_readings_not_marks() {
     let source = OUTSIDE_BOTTOM;
+    let (blocking, applied) = (
+        "rule-blocks-with-undefined-result",
+        "applied-blocks",
+    );
     for (program, parameter, reading, total, blocks) in [
-        (r#"ord("ab")"#, "chr-ord-off-range", "no-value", false, true),
-        ("chr(-1)", "chr-ord-off-range", "no-value", false, true),
+        (r#"ord("ab")"#, blocking, applied, false, false),
+        ("chr(-1)", blocking, applied, false, false),
         (
             "cho",
             "collection-order-and-choice",
