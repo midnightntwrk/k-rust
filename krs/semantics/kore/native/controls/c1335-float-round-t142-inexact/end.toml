@@ -35,14 +35,20 @@ kk:t06-final-configuration). Under nearest-even and up the end is
 and under rest {c(rf(0.1, 24, 8))}, the residual absorbed (../SCHEMA.md 2.3, CONDNF). The readings
 part the end, so the strict end is open on kk:t142-float-inexact-rounding, and the end under the
 decision, float-inexact-conversion = nearest-even, is the first.
-The end kore.k gives today: unsupported("KK-WAVE0-S2-FLOAT-POINT-UNREAD"). kore.k's roundFloat at
-an operand that is no datum of the target format answers ticketFloatPointUnread (native/kore.k,
-fRoundBy): t142's point is read at Int2Float only. When kore.k reads it at roundFloat, this end
-becomes the strict open on kk:t142-float-inexact-rounding with a [default_end] of the nearest-even
-end under float-inexact-conversion = nearest-even.
-What this control tells. Its reference legs record what the Haskell and LLVM backends give at
+The default end. The registry's row float-inexact-conversion decides t142's point at its reading
+nearest-even, so the [default_end] is nearest-even's end above. kore.k reads it at roundFloat by the
+rule t142-inexact-round-nearest-even (native/kore.k, fRoundBy; FLOATROUND), where it answered
+ticketFloatPointUnread before.
+What this control tells. Under rest (mutation t142-rest-taken) the application stays a residual,
+rf(0.1, 24, 8) itself; under down (t142-down-taken) the end is c(0.0999999940395355224609375 at
+p24x8). up agrees with nearest-even here (0.1's nearer neighbour is the larger one), so this control
+does not tell them apart. Its reference legs record what the Haskell and LLVM backends give at
 roundFloat(0.1, 24, 8). A backend that gives the smaller neighbour takes down, not the decision.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+open = "kk:t142-float-inexact-rounding"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("0.100000001490116119384765625p24x8"))']
+defaults = { float-inexact-conversion = "nearest-even" }
