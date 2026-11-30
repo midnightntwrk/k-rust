@@ -38,7 +38,7 @@ and findString("abc", "d", 0) = -1; directly, "abc" is "ab" "c" with "ab" of len
 no other index (kk:t185-find-empty-needle (2)), and "d" occurs in "abc" nowhere, -1 (domains.md:1765).
 Each index is 0, inside the haystack, and no needle is empty, so none of kk:t172-find-out-of-range's,
 t184's, t185's or kk:t245-rfind-direction's points is met.
-sub, derived by hand (H). The one in-domain point a hook-value entry states for STRING.substr,
+sub, derived by hand (H). The one point a hook-value entry states for STRING.substr,
 substrString("", 0, 0) (kk:t786-replacefirst-empty-empty), is an empty range, outside the described
 domain startIndex < endIndex <= the length (domains.md:1753-1755); no entry states a point inside it.
 The prose states the value there: the range is [startIndex..endIndex), including the character at
