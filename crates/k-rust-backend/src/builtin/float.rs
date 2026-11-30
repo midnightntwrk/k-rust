@@ -182,12 +182,18 @@ fn arbitrary_format_arithmetic(
     ))
 }
 
-/// The detail of a value of `format` whose text is beyond the backend's bound.
+/// The outcome of `hook` at a value of `format` whose canonical text, or the exact arithmetic that
+/// finds it, is beyond `MAX_FLOAT_CANONICAL_BITS`: a resource bound of the build, a memory guard
+/// (ruling a8). The value exists: no catalogue entry rules a Float value invalid by its size, so
+/// the application is no invalid or unsupported argument; it is a result above a size bound
+/// ([`UnsupportedHookReason::ResultTooLarge`]), the outcome of every such bound.
 fn beyond_bound(hook: &str, format: &FloatFormat) -> BuiltinResult {
-    out_of_range(format!(
-        "this backend does not evaluate {hook} to the format {format} here: the value's \
-         canonical text is beyond MAX_FLOAT_CANONICAL_BITS"
-    ))
+    BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge {
+        detail: format!(
+            "{hook} at the format {format}: the value exists, and its canonical text is beyond \
+             the resource bound MAX_FLOAT_CANONICAL_BITS"
+        ),
+    })
 }
 
 /// `value` rounded to nearest, ties to even, in `format` (IEEE 754's convertFormat under
@@ -2035,12 +2041,21 @@ fn string_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> 
     }
     Ok(match canonical_float_text(text) {
         Ok(canonical) => BuiltinResult::Value(canonical_float_term(canonical)),
+        // The text names a value; only the build's memory guard declines to write it.
+        Err(FloatTextRefusal::BeyondBound { .. }) => BuiltinResult::Unsupported(
+            UnsupportedHookReason::ResultTooLarge {
+                detail: format!(
+                    "String2Float at {text:?}: the value exists, and its canonical text is beyond \
+                     the resource bound MAX_FLOAT_CANONICAL_BITS"
+                ),
+            },
+        ),
         Err(refusal) => out_of_range(format!(
             "this backend does not evaluate String2Float at {text:?}: {}",
             if refusal.names_no_element() {
                 "a field of its suffix is 0, which names no format"
             } else {
-                "its format has a field of 1, or its text is beyond MAX_FLOAT_CANONICAL_BITS"
+                "its format has a field of 1"
             }
         )),
     })
@@ -3558,6 +3573,33 @@ mod tests {
             evaluate("FLOAT.add", &[float("1.5"), float("1.5")]),
             Ok(BuiltinResult::Value(float_term(KFloat::Binary64(3.0))))
         );
+    }
+
+    /// A value whose canonical text is beyond `MAX_FLOAT_CANONICAL_BITS` exists: the bound is the
+    /// build's memory guard (ruling a8), so the hooks that meet it report a result above a size
+    /// bound, never an invalid or out-of-range argument, nor `\bottom`.
+    #[test]
+    fn a_value_beyond_the_canonical_text_bound_is_a_resource_bound_hit() {
+        let resource_bound = |result: HookResult<BuiltinResult>, what: &str| match result {
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { detail })) => {
+                assert!(detail.contains("MAX_FLOAT_CANONICAL_BITS"), "{what}: {detail}");
+            }
+            other => panic!("{what}: a resource-bound outcome, got {other:?}"),
+        };
+        // String2Float of a literal of Float's syntax whose value's text is beyond the bound.
+        for text in ["1e-1000000p53x32", "1e1000000p53x32", "0.1p99999999999x8"] {
+            resource_bound(evaluate("STRING.string2float", &[string(text)]), text);
+        }
+        // minValueFloat at a format whose least positive value has a text beyond the bound.
+        resource_bound(
+            evaluate("FLOAT.minValue", &[int(53), int(32)]),
+            "minValueFloat(53, 32)",
+        );
+        // A field of 1 stays the uncomputed format's outcome, not a resource bound.
+        assert!(matches!(
+            evaluate("STRING.string2float", &[string("1.0p1x8")]),
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { .. }))
+        ));
     }
 
     /// `String2Float` reads every string of Float's syntax as the literal reader reads it, at
