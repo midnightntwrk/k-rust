@@ -148,24 +148,25 @@ pub fn resolve_configuration_bubbles(definition: &Definition) -> Result<Definiti
             if sentence_type != "config" {
                 continue;
             }
-            let parsed = if let Some(source) = attributes.source_id() {
-                grammar.parse_with_provenance(
+            // The readings of registry rows the parse took lexing a token of the declaration,
+            // kept on the configuration sentence (`AttributeKey::ParseReadings`), from which
+            // every initializer rule it is compiled to takes them.
+            let (parsed, readings) = if let Some(source) = attributes.source_id() {
+                grammar.parse_recording_with_provenance(
                     &Sort::new("#RuleContent"),
                     contents,
                     source,
                     content_start_offset(attributes),
                 )
             } else {
-                grammar.parse(&Sort::new("#RuleContent"), contents)
-            }
-            .map_err(|error| bubble_error(&module.name, attributes, Some(contents), error))?;
-            *crate::definition::sentence_mut(sentence) = up_configuration(
-                &module.name,
-                parsed,
-                attributes.clone(),
-                &resolved,
-                module_id,
-            )?;
+                grammar.parse_recording(&Sort::new("#RuleContent"), contents)
+            };
+            let parsed = parsed
+                .map_err(|error| bubble_error(&module.name, attributes, Some(contents), error))?;
+            let mut attributes = attributes.clone();
+            super::record_parse_readings(&mut attributes, &readings);
+            *crate::definition::sentence_mut(sentence) =
+                up_configuration(&module.name, parsed, attributes, &resolved, module_id)?;
         }
     }
 

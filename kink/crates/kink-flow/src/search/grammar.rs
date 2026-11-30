@@ -34,7 +34,9 @@ impl Search<'_, '_> {
         row: Map<String, Value>,
         resolved: &ResolvedMutation,
     ) -> (Value, bool) {
+        self.in_grammar = true;
         let (mut value, error) = self.search_grammar_judged(mutation, row, resolved);
+        self.in_grammar = false;
         self.grammar = None;
         self.starts.clear();
         self.excluded.clear();
@@ -425,6 +427,7 @@ impl Search<'_, '_> {
                 records: &records,
                 executed: &[],
                 scope_failure: None,
+                waived: None,
             },
         );
         self.starts.clear();

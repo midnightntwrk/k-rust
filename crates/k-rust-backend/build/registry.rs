@@ -1,5 +1,5 @@
-//! The text of `open_point::PARAMETERS`, generated from `KCore`'s registry, and the files it
-//! is generated from.
+//! The text of `open_point::PARAMETERS` and `open_point::FRONTEND_PARAMETERS`, generated from
+//! `KCore`'s registry, and the files it is generated from.
 //!
 //! k-rust-backend's build script includes this file and writes the text to
 //! `$OUT_DIR/registry_parameters.rs`, which `open_point` includes; so does k-rust's
@@ -7,14 +7,21 @@
 //! compiler reads it as one of the backend's sources.
 //!
 //! The registry (`kcore/open-points.toml`) is `KCore`'s, and krust carries no copy of it: each of
-//! its rows but the frontend rows (`src/registry_frontend_rows.rs`, which the backend does not
-//! read) becomes one `Parameter`, in the registry's order, with the row's `name`, `entry`,
+//! its rows becomes one `Parameter`, in the registry's order, of `PARAMETERS`, or, for a frontend
+//! row (`src/registry_frontend_rows.rs`, which no backend step reads), of `FRONTEND_PARAMETERS`,
+//! with the row's `name`, `entry`,
 //! `point` and choice (`default`, or `policy` and `picks`, or undecided), the readings of its
 //! entry at its point (the names of the entry's `[[reading]]` tables,
 //! `krs/semantics/kore/texts/<dir>/entry.toml`, at an entry of several points those whose
 //! `points` name the row's), and on a departure row (`kind = "depart"`) its columns' mutant ids.
 //! Nothing else of a row is carried, and nothing is inferred: the registry's own checker holds a
-//! row to its rules, and the backend's tests hold krust's code to the rows.
+//! row to its rules, and the backend's tests hold krust's code to the rows. One rule krust reads
+//! the table by is checked here as well: a decided row's default, and each of its policy's picks,
+//! names a `[[reading]]` of its entry at its point, `rest` included, on a departure
+//! (`kind = "depart"`) as on any row (`kcore/open-points.toml`'s header; a8, 2026-11-30). A
+//! choice is one of the text's readings, `rest` being the entry's reading that leaves the choice
+//! to each interpretation, so a choice the entry does not state is an error of one line, not a
+//! value krust supplies.
 //!
 //! A file it cannot read as it expects is an error of one line naming the file and, for an
 //! entry, the registry row that names it.
@@ -39,7 +46,8 @@ pub const CATALOGUE: &str = "krs/semantics/kore/texts/";
 
 /// `PARAMETERS`' value and the files it is generated from.
 pub struct Generated {
-    /// The text of `PARAMETERS`' value, an expression `&[Parameter { .. }, ..]`; or the one-line
+    /// The text of the two tables, an expression `(&[Parameter { .. }, ..], &[..])`, the backend
+    /// rows (`PARAMETERS`) and the frontend rows (`FRONTEND_PARAMETERS`); or the one-line
     /// error of the first file that could not be read as expected.
     pub text: Result<String>,
     /// The files read for it, up to that one: the registry, then each entry file a row names, in
@@ -134,6 +142,19 @@ fn readings_at<'a>(
     Ok(names)
 }
 
+/// Checks that each of `chosen`, a decided row's default or its policy's picks (`what` names
+/// which), is one of `readings`, its entry's readings at the row's point: `rest` as any other,
+/// on a departure as on any row. The first that is none is an error naming it and `context`.
+fn chosen_readings(chosen: &[&str], readings: &[&str], what: &str, context: &str) -> Result<()> {
+    match chosen.iter().find(|reading| !readings.contains(reading)) {
+        None => Ok(()),
+        Some(stray) => Err(format!(
+            "{context}: the {what} {stray:?} names no [[reading]] of the entry there, whose \
+             readings are {readings:?}"
+        )),
+    }
+}
+
 fn list(names: &[&str]) -> String {
     let items: Vec<String> = names.iter().map(|name| format!("{name:?}")).collect();
     format!("&[{}]", items.join(", "))
@@ -150,13 +171,15 @@ pub fn parameters(repository: &Path) -> Generated {
 fn generate(repository: &Path, inputs: &mut Vec<PathBuf>) -> Result<String> {
     let registry = read_toml(repository, REGISTRY, REGISTRY, inputs)?;
     let frontend: Vec<&str> = frontend::FRONTEND_ROWS.iter().map(|row| row.name).collect();
-    let mut text = String::from("&[\n");
+    let (mut backend_rows, mut frontend_rows) = (String::new(), String::new());
     for row in tables(&registry, "parameter", REGISTRY)? {
         let name = string(row, "name", REGISTRY)?
             .ok_or_else(|| format!("{REGISTRY}: a [[parameter]] row has no name"))?;
-        if frontend.contains(&name) {
-            continue;
-        }
+        let text = if frontend.contains(&name) {
+            &mut frontend_rows
+        } else {
+            &mut backend_rows
+        };
         let at_row = format!("registry row {name} ({REGISTRY})");
         let entry = string(row, "entry", &at_row)?.ok_or_else(|| format!("{at_row}: no entry"))?;
         let point = string(row, "point", &at_row)?;
@@ -191,14 +214,24 @@ fn generate(repository: &Path, inputs: &mut Vec<PathBuf>) -> Result<String> {
             string(row, "policy", &at_row)?,
         ) {
             (Some("undecided"), None, None) => "Choice::Undecided".to_owned(),
-            (Some("decided"), Some(default), None) => format!("Choice::Default({default:?})"),
+            (Some("decided"), Some(default), None) => {
+                chosen_readings(&[default], &readings, "default", &context)?;
+                format!("Choice::Default({default:?})")
+            }
             (Some("decided"), None, Some(policy)) => {
                 let picks = row
                     .get("picks")
                     .ok_or_else(|| format!("{at_row}: policy {policy} has no picks"))?;
+                let picks = strings(picks, "picks", &at_row)?;
+                chosen_readings(
+                    &picks,
+                    &readings,
+                    &format!("policy {policy}'s pick"),
+                    &context,
+                )?;
                 format!(
                     "Choice::Policy {{ name: {policy:?}, picks: {} }}",
-                    list(&strings(picks, "picks", &at_row)?)
+                    list(&picks)
                 )
             }
             (status, default, policy) => {
@@ -216,6 +249,5 @@ fn generate(repository: &Path, inputs: &mut Vec<PathBuf>) -> Result<String> {
             list(&readings)
         );
     }
-    text.push(']');
-    Ok(text)
+    Ok(format!("(&[\n{backend_rows}], &[\n{frontend_rows}])"))
 }

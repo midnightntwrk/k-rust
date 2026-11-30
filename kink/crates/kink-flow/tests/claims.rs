@@ -1468,6 +1468,13 @@ mod kink_tier {
     /// record, but where the subjects that answered now split against it: that is decided
     /// whatever another host's runs give, and the section is stale.
     ///
+    /// Re-pin for k-rust's t03 default (`bef21aef3d`, a default step at an emptiness left open
+    /// takes `applied-blocks` and goes on), after which this test failed: `splice`'s rule has a
+    /// right-hand side with no value under `no-value`, whose emptiness the definition leaves open,
+    /// so the default-mode run also takes kk:t03-applied-rule-blocks' decided `applied-blocks` and
+    /// records it. The definition's run still ends under decided readings only, at the same end;
+    /// the difference's `definition` readings list it beside the start counter and `no-value`.
+    ///
     /// Until DECIDE4 `splice`'s default-mode run stopped at the then undecided point, and the
     /// specification stood beside the classes (`no-end`). That standing is the one every program
     /// whose definition class is no end gets (`compare::claims::specification_standing` reads the
@@ -1561,7 +1568,11 @@ mod kink_tier {
         assert_eq!(
             entry(&moved, "b", "splice", "accepts")["difference"]["readings"],
             json!({
-                "definition": [START_COUNTER, "kk:t447-replaceat-memset-negative-start#no-value"],
+                "definition": [
+                    "kk:t03-applied-rule-blocks#applied-blocks",
+                    START_COUNTER,
+                    "kk:t447-replaceat-memset-negative-start#no-value"
+                ],
                 "implementation": []
             }),
             "{moved:#}"
