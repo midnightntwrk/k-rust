@@ -1198,7 +1198,7 @@ labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
 # by what an element is (t469 (1), under every reading), the matcher reads at two ground elements
 # there (T469APART, rule t469-element-proper-range-one-way, keyed on the hook, never the attribute;
 # native/controls/c2096-kdt469apart-t469-no-attribute pins that; mutation
-# t469-element-one-way-attribute-only parts there by a ticket only, no kill). Alternatives:
+# t469-proper-range-one-way-needs-attribute parts there by a ticket only, no kill). Alternatives:
 # injective-word, t469-injective-attribute-injective-word-taken (FOLLOWC), which also reads the
 # attribute at every argument; since T469APART it answers as kore.k does at
 # native/controls/c1784-kdfollowc-t469-rangemap-nonlinear, and at every Int-key text whose values are

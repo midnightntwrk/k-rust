@@ -281,6 +281,16 @@ construct = "a RANGEMAP bound or key not known to be an Int literal or no Int, a
 function = "ticketRangeArg"
 prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range bound or key that is neither an Int literal under an injection nor a value kore.k reads as no Int (lane T806, rmKeyOther: inj{S,T}(\\dv{S}(L)) apart from every injection of an Int sort, where kk:t806-rangemap-non-int-arguments's answers apply at elementRng, updateRng, removeRng, lookup, lookupOrDefault and in_keys), such as a residual, a variable, an Int injected along a chain or a sort meeting an Int sort; at a non-Int key of find_range or a non-Int bound in removeAll's Set, none of t806's hooks; or at a range whose head carries neither mark of K's RangeMap:Range (kk:t761's foreign element), as idxOf answers at a List index. Answered when such keys are read by the matcher's facts."
 
+# A work ticket (T469FIX, k-rust-a8's ruling of 2026-11-30): written before it is built. No run
+# answers its name, and no function of kore.k produces it.
+
+[[ticket]]
+ticket = "KK-RANGE-NONPAIR-ELEMENT"
+family = "KK-WAVE0-S2"
+construct = "a Range element that is no RangeMap:Range pair, read under r|-> (NOT BUILT)"
+function = "ticketRangeArg (RANGEMAP's range reader, kore.k section 12 (d)), where KK-WAVE0-S2-RANGE-ARG is answered now"
+prose = "NOT BUILT; no run answers this name. The gap: reading a non-pair Range element under r|->. kore.k answers KK-WAVE0-S2-RANGE-ARG at r|-> (RANGEMAP.elementRng) applied to a Range element that is no RangeMap:Range pair, a range no constructor of K's Range builds (that ticket's row; kk:t761-library-constructor-sorts (5) states no no-junk at Range, so such elements exist in some model of every text, and a further constructor of Range, as j in g(elem(j, 1), [0, 1) r|-> 1), builds one). There r|->'s value is unstated under the registry's default injectivity-unless-equated (row rangemap-element-injective): the hook convention heads an equation with r|-> at every proper range only (kk:t405-hook-attribute [ruling.kore] (2)), and the attribute states nothing beyond those. It is the one place the readings of kk:t469-rangemap-element-choice-writings's point injective-attribute part by meaning: injective-word adds r|->'s no confusion at every argument, so elem(j, 1) and [0, 1) r|-> 1 are apart under it, while under the default the text does not decide whether they are one element. The work: read such an element as r|->'s application with no stated value, whose one-way and apart facts are the reading's, instead of the ticket, so that a split or a verdict there rests on the reading. It gives t469-injective-attribute-injective-word-taken a killer by meaning, so its mutation waiver (FLOW.toml) can go, and is what READINGS-BASELINE.toml's row kk:t469-rangemap-element-choice-writings/injective-attribute#injective-word waits on behind KK-WAVE0-S2-RANGE-ARG (T469FIX, a8's ruling of 2026-11-30)."
+
 [[ticket]]
 ticket = "KK-WAVE0-S2-JSON-ARG"
 family = "KK-WAVE0-S2"

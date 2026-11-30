@@ -544,9 +544,10 @@ t469-injective-attribute-injective-word-taken = ["defaults"]
 # of its own (dec refuses both before such a term stands), so no mutation of one.
 rangemap-guarded-fact-unread = ["collections"]
 # T469APART: r|->'s one way at proper Int ranges (kk:t469-rangemap-element-choice-writings (1), under
-# every reading of injective-attribute) read from the attribute only (t469-element-one-way-attribute-only),
-# against the default injectivity-unless-equated's statement that the attribute adds nothing at r|->.
-t469-element-one-way-attribute-only = ["collections"]
+# every reading of injective-attribute) made to hang on the attribute (t469-proper-range-one-way-needs-attribute,
+# renamed from t469-element-one-way-attribute-only in T469FIX): against (1), which states the fact
+# under every reading, injective-word included, so it takes no reading (a8's ruling 1, T469FIX).
+t469-proper-range-one-way-needs-attribute = ["collections"]
 # FOLLOWC: kk:t147-float-defined-ops's point float-isinfinite-at-infinity-tokens, off its default ends,
 # at t144's comparison rule (t144-infinity-token-order-ends), which isInfinite's equation meets.
 t147-rest-taken = ["defaults"]

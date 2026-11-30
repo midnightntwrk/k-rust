@@ -21,7 +21,7 @@ start is final (kk:t06-final-configuration): the end is {g(m1, m2)}, settled, as
 What this control pins. kore.k reads r|->'s one way at two ground elements at proper Int ranges by
 the hook and the element's meaning (rule [t469-element-proper-range-one-way]), never by the
 attribute, so the end is c1784's with or without injective{}(). Reading the fact only where the
-symbol carries the attribute (mutation t469-element-one-way-attribute-only) leaves it unread here,
+symbol carries the attribute (mutation t469-proper-range-one-way-needs-attribute) leaves it unread here,
 and the run answers unsupported("KK-WAVE0-L3-UNSTATED") (krust krun of each definition and
 answer.ts, T469APART).
 '''
