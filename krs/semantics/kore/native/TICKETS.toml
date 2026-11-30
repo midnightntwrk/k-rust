@@ -533,7 +533,7 @@ ticket = "KK-WAVE0-S2-CHR-ORD"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketChrOrd"
-prose = "chrChar off the code points or ordChar off one code point (kk:t174-chr-off-range), what its reading rest answers: no rule of kore.k as written produces it (the decided default no-value), the t174-rest-taken mutation does (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "chrChar off the code points or ordChar off one code point (kk:t174-chr-off-range), left to each interpretation. kk:t174-chr-off-range is settled (a8's re-read, 2026-11-30): no value there, and that choice is no reading (its reason (3) and (6)). No rule of kore.k as written produces it; the evidence mutant t174-rest-evidence does (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-REPLACE-NEG"
@@ -547,12 +547,13 @@ ticket = "KK-WAVE0-S2-STR-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketStrUnnamed"
-prose = "a String value of a hook that no sentence names, which kore.k does not carry. Of the STRING hooks no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171, t182 and t183, whose operations are total so that rest states one unnamed value (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). Since BYTESSLICE's host tickets an unmutated run answers it at Bytes2Hex of a Bytes holding a hexadecimal digit a to f: kk:t477-bytes2hex-letter-case (4) (settled) gives one String there whose letter case no sentence names (hookValue BYTES.bytes2hex, hexLetter; control c309-bytesslice-t477-bytes2hex-letter)."
+prose = "a String value of a hook that no sentence names, which kore.k does not carry. Of the STRING hooks no rule of kore.k as written produces it: what the evidence mutant t174-some-value-evidence and the -some-value-taken mutation of t175 answer, and the -rest-taken mutations of t170, t171, t182 and t183, whose operations are total so that rest states one unnamed value (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). Since BYTESSLICE's host tickets an unmutated run answers it at Bytes2Hex of a Bytes holding a hexadecimal digit a to f: kk:t477-bytes2hex-letter-case (4) (settled) gives one String there whose letter case no sentence names (hookValue BYTES.bytes2hex, hexLetter; control c309-bytesslice-t477-bytes2hex-letter)."
 
 # No row (KDDEFCITE): KK-WAVE0-S2-STR-SURROGATE is retired. chrChar at a surrogate's number,
-# kk:t712-chrchar-surrogate's point, is computed under its decided default no-value (registry row
-# chrchar-surrogate-number, rel51), the application no value (rule t712-chrchar-surrogate-no-value,
-# chrDom; KDVALUE2S).
+# kk:t712-chrchar-surrogate, is computed under kk:t802-string-surrogate-characters's decided default
+# scalar-values-only (registry row string-surrogate-code-points; t712's readings are aliases of
+# t802's, a8 2026-11-30): no character has the number, so the application has no value (rule
+# t712-chrchar-surrogate-no-value, chrDom; KDVALUE2S).
 
 # No rows (KDSTR5): KK-WAVE0-S2-STRING2INT-SYNTAX, -CONV-ZEROS, -BASE2STRING-CASE, -BASE2STRING-RADIX,
 # -BASE2STRING-NEG, -STRING2BASE-RADIX, -STRING2BASE-SIGN and -STRING2BASE-DIGITS are retired. Every

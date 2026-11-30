@@ -48,7 +48,8 @@
 #   default before rel51) leaves chr(55296) a residual of unknown definedness: where it is one element v,
 #   go's successors are c(v) and d; where it is none, d alone; the end is {c(chr(55296)), d}, the residual
 #   absorbed (../SCHEMA.md 2.3, CONDNF), as c820 gives {c(chr(55296))} under it. That is not {d}, so the
-#   control kills it. fffd-substitution (chr(55296) the String of U+FFFD) gives {c(s), d}, s the String of
+#   control kills it. fffd-substitution (the evidence mutant t712-fffd-substitution-evidence, chr(55296)
+#   the String of U+FFFD) gives {c(s), d}, s the String of
 #   the one character U+FFFD, not {d}. surrogates-are-characters has no mutant: kore.k's Strings are the
 #   host's (native/UNMUTATED.toml, kk:t802-string-surrogate-characters#surrogates-are-characters). A reader
 #   that lets (1), applied with no result, block (2) at its own priority gives {}.

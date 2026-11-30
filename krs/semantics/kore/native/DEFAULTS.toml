@@ -398,8 +398,10 @@ labels = ["KORE-NATIVE.t481-undefined"]
 # KDDEFCITE-A, chrDom: kk:t802-string-surrogate-characters, decided scalar-values-only (registry
 # string-surrogate-code-points): no String holds a surrogate code point, so no character has a
 # surrogate's number and chrChar (not total) has none there, the one rule of kore.k the point meets,
-# t712's no-value. Alternative: rest, t802-rest-taken (the edit of that rule to the residual),
-# killed by c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} taken).
+# t712's no-value (t712's readings are aliases of t802's, a8 2026-11-30). Alternative: rest,
+# t802-rest-taken (the edit of that rule to the residual; t712-rest-taken is the same edit, at t712's
+# alias), killed by c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} taken).
+# The evidence mutant t712-fffd-substitution-evidence (an implementation's U+FFFD) is killed there too.
 # surrogates-are-characters has no mutant (native/UNMUTATED.toml).
 [[default]]
 entry = "kk:t802-string-surrogate-characters"
