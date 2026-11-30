@@ -49,25 +49,26 @@ parameters that Γ has, symbols with parameters, symbols without parameters that
 theorem decl_counts :
     (kore.sortDecls.length, plainSorts.length, kore.symbolDecls.length, plainSyms.length,
       (kore.symbolDecls.filter fun sd => !sd.params.isEmpty).length,
-      (kore.symbolDecls.filter fun sd => sd.params.isEmpty && !hasSym sd.name).length) = (21, 20, 234, 172, 12, 50) := by
+      (kore.symbolDecls.filter fun sd => sd.params.isEmpty && !hasSym sd.name).length) = (21, 20, 234, 173, 12, 49) := by
   decide +kernel
 
 /-- The position in `sigItems c` of each item of `declItems`, in its order. -/
 def declPos : List Nat :=
-  [1, 2, 32, 31, 21, 5, 4, 8, 22, 23, 3, 19, 6, 33, 18, 20, 24, 12, 7, 11, 34, 35, 73, 94, 95, 96,
-   97, 72, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67,
-   68, 69, 70, 98, 99, 100, 101, 229, 158, 137, 148, 44, 40, 41, 42, 217, 218, 230, 216, 161, 162,
-   165, 159, 142, 143, 140, 153, 154, 149, 204, 202, 203, 115, 113, 228, 111, 194, 112, 114, 129,
-   121, 155, 212, 120, 211, 110, 125, 136, 210, 109, 124, 135, 209, 123, 214, 128, 122, 213, 157,
-   139, 150, 219, 141, 220, 131, 134, 103, 104, 116, 108, 163, 144, 117, 105, 106, 107, 138, 151,
-   126, 37, 132, 215, 207, 168, 200, 198, 127, 71, 152, 80, 84, 85, 93, 82, 91, 92, 87, 88, 81, 74,
-   89, 90, 76, 75, 79, 77, 78, 86, 83, 147, 227, 195, 36, 130, 166, 119, 223, 118, 45, 43, 102,
-   196, 225, 224, 160, 146, 205, 208, 222, 206, 226, 201, 199, 133, 38, 156, 164, 145, 221, 197,
-   39, 167]
+  [1, 2, 32, 31, 21, 5, 4, 8, 22, 23, 3, 19, 6, 33, 18, 20, 24, 12, 7,
+      11, 34, 35, 73, 94, 95, 96, 97, 72, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55,
+      56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 98, 99, 100, 101,
+      232, 160, 139, 150, 44, 40, 41, 42, 220, 219, 221, 233, 218, 163, 164, 167, 161, 144, 145,
+      142, 155, 156, 151, 206, 204, 205, 117, 115, 231, 113, 196, 114, 116, 131, 123, 157, 214, 122,
+      213, 112, 127, 138, 212, 111, 126, 137, 211, 125, 216, 130, 124, 215, 159, 141, 152, 222, 143,
+      223, 133, 136, 105, 106, 118, 110, 165, 146, 119, 107, 108, 109, 140, 153, 128, 37, 134, 217,
+      209, 170, 202, 200, 129, 71, 154, 80, 84, 85, 93, 82, 91, 92, 87, 88, 81, 74, 89,
+      90, 76, 75, 79, 77, 78, 86, 83, 149, 230, 197, 36, 132, 168, 121, 226, 120, 45, 43,
+      104, 198, 228, 227, 162, 148, 207, 210, 225, 208, 229, 203, 201, 135, 38, 158, 166, 147, 224,
+      199, 39, 169]
 
-theorem declPos_length : declPos.length = 192 := rfl
+theorem declPos_length : declPos.length = 193 := rfl
 
-theorem decl_sizes : declItems.length = 192 := by decide +kernel
+theorem decl_sizes : declItems.length = 193 := by decide +kernel
 
 /-- The item is the one of `sigItems c` at the position: one comparison. -/
 noncomputable def inSigItemsAt (it : Item) (p : Nat) : Bool := ((sigItems c)[p]?).any (·.pat == it.pat)

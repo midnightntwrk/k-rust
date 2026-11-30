@@ -161,6 +161,19 @@ use self::scanner::{Item, Layout, ScanCacheEntry, ScanWinner, TokenLexing};
 pub use self::scanner::{LITERAL_FIRST, PER_PRODUCTION, PER_PRODUCTION_TOKEN};
 use k_rust_backend::open_point::ParameterReading;
 
+/// Whether `KRUST_TYPE_INFERENCE_MODE=checked` asks every parse to compare the portable and
+/// the Z3 sort inference; never in a build without Z3 inference.
+pub(crate) fn checked_sort_inference_requested() -> bool {
+    #[cfg(feature = "z3-inference")]
+    {
+        inference::checked_inference_requested()
+    }
+    #[cfg(not(feature = "z3-inference"))]
+    {
+        false
+    }
+}
+
 /// The name under which sort inference treats a leaf as a variable: a `#KVariable` token, or a
 /// `KConfigVar` token such as `$PGM`. A configuration variable stands for the value supplied for
 /// it when the configuration is initialized, a term the definition does not fix, so inference
@@ -2472,48 +2485,6 @@ impl Grammar {
         )
     }
 
-    /// Parse a rule-like sentence's contents. `halts` is whether lexing may halt in it
-    /// ([`Self::lexing_walk`]): the rules, contexts and claims K's text gives the rule view
-    /// (`kk:t437-lexemes-in-rule-view`), not a context alias, whose parse that ruling leaves out.
-    pub(crate) fn parse_with_context(
-        &self,
-        start: &Sort,
-        input: &str,
-        is_anywhere: bool,
-        source: SourceId,
-        base_offset: usize,
-        halts: bool,
-    ) -> Result<Term, ParseError> {
-        self.parse_with_context_and_diagnostic_provenance(
-            start,
-            input,
-            is_anywhere,
-            source,
-            base_offset,
-            true,
-            halts,
-        )
-    }
-
-    /// [`Self::parse_with_context`] for contents read from no source.
-    pub(crate) fn parse_with_context_without_provenance(
-        &self,
-        start: &Sort,
-        input: &str,
-        is_anywhere: bool,
-        halts: bool,
-    ) -> Result<Term, ParseError> {
-        self.parse_with_context_and_diagnostic_provenance(
-            start,
-            input,
-            is_anywhere,
-            SourceId(0),
-            0,
-            false,
-            halts,
-        )
-    }
-
     #[expect(
         clippy::too_many_arguments,
         reason = "each flag of the parse context is its caller's own"
@@ -2552,11 +2523,17 @@ impl Grammar {
         self.parse_recording_with_context(start, input, false, source, base_offset, true, true)
     }
 
+    /// A parse with every flag of its context given, and the readings of registry rows its
+    /// answer rests on ([`LexingWalk::readings`]). A rule-like sentence's contents are parsed
+    /// here, with diagnostic provenance exactly when they are read from a source; `halts` is
+    /// whether lexing may halt in them ([`Self::lexing_walk`]): the rules, contexts and claims
+    /// K's text gives the rule view (`kk:t437-lexemes-in-rule-view`), not a context alias, whose
+    /// parse that ruling leaves out.
     #[expect(
         clippy::too_many_arguments,
         reason = "each flag of the parse context is its caller's own"
     )]
-    fn parse_recording_with_context(
+    pub(crate) fn parse_recording_with_context(
         &self,
         start: &Sort,
         input: &str,

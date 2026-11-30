@@ -134,12 +134,12 @@ def classes : List (String × List Nat) :=
       405, 413, 414, 415, 416, 417, 418, 419, 420, 421, 423, 425, 426, 429, 430, 434, 456, 457,
       459, 461, 462, 465, 466, 467, 468, 469, 470, 473, 474, 475, 476]),
    ("collection law", [402, 403, 404, 406, 407, 408, 409, 411, 412]),
-   ("library", [496, 497, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 517, 518,
-      519, 520, 521, 522, 523, 524, 525, 526, 537, 538, 544, 545, 546, 548, 549, 550, 551, 552,
-      553, 554, 555, 556, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570,
-      571, 572, 573, 574, 575, 576, 577, 578, 579, 580, 581, 582, 583, 585, 586, 587, 588, 589,
-      590, 591, 592, 593, 594, 595, 596, 597, 598, 599, 600, 601, 602, 603, 604, 605, 607, 608,
-      654, 655, 656, 657, 677, 678, 679, 680, 681, 682, 683, 684, 685]),
+   ("library", [496, 497, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 517, 518, 519,
+      520, 521, 522, 523, 524, 525, 526, 537, 538, 544, 545, 546, 548, 549, 550, 551, 552, 553, 554,
+      555, 556, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571, 572, 573,
+      574, 575, 576, 577, 578, 579, 580, 581, 582, 583, 585, 586, 587, 588, 589, 590, 591, 592, 593,
+      594, 595, 596, 597, 598, 599, 600, 601, 602, 603, 604, 605, 606, 607, 608, 652, 653, 654, 655,
+      656, 657, 677, 678, 679, 680, 681, 682, 683, 684, 685]),
    ("set idempotence", [410]),
    ("set-variable lemma", [498, 499, 500, 501, 502, 686]),
    ("function law", []),
@@ -149,9 +149,9 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", []),
    ("user lemma", []),
    ("user lemma at values", []),
-   ("no direction", [363, 365, 366, 368, 376, 377, 383, 385, 422, 424, 433, 455, 458, 478, 479, 539, 540, 541,
-      542, 543, 547, 584, 606, 609, 610, 611, 612, 652, 653, 658, 659, 660, 661, 662, 663, 664,
-      665, 666, 667, 668, 669, 670, 671, 672, 673, 674, 675, 676])]
+   ("no direction", [363, 365, 366, 368, 376, 377, 383, 385, 422, 424, 433, 455, 458, 478, 479, 539, 540, 541, 542,
+      543, 547, 584, 609, 610, 611, 612, 658, 659, 660, 661, 662, 663, 664, 665, 666, 667, 668, 669,
+      670, 671, 672, 673, 674, 675, 676])]
 
 /-- The indices of a class. -/
 def classOf (n : String) : List Nat := (classes.filter (·.1 == n)).flatMap (·.2)
@@ -172,7 +172,7 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 
 /-- The class sizes. -/
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
-    [("function equation", 41), ("rewrite rule", 8), ("priority equation", 0), ("constructor functional", 36), ("subsort", 20), ("injectivity", 6), ("distinctness", 302), ("no junk", 16), ("function functional", 20), ("hooked functional", 67), ("collection law", 9), ("library", 103), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 48)] := by
+    [("function equation", 41), ("rewrite rule", 8), ("priority equation", 0), ("constructor functional", 36), ("subsort", 20), ("injectivity", 6), ("distinctness", 302), ("no junk", 16), ("function functional", 20), ("hooked functional", 67), ("collection law", 9), ("library", 106), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 45)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -563,7 +563,7 @@ def unmapped : List (Nat × String) :=
    (538, "library"), (539, "no direction"), (540, "no direction"), (541, "no direction"),
    (542, "no direction"), (543, "no direction"), (544, "library"), (545, "library"),
    (563, "library"), (567, "library"), (570, "library"), (571, "library"), (574, "library"),
-   (604, "library"), (605, "library"), (606, "no direction"), (607, "library"),
+   (604, "library"), (605, "library"), (606, "library"), (607, "library"),
    (612, "no direction"), (615, "function equation"), (616, "function equation"),
    (617, "function equation"), (618, "function equation"), (619, "function equation"),
    (620, "function equation"), (621, "function equation"), (622, "function equation"),
