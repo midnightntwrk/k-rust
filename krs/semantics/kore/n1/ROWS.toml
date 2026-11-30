@@ -461,7 +461,8 @@ locator = "kore-syntax.md:12"
 # A string literal's characters, kore-syntax.md:17-29: a character outside printable ASCII is written
 # only as an escape. The binding's validity() names its failure RawCharacterInLiteral, a condition of
 # the grammar, not of the Validity section: its entry ranks first, before every validity entry, and
-# the text it refuses would have a definite theory (t492 (2), (5)). t492 rules it.
+# the text it refuses would have a definite theory (t492 (2), (5)). t492 rules it at characters at or
+# above U+0080, t807 at the C0 controls and DEL.
 [[row]]
 id = "g-string-literal-raw-character"
 group = "grammar"

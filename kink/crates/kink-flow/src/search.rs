@@ -597,7 +597,7 @@ pub const fn schedule_name(schedule: ScheduleMode) -> &'static str {
 /// ([`kink_native::NativeValidator::compile_workers`]).
 pub const DEFAULT_COMPILE_WORKERS: usize = 4;
 
-/// How `run` uses the outcome cache.
+/// What `run` judges, and how it uses the outcome cache.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum RunMode {
     /// The kill search with both tiers (`kink-flow run`).
@@ -606,7 +606,19 @@ pub enum RunMode {
     /// Re-prove every valid tier-1 record and decide nothing from it (`kink-flow run
     /// --verify`, README 7.5.3): no tier-1 decision, no write but the report.
     Verify,
+    /// The baseline phase alone (`kink-flow run --baselines-only`, [`BASELINES_ONLY`]): the
+    /// specification is admitted and every program's baseline is run or read from the result
+    /// cache and judged against its stated expectation, exactly as in [`RunMode::Search`], under
+    /// the same keys, so a later run of a list reuses those baselines. No mutation list is read,
+    /// so no mutation is resolved, compiled, run or judged, and nothing a mutation list decides
+    /// is checked: the document names what it did not check ([`baselines_only_document`]).
+    BaselinesOnly,
 }
+
+/// The run document's `scope` under [`RunMode::BaselinesOnly`]: it holds the baselines'
+/// expectation verdicts and judges no mutation list. A document of any other run has no `scope`,
+/// so it is the document it was before the mode existed.
+pub const BASELINES_ONLY: &str = "baselines-only";
 
 /// One comparable program: a possible killer.
 #[derive(Clone)]

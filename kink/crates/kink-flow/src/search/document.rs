@@ -186,3 +186,136 @@ pub fn lock_refused(path: &Path, detail: &str, schedule: ScheduleMode) -> Value 
 pub fn report_path(manifest: &FlowManifest, cache: Option<&Path>) -> PathBuf {
     cache_directory(manifest, cache).join(REPORT_FILE)
 }
+
+/// The members of a run document that only a judged mutation list gives. A baselines-only
+/// document ([`RunMode::BaselinesOnly`]) has each of them null, never empty or zero, so that no
+/// reader takes it for a list that was judged and had no row, no survivor and no untargeted rule.
+const LIST_MEMBERS: [&str; 8] = [
+    "mutations",
+    "counts",
+    "survivors",
+    "expectations",
+    "untargeted_rules",
+    "outcome_cache",
+    "matrix",
+    "schedule",
+];
+
+/// Restate `document` as a baselines-only run's ([`RunMode::BaselinesOnly`]): `scope`
+/// [`BASELINES_ONLY`], each member only a judged list gives null ([`LIST_MEMBERS`]), and
+/// `not_checked`, what a run of a list checks and this run did not: the list itself
+/// (`mutations`), each `[[waiver]] check = "mutation"` of `manifest` (`mutation_waivers`: its
+/// ids, which no list was read to check them against, so none is reported as accepting or
+/// lapsing anything), and, where the run was given a lock (`lock`), the lock's mutation rows
+/// (`lock_mutation_rows`), which are neither compared nor written. The program rows, their
+/// expectation verdicts (waivers of expectations included) and every member of the admission
+/// stay as the run gave them.
+pub fn baselines_only_document(document: &mut Value, manifest: &FlowManifest, lock: bool) {
+    let Some(object) = document.as_object_mut() else {
+        return;
+    };
+    object.insert("scope".to_owned(), json!(BASELINES_ONLY));
+    for member in LIST_MEMBERS {
+        if let Some(value) = object.get_mut(member) {
+            *value = Value::Null;
+        }
+    }
+    let waivers = manifest
+        .mutation_waivers
+        .iter()
+        .map(|waiver| json!(waiver.mutation))
+        .collect::<Vec<_>>();
+    let mut not_checked = json!({
+        "mutations": "no mutation list is read: no mutation is resolved, compiled, run or judged",
+        "mutation_waivers": {
+            "waivers": waivers,
+            "detail": "a mutation waiver is checked against the mutation list it accepts a \
+                       survivor of, and no list is read",
+        },
+    });
+    if lock {
+        not_checked["lock_mutation_rows"] = json!(
+            "the lock's mutation rows are neither compared nor written: only its expectation \
+             rows are compared, under --locked"
+        );
+    }
+    object.insert("not_checked".to_owned(), not_checked);
+}
+
+/// Why `options` cannot go with [`RunMode::BaselinesOnly`], or `None`: each refused option
+/// chooses or judges mutations, and a baselines-only run judges none.
+#[must_use]
+pub fn baselines_only_conflict(options: &RunOptions) -> Option<&'static str> {
+    if !options.only.is_empty() {
+        return Some("--only selects mutations of a list, and --baselines-only judges none");
+    }
+    if options.schedule == ScheduleMode::Full {
+        return Some(
+            "--full runs every program on every mutation, and --baselines-only judges none",
+        );
+    }
+    if options.selects_programs() {
+        return Some(
+            "--program and --programs-from select the programs a mutant runs on, and \
+             --baselines-only runs no mutant: every program's baseline runs",
+        );
+    }
+    None
+}
+
+/// The run document of a baselines-only run refused for `detail` ([`baselines_only_conflict`])
+/// before anything ran.
+pub(super) fn baselines_only_refused(detail: &str) -> Value {
+    let mut document = mutation_list_refused(detail, ScheduleMode::FirstKill);
+    if let Some(object) = document.as_object_mut() {
+        object.remove("mutation_list");
+    }
+    document["options"] = json!({"outcome": "refused", "detail": detail});
+    document
+}
+
+/// The line `run --baselines-only` prints on stderr, whatever the output ([`RunMode::
+/// BaselinesOnly`]): that the document is the baseline phase alone, how many programs state an
+/// expectation and the verdicts they got, and what was not checked; none for any other document.
+#[must_use]
+pub fn baselines_only_lines(document: &Value) -> Vec<String> {
+    if document["scope"] != BASELINES_ONLY || document["spec"]["outcome"] != "admitted" {
+        return Vec::new();
+    }
+    let programs = document["programs"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    let mut verdicts = BTreeMap::<&str, usize>::new();
+    for program in programs {
+        if let Some(verdict) = program["expectation"]["verdict"].as_str() {
+            *verdicts.entry(verdict).or_default() += 1;
+        }
+    }
+    let stated = verdicts.values().sum::<usize>();
+    let verdicts = if verdicts.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " ({})",
+            verdicts
+                .iter()
+                .map(|(verdict, count)| format!("{count} {verdict}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    };
+    let waivers = document["not_checked"]["mutation_waivers"]["waivers"]
+        .as_array()
+        .map_or(0, Vec::len);
+    let lock = if document["not_checked"]["lock_mutation_rows"].is_null() {
+        ""
+    } else {
+        ", nor the lock's mutation rows"
+    };
+    vec![format!(
+        "baselines only: {} judged, {stated} against a stated expectation{verdicts}; no mutation \
+         list was judged, so no mutation verdict is given and no mutation waiver ({waivers} in \
+         the flow) is checked{lock}",
+        plural(programs.len(), "baseline"),
+    )]
+}
