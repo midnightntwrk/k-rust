@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c1994-kdrankbool-hook-eq-ranked (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C1994-KDRANKBOOL-HOOK-EQ-RANKED"
+argument = '''
+The text: B declared with hook{}("BOOL.Bool"); f at (B, B) : B declared with hook{}("BOOL.and"),
+function, total and functional, as K's text declares _andBool_; constructors go and c of one
+argument at B, with their one-value and apart axioms written by hand; f's two equation axioms, in
+the shapes kompile writes for rule f(true, Y) => Y [priority(40)] and rule f(_X, _Y) => false
+(K 7.1.337, a scratch kompile read through the binding: the priority-50 axiom's premise is its own
+argument memberships alone, with no negation of the priority-40 axiom's and no priority mark; only
+an [owise] axiom's premise carries one); and the rewrite axiom go => c(f(true, true)), true a \dv of
+B. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. The hook gives f the conjunction at every argument (kk:t405-hook-attribute A;
+domains.md's _andBool_ carries hook(BOOL.and)), and B's elements are true and false, distinct, and
+no other (kk:t405-hook-attribute (D)).
+The sentences. Each equation axiom enters the theory restricted by its number
+(kk:t12-eq-priority-owise [ruling.kore], the priority restriction of equations, 1st bullet: the
+written form does not enter). The priority-40 axiom has no sibling of a smaller number and is
+unchanged: f(true, y) = y at every y, true of the conjunction. The unmarked axiom is of number 50
+(t12 [ruling.kore], its bullet on the number: 50 for neither mark), and A_50 is the priority-40 axiom's premise under \exists, which holds exactly
+where the first argument is true; its restricted premise holds exactly at (false, y), where it states
+f(false, y) = false, true of the conjunction. Each sentence is true of the hook's values
+(kk:t193-hook-eq-user (3), kk:t237-hook-eq-owed, kk:t341-hook-eq-owise (3): an equation states its
+right side only where no equation of a smaller number applies), so they state nothing the hook does
+not, and the text has a model, the one in which f is the conjunction. Read unrestricted, the second
+axiom would state f(true, true) = false against the hook's true, and the text would have no model
+(kk:t340-hook-eq-values); the number carries the order, and the restriction writes it out (t12, In
+this text).
+The end: go steps to c(f(true, true)), f(true, true) is the conjunction's true, and c(true) is
+final: the finals c(true). No unsettled entry bears.
+What this control kills. hook-eq-false-rank-blind (MUTATIONS.toml) reads each BOOL hook's sentence
+as written, its number dropped (kore.k before KDRANKBOOL): the second axiom is decided false at
+(true, true), and the run answers nomodel(kk:t340-hook-eq-values) where the text has a model.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortB{}}("true"))''']

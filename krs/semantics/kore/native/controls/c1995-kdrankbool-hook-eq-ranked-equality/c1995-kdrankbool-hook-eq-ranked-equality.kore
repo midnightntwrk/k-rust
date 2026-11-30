@@ -1,0 +1,24 @@
+[]
+module C1995-KDRANKBOOL-HOOK-EQ-RANKED-EQUALITY
+  sort SortS{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // f and h are BOOL.and by their hooks, at the library's signature
+  hooked-symbol Lblf{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.and"), functional{}()]
+  hooked-symbol Lblh{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.and"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // f's priority-40 equation axiom, in the shape kompile writes for rule f(true, Y) => Y
+  // [priority(40)]: f(true, y) = y, true of the hook
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, \dv{SortB{}}("true")), \and{R} (\in{SortB{}, R} (X1:SortB{}, VarY:SortB{}), \top{R}()))), \equals{SortB{}, R} (Lblf{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (VarY:SortB{}, \top{SortB{}}()))) [priority{}("40")]
+  // f's unmarked equation axiom (number 50), written by hand with a right side that applies h:
+  // f(x, y) = h(x, x), false of the hooks only at (true, false), where the priority-40 one applies
+  axiom{R} \implies{R} (\top{R}(), \equals{SortB{}, R} (Lblf{}(X0:SortB{}, X1:SortB{}), Lblh{}(X0:SortB{}, X0:SortB{}))) []
+  // go steps to c(h(true, true)): the run applies h alone
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblh{}(\dv{SortB{}}("true"), \dv{SortB{}}("true")))) []
+endmodule []
