@@ -1,0 +1,20 @@
+[]
+module C2151-MINTHOST-T561-POW-64
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; Word has no attribute; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortWord{} []
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortM{SortWord{}}, SortM{SortWord{}}, SortM{SortWord{}}, SortM{SortWord{}}, SortM{SortWord{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // pw is MINT.pow by its attribute, at one instance M{Word}, declared function and total as K's text declares it
+  hooked-symbol Lblpw{}(SortM{SortWord{}}, SortM{SortWord{}}) : SortM{SortWord{}} [function{}(), total{}(), hook{}("MINT.pow"), functional{}()]
+  // go steps to c(pw(2p64, 3p64), pw(3p64, 2p64), pw(2p64, 64p64), pw(16p64, 16p64), pw(0p64, 0p64)) at width 64
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblpw{}(\dv{SortM{SortWord{}}}("2p64"), \dv{SortM{SortWord{}}}("3p64")), Lblpw{}(\dv{SortM{SortWord{}}}("3p64"), \dv{SortM{SortWord{}}}("2p64")), Lblpw{}(\dv{SortM{SortWord{}}}("2p64"), \dv{SortM{SortWord{}}}("64p64")), Lblpw{}(\dv{SortM{SortWord{}}}("16p64"), \dv{SortM{SortWord{}}}("16p64")), Lblpw{}(\dv{SortM{SortWord{}}}("0p64"), \dv{SortM{SortWord{}}}("0p64")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortM{SortWord{}}, Y1:SortM{SortWord{}}, Y2:SortM{SortWord{}}, Y3:SortM{SortWord{}}, Y4:SortM{SortWord{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortM{SortWord{}}, K1:SortM{SortWord{}}, K2:SortM{SortWord{}}, K3:SortM{SortWord{}}, K4:SortM{SortWord{}}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortM{SortWord{}}, X1:SortM{SortWord{}}, X2:SortM{SortWord{}}, X3:SortM{SortWord{}}, X4:SortM{SortWord{}}), Lblc{}(Y0:SortM{SortWord{}}, Y1:SortM{SortWord{}}, Y2:SortM{SortWord{}}, Y3:SortM{SortWord{}}, Y4:SortM{SortWord{}})), Lblc{}(\and{SortM{SortWord{}}}(X0:SortM{SortWord{}}, Y0:SortM{SortWord{}}), \and{SortM{SortWord{}}}(X1:SortM{SortWord{}}, Y1:SortM{SortWord{}}), \and{SortM{SortWord{}}}(X2:SortM{SortWord{}}, Y2:SortM{SortWord{}}), \and{SortM{SortWord{}}}(X3:SortM{SortWord{}}, Y3:SortM{SortWord{}}), \and{SortM{SortWord{}}}(X4:SortM{SortWord{}}, Y4:SortM{SortWord{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortM{SortWord{}}, \equals{SortM{SortWord{}}, R}(Val:SortM{SortWord{}}, Lblpw{}(K0:SortM{SortWord{}}, K1:SortM{SortWord{}}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortM{SortWord{}}, \exists{SortS{}}(X1:SortM{SortWord{}}, \exists{SortS{}}(X2:SortM{SortWord{}}, \exists{SortS{}}(X3:SortM{SortWord{}}, \exists{SortS{}}(X4:SortM{SortWord{}}, Lblc{}(X0:SortM{SortWord{}}, X1:SortM{SortWord{}}, X2:SortM{SortWord{}}, X3:SortM{SortWord{}}, X4:SortM{SortWord{}})))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

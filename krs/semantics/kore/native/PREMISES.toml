@@ -670,3 +670,5 @@ t806-or-default-non-int-key-no-value-taken = ["collections"]
 # T764VAL: kk:t764-array-sort's representations taken at its pair, against the decided default rest
 # (registry row array-value-identity).
 t764-representations-taken = ["defaults"]
+# MINTHOST: roundMInt at one width read as the identity, a value kk:t562-mint-round (4) does not name.
+t562-round-same-width-identity-taken = ["hooks"]
