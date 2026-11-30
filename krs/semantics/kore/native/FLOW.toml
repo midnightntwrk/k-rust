@@ -731,6 +731,29 @@ cites = "kk:t477-bytes2hex-letter-case"
 ticket = "KK-WAVE0-S2-BYTES-END"
 reason = "t477 (4) (settled) gives Bytes2Hex at the byte 0xab one String no sentence names, and bh is total (t296), so the final is c of the unnamed application at that Bytes value, c(bh(\\dv{SortB{}}(\"\\xab\"))); kore.k computes that final but writes no Bytes value in an end before G10 and answers the Bytes-end ticket"
 
+# INT.add at two unnamed integers (KDHOURS2, k-rust-a8's ruling (b) of 2026-11-30 on
+# KK-WAVE0-S2-ADD-ARG): the sum is the unnamed application only where no sentence of the text
+# constrains it, which kore.k does not establish. c3633: no sentence constrains c() + d(), the end
+# (default mode) {k(plus(c(), d()))}; kore.k answers KK-WAVE0-S2-ADD-TWO-UNNAMED. c3632: the sentence
+# c() + d() = 5 names it, the end {k(5)}; kore.k answers KK-WAVE0-S2-ADD-EQ, the sentence applying
+# INT.add. `reaches` is kore.k's answer by krust krun of kdhours1's kompiled kore.k at 92a11dd10e
+# (2026-11-30), read with answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3633-kdhours2-add-two-unnamed/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-TWO-UNNAMED\\\"\",\"String\"))" } }] }
+cites = "kk:t296-total-silent-hook"
+ticket = "KK-WAVE0-S2-ADD-TWO-UNNAMED"
+reason = "c() and d() are each one integer no sentence names (t405 D, t396 (13), t400 one-value), plus is total with its one value written, and no sentence constrains the sum, so the end under the decided defaults is k(plus(c(), d())), the unnamed application; kore.k does not establish that no sentence constrains a sum of two unnamed arguments and answers the ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3632-kdhours2-add-two-unnamed-named/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t296-total-silent-hook"
+ticket = "KK-WAVE0-S2-ADD-EQ"
+reason = "the text's equation plus(c(), d()) = 5 names the sum in every model, so the end under the decided defaults is k(5); kore.k answers its interim hook-equation ticket for INT.add, which a sentence of the text applies"
+
 # Batch 2 (e5's n1 case plan: c1080, c1100 to c1105, c1120 to c1126; reviewed in kdbatch2, which split
 # c1430 off c1122): 8 controls whose end the entries' rulings state, or whose open end has a
 # [default_end] under the registry's defaults, and kore.k does not reach yet. A hook no row of
