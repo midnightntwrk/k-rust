@@ -193,7 +193,16 @@ fn main() -> ExitCode {
         Ok(exit_code) => exit_code,
         Err(error) => {
             eprintln!("error: {error}");
-            ExitCode::from(1)
+            // A run whose path the definition contradicts itself on answers "no model", which
+            // is no failure of krust's: it has its own status.
+            if error
+                .downcast_ref::<k_rust::backend::execution::NoModel>()
+                .is_some()
+            {
+                ExitCode::from(k_rust::backend::execution::NO_MODEL_EXIT)
+            } else {
+                ExitCode::from(1)
+            }
         }
     }
 }

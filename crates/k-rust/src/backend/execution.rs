@@ -211,9 +211,9 @@ pub fn run(
 /// The attribute is an axiom k-rust trusts, and the equation is another axiom of the same
 /// definition; on this application they contradict each other, so the definition is
 /// inconsistent there under k-rust's order of console effects (the one order k-rust fixes that is
-/// not a value; a record that read an open value is not ground). Nothing about the run changes:
-/// the message explains a record of the contradiction, which may be a leaf's halt, a decision on
-/// a path, or work on no reported path.
+/// not a value; a record that read an open value is not ground). The message explains a record
+/// of the contradiction, which may be a leaf's halt, a decision on a path, or work on no reported
+/// path; the run's answer is then "no model" ([`NoModel`]), and krun prints no final state.
 pub fn contradicted_total_message(contradicted: &ContradictedTotal) -> String {
     format!(
         "{} on this input: {}; the attribute is trusted, so the definition is inconsistent here under k-rust's order of console effects",
@@ -241,6 +241,70 @@ fn contradicting_equation(contradicted: &ContradictedTotal) -> String {
         equation = contradicted.attributes.diagnostic_name(k_label),
     )
 }
+
+/// The process status of a `krun` or `kore-exec` run whose answer is "no model" ([`NoModel`]):
+/// distinct from `1`, every other error's status, from `2`, a usage error's, and from `111`,
+/// the status of a final configuration whose exit code does not evaluate. A program's own exit
+/// code (`getExitCode`) may be any byte, `3` included; what tells a no-model run apart is the
+/// status together with an empty standard output and the `error: no model` line.
+pub const NO_MODEL_EXIT: u8 = 3;
+
+/// Whether a contradicted claim shows that no model of the definition takes the path it was
+/// observed on.
+///
+/// A `total` (or `functional`) declaration and an unconditional ceil equation are axioms of the
+/// definition, as its equations and its hooks' settled meanings are: a symbol so declared
+/// denotes exactly one element at every defined argument, and a ceil equation states its
+/// instances defined. Where one of those meanings reduces such an application to `\bottom`, two
+/// axioms disagree on it, and no model holds both there. A ground record is a refutation at that
+/// input (under k-rust's order of console effects), so no model takes the run's path; a
+/// non-ground one rests on the path's own conditions (the state's variables, an assumption, an
+/// open value's reading), and every model that takes the path holds both axioms there, which
+/// none does. Either way no model reaches the path's finals, and they answer nothing.
+///
+/// A `preserves-definedness` attribute is no axiom: it states no meaning of any symbol, and only
+/// licenses a step to skip deciding its result's definedness. Where that result is `\bottom`, the
+/// rewrite axiom itself gives the instance no successor, and every axiom of the definition can
+/// still hold together: the record names a false licence, not a theory without a model.
+pub fn claim_means_no_model(claim: &k_rust_backend::path_facts::ContradictedClaim) -> bool {
+    claim.total().is_some() || claim.ceil_equation().is_some()
+}
+
+/// The answer "no model" of a run or a search whose path the definition contradicts itself on
+/// ([`claim_means_no_model`]): no model of the definition reaches a final state along that path,
+/// so the run has none to report; its finals are withheld and `krun` exits with
+/// [`NO_MODEL_EXIT`].
+#[derive(Debug)]
+pub struct NoModel {
+    /// The message of each claim that shows it ([`contradicted_claim_message`]).
+    pub claims: Vec<String>,
+}
+
+impl NoModel {
+    /// The answer of a result whose list of contradicted claims is `claims`, when one of them
+    /// means no model.
+    pub fn of(claims: &[k_rust_backend::path_facts::ContradictedClaim]) -> Option<Self> {
+        let claims = claims
+            .iter()
+            .filter(|claim| claim_means_no_model(claim))
+            .map(contradicted_claim_message)
+            .collect::<Vec<_>>();
+        (!claims.is_empty()).then_some(Self { claims })
+    }
+}
+
+impl fmt::Display for NoModel {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "no model: the definition contradicts itself on the run's path, so no model of it reaches a final state there and none is reported ({}): {}",
+            crate::direct_answer::tickets::NO_MODEL,
+            self.claims.join("; ")
+        )
+    }
+}
+
+impl Error for NoModel {}
 
 /// What krun tells the author of a contradicted claim a run observed
 /// (`k_rust_backend::path_facts::ContradictedClaim`), and who observed it: the rewrite rule whose
@@ -1824,6 +1888,11 @@ fn run_backend_in_execution(
                     matched.state.diagnostics.iter().chain(&matched.diagnostics)
                 }),
             );
+            // A path the definition contradicts itself on is reached by no model, whatever the
+            // search left undone elsewhere: the answer is no model.
+            if let Some(no_model) = NoModel::of(&result.contradicted_claims) {
+                return Err(no_model.into());
+            }
             return Err(io::Error::other(format!(
                 "in-process backend search was incomplete: {}",
                 incomplete
@@ -1845,6 +1914,10 @@ fn run_backend_in_execution(
         }
         report_unprinted_marks(backend, &result.implementation_chosen_values, &run_wide);
         report_unprinted_claims(&result.contradicted_claims, &run_wide);
+        // The claims' warnings are printed; no match is (`NoModel`).
+        if let Some(no_model) = NoModel::of(&result.contradicted_claims) {
+            return Err(no_model.into());
+        }
         return Ok(BackendRunOutput {
             pattern: RunPattern::Matches(search_output(
                 &result,
@@ -1940,6 +2013,11 @@ fn run_backend_in_execution(
         })
     {
         record_readings(execution.leaves.iter().flat_map(|leaf| &leaf.diagnostics));
+        // A path the definition contradicts itself on is reached by no model, whatever another
+        // leaf left undecided: the answer is no model.
+        if let Some(no_model) = NoModel::of(&execution.contradicted_claims) {
+            return Err(no_model.into());
+        }
         let sort = leaf.pattern.term.sort();
         let reason = leaf.halt_reason.at(&sort);
         return Err(io::Error::other(format!(
@@ -1960,6 +2038,12 @@ fn run_backend_in_execution(
     }
     report_unprinted_marks(backend, &execution.implementation_chosen_values, &run_wide);
     report_unprinted_claims(&execution.contradicted_claims, &run_wide);
+    // The claims' warnings are printed; no final state is, nor the `--stop-leaves` file, the
+    // captured output, the exit code or the `--pattern` match, each of which reads the finals
+    // (`NoModel`).
+    if let Some(no_model) = NoModel::of(&execution.contradicted_claims) {
+        return Err(no_model.into());
+    }
     if let Some(path) = options.stop_leaves {
         let depth_bounded = execution
             .leaves
