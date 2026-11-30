@@ -10327,12 +10327,14 @@ module KORE-NATIVE
   rule collAt("LIST.push", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => pushAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // the list is the second place
   rule collAt("LIST.make", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => makeAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // no list place (KDLIST)
   rule collAt("LIST.in", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => inAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)       // the list is the second place (KDLIST)
+  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listingAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
+    requires listingOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12b, the listings (LISTRES); disjoint from the hook sets above, as written
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
-    requires queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12 (c); the hook sets are disjoint, written so the pairs with the two rules above are refuted
+    requires queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H) andBool notBool listingOp(H)   // section 12 (c); the hook sets are disjoint, written so the pairs with the rules above are refuted
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => rmAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
-    requires rangeOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H) andBool notBool bufOp(H)   // section 12 (d); disjoint from the hook sets above and below, as written
+    requires rangeOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H) andBool notBool listingOp(H) andBool notBool bufOp(H)   // section 12 (d); disjoint from the hook sets above and below, as written
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => bufAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
-    requires bufOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H) andBool notBool rangeOp(H)   // section 12 (e); disjoint from the hook sets above, as written
+    requires bufOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H) andBool notBool listingOp(H) andBool notBool rangeOp(H)   // section 12 (e); disjoint from the hook sets above, as written
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
     => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
@@ -11461,8 +11463,7 @@ module KORE-NATIVE
   syntax Bool ::= queryOp(String) [function, total, symbol(queryOp)]
   rule queryOp(H) => H ==String "MAP.difference" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.keys"
                      orBool H ==String "MAP.inclusion" orBool H ==String "MAP.updateAll" orBool H ==String "SET.difference"
-                     orBool H ==String "SET.intersection" orBool H ==String "SET.inclusion" orBool H ==String "SET.list2set"
-                     orBool H ==String "SET.set2list" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"   // section 12b, KDCOLLQ2
+                     orBool H ==String "SET.intersection" orBool H ==String "SET.inclusion" orBool H ==String "SET.list2set"   // the listings (KDCOLLQ2) read by listingAt since LISTRES, section 12b
   syntax List ::= csigArgs(CollSig)                                  [function, total, symbol(csigArgs)]
                 | decsOf(List, Ctx, Map, List, Map, KorePatterns)    [function, total, symbol(decsOf)]
                 | decsResids(Map, List)                              [function, total, symbol(decsResids)]
@@ -12379,43 +12380,72 @@ module KORE-NATIVE
 
   // Lane KDCOLLQ2: SET.set2list, MAP.keys_list and MAP.values, by their own hook attribute (hookOf) at
   // t405 [ruling.kore] (2)'s signature, (Set) : List and (Map) : List (cSigOf, section 12; domains.md:
-  // 349, 365, 1069), read through section 12 (c)'s route (queryAt: each argument read by dec, keptOf,
-  // a sentence applying the symbol KK-WAVE0-S2-HOOK-EQ's). The value is a List written in the result
-  // sort's own unit, element and concatenation symbols (collOut at collList; KK-WAVE0-S2-LIST-UNWRITTEN
-  // where the sort names none). What every reading of kk:t451-collection-member-order states:
+  // 349, 365, 1069), each read as choice is above (listingAt; until lane LISTRES through section 12
+  // (c)'s route, queryAt, whose reading of a one-argument hook it keeps: the argument read by dec,
+  // keptOf, a sentence applying the symbol KK-WAVE0-S2-HOOK-EQ's). A value kore.k computes is a List
+  // written in the result sort's own unit, element and concatenation symbols (collOut at collList;
+  // KK-WAVE0-S2-LIST-UNWRITTEN where the sort names none). What every reading of
+  // kk:t451-collection-member-order states:
   //   - Set2List(S) lists each member of S once, so its set is S, and has a value at every set (t451
   //     (1), domains.md:1051-1053, 1069); keys_list(M) lists each key of M once and values(M) the value
   //     of each binding, once per key, so a value two keys share twice (t451 (3), every reading);
   //   - at none or one member (key) no order is reached: .List, or the one item (t451 (1)); and values
   //     at bindings whose values are pairwise one element is the same list under every order (t451 (3):
-  //     values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5)), so no order is chosen there either.
-  // The order, at two or more members (keys), and at values where two bindings' values are apart:
-  // kk:t451-collection-member-order (2), the registry's decided default value-order (parameter
-  // collection-member-order; native/DEFAULTS.toml) takes one total order on KItem and names none, so its
-  // interpretations are the total orders, and each lists by its own. dec has decided the members (keys)
-  // pairwise apart, so at two of them, e and d, one order lists e first and another d first: no listing
-  // is the same under every interpretation. The request then has no end that is the same in every
-  // model of the default, and the run is refused naming the entry, rule [t451-list-order-refused]
-  // (../SCHEMA.md 2.3, the refused row's last case; k-rust-a8's ruling, 2026-11-29, option (a), as at
-  // kk:t409-priority-not-numeral's classes, section 5's orderEnds). It is answered where the listing is
-  // made, evStop(refused(..)) in place of a value, and so reaches the answer cell as refused(Id) (endOfEv,
-  // outAnswer). values at keys whose values are pairwise one element is one list under every order and
-  // is computed (kSame); where a pair of values is undecided, the facts' own answer (kUndec), as section
-  // 12 (c)'s tests answer. Known limitation (native/TICKETS.toml, KK-NDHOOKS-ORDER-FREE): the refusal is
-  // made at the listing, whatever the run does with it next, so a run whose end reads only what every
-  // order agrees on (the listing's size, its set) is refused too.
-  rule [t451-set2list]: queryVal("SET.set2list", Cx, _, R:KoreSort, ListItem(S:List)) => listOut("SET.set2list", Cx, R, S)
-  rule [t451-map-keys-list]: queryVal("MAP.keys_list", Cx, _, R:KoreSort, ListItem(M:List)) => listOut("MAP.keys_list", Cx, R, keysOf(collMap, M))
-  rule [t451-map-values]: queryVal("MAP.values", Cx, Fa, R:KoreSort, ListItem(M:List)) => valuesOut(Cx, R, sameAll(Fa, valsOf(M)), valsOf(M))
+  //     values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5)), so no order is chosen there either;
+  //   - at two or more members (keys), and at values where two bindings' values are apart, each is
+  //     exactly one list of the collection's entries, the same at every occurrence (t34: one value of
+  //     one collection), under every reading and every interpretation of each: value-order, the
+  //     registry's decided default (parameter collection-member-order; native/DEFAULTS.toml), lists in
+  //     increasing order under one total order on KItem it names none of; rest by an order it does not
+  //     state; least-first and greatest-first by the integers' order where they speak, as rest
+  //     elsewhere. Under the readings that speak (least-first at integers) the text names that list;
+  //     under the default it names none, and the application itself, Set2List(S'), keys_list(M') or
+  //     values(M') (S', M' the collection's standing term, standTerm, section 12), denotes that one list
+  //     in every model, under the readings that name one too. So the value is the unnamed application,
+  //     rule [t451-list-unnamed] (../SCHEMA.md 2.3, "A value the text names none of"; k-rust-a8's
+  //     re-ruling of 2026-11-30, for the listings as for SET.choice and MAP.choice above). Where no rule
+  //     inspects it the end holds it, settled; where a rule's left side or a requires inspects it (a
+  //     match of ListItem(X) Rest), SCHEMA 2.3 conditions the end on it (kk:t423-unstated-fact-
+  //     conditional-end), the application read as any other unnamed value (no control measures that
+  //     case yet).
+  // values at keys whose values are pairwise one element is computed (kSame); where a pair of values is
+  // undecided, the facts' own answer (kUndec), as section 12 (c)'s tests answer (the residual would
+  // denote the list there too; not built). From lane KKCOLLQ2b (k-rust-a8's ruling, 2026-11-29, option
+  // (a)) to the re-ruling, a listing at two or more entries was refused naming the entry (rule
+  // t451-list-order-refused, gone), the argument that no list of patterns denotes the finals in every
+  // model forgetting the application itself; before KKCOLLQ2b kore.k listed by ../SCHEMA.md 2.3's order
+  // of patterns, one interpretation's end given as the default's.
+  syntax Bool ::= listingOp(String) [function, total, symbol(listingOp)]
+  rule listingOp(H) => H ==String "SET.set2list" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"
+  syntax CollSort ::= listingKind(String) [function, total, symbol(listingKind)]
+  rule listingKind("SET.set2list") => collSet
+  rule listingKind(H) => collMap requires H =/=String "SET.set2list"
+  // listingAt carries the application F(C'), C' the standing term of the collection's argument C, as
+  // choiceAt does, and the result sort; listingBy reads it only where dec gave items.
+  syntax EvRes ::= listingAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(listingAt)]
+                 | listingDec(Map, String, Ctx, KoreSort, KorePattern, Dec)                [function, total, symbol(listingDec)]
+                 | listingBy(String, Ctx, KoreSort, KorePattern, Dec)                      [function, total, symbol(listingBy)]
+  rule listingAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+  rule listingAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(C:KorePattern, .KorePatterns))
+    => listingDec(Sg, H, Cx, resultAt(cxSy(Cx), F), `kore'App`(F, .KoreSorts, `kore'Patterns`(standTerm(listingKind(H), Cx, Sg, Stk, Th, C), .KorePatterns)),
+                  dec(listingKind(H), Cx, Sg, Stk, Th, C))
+  rule listingAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
+  rule listingDec(Sg, H, Cx, R:KoreSort, A:KorePattern, D) => keptOf(decResids(Sg, D), listingBy(H, Cx, R, A, D))
+  rule listingBy(_, _, _, _, decNone) => vals(.List)
+  rule listingBy(_, _, _, _, decStop(E)) => E
+  rule [t451-set2list]: listingBy("SET.set2list", Cx, R:KoreSort, A:KorePattern, decItems(S)) => listOut("SET.set2list", Cx, R, A, S)
+  rule [t451-map-keys-list]: listingBy("MAP.keys_list", Cx, R:KoreSort, A:KorePattern, decItems(M)) => listOut("MAP.keys_list", Cx, R, A, keysOf(collMap, M))
+  rule [t451-map-values]: listingBy("MAP.values", Cx, R:KoreSort, A:KorePattern, decItems(M)) => valuesOut(Cx, R, A, sameAll(cxFa(Cx), valsOf(M)), valsOf(M))
+  rule listingBy(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // listingOp's hooks, dec's three answers: none reaches it
   syntax String ::= memberOrder() [function, total, symbol(memberOrder)]
   rule memberOrder() => "kk:t451-collection-member-order"
-  syntax EvRes ::= listOut(String, Ctx, KoreSort, List)   [function, total, symbol(listOut)]
-                 | valuesOut(Ctx, KoreSort, KeyV, List)   [function, total, symbol(valuesOut)]
+  syntax EvRes ::= listOut(String, Ctx, KoreSort, KorePattern, List)   [function, total, symbol(listOut)]
+                 | valuesOut(Ctx, KoreSort, KorePattern, KeyV, List)   [function, total, symbol(valuesOut)]
   syntax List ::= valsOf(List)                            [function, total, symbol(valsOf)]   // the values of pairs, in order
   syntax KeyV ::= sameAll(Facts, List)                    [function, total, symbol(sameAll)]
-  rule listOut(_, Cx, R:KoreSort, .List) => collOut(Cx, collList, R, .List)
-  rule listOut(_, Cx, R:KoreSort, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))
-  rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))
+  rule listOut(_, Cx, R:KoreSort, _, .List) => collOut(Cx, collList, R, .List)
+  rule listOut(_, Cx, R:KoreSort, _, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))
+  rule [t451-list-unnamed]: listOut(_, _, _, A:KorePattern, ListItem(_) ListItem(_) _) => vals(ListItem(A))
   rule valsOf(.List) => .List
   rule valsOf(ListItem(pr(_, V:KorePattern)) L) => ListItem(V) valsOf(L)
   rule valsOf(ListItem(_) L) => valsOf(L) [owise]
@@ -12424,10 +12454,10 @@ module KORE-NATIVE
   rule sameAll(_, .List) => kSame
   rule sameAll(Fa, ListItem(V:KorePattern) Vs) => qAll(Fa, qItemIn, Vs, ListItem(V))
   rule sameAll(_, _) => kNoItems [owise]   // valsOf's items are patterns: none reaches it
-  rule valuesOut(Cx, R:KoreSort, kSame, Vs) => collOut(Cx, collList, R, Vs)
-  rule valuesOut(Cx, R:KoreSort, kApart, Vs) => listOut("MAP.values", Cx, R, Vs)
-  rule valuesOut(_, _, kUndec(why(A:Answer)), _) => evStop(A)
-  rule valuesOut(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // qAll's answers above, kUndec of a why: none reaches it
+  rule valuesOut(Cx, R:KoreSort, _, kSame, Vs) => collOut(Cx, collList, R, Vs)
+  rule valuesOut(Cx, R:KoreSort, A:KorePattern, kApart, Vs) => listOut("MAP.values", Cx, R, A, Vs)
+  rule valuesOut(_, _, _, kUndec(why(A:Answer)), _) => evStop(A)
+  rule valuesOut(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // qAll's answers above, kUndec of a why: none reaches it
 
   // ================================================================ 13. canonical order of comm collections in ends (D1)
   //
