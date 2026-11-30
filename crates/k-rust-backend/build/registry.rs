@@ -14,7 +14,13 @@
 //! `krs/semantics/kore/texts/<dir>/entry.toml`, at an entry of several points those whose
 //! `points` name the row's), and on a departure row (`kind = "depart"`) its columns' mutant ids.
 //! Nothing else of a row is carried, and nothing is inferred: the registry's own checker holds a
-//! row to its rules, and the backend's tests hold krust's code to the rows.
+//! row to its rules, and the backend's tests hold krust's code to the rows. One rule krust reads
+//! the table by is checked here as well: a decided row's default, and each of its policy's picks,
+//! names a `[[reading]]` of its entry at its point, `rest` included, on a departure
+//! (`kind = "depart"`) as on any row (`kcore/open-points.toml`'s header; a8, 2026-11-30). A
+//! choice is one of the text's readings, `rest` being the entry's reading that leaves the choice
+//! to each interpretation, so a choice the entry does not state is an error of one line, not a
+//! value krust supplies.
 //!
 //! A file it cannot read as it expects is an error of one line naming the file and, for an
 //! entry, the registry row that names it.
@@ -134,6 +140,19 @@ fn readings_at<'a>(
     Ok(names)
 }
 
+/// Checks that each of `chosen`, a decided row's default or its policy's picks (`what` names
+/// which), is one of `readings`, its entry's readings at the row's point: `rest` as any other,
+/// on a departure as on any row. The first that is none is an error naming it and `context`.
+fn chosen_readings(chosen: &[&str], readings: &[&str], what: &str, context: &str) -> Result<()> {
+    match chosen.iter().find(|reading| !readings.contains(reading)) {
+        None => Ok(()),
+        Some(stray) => Err(format!(
+            "{context}: the {what} {stray:?} names no [[reading]] of the entry there, whose \
+             readings are {readings:?}"
+        )),
+    }
+}
+
 fn list(names: &[&str]) -> String {
     let items: Vec<String> = names.iter().map(|name| format!("{name:?}")).collect();
     format!("&[{}]", items.join(", "))
@@ -191,14 +210,24 @@ fn generate(repository: &Path, inputs: &mut Vec<PathBuf>) -> Result<String> {
             string(row, "policy", &at_row)?,
         ) {
             (Some("undecided"), None, None) => "Choice::Undecided".to_owned(),
-            (Some("decided"), Some(default), None) => format!("Choice::Default({default:?})"),
+            (Some("decided"), Some(default), None) => {
+                chosen_readings(&[default], &readings, "default", &context)?;
+                format!("Choice::Default({default:?})")
+            }
             (Some("decided"), None, Some(policy)) => {
                 let picks = row
                     .get("picks")
                     .ok_or_else(|| format!("{at_row}: policy {policy} has no picks"))?;
+                let picks = strings(picks, "picks", &at_row)?;
+                chosen_readings(
+                    &picks,
+                    &readings,
+                    &format!("policy {policy}'s pick"),
+                    &context,
+                )?;
                 format!(
                     "Choice::Policy {{ name: {policy:?}, picks: {} }}",
-                    list(&strings(picks, "picks", &at_row)?)
+                    list(&picks)
                 )
             }
             (status, default, policy) => {
