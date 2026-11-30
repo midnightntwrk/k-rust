@@ -3515,10 +3515,11 @@ export function parseKoreSentences(source: string): KoreSentenceSequence {
  */
 export interface ExpectedEnd {
   assignment: Record<string, string> | null
-  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable'
+  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable' | 'undetermined'
   /**
    * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
-   * `refused`; the ticket of `unsupported`; the `entry` of `unwritable`; none for `finals`.
+   * `refused`; the ticket of `unsupported`; the `entry` of `unwritable` and of `undetermined`;
+   * none for `finals`.
    */
   ids: string[]
   /**

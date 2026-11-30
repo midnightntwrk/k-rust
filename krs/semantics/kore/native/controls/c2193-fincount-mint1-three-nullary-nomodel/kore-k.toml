@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2193-fincount-mint1-three-nullary-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c2190-fincount-three-nullary-nomodel's with T replaced by M{Sort1}, M a sort with one
+#   parameter declared with hook{}("MINT.MInt") and Sort1 a sort with no attribute: a, b and c of no
+#   argument and result sort M{Sort1}, each carrying constructor{}(). No sentence is an axiom. The start
+#   is a.
+#   The width. kk:t800-mint-kore-width's registry default by-name: the parameter Sort1 writes its
+#   name's numeral, the width 1.
+#   The carrier. kk:t810-mint-carrier (settled): a sort hooked MINT.MInt at a width N has exactly the 2^N
+#   machine integers of N bits as its elements, distinct, and no other. At width 1 that is two elements,
+#   as kk:t405-hook-attribute D states of Bool.
+#   The facts. As at c2190: under every reading of kk:t396-ctor-attribute-alone a, b and c are pairwise
+#   apart (reason (4)) and each has at least one element (reason (5)): three pairwise different elements,
+#   and M{Sort1} has two. So the theory has no model under every reading of the points the facts rest on,
+#   and no start has a final in a model of it. The no model is the meeting of the settled entry's carrier
+#   with facts every reading states (the width read by t800's decided default): the end is
+#   nomodel("kk:t810-mint-carrier") (k-rust-a8's ruling of 2026-11-30: where the readings are jointly
+#   unsatisfiable over the hook's carrier, the answer is no model, never a value).
+#   What kore.k reaches. Its MInt check (section 3, finMint, read at modelOf before any step) reads the
+#   width 1 (resultWidth), finds a, b and c valued and pairwise apart, three elements against two:
+#   nomodel("kk:t810-mint-carrier"). Before it (kore.k at 35c0a90213) the run read the start a and
+#   answered {a} (measured at this text with the width parameter SortEight, which writes no width).
+
+[inputs]
+DEF = { "$file" = "c2193-fincount-mint1-three-nullary-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2193-FINCOUNT-MINT1-THREE-NULLARY-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t810-mint-carrier\\\"\",\"String\"))" } }]

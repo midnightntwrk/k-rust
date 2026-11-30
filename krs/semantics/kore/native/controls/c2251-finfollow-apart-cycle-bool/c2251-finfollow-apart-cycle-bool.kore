@@ -1,0 +1,24 @@
+[]
+module C2251-FINFOLLOW-APART-CYCLE-BOOL
+  // B is Bool's domain by its sort hook; a, b, c, d and e carry no attribute
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  sort SortP{} []
+  symbol Lbla{}() : SortB{} []
+  symbol Lblb{}() : SortB{} []
+  symbol Lblc{}() : SortB{} []
+  symbol Lbld{}() : SortB{} []
+  symbol Lble{}() : SortB{} []
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // each of a, b, c, d and e denotes exactly one element
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lble{}())) []
+  // apart around a cycle of five: a b, b c, c d, d e, e a
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lblc{}(), Lbld{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lbld{}(), Lble{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lble{}(), Lbla{}())) []
+endmodule []
