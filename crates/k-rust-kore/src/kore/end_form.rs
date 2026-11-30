@@ -81,31 +81,46 @@
 //!
 //! [`normalize_end`] reads the list after each final's own normal form: a final that is an `\or`
 //! at the end's sort is split into its disjuncts, a final that is exactly `\bottom{S}()` is
-//! dropped, each final's variables are renamed in order of first occurrence
-//! ([`super::canonical::normalize_standalone_pattern`], the canonical form's alpha-normalisation
-//! of a pattern read on its own, unchanged), finals one pattern are merged, and the list is put
-//! in [`Pattern`]'s order, since its order does not count. The renaming comes after the laws:
-//! taken before them, the names would follow the written order of operands that A4 then
-//! reorders, and two spellings A4 identifies would keep apart names. Every law commutes with an
-//! injective renaming of variables (each reads names only through equality and through the
-//! renamed key of A4), so the renamed finals are still in normal form. A final read on its own
-//! has its free variables renamed too, so `[P(X), P(Y)]` is one final: the list identifies two
-//! finals that differ by a renaming of their variables. [`end_shape_violation`] then checks the shape of each final, and reports
-//! the first that fails it; it never repairs one.
+//! dropped, each final's bound variables are renamed ([`super::canonical::rename_bound_variables`]),
+//! finals one pattern are merged, and the list is put in [`Pattern`]'s order, since its order
+//! does not count. The renaming comes after the laws: taken before them, the names would follow
+//! the written order of operands that A4 then reorders, and two spellings A4 identifies would
+//! keep apart names. Every law commutes with an injective renaming of variables (each reads names
+//! only through equality and through the renamed key of A4), so the renamed finals are still in
+//! normal form. [`end_shape_violation`] then checks the shape of each final, and reports the
+//! first that fails it; it never repairs one.
 //!
-//! A written end is in normal form up to the names of its variables (a8, 2026-11-28): a final
-//! written with `X` need not say `VarAlpha0`. [`is_normal_end`] tests that: the end's normal
-//! form is the written list with each final's variables renamed on its own
-//! ([`super::canonical::normalize_standalone_pattern`], and no law), the list's order not
-//! counted. A written `\or` or `\bottom` final at the end's sort, a final written twice, or a law
-//! left unapplied (`\and(t, \top)`, or a one-operand `\left-assoc`) fails it. The renaming is per final, so a written end that
-//! relies on a variable shared between two finals, or with the start, says something else in
-//! normal form; the test does not see that, and such an end is written without one.
+//! An end is the end of a start, and it is read at each valuation of the start's free variables
+//! (SCHEMA.md 2.3, the finals row; a8's ruling of 2026-11-30): a free variable of the start is
+//! one variable across all of the end's finals, fixed by the one valuation of the start, so
+//! `[done ∧ Y = a, wrap(Y) ∧ ¬(Y = a)]` speaks of one `Y` in both finals. Renaming it in one
+//! final and not in another, or renaming two of them apart, would change what the list denotes,
+//! so every free variable keeps its name in every final, and `[P(X), P(Y)]` is two finals where
+//! `X` and `Y` are two start variables. A variable bound in a final is local to it, and is
+//! renamed in that final alone: one `VarAlpha<n>` per kind, name and sort, in order of first
+//! binder, a number passed over where `VarAlpha<n>` is the name of a free variable of the start
+//! (kore.k's `condAlpha`). A variable's identity is its kind, name and sort, so `Y:S` and `Y:T`
+//! are two variables. A final with a free variable that is not the start's says something of a
+//! name no valuation of the start fixes, so the end is refused ([`UnboundName`]); the check reads
+//! each final as written, before the laws, since a law may drop the operand that holds the name.
+//! Where the start is ground and every final closed, every variable is bound and the names are
+//! those of the canonical form's renaming by first occurrence
+//! ([`super::canonical::normalize_standalone_pattern`]).
+//!
+//! A written end is in normal form up to the names of its bound variables (a8, 2026-11-28): a
+//! final written with `\exists X` need not say `VarAlpha0`. [`is_normal_end`] tests that: the
+//! end's normal form is the written list with each final's bound variables renamed
+//! ([`super::canonical::rename_bound_variables`], and no law), the list's order not counted. A
+//! written `\or` or `\bottom` final at the end's sort, a final written twice, or a law left
+//! unapplied (`\and(t, \top)`, or a one-operand `\left-assoc`) fails it.
 
-use super::ast::{Pattern, Sort, VariableKind};
+use std::collections::BTreeSet;
+use std::fmt;
+
+use super::ast::{Pattern, Sort, Variable, VariableKind};
 use super::canonical::{
     CollectionLaws, collapse_one_operand_notation, flatten_connective, is_term, nest_symbol,
-    normalize_commuting_exists, normalize_standalone_pattern, order_collection_nest,
+    normalize_commuting_exists, order_collection_nest, rename_bound_variables,
     renamed_by_first_occurrence,
 };
 use crate::json_tree::Node;
@@ -140,21 +155,72 @@ pub fn normalize_end_pattern(pattern: &Pattern, laws: &CollectionLaws) -> Patter
     normal
 }
 
-/// The normal form of the end `finals` at the end's sort `sort`: each final's
-/// [`normalize_end_pattern`], then the list stage. A final that is an `\or{sort}` is split into
-/// its disjuncts; a final that is `\bottom{sort}()` is dropped; each final's variables are
-/// renamed in order of first occurrence ([`normalize_standalone_pattern`]); finals one pattern
-/// are one; and the list is in [`Pattern`]'s order. Each step keeps the union the list denotes:
+/// A final of an end with a free variable that is not a free variable of the end's start: an
+/// unbound name, since an end is read at each valuation of its start's free variables and no
+/// valuation of the start fixes this one (a8's ruling of 2026-11-30).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnboundName {
+    /// The final's index in the end as written.
+    pub index: usize,
+    /// The free variable, with its kind and sort.
+    pub variable: Variable,
+}
+
+impl fmt::Display for UnboundName {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "final {} has the free variable {}, which is no free variable of the start: an \
+             unbound name (an end is read at each valuation of its start's free variables, so a \
+             final's free variables are among the start's; a variable is its name and its sort)",
+            self.index, self.variable
+        )
+    }
+}
+
+impl std::error::Error for UnboundName {}
+
+/// The first free variable of the first final of `finals` that is not among `start`'s free
+/// variables, else the names of `start`'s free variables, which every final keeps.
+fn start_names(finals: &[Pattern], start: &Pattern) -> Result<BTreeSet<String>, UnboundName> {
+    let free = start.free_variables();
+    for (index, pattern) in finals.iter().enumerate() {
+        if let Some(variable) = pattern
+            .free_variables()
+            .into_iter()
+            .find(|variable| !free.contains(variable))
+        {
+            return Err(UnboundName { index, variable });
+        }
+    }
+    Ok(free.into_iter().map(|variable| variable.name).collect())
+}
+
+/// The normal form of the end `finals` of the start `start` at the end's sort `sort`: each
+/// final's [`normalize_end_pattern`], then the list stage. A final that is an `\or{sort}` is
+/// split into its disjuncts; a final that is `\bottom{sort}()` is dropped; each final's bound
+/// variables are renamed ([`rename_bound_variables`]), its free variables, the start's, keeping
+/// their names; finals one pattern are one; and the list is in [`Pattern`]'s order. Each step
+/// keeps the union the list denotes at every valuation of the start's free variables:
 /// `[\or(P1, P2)]` and `[P1, P2]` denote P1 ∪ P2, `[P, \bottom]` denotes P, `[P, P]` denotes P,
-/// and a final read on its own denotes what it denotes under any injective renaming of its
-/// variables.
+/// and a final denotes what it denotes under any injective renaming of its bound variables that
+/// captures none of its free ones.
 ///
-/// Two ends agree by this form where their normal forms are equal lists. A written end is
-/// tested to be in normal form up to the names of its variables by [`is_normal_end`], not by
-/// equality with this list, whose finals hold the renaming's names (`VarAlpha0`, ...);
-/// [`normalize_end_pattern`] keeps the written names.
-#[must_use]
-pub fn normalize_end(sort: &Sort, finals: &[Pattern], laws: &CollectionLaws) -> Vec<Pattern> {
+/// Two ends of one start agree by this form where their normal forms are equal lists. A written
+/// end is tested to be in normal form up to the names of its bound variables by
+/// [`is_normal_end`], not by equality with this list, whose binders hold the renaming's names
+/// (`VarAlpha0`, ...); [`normalize_end_pattern`] keeps the written names.
+///
+/// # Errors
+/// [`UnboundName`] where a written final has a free variable that is not one of `start`'s (each
+/// variable its kind, name and sort, as matching logic binds them).
+pub fn normalize_end(
+    sort: &Sort,
+    finals: &[Pattern],
+    start: &Pattern,
+    laws: &CollectionLaws,
+) -> Result<Vec<Pattern>, UnboundName> {
+    let kept = start_names(finals, start)?;
     let mut list = Vec::new();
     for pattern in finals {
         let mut normal = normalize_end_pattern(pattern, laws);
@@ -168,26 +234,36 @@ pub fn normalize_end(sort: &Sort, finals: &[Pattern], laws: &CollectionLaws) -> 
     }
     list.retain(|pattern| !matches!(pattern, Pattern::Bottom { sort: bottom } if bottom == sort));
     for pattern in &mut list {
-        normalize_standalone_pattern(pattern);
+        rename_bound_variables(pattern, &kept);
     }
     list.sort();
     list.dedup();
-    list
+    Ok(list)
 }
 
-/// Whether the written end `finals` at the end's sort `sort` is in normal form up to the names
-/// of its variables: [`normalize_end`] of it is the written finals each renamed on its own
-/// ([`normalize_standalone_pattern`] alone, no law), put in [`Pattern`]'s order. The written
-/// order of the finals does not count; their number does, so a final written twice fails, as
-/// does an `\or` or `\bottom` final at `sort` or a final a law rewrites.
-#[must_use]
-pub fn is_normal_end(sort: &Sort, finals: &[Pattern], laws: &CollectionLaws) -> bool {
+/// Whether the written end `finals` of the start `start` at the end's sort `sort` is in normal
+/// form up to the names of its bound variables: [`normalize_end`] of it is the written finals
+/// each with its bound variables renamed ([`rename_bound_variables`] alone, no law), put in
+/// [`Pattern`]'s order. The written order of the finals does not count; their number does, so a
+/// final written twice fails, as does an `\or` or `\bottom` final at `sort` or a final a law
+/// rewrites.
+///
+/// # Errors
+/// [`UnboundName`], as [`normalize_end`].
+pub fn is_normal_end(
+    sort: &Sort,
+    finals: &[Pattern],
+    start: &Pattern,
+    laws: &CollectionLaws,
+) -> Result<bool, UnboundName> {
+    let normal = normalize_end(sort, finals, start, laws)?;
+    let kept = start_names(finals, start)?;
     let mut renamed = finals.to_vec();
     for pattern in &mut renamed {
-        normalize_standalone_pattern(pattern);
+        rename_bound_variables(pattern, &kept);
     }
     renamed.sort();
-    renamed == normalize_end(sort, finals, laws)
+    Ok(renamed == normal)
 }
 
 /// The laws A1 to A6, N1 and E1 at `node`, whose children are in normal form, and the order of
@@ -622,4 +698,183 @@ pub fn shape_violation_node(violation: &ShapeViolation) -> Node {
         ),
         ("message".to_owned(), Node::String(violation.to_string())),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kore::canonical::normalize_standalone_pattern;
+    use crate::kore::parser::parse_pattern;
+
+    fn parsed(text: &str) -> Pattern {
+        parse_pattern(text).unwrap_or_else(|error| panic!("{text}: {error}"))
+    }
+
+    fn sort_s() -> Sort {
+        Sort::Application {
+            name: "SortS".to_owned(),
+            arguments: Vec::new(),
+        }
+    }
+
+    /// The normal form of the end `finals` of the start `start`, at `SortS{}` and no collection
+    /// law, each a KORE text.
+    fn end(start: &str, finals: &[&str]) -> Result<Vec<Pattern>, UnboundName> {
+        let finals: Vec<Pattern> = finals.iter().map(|text| parsed(text)).collect();
+        normalize_end(
+            &sort_s(),
+            &finals,
+            &parsed(start),
+            &CollectionLaws::default(),
+        )
+    }
+
+    /// The finals `expected`, each in its own normal form with no renaming, in the list's order.
+    fn listed(expected: &[&str]) -> Vec<Pattern> {
+        let mut list: Vec<Pattern> = expected
+            .iter()
+            .map(|text| normalize_end_pattern(&parsed(text), &CollectionLaws::default()))
+            .collect();
+        list.sort();
+        list
+    }
+
+    const DONE: &str =
+        r"\and{SortS{}}(Lbldone{}(), \equals{SortS{}, SortS{}}(Y:SortS{}, Lbla{}()))";
+    const WRAP: &str = r"\and{SortS{}}(Lblwrap{}(Y:SortS{}), \not{SortS{}}(\equals{SortS{}, SortS{}}(Y:SortS{}, Lbla{}())))";
+
+    /// Start `f(Y)` under `f(a) => done` and `f(X) => wrap(X)`: the end
+    /// `[done ∧ Y = a, wrap(Y) ∧ ¬(Y = a)]` speaks of the start's one `Y` in both finals, and
+    /// keeps its name in each.
+    #[test]
+    fn a_free_start_variable_keeps_its_name_in_every_final() {
+        let normal = end("Lblf{}(Y:SortS{})", &[DONE, WRAP]).unwrap();
+        assert_eq!(normal, listed(&[DONE, WRAP]));
+        let y = parsed("Y:SortS{}").free_variables();
+        for pattern in &normal {
+            assert_eq!(pattern.free_variables(), y);
+        }
+        let finals = [parsed(DONE), parsed(WRAP)];
+        let start = parsed("Lblf{}(Y:SortS{})");
+        let normal_written = normalize_end(&sort_s(), &normal, &start, &CollectionLaws::default());
+        assert_eq!(normal_written.unwrap(), normal);
+        assert_eq!(
+            is_normal_end(&sort_s(), &finals, &start, &CollectionLaws::default()),
+            Ok(true)
+        );
+    }
+
+    /// A binder of the final named `Y` at the start's `Y`'s sort is local: it is renamed, and the
+    /// free `Y` beside it keeps its name.
+    #[test]
+    fn a_binder_named_as_a_free_start_variable_is_renamed_and_the_free_one_kept() {
+        let normal = end(
+            "Lblf{}(Y:SortS{})",
+            &[r"\and{SortS{}}(Lblwrap{}(Y:SortS{}), \exists{SortS{}}(Y:SortS{}, Lblg{}(Y:SortS{})))"],
+        )
+        .unwrap();
+        assert_eq!(
+            normal,
+            listed(&[
+                r"\and{SortS{}}(Lblwrap{}(Y:SortS{}), \exists{SortS{}}(VarAlpha0:SortS{}, Lblg{}(VarAlpha0:SortS{})))"
+            ])
+        );
+    }
+
+    /// A start variable named `VarAlpha0` keeps that name, so the first binder takes `VarAlpha1`,
+    /// whatever the start variable's sort.
+    #[test]
+    fn a_number_whose_name_is_a_start_variable_is_passed_over() {
+        let binder = r"\exists{SortS{}}(X:SortS{}, Lblg{}(X:SortS{}))";
+        let renamed = r"\exists{SortS{}}(VarAlpha1:SortS{}, Lblg{}(VarAlpha1:SortS{}))";
+        let normal = end(
+            "Lblf{}(VarAlpha0:SortS{})",
+            &[&format!(
+                r"\and{{SortS{{}}}}(Lblwrap{{}}(VarAlpha0:SortS{{}}), {binder})"
+            )],
+        )
+        .unwrap();
+        assert_eq!(
+            normal,
+            listed(&[&format!(
+                r"\and{{SortS{{}}}}(Lblwrap{{}}(VarAlpha0:SortS{{}}), {renamed})"
+            )])
+        );
+        assert_eq!(
+            end("Lblh{}(VarAlpha0:SortT{})", &[binder]).unwrap(),
+            listed(&[renamed])
+        );
+    }
+
+    /// A final's free variable that is not the start's is an unbound name: the end is refused,
+    /// naming the final and the variable.
+    #[test]
+    fn a_free_variable_the_start_lacks_is_refused() {
+        let refusal = end("Lblf{}(Y:SortS{})", &[DONE, "Lblwrap{}(Z:SortS{})"]).unwrap_err();
+        assert_eq!(refusal.index, 1);
+        assert_eq!(
+            Some(refusal.variable.clone()),
+            parsed("Z:SortS{}").free_variables().into_iter().next()
+        );
+        assert!(refusal.to_string().contains("unbound name"), "{refusal}");
+        let ground = end("Lbla{}()", &["Lblwrap{}(Y:SortS{})"]).unwrap_err();
+        assert_eq!(ground.index, 0);
+        let finals = [parsed("Lblwrap{}(Z:SortS{})")];
+        assert!(
+            is_normal_end(
+                &sort_s(),
+                &finals,
+                &parsed("Lblf{}(Y:SortS{})"),
+                &CollectionLaws::default()
+            )
+            .is_err()
+        );
+    }
+
+    /// A variable is its name and its sort: `Y:SortT{}` is not the start's `Y:SortS{}`, a binder
+    /// of `Y:SortT{}` is renamed beside a free `Y:SortS{}`, and two binders of one name at two
+    /// sorts take two numbers.
+    #[test]
+    fn one_name_at_two_sorts_is_two_variables() {
+        assert!(end("Lblf{}(Y:SortS{})", &["Lblk{}(Y:SortT{})"]).is_err());
+        let both = "Lblk{}(Y:SortS{}, Y:SortT{})";
+        assert_eq!(
+            end("Lblh{}(Y:SortS{}, Y:SortT{})", &[both]).unwrap(),
+            listed(&[both])
+        );
+        assert_eq!(
+            end(
+                "Lblf{}(Y:SortS{})",
+                &[r"\and{SortS{}}(Lblwrap{}(Y:SortS{}), \exists{SortS{}}(Y:SortT{}, Lblm{}(Y:SortT{})))"],
+            )
+            .unwrap(),
+            listed(&[
+                r"\and{SortS{}}(Lblwrap{}(Y:SortS{}), \exists{SortS{}}(VarAlpha0:SortT{}, Lblm{}(VarAlpha0:SortT{})))"
+            ])
+        );
+        assert_eq!(
+            end(
+                "Lbla{}()",
+                &[r"\exists{SortS{}}(Y:SortS{}, \exists{SortS{}}(Y:SortT{}, Lblk{}(Y:SortS{}, Y:SortT{})))"],
+            )
+            .unwrap(),
+            listed(&[
+                r"\exists{SortS{}}(VarAlpha0:SortS{}, \exists{SortS{}}(VarAlpha1:SortT{}, Lblk{}(VarAlpha0:SortS{}, VarAlpha1:SortT{})))"
+            ])
+        );
+    }
+
+    /// A closed final with nothing kept is renamed as the canonical form renames a pattern read on
+    /// its own: two binders of one name and sort share a number, a later one takes the next.
+    #[test]
+    fn a_closed_final_is_renamed_as_by_first_occurrence() {
+        let closed = parsed(
+            r"\and{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblg{}(X:SortS{})), \exists{SortS{}}(Z:SortS{}, Lblp{}(Z:SortS{})), \exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{})))",
+        );
+        let mut bound = closed.clone();
+        rename_bound_variables(&mut bound, &BTreeSet::new());
+        let mut standalone = closed;
+        normalize_standalone_pattern(&mut standalone);
+        assert_eq!(bound, standalone);
+    }
 }
