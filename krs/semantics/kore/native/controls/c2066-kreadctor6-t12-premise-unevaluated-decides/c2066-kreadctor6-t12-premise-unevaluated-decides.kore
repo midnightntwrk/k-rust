@@ -1,0 +1,13 @@
+[]
+module C2066-KREADCTOR6-T12-PREMISE-UNEVALUATED-DECIDES
+  sort SortS{} []
+  // no symbol carries an attribute
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  // the only sentence besides the rule: for every X of S, k(X) is k(a) where X is \not(\not(b)), b's element
+  axiom{R} \forall{R} (X:SortS{}, \implies{R} (\equals{SortS{}, R} (X:SortS{}, \not{SortS{}} (\not{SortS{}} (Lblb{}()))), \equals{SortS{}, R} (Lblk{}(X:SortS{}), Lblk{}(Lbla{}())))) []
+  // k(a) steps to c; the start is k(b)
+  axiom{} \rewrites{SortS{}} (Lblk{}(Lbla{}()), Lblc{}()) []
+endmodule []

@@ -3083,6 +3083,19 @@ wall_s = 12.4
 excerpt = "tools/excerpt.ts"
 
 [[entry]]
+id = "t816-anywhere-production-apart"
+dir = "texts/t816-anywhere-production-apart"
+key = "466f63702762c3ee20a4acc507ddd0ec60b75657b9eb112752ba2e62d13c58d1"
+command = "kompile --backend llvm t816-anywhere-production-apart.k -o out"
+backend = "llvm"
+files = ["t816-anywhere-production-apart.k"]
+file_sha256 = ["221cef191e53fe445ff0454c47cdc7454b46d84e015fe5844ba5b0cd0b9f7fd4"]
+exit = 0
+definition_kore_sha256 = "16b8c3429e0a692840c2f6d2014d701558346d5013faa77e6d3d85e5514e0648"
+wall_s = 12.6
+excerpt = "tools/excerpt.ts"
+
+[[entry]]
 id = "c1342-macro-kinds"
 dir = "cases/c1342-macro-kinds"
 key = "2da9896bff59a2ecb1f71afb6d33240c253a233b8d03c4e05cbf598f812c55be"
