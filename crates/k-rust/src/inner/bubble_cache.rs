@@ -123,7 +123,7 @@ pub struct BubbleParseCacheStats {
     pub misses: u64,
     /// Parses that failed or whose term could not be re-stamped, so were not stored.
     pub uncacheable: u64,
-    /// Bubbles parsed without the cache because checked sort inference was requested.
+    /// Loads run without the cache because checked sort inference was requested.
     pub bypassed: u64,
     /// Hits parsed again and compared with the cached term.
     pub self_checks: u64,
