@@ -654,6 +654,9 @@ status. Fixture `kore-k` kompiles `kk/kk.k` (copied in, sha256 in its `kompile.t
 the E4 and E6 rows' `kore` marks are set. Kompile numbers its generated variables
 (`Var'Unds'GenN`) differently from run to run; `kfix.py` renumbers them before comparing texts.
 
+From `kcore-spec`, run `bun test/constructs/scope-count.ts [KCORE]` to count the scoped forms in the current kompiled fixtures, hand-written fixtures and reference corpus.
+`test/constructs/scope-count.txt` records the counts for the fixture inventory at `3952a8e7a0`.
+
 ## OV-6 unit 1 merged, the harness's finals proved, 44 kore-in-k cases (kcore-merge, 2026-11-14)
 
 Merged: d0f7dec9 (kcore-theory: `CExec` reads overloading symbols, `execReady` with `matchReadyO`)

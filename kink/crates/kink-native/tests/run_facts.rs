@@ -1135,9 +1135,13 @@ mod kink_tier {
     /// it, and the run lists it on `unsupportedHooks` ("the definition does not determine its
     /// value"), so the run is `unsupported-hook` and no comparison reads it: no kill can rest on a
     /// value of it (`kink-campaign`'s `a_kill_through_the_latin1_map_stands` checks the campaign).
-    /// Since k-rust rel19 the run stops sooner: `chrChar(256)` takes krust's own pick `code-points`
-    /// at the rest row `string-code-point-above-255`, recorded by name, so the leaf is an open-point
-    /// leaf (`Indeterminate`), no end, with the pick on it.
+    /// From k-rust rel19 until KCore's rel51 the run stopped sooner: `chrChar(256)` took krust's
+    /// own pick `code-points` at the rest row `string-code-point-above-255`, recorded by name, so
+    /// the leaf was an open-point leaf (`Indeterminate`). Re-pin for rel51 (`bea277367d`), after
+    /// which this test failed: rel51 drops that row, kk:t713's text settling that a String is a
+    /// sequence of code points (`chrChar(256)` = "Ā", the value the pick gave). So `chrChar(256)`
+    /// records nothing and the run reaches `String2Bytes("Ā")` again: a `Stuck` end that holds the
+    /// unevaluated application, no reading, excluded as `unsupported-hook` as before rel19.
     /// A test's initial state that applies the pair is no longer flagged
     /// (`state_references_implementation_chosen`): its normalization is part of the run and
     /// evaluates the same map, and above 255 lists the application on `unsupportedHooks`, which
@@ -1197,17 +1201,12 @@ mod kink_tier {
             let [leaf] = wide.leaves() else {
                 panic!("enc(255): one leaf: {wide:?}")
             };
-            // Since k-rust rel19 (1121b5d888) `chrChar(256)` builds "Ā" under krust's own pick
-            // `code-points` at the rest row `string-code-point-above-255` (kk:t713), recorded by
-            // name, which no choice admits: the leaf is an open-point leaf, no end, before
-            // `String2Bytes` is even asked for a byte; its application stays in the state.
-            assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
+            // kk:t713's text settles `chrChar(256)` = "Ā" (rel51 drops the row where krust's pick
+            // `code-points` was recorded), so nothing is recorded, and `String2Bytes("Ā")` has no
+            // value: the end holds the unevaluated application.
+            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
             assert!(holds(leaf, STRING2BYTES), "enc(255): {leaf:?}");
-            assert_eq!(
-                leaf.readings,
-                ["kk:t713-string-code-point-above-255#code-points"],
-                "enc(255): {leaf:?}"
-            );
+            assert!(leaf.readings.is_empty(), "enc(255): {leaf:?}");
             assert_eq!(
                 exclusions.run_exclusion(&wide),
                 Some(Exclusion::UnsupportedHook)

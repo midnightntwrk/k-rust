@@ -1,0 +1,5 @@
+{"decoded":"ab","codePoints":[97,98],"count":5}
+{"decoded":"ÿ","codePoints":[255],"count":2}
+{"decoded":"ÿ\u0000\t","codePoints":[255,0,9],"count":2}
+{"decoded":"\\\"","codePoints":[92,34],"count":2}
+{"decoded":"Ã©","codePoints":[195,169],"count":3}
