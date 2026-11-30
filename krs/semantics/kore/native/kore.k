@@ -6502,7 +6502,8 @@ module KORE-NATIVE
   // \bottom, which is empty (kk:t128-eq-rhs-bottom); \and of a term and a predicate (the ensures,
   // kk:t15-eq-ensures [ruling.kore]: the term's value where the predicate holds, empty where it
   // fails); \or, the union (kk:t244-eq-many-valued-no-functional (1)). Anything else is
-  // unsupported(KK-EQ-S1).
+  // unsupported of its form's ticket (formTicket, section 10: a connective, a set variable, an
+  // unbound variable; KK-EQ-S1 before KDRENAME2).
 
   //   evNoModelAt(Id): the same, ruled by the settled entry Id;
   //   evNeeds(Pm, Rds): the value rests on the parameter Pm, which no reading of Sg fixes yet; Rds
