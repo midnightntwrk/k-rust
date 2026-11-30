@@ -331,6 +331,10 @@ attribute_keys! {
     // `counter-any` of `claim-unmentioned-counter`, which the claim's KORE lists
     // (`k_rust_kore::names::KoreAttribute::ClaimReadings`).
     ClaimUnmentionedCounter = "org.krust.ClaimUnmentionedCounter" (Krust, false, Content),
+    // On a rule, context or claim, and on a configuration and the initializer rules it is
+    // compiled to, whose parse took a registry row's reading lexing a token of it: the
+    // readings, as an array of `[parameter, reading]` pairs (`inner::parse_readings`).
+    ParseReadings = "org.krust.ParseReadings" (Krust, false, Content),
 }
 
 impl AttributeKey {

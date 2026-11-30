@@ -26,6 +26,9 @@ serde.workspace = true
 serde_json.workspace = true
 # `entryExpectedEnds`: a catalogue entry's `entry.toml`.
 toml.workspace = true
+# `sourceDigestOf`: k-rust's source digest (`../k-rust/build/source_digest.rs`, which reads the
+# registry with `toml`) of a checkout.
+sha2.workspace = true
 
 [build-dependencies]
 napi-build.workspace = true

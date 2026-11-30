@@ -4810,6 +4810,43 @@ fn an_owise_equation_beside_a_competitor_holding_a_token_beyond_lists_element() 
     }
 }
 
+/// literal-own-prec-in-rule-view (kk:t435-literal-rule-view, a frontend row, default
+/// literal-first): in the rule view K's `#LowerId` at `prec(2)` matches `Kw`'s literal `abc` at
+/// `prec(1)`, and the rule parse lexes `abc` as the literal by the row's default, so the rule
+/// `lit` states what its K text states only under that reading and lists it on its KORE
+/// (`kRustAxiomReadings`), for a run to ask; so does the function equation `feq`, whose right
+/// side writes `abc`, and the `owise` equation `gOwise`, whose premise copies `gLit`'s side. The
+/// rule `plain`, which writes no such token, and `hOwise`, beside a competitor that writes none,
+/// list nothing.
+#[test]
+fn a_rule_resting_on_a_literal_rows_default_lists_the_reading() {
+    let source = indoc! {r#"
+        module LIT
+          syntax Kw ::= "abc" [token, prec(1)]
+          syntax Exp ::= kw(Kw) | "stop" | g(Kw) [function] | h(Exp) [function] | f() [function]
+          configuration <k> $PGM:Exp </k>
+          rule [lit]: <k> kw(abc) => stop </k>
+          rule [plain]: <k> kw(_) => stop </k>
+          rule [feq]: f() => kw(abc)
+          rule [gLit]: g(abc) => stop
+          rule [gOwise]: g(_) => stop [owise]
+          rule [hStop]: h(stop) => stop
+          rule [hOwise]: h(_) => stop [owise]
+        endmodule
+    "#};
+    let definition = compiled_probe(source, "LIT");
+    let listed = Some(vec![
+        "literal-own-prec-in-rule-view".to_owned(),
+        "literal-first".to_owned(),
+    ]);
+    for label in ["LIT.lit", "LIT.feq", "LIT.gLit", "LIT.gOwise"] {
+        assert_eq!(axiom_readings(&definition, label), listed, "{label}");
+    }
+    for label in ["LIT.plain", "LIT.hStop", "LIT.hOwise"] {
+        assert_eq!(axiom_readings(&definition, label), None, "{label}");
+    }
+}
+
 /// A claim lists the reading as an axiom does, compiled from K source: `cBeyond`, whose sides
 /// hold `#token("x y", "Key")`, which `Key`'s regex does not read, lists `element` on its KORE
 /// claim (the backend then refuses to prove it, `UnstatedDefinedness::AxiomReading`);

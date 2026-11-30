@@ -1,0 +1,74 @@
+id = "t810-mint-carrier"
+kind = "text"
+family = "integers"
+subject = '''What the elements of a sort hooked to MINT.MInt are, at a width N: exactly the 2^N machine integers of N bits, or those and others besides. Here MInt{8}, whose literals 0p8, 255p8 and -1p8 write two of its 256 machine integers, and MInt{64}. kk:t427-mint-literal-width (1) states the values and leaves whether there is any other element open; kk:t405-hook-attribute leaves MINT.MInt out of its sort convention D. Which width a KORE sort writes, and what a literal out of range denotes, are kk:t427-mint-literal-width's and kk:t800-mint-kore-width's points, not this entry's.'''
+rests_on = ["kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2888 (K 7.1.337)", quote = "  syntax {Width} MInt{Width} [hook(MINT.MInt)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''A sort hooked to MINT.MInt at a width N has exactly the 2^N machine integers of N bits as its elements: each is one element, two of them that differ in a bit are two elements, and there is no other element. A literal vpN with -2^(N-1) <= v < 2^N names the one machine integer of N bits whose signed or unsigned reading is v, so 255p8 and -1p8 name one element, the machine integer of eight one bits, and 0p8 another. So MInt{8} has 256 elements, and MInt{64} 2^64.'''
+reason = '''
+A bare line number is a line of domains.md.
+(1) What the text states. MInt is "an implementation of arbitrarily large fixed-precision binary integers" (2872-2873), "machine integers of arbitrary bit width represented in 2's complement" (2886-2887), the sort parametric in the width, which the literals' suffix pN writes, "the width in bits of the integer" (2878-2882, 2888). An MInt "does not have a sign": operators read its value as a signed or as an unsigned integer (MInt2Signed, MInt2Unsigned, 2911-2915). So, as kk:t427-mint-literal-width (1) reads it, MInt{N}'s values are the machine integers of N bits, each one pattern of N bits read as one unsigned and one signed integer, and two that differ in a bit are two values, one reading telling them apart. There are 2^N of them.
+(2) The literals reach every value. A literal vpN is "Machine integer of bit width and value" (2890-2891): where -2^(N-1) <= v < 2^N, v is the signed or the unsigned reading of exactly one machine integer of N bits, so the literal names it; 0pN to (2^N - 1)pN name each of the 2^N once, and a negative v in range names the one whose signed reading it is (-1p8 the pattern of eight one bits, whose unsigned reading is 255, so -1p8 and 255p8 name one element). What a literal out of that range names is kk:t427-mint-literal-width's point and bears on nothing here.
+(3) No other element. As kk:t405-hook-attribute (6) reads "no other element" of Int from what the sort sentence says the sort is, and states it for Bool, String and Bytes (its (12)), MInt's sentences say what an element of MInt{N} is: a fixed-precision binary integer of N bits, a machine integer of that width. No sentence names an element of another kind, and the conversions are stated of machine integers only: MInt2Signed and MInt2Unsigned are total (2923-2924) and read every element as an integer of the range of N bits. That step, "no other element" from what the sort is, is kk:t405-hook-attribute (7)'s, the step most open to reversal there too; the decision below weighs it with the evidence beyond the text.
+(4) The decision (2026-11-30, a8's request on KRS's NONGROUND5). The text states the values ((1)), and its sentences read as fixing the sort to them ((3)). The implementation evidence agrees (the [[note]]s): the one implementation that carries MInt represents MInt{N} as the integer type of exactly N bits, so 2^N values, and computes a literal as that type's constant. What a K user means by MInt{64} is the 64-bit machine word: 2^64 values, no other. No strand supports an element besides the machine integers. So the carrier is settled: exactly the 2^N machine integers of N bits.
+(5) What follows for a KORE text. At a sort S hooked to MINT.MInt whose width N is known (kk:t427-mint-literal-width (4) reads it from a literal's suffix; kk:t800-mint-kore-width's point where no literal marks it), the sort convention of kk:t405-hook-attribute [ruling.kore] (3) has these sentences, at the literals in range ((2)): each literal one element; the literals of two different machine integers apart; two literals of one machine integer one element (-1p8 and 255p8); and "no other element" as one finite disjunction, axiom{} \or{S}(\dv{S}("0pN"), \or{S}(\dv{S}("1pN"), ... \dv{S}("(2^N-1)pN"))), the 2^N literals of the unsigned readings. MInt{N} is finite, so a theory that states more than 2^N elements of it apart has no model there.
+(6) Not ruled here: a literal out of range (kk:t427-mint-literal-width (5)); which width a KORE sort writes where no literal marks it (kk:t800-mint-kore-width); the operations of MINT, each ruled by its own entry. A KORE text: the entry has no [ruling.kore] beyond the statement of (5), which kk:t405-hook-attribute's convention carries.
+(7) Coverage. Read: domains.md 2869-2960 (MINT's head, its syntax module, bitwidth and the conversions).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2872-2876 (K 7.1.337)"
+quote = '''Provided here is an implementation of arbitrarily large fixed-precision binary
+integers in K. This type is hooked to an implementation of integers provided
+by the backend, and in particular makes use of native machine integers for
+certain sizes of integer. For arbitrary-precision integers, see the `INT`
+module above.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = '''The syntax of machine integers in K is the same as arbitrary-precision integers
+(i.e., an optional sign followed by a sequence of digits) except that machine
+integers always end in a suffix `pN` where `N` is an integer indicating the
+width in bits of the integer. The `MInt` sort is parametric, and this is
+reflected in the literals. For example, the sort of `0p8` is `MInt{8}`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2886-2891 (K 7.1.337)"
+quote = '''  /*@\section{Description} The MInt implements machine integers of arbitrary
+   * bit width represented in 2's complement. */
+  syntax {Width} MInt{Width} [hook(MINT.MInt)]
+
+  /*@ Machine integer of bit width and value. */
+  syntax {Width} MInt{Width} ::= r"[\\+\\-]?[0-9]+[pP][0-9]+" [token, prec(2), hook(MINT.literal)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer. Thus, you can interpret a `MInt` as a signed integer witth
+`MInt2Signed`, or as an unsigned integer respectively using `MInt2Unsigned`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2923-2924 (K 7.1.337)"
+quote = '''  syntax {Width} Int ::= MInt2Signed(MInt{Width})     [function, total, hook(MINT.svalue)]
+                       | MInt2Unsigned(MInt{Width})     [function, total, hook(MINT.uvalue), smt-hook(bv2int)]'''
+
+[[note]]
+implementation = "llvm"
+text = '''Source read (llvm-backend 0.1.140, the pin of K 7.1.337): a sort hooked MINT.MInt is the category MInt with the width its sort parameter's Nat attribute writes (lib/ast/AST.cpp:157-175, "MINT.MInt N"), represented as llvm::IntegerType of exactly that many bits (lib/codegen/CreateTerm.cpp:91-92), so 2^N values and no other; a literal is that type's constant of the decimal before its suffix (lib/codegen/CreateStaticTerm.cpp:307-318). Not measured in this entry.'''
+
+[[note]]
+implementation = "haskell"
+text = "The Haskell backend has no MINT builtin (haskell-backend kore/src/Kore/Builtin/ holds no MInt module), so it gives no evidence on the carrier."

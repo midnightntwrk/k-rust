@@ -18,7 +18,12 @@
 //! run is covered by behaviour the ruling says is wrong. This is the rule a program whose
 //! rejection statement does not hold already follows, which runs nothing. A flow may waive an
 //! expectation that does not hold (`[[waiver]] check = "expectation"`,
-//! [`crate::manifest::SpecGap`]): a waived one is no finding, and counts for nothing either. No run depends on an expectation: it is in no digest, no cache key
+//! [`crate::manifest::SpecGap`]): a waived one is no finding, and counts towards no obligation
+//! either. It may kill, where the baseline reaches what the waiver states ([`waived_at_reaches`]):
+//! the waiver then says what the baseline is, so the difference is no longer ambiguous, and a
+//! mutant whose ends differ and still miss the ruling is told apart from the specification; one
+//! whose ends meet the ruling is a candidate fix, never a kill ([`ruling_verdict`]). No run
+//! depends on an expectation: it is in no digest, no cache key
 //! and no stored record (a lock's `[run]` section states each verdict as an output,
 //! `[[run.program]]`, and no run reads it, `crate::lock`), and it is checked again by every
 //! command that reads it, from the
@@ -283,6 +288,64 @@ pub(crate) fn expectation_value(
     not_compared: &[String],
     stop: Option<&StopSection>,
 ) -> Option<Value> {
+    expectation_checked(
+        renderer,
+        level,
+        root,
+        program,
+        baseline,
+        not_compared,
+        stop,
+        true,
+    )
+}
+
+/// The verdict of the ruling alone, the expectations `program`'s flow checks ([`expectations`])
+/// [`combined`], against `ends`, as [`expectation_value`] checks a baseline's, with no waiver
+/// read: what a waived program's kill asks of a mutant's ends, which may meet the ruling the
+/// specification misses (`crate::search`, "A waived program's kill"). `None` where the flow
+/// checks no expectation of the program.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn ruling_verdict(
+    renderer: &Renderer,
+    level: Level<'_>,
+    root: Result<&CaseRoot, &str>,
+    program: &Program,
+    ends: Baseline<'_>,
+    not_compared: &[String],
+    stop: Option<&StopSection>,
+) -> Option<ExpectationVerdict> {
+    let value = expectation_checked(
+        renderer,
+        level,
+        root,
+        program,
+        Ok(ends),
+        not_compared,
+        stop,
+        false,
+    )?;
+    [
+        ExpectationVerdict::Met,
+        ExpectationVerdict::Unmet,
+        ExpectationVerdict::Inconclusive,
+    ]
+    .into_iter()
+    .find(|verdict| value["verdict"] == verdict.as_str())
+}
+
+/// [`expectation_value`], with the flow's waiver of the expectation read where `with_gap`.
+#[allow(clippy::too_many_arguments)]
+fn expectation_checked(
+    renderer: &Renderer,
+    level: Level<'_>,
+    root: Result<&CaseRoot, &str>,
+    program: &Program,
+    baseline: Result<Baseline<'_>, &str>,
+    not_compared: &[String],
+    stop: Option<&StopSection>,
+    with_gap: bool,
+) -> Option<Value> {
     let expectations = expectations(program);
     if expectations.is_empty() {
         return None;
@@ -306,7 +369,7 @@ pub(crate) fn expectation_value(
         .map(|(key, expect)| (key, checked_against(expect)))
         .collect();
     let ruling = combined(checked);
-    let Some(gap) = &program.expect_for.gap else {
+    let Some(gap) = &program.expect_for.gap.as_ref().filter(|_| with_gap) else {
         return Some(ruling.value());
     };
     Some(with_waiver(ruling, gap, || checked_against(&gap.reaches)))
@@ -349,17 +412,32 @@ fn with_waiver(
 
 /// The `expectation` verdict of a program whose expectation does not hold and whose flow's waiver
 /// states what its specification reaches ([`with_waiver`]): the specification is known not to
-/// meet the ruling, in the way the waiver says. Status 0, counted apart; no obligation or kill rests on it.
+/// meet the ruling, in the way the waiver says. Status 0, counted apart; no obligation rests on it,
+/// and a kill only as [`waived_at_reaches`] says.
 pub const WAIVED: &str = "waived";
 
 /// Whether `expectation`, a program row's `expectation` member (null where it states none),
 /// says that the program's run refutes the ruling: `unmet`, or [`WAIVED`] (unmet, and the
 /// flow says how). Such a program counts towards no obligation and no kill
 /// ([`crate::results::counts`]): its run shows a fault of the specification, and a kill or a
-/// covered obligation resting on it would rest on behaviour the ruling says is wrong.
+/// covered obligation resting on it would rest on behaviour the ruling says is wrong. The one
+/// exception is a kill on a program whose waiver's deviation holds ([`waived_at_reaches`]),
+/// judged apart from this predicate.
 #[must_use]
 pub fn refutes(expectation: &Value) -> bool {
     expectation["verdict"] == ExpectationVerdict::Unmet.as_str() || expectation["verdict"] == WAIVED
+}
+
+/// Whether `expectation`, a program row's `expectation` member, says that the flow waives it and
+/// the waiver's stated deviation holds: the expectation does not hold and the baseline reaches
+/// the waiver's `reaches` (outcome `waived`, [`with_waiver`]). Such a program's run is refuted by
+/// its ruling, yet the waiver states what it is, so a mutant whose ends differ from it and do not
+/// meet the ruling either is told apart from the specification by the corpus: the program may
+/// kill (`crate::results::kills_waived`), never a mutant that meets the ruling, a candidate fix.
+#[must_use]
+pub fn waived_at_reaches(expectation: &Value) -> bool {
+    expectation["verdict"] == WAIVED
+        && expectation["waiver"]["outcome"] == WaiverOutcome::Waived.as_str()
 }
 
 /// Whether `expectation`, a program row's `expectation` member, says that the flow's waiver of it

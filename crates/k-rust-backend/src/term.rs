@@ -4243,7 +4243,7 @@ fn apart_step<'t>(
             if distinct_roots_decide(left_root.root(), right_root.root())
                 && crate::open_point::separates_overloaded(left, right)
             {
-                ApartStep::Apart(head::Apart::of_roots(witness))
+                ApartStep::Apart(head::Apart::of_roots(witness, left_root, right_root))
             } else {
                 // Two applications reach here only where the overload family's reading of
                 // kk:t407-overload-uncovered does not separate them, which that row names; a

@@ -89,7 +89,7 @@ text = "Ticket TOTALATTR (2026-11-27): krust reads total{}() as exactly one valu
 
 [[note]]
 implementation = "kore.k"
-text = "Ticket TOTALATTR (2026-11-27): the native kore.k reads nothing from total{}() (KK-EQ-TOTAL-ATTR). At g that drops the lower bound total{}() states, so it reads less than the text states ([ruling] reason (4))."
+text = "The native kore.k gives g its one value, as the ruling states: a symbol that carries function{}() and total{}() gets the one-value fact (oneValueWhy), and an uncovered application of g is the unnamed application (unnamedValue). KK-EQ-TOTAL-ATTR, which it answered at TOTALATTR (2026-11-27), is reached only where the function attribute is written with arguments beside total{}() at a symbol kk:t400-ctor-functional's reader leaves out (anywhere{}() among them), kk:t811-function-attribute-arguments's point (KRS's TOTALATTR trace, 2026-11-30)."
 
 [rules]
 attribute = ["total"]

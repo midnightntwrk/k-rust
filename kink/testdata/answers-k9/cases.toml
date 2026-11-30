@@ -6,8 +6,8 @@
 # table and recut; the test needs no change.
 
 # The flow whose committed records are read, relative to this directory: FLOW.toml, its
-# kink.lock and answers/ beside it, and kompiled.toml, whose `current` key the fixtures are pinned
-# to. Read only.
+# kink.lock and answers/ beside it, and kompiled.toml, whose kore-k row of cut.json's key names the
+# kore.k the fixtures describe (README.md). Read only.
 flow = "../../../krs/semantics/kore/native/FLOW.toml"
 kompiled = "../../../krs/semantics/kore/native/kompiled.toml"
 implementation = "reference-k-kore-k"
