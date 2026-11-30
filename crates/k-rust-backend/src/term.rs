@@ -352,6 +352,13 @@ impl StatedSymbolFacts {
     pub fn apart_from(&self, other: &str) -> bool {
         self.apart_from.contains(other)
     }
+
+    /// A sentence states the symbol apart from some other symbol (form F2): kompile writes one
+    /// for every pair of constructors of a sort, a hand-written text without them none.
+    #[must_use]
+    pub fn states_some_apartness(&self) -> bool {
+        !self.apart_from.is_empty()
+    }
 }
 
 /// What the declaration and identifying axioms imply about applications, computed by [`SymbolAttributes::head_role`].

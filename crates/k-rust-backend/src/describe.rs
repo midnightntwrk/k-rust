@@ -642,6 +642,15 @@ impl Display for MissingFact {
                 formatter,
                 "that {symbol} is injective, as its match binds the arguments of one instance of the left-hand side"
             ),
+            Self::Apartness {
+                head,
+                ground,
+                constructor,
+            } => write!(
+                formatter,
+                "that an application of {head} at which no equation applies is not one of the constructor {constructor} (its value there is governed by {})",
+                ground.entry()
+            ),
         }
     }
 }

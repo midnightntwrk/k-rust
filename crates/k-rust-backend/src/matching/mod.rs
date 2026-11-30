@@ -326,6 +326,17 @@ pub enum MissingFact {
     /// exists, but a refutation by its conditions and the completeness of its successors need
     /// the fact (`rewrite::step::with_instance_alternative`).
     Injectivity(Name),
+    /// The value of an application of `head`, a function or an `anywhere{}()` symbol at which
+    /// no equation applies, is not an application of the free constructor `constructor`: no
+    /// sentence states it, and `ground` names the entry that governs the head's value there
+    /// ([`crate::term::head::UnvaluedHead`], ruling a8 on rigid heads). The absence of an
+    /// applicable equation states nothing, and kk:t396 speaks of constructors only, so the
+    /// pair is neither refuted nor matched, and no reading is recorded.
+    Apartness {
+        head: Name,
+        ground: crate::term::head::UnvaluedHead,
+        constructor: Name,
+    },
 }
 
 impl MissingFact {
@@ -333,7 +344,9 @@ impl MissingFact {
     #[must_use]
     pub fn silence(&self) -> Silence {
         match self {
-            Self::OneValue(_) | Self::Injectivity(_) => Silence::UNSTATED_SYMBOL_FACT,
+            Self::OneValue(_) | Self::Injectivity(_) | Self::Apartness { .. } => {
+                Silence::UNSTATED_SYMBOL_FACT
+            }
         }
     }
 }
@@ -1802,6 +1815,12 @@ struct Matcher<'a> {
     /// kk:t396-ctor-attribute-alone's `constructors-unless-equated`, asked when the match
     /// concludes; matching goes on past it, as past `hookless_clash`.
     attribute_clash: Option<FailReason>,
+    /// The first pair whose roots are a free constructor's application and an application of a
+    /// function or an `anywhere{}()` symbol at which no equation applies
+    /// ([`crate::term::head::UnvaluedHead`]): no sentence states the two apart, so it refutes
+    /// nothing. Matching goes on past it, and a later refutation that rests on no such pair
+    /// wins; otherwise the match is undecided and names the fact ([`MissingFact::Apartness`]).
+    unvalued_clash: Option<MissingFact>,
     /// The weakest ground of the free-constructor decompositions the match has made
     /// ([`ConstructorGround::of_decomposition`]). A refutation below a decomposition rests on that
     /// constructor's injectivity; the matcher keeps no path per pair, so every refutation after a
@@ -1969,6 +1988,7 @@ impl<'a> Matcher<'a> {
             hookless_clash: None,
             float_clash: None,
             attribute_clash: None,
+            unvalued_clash: None,
             constructor_decomposed: None,
             split_writings: None,
             hookless_shared: false,
@@ -2154,6 +2174,18 @@ impl<'a> Matcher<'a> {
                 )
             };
         }
+        // A constructor against a function or `anywhere{}()` application at which no equation
+        // applies refutes nothing (ruling a8 on rigid heads): the match is undecided and names
+        // the entry that governs the head's value there.
+        if let Some(fact) = self.unvalued_clash.take() {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            return (
+                MatchResult::Undecided(UndecidedReason::UnstatedFact(fact)),
+                Bindings::Forced,
+            );
+        }
         if self.hookless_shared && self.undecided.is_none() && crate::hookless::decides().is_none()
         {
             return (
@@ -2247,7 +2279,9 @@ impl<'a> Matcher<'a> {
             .or_else(|| self.map_queue.pop_front())
         {
             if let Err(reason) = self.match_one(pattern, subject) {
-                if self.refutes_on_attribute_alone(&reason) {
+                if let Some(fact) = unvalued_head_clash(&reason) {
+                    self.unvalued_clash.get_or_insert(fact);
+                } else if self.refutes_on_attribute_alone(&reason) {
                     self.attribute_clash.get_or_insert(reason);
                 } else {
                     return Err(reason);
@@ -4537,6 +4571,23 @@ impl<'t> ComparedSubject<'t> {
             Self::AsWritten(term) => term,
         }
     }
+}
+
+/// The fact a refutation `reason` would need where it is a clash of a free constructor's
+/// application with an application of a function or an `anywhere{}()` symbol at which no
+/// equation applies ([`crate::term::head::UnvaluedHead`]): that the two are apart, which no
+/// sentence states. `None` for every other refutation.
+fn unvalued_head_clash(reason: &FailReason) -> Option<MissingFact> {
+    let FailReason::DifferentSymbols(clash) = reason else {
+        return None;
+    };
+    let (head, ground, constructor) =
+        crate::term::head::UnvaluedHead::of_differing_roots(clash.left(), clash.right())?;
+    Some(MissingFact::Apartness {
+        head,
+        ground,
+        constructor,
+    })
 }
 
 /// The matcher's root policy: what the root of `pattern`, classified under the reading of

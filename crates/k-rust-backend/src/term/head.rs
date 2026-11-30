@@ -1381,6 +1381,113 @@ impl ConstructorGround {
     }
 }
 
+/// What governs the value of a non-constructor application at which no equation applies, held
+/// against a free constructor's application of another symbol (ruling a8 on rigid heads). That
+/// pair is never kk:t396's: `constructor{}()` speaks of constructors only, and the absence of an
+/// applicable equation states nothing of the application's value, so no reader may refute the
+/// pair by its roots on that absence. Each case names the entry that governs the value there, and
+/// in each the theory leaves the pair's apartness unstated, so a match withholds it
+/// ([`crate::matching::MissingFact::Apartness`]) and records no reading.
+///
+/// The cases that refute (an entry ruling that the application has no value: kk:t10-fn-innermost
+/// at an argument that denotes nothing, kk:t405-hook-attribute (B), kk:t07) and an overload
+/// family's (kk:t197 at covered arguments, kk:t407 at uncovered ones) are decided elsewhere or
+/// not yet; this type withholds where it is asked, which is never a refutation without warrant.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum UnvaluedHead {
+    /// kk:t14-total-no-equation (settled): a total function where no equation applies has one
+    /// value the text does not name.
+    TotalNoEquation,
+    /// kk:t296-total-silent-hook: a total hooked function the hook leaves silent there has one
+    /// unnamed value.
+    TotalSilentHook,
+    /// kk:t13-fn-no-equation, registry row `function-application-without-equation` (decided,
+    /// default `rest`: either no value or one value): a function not declared total where no
+    /// equation applies. Not kk:t10's no value, so never a refutation.
+    FunctionWithoutEquation,
+    /// A hand-written `anywhere{}()` symbol (kk:t490: the attribute adds nothing) where no
+    /// equation applies: no sentence states its value apart from the constructor's. Ticket
+    /// KK-KRUST-L3-UNSTATED-APARTNESS (approved by a8).
+    UnstatedAnywhereApartness,
+    /// A kompiled K production under an anywhere rule, left unreduced, against another
+    /// constructor of its sort: no entry decides it yet. Provisional ticket
+    /// KK-KRUST-L3-ANYWHERE-APARTNESS.
+    KompiledAnywhereApartness,
+}
+
+impl UnvaluedHead {
+    /// The entry, registry row or ticket that governs the case, as a report names it.
+    #[must_use]
+    pub fn entry(self) -> &'static str {
+        match self {
+            Self::TotalNoEquation => "kk:t14-total-no-equation",
+            Self::TotalSilentHook => "kk:t296-total-silent-hook",
+            Self::FunctionWithoutEquation => {
+                "kk:t13-fn-no-equation (registry row function-application-without-equation)"
+            }
+            Self::UnstatedAnywhereApartness => "KK-KRUST-L3-UNSTATED-APARTNESS",
+            Self::KompiledAnywhereApartness => "KK-KRUST-L3-ANYWHERE-APARTNESS",
+        }
+    }
+
+    /// The case of two roots that differ where one is a free constructor's application and the
+    /// other an application of a function or an `anywhere{}()` symbol (neither a macro, an alias
+    /// nor an uninterpreted symbol): the latter's symbol, the case, and the constructor. `None`
+    /// for every other pair. Which side is which does not matter.
+    pub(crate) fn of_differing_roots(
+        left: &Term,
+        right: &Term,
+    ) -> Option<(super::Name, Self, super::Name)> {
+        fn symbol(term: &Term) -> Option<&super::Symbol> {
+            match term.kind() {
+                TermKind::Application { symbol, .. } => Some(symbol),
+                _ => None,
+            }
+        }
+        let (left, right) = (symbol(left)?, symbol(right)?);
+        let free =
+            |symbol: &super::Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
+        let (constructor, head) = match (free(left), free(right)) {
+            (true, false) => (left, right),
+            (false, true) => (right, left),
+            _ => return None,
+        };
+        let case = Self::of_head(&head.attributes, &constructor.attributes)?;
+        Some((head.name.clone(), case, constructor.name.clone()))
+    }
+
+    /// The case of the non-constructor `head` against the free constructor `constructor`, for a
+    /// reader that keeps only the symbols (a pre-filter): `None` where `head` is neither a
+    /// function nor an `anywhere{}()` symbol.
+    pub(crate) fn of_head(
+        head: &super::SymbolAttributes,
+        constructor: &super::SymbolAttributes,
+    ) -> Option<Self> {
+        match head.head_role() {
+            HeadRole::Function { .. } | HeadRole::EquationHead => {}
+            HeadRole::Plain if head.anywhere => {}
+            _ => return None,
+        }
+        Some(if head.anywhere && !head.declared_function {
+            // kompile writes form F2 for every pair of a sort's constructors; a hand-written
+            // text without those sentences writes none.
+            if constructor.stated_facts().states_some_apartness() {
+                Self::KompiledAnywhereApartness
+            } else {
+                Self::UnstatedAnywhereApartness
+            }
+        } else if head.is_total_function() {
+            if head.hook.is_some() {
+                Self::TotalSilentHook
+            } else {
+                Self::TotalNoEquation
+            }
+        } else {
+            Self::FunctionWithoutEquation
+        })
+    }
+}
+
 /// `kseq` or `dotk`, the K sequence constructors ([`ConstructorGround::ReadingFree`]).
 fn k_sequence_constructor(symbol: &super::Symbol) -> bool {
     use k_rust_kore::names::WellKnownSymbol;
