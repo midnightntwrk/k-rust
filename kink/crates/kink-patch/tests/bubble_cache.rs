@@ -66,7 +66,7 @@ fn loaded(
 
 fn rule(baseline: &Baseline) -> Sentence {
     baseline
-        .sentence(&support::rule(baseline, "r"))
+        .sentence(&support::rule(baseline, "ASSOC.r"))
         .expect("the rule is a sentence")
         .clone()
 }
