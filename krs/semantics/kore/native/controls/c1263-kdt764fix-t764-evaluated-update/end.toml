@@ -1,0 +1,59 @@
+# The end the native kore.k must give the control c1263-kdt764fix-t764-evaluated-update (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1263-KDT764FIX-T764-EVALUATED-UPDATE"
+argument = '''
+kk:t764-array-sort's pair under ==K where one of its arrays is not written as ListItem(0) but
+computed, as makeArray(2, 0) [ 0 <- 0 ] is in a kompiled text: ARRAY's update equation writes its
+list as ensureOffsetList's list, .List makeList(1, 0), updated at index 0 (domains.md:174, 177), and
+the list ==K meets there is the concatenation .List ListItem(0) (measured, T764FIX: a scratch probe
+at keqArgs on cases/c1343's stand-in), not the one element term. This text computes its list the
+same way, LIST.update at a concatenation of the unit and one element. Beside it a neighbour of the
+same shape that is no such pair. The companion of c1250-kdt764val-t764-rest-pair, whose pair is
+written; this one tells whether the pair is read by its items or by its spelling (k-rust-a8's
+ruling, T764FIX: by items).
+The text, K-shaped, is c1250's (sorts K, KItem and Array, named SortK{}, SortKItem{} and
+SortArray{}; B, N and L by the sort hooks BOOL.Bool, INT.Int and LIST.List, L's concat, element and
+unit attributes naming cat, el and nil; inj with the subsort axioms N < KItem and Array < KItem; c,
+kseq, dotk and arr with their axioms, arr's as kompile writes them at every constructor; cat, el,
+nil and eqk with their one-value axioms), and upd, hooked LIST.update at (L, N, KItem) : L,
+declared function and not total, as K's text declares update (domains.md:978). No rewrite axiom,
+and no sentence applies a hooked symbol. No symbol's name is read.
+Write 0 and 1 for inj{N, KItem} of the N literals 0 and 1, and [X] for kseq(inj{Array, KItem}(X),
+dotk). Let A be arr(nil, 2, 0), U be arr(upd(cat(nil, el(0)), 0, 0), 2, 0) and V be
+arr(upd(cat(nil, el(0)), 0, 1), 2, 0). The start is c(eqk([A], [U]), eqk([A], [V])).
+The values. cat(nil, el(0)) is the list of the one item 0 (kk:t34-collection-values: nil the unit,
+so the concatenation has el(0)'s one item). upd(L, 0, X) at a list of one item is that list with
+its item at index 0 replaced by X (LIST.update, index inside the list, so it has a value): at X = 0
+the list of the one item 0, and at X = 1 the list of the one item 1. So U is arr(ListItem(0), 2, 0)
+and V is arr(ListItem(1), 2, 0), whatever term holds their lists: the value LIST.update gives is
+held as cat(nil, el(0)) and cat(nil, el(1)), concatenations of the unit and one element, as
+LIST.update replaces the item inside the list term it reads.
+- eqk([A], [V]). .List and the list of the one item 1 are two lists (t34 [ruling.kore] (2)(b)); A
+  and V are not t764's pair, so arr's no-confusion stands between them under every reading: false.
+- eqk([A], [U]) is t764's point: A and U are arr(.List, 2, 0) and arr(ListItem(0), 2, 0), the pair,
+  by their values (t764 rules about the two arrays, not about how a term writes their lists).
+  representations: apart, false. maps: one map, true. rest: the instance of arr's no-confusion at
+  the pair is held open, so the value is true in some interpretations and false in others.
+The readings part the end, so the strict end is t764's open point, open("kk:t764-array-sort")
+(../SCHEMA.md 2.3, `open`). In default mode array-value-identity is decided rest
+(kcore/open-points.toml): eqk([A], [U]) stays applied, at its arguments' values, the application
+denoting in every model the one Bool eqk's one-value axiom states; upd's application is replaced by
+the value its sentence gives (kk:t06-final-configuration: the run ends at the start's value), and a
+final is written in the normal form of a library collection (../SCHEMA.md 2.3: flatten, drop the
+unit operands, one operand left gives that operand), so cat(nil, el(0)) is written el(0). The end is the one final
+c(eqk([A], [arr(el(0), 2, 0)]), false), the [default_end] below; c1250's end, but reached from a
+computed list.
+What this control tells. A reader that recognises the pair only as written, el(0) directly in arr's
+list place, does not see the pair at U's value, keeps arr's no-confusion there, and gives
+c(false, false); so does mutation t764-representations-taken. A reader that held open every pair of
+equal length, default and item values regardless of the items would leave eqk([A], [V]) applied too.
+'''
+
+[[end]]
+open = "kk:t764-array-sort"
+
+[default_end]
+finals = ['''Lblc{}(Lbleqk{}(kseq{}(inj{SortArray{}, SortKItem{}}(Lblarr{}(Lblnil{}(), \dv{SortN{}}("2"), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")))), dotk{}()), kseq{}(inj{SortArray{}, SortKItem{}}(Lblarr{}(Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0"))), \dv{SortN{}}("2"), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")))), dotk{}())), \dv{SortB{}}("false"))''']
+defaults = { array-value-identity = "rest" }
