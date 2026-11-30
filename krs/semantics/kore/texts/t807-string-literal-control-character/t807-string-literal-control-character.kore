@@ -1,0 +1,7 @@
+[]
+module T807-STRING-LITERAL-CONTROL-CHARACTER
+  sort SortString{} []
+  symbol Lbla{}() : SortString{} []
+  // the literal writes U+0009, a tab, as itself between a and b; the same string written as KORE admits it is "a\x09b"
+  axiom{R} \equals{SortString{}, R}(Lbla{}(), \dv{SortString{}}("a	b")) []
+endmodule []

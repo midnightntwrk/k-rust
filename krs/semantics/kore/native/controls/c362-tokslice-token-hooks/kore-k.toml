@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c362-tokslice-token-hooks.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort K declared with hasDomainValues{}() and no hook{}(), the written form of a token
@@ -31,6 +32,16 @@
 #   distinct-texts \dv{K}("k\x31") may denote no element or several, so it is no token the hook reads
 #   (the literal ticket, KK-WAVE0-S2-HOOK-LIT; mutations t440-unconstrained-taken and
 #   t440-distinct-texts-taken), and \dv{K}("a b") may denote none. The apart fact is not needed.
+#   It rests on kk:t400-ctor-functional's decided default one-value too (parameter
+#   constructor-term-value-count): c is a symbol its reader's test selects ([ruling.kore] (3)), and
+#   under at-least-one c's written one-value axiom stands for its at-least part alone ((1), (4)), so the
+#   generic at-least-one pair parts the end: one carrier and the same symbols, the c-term of the three
+#   values above denoting two elements, 1 and 2, go = {0}, in one model 0 steps to 1 alone and in the
+#   other to 2 alone, while every pattern without \next or \rewrites denotes one set in both (go's
+#   rule's right side is a selected term with a free count). So the strict end is open on
+#   kk:t440-hookless-token-dv and on t400, and the end above is the default-mode end under both decided
+#   defaults (the [default_end] below; until T400REC the strict block carried t440's default as its own
+#   `defaults`, the earlier shape).
 
 [inputs]
 DEF = { "$file" = "c362-tokslice-token-hooks.kore" }

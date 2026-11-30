@@ -53,7 +53,10 @@ fn control(name: &str) -> String {
     .unwrap()
 }
 
-/// The finals of the control `name`'s end.toml, its one `[[end]]` block's, if it gives finals.
+/// The finals of the control `name`'s end.toml that a run taking the registry's decided defaults
+/// ends in: its one `[[end]]` block's where that end is decided, else, where the end is open on a
+/// reading, `[default_end]`'s; `None` where it gives neither. LLVM models no open point, so its
+/// end is compared with that default-mode end.
 fn control_finals(name: &str) -> Option<Vec<String>> {
     let end_toml: toml::Value = toml::from_str(
         &std::fs::read_to_string(format!(
@@ -65,7 +68,11 @@ fn control_finals(name: &str) -> Option<Vec<String>> {
     .unwrap();
     let blocks = end_toml["end"].as_array().unwrap();
     assert_eq!(blocks.len(), 1, "{name}");
-    blocks[0].get("finals").map(|finals| {
+    let default_end = blocks[0]
+        .get("open")
+        .and_then(|_| end_toml.get("default_end"))
+        .and_then(|default| default.get("finals"));
+    blocks[0].get("finals").or(default_end).map(|finals| {
         finals
             .as_array()
             .unwrap()

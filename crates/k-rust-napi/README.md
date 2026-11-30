@@ -282,14 +282,18 @@ inside `P`, or in a cell written without `$PGM`, stays as written; and one on th
 argument is no instance of `L` throws `unreduced`, naming the symbol. `<generatedCounter>` holds
 what the text's `initGeneratedCounterCell` equation states. `readings` lists the registry readings
 the start takes, each `{parameter, reading}` named exactly as the registry names it
-(`start-counter`, `initializer-value`), for a caller to record as they are. Where no start is
+(`start-counter`, `initializer-value`), for a caller to record as they are; a run of `start`
+passes them unchanged as its request's `startReadings` (`execute` and every search: `search`,
+`searchPaths`, `searchPattern`, `searchPatternPaths` and their `*Observed` forms), so
+the run records `initializer-value` on every path in default mode and stops at the start, at
+`open(start-counter)`, in strict mode, as krun's run of the same start does. Where no start is
 built it throws a `KompiledStartError` whose `refusal.cause` names the cause: `program-text`,
 `import-order`, `definition`, `program`, `program-sort`, `missing` (with `names`), `unreduced`,
 or one per refusal of the
 initializers (`no-top-cell-initializer`, `other-top-cell-initializer`,
 `not-an-initializer-application`, `initializer-equations`, `initializer-condition`,
 `recursive-initializer`, `map-passed-whole`, `lookup-key`, `map-under-connective`,
-`sort-parameters`), with the symbol at fault where there is one.
+`sort-parameters`, `initializer-reading`), with the symbol at fault where there is one.
 
 `entryExpectedEnds(entryDir)` reads the expected end that a catalogue entry's `entry.toml`
 states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
@@ -348,7 +352,8 @@ path that takes that reading, the definition's load read the parameter by anothe
 step at it computes by another reading), `answer` is `could-not-apply`, with `cause` and
 `parameter` (the registry parameter's name) and `readings` `[]`. A malformed list (an id that
 names no open point or no reading of it, an entry of several points named without its point, two
-readings of one point) throws. A search's options take the same list as `readings`.
+readings of one point) throws. Every search's options take the same list as `readings`, a
+pattern search's included.
 
 `koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
 each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's

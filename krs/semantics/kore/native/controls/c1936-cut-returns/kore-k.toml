@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1936-cut-returns.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c26-t14-inspected's without m (no m, no m => a), with one more fact, no element is both
@@ -19,7 +20,17 @@
 #       would split once more and write a final under both Pg and \not(Pg), a condition no model meets.
 #     - Pg holds: both rules apply; T steps to T (the same state under Pg) and to a. At a no rule
 #       applies (the constants are apart, and no g-term is a's element), so a is final, under Pg (W2).
-#   The end: one final, a under Pg, one list in every model while the elements vary.
+#   The end: one final, a under Pg, one list in every model while the elements vary, under t400's
+#   default (below).
+#   The counts (T400REGEN; a8's t400 parting test 3(a) and 3(b), 2026-11-30). f carries function{}(),
+#   so kk:t400-ctor-functional's test does not select it, and its one-value axiom and the equation that
+#   names b keep b one element; a, c, d and g are selected. Under t400's at-least-one their written
+#   one-value axioms keep their at-least parts alone. So a may denote {a1, a2}: where Pg holds, T's
+#   step by g(b) => a reaches a1 only in one model and both in another (3(a)). And with T = {t1, t2},
+#   g(b) holding t1 alone, Pg holds while d may step to t2 alone, which only loops at t2: no final,
+#   although the end states a under Pg (3(b)). No pattern
+#   list gives the finals in every model, and the strict end is open on t400. Under one-value, the
+#   registry's decided default, the end is the one above, the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c1936-cut-returns.kore" }

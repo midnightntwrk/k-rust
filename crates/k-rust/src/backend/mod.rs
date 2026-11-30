@@ -714,6 +714,11 @@ pub struct BackendCapabilities {
     /// depending on it, taking no reading of it. The backend schema version is unchanged: the field is
     /// optional in requests and omitted from results when empty.
     pub reading_modes: bool,
+    /// An execution and every search (`search_kore`, `search_paths_kore`, `search_pattern_kore`,
+    /// `search_pattern_paths_kore` and their other forms) accept `startReadings`
+    /// ([`ExecuteRequest::start_readings`]): the readings their start state's content rests on,
+    /// taken at the start. The backend schema version is unchanged: the field is optional.
+    pub start_readings: bool,
     /// The identity of the open-parameter registry this build reads
     /// (`k_rust_backend::open_point::registry_sha256`): the SHA-256, in 64 lowercase
     /// hexadecimal digits, of the UTF-8 bytes of krust's canonical registry text
@@ -956,6 +961,20 @@ pub struct ExecuteRequest {
     /// stops at such a step, taking no reading of it (an `open-point` cause).
     #[serde(default)]
     pub reading_mode: wire::ReadingModeArg,
+    /// The readings of KCore's registry the start state's own content rests on (wire
+    /// `startReadings`, each `{parameter, reading}` as the registry names them; absent: none).
+    /// The reading is taken by whoever builds the start state. A caller whose state came from
+    /// krust's start of a kompiled definition (the napi binding's `kompiledStart`,
+    /// `k_rust::kompile::program_start`) carries krust's choice and passes its readings along
+    /// unchanged; a caller that wrote the whole state itself made the choice, and krust takes no
+    /// reading of its content. So absent means krust took no reading. The run takes each at its
+    /// start as krun takes its admitted start's (`ExecutionOptions::start_readings`): a
+    /// default-mode run records each the registry's choice admits on every path, and a strict
+    /// run stops every initial state at the start, at `open(<parameter>)`. A pair that names no
+    /// reading of a registry parameter is refused before the run
+    /// ([`BackendErrorKind::InvalidReadings`]).
+    #[serde(default)]
+    pub start_readings: Vec<wire::StartReadingArg>,
     #[serde(default = "default_backend_schema_version")]
     pub schema_version: u32,
 }
@@ -1093,6 +1112,7 @@ impl ExecuteRequest {
             collect_committed: false,
             collect_windows: None,
             reading_mode: wire::ReadingModeArg::Default,
+            start_readings: Vec::new(),
             schema_version: BACKEND_SCHEMA_VERSION,
         }
     }
@@ -3144,12 +3164,67 @@ pub enum BackendErrorKind {
     StopConditionRefused,
     /// The request's named readings (`readings`) are no set of readings: an id that names no
     /// open point or no reading of it, an entry of several points named without its point, or
-    /// two readings of one point (`k_rust_backend::open_point::NamedReadingError`).
+    /// two readings of one point (`k_rust_backend::open_point::NamedReadingError`); or a pair of
+    /// the request's `startReadings` names no reading of a registry parameter
+    /// ([`request_start_readings`]).
     InvalidReadings,
     /// krust cannot apply one of the request's named readings: its code has no path that takes
     /// that reading of the parameter, or the definition's load read the parameter by another
     /// reading. The message names the parameter. A could-not-apply, not a malformed request.
     ReadingNotApplied,
+}
+
+/// The readings a request's start state rests on (`startReadings`, `pairs`), as a run takes them
+/// at its start (`ExecutionOptions::start_readings`, `SearchOptions::start_readings`): each pair
+/// is the reading of KCore's registry it names, one of its parameter's entry readings.
+///
+/// # Errors
+/// An error of kind [`BackendErrorKind::InvalidReadings`] naming the first pair whose parameter
+/// is no row of the registry krust runs or a row whose policy this build has no rule for
+/// (`Parameter::choice_known`), or whose reading is no reading of that row's entry.
+pub fn request_start_readings(
+    pairs: &[wire::StartReadingArg],
+) -> Result<Vec<k_rust_backend::open_point::ParameterReading>, BackendError> {
+    pairs
+        .iter()
+        .map(|pair| {
+            let refused = |why: String| {
+                BackendError::of_kind(
+                    BackendErrorKind::InvalidReadings,
+                    format!(
+                        "startReadings: {{parameter: {:?}, reading: {:?}}} names no reading of \
+                         KCore's registry: {why}",
+                        pair.parameter, pair.reading
+                    ),
+                )
+            };
+            let row =
+                k_rust_backend::open_point::Parameter::named(&pair.parameter).ok_or_else(|| {
+                    refused(format!("{:?} is no parameter krust runs", pair.parameter))
+                })?;
+            if !row.choice_known() {
+                return Err(refused(format!(
+                    "this build of krust knows no rule for {}'s policy, so no run asks it",
+                    row.name
+                )));
+            }
+            let reading = row
+                .readings
+                .iter()
+                .copied()
+                .find(|reading| *reading == pair.reading)
+                .ok_or_else(|| {
+                    refused(format!(
+                        "{:?} is no reading of {} ({})",
+                        pair.reading, row.name, row.entry
+                    ))
+                })?;
+            Ok(k_rust_backend::open_point::ParameterReading {
+                parameter: row.name,
+                reading,
+            })
+        })
+        .collect()
 }
 
 /// The named readings of a request's reading ids `ids` (`k_rust_backend::open_point::NamedReadings`),
@@ -3490,6 +3565,7 @@ impl Backend {
             passed_stops: true,
             stop_count: true,
             reading_modes: true,
+            start_readings: true,
             registry_sha256: registry_sha256(),
         }
     }
@@ -3787,6 +3863,8 @@ impl Backend {
                 "step timeouts require a host monotonic clock and are unavailable in this WebAssembly build",
             ));
         }
+        // The start's readings are refused before anything runs.
+        let start_readings = request_start_readings(&request.start_readings)?;
         let mut syntax = request.state;
         let module = request.module_name.as_deref();
         let mut match_request = request.match_states;
@@ -3906,8 +3984,9 @@ impl Backend {
                 collect_committed: request.collect_committed,
                 collect_windows: request.collect_windows,
                 request_literals: literals.to_vec(),
-                // A request's own state: its content is as written.
-                start_readings: Vec::new(),
+                // The readings the state's content rests on, as its builder passed them: none
+                // for a state the caller wrote itself.
+                start_readings,
                 probe_rules,
                 reading_mode: request.reading_mode.into(),
                 // An execute request names no readings (a search request may, `readings`).
@@ -3983,9 +4062,7 @@ impl Backend {
     ) -> Result<SearchResponse<K>, BackendError> {
         request.validate_schema()?;
         let schema_version = request.schema_version;
-        let mut options = search_options(&request);
-        // The named readings are refused before anything runs, as is a load that contradicts one.
-        options.named_readings = named_readings(&request.readings)?;
+        let mut options = search_options(&request)?;
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
@@ -4067,9 +4144,7 @@ impl Backend {
     ) -> Result<PathSearchResponse<K>, BackendError> {
         request.validate_schema()?;
         let schema_version = request.schema_version;
-        let mut options = search_options(&request);
-        // The named readings are refused before anything runs, as is a load that contradicts one.
-        options.named_readings = named_readings(&request.readings)?;
+        let mut options = search_options(&request)?;
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
@@ -4151,7 +4226,7 @@ impl Backend {
     ) -> Result<PatternSearchResponse<K>, BackendError> {
         request.validate_schema()?;
         let schema_version = request.schema_version;
-        let mut options = pattern_search_options(&request);
+        let mut options = pattern_search_options(&request)?;
         let mut initial_syntax = request.state;
         let mut target_syntax = request.pattern;
         // The target is internalized without the executable check, so it may apply aliases that
@@ -4162,6 +4237,7 @@ impl Backend {
         // internalizes them.
         let definition =
             self.associate_request(module, [&mut initial_syntax, &mut target_syntax])?;
+        named_readings_apply(&options.named_readings, definition.load_readings())?;
         let patterns = [&initial_syntax, &target_syntax];
         self.with_solver_on(definition, &patterns, |definition, solver| {
             definition
@@ -4240,7 +4316,7 @@ impl Backend {
     ) -> Result<PathPatternSearchResponse<K>, BackendError> {
         request.validate_schema()?;
         let schema_version = request.schema_version;
-        let mut options = pattern_search_options(&request);
+        let mut options = pattern_search_options(&request)?;
         let mut initial_syntax = request.state;
         let mut target_syntax = request.pattern;
         // The target is internalized without the executable check, so it may apply aliases that
@@ -4251,6 +4327,7 @@ impl Backend {
         // internalizes them.
         let definition =
             self.associate_request(module, [&mut initial_syntax, &mut target_syntax])?;
+        named_readings_apply(&options.named_readings, definition.load_readings())?;
         let patterns = [&initial_syntax, &target_syntax];
         self.with_solver_on(definition, &patterns, |definition, solver| {
             definition
@@ -4636,6 +4713,8 @@ impl Backend {
                     moving_average_timeout: request.moving_average_timeout,
                     reading_mode: request.reading_mode.into(),
                 },
+                // A prove request names no readings, as an execute request names none.
+                &k_rust_backend::open_point::NamedReadings::default(),
                 solver,
             )
             .map_err(|failure| match failure {
@@ -4921,7 +5000,7 @@ impl Backend {
     }
 }
 
-fn search_options(request: &SearchRequest) -> SearchOptions {
+fn search_options(request: &SearchRequest) -> Result<SearchOptions, BackendError> {
     bounded_search_options(
         request.search_type,
         request.max_depth,
@@ -4929,9 +5008,14 @@ fn search_options(request: &SearchRequest) -> SearchOptions {
         request.max_results,
         request.max_simplification_iterations,
         request.reading_mode,
+        &request.readings,
+        &request.start_readings,
     )
 }
 
+/// The options of a search request; its named readings (`readings`) and the readings its start
+/// rests on (`start_readings`) are refused here, before anything runs.
+#[allow(clippy::too_many_arguments)]
 fn bounded_search_options(
     search_type: SearchTypeArg,
     max_depth: Option<u64>,
@@ -4939,8 +5023,15 @@ fn bounded_search_options(
     max_results: Option<usize>,
     max_simplification_iterations: usize,
     reading_mode: wire::ReadingModeArg,
-) -> SearchOptions {
-    SearchOptions {
+    readings: &[String],
+    start_readings: &[wire::StartReadingArg],
+) -> Result<SearchOptions, BackendError> {
+    // The named readings are refused before anything runs (a load that contradicts one is
+    // refused once the request's definition is known, `named_readings_apply`).
+    let named_readings = named_readings(readings)?;
+    // So are the readings the start's content rests on (`startReadings`).
+    let start_readings = request_start_readings(start_readings)?;
+    Ok(SearchOptions {
         search_type: match search_type {
             SearchTypeArg::Final => SearchType::Final,
             SearchTypeArg::All => SearchType::Star,
@@ -4957,15 +5048,15 @@ fn bounded_search_options(
         evaluation: EvaluationMode::Execution,
         // Each search sets the open literals its patterns hold.
         request_literals: Vec::new(),
-        // A request's own patterns: their content is as written.
-        start_readings: Vec::new(),
+        // A request's own patterns: their content is as written, unless the request passes the
+        // readings its start rests on (`SearchRequest::start_readings`,
+        // `SearchPatternRequest::start_readings`).
+        start_readings,
         // The responses carry each reported state's trace.
         retain_trace: true,
         reading_mode: reading_mode.into(),
-        // A search request's named readings are read apart, refused where they are none
-        // (`named_readings`).
-        named_readings: k_rust_backend::open_point::NamedReadings::default(),
-    }
+        named_readings,
+    })
 }
 
 fn default_backend_schema_version() -> u32 {
@@ -4984,7 +5075,7 @@ fn validate_backend_schema_version(schema_version: u32) -> Result<(), BackendErr
     wire::validate_schema_version(schema_version)
 }
 
-fn pattern_search_options(request: &SearchPatternRequest) -> SearchOptions {
+fn pattern_search_options(request: &SearchPatternRequest) -> Result<SearchOptions, BackendError> {
     bounded_search_options(
         request.search_type,
         request.max_depth,
@@ -4992,6 +5083,8 @@ fn pattern_search_options(request: &SearchPatternRequest) -> SearchOptions {
         request.max_results,
         request.max_simplification_iterations,
         request.reading_mode,
+        &request.readings,
+        &request.start_readings,
     )
 }
 

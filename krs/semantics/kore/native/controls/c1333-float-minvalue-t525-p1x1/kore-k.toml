@@ -1,0 +1,53 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1333-float-minvalue-t525-p1x1.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps. KSHAPE3: the
+#   added axioms are go's, d's and c's (apart, one-to-one, no junk); mv, not total, gains no one-value
+#   axiom, so they state nothing of mv(1, 1).
+#   Why this control. kk:t525-float-bounds-no-positive-datum's point min-no-positive-datum had no
+#   program: no text of the corpus applied FLOAT.minValue at p1x1. This is the first, so the decision
+#   (float-min-value-off-domain, no-value) and the reference legs are recorded there.
+#   The text: a sort N declared with hook{}("INT.Int") and a sort F with hook{}("FLOAT.Float"); mv
+#   declared with hook{}("FLOAT.minValue") at (N, N) : F, function{}() and no total{}(), as K's text
+#   declares minValueFloat (domains.md:1626); constants go and d, and c of one argument at F; the
+#   one-value axioms of go, d and every c-term; the apart axioms; and two rewrite axioms, neither with a
+#   priority attribute, so of one priority: (1) go => c(mv(1, 1)) and (2) go => d. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)): N is Int's domain and F Float's by their sort
+#   hooks, and mv passes t405 (2)'s test at the sorts K's text states FLOAT.minValue at,
+#   (Int, Int) : Float.
+#   The value of mv(1, 1). The fields 1 and 1 are positive, so kk:t442-float-nonpositive-format-field's
+#   point does not arise: they specify p1x1 (kk:t525-float-bounds-no-positive-datum (2);
+#   kk:t141-float-thin-formats). On IEEE 754's binary encoding at those widths p1x1's finite data are its
+#   two zeros (t525 (3)), so no Float is the smallest positive finite value expressible in it, which
+#   minValueFloat's sentence describes (domains.md:1603-1604): t525's point min-no-positive-datum,
+#   unsettled (readings no-value, some-value, rest). The registry decides it (parameter
+#   float-min-value-off-domain, default no-value, t525's [[default]]): minValueFloat(1, 1) has no value.
+#   The strict end. Under no-value mv(1, 1) denotes nothing, so c of it denotes nothing
+#   (kk:t10-fn-innermost (2)) and (1) gives go no successor; (2) gives go the successor d, which is final
+#   (kk:t02-step-successors, kk:t06-final-configuration): {d}. Under some-value or rest, mv(1, 1) is some
+#   Float or none per interpretation, and the end adds c of it: {c(mv(1, 1)), d}, the residual absorbed
+#   (../SCHEMA.md 2.3, CONDNF). The readings part the end, so the strict end is open on
+#   kk:t525-float-bounds-no-positive-datum, and the end under the decision is {Lbld{}()}. (1) and (2) are
+#   of one priority, so kk:t03-applied-rule-blocks's question does not arise.
+#   In default mode the registry decides no-value, and the end is {Lbld{}()}, the [default_end] below:
+#   kore.k's rule t525-min-no-positive-datum-no-value (native/kore.k, fMinTk, FLOATMIN11) gives it at
+#   p1x1 under fField's format ticket, which says only that the host is not asked. Before FLOATMIN11
+#   kore.k answered that ticket, unsupported("KK-WAVE0-S2-FLOAT-FORMAT"), the point's decision latent
+#   behind it. The mutants t525-min-no-positive-datum-some-value-taken (the unnamed application) and
+#   t525-min-no-positive-datum-rest-taken (a residual of unknown definedness) each add c(mv(1, 1)) beside
+#   d.
+#   What this control tells. Its reference legs record what the Haskell and LLVM backends give at
+#   minValueFloat(1, 1). A backend that gives some Float there takes some-value or rest, not the decision.
+
+[inputs]
+DEF = { "$file" = "c1333-float-minvalue-t525-p1x1.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1333-FLOAT-MINVALUE-T525-P1X1"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

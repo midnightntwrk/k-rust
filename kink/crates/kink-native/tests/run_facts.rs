@@ -568,7 +568,33 @@ fn the_passages_the_short_circuit_judgement_rests_on_are_pinned() {
 /// the mode match runs as before. Every `Read` still extends `used` first, so a reading taken is a
 /// reading recorded. kink's requests name no readings, so its runs take the unnamed path; the
 /// passages grow to cover the whole of both functions (17 and 34 lines).
-const RECORDING_PATH_PASSAGES: [passage::Passage; 4] = [
+///
+/// The re-pin for provisional work (2026-11-30; k-rust `202d52d9d0`, ruling a8, with
+/// `878e4d5128`; `answer_decided` 483cee5b and `answer_in` 811d837b moved). `answer_in`'s
+/// decision moved, unchanged, into `takes_in`, which it now calls: a contradicted named reading
+/// is never taken, a named decided reading taking every one passed is taken in either mode, and
+/// otherwise a default-mode scope takes a decided reading and a strict one none, which is the
+/// two matches `answer_in` held, arm for arm. Where it takes, `answer_in` extends `used` and
+/// reads; elsewhere it stops where the scope answers open and withholds otherwise, as before.
+/// `answer_decided` gained a second kind of scope: work done provisionally
+/// (`open_point::provisionally`, the one caller in k-rust's library being
+/// `builtin::asked_once_settled`) runs in a scope apart, of default mode and answering no point
+/// open, whose `used` is dropped with it, and there `answer_decided` notes each ask and no path
+/// fact. Re-derived: what kink rests on is that a reading a run's result rests on is a reading
+/// the run records, and that still holds, through a wider path. `asked_once_settled` gives the
+/// provisional value only where the work met no point, where it gives no answer (`None`,
+/// `false`, a hook not evaluated or refused: nothing the run takes rests on a reading), or
+/// where `PendingReads::record` takes every ask in the enclosing scope (by `takes_in`), each
+/// then put again through `answer_decided` there, so recorded in `used` and noted on the path
+/// as had the work asked it there. Otherwise the work runs again in the enclosing scope, asking
+/// each point as it meets it, as before. An undecided ask is never taken by `record`, so a run
+/// still stops at it. The passages grow to the whole of `answer_decided` (33 lines) and
+/// `answer_in` (23), and the path `takes_in`, `PendingReads::record`, `provisionally` and
+/// `asked_once_settled` is pinned with them, since the reliance now passes through it.
+/// `4c3857505a` (provisional work asks the mode through `reads_in_default_mode`, an
+/// `Ask::DefaultMode` that `record` takes only in a default-mode scope) is in the pinned text of
+/// `record` and `provisionally`; a class value withheld in strict mode is still withheld there.
+const RECORDING_PATH_PASSAGES: [passage::Passage; 8] = [
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "pub fn admits(",
@@ -580,15 +606,43 @@ const RECORDING_PATH_PASSAGES: [passage::Passage; 4] = [
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "fn answer_decided(",
         opening: "fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]) -> Answer {",
-        lines: 17,
-        digest: "483cee5bcdb8440c7d5ddec2ea1e6ee98738c97b9ea6e621cb1089290e8c7bd9",
+        lines: 33,
+        digest: "5199338c3f4ba1975241e4fe769faf6ed42b2039d4c4348af632b1c18fef2989",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "fn answer_in(",
         opening: "/// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point",
-        lines: 34,
-        digest: "811d837b0f2c29551213e06b160c89e086f6b4bbc0e0e54a8090ad82502d2791",
+        lines: 23,
+        digest: "3f71229e16f32b793d72ed56e1741325d9f85b1cbfeb1a4e4338241f24ae0160",
+    },
+    passage::Passage {
+        file: "crates/k-rust-backend/src/open_point.rs",
+        anchor: "fn takes_in(",
+        opening: "/// Whether a scope of `mode` answering by the named readings `named` takes `readings`, passed",
+        lines: 19,
+        digest: "92ff2370f949e335a64d8c072963ab0c2c4051e83efe8b67fe6cf8be6c68f495",
+    },
+    passage::Passage {
+        file: "crates/k-rust-backend/src/open_point.rs",
+        anchor: "pub(crate) fn record(",
+        opening: "/// Ask every point the work met, in the order met, in the innermost scope, where it takes",
+        lines: 47,
+        digest: "f002bc14952e1abf793aeccbfe0ab5e1c7e9f11c9ca23043342d84970e97ddb8",
+    },
+    passage::Passage {
+        file: "crates/k-rust-backend/src/open_point.rs",
+        anchor: "pub(crate) fn provisionally<T>(",
+        opening: "/// Run `action` provisionally, in a scope apart that reads as a default-mode scope does, and",
+        lines: 53,
+        digest: "0e569293828e9696a6b48556b6e45023636323e503a28c5a14808e508302f233",
+    },
+    passage::Passage {
+        file: "crates/k-rust-backend/src/builtin.rs",
+        anchor: "pub(crate) fn asked_once_settled<T>(",
+        opening: "/// What `compute` gives, asking the readings it rests on only where it answers (`answers`).",
+        lines: 21,
+        digest: "65020e1d408f69e07b8ff93ab35f1260021e25c2c9f15b57472102792ff747c0",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/path_facts.rs",

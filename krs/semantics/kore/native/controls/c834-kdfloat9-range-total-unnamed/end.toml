@@ -36,11 +36,17 @@ What this control tells. The reading rest at t90 (mutation t90-out-of-range-lite
 gives the three unnamed applications; rest at neg-infinity (t143-neg-infinity-rest-taken) an unnamed
 neg; a hook that does not read the literal as the infinity it names keeps its ticket,
 KK-WAVE0-S2-FLOAT-RANGE.
+The count of the c-term (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). sign, isNaN and
+neg are total, so under every assignment of t143 and t90 go steps to a final c-term; under
+kk:t400-ctor-functional's at-least-one c's written one-value axiom keeps its at-least part alone, so
+that c-term may denote {v1, v2}: go's step reaches v1 only in one model and both in another, so no
+pattern list gives the finals in every model, and t400 joins the open set. Under one-value, the
+registry's decided default, the default end is the one above.
 '''
 
 [[end]]
-open = ["kk:t143-float-special-operands", "kk:t90-float-literal-forms"]
+open = ["kk:t143-float-special-operands", "kk:t90-float-literal-forms", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortB{}}("false"), \dv{SortB{}}("false"), \dv{SortF{}}("-Infinityp24x8"))']
-defaults = { float-literal-above-range = "overflow-to-infinity", float-neg-infinity = "neg-infinity" }
+defaults = { float-literal-above-range = "overflow-to-infinity", float-neg-infinity = "neg-infinity", constructor-term-value-count = "one-value" }

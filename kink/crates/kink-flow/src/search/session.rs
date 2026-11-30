@@ -88,7 +88,11 @@ pub(crate) struct Recorded {
 /// given, called once the document is final, before it is returned, with the document, whether
 /// the run found no corpus or infrastructure error, and the command's search, still open, to ask
 /// further cells of its kill matrix through ([`KillCells`]). `then` is not called when the
-/// specification is refused (no search was made).
+/// specification is refused, nor under [`RunMode::BaselinesOnly`] (no search was made).
+///
+/// Under [`RunMode::BaselinesOnly`] `list` is not read: the run is the baseline phase alone
+/// ([`baselines_only_document`]), and it stores no report, so the cache's last run report stays
+/// that of the last run of a list, which `report` prints and `fuzz --kill` reads.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_session(
     manifest: &FlowManifest,
@@ -100,6 +104,15 @@ pub(crate) fn run_session(
     recorded: Option<Recorded>,
     then: Option<&mut RunThen<'_>>,
 ) -> (Value, bool) {
+    let baselines_only = mode == RunMode::BaselinesOnly;
+    // A baselines-only run reads no list and judges no mutation, so it stores no report: the
+    // last run report stays the last list's.
+    let empty = MutationList::default();
+    let (list, store_report) = if baselines_only {
+        (&empty, false)
+    } else {
+        (list, store_report)
+    };
     // `--jobs` above one ([`crate::jobs`]); `None`: the serial run.
     let jobs = crate::jobs::Jobs::of(
         options.jobs,
@@ -120,6 +133,16 @@ pub(crate) fn run_session(
         }
         document
     };
+    // A baselines-only run says so in every document it gives, and names what it did not check.
+    let annotated = |mut document: Value| {
+        if baselines_only {
+            baselines_only_document(&mut document, manifest, options.lock.is_some());
+        }
+        annotated(document)
+    };
+    if baselines_only && let Some(conflict) = baselines_only_conflict(options) {
+        return (annotated(baselines_only_refused(conflict)), false);
+    }
     // A selection of programs (`--program`, `--programs-from`) is read before anything runs: a
     // summary that does not read, or an id that names no program of the corpus, refuses the run.
     let selection = match program_selection(manifest, options, mode) {
@@ -199,11 +222,18 @@ pub(crate) fn run_session(
         .filter(|mutation| options.only.is_empty() || options.only.contains(&mutation.id))
         .count();
     if let Some(progress) = front.progress {
-        progress(&format!(
-            "run: {} on {}, after the baseline results",
-            plural(selected_count, "mutation"),
-            plural(manifest.programs.len(), "program"),
-        ));
+        progress(&if baselines_only {
+            format!(
+                "run: the baseline results alone, on {}; no mutation list is judged",
+                plural(manifest.programs.len(), "program"),
+            )
+        } else {
+            format!(
+                "run: {} on {}, after the baseline results",
+                plural(selected_count, "mutation"),
+                plural(manifest.programs.len(), "program"),
+            )
+        });
     }
     let cache = cache_directory(manifest, options.cache.as_deref());
     let store = Store::new(&cache);
@@ -333,6 +363,45 @@ pub(crate) fn run_session(
         update.rows.iter().map(|row| row.row.clone()).collect(),
         &spec.data,
     );
+    // `--baselines-only`: the baseline phase above is the whole run. Nothing below it (the
+    // tier-1 store, the candidates, the stop sets, the resolution of a list, the kill search)
+    // is made, and the document holds the program rows, each with its expectation verdict, as
+    // the run of a list gives them.
+    if baselines_only {
+        let mut document = document(
+            &record,
+            Some(update.spec_digest),
+            &program_rows,
+            Vec::new(),
+            None,
+            Accounting {
+                mismatches: &census_mismatch,
+                baseline_runs: runner.baseline_runs(),
+                data: spec.data.value(),
+                exclusion,
+                result: spec.result.value(),
+                cycle_cells: spec
+                    .cycle_cells
+                    .as_ref()
+                    .map(crate::report::cycle_cells_value),
+                execution: update.execution.value(),
+                stop: manifest.stop.as_ref().map(|_| manifest),
+                observe: manifest.observe_value(),
+                projections: manifest.projections_value(),
+                programs: &manifest.programs,
+                ..Accounting::NONE
+            },
+        );
+        // The lock's expectation rows are compared under `--locked`, and nothing else of it; it
+        // is never written, since no mutation list was judged.
+        document["lock"] = match &lock {
+            None => Value::Null,
+            Some(lock) if options.locked => lock.check_expectations(&document),
+            Some(lock) => lock.not_written(BASELINES_ONLY),
+        };
+        let ok = ok && census_mismatch.is_empty();
+        return (annotated(document), ok);
+    }
     // The stop sets come from the listed projections in `run` and `run --verify` alike, so that
     // `--verify` re-proves the requests `run` makes (R2-1).
     let finished = Finished::new(front.implementations, manifest);
@@ -413,12 +482,20 @@ pub(crate) fn run_session(
     search.mismatches.extend(census_mismatch);
     // Every mutation of the list is resolved first (resolution only loads), so that the report
     // lists, from its first write on, the rules no resolving mutation of the list targets
-    // (flow F-13, informational only); `--only` limits the search, not this list. What a mutation
-    // targets is kink-flow's resolution alone: a mutation a front end refused gets the row of its
-    // refusal and is neither memoised nor run, but it still targets the rules its edits resolve
-    // to, since a rule with a refused mutation has one aimed at it, which the refusal row asks
-    // the user to repair. So the list is the same for a full run and under `--only`, whichever
-    // mutations a front end judged.
+    // (flow F-13, informational only). What a mutation targets is kink-flow's resolution alone: a
+    // mutation a front end refused gets the row of its refusal and is neither memoised nor run,
+    // but it still targets the rules its edits resolve to, since a rule with a refused mutation
+    // has one aimed at it, which the refusal row asks the user to repair. So the list is the same
+    // whichever mutations a front end judged.
+    //
+    // Under `--only` (outside `--verify`) only the selected mutations are resolved ([`Narrowed`]):
+    // a resolution loads the edited specification, which a large list makes the bulk of the
+    // run, and a row is the function of its own mutation's resolution alone. What the other
+    // resolutions fed, `untargeted_rules` and the targets of the refused mutations, is then not
+    // computed: the document says so in `not_checked` and has `untargeted_rules` null, never a
+    // list that would read an unresolved mutation as targeting nothing. `--verify` re-proves
+    // every memo record of the list, the unselected ones' too (review D5), so under `--verify`
+    // the whole list is resolved, `--only` or not.
     //
     // Re-pin L1-4: a mutation whose resolution memo record holds its facts under exactly the
     // current key, and that tier 1 decides with no call, is not resolved: its row is built from
@@ -426,12 +503,6 @@ pub(crate) fn run_session(
     // its facts are written. The memo is read only while every source file still has the
     // SHA-256 the admission recorded (`memo::sources_unchanged`).
     let consult = memo_build.filter(|_| memo::sources_unchanged(&manifest.directory, &spec.loaded));
-    if let Some(progress) = front.progress {
-        progress(&format!(
-            "run: resolving the list's {}",
-            plural(list.mutations.len(), "mutation")
-        ));
-    }
     // U34h: each generated grammar set of the list expands, over the admitted specification, into
     // one mutation per generated grammar patch, after the written mutations (so that a written
     // mutation's index is the same in the list a caller holds); its rows are resolved by the
@@ -443,17 +514,40 @@ pub(crate) fn run_session(
         .map(|row| (row.mutation.id.clone(), row.generated.clone()))
         .collect::<BTreeMap<_, _>>();
     let only = crate::grammar_set::selected_ids(&options.only, &expansions);
+    let narrowed = Narrowed(!only.is_empty() && !verify);
+    let selects = |mutation: &Mutation| only.is_empty() || only.contains(&mutation.id);
+    let considered = list
+        .mutations
+        .iter()
+        .filter(|mutation| !narrowed.0 || selects(mutation))
+        .count();
+    if let Some(progress) = front.progress {
+        progress(&if narrowed.0 {
+            format!(
+                "run: resolving {considered} of the list's {} (--only)",
+                plural(list.mutations.len(), "mutation")
+            )
+        } else {
+            format!(
+                "run: resolving the list's {}",
+                plural(list.mutations.len(), "mutation")
+            )
+        });
+    }
     let expanded = crate::grammar_set::expanded_list(list, &expansions);
     let mut resolution_mismatches = BTreeMap::new();
-    // On the calling thread first: a mutation a front end refused, and one whose memo record
-    // tier 1 decides with no call, is settled here as before (the memo read and
-    // `Search::decided` read the search's state, which stays on this thread). Every other
-    // mutation is resolved live, and so is every refused one, whose resolution gives
-    // `refused_targets` its rules and nothing else (no memo record, no row).
+    // On the calling thread first: a mutation `--only` leaves unresolved, one a front end
+    // refused, and one whose memo record tier 1 decides with no call, is settled here (the memo
+    // read and `Search::decided` read the search's state, which stays on this thread). Every
+    // other mutation is resolved live, and so is every refused one outside `--only`, whose
+    // resolution gives `refused_targets` its rules and nothing else (no memo record, no row).
     let settled = list
         .mutations
         .iter()
         .map(|mutation| {
+            if narrowed.0 && !selects(mutation) {
+                return Settled::Unselected;
+            }
             if let Some(refusal) = front.refused.get(&mutation.id) {
                 return Settled::Refused(refusal);
             }
@@ -484,23 +578,32 @@ pub(crate) fn run_session(
             .mutations
             .iter()
             .zip(&settled)
-            .filter(|(_, settled)| !matches!(settled, Settled::Memo(_)))
+            .filter(|(_, settled)| settled.resolves_live(narrowed))
             .map(|(mutation, _)| mutation)
             .collect::<Vec<_>>();
-        let from_memo = list.mutations.len() - live.len();
+        let from_memo = settled
+            .iter()
+            .filter(|settled| matches!(settled, Settled::Memo(_)))
+            .count();
         if let Some(progress) = front.progress
             && from_memo > 0
         {
             progress(&format!(
                 "run: {from_memo} of {} settled from the resolution memo",
-                plural(list.mutations.len(), "mutation")
+                plural(considered, "mutation")
             ));
         }
+        // The resolutions' own admission: the command's jobs, each resolution charged
+        // `[budget] resolve_memory_mb` where declared ([`crate::jobs::Jobs::for_resolutions`]).
+        // Every resolution is made before any mutation runs, so this pool has the jobs to itself.
+        let resolutions = jobs.map(|jobs| {
+            crate::jobs::Admission::new(jobs.for_resolutions(manifest.budget.resolve_memory_mb))
+        });
         resolve_live(
             manifest,
             &spec.loaded,
             &live,
-            search.jobs.as_deref(),
+            resolutions.as_ref(),
             front.progress,
         )
         .into_iter()
@@ -514,9 +617,14 @@ pub(crate) fn run_session(
         .zip(settled)
         .enumerate()
         .map(|(index, (mutation, settled))| {
+            let resolves_live = settled.resolves_live(narrowed);
             let (memo, stored) = match settled {
+                Settled::Unselected => {
+                    refused_resolved.push(None);
+                    return Resolution::Unresolved;
+                }
                 Settled::Refused(refusal) => {
-                    refused_resolved.push(live.next());
+                    refused_resolved.push(if resolves_live { live.next() } else { None });
                     return Resolution::Live(Err(refusal.clone()));
                 }
                 Settled::Memo(facts) => {
@@ -576,30 +684,55 @@ pub(crate) fn run_session(
         .iter()
         .filter(|mutation| only.is_empty() || only.contains(&mutation.id))
         .count();
-    // A written mutation keeps its index in the expanded list, so a refused one takes the
-    // resolution made above; a generated row refused by its id is resolved here.
-    let refused_targets = list
-        .mutations
-        .iter()
-        .enumerate()
-        .filter(|(_, mutation)| front.refused.contains_key(&mutation.id))
-        .filter_map(|(index, mutation)| {
-            refused_resolved
-                .get_mut(index)
-                .and_then(Option::take)
-                .unwrap_or_else(|| resolve(manifest, &spec.loaded, mutation))
-                .ok()
+    // The rules every mutation of the list targets, refused ones included, or `None` where some
+    // mutation was not resolved (`--only`, [`Narrowed`]): then which rules no mutation targets is
+    // not known, and the document says it was not checked ([`only_document`]). A written mutation
+    // keeps its index in the expanded list, so a refused one takes the resolution made above; a
+    // generated row refused by its id is resolved here.
+    let targets = (!narrowed.0)
+        .then(|| {
+            resolutions
+                .iter()
+                .map(Resolution::rules)
+                .collect::<Option<Vec<_>>>()
         })
-        .flat_map(|resolved| resolved.rules.into_iter().map(|rule| rule.at))
-        .collect::<Vec<_>>();
-    let untargeted = Value::Array(untargeted_rules(
-        &rule_texts(manifest, &spec.loaded),
-        &resolutions
-            .iter()
-            .flat_map(|resolution| resolution.rules().iter().map(|rule| rule.at.clone()))
-            .chain(refused_targets)
-            .collect(),
-    ));
+        .flatten()
+        .map(|resolved| {
+            let refused_targets = list
+                .mutations
+                .iter()
+                .enumerate()
+                .filter(|(_, mutation)| front.refused.contains_key(&mutation.id))
+                .filter_map(|(index, mutation)| {
+                    refused_resolved
+                        .get_mut(index)
+                        .and_then(Option::take)
+                        .unwrap_or_else(|| resolve(manifest, &spec.loaded, mutation))
+                        .ok()
+                })
+                .flat_map(|resolved| resolved.rules.into_iter().map(|rule| rule.at));
+            resolved
+                .into_iter()
+                .flatten()
+                .map(|rule| rule.at.clone())
+                .chain(refused_targets)
+                .collect::<BTreeSet<_>>()
+        });
+    let untargeted_checked = targets.is_some();
+    let untargeted = targets.map_or(Value::Null, |targets| {
+        Value::Array(untargeted_rules(
+            &rule_texts(manifest, &spec.loaded),
+            &targets,
+        ))
+    });
+    // The document as a run of `--only` that resolved only its selection states it
+    // ([`only_document`]); every other run's is the document as built.
+    let scoped = |mut document: Value| {
+        if !untargeted_checked {
+            only_document(&mut document);
+        }
+        document
+    };
     let mut rows = Vec::new();
     let mut stopped = None;
     let stop_coverage = crate::check::rows_coverage(&manifest.programs, &update.rows);
@@ -666,6 +799,8 @@ pub(crate) fn run_session(
                         Resolution::Live(resolution) => search.live_compiles(mutation, resolution),
                         // Tier 1 decides it with no call (or it is resolved live at its turn).
                         Resolution::Memo(_) => Vec::new(),
+                        // Resolved at its turn (a selected mutation never is unresolved).
+                        Resolution::Unresolved => Vec::new(),
                     })
                     .collect::<Vec<_>>();
                 ahead = Some(spec.validator.compile_ahead(&patches, workers));
@@ -694,6 +829,11 @@ pub(crate) fn run_session(
                     search.search_memo(mutation, facts).unwrap_or_else(|| {
                         search.search_one(mutation, &resolve(manifest, &spec.loaded, mutation))
                     })
+                }
+                // `--only` leaves only the mutations it does not select unresolved, and selects
+                // every one it runs; one left unresolved is resolved here, at its turn.
+                Resolution::Unresolved => {
+                    search.search_one(mutation, &resolve(manifest, &spec.loaded, mutation))
                 }
             };
             // A lead no call of the mutation took is dropped unread.
@@ -785,7 +925,7 @@ pub(crate) fn run_session(
             // Each write of the report is the document as far as the run has come, so that a run
             // that stops still leaves its rows; a run that stores no report builds none.
             if store_report {
-                let document = annotated(document(
+                let document = annotated(scoped(document(
                     &record,
                     Some(update.spec_digest),
                     &program_rows,
@@ -816,7 +956,7 @@ pub(crate) fn run_session(
                         waivers: &manifest.mutation_waivers,
                         programs: &manifest.programs,
                     },
-                ));
+                )));
                 match store.write_json(&report_path, &document) {
                     Ok(()) => written = Some(document),
                     Err(e) => {
@@ -849,7 +989,7 @@ pub(crate) fn run_session(
         ok = false;
     }
     let was_stopped = stopped.is_some();
-    let mut document = document(
+    let mut document = scoped(document(
         &record,
         Some(update.spec_digest),
         &program_rows,
@@ -879,7 +1019,7 @@ pub(crate) fn run_session(
             waivers: &manifest.mutation_waivers,
             programs: &manifest.programs,
         },
-    );
+    ));
     // FB45-KINK: the work budget the verdicts were decided under (`[budget] work_factor`), which
     // the verdicts rendering and so the lock name, and the floor of its bound of polls, the
     // corpus's largest baseline polls.
@@ -1084,7 +1224,9 @@ impl KillCells for Session<'_, '_, '_> {
         let (manifest, spec) = (self.search.manifest, self.search.spec);
         let resolution = match &self.resolutions[mutation] {
             Resolution::Live(resolution) => resolution,
-            Resolution::Memo(_) => self
+            // A row built from the memo's facts, or one `--only` did not resolve (whose cells
+            // a caller does not ask, as it has no row): resolved when a cell is first asked.
+            Resolution::Memo(_) | Resolution::Unresolved => self
                 .live
                 .entry(mutation)
                 .or_insert_with(|| resolve(manifest, &spec.loaded, entry)),
@@ -1393,6 +1535,8 @@ fn candidates<'r>(manifest: &'r FlowManifest, rows: &'r [ProgramRow]) -> Vec<Can
 /// resolution: refused by its front end, decided from its resolution memo record, or resolved
 /// live, with its memo key and path (where the memo is consulted) and the record stored there.
 enum Settled<'a> {
+    /// Not selected by `--only`, which resolves only its selection ([`Narrowed`]).
+    Unselected,
     Refused(&'a InvalidMutation),
     Memo(Facts),
     Live {
@@ -1400,6 +1544,25 @@ enum Settled<'a> {
         stored: Option<Facts>,
     },
 }
+
+impl Settled<'_> {
+    /// Whether the mutation is resolved live: every one neither left unresolved by `--only` nor
+    /// settled from the memo, except a refused one under `--only`, whose resolution would give
+    /// only the refused targets that `--only` does not compute.
+    fn resolves_live(&self, narrowed: Narrowed) -> bool {
+        match self {
+            Self::Unselected | Self::Memo(_) => false,
+            Self::Refused(_) => !narrowed.0,
+            Self::Live { .. } => true,
+        }
+    }
+}
+
+/// Whether the run resolves only the mutations `--only` selects (`run --only` outside
+/// `--verify`), so that what the whole list's resolution gives, `untargeted_rules` and the
+/// refused mutations' targets, is not computed ([`only_document`]).
+#[derive(Clone, Copy)]
+struct Narrowed(bool);
 
 /// The live resolution of each of `mutations` over `loaded`, at its place. With `admission`
 /// (`run --jobs`) each is a job of the command's admission ([`crate::jobs::run_admitted`]),

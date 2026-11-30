@@ -35,26 +35,41 @@ attribute-only the attribute states no injectivity, and the ends differ by the s
 The default end. The text has c1660's models, so its default end is c1660's, by c1660's argument:
 whether k(b) is k(a)'s element is a fact the fixed theory does not state
 (kk:t423-unstated-fact-conditional-end (6)(ii); k-rust-a8's ruling of 2026-11-30, CONDEND2), the
-facts beside it written (k(b), k(a) and a one element each, a apart from b; t423 (7)), so the end is
-one conditioned list (../SCHEMA.md 2.3, CONDNF): k(b) cut by k(a), W1; and, under W2's predicate
+facts beside it written (k(b), k(a) and a one element each, a apart from b; t423 (7)), so under
+kk:t400-ctor-functional's default one-value (below) the end is one conditioned list (../SCHEMA.md 2.3,
+CONDNF): k(b) cut by k(a), W1; and, under W2's predicate
 \ceil(\and(k(a), k(b))), a cut by k(a), whether a is k(a)'s element being again not stated (k(0) =
 k(1) = k(2) = {0}: it is, and a loops with no final; k(0) = k(1) = {2}, k(2) = {0}: it is not, and a
-is final). kore.k computes it by rules [t423-condnf-split], [t13-condnf-cut-apart],
+is final). Until SPLITGATE2 kore.k computed it by rules [t423-condnf-split], [t13-condnf-cut-apart],
 [t14-condnf-decided], [t423-condnf-final]. Until CTL9 this control expected the interim
-unsupported("KK-WAVE0-L3-UNSTATED").
+unsupported("KK-WAVE0-L3-UNSTATED"), and since SPLITGATE2 kore.k answers it again (FLOW.toml's
+waiver, k-rust-a8's ruling (B) of 2026-11-30): the axiom \implies(\top, k(c) = a), which no reader
+takes, applies k and a, and rule [t423-condnf-unread] keeps the ticket where such a sentence may bear
+on the fact. It bears on none here: c1660's models satisfy it, so the end stays the list.
 So t493's point bears, and the strict end is open on it. In default mode the end is the conditioned
 list, the [default_end] below. What this control kills: t493-criterion-premise-unread
 (MUTATIONS.toml) reads no equation under a premise, so k heads none, k is one way and the end is
 the finals k(b), not that list (by argument); native/controls/c1660-kdt493new-injective-equated,
 whose equation is bare, does not tell the two apart.
+t400's point (T400SEVEN, k-rust-a8's open-set test of 2026-11-30): as at c1660. a, b, c and k (whose
+injective{}() the reader's test does not exclude) are selected by kk:t400-ctor-functional's test
+([ruling.kore] (3)); under its default one-value the default end is the list above. Under
+at-least-one, t493 held at its default, the at-most part of each written one-value axiom is an
+erratum ((1), (4)), and t423 (7)'s limit is met. c1660's two models (carrier {0, 1, 2, 3, 4}, a =
+{0, 3}, b = {1}, c = {4}, k(4) = {0, 3}, k(x) = {2} elsewhere; 2 steps to 0 alone in one, to 3 alone
+in the other) satisfy this text's sentences too, the axiom \implies(\top, k(c) = a) holding where
+k(c) = a does; from k(b) their finals are {0} and {3} under the same symbols, and the list denotes
+{0, 3} in both. So the ends differ, no end of t423 (5)'s kind exists under at-least-one (t423 (7)
+rules no other form, and none is stated here), t400's point bears too, and the strict end is open
+on both.
 '''
 
 [[end]]
-open = "kk:t493-injective-attribute-alone"
+open = ["kk:t493-injective-attribute-alone", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = [
   '''\and{SortS{}}(Lblk{}(Lblb{}()), \not{SortS{}}(Lblk{}(Lbla{}())))''',
   '''\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblk{}(Lbla{}())), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblk{}(Lbla{}()), Lblk{}(Lblb{}()))))''',
 ]
-defaults = { injective-attribute-meaning = "injectivity-unless-equated" }
+defaults = { injective-attribute-meaning = "injectivity-unless-equated", constructor-term-value-count = "one-value" }

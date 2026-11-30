@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1921-kdt691alias-assoc-one-operand-alias-unapplied.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c93's, with one more alias and its rewrite axiom at SortT{} changed. Two sorts SortS{} and
+#   SortT{}; at SortS{} constants a and b, the one-value axiom of each and the apart axiom
+#   \not(\and(a, b)), and the rewrite axiom a => b; at SortT{} a constant c, the alias
+#   cap{}(X:SortT{}) := \exists{SortT{}}(Y:SortT{}, X:SortT{}), the alias rec{}(X:SortT{}, Y:SortT{}) :=
+#   rec{}(X:SortT{}, Y:SortT{}), declared binary, and the rewrite axiom
+#   \left-assoc{}(rec(c)) => cap(Y:SortT{}). The start is a.
+#   The chain. \left-assoc{}(foo(P1)) at a binary head foo stands for its operand P1, of P1's sort
+#   (kk:t691-assoc-chain (1)(e)); (1)(d) gives this at every binary head and (3)(a) treats a symbol and an
+#   alias alike, so the alias rec, declared binary, is such a head. The chain of one operand has no
+#   application of rec, so \left-assoc{}(rec(c)) stands for c, and rec is applied nowhere in the text but
+#   in its own right side.
+#   Validity. cap's left side is one variable of the declared sort, rec's two; each right side is of the
+#   declared result sort with no free variable but the left side's (kk:t419-alias-sentence (3)); rec is
+#   declared in scope where its right side applies it (kk:t417-undeclared-use (2)); the chain has an
+#   operand, of sort SortT{}, the rewrite axiom's sort. The text is valid.
+#   The aliases. rec is reached again in its own expansion, so what an application of it denotes is
+#   kk:t481-recursive-alias's open point; but no axiom applies rec, so under either reading no axiom
+#   changes and the point does not bear (kore.k section 15). cap(Y) denotes cap's right side with Y in
+#   place of X (kk:t480-alias-sort-instance); whatever that pattern is, the axiom stays a rewrite axiom
+#   at SortT{}, c => cap(Y).
+#   The step. Every term the run reaches is of the start's sort SortS{}, and a rewrite axiom of another
+#   sort is no rule and no competitor there (kk:t02-step-successors [ruling.kore] (2)), so the axiom at
+#   SortT{} bears on no step of this run; kore.k's limit on binders (KK-WAVE0-S2-ALIAS-CAPTURE) bears only
+#   in an axiom the run reads (k-rust-a8's ruling, KK-ALIAS-2): not here. The element of a (one, stated)
+#   is in the rule's left side, and its successors are the element of b alone, which exists (one,
+#   stated), so the result restriction keeps the instance (t02 [ruling.kore] (2) and (3)). The element of
+#   b is not in the left side (a and b share no element, stated), so it has no successor and is final
+#   (kk:t06-final-configuration). The end is {Lblb{}()}, the same in every model under t400's default (below).
+#   What this control tells. Counting the chain's head as an application of rec makes the axiom apply a
+#   recursive alias, and kore.k's default for t481 (undefined) refuses the request naming
+#   kk:t481-recursive-alias; an expansion that stops at the sugar because its head is an alias answers
+#   KK-WAVE0-S2-ALIAS there, which is lazy here too, so the end is still {Lblb{}()}.
+#   The count of b (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under
+#   kk:t400-ctor-functional's at-least-one, b's written one-value axiom keeps its at-least part alone, so
+#   b may denote {b1, b2}: a's step reaches b1 only in one model and both in another, so no pattern list
+#   gives the finals in every model, and the strict end is open on t400. Under one-value, the registry's
+#   decided default, the end is {Lblb{}()}, the [default_end] below.
+
+[inputs]
+DEF = { "$file" = "c1921-kdt691alias-assoc-one-operand-alias-unapplied.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1921-KDT691ALIAS-ASSOC-ONE-OPERAND-ALIAS-UNAPPLIED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -46,8 +46,19 @@ right, first the keys q and p, one rank, whose symbols' names first differ at th
 (0x70) before q (0x71). So bind(p, w) comes first, whatever the values (v would come before w), and B
 is merge(bind(p, w), bind(q, v)), right-nested. merge(bind(q, v), bind(p, w)), the order written,
 denotes the same map (t34 [ruling.kore] (2)(b)) and is not the normal form; no key is merged or
-dropped. No unsettled entry bears: the end is the same in every model.
+dropped. No unsettled entry bears but kk:t400-ctor-functional: under its default the end is the
+same in every model.
+The count of the r-term (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). p and q stay apart by
+the written axiom, so merge keeps its value, but under t400's at-least-one r's written one-value
+axiom keeps its at-least part alone, so r(B), B the map, may denote {v1, v2}: go's step reaches v1
+only in one model and both in another, so no pattern list gives the finals in every model, and the
+strict end is open on t400. Under one-value, the registry's decided default, the end is that one
+final, the [default_end] below.
 '''
 
 [[end]]
-finals = ['''Lblr{}(Lblmerge{}(Lblbind{}(Lblp{}(), Lblw{}()), Lblbind{}(Lblq{}(), Lblv{}())))''']
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =['''Lblr{}(Lblmerge{}(Lblbind{}(Lblp{}(), Lblw{}()), Lblbind{}(Lblq{}(), Lblv{}())))''']

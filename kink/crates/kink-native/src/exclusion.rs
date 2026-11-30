@@ -88,7 +88,9 @@
 //!   run ([`Exclusion::UnsupportedHook`]). So the prelude's stream rules (`#getc`, `#write`,
 //!   `Float2String`) no longer exclude a definition with stream cells; a run that reaches one
 //!   with constructor-like arguments is excluded by its list (`Float2String` is k-rust's class
-//!   `float-spelling` since k-rust's Float conversions, so a run that takes its string is
+//!   `float-spelling` since k-rust's Float conversions, and `String2JSON` and `JSON2String`,
+//!   run-list hooks too until k-rust's JSON conversions, are its classes `json-term`,
+//!   `json-edge-term` and `json-text`, so a run that takes such a value is
 //!   excluded by its `implementationChosenValues` list). Since kink27 R3-CENSUS-RUNLEVEL it
 //!   does not read k-rust's classes either ([`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`]): a run that
 //!   reads one is excluded by its `implementationChosenValues` list
@@ -353,6 +355,24 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// unevaluated. So the hook is k-rust's class, judged by the run's list, and is neither a census
 /// hook nor a run-list hook. `Float2String` with a format (`STRING.floatFormat`) has no
 /// evaluator and stays kink-side and on the run list.
+///
+/// `String2JSON` and `JSON2String` were kink-side hooks ([`BUILTIN_OPEN_HOOKS`], and
+/// [`RUN_LIST_HOOKS`] while k-rust had no evaluator for the `JSON` namespace) until k-rust's JSON
+/// conversions (krust-json-hooks 25b9d89b13, 6025197032, 960230c20e): k-rust now evaluates both.
+/// `json.md` names no layout of the text `JSON2String` gives and no reading of a JSON number, and
+/// kk:t475-json-string-conversions rules that each hook has one value no sentence names where
+/// it has one (kk:t805-json-valid-text-edges the same at valid JSON's edges), with no registry
+/// row. A default-mode execution takes krust's value and marks the class `json-term` or
+/// `json-edge-term` (a term `String2JSON` gives) or `json-text` (a string `JSON2String` gives)
+/// on the run's list, which names no row. A strict execution, and every evaluation outside an
+/// execution, leaves the application unevaluated as a defined value. At a string not written in
+/// valid JSON `String2JSON` is the text's `\bottom` (t475 (6)), no class and no reading; at a
+/// term JSON's syntax has no string for `JSON2String` reads the decided point
+/// json2string-non-json-term (kk:t795, `converted`), which the run records, and marks
+/// `json-text`; a refused application stays unsupported, on the run's `unsupportedHooks`. So a
+/// run that needs a JSON value is excluded as `implementation-chosen-value` where it was
+/// `unsupported-hook`, and the two are neither census hooks nor run-list hooks; the census set is
+/// unchanged, since both were run-list hooks.
 pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "MAP.keys_list",
     "MAP.values",
@@ -363,6 +383,8 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "RANGEMAP.keys_list",
     "RANGEMAP.values",
     "STRING.float2string",
+    "JSON.string2json",
+    "JSON.json2string",
     "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
@@ -582,11 +604,15 @@ pub const DOMAINS_OPEN_HOOKS: &[(&str, &str, &str)] = &[
 ///   re-pin L-1, as k-rust's classifier names it (`fresh-name`, KINK-17/2).
 /// - `unification.k`: seven hooks declared `impure` with no stated value (renaming, variable
 ///   sets, freezing, unifiability); the file leaves every value to the implementation.
-/// - `json.md`: `JSON2String` names no layout of the JSON text it gives, and `String2JSON` no
-///   reading of a JSON number as an `Int` or a `Float`.
 /// - `timer.md`: `timerStart`/`timerStop` state no value; a timer reads the host's clock.
 /// - `ffi.md`: native calls, symbol and buffer addresses (`#address` is "unspecified" outside
 ///   `#alloc`), allocated memory and native reads and writes are the host's.
+///
+/// `json.md`'s `JSON2String` (no layout of the JSON text it gives, 34-37) and `String2JSON` (no
+/// reading of a JSON number as an `Int` or a `Float`, 8-12) were here until k-rust's JSON
+/// conversions. k-rust evaluates them now and classes their values `json-term`,
+/// `json-edge-term` and `json-text` (kk:t475-json-string-conversions,
+/// kk:t805-json-valid-text-edges), so they are on [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`].
 ///
 /// Not added, because the file fixes the value: `FFI.free` ("returns `.K`"), the `RAT` hooks
 /// (rational arithmetic in a stated canonical form), `FLOAT.rat2float` (IEEE 754 rounding, as
@@ -649,18 +675,6 @@ pub const BUILTIN_OPEN_HOOKS: &[(&str, &str, &str, &str)] = &[
         "UNIFICATION.unifiable",
         "18-18",
         "hook(UNIFICATION.unifiable), impure",
-    ),
-    (
-        "json.md",
-        "JSON.json2string",
-        "34-37",
-        "can also be converted to a `String` using the `JSON2String` function",
-    ),
-    (
-        "json.md",
-        "JSON.string2json",
-        "8-12",
-        "utilizing K's syntax for strings,",
     ),
     (
         "timer.md",
@@ -822,6 +836,8 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "RANGEMAP.keys_list",
     "RANGEMAP.values",
     "STRING.float2string",
+    "JSON.string2json",
+    "JSON.json2string",
     "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
@@ -867,8 +883,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "UNIFICATION.rename",
     "UNIFICATION.freezeVariables",
     "UNIFICATION.unifiable",
-    "JSON.json2string",
-    "JSON.string2json",
     "TIMER.timerStart",
     "TIMER.timerStop",
     "FFI.call",
@@ -949,8 +963,6 @@ pub const RUN_LIST_HOOKS: &[&str] = &[
     "UNIFICATION.rename",
     "UNIFICATION.freezeVariables",
     "UNIFICATION.unifiable",
-    "JSON.json2string",
-    "JSON.string2json",
     "TIMER.timerStart",
     "TIMER.timerStop",
     "FFI.call",

@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1914-kdt691-assoc-no-operand.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: sorts S and R, constructors p(S, S) : S, a : S, go : R and r(S, S) : R, with
+#   kompile's one-value, injectivity, no-confusion and no-junk axioms. One rewrite axiom:
+#   go => r(\left-assoc{}(p()), a). The grammar admits the construct with no operand (<patterns> is a
+#   list that may be empty, kore-syntax.md:168-169), so the text parses.
+#   Validity. \left-assoc{}(p()) folds p over no operand, and a fold of no operand is not a valid pattern:
+#   the syntax gives the construct no unit, and with no operand there is no sort for it to take
+#   (kk:t691-assoc-chain (1)(f)). The rewrite axiom holds it, so the text is not a valid KORE text, and it
+#   fails no condition that kore.k decides before this one (no name is declared twice, the axiom uses no
+#   sort variable and binds none, there is no import). A text that is not valid is refused, naming the
+#   entry that rules the condition, whatever its run would be. The end is refused("kk:t691-assoc-chain").
+#   What this control tells. Reading the operandless construct as valid, whether as some unit of p, as
+#   \bottom, or as a construct the reader leaves unread, gives another answer than the refusal: a final
+#   r(.., a), no final, or the construct's ticket.
+
+[inputs]
+DEF = { "$file" = "c1914-kdt691-assoc-no-operand.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1914-KDT691-ASSOC-NO-OPERAND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t691-assoc-chain\\\"\",\"String\"))" } }]

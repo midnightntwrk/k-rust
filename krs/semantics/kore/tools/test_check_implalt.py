@@ -2,13 +2,14 @@
 """Tests that check.py admits no implementation's alternative on a departure row (SCHEMA.md 2.4,
 "Departure rows"): python3 -I tools/test_check_implalt.py.
 
-A default, or a pick of a policy, is one of its entry's [[reading]] names, or, on a departure
-(kind = "depart"), rest (KCore's rel61, a8, 2026-11-30, which removed the registry header's clause
-that let a departure name an alternative only an implementation shows). So an outcome that a
+A default, or a pick of a policy, is one of its entry's [[reading]] names (KCore's rel61, a8,
+2026-11-30, which removed the registry header's clause that let a departure name an alternative
+only an implementation shows; READNAME, a8, 2026-11-30, which withdrew the departure's rest with no
+reading), and so is the registry row's own default and each of its picks. So an outcome that a
 measured kompile, haskell or llvm column of the row agrees with is refused as any other name that
 is no reading. The six cases are KCore's (kcore/kcore-spec/test/kk-ids-depart.sh: impl-depart,
-impl-pick, impl-krust, impl-departs, impl-unmeasured, impl-plain), each refused there as here, so
-that check.py and kkids accept one set. The entries and the registry rows are built as dicts, the
+impl-pick, impl-krust, impl-departs, impl-unmeasured, impl-plain), each refused there as here.
+kkids's rest on a departure with no rest reading is refused here since READNAME (Rest). The entries and the registry rows are built as dicts, the
 TOML tables an entry.toml and kcore/open-points.toml would parse to; no test here holds KORE or K
 text."""
 import os
@@ -28,9 +29,14 @@ TEXT_DEPARTS = {'source': 'text', 'outcome': 'chosen', 'relation': 'departs', 'm
                 'evidence': EVIDENCE}
 IMPL = {'source': 'llvm', 'outcome': 'shown', 'relation': 'agrees', 'evidence': EVIDENCE}
 ONE_POINT = {'chosen': None, 'other': None}
-# what the refusal adds on a departure row, where rest alone passes with no reading
-NOT_REST = ', and not rest'
 REFUSED = "default.reading 'shown' is no [[reading]] of the entry"
+
+
+def unread(name, field='default', parameter=None, point=None):
+    """The registry's fault at a row whose default (or a pick) is no reading of the entry (of its
+    point, at a row of one)."""
+    of = 'this entry' if point is None else f"this entry's point {point}"
+    return f"the registry's parameter {parameter or 'impl-' + name} gives {field} {name!r}, no [[reading]] of {of}"
 
 
 def entry(readings, default):
@@ -79,12 +85,11 @@ def row(name, choice, columns=None, point=None):
 
 
 def faults(e, rows):
-    """The entry's faults of cause 1 (the placeholder text file aside) and of cause 4, with the
-    registry's departure names threaded in as check_entry threads them."""
-    schema = [f for f in check.schema_faults(e, '/nonexistent/texts/' + EID, INDEX,
-                                             departs=check.depart_names(e, rows))
+    """The entry's faults of cause 1 (the placeholder text file aside) and of cause 4."""
+    schema = [f for f in check.schema_faults(e, '/nonexistent/texts/' + EID, INDEX)
               if not f.startswith('text.files')]
-    return schema + check.open_point_faults(e, rows) + check.reading_value_faults(e, rows)
+    return (schema + check.open_point_faults(e, rows) + check.reading_value_faults(e, rows)
+            + check.registry_reading_faults(e, rows))
 
 
 class KCoreCases(unittest.TestCase):
@@ -94,49 +99,59 @@ class KCoreCases(unittest.TestCase):
     def test_impl_depart(self):
         # a default only a measured llvm column shows, which agrees with it, on a departure row
         rows = [row('impl-depart', 'shown', [TEXT_DEPARTS, IMPL])]
-        self.assertEqual(faults(entry(ONE_POINT, at('impl-depart', 'shown')), rows), [REFUSED + NOT_REST])
+        self.assertEqual(faults(entry(ONE_POINT, at('impl-depart', 'shown')), rows),
+                         [REFUSED, unread('shown', parameter='impl-depart')])
 
     def test_impl_pick(self):
         rows = [row('impl-pick', ('by-instance', ['chosen', 'shown']), [TEXT_DEPARTS, IMPL])]
         self.assertEqual(faults(entry(ONE_POINT, policy('impl-pick', ['chosen', 'shown'])), rows),
-                         ["default.picks: 'shown' is no [[reading]] of the entry" + NOT_REST])
+                         ["default.picks: 'shown' is no [[reading]] of the entry",
+                          unread('shown', 'picks', 'impl-pick')])
 
     def test_impl_krust(self):
         rows = [row('impl-krust', 'shown', [TEXT_DEPARTS, dict(IMPL, source='krust')])]
-        self.assertEqual(faults(entry(ONE_POINT, at('impl-krust', 'shown')), rows), [REFUSED + NOT_REST])
+        self.assertEqual(faults(entry(ONE_POINT, at('impl-krust', 'shown')), rows),
+                         [REFUSED, unread('shown', parameter='impl-krust')])
 
     def test_impl_departs(self):
         rows = [row('impl-departs', 'shown', [dict(IMPL, relation='departs', mutant='shown')])]
-        self.assertEqual(faults(entry(ONE_POINT, at('impl-departs', 'shown')), rows), [REFUSED + NOT_REST])
+        self.assertEqual(faults(entry(ONE_POINT, at('impl-departs', 'shown')), rows),
+                         [REFUSED, unread('shown', parameter='impl-departs')])
 
     def test_impl_unmeasured(self):
         rows = [row('impl-unmeasured', 'shown', [TEXT_DEPARTS, {'source': 'llvm', 'outcome': 'unmeasured'}])]
-        self.assertEqual(faults(entry(ONE_POINT, at('impl-unmeasured', 'shown')), rows), [REFUSED + NOT_REST])
+        self.assertEqual(faults(entry(ONE_POINT, at('impl-unmeasured', 'shown')), rows),
+                         [REFUSED, unread('shown', parameter='impl-unmeasured')])
 
     def test_impl_plain(self):
-        # off a departure row every name is a reading's, and the fault is the plain one
+        # off a departure row the faults are the same
         rows = [row('impl-plain', 'shown')]
-        self.assertEqual(faults(entry(ONE_POINT, at('impl-plain', 'shown')), rows), [REFUSED])
+        self.assertEqual(faults(entry(ONE_POINT, at('impl-plain', 'shown')), rows),
+                         [REFUSED, unread('shown', parameter='impl-plain')])
 
 
 class Rest(unittest.TestCase):
-    """Rest on a departure row stays: the decision's reserved outcome, needing no reading."""
+    """Rest is a name as any other, on a departure too (READNAME, a8, 2026-11-30): the entry defines
+    it as a reading, or a default or pick of it is refused."""
 
-    def test_rest_on_a_departure(self):
+    def test_rest_on_a_departure_needs_its_reading(self):
         rows = [row('rest-depart', 'rest', [TEXT_DEPARTS, IMPL])]
-        self.assertEqual(faults(entry(ONE_POINT, at('rest-depart', 'rest')), rows), [])
+        self.assertEqual(faults(entry(ONE_POINT, at('rest-depart', 'rest')), rows),
+                         ["default.reading 'rest' is no [[reading]] of the entry",
+                          unread('rest', parameter='rest-depart')])
+        self.assertEqual(faults(entry(dict(ONE_POINT, rest=None), at('rest-depart', 'rest')), rows), [])
 
     def test_rest_off_a_departure(self):
         rows = [row('rest-plain', 'rest')]
         self.assertEqual(faults(entry(ONE_POINT, at('rest-plain', 'rest')), rows),
-                         ["default.reading 'rest' is no [[reading]] of the entry"])
+                         ["default.reading 'rest' is no [[reading]] of the entry",
+                          unread('rest', parameter='rest-plain')])
 
-    def test_depart_names(self):
-        # rest alone at each departure key of the entry; an agreeing column adds nothing
-        rows = [row('impl-depart', 'shown', [TEXT_DEPARTS, IMPL]), row('impl-plain', 'other', point='p'),
-                dict(row('elsewhere', 'shown', [TEXT_DEPARTS, IMPL]), entry='kk:t97-other')]
-        self.assertEqual(check.depart_names(entry(ONE_POINT, None), rows), {None: {'rest'}})
-        self.assertEqual(check.depart_names(entry(ONE_POINT, None), None), {})
+    def test_no_departure_helpers(self):
+        # the departure's allowance is gone with its helpers
+        for name in ('depart_names', 'depart_keys', 'departure_of', 'departure_allows', 'REST'):
+            with self.subTest(name=name):
+                self.assertFalse(hasattr(check, name))
 
     def test_no_implementation_helpers(self):
         # the allowance's helpers are gone, so nothing can read an implementation column as a name
@@ -146,7 +161,7 @@ class Rest(unittest.TestCase):
 
 
 class SeveralPoints(unittest.TestCase):
-    """At an entry of several points a departure's point admits rest alone."""
+    """At an entry of several points a departure's point admits the readings of that point alone."""
 
     READINGS = {'before': ['direction'], 'after': ['direction']}
 
@@ -158,20 +173,27 @@ class SeveralPoints(unittest.TestCase):
         rows = [row('direction-choice', 'before', point='direction'),
                 row('rounding-choice', 'shown', [TEXT_DEPARTS, IMPL], point='rounding')]
         self.assertEqual(faults(self.entry('shown'), rows),
-                         ["default[1].reading 'shown' is no [[reading]] of the entry" + NOT_REST,
+                         ["default[1].reading 'shown' is no [[reading]] of the entry",
                           "default[1]: 'shown' is no reading of point rounding, whose readings are those "
-                          "whose points name it: []"])
+                          "whose points name it: []",
+                          unread('shown', parameter='rounding-choice', point='rounding')])
 
     def test_rest_at_the_departure_point(self):
         rows = [row('direction-choice', 'before', point='direction'),
                 row('rounding-choice', 'rest', [TEXT_DEPARTS, IMPL], point='rounding')]
-        self.assertEqual(faults(self.entry('rest'), rows), [])
+        self.assertEqual(faults(self.entry('rest'), rows),
+                         ["default[1].reading 'rest' is no [[reading]] of the entry",
+                          "default[1]: 'rest' is no reading of point rounding, whose readings are those "
+                          "whose points name it: []",
+                          unread('rest', parameter='rounding-choice', point='rounding')])
+        e = entry(dict(self.READINGS, rest=['rounding']), [at('direction-choice', 'before', 'direction'),
+                                                           at('rounding-choice', 'rest', 'rounding')])
+        self.assertEqual(faults(e, rows), [])
 
 
 class CheckEntry(unittest.TestCase):
     def test_check_entry_refuses_the_alternative(self):
-        # check_entry threads the registry's departure names into the schema cause: the alternative
-        # an agreeing llvm column shows fails cause 1
+        # check_entry: the alternative an agreeing llvm column shows fails cause 1
         e = entry(ONE_POINT, at('impl-depart', 'shown'))
         with tempfile.TemporaryDirectory() as tmp:
             directory = os.path.join(tmp, 'texts', EID)
@@ -181,7 +203,7 @@ class CheckEntry(unittest.TestCase):
             with mock.patch.object(check, 'load', return_value=(e, None)):
                 _, line, _, _ = check.check_entry(directory, INDEX, None,
                                                   [row('impl-depart', 'shown', [TEXT_DEPARTS, IMPL])])
-                self.assertIn('FAIL schema: ' + REFUSED + NOT_REST, line)
+                self.assertIn('FAIL schema: ' + REFUSED, line)
 
 
 if __name__ == '__main__':

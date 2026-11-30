@@ -773,6 +773,20 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// `ground_defined_in_scope` under the decided readings, and the entry is dropped.
 /// `power_domain_in_every_reading` and `length_bound` stay pinned; every other entry is
 /// unchanged.
+///
+/// The re-pin for frontend readings (2026-11-30; k-rust `5a37d91563`, re-pinned by e1 in
+/// `a586357c51`, re-derived here as the standing decision above directs): `excluded`
+/// (`instance_normal`), `value_production_ceil_equations`, `ceil_theory_instance` and
+/// `observation plain` each gain one guard for an axiom that lists a reading of its K text
+/// (`RuleAttributes::frontend_readings`, kk:t440's `hookless-token-beyond-regex`), treated as an
+/// axiom holding an open literal already is. Re-derived: each guard only removes a conclusion,
+/// so no end becomes data that was not. `excluded` never excludes such an axiom, so it still
+/// blocks instance-normality; `value_production_ceil_equations` answers `None` (opaque) and
+/// `ceil_theory_instance` skips its instance, so the definedness obligation stays (in a
+/// default-mode scope the two take the reading and record it instead); `observation plain`
+/// keeps the axiom out of its catalogs, so `canonical_role_domains` and the selector forward
+/// check decline and fields and inverses lose only positive facts. A definition with no such
+/// axiom is judged as before. The four digests are change triggers, replaced, not evidence.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1031,7 +1045,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "excluded",
-                "f42533026c757256d745496f328ec00be8c1bc59e4594baf0aabc46c604d6973"
+                "e43481424fde52cadaecba6a6223d5f0e6ed8ee4f7cdecdfce5942d2f9a019cd"
             ),
             (
                 "gives_subject_back",
@@ -1071,7 +1085,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "value_production_ceil_equations",
-                "0aceaab7ce67c1653f66e1c03050fb0d6c7cd9375950f049aef1db40eb50826a"
+                "1af8f8398494ad582fc6fb24c2d899713595928239146acf55a17fad8776b10d"
             ),
             (
                 "ceil_theory_condition",
@@ -1079,7 +1093,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "21e0b77ca88677cdeab4246816f8d2e40cd963be00a1bc9f1a253efe05d5e9e6"
+                "3a55a8a7a0158a7492a68a02eb3de61b561ddefce44b7f97d2958d1549662da6"
             ),
             (
                 "irreducible_application_is_defined",
@@ -1147,7 +1161,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "observation_plain",
-                "828e4ac3f6b7e62ed0113094bb6b541ad4a5210df943fc2bc7eb60ddf513bcbd"
+                "e6e64b675b05ebbd8c784e31b6983ade41b72eaf31a9f34ded373491cdbeacd2"
             ),
             (
                 "embedding_shape",

@@ -73,8 +73,9 @@ use k_rust::backend::{
 pub use k_rust::backend::{
     BinderSelection, BindingCollection, BindingsOutput, CellHandle, ChainPartOutput, ChainRequest,
     ChainStepRequest, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbeMark,
-    ProbePath, ProbeRules, ProbeState, ReadingModeArg, ReadingOutput, StateMatchRequest,
-    StopArrival, StopCondition, StopDecision, StopSide, UndecidedMatchReasonOutput, UnlessRequest,
+    ProbePath, ProbeRules, ProbeState, ReadingModeArg, ReadingOutput, StartReadingArg,
+    StateMatchRequest, StopArrival, StopCondition, StopDecision, StopSide,
+    UndecidedMatchReasonOutput, UnlessRequest,
 };
 use k_rust::kore::ast::Pattern;
 use k_rust_backend::stop::{CancellationToken, StopCause};
@@ -2073,6 +2074,7 @@ fn request(
     budget: ExecutionBudget,
     requested: Requested<'_>,
     reading_mode: ReadingModeArg,
+    start_readings: Vec<StartReadingArg>,
 ) -> ExecuteRequest {
     let stop_count = requested.stop_count();
     let Requested {
@@ -2121,6 +2123,10 @@ fn request(
         // ([`EXECUTION_REQUEST_VERSION`] v11), so a verdict holds under the decided readings its
         // leaves recorded (kink `trust.md`, "What every verdict holds under").
         reading_mode,
+        // The readings the admitted start's content rests on ([`start_reading_args`]; none for a
+        // state no initializer's equation names): k-rust takes them at the start, in default
+        // mode recording them on every leaf, and in strict mode stopping there.
+        start_readings,
         schema_version: BACKEND_SCHEMA_VERSION,
     }
 }
@@ -2218,8 +2224,13 @@ fn request(
 /// application denotes and holds no `KConfigVar` domain value, so no run compares the
 /// configuration map's keys and none records kk:t440-hookless-token-dv's `distinct-elements` for
 /// it. Every leaf of such a run lists the readings the start's content rests on
-/// ([`rest_on_start`]), kk:t439-kompiled-start's `initializer-value` where the start writes
-/// `<generatedCounter>`'s content. Ends are those of v11; the leaves' `readings` differ.
+/// (kink added them to each leaf then), kk:t439-kompiled-start's `initializer-value` where the
+/// start writes `<generatedCounter>`'s content. Ends are those of v11; the leaves' `readings`
+/// differ. Since STARTREAD (krust-integ-3) the request passes those readings
+/// (`startReadings`, [`start_reading_args`]) and k-rust records them on each leaf itself, instead
+/// of kink adding them after the run: a default-mode run's leaves, the only runs kink judges or
+/// stores, are those of v12 exactly, so the version stands. A strict run now stops at the start
+/// (`open(start-counter)`) where it went on before; no store holds one.
 pub const EXECUTION_REQUEST_VERSION: &str = "kink-native/execution-request/v12";
 
 /// The request of a stepped run: an observed path set without a work budget or stop rules.
@@ -3713,14 +3724,15 @@ fn execute_with_watchdog(
     reading_mode: ReadingModeArg,
     execute: impl FnOnce(&mut Backend, ExecuteRequest) -> Result<KoreExecutionResult, BackendError>,
 ) -> Result<(KoreExecutionResult, bool), ExecutionAdapterFailure> {
-    // The request starts at the start this side's definition admits, and every answer the run
-    // gives rests on it ([`admitted_start`], [`rest_on_start`]).
+    // The request starts at the start this side's definition admits, and passes the readings its
+    // content rests on, which k-rust takes at the start and records on every leaf after it
+    // ([`admitted_start`], [`start_reading_args`]).
     let start = with_definition(backend, |definition| {
         admitted_start(definition, &state, reading_mode)
             .map_err(|error| ExecutionAdapterFailure::InvalidState(error.to_string()))
     })?;
     let (state, start_readings) = match start {
-        Some(start) => (start.pattern, start_readings(&start.content_readings)),
+        Some(start) => (start.pattern, start_reading_args(&start.content_readings)),
         None => (state, Vec::new()),
     };
     let token = CancellationToken::new();
@@ -3762,7 +3774,12 @@ fn execute_with_watchdog(
         outer: CLOCK.with(|current| current.replace(Some(Arc::clone(&clock)))),
         clock,
     };
-    let outcome = token.scope(|| execute(backend, request(state, budget, requested, reading_mode)));
+    let outcome = token.scope(|| {
+        execute(
+            backend,
+            request(state, budget, requested, reading_mode, start_readings),
+        )
+    });
     // Stop the watchdog, then read whether it fired before the run ended.
     drop(watched);
     watchdog.join().expect("watchdog thread does not panic");
@@ -3773,9 +3790,8 @@ fn execute_with_watchdog(
         return Err(ExecutionAdapterFailure::Cancelled);
     }
     let modality = requested.run.modality;
-    let (mut result, timed_out) = settle(outcome, fired.load(Ordering::Acquire), modality)?;
+    let (result, timed_out) = settle(outcome, fired.load(Ordering::Acquire), modality)?;
     assert_eq!(result.modality, modality.output());
-    rest_on_start(&mut result, &start_readings);
     Ok((result, timed_out))
 }
 
@@ -3838,25 +3854,23 @@ pub fn start_readings(content: &[k_rust::kompile::ContentReading]) -> Vec<Readin
     readings
 }
 
-/// `result`, a run from a start whose content rests on `start` ([`start_readings`]), with
-/// those readings on every leaf, each mark's leaf and each leaf a mark lists: every answer the
-/// run gives rests on its start, whether or not its path reads the position. A reading a leaf
-/// may not rest on only narrows what it is claimed to hold under, so the list stays true. Each
-/// list stays as k-rust gives it, sorted and each once.
-fn rest_on_start(result: &mut KoreExecutionResult, start: &[ReadingOutput]) {
-    if start.is_empty() {
-        return;
-    }
-    let merge = |leaf: &mut KoreExecutionLeaf| {
-        leaf.readings.extend(start.iter().cloned());
-        leaf.readings.sort();
-        leaf.readings.dedup();
-    };
-    result.leaves.iter_mut().for_each(merge);
-    for mark in &mut result.marks {
-        merge(&mut mark.leaf);
-        mark.leaves.iter_mut().for_each(merge);
-    }
+/// The readings an admitted start's content rests on, as a request passes them (wire
+/// `startReadings`, [`ExecuteRequest::start_readings`], and kink-flow's pattern searches,
+/// `SearchPatternRequest::start_readings`): the pairs k-rust's admission gives, unchanged.
+/// k-rust takes each at the start: in default mode, kink's ([`READING_MODE`]), every initial
+/// state and every leaf after it records it, each mark's leaf included, and a search records it
+/// on every state it reports and on its own list, whether or not its path reads the position, so
+/// every answer the run or the search gives rests on its start; in strict mode either stops
+/// there, taking no reading of it.
+#[must_use]
+pub fn start_reading_args(content: &[k_rust::kompile::ContentReading]) -> Vec<StartReadingArg> {
+    content
+        .iter()
+        .map(|reading| StartReadingArg {
+            parameter: reading.parameter.to_owned(),
+            reading: reading.reading.to_owned(),
+        })
+        .collect()
 }
 
 /// How a run ended (re-pin finding A-04/A-05, answers section 2.3): a timeout exactly when kink's
@@ -4603,6 +4617,7 @@ mod tests {
                 budget,
                 Requested::unstopped(ResultRun::default()),
                 READING_MODE,
+                Vec::new(),
             ))
         });
         let error = cancelled
@@ -4626,6 +4641,7 @@ mod tests {
             budget,
             Requested::unstopped(ResultRun::default()),
             READING_MODE,
+            Vec::new(),
         ));
         let error = failed.as_ref().expect_err("an unknown symbol fails");
         assert_eq!(error.stop_cause(), None);
@@ -4640,6 +4656,7 @@ mod tests {
                     budget,
                     Requested::unstopped(ResultRun::default()),
                     READING_MODE,
+                    Vec::new(),
                 )),
                 true,
                 ResultModality::StateSet
@@ -4653,6 +4670,7 @@ mod tests {
                 budget,
                 Requested::unstopped(ResultRun::default()),
                 READING_MODE,
+                Vec::new(),
             ))
             .unwrap();
         assert!(
@@ -4767,6 +4785,7 @@ mod tests {
                         matching: None,
                     },
                     READING_MODE,
+                    Vec::new(),
                 );
                 assert_eq!(request.stop_count, sent);
                 assert_eq!(request.reading_mode, ReadingModeArg::Default);
@@ -5910,6 +5929,7 @@ mod tests {
                 budget,
                 Requested::unstopped(ResultRun::default()),
                 READING_MODE,
+                Vec::new(),
             ))
             .unwrap();
         for (reason, halt) in [
@@ -6095,11 +6115,23 @@ mod tests {
                         assert_eq!(
                             format!(
                                 "{:?}",
-                                request(constant("a"), budget, requested(true), READING_MODE)
+                                request(
+                                    constant("a"),
+                                    budget,
+                                    requested(true),
+                                    READING_MODE,
+                                    Vec::new()
+                                )
                             ),
                             format!(
                                 "{:?}",
-                                request(constant("a"), budget, requested(false), READING_MODE)
+                                request(
+                                    constant("a"),
+                                    budget,
+                                    requested(false),
+                                    READING_MODE,
+                                    Vec::new()
+                                )
                             ),
                         );
                     }
