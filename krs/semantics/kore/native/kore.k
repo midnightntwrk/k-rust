@@ -2116,6 +2116,19 @@ module KORE-NATIVE
     => isPred(E) andBool litOf(At, S, L) ==K dvLitBool(true)
   rule reqAtBool(_, _) => false [owise]
 
+  // ctorSym(Sy, At, F): F is a non-function head, matched structurally. It is declared by a symbol
+  // sentence without sort parameters and carries neither function{}() nor a hook, so no equation of
+  // a function evaluates its application: the application is the term of its arguments' values (evApp's
+  // ctorKind; only an overload equation of section 3b gives it another value), and a match reads it
+  // head by head. The test reads no constructor{}(): a symbol with no attribute at all passes it.
+  // Admission states no fact of F. Each fact the step asks of a head comes from a written sentence or
+  // a recorded reading, never from this test: one value (oneValueWhy: a written sentence,
+  // kk:t400-ctor-functional's default one-value at the symbols its reader's test selects, which reads
+  // no constructor{}() either, or functional{}() under kk:t397-functional-attribute-alone's default);
+  // apart (apartWhy: a written sentence, or t396-apart, which needs constructor{}() at both symbols;
+  // apartAt: kk:t401-inj-ctor-distinct (1) against an injection); one way (oneWayWhy: a written
+  // sentence, no argument, or the injective{}() or constructor{}() rules); acyclicity (cycFam:
+  // t396-one-way's constructor{}()). The name is kept from before; it says nothing of constructor{}().
   syntax Bool ::= ctorSym(Map, Map, KoreSymbolId)            [function, total, symbol(ctorSym)]
                 | ctorTerm(Map, Map, KorePattern, Bool)      [function, total, symbol(ctorTerm)]   // variables allowed
                 | ctorTerms(Map, Map, KorePatterns, Bool)    [function, total, symbol(ctorTerms)]
@@ -2499,8 +2512,8 @@ module KORE-NATIVE
   // every test below reads the written text and the declarations alone.
   //
   // What is read: an axiom of exactly that form, the attribute naming exactly Q and P, Q and P two
-  // symbols the step reads as constructors (ctorSym: declared without sort parameters, carrying
-  // neither function{}() nor a hook) of one result sort, the signatures different, and no
+  // non-function heads the step matches structurally (ctorSym: declared without sort parameters,
+  // carrying neither function{}() nor a hook) of one result sort, the signatures different, and no
   // simplification attribute (a claim). It records ovlPair(Q, P) and ovlMember of each in the apart
   // pairs' Set (ovlRecord). A family with a function production among them (kk:t330-ovl-fun-ctor,
   // kk:t332-ovl-fun-lhs-int: t407 rules constructor families only) records no pair or member here:
@@ -2598,7 +2611,7 @@ module KORE-NATIVE
   // A constructor overloading a function (kk:t330-ovl-fun-ctor, KCore's registry row
   // constructor-overloading-function, default overload-equal). The overload axiom of such a pair:
   //   axiom{R} \equals{S_Q, R}(Q{}(A1, .., An), B) [symbol-overload{}(Q{}(), P{}())]
-  // with Q a symbol the step reads as a constructor (ctorSym), P a function symbol the evaluation
+  // with Q a non-function head the step matches structurally (ctorSym), P a function symbol the evaluation
   // reads (fnSym, section 6), the signatures different, each Ai Ki or inj{S_pi, S_qi}(Ki) as in
   // section 3b's form (ovlArgs), the Ki element variables pairwise different, no simplification
   // attribute (a claim), and B either P{}(K1, .., Kn), P of Q's result sort, or
@@ -3607,9 +3620,9 @@ module KORE-NATIVE
 
   // ---------------------------------------------------------------- 4b. a start with free variables (NONGROUND)
   //
-  // A start that holds element variables, built of constructor symbols (ctorSym) and injections
-  // (injApp) over them and nothing else (ngStart): no function, hook, domain value or connective, so
-  // no evaluation reads a variable. At each valuation each variable denotes one element
+  // A start that holds element variables, built of non-function heads matched structurally (ctorSym,
+  // with or without constructor{}()) and injections (injApp) over them and nothing else (ngStart): no
+  // function, hook, domain value or connective, so no evaluation reads a variable. At each valuation each variable denotes one element
   // (kk:t750-element-variable (2)), and the start one state there. What kore.k reads of it, and only
   // that, is the part of its run that is the same at every valuation and in every model:
   //   - a left side's variable binds any subterm, a variable among them, at every valuation alike;
@@ -3744,9 +3757,11 @@ module KORE-NATIVE
   rule cycInj(facts(Fu, _, _, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
     => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortPlain(At, B) andBool cycSortClean(keys_list(Sy), Fu, At, Sy, B)
   rule cycInj(_, _, _) => false [owise]
-  // cycSortPlain(At, S): S is a sort application of no parameter whose declaration carries no hook: a
-  // constructor at a hooked sort is kk:t103-ctor-hooked-sort's question, whose domain's elements are
-  // no family's terms, so no cycle there is read.
+  // cycSortPlain(At, S): S is a sort application of no parameter whose declaration carries no hook.
+  // What constructor{}() states at a sort whose carrier a hook fixes is ruled by no entry
+  // (kk:t103-ctor-hooked-sort is settled at the K level only: kompile delivers no such text), so no
+  // cycle there is read and the verdict stays undecided (native/controls/c2094). The test is also
+  // made at an injection's target sort (cycInj).
   rule cycSortPlain(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => notBool symHasNamed(At, N, #token("hook", "KoreId"))
   rule cycSortPlain(_, _) => false [owise]
   // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols) of result sort S carries
@@ -4072,7 +4087,7 @@ module KORE-NATIVE
     [owise]
 
   // A start the ground gate refuses may still be read where its only departure from it is element
-  // variables, and it is built of constructor symbols and injections over them (ngStart, section 4b,
+  // variables, and it is built of non-function heads and injections over them (ngStart, section 4b,
   // NONGROUND): at each valuation such a start denotes one element, its variables theirs
   // (kk:t750-element-variable (2)), and section 4b reads it. Any other start answers the gate's
   // ticket, KK-WAVE0-S2-NONGROUND at a variable among them.
@@ -5601,7 +5616,7 @@ module KORE-NATIVE
   rule consArg(E, argVals(_)) => argStop(E) requires notBool isValue(E)
   rule consArg(E1, argStop(E2)) => argStop(worseEv(E1, E2)) requires notBool isValue(E1)
 
-  // An application: of a constructor-like symbol (ctorSym), the term of its arguments' values; of
+  // An application: of a non-function head (ctorSym), the term of its arguments' values; of
   // a function symbol (fnSym), its value (apply); of any other symbol, unsupported. ctorSym and
   // fnSym exclude each other (function), and one test chooses.
   syntax SymKind ::= "ctorKind"  [symbol(ctorKind)]
