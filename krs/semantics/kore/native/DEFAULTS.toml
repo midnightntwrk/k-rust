@@ -135,9 +135,9 @@ no-value = ["c119-kdefaults-t208-no-value"]
 # 2026-11-29), with t493's criterion (equatedOf). Alternatives: constructors-for-sort, the default
 # before, t396-constructors-for-sort-taken (c125, c170-nomodel-t396-unit-ctor,
 # c172-nomodel-t409-pair: no model under it, by the no-model check under the unit law, kore.k
-# section 3, which reads both rules through oneWayWhy and apartWhy); stated-laws-only has no
-# mutation since rel53 (MUTATIONS.toml, t396-constructors-for-sort-taken); no-confusion is recorded
-# in UNMUTATED.toml. c125, c170 and c172 are strict open on t396 with a [default_end] under
+# section 3, which reads both rules through oneWayWhy and apartWhy); stated-laws-only,
+# t396-stated-laws-only-taken (KDT396READ, c1753); no-confusion, t396-no-confusion-taken (UNITCTOR,
+# c2155). c125, c170 and c172 are strict open on t396 with a [default_end] under
 # constructors-unless-equated.
 [[default]]
 entry = "kk:t396-ctor-attribute-alone"
