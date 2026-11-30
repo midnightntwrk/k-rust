@@ -4,22 +4,20 @@ module C3681-FLOATNAN-STRING2FLOAT-NAN
   // F is Float's domain and T String's, by their sort hooks; their names say nothing
   hooked-sort SortF{} [hook{}("FLOAT.Float")]
   hooked-sort SortT{} [hook{}("STRING.String")]
-  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lble{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
-  // d is one way, by its constructor attribute
-  symbol Lbld{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbld{}(SortF{}) : SortS{} []
+  symbol Lble{}() : SortS{} []
   // String2Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1815)
   hooked-symbol Lbls2f{}(SortT{}) : SortF{} [function{}(), hook{}("STRING.string2float")]
-  // go, e and every d-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortF{}))) [functional{}()]
-  // no two of go, e and a d-term share an element
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}())) [constructor{}()]
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortF{}))) [constructor{}()]
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lbld{}(X0:SortF{}))) [constructor{}()]
-  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbld{}(X0:SortF{}), Lbld{}(Y0:SortF{})), Lbld{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
-  axiom{} \or{SortS{}}(Lblgo{}(), Lble{}(), \exists{SortS{}}(X0:SortF{}, Lbld{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+  // go, every d-term and e denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  // go, d-terms and e are pairwise apart; d is one-way
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbld{}(X0:SortF{}), Lble{}())) []
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lbld{}(X0:SortF{}), Lbld{}(Y0:SortF{})), Lbld{}(\and{SortF{}} (X0:SortF{}, Y0:SortF{}))) []
   // go steps to d of String2Float at the string NaNd; d of the NaN literal steps to e
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}(Lbls2f{}(\dv{SortT{}}("NaNd")))) []
   axiom{} \rewrites{SortS{}} (Lbld{}(\dv{SortF{}}("NaN")), Lble{}()) []

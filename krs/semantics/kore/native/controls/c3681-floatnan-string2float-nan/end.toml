@@ -4,10 +4,10 @@
 # it from this file.
 module = "C3681-FLOATNAN-STRING2FLOAT-NAN"
 argument = '''
-The text: c1821-s2f-t470-string2float-above-range's shape: sorts F and T declared with
-hook{}("FLOAT.Float") and hook{}("STRING.String"); s2f at (T) : F declared with
-hook{}("STRING.string2float"), function and not total, as K's text declares String2Float
-(domains.md:1815); constructors go, e and d of one argument; and two rewrite axioms,
+The text: sorts F and T declared with hook{}("FLOAT.Float") and hook{}("STRING.String"); s2f at
+(T) : F declared with hook{}("STRING.string2float"), function and not total, as K's text declares
+String2Float (domains.md:1815); constants go and e, and d of one argument; the one-value axioms of go,
+of every d-term and of e; the apart axioms of the three; d's one-way axiom; and two rewrite axioms,
 go => d(s2f("NaNd")), the string a \dv of T, and d(NaN) => e, NaN a \dv of F. No name is read
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 s2f("NaNd"). "NaNd" is a string of the third production of Float's syntax (domains.md:1497) under
