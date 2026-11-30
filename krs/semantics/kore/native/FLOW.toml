@@ -400,9 +400,9 @@ reason = "k(a) = e makes the start e k(a)'s element, so it steps to c, and wheth
 # t12-ctor-equation-undecided) and the split gate keeps the ticket at the split k(b) reaches, the
 # equation applying k and a (rules t423-condnf-ctor-combined and t423-condnf-unread); the stop mutation
 # t12-ctor-equation-undecided-stops-taken answers the stop's own reason, KK-EQ-S1, at c2066 and c2067
-# instead; at c2068 it forks on the request and, f() then the residual itself, the premise is
-# undecided and it answers KK-WAVE0-L3-UNSTATED as kore.k does (krust krun of both kcompiles and
-# answer.ts, READCTOR6).
+# instead, and KK-WAVE0-L3-UNSTATED at c2068 as kore.k does (krust krun of both kcompiles and
+# answer.ts, READCTOR6); that it forks there on the request, f() then the residual itself and the
+# premise undecided, is argued from rules t13-rest, residual and apply, not measured.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c2066-kreadctor6-t12-premise-unevaluated-decides/kore-k.toml"
