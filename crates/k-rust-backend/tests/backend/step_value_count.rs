@@ -294,6 +294,177 @@ fn a_step_to_a_written_selected_term_rests_on_one_value() {
     );
 }
 
+/// Steps whose right side writes the selected `doneB`, `doneS` or `doneI`, at which the step's
+/// answer is settled by something else before any successor exists: `refused` writes
+/// `memsetBytes` (`BYTES.memset`, no evaluator, no equation) at constructor-like arguments, so
+/// the step is the unsupported-hook refusal; `held`'s `requires` reads `2 ^Int -1`
+/// (int-pow-negative, kk:t202-int-pow-negative), at which a strict run stops before the step;
+/// `blocked` writes `chrChar(-1)`, which has no value under chr-ord-off-range's default
+/// `no-value`, so a default-mode step has no successor and takes `applied-blocks`.
+const SETTLED_TEXT: &str = r#"
+[]
+module MAIN
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+  hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+  hooked-symbol memsetBytes{}(SortBytes{}, SortInt{}, SortInt{}, SortInt{}) : SortBytes{}
+    [function{}(), hook{}("BYTES.memset")]
+  hooked-symbol pow{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.pow")]
+  hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+    [function{}(), total{}(), hook{}("INT.eq")]
+  hooked-symbol chrChar{}(SortInt{}) : SortString{} [function{}(), hook{}("STRING.chr")]
+  sort SortC{} []
+  symbol refused{}() : SortC{} [constructor{}()]
+  symbol held{}() : SortC{} [constructor{}()]
+  symbol blocked{}() : SortC{} [constructor{}()]
+  symbol doneB{}(SortBytes{}) : SortC{} [constructor{}()]
+  symbol doneS{}(SortString{}) : SortC{} [constructor{}()]
+  symbol doneI{}(SortInt{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(refused{}(), \top{SortC{}}()),
+      doneB{}(memsetBytes{}(\dv{SortBytes{}}("abc"), \dv{SortInt{}}("0"), \dv{SortInt{}}("2"),
+          \dv{SortInt{}}("120")))
+  ) [label{}("refused")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(held{}(), \equals{SortBool{}, SortC{}}(
+          eqInt{}(pow{}(\dv{SortInt{}}("2"), \dv{SortInt{}}("-1")), \dv{SortInt{}}("0")),
+          \dv{SortBool{}}("true"))),
+      doneI{}(\dv{SortInt{}}("1"))
+  ) [label{}("held")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(blocked{}(), \top{SortC{}}()),
+      doneS{}(chrChar{}(\dv{SortInt{}}("-1")))
+  ) [label{}("blocked")]
+endmodule []
+"#;
+
+/// The named reading `one-value`, or none.
+fn granted(grant: bool) -> NamedReadings {
+    if grant {
+        named(&["kk:t400-ctor-functional#one-value"])
+    } else {
+        NamedReadings::default()
+    }
+}
+
+/// `readings` as a run with or without the named `one-value` lists them: a run under named
+/// readings takes each before its first step and lists it on every path, whatever its steps ask
+/// (`open_point::take_load_readings`), so a granted run's leaves list `one-value` beside what its
+/// steps recorded, and nothing else.
+fn listed(grant: bool, readings: &[(String, String)]) -> Vec<(String, String)> {
+    let mut readings = readings.to_vec();
+    if grant && !one_value(&readings) {
+        readings.push((ONE_VALUE.0.to_string(), ONE_VALUE.1.to_string()));
+        readings.sort_unstable();
+    }
+    readings
+}
+
+/// The depth and halt of each leaf of the run from `start` of [`SETTLED_TEXT`] in `mode`, with or
+/// without the named `one-value`.
+fn halts(start: &str, mode: ReadingMode, grant: bool) -> Vec<(u64, HaltReason)> {
+    let definition = definition_of(SETTLED_TEXT);
+    k_rust_backend::rewrite::execute_with_solver(
+        &definition,
+        Pattern {
+            term: internal_term(&definition, start),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            named_readings: granted(grant),
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+    .into_iter()
+    .map(|leaf| (leaf.depth, leaf.halt_reason))
+    .collect()
+}
+
+/// `refused => doneB(memsetBytes(...))`: the step is the unsupported-hook refusal of
+/// `BYTES.memset`, no step taken, in both modes, with or without the named reading; no
+/// successor exists, so nothing rests on its count: the leaf records no reading of the step
+/// (a granted run lists its named one alone, [`listed`]) and stops at no point.
+#[test]
+fn a_refused_step_records_no_count() {
+    let definition = definition_of(SETTLED_TEXT);
+    let start = internal_term(&definition, "refused{}()");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        for grant in [false, true] {
+            let leaves = leaves(&definition, "refused{}()", mode, granted(grant));
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == start && *readings == listed(grant, &[])),
+                "{mode:?} {grant}: {leaves:#?}"
+            );
+            let halts = halts("refused{}()", mode, grant);
+            assert!(
+                matches!(halts.as_slice(), [(0, HaltReason::Simplification(
+                    k_rust_backend::simplify::SimplificationError::UnsupportedHook { hook, .. },
+                ))] if hook == "BYTES.memset"),
+                "{mode:?} {grant}: {halts:#?}"
+            );
+        }
+    }
+}
+
+/// `held => doneI(1) requires 2 ^Int -1 ==Int 0`: a strict run stops before the step at
+/// int-pow-negative, with or without the named `one-value`, and reports that point, not the
+/// step's count, recording nothing of the step (a granted run lists its named reading alone,
+/// [`listed`]): the step is not taken.
+#[test]
+fn a_hook_stop_before_the_step_reports_the_hook_point_and_records_no_count() {
+    let definition = definition_of(SETTLED_TEXT);
+    let start = internal_term(&definition, "held{}()");
+    for grant in [false, true] {
+        let leaves = leaves(&definition, "held{}()", ReadingMode::Strict, granted(grant));
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, Some(point))]
+                if *term == start && *readings == listed(grant, &[])
+                    && point == "int-pow-negative"),
+            "{grant}: {leaves:#?}"
+        );
+    }
+}
+
+/// `blocked => doneS(chrChar(-1))` in default mode: `chrChar(-1)` has no value under
+/// `no-value`, so the step has no successor and takes `applied-blocks`; nothing rests on a
+/// successor's count, so no leaf of the unnamed run records `one-value`, and naming that
+/// reading changes nothing a default run ends with, nor what its steps record: its leaves list
+/// the named reading beside the same records ([`listed`]).
+#[test]
+fn a_default_step_with_no_successor_records_no_count_named_or_not() {
+    let definition = definition_of(SETTLED_TEXT);
+    let unnamed = leaves(
+        &definition,
+        "blocked{}()",
+        ReadingMode::Default,
+        granted(false),
+    );
+    let named = leaves(
+        &definition,
+        "blocked{}()",
+        ReadingMode::Default,
+        granted(true),
+    );
+    assert!(
+        !unnamed.is_empty() && unnamed.iter().all(|(_, readings, _)| !one_value(readings)),
+        "{unnamed:#?}"
+    );
+    let unnamed_listed: Vec<_> = unnamed
+        .iter()
+        .map(|(term, readings, point)| (term.clone(), listed(true, readings), point.clone()))
+        .collect();
+    assert_eq!(unnamed_listed, named);
+    assert_eq!(
+        halts("blocked{}()", ReadingMode::Default, false),
+        halts("blocked{}()", ReadingMode::Default, true)
+    );
+}
+
 /// The non-parting controls: `w(X) => X` from `w(b)` (the right side a variable, so each
 /// element of the start steps to itself and the finals are `[b]` in every model), `p => f` with
 /// `f() = d()` (`f`'s at most one value bounds `d()`'s count), and `0 => 1` (a domain value of a
