@@ -1,0 +1,64 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2094-nonground-cycle-hooked-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c2090-nonground-t710-occurs's, except that T is declared by a hooked-sort sentence with
+#   hook{}("INT.Int"): z and s(T) of T and check(T, T), found and other of P all carry constructor{}() and
+#   are stated by written sentences to have one value at every argument; r1 check(X, X) => found of
+#   priority 40, r2 check(X, Z) => other of priority 50. No sentence is an equation. The start is
+#   check(Y, s(Y)), Y an element variable of T: at each valuation one element where s(y) is one
+#   (kk:t750-element-variable (2)).
+#   The point. r2 matches the start at every valuation; r1 holds the start's element at a valuation
+#   exactly where y = s(y) for y the variable's value (check one way under kk:t396-ctor-attribute-alone's
+#   constructors property). Whether some y is s(y) is what the end turns on.
+#   The cycle is possible (FINFOLLOW2, k-rust-a8's ruling Q2 of 2026-11-30, on
+#   kk:t396-ctor-attribute-alone (13)). kk:t405-hook-attribute's D fixes T's carrier, INT's integers, each
+#   a domain value of T, and at a sort with a sort hook the domain values are generators: no junk, at
+#   constructors-for-sort and at the default constructors-unless-equated, reads as every element being a
+#   constructor term or a domain value (t396 (13)). Nothing makes s's or z's terms apart from the domain
+#   values. Two interpretations over D's integers, z the integer 0 in both:
+#     - enumerate the integers e0 = 0, e1, e2, ... (0, 1, -1, 2, -2, ...) and take s(e_n) = e_(n+1): s
+#       is one to one, z is no s-value, and no y is s(y);
+#     - s(n) = n for n >= 1 and s(-k) = -(k + 1) for k >= 0: s is one to one (the positives go to
+#       themselves, the others to the negatives, apart), z = 0 is no s-value, and every y >= 1 is s(y).
+#   In both s's and z's no confusion hold (s one to one, z no s-value), no junk holds (every element is a
+#   domain value), and every element is a finite term of the generators (a domain value is a leaf), so
+#   kk:t710-ctor-terms-finite's generated holds as well as its one-step; P is interpreted by its
+#   constructor terms. So both are models under every reading of t396 and t710 (and of
+#   kk:t711-ctor-cycle-through-inj: no injection here). check is one way, and found and other are apart
+#   from check's terms, under every reading of t396 (each states a constructor's no confusion where no
+#   sentence heads an equation with it), so those readings do not part the end either.
+#   The end under one value (kk:t400-ctor-functional's one-value: s(y) one element). At a valuation the
+#   start is one element; it steps to found where it meets r1's left side and to other where it does not
+#   (kk:t02-step-successors (1), r1 tried first), and found and other are final (no left side holds them,
+#   kk:t06-final-configuration). The end is read at each valuation of the start's free variable
+#   (../SCHEMA.md 2.3, the finals row, k-rust-a8's per-valuation ruling of 2026-11-30): the list of two
+#   finals, found under W2's predicate that the start meets \exists X. check(X, X), and other under W1's
+#   cut carried past r2's step, the \not of that same predicate; Y keeps its name in both, the rule's X is
+#   bound. That list is the same in every model of the text and at every valuation; only what it denotes
+#   varies (the shift: found's condition holds at no y, the end {other} everywhere; the second model:
+#   {found} at y >= 1, {other} elsewhere). So no reading of t396, t710 or t711 parts it.
+#   kk:t400-ctor-functional parts it (the single-point test, ../SCHEMA.md 2.3, "Where a point bears").
+#   Under at-least-one the at-most part of s's written one-value axiom is an erratum and s(y) may be several
+#   elements: s(1) = {1, -1}, s(n) = n for n >= 2, s(0) = -2 and s(-k) = -(k + 2) for k >= 1 keep the
+#   images apart, z = 0 no s-value and every element a domain value, a model of the text under that reading
+#   and the defaults of t396 and t710. At y = 1 the start is the two elements check(1, 1) and check(1, -1):
+#   the first steps to found, the second to other, so the finals there are {found, other}, while the list
+#   above denotes {found} (its predicate holds, so the cut's \not denotes nothing). The list is not the end
+#   under at-least-one, so the strict end is open on t400 (as at native/controls/c1990-cutvar-var-cut-steps),
+#   and the [default_end] is the list, under t400's decided default one-value.
+#   What this control tells. A reader that refutes y = s(y) at a hooked sort by t710's acyclicity (kore.k
+#   at ea56b28f88 and at ca09a1800c, measured) gives {other}, an end the second model denies; one that
+#   takes y and s(y) for one element gives {found}, which the first denies. native/controls/c2252 is the
+#   same text without z, where s the identity is a model.
+
+[inputs]
+DEF = { "$file" = "c2094-nonground-cycle-hooked-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2094-NONGROUND-CYCLE-HOOKED-SORT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbls\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbls\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
