@@ -100,6 +100,24 @@ fn two_numbers_beside_a_number_between_them_are_an_open_point() {
     steps_to(r#"priority{}("40"), priority{}("040")"#, Some(""), "Lblb");
 }
 
+/// kk:t397's `functional-axiom`: every step here writes a constant declared `constructor{}()`
+/// and `functional{}()`, so that each successor is reached rests on it (the successor's count,
+/// kk:t400-ctor-functional, asked first at `functional-attribute-meaning`). A default-mode run
+/// records it on every step it takes; a strict run that takes a step names it.
+const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functional-axiom");
+const FUNCTIONAL_AXIOM_ID: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+
+/// The readings a run in `mode` names so that its steps are taken: [`FUNCTIONAL_AXIOM`] in a
+/// strict run, nothing in a default-mode one, which takes it as the registry's default.
+fn step_count(mode: ReadingMode) -> NamedReadings {
+    match mode {
+        ReadingMode::Strict => {
+            NamedReadings::from_ids(&[FUNCTIONAL_AXIOM_ID]).expect("the reading is named")
+        }
+        _ => NamedReadings::default(),
+    }
+}
+
 /// The run from a in `mode`, one step deep: each leaf's term as the internal term prints, its
 /// readings as (parameter, reading), and the open point it halted at, if it did.
 #[allow(clippy::type_complexity)]
@@ -180,7 +198,10 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
         run(FORTY_SIXTY, Some(""), ReadingMode::Default),
         [(
             b.clone(),
-            vec![("rule-with-two-priorities", "priority-smaller")],
+            vec![
+                FUNCTIONAL_AXIOM,
+                ("rule-with-two-priorities", "priority-smaller")
+            ],
             None
         )]
     );
@@ -193,7 +214,10 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
         ),
         [(
             b.clone(),
-            vec![("rule-owise-beside-priority", "priority-attribute")],
+            vec![
+                FUNCTIONAL_AXIOM,
+                ("rule-owise-beside-priority", "priority-attribute")
+            ],
             None
         )]
     );
@@ -206,7 +230,10 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
         ),
         [(
             b.clone(),
-            vec![("rule-owise-beside-priority", "priority-owise")],
+            vec![
+                FUNCTIONAL_AXIOM,
+                ("rule-owise-beside-priority", "priority-owise")
+            ],
             None
         )]
     );
@@ -219,6 +246,7 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
         [(
             b.clone(),
             vec![
+                FUNCTIONAL_AXIOM,
                 ("rule-owise-beside-priority", "priority-owise"),
                 ("rule-with-two-priorities", "priority-smaller")
             ],
@@ -229,9 +257,13 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
         run(both, Some(r#"priority{}("250")"#), ReadingMode::Strict)[0].2,
         Some(OpenPoint::RULE_WITH_TWO_PRIORITIES)
     );
-    // Where every number gives one order, no step takes a reading, in either mode.
+    // Where every number gives one order, no step takes an order reading, in either mode: the
+    // step records only its successor's count, named in the strict run.
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(run(FORTY_SIXTY, None, mode), [(b.clone(), vec![], None)]);
+        assert_eq!(
+            run_under(FORTY_SIXTY, None, mode, step_count(mode)),
+            [(b.clone(), vec![FUNCTIONAL_AXIOM], None)]
+        );
     }
 }
 
@@ -259,10 +291,16 @@ fn a_search_records_the_reading_on_its_states() {
     assert_eq!(default.states.len(), 1, "{default:#?}");
     assert_eq!(
         default.states[0].readings(),
-        [ParameterReading {
-            parameter: "rule-with-two-priorities",
-            reading: "priority-smaller",
-        }]
+        [
+            ParameterReading {
+                parameter: FUNCTIONAL_AXIOM.0,
+                reading: FUNCTIONAL_AXIOM.1,
+            },
+            ParameterReading {
+                parameter: "rule-with-two-priorities",
+                reading: "priority-smaller",
+            }
+        ]
     );
     let strict = search(ReadingMode::Strict);
     assert!(strict.states.is_empty(), "{strict:#?}");
@@ -276,10 +314,16 @@ fn a_step_takes_a_reading_only_inside_a_default_mode_scope() {
     steps_to(FORTY_SIXTY, Some(""), "Lblb");
     assert_eq!(
         scope.readings(),
-        [ParameterReading {
-            parameter: "rule-with-two-priorities",
-            reading: "priority-smaller",
-        }]
+        [
+            ParameterReading {
+                parameter: FUNCTIONAL_AXIOM.0,
+                reading: FUNCTIONAL_AXIOM.1,
+            },
+            ParameterReading {
+                parameter: "rule-with-two-priorities",
+                reading: "priority-smaller",
+            }
+        ]
     );
     drop(scope);
     let _strict = ReadingScope::enter(ReadingMode::Strict);
@@ -328,7 +372,10 @@ fn two_axioms_of_two_numbers_that_meet_load_and_run() {
         run(FORTY_SIXTY, second, ReadingMode::Default),
         [(
             printed((FORTY_SIXTY, second), "Lblb"),
-            vec![("rule-with-two-priorities", "priority-smaller")],
+            vec![
+                FUNCTIONAL_AXIOM,
+                ("rule-with-two-priorities", "priority-smaller")
+            ],
             None
         )]
     );
@@ -355,7 +402,7 @@ fn a_plus_signed_priority_whose_order_bears_stops_strict_and_records_as_integer(
         run(PLUS_FIVE, Some(""), ReadingMode::Default),
         [(
             b.clone(),
-            vec![("priority-not-a-numeral", "as-integer")],
+            vec![FUNCTIONAL_AXIOM, ("priority-not-a-numeral", "as-integer")],
             None
         )]
     );
@@ -384,8 +431,12 @@ fn a_plus_signed_priority_whose_order_bears_stops_strict_and_records_as_integer(
 /// not compute, stays refused as a hypothesis krust cannot apply.
 #[test]
 fn a_strict_run_naming_as_integer_steps_past_its_halts_and_lists_it() {
-    let named = NamedReadings::from_ids(&["kk:t409-priority-not-numeral#as-integer"])
-        .expect("as-integer is a reading krust takes");
+    // The step's successor count is named beside it: the step a to b rests on it as well.
+    let named = NamedReadings::from_ids(&[
+        "kk:t409-priority-not-numeral#as-integer",
+        FUNCTIONAL_AXIOM_ID,
+    ])
+    .expect("as-integer is a reading krust takes");
     let b = printed((PLUS_FIVE, Some("")), "Lblb");
     let a = printed((PLUS_FIVE, Some("")), "Lbla");
     for mode in [ReadingMode::Strict, ReadingMode::Default] {
@@ -393,7 +444,7 @@ fn a_strict_run_naming_as_integer_steps_past_its_halts_and_lists_it() {
             run_under(PLUS_FIVE, Some(""), mode, named.clone()),
             [(
                 b.clone(),
-                vec![("priority-not-a-numeral", "as-integer")],
+                vec![FUNCTIONAL_AXIOM, ("priority-not-a-numeral", "as-integer")],
                 None
             )],
             "{mode:?}"
@@ -415,10 +466,14 @@ fn a_strict_run_naming_as_integer_steps_past_its_halts_and_lists_it() {
 fn a_plus_signed_priority_alone_or_a_digits_numeral_reads_nothing() {
     let b = printed((PLUS_FIVE, None), "Lblb");
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(run(PLUS_FIVE, None, mode), [(b.clone(), vec![], None)]);
+        // No order reading: the step records only its successor's count, named in strict mode.
         assert_eq!(
-            run(r#"priority{}("5")"#, Some(""), mode),
-            [(b.clone(), vec![], None)]
+            run_under(PLUS_FIVE, None, mode, step_count(mode)),
+            [(b.clone(), vec![FUNCTIONAL_AXIOM], None)]
+        );
+        assert_eq!(
+            run_under(r#"priority{}("5")"#, Some(""), mode, step_count(mode)),
+            [(b.clone(), vec![FUNCTIONAL_AXIOM], None)]
         );
     }
     assert!(
