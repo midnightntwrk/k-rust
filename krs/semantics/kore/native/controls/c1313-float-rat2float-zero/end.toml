@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c1313-float-rat2float-zero (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C1313-FLOAT-RAT2FLOAT-ZERO"
+argument = '''
+The text, as c1569-float-rat2float-host-unevaluated's: sorts F and N declared with
+hook{}("FLOAT.Float") and hook{}("INT.Int"); r2f at (N, N, N, N) : F declared with
+hook{}("FLOAT.rat2float"), function and not total, as K's text declares #Rat2Float (rat.md:226);
+constructors go and c of two arguments, K-shaped; and the one rewrite axiom
+go => c(r2f(0, 1, 53, 11), r2f(0, 1, 24, 8)), each literal a \dv of N. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. Rat2Float's equations give the hook its value at the rational's numerator, denominator and
+the format's fields (rat.md:227-228); the Int 0 is 0 / 1, and 53, 11 and 24, 8 are binary64's and
+binary32's. The hook gives what K's text states of Rat2Float (kk:t537-rat2float-nearest, settled, (4),
+a8 2026-11-30): the result takes the sign of the exact rational, and 0 has none, so the value is the
+positive zero of the format: 0.0 at binary64 (t537's point) and 0.0f at binary32.
+c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
+final (kk:t06-final-configuration). The end is {c(0.0p53x11, 0.0p24x8)}, settled.
+What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float, so kore.k
+answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, the waiver of this control in native/FLOW.toml,
+as at c1569. Once the host evaluates it, this control tells the positive zero from the negative one,
+in two formats.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("0.0p53x11"), \dv{SortF{}}("0.0p24x8"))']

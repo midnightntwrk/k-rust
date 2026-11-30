@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1312-float-rat2float-underflow.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, as c1569-float-rat2float-host-unevaluated's: sorts F and N declared with
+#   hook{}("FLOAT.Float") and hook{}("INT.Int"); r2f at (N, N, N, N) : F declared with
+#   hook{}("FLOAT.rat2float"), function and not total, as K's text declares #Rat2Float (rat.md:226);
+#   constructors go and c of two arguments, K-shaped; and the one rewrite axiom
+#   go => c(r2f(-1, 2^151, 24, 8), r2f(1, 2^150, 24, 8)), the integers written in full as \dv's of N. No
+#   name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The values. Rat2Float's equations give the hook its value at the numerator and positive denominator of
+#   the rational in RAT's canonical form (rat.md:227-228), -1 / 2^151 and 1 / 2^150 being in that form, and
+#   24, 8 binary32's fields. The hook gives what K's text states of Rat2Float (kk:t537-rat2float-nearest,
+#   settled, (4), a8 2026-11-30): below the least normal float the rational rounds to nearest, ties to
+#   even, among the subnormal floats and the zero of its sign. binary32's least subnormal float is 2^-149,
+#   its significand 1, odd. -2^-151 is a quarter of it from -0.0f and three quarters from -2^-149, so its
+#   value is -0.0f, the zero of its sign (t537's point). 2^-150 is halfway between 0.0f (significand 0,
+#   even) and 2^-149 (odd), so its value is 0.0f (t537's point).
+#   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
+#   final (kk:t06-final-configuration). The end is {c(-0.0p24x8, 0.0p24x8)}, settled.
+#   What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float, so kore.k
+#   answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, the waiver of this control in native/FLOW.toml,
+#   as at c1569. Once the host evaluates it, this control tells the zero's sign and the tie at the least
+#   subnormal from a flush to the least subnormal.
+
+[inputs]
+DEF = { "$file" = "c1312-float-rat2float-underflow.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1312-FLOAT-RAT2FLOAT-UNDERFLOW"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-0.0p24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

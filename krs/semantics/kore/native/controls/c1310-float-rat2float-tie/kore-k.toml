@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1310-float-rat2float-tie.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, as c1569-float-rat2float-host-unevaluated's: sorts F and N declared with
+#   hook{}("FLOAT.Float") and hook{}("INT.Int"); r2f at (N, N, N, N) : F declared with
+#   hook{}("FLOAT.rat2float"), function and not total, as K's text declares #Rat2Float (rat.md:226);
+#   constructors go and c of two arguments, K-shaped; and the one rewrite axiom
+#   go => c(r2f(16777217, 1, 24, 8), r2f(16777219, 1, 24, 8)), each literal a \dv of N. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The values. Rat2Float's equations give the hook its value at the numerator, denominator, precision
+#   and exponent bits of the rational in RAT's canonical form (rat.md:227-228); an Int n is n / 1, and
+#   24, 8 are binary32's fields. The hook gives that application what K's text states of Rat2Float
+#   (kk:t537-rat2float-nearest, settled): the float nearest the rational, and at a tie the one whose
+#   significand is even (its (4), a8, 2026-11-30). In [2^24, 2^25) the binary32 floats are 2 apart.
+#   16777217 = 2^24 + 1 is halfway between 16777216 (significand 2^23, even) and 16777218 (significand
+#   2^23 + 1, odd), so its value is 16777216.0f (t537's point). 16777219 = 2^24 + 3 is halfway between
+#   16777218 (odd) and 16777220 (significand 2^23 + 2, even), so its value is 16777220.0f. The two ties
+#   round in opposite directions, so no rule that rounds every tie one way gives both.
+#   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
+#   final (kk:t06-final-configuration). The end is {c(16777216.0p24x8, 16777220.0p24x8)}, settled.
+#   What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float, so kore.k
+#   answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, the waiver of this control in native/FLOW.toml,
+#   as at c1569. Once the host evaluates it, this control tells ties to even from ties down, up, towards
+#   zero and away from zero.
+
+[inputs]
+DEF = { "$file" = "c1310-float-rat2float-tie.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1310-FLOAT-RAT2FLOAT-TIE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"16777216.0p24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"16777220.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

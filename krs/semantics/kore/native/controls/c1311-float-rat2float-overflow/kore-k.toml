@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1311-float-rat2float-overflow.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, as c1569-float-rat2float-host-unevaluated's with c of three arguments: sorts F and N declared
+#   with hook{}("FLOAT.Float") and hook{}("INT.Int"); r2f at (N, N, N, N) : F declared with
+#   hook{}("FLOAT.rat2float"), function and not total, as K's text declares #Rat2Float (rat.md:226);
+#   constructors go and c, K-shaped; and the one rewrite axiom
+#   go => c(r2f(2^128, 1, 24, 8), r2f(-2^128, 1, 24, 8), r2f(MAX + 2^102, 1, 24, 8)), the integers written
+#   in full as \dv's of N, MAX = 2^128 - 2^104 = 340282346638528859811704183484516925440, binary32's largest
+#   finite float. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The values. Rat2Float's equations give the hook its value at the rational's numerator, denominator and
+#   the format's fields (rat.md:227-228); an Int n is n / 1, and 24, 8 are binary32's. The hook gives what
+#   K's text states of Rat2Float (kk:t537-rat2float-nearest, settled, (4), a8 2026-11-30): a magnitude at or
+#   above MAX plus half a unit in its last place, 2^128 - 2^103, rounds to the infinity of its sign, and
+#   below it to the nearest float. 2^128 is above the threshold, so r2f(2^128, ...) is Infinityf (t537's
+#   point) and r2f(-2^128, ...) is -Infinityf, the sign of the rational. MAX + 2^102 is MAX plus a quarter
+#   of its last place (2^104), below the threshold and nearer MAX than any other float, so its value is MAX,
+#   written 340282346638528859811704183484516925440.0p24x8.
+#   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
+#   final (kk:t06-final-configuration). The end is
+#   {c(Infinityp24x8, -Infinityp24x8, 340282346638528859811704183484516925440.0p24x8)}, settled.
+#   What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float, so kore.k
+#   answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, the waiver of this control in native/FLOW.toml,
+#   as at c1569. Once the host evaluates it, this control tells the overflow threshold from MAX itself and
+#   from no value, and the infinity's sign.
+
+[inputs]
+DEF = { "$file" = "c1311-float-rat2float-overflow.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1311-FLOAT-RAT2FLOAT-OVERFLOW"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinityp24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"340282346638528859811704183484516925440.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
