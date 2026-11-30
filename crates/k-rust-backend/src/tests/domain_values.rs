@@ -8,10 +8,12 @@ use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
 use crate::{
     builtin::{
-        BuiltinResult, UnsupportedHookReason, evaluate, evaluate_declared, evaluate_in_definition,
+        BuiltinError, BuiltinResult, UnsupportedHookReason, evaluate, evaluate_declared,
+        evaluate_in_definition,
     },
     definition::BackendDefinition,
     evaluation::{EvaluationMode, with_evaluation},
+    open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope},
     term::{Sort, Term, TermKind},
 };
 
@@ -84,22 +86,29 @@ fn evaluated(definition: &BackendDefinition, pattern: &str) -> BuiltinResult {
         .unwrap_or_else(|error| panic!("{pattern}: {error:?}"))
 }
 
-/// That `pattern`'s application is class `outside-domain` with k-rust's `\bottom` (GAP K2): an
-/// execution takes the `\bottom`, and every other evaluation leaves the application unevaluated
-/// with its definedness unknown.
-fn assert_outside_domain_bottom(definition: &BackendDefinition, pattern: &str) {
-    assert!(
-        matches!(
-            evaluated(definition, pattern),
-            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { defined: false, .. })
-        ),
-        "{pattern}"
-    );
-    assert_eq!(
+/// That `pattern`'s application, a `String2Token` of a text that names no element of its sort, is
+/// at the open point string-to-token-no-element (kk:t529-string2token-hooked-sort): outside a
+/// run's reading scope, in `Proof` and in an execution alike, it is left unevaluated naming the
+/// point, taking no reading, defined exactly where its symbol is declared `total` (`defined`).
+/// (Moved: a partial declaration was class `outside-domain` here, whose `\bottom` an execution
+/// took.)
+fn assert_at_string_to_token_point(definition: &BackendDefinition, pattern: &str, defined: bool) {
+    for result in [
+        evaluated(definition, pattern),
         with_evaluation(EvaluationMode::Execution, || evaluated(definition, pattern)),
-        BuiltinResult::Bottom(Undefinedness::Undescribed),
-        "{pattern}"
-    );
+    ] {
+        assert!(
+            matches!(
+                &result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: was,
+                    point: Some(point),
+                    ..
+                }) if *was == defined && *point == OpenPoint::STRING_TO_TOKEN_NO_ELEMENT
+            ),
+            "{pattern}: {result:?}"
+        );
+    }
 }
 
 fn string_to(symbol: &str, text: &str) -> String {
@@ -143,9 +152,9 @@ fn string_to_token_reads_its_text_by_the_hook_of_its_result_sort() {
     }
 }
 
-/// A text that names no element of the result sort has no value the definition gives: a
-/// `total` declaration has a value the definition does not determine, and a partial one is
-/// class `outside-domain`, whose `\bottom` only an execution takes.
+/// A text that names no element of the result sort has no value the definition names: it is the
+/// open point string-to-token-no-element, where a `total` declaration's application is defined
+/// and a partial one's of unknown definedness.
 #[test]
 fn string_to_token_of_a_text_that_names_no_element_has_no_value() {
     let definition = load(DEFINITION);
@@ -155,16 +164,70 @@ fn string_to_token_of_a_text_that_names_no_element_has_no_value() {
         ("LblString2Word", "abc"),
         ("LblString2MyBytes", "\\u0101"),
     ] {
-        let result = evaluated(&definition, &string_to(symbol, text));
+        assert_at_string_to_token_point(&definition, &string_to(symbol, text), true);
+    }
+    assert_at_string_to_token_point(
+        &definition,
+        &string_to("LblString2MyIntPartial", "abc"),
+        false,
+    );
+}
+
+/// string-to-token-no-element (kk:t529-string2token-hooked-sort, default `unnamed-element`):
+/// `String2MyInt("abc")` at a sort hooked `INT.Int`, declared `total`, is one integer no
+/// sentence names. A default-mode execution takes the default, records it, and leaves the
+/// application unevaluated as defined; a strict one stops at the application, taking no
+/// reading. A partial declaration's application is at the point too, and under the default it
+/// is left unevaluated with its definedness unknown: the reading rests on `total`. `"07"` names
+/// the integer 7 and reads no point in either mode.
+#[test]
+fn string_to_token_of_no_element_takes_unnamed_element_or_stops_strict() {
+    let definition = load(DEFINITION);
+    let point = OpenPoint::STRING_TO_TOKEN_NO_ELEMENT;
+    let in_mode = |mode: ReadingMode, pattern: &str| {
+        let scope = ReadingScope::enter(mode);
+        let result = with_evaluation(EvaluationMode::Execution, || {
+            evaluate_in_definition(&term(&definition, pattern), &definition)
+                .expect("evaluation should not stop")
+        });
+        (result, scope.readings())
+    };
+    for (symbol, defined) in [("LblString2MyInt", true), ("LblString2MyIntPartial", false)] {
+        let pattern = string_to(symbol, "abc");
+        let (default, readings) = in_mode(ReadingMode::Default, &pattern);
         assert!(
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                &default,
+                Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: was,
+                    point: Some(at),
+                    ..
+                })) if *was == defined && *at == point
             ),
-            "{symbol}({text:?}): {result:?}"
+            "{pattern}: default: {default:?}"
         );
+        assert_eq!(
+            readings,
+            vec![ParameterReading::of(point, "unnamed-element")],
+            "{pattern}: default"
+        );
+        let (strict, readings) = in_mode(ReadingMode::Strict, &pattern);
+        let application = term(&definition, &pattern);
+        assert!(
+            matches!(
+                &strict,
+                Err(BuiltinError::OpenPoint { point: at, term }) if *at == point && *term == application
+            ),
+            "{pattern}: strict: {strict:?}"
+        );
+        assert!(readings.is_empty(), "{pattern}: strict: {readings:?}");
     }
-    assert_outside_domain_bottom(&definition, &string_to("LblString2MyIntPartial", "abc"));
+    let seven = term(&definition, r#"\dv{SortMyInt{}}("7")"#);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let (result, readings) = in_mode(mode, &string_to("LblString2MyInt", "07"));
+        assert_eq!(result, Ok(BuiltinResult::Value(seven.clone())), "{mode:?}");
+        assert!(readings.is_empty(), "{mode:?}: {readings:?}");
+    }
 }
 
 /// A text beyond a bound of k-rust names an element that k-rust declines to compute: it is the
@@ -398,8 +461,9 @@ fn a_renamed_kvar_token_is_a_token_of_its_own_sort() {
 }
 
 /// At a sort named `SortBytes` whose payload is one byte per code point, a code point above
-/// U+00FF names no byte of the `Bytes` kind, so a partial `String2Token` there is outside its
-/// description (`\bottom` in an execution, of unknown definedness elsewhere); at
+/// U+00FF names no byte of the `Bytes` kind, so a partial `String2Token` there is at the open
+/// point string-to-token-no-element (of unknown definedness: moved, it was an `outside-domain`
+/// `\bottom` in an execution); at
 /// such a sort declared without the hook, a token sort, the text names a token that the payload
 /// encoding cannot hold, and the application is not decided, never undefined.
 #[test]
@@ -416,11 +480,12 @@ fn a_code_point_beyond_a_byte_at_sort_bytes_is_undefined_only_for_the_bytes_kind
         )
     };
     let application = string_to("LblString2Bytes", "\\u0101");
-    assert_outside_domain_bottom(
+    assert_at_string_to_token_point(
         &load(&source(
             r#"hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]"#,
         )),
         &application,
+        false,
     );
     assert_eq!(
         evaluated(
@@ -433,8 +498,9 @@ fn a_code_point_beyond_a_byte_at_sort_bytes_is_undefined_only_for_the_bytes_kind
 
 /// A machine-integer result sort whose width argument is a sort variable has a width that is
 /// not known yet, so `String2Token` there is not decided; a closed sort hooked `MINT.MInt` that
-/// names no width has no literal, so a partial declaration there is outside its description
-/// (`\bottom` in an execution, of unknown definedness elsewhere).
+/// names no width has no literal, so a partial declaration there is at the open point
+/// string-to-token-no-element, of unknown definedness in every mode (moved: it was an
+/// `outside-domain` `\bottom` in an execution).
 #[test]
 fn string_to_token_at_a_machine_integer_sort_of_unknown_width_is_not_decided() {
     let definition = load(indoc! {r#"
@@ -463,16 +529,20 @@ fn string_to_token_at_a_machine_integer_sort_of_unknown_width_is_not_decided() {
         outcome(&application(Sort::variable("S"))),
         BuiltinResult::NotApplicable
     );
-    assert!(matches!(
-        outcome(&application(Sort::simple("SortFoo"))),
-        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { defined: false, .. })
-    ));
-    assert_eq!(
-        with_evaluation(EvaluationMode::Execution, || outcome(&application(
-            Sort::simple("SortFoo")
-        ))),
-        BuiltinResult::Bottom(Undefinedness::Undescribed)
-    );
+    for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+        let result = with_evaluation(mode, || outcome(&application(Sort::simple("SortFoo"))));
+        assert!(
+            matches!(
+                &result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: false,
+                    point: Some(point),
+                    ..
+                }) if *point == OpenPoint::STRING_TO_TOKEN_NO_ELEMENT
+            ),
+            "{mode:?}: {result:?}"
+        );
+    }
 }
 
 /// A KORE string pattern is a value of `SortString`, built with the kind the definition gives
@@ -670,18 +740,17 @@ fn string_to_float_builds_the_canonical_text_of_its_value() {
     );
 }
 
-/// A text that names no Float has no value the definition gives; one that names a value k-rust
-/// does not build is the resource refusal whatever the declaration's totality, never undefined.
+/// A text that names no Float has no value the definition names (the open point
+/// string-to-token-no-element); one that names a value k-rust does not build is the resource
+/// refusal whatever the declaration's totality, never undefined.
 #[test]
 fn string_to_float_beyond_a_bound_is_too_large_whatever_its_totality() {
     let definition = load(FLOAT_DEFINITION);
-    assert!(matches!(
-        evaluated(&definition, &string_to("LblString2Float", "inf")),
-        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
-    ));
-    assert_outside_domain_bottom(
+    assert_at_string_to_token_point(&definition, &string_to("LblString2Float", "inf"), true);
+    assert_at_string_to_token_point(
         &definition,
         &string_to("LblString2FloatPartial", "1.0p0x11"),
+        false,
     );
     for symbol in ["LblString2Float", "LblString2FloatPartial"] {
         for text in ["0.1p99999999999x8", "1.0p1x8", "1.0p8x1"] {
@@ -981,7 +1050,7 @@ fn string_and_bytes_hooks_read_their_sorts_by_hook_only_in_an_execution() {
 }
 
 /// `INT.add` at its natural sorts, at a token sort and at a sort hooked `INT.Int` under another
-/// name, `FLOAT.sign`, and `STRING.token2string` of a token.
+/// name, `FLOAT.sign`, `STRING.token2string` of a token, and a partial `STRING.string2int`.
 const DECLARED_DEFINITION: &str = indoc! {r#"
     []
     module MAIN
@@ -1002,6 +1071,8 @@ const DECLARED_DEFINITION: &str = indoc! {r#"
             [function{}(), total{}(), hook{}("FLOAT.sign")]
         hooked-symbol LblId2String{}(SortId{}) : SortString{}
             [function{}(), total{}(), hook{}("STRING.token2string")]
+        hooked-symbol LblString2Int{}(SortString{}) : SortInt{}
+            [function{}(), hook{}("STRING.string2int")]
     endmodule []
 "#};
 
@@ -1074,6 +1145,10 @@ fn evaluate_declared_agrees_with_the_entry() {
                 format!("LblsignFloat{{}}({})", float("NaN")),
                 format!("LblsignFloat{{}}({})", float("-1.0")),
                 r#"LblId2String{}(\dv{SortId{}}("x"))"#.to_owned(),
+                // An `outside-domain` `\bottom`, which only an execution takes. (Moved here from
+                // a partial `String2MyInt("abc")`, now the open point string-to-token-no-element,
+                // whose outcome is not determined in either mode.)
+                r#"LblString2Int{}(\dv{SortString{}}("x"))"#.to_owned(),
             ],
         ),
     ];

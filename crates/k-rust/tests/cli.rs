@@ -2342,6 +2342,45 @@ fn krun_reads_a_string_to_token_value_by_the_hook_of_its_sort() {
     );
 }
 
+/// `String2MyInt("abc")`, `total` at a sort hooked `INT.Int`, of a text that names no integer, is
+/// the open point string-to-token-no-element (kk:t529-string2token-hooked-sort, default
+/// `unnamed-element`): one integer no sentence names. `kore-simplify` in default mode takes the
+/// default, a decided reading, records it and warns of nothing, and leaves the application
+/// unevaluated; with `--strict-readings` it stops there, taking no reading.
+#[test]
+fn kore_simplify_of_a_string_to_token_of_no_element_takes_unnamed_element_and_strict_stops() {
+    let (root, definition) = fixture();
+    fs::write(&definition, STRING_TO_HOOKED_INT_DEFINITION).unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_krun(&definition, &["--main-module", "S2T"], &compiled);
+    let pattern = root.join("abc.kore");
+    fs::write(
+        &pattern,
+        r#"LblString2MyInt'LParUndsRParUnds'S2T-SYNTAX'Unds'MyInt'Unds'String{}(\dv{SortString{}}("abc"))"#,
+    )
+    .unwrap();
+    let definition = compiled.join("definition.kore");
+    let (output, readings) = kore_simplify_readings(&definition, "S2T", &pattern, false);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .contains("LblString2MyInt"),
+        "{stderr}"
+    );
+    assert!(reading_warnings(&stderr).is_empty(), "{stderr}");
+    assert_eq!(
+        readings,
+        ["string-to-token-no-element=unnamed-element"],
+        "{stderr}"
+    );
+    let (strict, readings) = kore_simplify_readings(&definition, "S2T", &pattern, true);
+    assert_open_point_halt(&strict, "string-to-token-no-element");
+    assert!(readings.is_empty(), "{readings:?}");
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// Rules that distinguish the binary64 value 1.0 and the p113x15 value 1.0 from every other value
 /// of their formats (repro `map-set-choice-difference-hooks/r2/fq.k`).
 const FLOAT_SPELLINGS: &str = r#"
