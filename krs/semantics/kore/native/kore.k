@@ -8588,7 +8588,45 @@ module KORE-NATIVE
   rule dvMatch(facts(_, _, _, At, _), \dv { S1:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
     => dvMatchBy(L1 ==K L2, litOf(At, S1, L1), litOf(At, S2, L2))
     requires S1 ==K S2
+  rule dvMatch(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns), \dv { S:KoreSort } ( L:KoreString ))
+    => unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L))
+  rule dvMatch(facts(Fu, Di, In, At, Sy), \dv { S:KoreSort } ( L:KoreString ), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns))
+    => unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L))
   rule dvMatch(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]
+  // An unnamed value against a literal, read by the data the value can be (lane UNNAMEDDATA; the
+  // work ticket KK-UNNAMED-DATA, k-rust-a8's ruling of 2026-11-29 on KDUNNAMED's weaker ends). An
+  // application whose head's value, as hookApp computes it (headHVal: never its spelling), is a NaN
+  // of a format no sentence names the datum of (hNaNAny(N, M): t143's decided neg-nan and abs-nan,
+  // kk:t143-float-special-operands) or a zero of a format whose sign no sentence names (hZeroAny(N,
+  // M): FLOATZERO's t531, t532, t725, t247) is one element of that class in each model. Where every
+  // member of the class gives one verdict against the literal, that is the verdict; elsewhere the
+  // match stays undecided, as before, and section 5b and ==K read it as an unnamed value's.
+  //   - [t143-unnamed-nan-class-apart]: a NaN against a number literal (fVal) is apart: isNaN is a
+  //     function, declared total, true at every NaN and false at every number (domains.md:1541,
+  //     1544; kk:t141-float-thin-formats (4)), so no element is both. Against a NaN literal of
+  //     another format, apart: precisionFloat and exponentBitsFloat are functions, and the two
+  //     formats part them (kk:t90-float-literal-forms (3): NaN literals of two formats are two
+  //     elements). Against a NaN literal of its own format, undecided: which NaN datum the value is,
+  //     and whether it is the literal's element, no sentence says (t143's nan-sign-after-negation,
+  //     decided rest; c951).
+  //   - [t143-unnamed-zero-class-apart]: a zero against a number literal that is no zero, or of
+  //     another format, is apart (==Float parts a zero from a nonzero number, and the formats part as
+  //     above); against a NaN literal, apart (isNaN); against a zero of its own format, undecided
+  //     (which zero, the sign, is what no sentence names).
+  // Any other value or literal keeps ticketDvMatch. A literal kore.k does not compute (fSome, fMaybe,
+  // fOvf, a token) is not read here: its value is not held, so no class verdict is drawn against it.
+  syntax Match ::= unnClassMatch(HVal, DvLit) [function, total, symbol(unnClassMatch)]
+  rule [t143-unnamed-nan-class-apart]: unnClassMatch(hNaNAny(N, M), dvLitFloat(D)) => unnNaNVs(N, M, D)
+  rule [t143-unnamed-zero-class-apart]: unnClassMatch(hZeroAny(N, M), dvLitFloat(D)) => unnZeroVs(N, M, D)
+  rule unnClassMatch(_, _) => undecided(unsupported(ticketDvMatch())) [owise]
+  syntax Match ::= unnNaNVs(Int, Int, FDat)  [function, total, symbol(unnNaNVs)]
+                 | unnZeroVs(Int, Int, FDat) [function, total, symbol(unnZeroVs)]
+  rule unnNaNVs(_, _, fVal(_)) => apart
+  rule unnNaNVs(N, M, fNaN(N2, M2)) => #if N ==Int N2 andBool M ==Int M2 #then undecided(unsupported(ticketDvMatch())) #else apart #fi
+  rule unnNaNVs(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]
+  rule unnZeroVs(N, M, fVal(F)) => #if F ==Float 0.0 andBool precisionFloat(F) ==Int N andBool exponentBitsFloat(F) ==Int M #then undecided(unsupported(ticketDvMatch())) #else apart #fi
+  rule unnZeroVs(_, _, fNaN(_, _)) => apart
+  rule unnZeroVs(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]
   rule dvMatchBy(true, _, _) => matched(.Map)
   rule dvMatchBy(false, X:DvLit, Y:DvLit) => litMatch(worse(litWhy(X), litWhy(Y)), X, Y)
   rule litMatch(why(A:Answer), _, _) => undecided(A)
