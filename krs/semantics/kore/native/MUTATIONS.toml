@@ -2979,6 +2979,24 @@ misunderstanding = "A probe, no reading: a token Infinity against a Float litera
     => undecided(unsupported(ticketFloatInfinity()))'''
 
 [[mutation]]
+id = "t90-infinity-token-spelling-distinct-taken"
+misunderstanding = "A probe, no reading: each spelling of a token Infinity is its own datum, so two tokens of one sign and one format written differently (Infinity and +Infinityd) are apart, against kk:t90-float-literal-forms (3) on the second production (domains.md:1496-1497) and domains.md:1541 (a8's ruling of 2026-11-30): the token names, by its sign and its suffix's format, that format's infinite value of that sign, one of each sign per format, so the spellings name one datum, as t90-nan-literal-identity-spelling-distinct-taken is for a NaN literal. The edit is at the rule t90-infinity-token-spellings-one (kore.k, FLOATSLICE). native/controls/c2939-small3-t90-infinity-token-spellings kills it by value: {e} under the default; taken, no axiom applies from d(Infinity) and the end is {d(Infinity)}; c2940-small3-t144-infinity-token-number-apart likewise, {g} against {d(Infinity)} (krust krun of the mutant's own kcompile on mac-worker and answer.ts, SMALL3)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-infinity-token-spellings-one]: dvMatchBy(false, dvLitFloat(fInf(G1, N1, M1)), dvLitFloat(fInf(G2, N2, M2)))
+    => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]'''
+  replace = '''rule [t90-infinity-token-spellings-one]: dvMatchBy(false, dvLitFloat(fInf(_, _, _)), dvLitFloat(fInf(_, _, _)))
+    => apart [priority(40)]'''
+
+[[mutation]]
+id = "t144-infinity-token-number-rest-taken"
+misunderstanding = "kk:t144-float-comparisons's reading rest is taken at a match: the token Infinity, or -Infinity, names some value of its suffix's format per interpretation, finite ones among them, so whether it names the datum a number literal below its format's rounding threshold names is open per interpretation, against the registry's decided ends (parameter float-infinity-token-order: the token names its format's infinite value, which isInfiniteFloat, a function, domains.md:1541, tells from every finite datum; a8's ruling of 2026-11-30 (b)). The edit is at the rule t144-infinity-token-number-apart (kore.k, FLOATSLICE, fInfNum): the match is undecided, open on t144. native/controls/c2940-small3-t144-infinity-token-number-apart tells it apart, but by no value yet: {g} under the default; taken, KK-EQ-OPEN-SET-PARTIAL (krust krun of the mutant's own kcompile on mac-worker and answer.ts, SMALL3), kore.k writing no end open on a point met at a match. That is a ticket answer of the mutant, so by a8's OVERASK ruling no kill by meaning until kore.k writes such an end (as t741-unparsekore-rest-taken waits); c2939 gives its end under it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-infinity-token-number-apart]: fInfNum() => apart'''
+  replace = '''rule [t144-infinity-token-number-apart]: fInfNum() => undecided(openAt(SetItem("kk:t144-float-comparisons")))'''
+
+[[mutation]]
 id = "t90-out-of-range-literal-rest-taken"
 misunderstanding = "kk:t90-float-literal-forms's reading rest is taken at its point out-of-range-literal (the registry row float-literal-above-range's default until KCore's row moves): a literal at or above its format's rounding threshold names one datum of the format per interpretation, none named, so it is held as fSome of ticketFloatRange, its match against another such literal undecided and a hook at it the unnamed application or its ticket, against a8's ruling (KDT90) of overflow-to-infinity: the literal sentence's rounding read as IEEE 754's rounding to nearest at the suffix's format, a magnitude at or above T overflowing to the infinity of the rational's sign (domains.md:1481-1483, 1541, 1496). The edit is at the rule t90-out-of-range-overflow-to-infinity (kore.k, FLOATSLICE, fNum). Killed by krust krun of the mutant's own kcompile (KDT90): native/controls/c1590-kdt90-overflow-binary64, {e} under kore.k, taken KK-WAVE0-S2-FLOAT-RANGE; c1591-kdt90-overflow-p24x8 and c832-kdfloat8-range-match-range the same. (Since KDFLOATCANON the taken fSome literal carries no rational, so where it stands in an end, as at c831 and c836, it is held as the source wrote it, where kore.k writes the exact decimal: a difference of spelling alone there, no kill of meaning; the kills above are of meaning.)"
   [[mutation.edit]]
