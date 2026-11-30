@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1332-g-string-literal-raw-character.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (n1 grammar row g-string-literal-raw-character): a sort S, a sort T declared with
+#   hook{}("STRING.String"), constants go and c of one argument at T, and the one rewrite axiom
+#   go => c(\dv{T}("a<TAB>b")), the domain value's literal writing U+0009, a tab, as itself between a and
+#   b. The run starts at go.
+#   Validity. A string literal holds only escape sequences and the printable ASCII characters U+0020
+#   through U+007E other than '"' and '\' (kore-syntax.md's <char>); U+0009 is below U+0020. So the
+#   literal is no <string-literal>, the axiom no <pattern>, and the text does not conform to the grammar
+#   of <definition>, which a valid definition does first: kk:t807-string-literal-control-character (1)
+#   (settled, form invalid), kk:t492-raw-non-ascii-literal (1)'s step at a character below the printable
+#   range. A text that is not valid is refused, naming the entry that rules the condition, whatever its
+#   run would be. The end is refused("kk:t807-string-literal-control-character").
+#   What this control tells. A reader that admits the raw tab and reads it as U+0009 makes the text the
+#   one that writes "a\x09b" (t807 (2), the literal's one candidate reading), whose run ends at
+#   {c("a\x09b")}; one that drops or replaces the character ends elsewhere. Neither is the refusal.
+
+[inputs]
+DEF = { "$file" = "c1332-g-string-literal-raw-character.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1332-G-STRING-LITERAL-RAW-CHARACTER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t807-string-literal-control-character\\\"\",\"String\"))" } }]
