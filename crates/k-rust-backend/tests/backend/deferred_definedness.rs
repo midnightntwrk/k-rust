@@ -9,6 +9,7 @@
 
 use k_rust_backend::{
     definition::BackendDefinition,
+    matching::{MatchMode, MatchResult, UndecidedReason, match_terms_in_definition},
     open_point::{OpenPoint, ReadingMode, ReadingScope},
     rewrite::{ExecutionOptions, HaltReason, Pattern, execute},
     rule::Predicate,
@@ -22,7 +23,9 @@ use k_rust_kore::{
 };
 use std::sync::Arc;
 
-use crate::support::{internal_term, unstopped::simplify_predicate_with_solver};
+use crate::support::{
+    internal_term, unstopped::simplify_predicate_with_solver, with_constructor_axioms,
+};
 
 /// `loopi() = loopi() +Int 1`, `f(X) = X +Int 1`, `two(X) = once(X)`, `once(X) = X`,
 /// `up(X) = up(X +Int 1)` and `fan(X) = fan(X +Int 1) +Int fan(X +Int 2)`; the
@@ -156,7 +159,10 @@ fn definition() -> BackendDefinition {
             r#"label{}("p-owise"), owise{}()"#
         ),
     );
-    let syntax = parse_definition(&source).expect("the definition parses");
+    // kompile's no-confusion and injectivity sentences for `z`, `s` and `hold`: `p(z) = z` fails
+    // on `p(s(z))` by the written `z` against `s` (outside a run, a refutation on
+    // `constructor{}()` alone withholds, kk:t396-ctor-attribute-alone).
+    let syntax = with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
 }
 
@@ -985,5 +991,105 @@ fn a_set_of_a_constructor_beside_an_injection_reads_nothing() {
             (Some(Predicate::True), vec![], None),
             "{mode:?}"
         );
+    }
+}
+
+/// Two applications of one free constructor at different domain values, `box(1)` and `box(2)`:
+/// one key header, so `ceil_free` by construction wherever the decomposition of `box` is
+/// written. In a hand-written text it is not (`ConstructorGround::AttributeOnly`): the shortcut
+/// cannot record kk:t396's reading, so it declines the set, and D3 decides it reading
+/// `constructors-unless-equated` (a default scope records it, a strict one stops). With
+/// kompile's written F3 for `box` the shortcut takes it, recording nothing in either mode.
+#[test]
+fn a_set_apart_by_an_unwritten_decomposition_is_not_ceil_free_by_construction() {
+    let subject = set_of(&[r#"box{}(\dv{SortInt{}}("1"))"#, r#"box{}(\dv{SortInt{}}("2"))"#]);
+    let definition = set_definition();
+    assert!(!internal_term(&definition, &subject).attributes().ceil_free());
+    assert_eq!(
+        decide_in(&definition, &subject, ReadingMode::Default),
+        (
+            Some(Predicate::True),
+            vec![CONSTRUCTORS_UNLESS_EQUATED],
+            None
+        )
+    );
+    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    assert!(
+        decided.is_none_or(|decided| decided == defined(&definition, &subject)),
+        "strict: {subject}"
+    );
+    assert_eq!(readings, []);
+    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+    let kompiled = kompiled_set_definition();
+    assert!(internal_term(&kompiled, &subject).attributes().ceil_free());
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            decide_in(&kompiled, &subject, mode),
+            (Some(Predicate::True), vec![], None),
+            "{mode:?}"
+        );
+    }
+}
+
+/// The matcher in a scope of `mode`, with the readings it recorded and the point it stopped at.
+fn match_in(
+    definition: &BackendDefinition,
+    pattern: &str,
+    subject: &str,
+    mode: ReadingMode,
+) -> (MatchResult, Vec<(&'static str, &'static str)>, Option<OpenPoint>) {
+    let (pattern, subject) = (
+        internal_term(definition, pattern),
+        internal_term(definition, subject),
+    );
+    let scope = ReadingScope::enter(mode);
+    let result = match_terms_in_definition(MatchMode::Rewrite, definition, &pattern, &subject);
+    let readings = scope
+        .readings()
+        .iter()
+        .map(|reading| (reading.parameter, reading.reading))
+        .collect();
+    (result, readings, scope.opened())
+}
+
+/// A matcher refutation that rests on a free constructor's no confusion: the clash of `a`
+/// against `box(1)`, and the decomposition of `box` above `1` against `2`. In a hand-written
+/// text only `constructor{}()` states either (`ConstructorGround::AttributeOnly`): the refutation
+/// holds under kk:t396's `constructors-unless-equated`, which a default scope records, and a
+/// strict scope stops there, leaving the match undecided. With kompile's written F2 and F3
+/// sentences the refutation reads nothing in either mode.
+#[test]
+fn a_matcher_refutation_by_an_unwritten_no_confusion_reads_constructors_unless_equated() {
+    let pairs = [
+        ("a{}()", r#"box{}(\dv{SortInt{}}("1"))"#),
+        (r#"box{}(\dv{SortInt{}}("1"))"#, r#"box{}(\dv{SortInt{}}("2"))"#),
+    ];
+    let definition = set_definition();
+    for (pattern, subject) in pairs {
+        let (result, readings, opened) =
+            match_in(&definition, pattern, subject, ReadingMode::Default);
+        assert!(matches!(result, MatchResult::Failed(_)), "{pattern}: {result:?}");
+        assert_eq!((readings, opened), (vec![CONSTRUCTORS_UNLESS_EQUATED], None));
+        let (result, readings, opened) =
+            match_in(&definition, pattern, subject, ReadingMode::Strict);
+        assert!(
+            matches!(
+                result,
+                MatchResult::Undecided(UndecidedReason::ConstructorAttribute)
+            ),
+            "{pattern}: {result:?}"
+        );
+        assert_eq!(
+            (readings, opened),
+            (vec![], Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING))
+        );
+    }
+    let kompiled = kompiled_set_definition();
+    for (pattern, subject) in pairs {
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings, opened) = match_in(&kompiled, pattern, subject, mode);
+            assert!(matches!(result, MatchResult::Failed(_)), "{mode:?} {pattern}: {result:?}");
+            assert_eq!((readings, opened), (vec![], None), "{mode:?} {pattern}");
+        }
     }
 }

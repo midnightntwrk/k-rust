@@ -572,6 +572,16 @@ open_points! {
     /// ([`covered_overload_point`], `matching`).
     pub const CONSTRUCTOR_OVERLOADING_FUNCTION: Self = Self::at("constructor-overloading-function");
 
+    /// kk:t818-kore-anywhere-apart, decided `congruence-apart`: whether, at a symbol with neither
+    /// `function{}()` nor `constructor{}()` heading the left side of equations that carry the
+    /// axiom attribute `anywhere{}()` (`term::SymbolAttributes::anywhere_production`), two
+    /// ground terms the congruence of those equations does not relate share no element, as K's
+    /// text states of the production kompile wrote it from (kk:t816-anywhere-production-apart,
+    /// settled), or whether only the written sentences hold (`written-only`). Work that refutes
+    /// a free constructor's application against such a production's normal form takes
+    /// `congruence-apart` ([`rests_on_congruence_apart`]).
+    pub const KORE_ANYWHERE_APART: Self = Self::at("kore-anywhere-apart");
+
     /// kk:t332-ovl-fun-lhs-int, a departure whose default is `terms-only` (rel51): whether a
     /// left side's application of a constructor production that overloads a function production
     /// matches a term of another root, which turns on whether some element of an argument sort
@@ -2943,6 +2953,22 @@ pub(crate) fn rests_on_constructors_unless_equated() -> bool {
         OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
         &[CONSTRUCTORS_UNLESS_EQUATED],
     ) == Answer::Read
+}
+
+/// kk:t818-kore-anywhere-apart's reading `congruence-apart`, the registry's decided default of
+/// row `kore-anywhere-apart`.
+pub(crate) const CONGRUENCE_APART: ParameterReading =
+    ParameterReading::at(OpenPoint::KORE_ANYWHERE_APART, "congruence-apart");
+
+/// Whether work whose answer rests on a free constructor's application being apart from the
+/// normal form of a production kk:t818-kore-anywhere-apart speaks of
+/// (`term::head::anywhere_production_clash`) takes [`CONGRUENCE_APART`]. Answered as at any
+/// other point ([`answer`]): default mode records it on the path, strict mode stops there (the
+/// `open(kore-anywhere-apart)` halt), and work no run answers with withholds. Where the answer
+/// is no, the caller leaves its decision open: under `written-only` the pair may share an
+/// element.
+pub(crate) fn rests_on_congruence_apart() -> bool {
+    answer(OpenPoint::KORE_ANYWHERE_APART, &[CONGRUENCE_APART]) == Answer::Read
 }
 
 /// [`rests_on_constructor_one_value`]'s answer itself, for a caller that reports a stop

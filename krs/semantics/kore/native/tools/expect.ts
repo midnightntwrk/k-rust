@@ -138,7 +138,7 @@
 // default_end (DEFAULT_MODE_DOCUMENT, CASE_DEFAULT_END), and that is what kore.k's run is compared
 // against, with no reading's end restating it.
 // ENDS_AGREE: two ends agree where they have one key and, for `open`, one set of ids; for `nomodel`,
-// `refused` and `unsupported`, one id or ticket; for `finals`, lists of one length matched one to one,
+// `refused`, `unsupported` and `undetermined`, one id or ticket; for `finals`, lists of one length matched one to one,
 // each pattern taken, after WRITTEN_END's checks, to its own normal form (`normalizeEnd` as an end
 // of the start beside the text, whose collection laws are keyed on the text's hook attributes), read at KorePattern by kore.k's grammar, and compared as terms by the
 // binding (`kastFirstDifference`), the comparison kink makes of an answer; the order of the list
@@ -147,7 +147,10 @@
 // An `open` end is one id or a list of ids, a set (../SCHEMA.md 2.3); either is written as
 // kore.k's `open(S)`, S the ground K Set of the ids as Strings, each once, in code-unit order. A
 // `nomodel` end is written `nomodel("<id>")`.
-// The answer term (done, open, nomodel, refused, unsupported) is built from its parts by the binding
+// An `unwritable` end (`unwritable = { sort, entry }`) is written `unwritable("<sort>", "<entry>")`,
+// both Strings as kore.k's answer holds them.
+// An `undetermined` end is written `undetermined("<entry>")` (UNDETERMINED_END).
+// The answer term (done, open, nomodel, refused, unsupported, unwritable, undetermined) is built from its parts by the binding
 // (kastApply, kastToken) and printed by it (printKast), and the printed text is checked to read
 // back as that term (parseKast, kastFirstDifference); a final pattern is read by kore.k's grammar
 // through the binding. No K or KORE is composed or read here as text.
@@ -426,9 +429,22 @@ interface End {
   nomodel?: string;
   refused?: string;
   unsupported?: string;
+  unwritable?: { sort: string; entry: string };
+  undetermined?: string;   // the entry of `undetermined = { entry }` (UNDETERMINED_END)
 }
 
 const FULL_ID = /^kk:t[0-9]+(-[a-z0-9]+)+$/;
+// An unwritable end's entry: the full id of the entry stating the value, or, where one part of an
+// unsettled entry states it under every reading, that id, a space and the part in parentheses
+// (../SCHEMA.md 2.3, unwritable: "kk:t356-list-off-range (1)").
+const UNWRITABLE_ENTRY = /^kk:t[0-9]+(-[a-z0-9]+)+( \([0-9]+\))?$/;
+// UNDETERMINED_END (k-rust-a8's ruling, 2026-11-30; ../SCHEMA.md 2.3): `undetermined = { entry }`, a
+// terminal end. The text's models disagree on the finals under every reading in play, so the text
+// determines no finals list; its entry is the part that rules no other form holds there, the full
+// id, a space and the part in parentheses (a8's ruling: "kk:t423-unstated-fact-conditional-end (7)").
+// Written as kore.k's `undetermined("<entry>")`.
+const UNDETERMINED_ENTRY = "kk:t423-unstated-fact-conditional-end (7)";
+const UNDETERMINED_END = "UNDETERMINED_END";
 // A reading id (../SCHEMA.md 2.4, "Reading ids"): kk:<entry>#<reading>, or kk:<entry>/<point>#<reading>.
 const READING_ID = /^kk:t[0-9]+(-[a-z0-9]+)+(\/[a-z0-9]+(-[a-z0-9]+)*)?#[a-z0-9]+(-[a-z0-9]+)*$/;
 const TAKEN_NOMODEL =
@@ -754,7 +770,7 @@ function table(value: unknown, where: string): Record<string, unknown> {
 function endOf(value: unknown, where: string, taken: readonly string[] = []): End {
   const t = table(value, where);
   const keys = Object.keys(t);
-  if (keys.length !== 1) throw new Refusal(`${where}: exactly one of finals, open, nomodel, refused, unsupported, found ${JSON.stringify(keys)}`);
+  if (keys.length !== 1) throw new Refusal(`${where}: exactly one of finals, open, nomodel, refused, unsupported, unwritable, undetermined, found ${JSON.stringify(keys)}`);
   const key = keys[0];
   const v = t[key];
   if (key === "finals") {
@@ -782,6 +798,25 @@ function endOf(value: unknown, where: string, taken: readonly string[] = []): En
   if (key === "unsupported") {
     if (typeof v !== "string" || !/^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$/.test(v)) throw new Refusal(`${where}.unsupported: not a ticket name`);
     return { unsupported: v };
+  }
+  if (key === "unwritable") {
+    // a table of exactly sort and entry (../SCHEMA.md 2.3). The sort is kept as written, a String of
+    // kore.k's answer (sortText); it is not read as KORE here.
+    const u = table(v, `${where}.unwritable`);
+    const ks = Object.keys(u).sort();
+    if (ks.length !== 2 || ks[0] !== "entry" || ks[1] !== "sort") throw new Refusal(`${where}.unwritable: exactly the keys sort and entry, found ${JSON.stringify(Object.keys(u))}`);
+    if (typeof u.sort !== "string" || u.sort.length === 0) throw new Refusal(`${where}.unwritable.sort: not a non-empty string`);
+    if (typeof u.entry !== "string" || !UNWRITABLE_ENTRY.test(u.entry)) throw new Refusal(`${where}.unwritable.entry: not a full catalogue id, alone or with a part "(N)"`);
+    return { unwritable: { sort: u.sort, entry: u.entry } };
+  }
+  if (key === "undetermined") {
+    const u = table(v, `${where}.undetermined`);
+    const ks = Object.keys(u);
+    if (ks.length !== 1 || ks[0] !== "entry" || typeof u.entry !== "string") {
+      throw new Refusal(`${where}.undetermined: a table of the one key entry, a string (${UNDETERMINED_END})`);
+    }
+    if (u.entry !== UNDETERMINED_ENTRY) throw new Refusal(`${where}.undetermined.entry: ${u.entry}, not ${UNDETERMINED_ENTRY} (${UNDETERMINED_END})`);
+    return { undetermined: u.entry };
   }
   throw new Refusal(`${where}: unknown key ${key}`);
 }
@@ -1205,6 +1240,10 @@ function answerTerm(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     answer = binding.kastApply("nomodel", [str(end.nomodel)]);
   } else if (end.refused !== undefined) {
     answer = binding.kastApply("refused", [str(end.refused)]);
+  } else if (end.unwritable !== undefined) {
+    answer = binding.kastApply("unwritable", [str(end.unwritable.sort), str(end.unwritable.entry)]);
+  } else if (end.undetermined !== undefined) {
+    answer = binding.kastApply("undetermined", [str(end.undetermined)]);
   } else {
     answer = binding.kastApply("unsupported", [str(end.unsupported as string)]);
   }

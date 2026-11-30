@@ -525,11 +525,18 @@ mod tests {
         assert!(implies(r"\bottom{S}()", consequent, Admission::Unverified).is_ok());
     }
 
+    /// Two free constructors, with the no-confusion (F2) and injectivity (F3) sentences kompile
+    /// writes beside them, so `c(z)` against `c(c(z))` fails by written sentences.
     const CHAIN: &str = r#"[]
         module MAIN
             sort SortK{} []
             symbol c{}(SortK{}) : SortK{} [constructor{}(), functional{}()]
             symbol z{}() : SortK{} [constructor{}(), functional{}()]
+            axiom{} \not{SortK{}}(\and{SortK{}}(c{}(X0:SortK{}), z{}())) [constructor{}()]
+            axiom{} \implies{SortK{}}(
+                \and{SortK{}}(c{}(X0:SortK{}), c{}(Y0:SortK{})),
+                c{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}))
+            ) [constructor{}()]
         endmodule []"#;
 
     /// `c^depth(z{}())` as KORE text.
