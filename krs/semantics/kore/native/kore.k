@@ -8422,24 +8422,348 @@ module KORE-NATIVE
   // --check (run by check-documents.sh) compares this set with N1.json's hooksUndescribed by
   // evaluating the compiled kore.k at each of N1's library hooks; a hook string outside N1's
   // library names is not probed. A hook K's text describes and kore.k does not read keeps its ticket (the
-  // gate's KK-WAVE0-S2-HOOK; control c994), and so does a hook string that names no hook of K's
-  // library, t405 (14)'s other case: kore.k holds no list of the library's hooks to tell it by
-  // (KK-HOOK-UNDESCRIBED, native/TICKETS.toml). A declaration with sort parameters (the library's own
+  // gate's KK-WAVE0-S2-HOOK; control c994). A hook string that names no hook of K's library, t405
+  // (14)'s other case, is read by the same rules since LIBHOOK (2026-11-30): undClass gives it the
+  // class undForeign ([t405-foreign-hook]), told by libraryHook, the library's hook names as data
+  // (below); its residual is [t468-foreign-rest] (controls c2308, c2309, c2310; KK-HOOK-UNDESCRIBED
+  // retired). A declaration with sort parameters (the library's own
   // {Width1, Width2} and {Width} declarations of signExtendMInt and Bytes2MInt) is read at each
   // instance by section 16's KDPARAM (silentParamApp), by these rules, and one without function{}()
   // keeps the gate's ticket: t468's point is of a function (undSym).
   syntax UndClass ::= "undKrefl" [symbol(undKrefl)]   // kk:t792-kreflection-sort-getsymbol's hooks
                     | "undStrCat" [symbol(undStrCat)] // kk:t793-string-category-results's hooks
                     | "undMInt"   [symbol(undMInt)]   // MINT.sext and MINT.bytes2MInt (t563 (3), t473 (3))
+                    | "undForeign" [symbol(undForeign)] // a hook string that names no hook of K's library (t405 (14))
                     | "undNone"   [symbol(undNone)]   // no hook of the set
   syntax UndClass ::= undClass(String) [function, total, symbol(undClass)]
+                    | undClassBy(Bool) [function, total, symbol(undClassBy)]
   rule undClass("KREFLECTION.sort")      => undKrefl
   rule undClass("KREFLECTION.getKLabel") => undKrefl
   rule undClass("STRING.category")       => undStrCat
   rule undClass("STRING.directionality") => undStrCat
   rule undClass("MINT.sext")             => undMInt
   rule undClass("MINT.bytes2MInt")       => undMInt
-  rule undClass(_) => undNone [owise]
+  rule undClass(H) => undClassBy(foreignHook(H)) [owise]
+  // A hook string that names no hook of K's library (LIBHOOK, kk:t405-hook-attribute reason (14), "or a
+  // string that names no hook of the library"): no sentence of K's text describes it, so it is at every
+  // argument of t405 B's third kind, as the six hooks above are, and is read by the same rules (undSym,
+  // undOne, undRest; section 16's silentParamApp at a declaration with sort parameters). It is told by
+  // libraryHook, below, the library's hook names as data. A hook string is foreign only where kore.k
+  // has the string itself: "" (no hook attribute, one that holds no string, or two that differ:
+  // hookOf) names no hook at all, and a string with a backslash is not decoded here (section 10), so
+  // the name its escapes write is not known and it keeps the gate's ticket, as every hook string with
+  // an escape does.
+  rule [t405-foreign-hook]: undClassBy(true) => undForeign
+  rule undClassBy(false) => undNone
+  syntax Bool ::= foreignHook(String) [function, total, symbol(foreignHook)]
+  rule foreignHook(H) => H =/=String "" andBool findString(H, "\\", 0) ==Int -1 andBool notBool libraryHook(H)
+  // The library's hook names (LIBHOOK, 2026-11-30): every hook string a sentence of the two universe
+  // compiles declares (n1/universe.k and n1/universe-concrete.k, K 7.1.337's builtin modules; N1.json's
+  // hook rows; n1/n1.ts treeHookSets(...).library), sort hooks and symbol hooks alike, 300 names. It is
+  // a fact of K's builtin files, not of kore.k's rules: native/tools/undescribed.ts --check holds it
+  // equal to treeHookSets' library. A hook kore.k does not read is still a library hook (c994).
+  syntax Bool ::= libraryHook(String) [function, total, symbol(libraryHook)]
+  rule libraryHook("BOOL.Bool") => true
+  rule libraryHook("BOOL.and") => true
+  rule libraryHook("BOOL.andThen") => true
+  rule libraryHook("BOOL.eq") => true
+  rule libraryHook("BOOL.implies") => true
+  rule libraryHook("BOOL.ne") => true
+  rule libraryHook("BOOL.not") => true
+  rule libraryHook("BOOL.or") => true
+  rule libraryHook("BOOL.orElse") => true
+  rule libraryHook("BOOL.xor") => true
+  rule libraryHook("BUFFER.StringBuffer") => true
+  rule libraryHook("BUFFER.concat") => true
+  rule libraryHook("BUFFER.empty") => true
+  rule libraryHook("BUFFER.toString") => true
+  rule libraryHook("BYTES.Bytes") => true
+  rule libraryHook("BYTES.bytes2hex") => true
+  rule libraryHook("BYTES.bytes2int") => true
+  rule libraryHook("BYTES.bytes2string") => true
+  rule libraryHook("BYTES.concat") => true
+  rule libraryHook("BYTES.decodeBytes") => true
+  rule libraryHook("BYTES.empty") => true
+  rule libraryHook("BYTES.encodeBytes") => true
+  rule libraryHook("BYTES.get") => true
+  rule libraryHook("BYTES.getMInt") => true
+  rule libraryHook("BYTES.int2bytes") => true
+  rule libraryHook("BYTES.length") => true
+  rule libraryHook("BYTES.lengthMInt") => true
+  rule libraryHook("BYTES.memset") => true
+  rule libraryHook("BYTES.padLeft") => true
+  rule libraryHook("BYTES.padLeftMInt") => true
+  rule libraryHook("BYTES.padRight") => true
+  rule libraryHook("BYTES.padRightMInt") => true
+  rule libraryHook("BYTES.replaceAt") => true
+  rule libraryHook("BYTES.replaceAtMInt") => true
+  rule libraryHook("BYTES.reverse") => true
+  rule libraryHook("BYTES.string2bytes") => true
+  rule libraryHook("BYTES.substr") => true
+  rule libraryHook("BYTES.substrMInt") => true
+  rule libraryHook("BYTES.update") => true
+  rule libraryHook("BYTES.updateMInt") => true
+  rule libraryHook("FFI.address") => true
+  rule libraryHook("FFI.alloc") => true
+  rule libraryHook("FFI.bytes_address") => true
+  rule libraryHook("FFI.call") => true
+  rule libraryHook("FFI.call_variadic") => true
+  rule libraryHook("FFI.free") => true
+  rule libraryHook("FFI.read") => true
+  rule libraryHook("FFI.write") => true
+  rule libraryHook("FLOAT.Float") => true
+  rule libraryHook("FLOAT.abs") => true
+  rule libraryHook("FLOAT.acos") => true
+  rule libraryHook("FLOAT.add") => true
+  rule libraryHook("FLOAT.asin") => true
+  rule libraryHook("FLOAT.atan") => true
+  rule libraryHook("FLOAT.atan2") => true
+  rule libraryHook("FLOAT.ceil") => true
+  rule libraryHook("FLOAT.cos") => true
+  rule libraryHook("FLOAT.div") => true
+  rule libraryHook("FLOAT.eq") => true
+  rule libraryHook("FLOAT.exp") => true
+  rule libraryHook("FLOAT.exponent") => true
+  rule libraryHook("FLOAT.exponentBits") => true
+  rule libraryHook("FLOAT.float2int") => true
+  rule libraryHook("FLOAT.floor") => true
+  rule libraryHook("FLOAT.ge") => true
+  rule libraryHook("FLOAT.gt") => true
+  rule libraryHook("FLOAT.int2float") => true
+  rule libraryHook("FLOAT.isNaN") => true
+  rule libraryHook("FLOAT.le") => true
+  rule libraryHook("FLOAT.log") => true
+  rule libraryHook("FLOAT.lt") => true
+  rule libraryHook("FLOAT.max") => true
+  rule libraryHook("FLOAT.maxValue") => true
+  rule libraryHook("FLOAT.min") => true
+  rule libraryHook("FLOAT.minValue") => true
+  rule libraryHook("FLOAT.mul") => true
+  rule libraryHook("FLOAT.neg") => true
+  rule libraryHook("FLOAT.pow") => true
+  rule libraryHook("FLOAT.precision") => true
+  rule libraryHook("FLOAT.rat2float") => true
+  rule libraryHook("FLOAT.rem") => true
+  rule libraryHook("FLOAT.root") => true
+  rule libraryHook("FLOAT.round") => true
+  rule libraryHook("FLOAT.sign") => true
+  rule libraryHook("FLOAT.sin") => true
+  rule libraryHook("FLOAT.sub") => true
+  rule libraryHook("FLOAT.tan") => true
+  rule libraryHook("FLOAT.trunc") => true
+  rule libraryHook("INT.Int") => true
+  rule libraryHook("INT.abs") => true
+  rule libraryHook("INT.add") => true
+  rule libraryHook("INT.and") => true
+  rule libraryHook("INT.bitRange") => true
+  rule libraryHook("INT.ediv") => true
+  rule libraryHook("INT.emod") => true
+  rule libraryHook("INT.eq") => true
+  rule libraryHook("INT.ge") => true
+  rule libraryHook("INT.gt") => true
+  rule libraryHook("INT.le") => true
+  rule libraryHook("INT.log2") => true
+  rule libraryHook("INT.lt") => true
+  rule libraryHook("INT.max") => true
+  rule libraryHook("INT.min") => true
+  rule libraryHook("INT.mul") => true
+  rule libraryHook("INT.ne") => true
+  rule libraryHook("INT.not") => true
+  rule libraryHook("INT.or") => true
+  rule libraryHook("INT.pow") => true
+  rule libraryHook("INT.powmod") => true
+  rule libraryHook("INT.rand") => true
+  rule libraryHook("INT.shl") => true
+  rule libraryHook("INT.shr") => true
+  rule libraryHook("INT.signExtendBitRange") => true
+  rule libraryHook("INT.srand") => true
+  rule libraryHook("INT.sub") => true
+  rule libraryHook("INT.tdiv") => true
+  rule libraryHook("INT.tmod") => true
+  rule libraryHook("INT.xor") => true
+  rule libraryHook("IO.accept") => true
+  rule libraryHook("IO.close") => true
+  rule libraryHook("IO.getc") => true
+  rule libraryHook("IO.lock") => true
+  rule libraryHook("IO.log") => true
+  rule libraryHook("IO.logString") => true
+  rule libraryHook("IO.mkstemp") => true
+  rule libraryHook("IO.open") => true
+  rule libraryHook("IO.putc") => true
+  rule libraryHook("IO.read") => true
+  rule libraryHook("IO.remove") => true
+  rule libraryHook("IO.seek") => true
+  rule libraryHook("IO.seekEnd") => true
+  rule libraryHook("IO.shutdownWrite") => true
+  rule libraryHook("IO.system") => true
+  rule libraryHook("IO.tell") => true
+  rule libraryHook("IO.time") => true
+  rule libraryHook("IO.traceTerm") => true
+  rule libraryHook("IO.unlock") => true
+  rule libraryHook("IO.write") => true
+  rule libraryHook("JSON.json2string") => true
+  rule libraryHook("JSON.string2json") => true
+  rule libraryHook("KEQUAL.eq") => true
+  rule libraryHook("KEQUAL.ite") => true
+  rule libraryHook("KEQUAL.ne") => true
+  rule libraryHook("KREFLECTION.argv") => true
+  rule libraryHook("KREFLECTION.configuration") => true
+  rule libraryHook("KREFLECTION.fresh") => true
+  rule libraryHook("KREFLECTION.getKLabel") => true
+  rule libraryHook("KREFLECTION.getenv") => true
+  rule libraryHook("KREFLECTION.kompiledDir") => true
+  rule libraryHook("KREFLECTION.printKORE") => true
+  rule libraryHook("KREFLECTION.sort") => true
+  rule libraryHook("KVAR.KVar") => true
+  rule libraryHook("LIST.List") => true
+  rule libraryHook("LIST.concat") => true
+  rule libraryHook("LIST.element") => true
+  rule libraryHook("LIST.fill") => true
+  rule libraryHook("LIST.get") => true
+  rule libraryHook("LIST.getMInt") => true
+  rule libraryHook("LIST.in") => true
+  rule libraryHook("LIST.make") => true
+  rule libraryHook("LIST.push") => true
+  rule libraryHook("LIST.range") => true
+  rule libraryHook("LIST.size") => true
+  rule libraryHook("LIST.sizeMInt") => true
+  rule libraryHook("LIST.unit") => true
+  rule libraryHook("LIST.update") => true
+  rule libraryHook("LIST.updateAll") => true
+  rule libraryHook("LIST.updateMInt") => true
+  rule libraryHook("MAP.Map") => true
+  rule libraryHook("MAP.choice") => true
+  rule libraryHook("MAP.concat") => true
+  rule libraryHook("MAP.difference") => true
+  rule libraryHook("MAP.element") => true
+  rule libraryHook("MAP.in_keys") => true
+  rule libraryHook("MAP.inclusion") => true
+  rule libraryHook("MAP.keys") => true
+  rule libraryHook("MAP.keys_list") => true
+  rule libraryHook("MAP.lookup") => true
+  rule libraryHook("MAP.lookupOrDefault") => true
+  rule libraryHook("MAP.remove") => true
+  rule libraryHook("MAP.removeAll") => true
+  rule libraryHook("MAP.size") => true
+  rule libraryHook("MAP.unit") => true
+  rule libraryHook("MAP.update") => true
+  rule libraryHook("MAP.updateAll") => true
+  rule libraryHook("MAP.values") => true
+  rule libraryHook("MINT.MInt") => true
+  rule libraryHook("MINT.MInt2bytes") => true
+  rule libraryHook("MINT.add") => true
+  rule libraryHook("MINT.and") => true
+  rule libraryHook("MINT.ashr") => true
+  rule libraryHook("MINT.bitwidth") => true
+  rule libraryHook("MINT.bytes2MInt") => true
+  rule libraryHook("MINT.eq") => true
+  rule libraryHook("MINT.integer") => true
+  rule libraryHook("MINT.lshr") => true
+  rule libraryHook("MINT.mul") => true
+  rule libraryHook("MINT.ne") => true
+  rule libraryHook("MINT.neg") => true
+  rule libraryHook("MINT.not") => true
+  rule libraryHook("MINT.or") => true
+  rule libraryHook("MINT.pow") => true
+  rule libraryHook("MINT.round") => true
+  rule libraryHook("MINT.sdiv") => true
+  rule libraryHook("MINT.sext") => true
+  rule libraryHook("MINT.sge") => true
+  rule libraryHook("MINT.sgt") => true
+  rule libraryHook("MINT.shl") => true
+  rule libraryHook("MINT.sle") => true
+  rule libraryHook("MINT.slt") => true
+  rule libraryHook("MINT.smax") => true
+  rule libraryHook("MINT.smin") => true
+  rule libraryHook("MINT.srem") => true
+  rule libraryHook("MINT.sub") => true
+  rule libraryHook("MINT.svalue") => true
+  rule libraryHook("MINT.udiv") => true
+  rule libraryHook("MINT.uge") => true
+  rule libraryHook("MINT.ugt") => true
+  rule libraryHook("MINT.ule") => true
+  rule libraryHook("MINT.ult") => true
+  rule libraryHook("MINT.umax") => true
+  rule libraryHook("MINT.umin") => true
+  rule libraryHook("MINT.urem") => true
+  rule libraryHook("MINT.uvalue") => true
+  rule libraryHook("MINT.xor") => true
+  rule libraryHook("RANGEMAP.RangeMap") => true
+  rule libraryHook("RANGEMAP.choice") => true
+  rule libraryHook("RANGEMAP.concat") => true
+  rule libraryHook("RANGEMAP.difference") => true
+  rule libraryHook("RANGEMAP.elementRng") => true
+  rule libraryHook("RANGEMAP.find_range") => true
+  rule libraryHook("RANGEMAP.in_keys") => true
+  rule libraryHook("RANGEMAP.inclusion") => true
+  rule libraryHook("RANGEMAP.keys") => true
+  rule libraryHook("RANGEMAP.keys_list") => true
+  rule libraryHook("RANGEMAP.lookup") => true
+  rule libraryHook("RANGEMAP.lookupOrDefault") => true
+  rule libraryHook("RANGEMAP.removeAll") => true
+  rule libraryHook("RANGEMAP.removeRng") => true
+  rule libraryHook("RANGEMAP.size") => true
+  rule libraryHook("RANGEMAP.unit") => true
+  rule libraryHook("RANGEMAP.updateAll") => true
+  rule libraryHook("RANGEMAP.updateRng") => true
+  rule libraryHook("RANGEMAP.values") => true
+  rule libraryHook("SET.Set") => true
+  rule libraryHook("SET.choice") => true
+  rule libraryHook("SET.concat") => true
+  rule libraryHook("SET.difference") => true
+  rule libraryHook("SET.element") => true
+  rule libraryHook("SET.in") => true
+  rule libraryHook("SET.inclusion") => true
+  rule libraryHook("SET.intersection") => true
+  rule libraryHook("SET.list2set") => true
+  rule libraryHook("SET.set2list") => true
+  rule libraryHook("SET.size") => true
+  rule libraryHook("SET.union") => true
+  rule libraryHook("SET.unit") => true
+  rule libraryHook("STRING.String") => true
+  rule libraryHook("STRING.base2string") => true
+  rule libraryHook("STRING.category") => true
+  rule libraryHook("STRING.chr") => true
+  rule libraryHook("STRING.concat") => true
+  rule libraryHook("STRING.countAllOccurrences") => true
+  rule libraryHook("STRING.directionality") => true
+  rule libraryHook("STRING.eq") => true
+  rule libraryHook("STRING.find") => true
+  rule libraryHook("STRING.findChar") => true
+  rule libraryHook("STRING.float2string") => true
+  rule libraryHook("STRING.floatFormat") => true
+  rule libraryHook("STRING.ge") => true
+  rule libraryHook("STRING.gt") => true
+  rule libraryHook("STRING.int2string") => true
+  rule libraryHook("STRING.le") => true
+  rule libraryHook("STRING.length") => true
+  rule libraryHook("STRING.lt") => true
+  rule libraryHook("STRING.ne") => true
+  rule libraryHook("STRING.ord") => true
+  rule libraryHook("STRING.replace") => true
+  rule libraryHook("STRING.replaceAll") => true
+  rule libraryHook("STRING.replaceFirst") => true
+  rule libraryHook("STRING.rfind") => true
+  rule libraryHook("STRING.rfindChar") => true
+  rule libraryHook("STRING.string2base") => true
+  rule libraryHook("STRING.string2float") => true
+  rule libraryHook("STRING.string2int") => true
+  rule libraryHook("STRING.string2token") => true
+  rule libraryHook("STRING.substr") => true
+  rule libraryHook("STRING.token2string") => true
+  rule libraryHook("STRING.uuid") => true
+  rule libraryHook("SUBSTITUTION.substMany") => true
+  rule libraryHook("SUBSTITUTION.substOne") => true
+  rule libraryHook("TIMER.timerStart") => true
+  rule libraryHook("TIMER.timerStop") => true
+  rule libraryHook("UNIFICATION.freezeVariables") => true
+  rule libraryHook("UNIFICATION.metaVariables") => true
+  rule libraryHook("UNIFICATION.rename") => true
+  rule libraryHook("UNIFICATION.renameVariables") => true
+  rule libraryHook("UNIFICATION.unifiable") => true
+  rule libraryHook("UNIFICATION.variables") => true
+  rule libraryHook("UNIFICATION.variablesMap") => true
+  rule libraryHook(_) => false [owise]
   syntax Bool ::= undescribedHook(String)        [function, total, symbol(undescribedHook)]
                 | undSym(Map, Map, KoreSymbolId) [function, total, symbol(undSym)]
                 | undDecl(SymDecl)               [function, total, symbol(undDecl)]
@@ -8467,6 +8791,9 @@ module KORE-NATIVE
   rule [t792-kreflection-rest]: undRest(undKrefl) => hRest
   rule [t793-string-category-rest]: undRest(undStrCat) => hRest
   rule [t468-undescribed-rest]: undRest(undMInt) => hRest
+  // A foreign hook string (t405 (14)'s other case) declared a function and not total: t468's point,
+  // decided rest (registry parameter random-and-uuid-results), as at MINT.sext above.
+  rule [t468-foreign-rest]: undRest(undForeign) => hRest
   rule undRest(undNone) => hNone   // no hook of the set: hookArgs gives hargsUndescribed at none
 
   // ---------------------------------------------------------------- KKWORLD: the world-dependent hooks
