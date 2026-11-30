@@ -121,213 +121,217 @@ fn timeless(value: &Value) -> Value {
     }
 }
 
-/// With the key, `tie` is killed by `big` on its determinacy slot alone: its end slots are
-/// `unknown` (its run gave no side), the slot names its subjects, the kill has no ends difference,
-/// and `nine`, where `tie` reads no open value, agrees on every slot. `decimal-again` survives
-/// with the slot agreeing, and `off-by-one` is killed by its end with the slot agreeing. A second
-/// run serves every program from tier 1 with the same entries.
-#[test]
-#[ignore = "kink"]
-fn a_mutant_that_reaches_an_open_value_is_killed_by_the_determinacy_slot() {
-    let manifest = fixture("killed", true);
-    let document = run(&manifest, &serial());
-    let tie = row(&document, "tie");
-    assert_eq!(
-        (tie["status"].as_str(), tie["killer"].as_str()),
-        (Some("killed"), Some("big")),
-        "{tie:#}"
-    );
-    let big = entry(tie, "big");
-    assert_eq!(big["outcome"], "distinguish", "{big:#}");
-    assert_eq!(
-        big["slots"],
-        serde_json::json!({
-            "exit-stop": {"outcome": "unknown"},
-            "whole-term": {"outcome": "unknown"},
-            "determinacy": {
-                "outcome": "distinguish",
-                "subjects": {"baseline": "decided", "mutant": "open"},
-            },
-        }),
-        "{big:#}"
-    );
-    assert_eq!(big["difference"], Value::Null, "{big:#}");
-    assert_eq!(big["cause"], Value::Null, "{big:#}");
-    // `nine`, where the run reads no open value, agrees on every slot where it ran before the
-    // kill.
-    if let Some(nine) = tie["executed"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|entry| entry["program"] == "nine")
-    {
-        assert_eq!(nine["outcome"], "agree", "{nine:#}");
-        assert_eq!(nine["slots"]["determinacy"]["outcome"], "agree", "{nine:#}");
-    }
-    let survivor = row(&document, "decimal-again");
-    assert_eq!(survivor["status"], "survived", "{survivor:#}");
-    for program in ["nine", "big"] {
-        assert_eq!(
-            entry(survivor, program)["slots"]["determinacy"]["outcome"],
-            "agree",
-            "{survivor:#}"
-        );
-    }
-    let off = row(&document, "off-by-one");
-    assert_eq!(off["status"], "killed", "{off:#}");
-    let killer = entry(off, off["killer"].as_str().unwrap());
-    assert_eq!(
-        killer["slots"]["whole-term"]["outcome"], "distinguish",
-        "{killer:#}"
-    );
-    assert_eq!(
-        killer["slots"]["determinacy"]["outcome"], "agree",
-        "{killer:#}"
-    );
-    assert_ne!(killer["difference"], Value::Null, "{killer:#}");
+mod kink_tier {
+    use super::*;
 
-    // Tier 1: the second run's entries are the first's, read from the store.
-    let warm = run(&manifest, &serial());
-    assert_eq!(verdicts(&warm), verdicts(&document));
-    for id in ["tie", "decimal-again", "off-by-one"] {
-        for (cold, warm) in row(&document, id)["executed"]
+    /// With the key, `tie` is killed by `big` on its determinacy slot alone: its end slots are
+    /// `unknown` (its run gave no side), the slot names its subjects, the kill has no ends
+    /// difference, and `nine`, where `tie` reads no open value, agrees on every slot.
+    /// `decimal-again` survives with the slot agreeing, and `off-by-one` is killed by its end with
+    /// the slot agreeing. A second run serves every program from tier 1 with the same entries.
+    #[test]
+    #[ignore = "kink"]
+    fn a_mutant_that_reaches_an_open_value_is_killed_by_the_determinacy_slot() {
+        let manifest = fixture("killed", true);
+        let document = run(&manifest, &serial());
+        let tie = row(&document, "tie");
+        assert_eq!(
+            (tie["status"].as_str(), tie["killer"].as_str()),
+            (Some("killed"), Some("big")),
+            "{tie:#}"
+        );
+        let big = entry(tie, "big");
+        assert_eq!(big["outcome"], "distinguish", "{big:#}");
+        assert_eq!(
+            big["slots"],
+            serde_json::json!({
+                "exit-stop": {"outcome": "unknown"},
+                "whole-term": {"outcome": "unknown"},
+                "determinacy": {
+                    "outcome": "distinguish",
+                    "subjects": {"baseline": "decided", "mutant": "open"},
+                },
+            }),
+            "{big:#}"
+        );
+        assert_eq!(big["difference"], Value::Null, "{big:#}");
+        assert_eq!(big["cause"], Value::Null, "{big:#}");
+        // `nine`, where the run reads no open value, agrees on every slot where it ran before the
+        // kill.
+        if let Some(nine) = tie["executed"]
             .as_array()
             .unwrap()
             .iter()
-            .zip(row(&warm, id)["executed"].as_array().unwrap())
+            .find(|entry| entry["program"] == "nine")
         {
-            assert_eq!(warm["cached"], true, "{id}: {warm:#}");
-            assert_eq!(warm["outcome"], cold["outcome"], "{id}: {warm:#}");
-            // An end slot's sides come from the record's difference on a cached entry; every
-            // slot's outcome, and the determinacy slot whole, are the live entry's.
-            let outcomes = |entry: &Value| {
-                entry["slots"]
-                    .as_object()
-                    .unwrap()
-                    .iter()
-                    .map(|(name, slot)| (name.clone(), slot["outcome"].clone()))
-                    .collect::<Vec<_>>()
-            };
-            assert_eq!(outcomes(warm), outcomes(cold), "{id}: {warm:#}");
+            assert_eq!(nine["outcome"], "agree", "{nine:#}");
+            assert_eq!(nine["slots"]["determinacy"]["outcome"], "agree", "{nine:#}");
+        }
+        let survivor = row(&document, "decimal-again");
+        assert_eq!(survivor["status"], "survived", "{survivor:#}");
+        for program in ["nine", "big"] {
             assert_eq!(
-                warm["slots"]["determinacy"], cold["slots"]["determinacy"],
-                "{id}: {warm:#}"
+                entry(survivor, program)["slots"]["determinacy"]["outcome"],
+                "agree",
+                "{survivor:#}"
             );
         }
-    }
-}
+        let off = row(&document, "off-by-one");
+        assert_eq!(off["status"], "killed", "{off:#}");
+        let killer = entry(off, off["killer"].as_str().unwrap());
+        assert_eq!(
+            killer["slots"]["whole-term"]["outcome"], "distinguish",
+            "{killer:#}"
+        );
+        assert_eq!(
+            killer["slots"]["determinacy"]["outcome"], "agree",
+            "{killer:#}"
+        );
+        assert_ne!(killer["difference"], Value::Null, "{killer:#}");
 
-/// Without the key nothing changes: `tie` is `unknown` with reason `implementation-chosen-value`,
-/// as before the key existed, no entry has a determinacy slot, the tier-1 context does not name
-/// it, and the other rows keep their verdicts.
-#[test]
-#[ignore = "kink"]
-fn without_the_key_a_mutant_that_reaches_an_open_value_is_unknown() {
-    let with = run(&fixture("with-key", true), &serial());
-    let document = run(&fixture("without-key", false), &serial());
-    let tie = row(&document, "tie");
-    assert_eq!(
-        (tie["status"].as_str(), tie["reason"].as_str()),
-        (Some("unknown"), Some("implementation-chosen-value")),
-        "{tie:#}"
-    );
-    assert_eq!(entry(tie, "big")["outcome"], "unknown", "{tie:#}");
-    for row in document["mutations"].as_array().unwrap() {
-        for entry in row["executed"].as_array().unwrap() {
-            assert!(entry["slots"].get("determinacy").is_none(), "{entry:#}");
+        // Tier 1: the second run's entries are the first's, read from the store.
+        let warm = run(&manifest, &serial());
+        assert_eq!(verdicts(&warm), verdicts(&document));
+        for id in ["tie", "decimal-again", "off-by-one"] {
+            for (cold, warm) in row(&document, id)["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(row(&warm, id)["executed"].as_array().unwrap())
+            {
+                assert_eq!(warm["cached"], true, "{id}: {warm:#}");
+                assert_eq!(warm["outcome"], cold["outcome"], "{id}: {warm:#}");
+                // An end slot's sides come from the record's difference on a cached entry; every
+                // slot's outcome, and the determinacy slot whole, are the live entry's.
+                let outcomes = |entry: &Value| {
+                    entry["slots"]
+                        .as_object()
+                        .unwrap()
+                        .iter()
+                        .map(|(name, slot)| (name.clone(), slot["outcome"].clone()))
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(outcomes(warm), outcomes(cold), "{id}: {warm:#}");
+                assert_eq!(
+                    warm["slots"]["determinacy"], cold["slots"]["determinacy"],
+                    "{id}: {warm:#}"
+                );
+            }
         }
     }
-    assert_ne!(
-        document["outcome_cache"]["context_sha256"],
-        with["outcome_cache"]["context_sha256"]
-    );
-    let others = |document: &Value| {
-        verdicts(document)
-            .into_iter()
-            .filter(|(id, ..)| id != "tie")
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(others(&document), others(&with));
-}
 
-/// A baseline that itself reads the open value keeps today's verdict with the key: the program is
-/// not comparable, and every row is as without the key. The baseline is the fixture's `tie`, whose
-/// run on `big` rounds the tie 0.5; its one mutation, `decimal`, shows the integer alone, which
-/// reads no open value.
-#[test]
-#[ignore = "kink"]
-fn a_baseline_that_reads_an_open_value_keeps_its_verdict() {
-    let open = |test: &str, key: bool| {
-        let manifest = fixture(test, key);
-        let spec = manifest.with_file_name("determinacy.k");
-        let text = fs::read_to_string(&spec).unwrap();
-        let tie = text.replace(
-            "str(Base2String(I, 10))",
-            "str(Base2String(I +Int Float2Int(Int2Float(I, 53, 11) /Float 510.0), 10))",
+    /// Without the key nothing changes: `tie` is `unknown` with reason
+    /// `implementation-chosen-value`, as before the key existed, no entry has a determinacy slot,
+    /// the tier-1 context does not name it, and the other rows keep their verdicts.
+    #[test]
+    #[ignore = "kink"]
+    fn without_the_key_a_mutant_that_reaches_an_open_value_is_unknown() {
+        let with = run(&fixture("with-key", true), &serial());
+        let document = run(&fixture("without-key", false), &serial());
+        let tie = row(&document, "tie");
+        assert_eq!(
+            (tie["status"].as_str(), tie["reason"].as_str()),
+            (Some("unknown"), Some("implementation-chosen-value")),
+            "{tie:#}"
         );
-        assert_ne!(tie, text);
-        fs::write(&spec, tie).unwrap();
-        fs::write(
-            manifest.with_file_name("MUTATIONS.toml"),
-            r#"[[mutation]]
-id = "decimal"
-note = "shows the integer alone in base 10, which reads no open value"
+        assert_eq!(entry(tie, "big")["outcome"], "unknown", "{tie:#}");
+        for row in document["mutations"].as_array().unwrap() {
+            for entry in row["executed"].as_array().unwrap() {
+                assert!(entry["slots"].get("determinacy").is_none(), "{entry:#}");
+            }
+        }
+        assert_ne!(
+            document["outcome_cache"]["context_sha256"],
+            with["outcome_cache"]["context_sha256"]
+        );
+        let others = |document: &Value| {
+            verdicts(document)
+                .into_iter()
+                .filter(|(id, ..)| id != "tie")
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(others(&document), others(&with));
+    }
 
-  [[mutation.edit]]
-  rule = "show"
-  find = "Base2String(I +Int Float2Int(Int2Float(I, 53, 11) /Float 510.0), 10)"
-  replace = "Base2String(I, 10)"
-"#,
-        )
-        .unwrap();
-        run(&manifest, &serial())
-    };
-    let with = open("baseline-open-with-key", true);
-    let without = open("baseline-open-without-key", false);
-    assert_eq!(verdicts(&with), verdicts(&without), "{with:#}");
-    let decimal = row(&with, "decimal");
-    assert!(
-        decimal["executed"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|entry| entry["program"] != "big"),
-        "{decimal:#}"
-    );
-}
+    /// A baseline that itself reads the open value keeps today's verdict with the key: the program
+    /// is not comparable, and every row is as without the key. The baseline is the fixture's `tie`,
+    /// whose run on `big` rounds the tie 0.5; its one mutation, `decimal`, shows the integer alone,
+    /// which reads no open value.
+    #[test]
+    #[ignore = "kink"]
+    fn a_baseline_that_reads_an_open_value_keeps_its_verdict() {
+        let open = |test: &str, key: bool| {
+            let manifest = fixture(test, key);
+            let spec = manifest.with_file_name("determinacy.k");
+            let text = fs::read_to_string(&spec).unwrap();
+            let tie = text.replace(
+                "str(Base2String(I, 10))",
+                "str(Base2String(I +Int Float2Int(Int2Float(I, 53, 11) /Float 510.0), 10))",
+            );
+            assert_ne!(tie, text);
+            fs::write(&spec, tie).unwrap();
+            fs::write(
+                manifest.with_file_name("MUTATIONS.toml"),
+                r#"[[mutation]]
+    id = "decimal"
+    note = "shows the integer alone in base 10, which reads no open value"
 
-/// Two jobs give the serial run's document, and `--full` the first-kill run's verdicts, with
-/// `tie` killed by `big` alone (its run on `nine` agreeing on every slot) and `off-by-one` by both
-/// programs.
-#[test]
-#[ignore = "kink"]
-fn jobs_and_full_read_a_determinacy_kill_as_any_kill() {
-    let serial_document = run(&fixture("serial", true), &serial());
-    let jobs = run(
-        &fixture("jobs", true),
-        &RunOptions {
-            jobs: std::num::NonZeroUsize::new(2),
-            ..serial()
-        },
-    );
-    assert_eq!(
-        timeless(&jobs["mutations"]),
-        timeless(&serial_document["mutations"])
-    );
-    let full = run(
-        &fixture("full", true),
-        &RunOptions {
-            schedule: ScheduleMode::Full,
-            ..serial()
-        },
-    );
-    assert_eq!(verdicts(&full), verdicts(&serial_document));
-    assert_eq!(row(&full, "tie")["killed_by"], serde_json::json!(["big"]));
-    let nine = entry(row(&full, "tie"), "nine");
-    assert_eq!(nine["outcome"], "agree", "{nine:#}");
-    assert_eq!(nine["slots"]["determinacy"]["outcome"], "agree", "{nine:#}");
-    assert_eq!(
-        row(&full, "off-by-one")["killed_by"],
-        serde_json::json!(["nine", "big"])
-    );
+      [[mutation.edit]]
+      rule = "show"
+      find = "Base2String(I +Int Float2Int(Int2Float(I, 53, 11) /Float 510.0), 10)"
+      replace = "Base2String(I, 10)"
+    "#,
+            )
+            .unwrap();
+            run(&manifest, &serial())
+        };
+        let with = open("baseline-open-with-key", true);
+        let without = open("baseline-open-without-key", false);
+        assert_eq!(verdicts(&with), verdicts(&without), "{with:#}");
+        let decimal = row(&with, "decimal");
+        assert!(
+            decimal["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|entry| entry["program"] != "big"),
+            "{decimal:#}"
+        );
+    }
+
+    /// Two jobs give the serial run's document, and `--full` the first-kill run's verdicts, with
+    /// `tie` killed by `big` alone (its run on `nine` agreeing on every slot) and `off-by-one` by
+    /// both programs.
+    #[test]
+    #[ignore = "kink"]
+    fn jobs_and_full_read_a_determinacy_kill_as_any_kill() {
+        let serial_document = run(&fixture("serial", true), &serial());
+        let jobs = run(
+            &fixture("jobs", true),
+            &RunOptions {
+                jobs: std::num::NonZeroUsize::new(2),
+                ..serial()
+            },
+        );
+        assert_eq!(
+            timeless(&jobs["mutations"]),
+            timeless(&serial_document["mutations"])
+        );
+        let full = run(
+            &fixture("full", true),
+            &RunOptions {
+                schedule: ScheduleMode::Full,
+                ..serial()
+            },
+        );
+        assert_eq!(verdicts(&full), verdicts(&serial_document));
+        assert_eq!(row(&full, "tie")["killed_by"], serde_json::json!(["big"]));
+        let nine = entry(row(&full, "tie"), "nine");
+        assert_eq!(nine["outcome"], "agree", "{nine:#}");
+        assert_eq!(nine["slots"]["determinacy"]["outcome"], "agree", "{nine:#}");
+        assert_eq!(
+            row(&full, "off-by-one")["killed_by"],
+            serde_json::json!(["nine", "big"])
+        );
+    }
 }
