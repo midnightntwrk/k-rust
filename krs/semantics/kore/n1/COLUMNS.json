@@ -70,7 +70,7 @@
     "ticket": 137
    }
   },
-  "claimsHeldNowhere": 0,
+  "claimsHeldNowhere": 1,
   "casePlan": {
    "groups": 4,
    "rowsPlanned": 7,
@@ -109,7 +109,14 @@
    "h:LIST.sizeMInt",
    "h:MINT.integer"
   ],
-  "claimsHeldNowhere": [],
+  "claimsHeldNowhere": [
+   {
+    "entry": "t807-string-literal-control-character",
+    "field": "grammar",
+    "name": "<char>",
+    "row": "g-string-literal-raw-character"
+   }
+  ],
   "programsCitingNothing": [],
   "programsUnparsed": [],
   "rowsHeldUncited": []
