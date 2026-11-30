@@ -14,10 +14,12 @@
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::diagnostic::BackendDiagnostic;
 use k_rust_backend::fresh::FreshCounter;
-use k_rust_backend::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+use k_rust_backend::open_point::{
+    NamedReadings, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+};
 use k_rust_backend::rewrite::{
-    ExecutionMode, ExecutionOptions, HaltReason, IndeterminateReason, Pattern, RewriteResult,
-    execute, rewrite_step, rewrite_step_sequential_with_solver,
+    ExecutionLeaf, ExecutionMode, ExecutionOptions, HaltReason, IndeterminateReason, Pattern,
+    RewriteResult, execute, rewrite_step, rewrite_step_sequential_with_solver,
 };
 use k_rust_backend::smt::NoSolver;
 use k_rust_kore::kore::parser::parse_definition;
@@ -236,10 +238,44 @@ fn printed(definition: &BackendDefinition, term: &str) -> String {
 
 const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
 
+/// What a step to a successor these fixtures' constructors write records in default mode: every
+/// constructor is written `functional{}()`, so the successor's count (t400) rests on
+/// kk:t397-functional-attribute-alone's `functional-axiom`.
+const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functional-axiom");
+
+/// The reading a strict run names to take the steps of default mode to these fixtures'
+/// successors.
+const FUNCTIONAL_AXIOM_ID: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+
+/// What a run in `mode` names: a strict run names `functional-axiom` (t400 case (b)), so that it
+/// takes the step to a successor these fixtures' constructors write, which an unnamed strict run
+/// stops before; a default run names nothing.
+fn functional_axiom_named(mode: ReadingMode) -> NamedReadings {
+    match mode {
+        ReadingMode::Strict => {
+            NamedReadings::from_ids(&[FUNCTIONAL_AXIOM_ID]).expect("the reading is named")
+        }
+        ReadingMode::Default => NamedReadings::default(),
+    }
+}
+
+/// The leaf of a step to such a successor records `functional-axiom`: default mode takes it,
+/// and a strict run lists the grant it names.
+fn assert_takes_functional_axiom(leaf: &ExecutionLeaf, context: &str) {
+    assert!(
+        leaf.readings()
+            .iter()
+            .any(|reading| (reading.parameter, reading.reading) == FUNCTIONAL_AXIOM),
+        "{context}"
+    );
+}
+
 /// t03 at `a(0)`: strict mode stops at the step, at `a(0)`, naming the parameter and taking no
 /// reading; default mode takes `applied-blocks`, so `a(0)` has no successor (the first rule's
 /// undefined step), and the leaf records the reading. At `a(2)` the first rule's result has a
-/// value, both readings give `b(5)`, and neither mode takes a reading.
+/// value and both readings give `b(5)`, so neither mode reads the parameter; the step to `b(5)`
+/// rests on `functional-axiom` (t400: `b` is written `functional{}()`), which default mode
+/// records and an unnamed strict run stops at, at `a(2)`.
 #[test]
 fn an_undefined_result_beside_a_rule_that_may_apply_is_the_parameters_open_point() {
     let definition = load(&[DIVIDES, FALLBACK]);
@@ -261,13 +297,18 @@ fn an_undefined_result_beside_a_rule_that_may_apply_is_the_parameters_open_point
         )]
     );
     let five = printed(&definition, r#"b{}(\dv{SortInt{}}("5"))"#);
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(
-            run(&definition, TWO, 1, mode),
-            [(five.clone(), vec![], Halt::Other)],
-            "{mode:?}"
-        );
-    }
+    assert_eq!(
+        run(&definition, TWO, 1, ReadingMode::Default),
+        [(five, vec![FUNCTIONAL_AXIOM], Halt::Other)]
+    );
+    assert_eq!(
+        run(&definition, TWO, 1, ReadingMode::Strict),
+        [(
+            printed(&definition, TWO),
+            vec![],
+            Halt::Open(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+        )]
+    );
 }
 
 /// Where no rule of a larger number applies at the undefined step's instances, the readings still
@@ -367,7 +408,11 @@ fn a_lone_rule_with_an_undefined_right_side_depends_on_the_parameter_by_finality
             let [leaf] = result.leaves.as_slice() else {
                 panic!("one leaf: {context}");
             };
-            assert_eq!(format!("{:?}", leaf.pattern.term), printed_start, "{context}");
+            assert_eq!(
+                format!("{:?}", leaf.pattern.term),
+                printed_start,
+                "{context}"
+            );
             let readings = leaf
                 .readings()
                 .iter()
@@ -726,7 +771,8 @@ fn records_the_lemma(rules: &[&str], from: &str, rule_label: &str, lemma: &str, 
 }
 
 /// A ceil lemma that holds records nothing: `h(0)` is `1`, so `a(0)` steps to `b(1)` in every
-/// mode, and the run records no contradicted claim.
+/// mode, and the run records no contradicted claim. The step to `b(1)` rests on
+/// `functional-axiom` (t400), which the strict run names.
 #[test]
 fn a_right_side_a_true_ceil_lemma_shows_defined_records_nothing() {
     let mut rules = CEIL_H.to_vec();
@@ -742,6 +788,7 @@ fn a_right_side_a_true_ceil_lemma_shows_defined_records_nothing() {
                     max_depth: 1,
                     mode: execution_mode,
                     reading_mode,
+                    named_readings: functional_axiom_named(reading_mode),
                     ..ExecutionOptions::default()
                 },
             );
@@ -751,6 +798,7 @@ fn a_right_side_a_true_ceil_lemma_shows_defined_records_nothing() {
             };
             assert_eq!(format!("{:?}", leaf.pattern.term), one, "{context}");
             assert!(result.contradicted_claims.is_empty(), "{context}");
+            assert_takes_functional_axiom(leaf, &context);
         }
     }
 }
@@ -809,7 +857,8 @@ fn a_right_side_a_ceil_lemma_a_builtin_refutes_shows_defined_records_the_lemma()
 
 /// A ceil lemma a builtin does not refute records nothing: `lh(5)` is `5 %Int 2`, which the hook
 /// gives the value `1`, so `a(5)` steps to `b(1)` in every mode, and the run records no
-/// contradicted claim.
+/// contradicted claim. The step to `b(1)` rests on `functional-axiom` (t400), which the strict
+/// run names.
 #[test]
 fn a_ceil_lemma_a_builtin_upholds_records_nothing() {
     let mut rules = CEIL_MOD.to_vec();
@@ -826,6 +875,7 @@ fn a_ceil_lemma_a_builtin_upholds_records_nothing() {
                     max_depth: 1,
                     mode: execution_mode,
                     reading_mode,
+                    named_readings: functional_axiom_named(reading_mode),
                     ..ExecutionOptions::default()
                 },
             );
@@ -835,6 +885,7 @@ fn a_ceil_lemma_a_builtin_upholds_records_nothing() {
             };
             assert_eq!(format!("{:?}", leaf.pattern.term), one, "{context}");
             assert!(result.contradicted_claims.is_empty(), "{context}");
+            assert_takes_functional_axiom(leaf, &context);
         }
     }
 }
@@ -1004,10 +1055,16 @@ mod symbolic {
         }
         assert_eq!(
             scope.readings(),
-            [ParameterReading {
-                parameter: APPLIED_BLOCKS.0,
-                reading: APPLIED_BLOCKS.1,
-            }]
+            [
+                ParameterReading {
+                    parameter: FUNCTIONAL_AXIOM.0,
+                    reading: FUNCTIONAL_AXIOM.1,
+                },
+                ParameterReading {
+                    parameter: APPLIED_BLOCKS.0,
+                    reading: APPLIED_BLOCKS.1,
+                }
+            ]
         );
     }
 
@@ -1076,10 +1133,16 @@ mod symbolic {
                 pair_step(sibling, ReadingMode::Default),
                 (
                     Ok(1),
-                    vec![ParameterReading {
-                        parameter: APPLIED_BLOCKS.0,
-                        reading: APPLIED_BLOCKS.1,
-                    }]
+                    vec![
+                        ParameterReading {
+                            parameter: FUNCTIONAL_AXIOM.0,
+                            reading: FUNCTIONAL_AXIOM.1,
+                        },
+                        ParameterReading {
+                            parameter: APPLIED_BLOCKS.0,
+                            reading: APPLIED_BLOCKS.1,
+                        }
+                    ]
                 ),
                 "{sibling}"
             );
@@ -1134,7 +1197,9 @@ mod symbolic {
     /// hook, sentence (a) of `hookless-token-literal`; at a `Key` hooked `STRING.String`, two
     /// distinct strings) is not read: in both modes and at both sorts the step takes no reading
     /// of `hookless-token-literal`, strict mode answers the open point of
-    /// `rule-blocks-with-undefined-result` and default mode records only `applied-blocks`.
+    /// `rule-blocks-with-undefined-result` and default mode records `applied-blocks`, beside the
+    /// `functional-axiom` on which the count of its successor's constructor, written
+    /// `functional{}()`, rests (t400).
     #[test]
     fn a_symbolic_sibling_meeting_the_subject_at_two_literals_reads_neither_literal() {
         const HOOKLESS_KEY: &str = r#"sort SortKey{} [hasDomainValues{}()]"#;
@@ -1145,10 +1210,16 @@ mod symbolic {
                 keyed_step(key, ReadingMode::Default),
                 (
                     Ok(1),
-                    vec![ParameterReading {
-                        parameter: APPLIED_BLOCKS.0,
-                        reading: APPLIED_BLOCKS.1,
-                    }]
+                    vec![
+                        ParameterReading {
+                            parameter: FUNCTIONAL_AXIOM.0,
+                            reading: FUNCTIONAL_AXIOM.1,
+                        },
+                        ParameterReading {
+                            parameter: APPLIED_BLOCKS.0,
+                            reading: APPLIED_BLOCKS.1,
+                        }
+                    ]
                 ),
                 "{key}"
             );
