@@ -577,6 +577,10 @@ t781-any-member-taken = ["defaults"]
 t788-closure-none-taken = ["defaults"]
 t788-any-member-taken = ["defaults"]
 t792-any-member-taken = ["defaults"]
+# kdt741print: kk:t741-kreflection-unparsekore's other two readings at KREFLECTION.printKORE, decided
+# any-member by its own row unparsekore-results (kore.k section 11, PRINTKORE).
+t741-closure-none-taken = ["defaults"]
+t741-rest-taken = ["defaults"]
 # BUFFER (kore.k section 12 (e)): plain misreadings of kk:t474-stringbuffer-modules (settled, no
 # readings): the order of +String's append, toString at the empty content, and equality by spelling.
 buffer-concat-prepends = ["hooks"]

@@ -523,7 +523,7 @@ Classes and entries, by family:
   - The IOError constructors, `#stdin`, `#stdout` and `#stderr` (rules 2621-2623) and `#open(path)` (rule 2526) are no hooks.
 - **KREFLECTION (8), last.**
   - W: configuration, fresh and getenv (each `impure`); kompiledDir, which depends on the build's location; argv, "meaningful only for ... a binary" (2389-2390).
-  - printKORE (`#unparseKORE`) is pure, but the printed form is the implementation's.
+  - printKORE (`#unparseKORE`) is pure, but the printed form is the implementation's: no sentence names the string (kk:t741-kreflection-unparsekore). *Read* (kdt741print, kore.k section 11, PRINTKORE): at a declaration with function{}(), with no sort parameter or at an instance of K's {Sort} one, the unnamed application, one String at each term, by t741's own registry row unparsekore-results, decided any-member (rule t741-unparsekore-any-member; t296-printkore-unnamed where a one-value fact is written; controls c994, c2105, c2106; mutants t741-closure-none-taken, t741-rest-taken).
   - sort and getKLabel: no value is described; their results are kk:t792-kreflection-sort-getsymbol's (t468's point; section 8).
 
 **What "world-dependent" means** (a8, 2026-11-28, in the form the entries rule). A world-dependent hook is one whose prose says what a run reads from or does to something outside the text (a file, the clock, the shell, native memory, the configuration at a call) and names no element of the theory. It is a statement about where a run takes a result, not about the theory's values:
@@ -566,7 +566,7 @@ The family entries' readings (KDMUTWAD, 2026-11-29). At each class of t468-world
 - where a one-value fact is written, the unnamed application (rule t296-undescribed-unnamed, control c992);
 - otherwise a residual (rules t792-kreflection-rest, t793-string-category-rest, t468-undescribed-rest; controls c990, c991, c993).
 
-`KK-HOOK-UNDESCRIBED` is narrowed to a hook string in an object text that names no hook of K's library (t405 (14)'s other case), which needs an explicit list of the library's hook names that kore.k does not hold; a hook kore.k does not read is no evidence that the library lacks it (control c994). KCore's executor asserted bottom there, which contradicts t296 at total symbols.
+`KK-HOOK-UNDESCRIBED` is narrowed to a hook string in an object text that names no hook of K's library (t405 (14)'s other case), which needs an explicit list of the library's hook names that kore.k does not hold; a hook kore.k does not read is no evidence that the library lacks it (control c994 showed it at printKORE until kdt741print, which reads that hook). KCore's executor asserted bottom there, which contradicts t296 at total symbols.
 
 **The hooks of the set** (`undClass`):
 - STRING.category and STRING.directionality (family 4), not total: kk:t793-string-category-results, t468's point, residual by rule t793-string-category-rest;

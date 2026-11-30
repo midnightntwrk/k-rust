@@ -428,9 +428,11 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 
 # t468's point at further hooks (rel32, 2026-11-29): each family entry has a registry row of its own,
 # decided rest as t468's random-and-uuid-results is, and a row here citing the rule that answers it.
-# kk:t741-kreflection-unparsekore's unparsekore-results is decided any-member (rel64), and has no row:
-# kore.k answers no rule at printKORE yet (the gate's KK-WAVE0-S2-HOOK; READINGS-BASELINE.toml,
-# NDHOOKS; owed, DEFAULTS-EXEMPT.toml).
+# kk:t741-kreflection-unparsekore's unparsekore-results is decided any-member (rel64): kore.k section 11,
+# PRINTKORE, rule t741-unparsekore-any-member, the unnamed application, its head's one value read by
+# hookUnnamedBy (and at an instance by printHeadAt, section 16) from the same rule (kdt741print; the
+# gate's KK-WAVE0-S2-HOOK before). Alternatives: closure-none, t741-closure-none-taken (c994, c2105,
+# c2106: {} in place of the final); rest, t741-rest-taken (c2105: KK-EQ-SILENT in place of {d}).
 # KKUNDESC, section 11 HOOK-UNDESCRIBED, undRest: a hook K's text describes nowhere, declared a
 # function with no one-value fact (kk:t405-hook-attribute reason (14)), takes t468's point; the
 # application stays a residual (the gate's KK-WAVE0-S2-HOOK it answered before). At MINT.sext and
@@ -507,6 +509,12 @@ entry = "kk:t793-string-category-results"
 parameter = "string-category-results"
 reading = "kk:t793-string-category-results#rest"
 labels = ["KORE-NATIVE.t793-string-category-rest"]
+
+[[default]]
+entry = "kk:t741-kreflection-unparsekore"
+parameter = "unparsekore-results"
+reading = "kk:t741-kreflection-unparsekore#any-member"
+labels = ["KORE-NATIVE.t741-unparsekore-any-member"]
 
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
