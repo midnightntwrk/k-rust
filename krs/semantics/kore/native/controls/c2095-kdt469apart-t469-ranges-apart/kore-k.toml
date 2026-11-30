@@ -24,10 +24,10 @@
 #   What kore.k does. The two occurrences of X bind m1 and m3, terms that differ; their ranges are apart
 #   by RangeMap:Range's constructor sentences (their upper bounds two Int values), and both are ground at
 #   proper Int ranges, so the matcher reads r|->'s one way there (rule
-#   [t469-element-proper-range-one-way], kore.k section 4) and takes them apart: the end above. With
-#   that fact unread (mutation t469-element-one-way-unread) the verdict asks oneWayWhy at the hooked
-#   elem, which reads none, and the run answers unsupported("KK-WAVE0-L3-UNSTATED") (krust krun of each
-#   definition and answer.ts, T469APART).
+#   [t469-element-proper-range-one-way], kore.k section 4) and takes them apart: the end above (krust
+#   krun and answer.ts, T469APART). The fact holds under every reading of t469, so leaving it unread is
+#   a gap of kore.k, which no mutant realizes (a8, T469FIX): kore.k before T469APART asked oneWayWhy at
+#   the hooked elem, which reads none, and answered a ticket here.
 
 [inputs]
 DEF = { "$file" = "c2095-kdt469apart-t469-ranges-apart.kore" }

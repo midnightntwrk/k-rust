@@ -33,8 +33,8 @@
 #   apart where elem is one way. Since lane T469APART the matcher reads r|->'s one way at two ground
 #   elements at proper Int ranges, by what an element is and not by the attribute (rule
 #   [t469-element-proper-range-one-way], kore.k section 4), takes m1 and m2 apart, and the run ends
-#   {g(m1, m2)}, this end (krust krun and answer.ts, T469APART); with that fact unread (mutation
-#   t469-element-one-way-unread) it answers as before T469APART, below.
+#   {g(m1, m2)}, this end (krust krun and answer.ts, T469APART); with that fact unread it answered as
+#   below.
 #   Before T469APART (FLOW.toml then waived the expectation). kore.k reads a one-way fact from injective{}()
 #   at a function symbol only at one that carries no hook and heads no no-claim equation (rule
 #   t801-unless-equated-one-way, kk:t801-injective-function-symbol's default); at r|-> t469's default
@@ -59,7 +59,9 @@
 #   mutation waiver, FLOW.toml); before, the mutant differed from what kore.k reached, a ticket against
 #   finals, not two readings parting. The readings of injective-attribute give one end here, and
 #   with the default empty-range-no-value (row rangemap-empty-range-element) at every argument, since r|->
-#   has no value at an empty or reversed range and (1) makes it injective at the proper ones. Until
+#   has no value at an empty or reversed range and (1) makes it injective at the proper ones (a Range
+#   element no constructor builds aside, kk:t761-library-constructor-sorts (5), where r|->'s value is
+#   unstated and kore.k answers KK-WAVE0-S2-RANGE-ARG, measured, T469FIX). Until
 #   T469APART t423-condnf-unread-split-taken differed here from what kore.k reached (a conditioned list
 #   against the ticket) and from this end, and rested on a mutation waiver while_waived c1784; since,
 #   the verdict is apart under both, and that waiver stands on its own argument: wherever
