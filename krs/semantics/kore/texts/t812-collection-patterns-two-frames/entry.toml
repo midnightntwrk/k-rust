@@ -135,3 +135,7 @@ text = "K 7.1.337, not recorded in evidence.json (a text entry has no backend ro
 [[note]]
 implementation = "llvm"
 text = "K 7.1.337, not recorded in evidence.json. kompile --backend llvm --enable-search refuses the text, exit 113, with the message '[Error] Internal: Could not find binding for variable while compiling pattern matching. (MatchingException: ...)' at the rule of l (t812-collection-patterns-two-frames.k:11). Kompiled each in a text of its own, with the declarations of its symbols, the rules of s, se, lh and lm are each refused with the same internal error (s and se together refused at s's rule). The error is internal: it names no sentence of K's text and no condition the rule fails."
+
+[[note]]
+implementation = "kore.k"
+text = "At a Set cell collection's sort, [ruling.kore] (3) defers to kk:t207-hook-result-sort's point (5), which KCore's registry decides hook-carries (row hook-at-declared-sort): one Set theory for library and cell Sets, idempotence left out at both. Under that default a Set cell collection's concatenation is the library Set's, so (3)'s reading carries over unchanged: a pattern of two or more frames matches every split of the collection into disjoint parts, after t35's idem erratum is dropped, the elements being finite sets of instances (kk:t405-hook-attribute [ruling.kore] (5)). Under t207's reading dedup, overlapping splits would match too. kore.k reads it so since MULTIFRAME2 (KRS, 2026-11-30), with a control and a dedup mutant."
