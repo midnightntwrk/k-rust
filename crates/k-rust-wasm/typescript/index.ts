@@ -258,7 +258,7 @@ export interface BackendCapabilities {
   stopCount: boolean
   /** `execute`, every search and `prove` take `readingMode` and report `readings`. */
   readingModes: boolean
-  /** `execute`, `search` and `searchPaths` take `startReadings`, the readings their start state rests on. */
+  /** `execute` and every search take `startReadings`, the readings their start state rests on. */
   startReadings: boolean
   /** The SHA-256 (64 lowercase hex digits) of the UTF-8 bytes of krust's canonical open-parameter registry text, compiled into the build (one `name=...` line per parameter, each ending in a newline); not the bytes of KCore's `kcore/open-points.toml`. With the reading mode, the identity a stored result resting on readings is keyed on. */
   registrySha256: string
@@ -1304,7 +1304,7 @@ export interface SearchOptions {
   readingMode?: ReadingMode
   /**
    * The readings the start state's own content rests on, as `ExecuteOptions.startReadings`
-   * states them. Only `search` and `searchPaths` read it.
+   * states them. Every search reads it, a pattern search included.
    */
   startReadings?: ParameterReading[]
   schemaVersion?: number
