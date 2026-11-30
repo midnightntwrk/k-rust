@@ -1,0 +1,19 @@
+[]
+module C1221-KSPLITGATE3-T423-UNREAD-SORT-BEARS
+  sort SortS{} []
+  // no symbol carries an attribute
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lble{}() : SortS{} []
+  // a, b and e denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  // a is apart from b and from e; no sentence names b against e
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lble{}())) []
+  // S has at most two elements: a sentence at S that applies no symbol
+  axiom{R} \forall{R} (X:SortS{}, \forall{R} (Y:SortS{}, \forall{R} (Z:SortS{}, \or{R} (\equals{SortS{}, R} (X:SortS{}, Y:SortS{}), \equals{SortS{}, R} (Y:SortS{}, Z:SortS{}), \equals{SortS{}, R} (X:SortS{}, Z:SortS{}))))) []
+  // b steps to a; the start is e
+  axiom{} \rewrites{SortS{}} (Lblb{}(), Lbla{}()) []
+endmodule []

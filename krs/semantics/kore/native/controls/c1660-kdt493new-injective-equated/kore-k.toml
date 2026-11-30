@@ -48,9 +48,15 @@
 #     \ceil{..}(..)).
 #   So the end is those two finals in every model under the default (in the one-way model above the
 #   first denotes {2}, k(b)'s element, and the second nothing; in the other two the first nothing, and
-#   the second nothing where a loops and {0} where it is final). kore.k computes it by section 5b's split at a left side with the state's head (KDC26), and
-#   again at a: rules [t423-condnf-split], [t13-condnf-cut-apart], [t14-condnf-decided],
-#   [t423-condnf-final]. Until CTL9 this control expected the interim unsupported("KK-WAVE0-L3-UNSTATED").
+#   the second nothing where a loops and {0} where it is final). From KDC26 to SPLITGATE2 kore.k
+#   computed it by section 5b's split at a left side with the state's head, and again at a: rules
+#   [t423-condnf-split], [t13-condnf-cut-apart], [t14-condnf-decided], [t423-condnf-final]. Until CTL9
+#   this control expected the interim unsupported("KK-WAVE0-L3-UNSTATED"), and since SPLITGATE2 kore.k
+#   answers it again (FLOW.toml's waiver, k-rust-a8's ruling (B) of 2026-11-30): the equation k(c) = a,
+#   which no reader takes (k is no function), applies k and a, and rule [t423-condnf-unread] keeps the
+#   ticket where such a sentence may bear on the fact. It bears on none here: every model named in this
+#   argument satisfies it (k(2) = {0} = a on {0, 1, 2}; k(4) = {0, 3} = a on {0, .., 4}), so the end
+#   stays the list.
 #   So t493's point bears, and the strict end is open on it. In default mode the end is the conditioned
 #   list, the [default_end] below. The mutation t493-injectivity-axiom-taken, which is also the default
 #   with its criterion ignored, makes k one way, and the end the finals k(b), which is not that list

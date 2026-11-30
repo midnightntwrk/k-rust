@@ -773,6 +773,20 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// `ground_defined_in_scope` under the decided readings, and the entry is dropped.
 /// `power_domain_in_every_reading` and `length_bound` stay pinned; every other entry is
 /// unchanged.
+///
+/// The re-pin for frontend readings (2026-11-30; k-rust `5a37d91563`, re-pinned by e1 in
+/// `a586357c51`, re-derived here as the standing decision above directs): `excluded`
+/// (`instance_normal`), `value_production_ceil_equations`, `ceil_theory_instance` and
+/// `observation plain` each gain one guard for an axiom that lists a reading of its K text
+/// (`RuleAttributes::frontend_readings`, kk:t440's `hookless-token-beyond-regex`), treated as an
+/// axiom holding an open literal already is. Re-derived: each guard only removes a conclusion,
+/// so no end becomes data that was not. `excluded` never excludes such an axiom, so it still
+/// blocks instance-normality; `value_production_ceil_equations` answers `None` (opaque) and
+/// `ceil_theory_instance` skips its instance, so the definedness obligation stays (in a
+/// default-mode scope the two take the reading and record it instead); `observation plain`
+/// keeps the axiom out of its catalogs, so `canonical_role_domains` and the selector forward
+/// check decline and fields and inverses lose only positive facts. A definition with no such
+/// axiom is judged as before. The four digests are change triggers, replaced, not evidence.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");

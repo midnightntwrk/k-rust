@@ -135,6 +135,13 @@
 //      server rejects its own execute state too. (The server's KORE JSON reader takes \dv strings
 //      of Latin-1 characters only, haskell-backend kore-rpc-types Kore/Syntax/Json/Types.hs
 //      checkLatin1Range; the measurement above is what this rests on.)
+//      A solution the server fails on (execute answers kore-rpc's Runtime error, code -32002) is
+//      could-not-apply `backend-internal-error:` too, its code and message kept: the backend fails
+//      on a state of its own making. Established by measurement: c115, c134, c1511 and c1512, each
+//      a constrained solution whose predicate is a \not(\equals ..), sent three times each, each on
+//      a fresh server (2026-11-30), gave that error at that execute every time, its data byte-equal
+//      but for the work directory's name. Any other error of the execute is no answer (exit 1),
+//      since nothing establishes that it is the backend's and not the host's.
 //      A FINAL search that answers \bottom (no solution) states no final, which this leg cannot
 //      claim of a ground start; kore-exec answers so on a theory with no rewrite axiom
 //      (c111-guard-hookless-items). So the start itself is then given to the server's `execute` at
@@ -183,7 +190,8 @@
 //                        step 0 rewrote it, or after the rewrites before one step 0 refused) or an
 //                        RPC error on PGM's simplify; `backend-internal-error:` kore-exec's report
 //                        of an internal error, the server's refusal of a solution of its own
-//                        backend's search as input (step 4), or the backend's two replies
+//                        backend's search as input or its Runtime error on one (step 4), or the
+//                        backend's two replies
 //                        disagreeing on the end (UNDECIDED, step 4);
 //                        `adapter-cannot-hold-constrained-final:` a
 //                        solution whose predicate is at another sort than the end's, which the
@@ -466,7 +474,8 @@ export type Answer =
 //                           refuses PGM's simplify;
 //   backend-internal-error: the backend's own report of an internal error on the text, or the
 //                           backend contradicting itself: its server refuses a solution its own
-//                           search gave, or its two replies disagree on the end (UNDECIDED);
+//                           search gave or fails on one (Runtime error), or its two replies
+//                           disagree on the end (UNDECIDED);
 //   adapter-cannot-hold-constrained-final: a solution's predicate at another sort than the end's,
 //                           which this adapter cannot write at the end's sort (step 3);
 //   adapter-refused:        the adapter's own reading or rewriting of the request stops it where
@@ -631,6 +640,9 @@ export const FINALS_UNDER_PREDICATE = "finals-under-predicate";
 export const VACUOUS = "vacuous";
 // JSON-RPC's code for params the server could not take (header, step 4).
 export const INVALID_PARAMS = -32602;
+// kore-rpc's code for a failure of its own while it answers a request, "Runtime error" (header,
+// step 4).
+export const KORE_RPC_RUNTIME_ERROR = -32002;
 
 const onStart = (a: Answer): Answer => (a.end === "unavailable" ? a : { ...a, readings: [START_READING] });
 
@@ -760,13 +772,25 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
   for (const [i, { json, constrained }] of states.entries()) {
     const next = await r.backend.execute(json, 1);
     if (isHalt(next)) return haltAnswer(next, `the reference's execute of solution ${i} at max-depth 1`);
+    const given = constrained
+      ? "its configuration under its predicate, as kore-exec gave both, conjoined at the end's sort and read against MODULE there"
+      : "passed on as kore-exec gave it";
     // The server refuses, as input, a solution its own backend's search gave (header, step 4: c820).
     if (next.error?.code === INVALID_PARAMS) {
-      const given = constrained
-        ? "its configuration under its predicate, as kore-exec gave both, conjoined at the end's sort and read against MODULE there"
-        : "passed on as kore-exec gave it";
       return couldNotApply(
         `${BACKEND_INTERNAL_ERROR} the server refuses solution ${i} of kore-exec's own search, ${given}: its execute at max-depth 1 answers Invalid params ` +
+          `(${JSON.stringify({ code: next.error.code, message: next.error.message })})`,
+      );
+    }
+    // The server fails on a solution its own backend's search gave: kore-rpc's RuntimeError (header,
+    // step 4: c1511). Established, not assumed: c115, c134, c1511 and c1512 each sent three times,
+    // each on a fresh server (2026-11-30), gave this error at this execute every time, its data
+    // byte-equal but for the work directory's name. So it is the backend's observation of its own
+    // failure, not a host's, and its code and message are kept. Any other error here stays no
+    // answer: nothing establishes it.
+    if (next.error?.code === KORE_RPC_RUNTIME_ERROR) {
+      return couldNotApply(
+        `${BACKEND_INTERNAL_ERROR} the server fails on solution ${i} of kore-exec's own search, ${given}: its execute at max-depth 1 answers Runtime error ` +
           `(${JSON.stringify({ code: next.error.code, message: next.error.message })})`,
       );
     }

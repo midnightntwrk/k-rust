@@ -13,9 +13,10 @@
 //! mode, where k-rust takes its own value for every open application.
 //! The chooser's count of the open values each class's sites took (`choice_sampling::take_counts`)
 //! is read apart for the compilation and the run: a probe's class takes one under some seed, and
-//! a control's run takes none. The classes and sites the chooser has no other value for
-//! (`literal`, `String2Token` naming no element; `k_rust_backend::choice_sampling`) are asserted
-//! marked and unchanged under every seed instead.
+//! a control's run takes none. The class the chooser has no other value for (`literal`;
+//! `k_rust_backend::choice_sampling`) is run as a control, unchanged under every seed. (Moved:
+//! `String2Token` naming no element was an exempt `outside-domain` site, asserted marked; it is
+//! the open point string-to-token-no-element, a reading, and its program is a control.)
 //!
 //! The member `choice` gives of two or more items and the order of `keys_list`, `values` and
 //! `Set2List` are no mark: they are the open point collection-member-order
@@ -187,11 +188,12 @@ module MAIN
 endmodule
 "#;
 
-/// The classes and sites the chooser leaves at k-rust's value, each with its reason
+/// The class the chooser leaves at k-rust's value, with its reason
 /// (`k_rust_backend::choice_sampling`): a literal's element (`literal`, a machine integer its
-/// width cannot hold: fixed when the definition is loaded), and `String2Token` of a text naming
-/// no element of its sort (`outside-domain`: a value of the declared sort is a token its lexical
-/// syntax admits, which the arguments do not give).
+/// width cannot hold: fixed when the definition is loaded); and `String2Token` of a text naming
+/// no element of its sort, the open point string-to-token-no-element
+/// (kk:t529-string2token-hooked-sort), whose default `unnamed-element` a default-mode run
+/// records, leaving the application unevaluated, which no seed changes.
 const EXEMPT: &str = r#"
 module MAIN
   imports INT
@@ -322,6 +324,10 @@ const CONTROLS: &[Program] = &[
     // float-zero-divisor's point and the floor of an infinity float-floor-infinity's, each a
     // recorded registry reading (signed-limits), not a determined value.
     program("literal", EXEMPT, "inf(0)"),
+    // Moved from the exempt programs, where it was an `outside-domain` mark the chooser had no
+    // other value for: it reads `unnamed-element` of string-to-token-no-element, recorded and no
+    // class.
+    program("string-to-token-no-element", EXEMPT, r#"tok("x")"#),
     program("outside-domain", GAP, "sub(0)"),
     program("outside-domain", GAP, "fnd(0)"),
     program("outside-domain", GAP, "rpl(0)"),
@@ -331,11 +337,10 @@ const CONTROLS: &[Program] = &[
     program("outside-domain", GAP, "skip(10)"),
 ];
 
-/// Programs whose run reads a value of a class, or a site, the chooser exempts ([`EXEMPT`]).
-/// `wide(0)` reads a machine-integer literal its width cannot hold, which is no chosen value but
-/// the reading `residue` of the parameter mint-literal-out-of-range (`k_rust_backend::literal`):
-/// its run lists no mark, and the chooser takes no other value of it.
-const EXEMPTED: &[Program] = &[program("outside-domain", EXEMPT, r#"tok("x")"#)];
+// No program reads a site the chooser exempts, so no exempt-program list is kept: `tok("x")`, the
+// last, is a control since string-to-token-no-element (above). `wide(0)` reads a
+// machine-integer literal its width cannot hold, which is no chosen value but the reading
+// `residue` of the parameter mint-literal-out-of-range (`k_rust_backend::literal`).
 
 const SEEDS: [u64; 3] = [1, 2, 3];
 
@@ -544,31 +549,6 @@ fn no_seed_changes_a_control_probe() {
                 choices.run.is_empty(),
                 "{context}: seed {seed}'s run takes {:?}",
                 choices.run
-            );
-        }
-    }
-}
-
-/// Every exempt program's default run lists its class's mark, and no seed changes it or takes a
-/// value of the class: the chooser has no other value for it ([`EXEMPT`]), so a harness over
-/// unmarked runs tests nothing for it, and its mark is the run's only record.
-#[test]
-fn exempt_classes_are_marked_and_no_seed_takes_another_value_of_them() {
-    for exempt in EXEMPTED {
-        let context = format!("{} ({} exempt)", exempt.program, exempt.class);
-        let default = run(exempt, None);
-        assert!(!default.leaves.is_empty(), "{context}: {default:#?}");
-        assert!(
-            default.classes.contains(exempt.class),
-            "{context}: the default run lists the class: {default:#?}"
-        );
-        for seed in SEEDS {
-            let (seeded, choices) = run_counting(exempt, Some(seed));
-            assert_eq!(seeded, default, "{context}: seed {seed} changes the run");
-            assert!(
-                !choices.compile.contains_key(exempt.class)
-                    && !choices.run.contains_key(exempt.class),
-                "{context}: seed {seed} takes a value of the class: {choices:?}"
             );
         }
     }

@@ -1580,15 +1580,25 @@ fn a_grammar_mutant_that_rejects_an_accepted_case_is_killed() {
 }
 
 /// A halt of lexing is no rejection (kink/trust.md, "What a grammar kill trusts"). calc with a
-/// token sort `Digit ::= "7" [token]` beside `Int`: a literal without `prec` lexes before a regex,
-/// so nothing halts. The mutant writes the literal `"1" [token, prec(1)]` instead, which `Int`'s
-/// regex matches at its whole length at `prec(2)`, so k-rust stops lexing a program that writes
-/// `1`, taking no reading of the token (`ParseError::LexingHalt`,
-/// `kk:t433-literal-own-prec-before-regex`). The mutant compiles and the baseline accepts
-/// `1 + 2`, so a rejection would be a `mutant-rejects` kill; the halt is `refused`, `unknown`
-/// (`grammar-mutant-refuses`, `inputs`/`lexing-halt`), while a case without the token parses
-/// alike. A specification that writes the literal so refuses the program `inputs`/`lexing-halt`,
-/// and its `rejected = "parse"` statement is not met.
+/// token sort `Digit ::= "7" [token]` and a token sort `Mark ::= "(" [token, prec(-1)]`: the
+/// literal `(` is written by the bracket's keyword, at precedence 0, and by `Mark` at -1, so it
+/// lexes as the keyword alone (KCore rel51, `literal-keyword-and-token-production`,
+/// `per-production-token`: the higher precedence is tried first). The mutant writes
+/// `Digit ::= "(" [token]` instead: the keyword and `Digit`'s token then share the highest
+/// precedence, 0, which orders neither, while `Mark` gives the literal another, so k-rust stops
+/// lexing a program that writes `(`, taking no reading of the choice (`ParseError::LexingHalt`,
+/// `kk:t431-literal-keyword-and-token`; docs/compatibility.md, "The tie stops lexing only where
+/// another production gives the literal another precedence"). A tie stops a sentence that writes
+/// the literal too, and no sentence of calc writes `(`, so the mutant compiles; the baseline
+/// accepts `(1 + 2)`, so a rejection would be a `mutant-rejects` kill. The halt is `refused`,
+/// `unknown` (`grammar-mutant-refuses`, `inputs`/`lexing-halt`), while a case without the token,
+/// `1 + 2`, parses alike. A specification that writes the literal so refuses the program
+/// `inputs`/`lexing-halt`, and its `rejected = "parse"` statement is not met.
+///
+/// Until KCore rel51 the case was `Digit ::= "1" [token, prec(1)]` beside `Int`'s regex at
+/// `prec(2)` (`kk:t433-literal-own-prec-before-regex`), at which k-rust stopped; rel51 decides that
+/// row literal-first (`literal-own-prec-below-regex`), so the literal lexes ahead of the regex and
+/// nothing halts there.
 #[test]
 fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
     use serde_json::json;
@@ -1596,7 +1606,7 @@ fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
         CALC_K.replacen(
             "  syntax Exp ::= Int\n",
             &format!(
-                "  syntax Digit ::= {literal}\n  syntax Exp ::= Int\n               | Digit\n"
+                "  syntax Mark ::= \"(\" [token, prec(-1)]\n  syntax Digit ::= {literal}\n  syntax Exp ::= Int\n               | Digit\n"
             ),
             1,
         )
@@ -1607,8 +1617,8 @@ fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
         &dir.join("FLOW.toml"),
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
          [stop]\nbefore = [\"CALC.add\"]\n\n\
-         [[program]]\nid = \"halts\"\ntext = \"1 + 2\"\n\n\
-         [[program]]\nid = \"lexes\"\ntext = \"2 + 3\"\n",
+         [[program]]\nid = \"halts\"\ntext = \"(1 + 2)\"\n\n\
+         [[program]]\nid = \"lexes\"\ntext = \"1 + 2\"\n",
     );
     let manifest = dir.join("FLOW.toml");
     let mutations = dir.join("MUTATIONS.toml");
@@ -1616,7 +1626,7 @@ fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
         &mutations,
         &one_edit(
             "halting-literal",
-            "  find = \"\\\"7\\\" [token]\"\n  replace = \"\\\"1\\\" [token, prec(1)]\"",
+            "  find = \"\\\"7\\\" [token]\"\n  replace = \"\\\"(\\\" [token]\"",
         ),
     );
     let (check, _) = check_list(&manifest, &mutations, None);
@@ -1655,19 +1665,19 @@ fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
     );
     let detail = halts["detail"].as_str().unwrap();
     assert!(
-        detail.contains("inputs/lexing-halt") && detail.contains("stopped at the token \"1\""),
+        detail.contains("inputs/lexing-halt") && detail.contains("stopped at the token \"(\""),
         "{halting:#}"
     );
     assert_eq!(halting["grammar"][1]["reparse"], "same", "{halting:#}");
     // The specification itself writing the literal so: the program that writes `1` is refused
     // `inputs`/`lexing-halt`, so its statement that it must be rejected at parse is not met.
     let spec = scratch("admit-grammar-halt");
-    write(&spec.join("calc.k"), &digit("\"1\" [token, prec(1)]"));
+    write(&spec.join("calc.k"), &digit("\"(\" [token]"));
     write(
         &spec.join("FLOW.toml"),
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
-         [[program]]\nid = \"halts\"\ntext = \"1 + 2\"\nexpect = { rejected = \"parse\" }\n\n\
-         [[program]]\nid = \"lexes\"\ntext = \"2 + 3\"\n",
+         [[program]]\nid = \"halts\"\ntext = \"(1 + 2)\"\nexpect = { rejected = \"parse\" }\n\n\
+         [[program]]\nid = \"lexes\"\ntext = \"1 + 2\"\n",
     );
     let admission = admit_manifest(&spec.join("FLOW.toml"));
     assert!(
