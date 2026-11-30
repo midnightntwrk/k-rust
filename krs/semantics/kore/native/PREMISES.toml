@@ -694,9 +694,9 @@ t38-no-frame-sub-map-taken = ["collections"]
 t38-pairs-path-symbols-taken = ["collections"]
 # KDCOLLSET: the library Set sort's pattern left on the ticket, against t38 reason (6).
 t38-set-unruled-taken = ["collections"]
-# KDCOLLSET2: a Set pattern of two frames read as at Map; an item taken twice (the union at an item in
-# common, against t35's nilpotence); a Set cell collection's pattern matched without t207 (5)'s row.
-t38-set-two-frames-taken = ["collections"]
+# KDCOLLSET2: an item taken twice (the union at an item in common, against t35's nilpotence); a Set cell
+# collection's pattern matched without t207 (5)'s row. (Its t38-set-two-frames-taken, a Set pattern of two
+# frames read as at Map, is the reading kk:t812 rules: dropped by MULTIFRAME.)
 t38-set-item-twice-taken = ["collections"]
 # S2FHOST (kore.k, FLOATZERO, fS2fStr): an evidence mutant of the settled kk:t470-string2float-off-syntax,
 # LLVM's measured value at " 1.0" (t470's note), no reading of the text.
@@ -706,6 +706,12 @@ t470-mpfr-read-evidence = ["hooks"]
 t38-list-order-ignored-taken = ["collections"]
 t38-list-frame-wrong-end-taken = ["collections"]
 t38-list-no-frame-prefix-taken = ["collections"]
+# MULTIFRAME (kk:t812-collection-patterns-two-frames [ruling.kore] (2), (3)): a List frame before another
+# frame given only the first cut, only the last, or no empty piece; two Set frames sharing items (idem).
+t812-list-first-cut-taken = ["collections"]
+t812-list-longest-cut-taken = ["collections"]
+t812-list-nonempty-piece-taken = ["collections"]
+t812-set-frames-overlap-taken = ["collections"]
 # KDDEFGAPS: t307's evaluates-to-true at a predicate requires at Bool (the requires never holds).
 t307-evaluates-to-true-taken = ["defaults"]
 # T806: misreadings of kk:t806-rangemap-non-int-arguments (settled, no readings) at the RANGEMAP hooks;

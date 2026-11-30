@@ -4763,14 +4763,6 @@ misunderstanding = "a Set pattern in a rule's left side is unruled, the statemen
   replace = '''rule [t38-set-library-only]: lhsRoleBy(collSet, true, _:String) => roleOther'''
 
 [[mutation]]
-id = "t38-set-two-frames-taken"
-misunderstanding = "a Set pattern of two frame variables is read as kk:t38-collection-patterns [ruling.kore] (3) reads a Map pattern of two, every split of the set's items between the two frames (against kk:t38-collection-patterns, settled: its statement names one frame variable, [ruling] reason (6) reads that statement at the library's Set sort, and [ruling.kore] (3) rules two frames at Map only, from kk:t36-map-concat; no entry rules a Set pattern of two frames, so kore.k leaves it on the gate's ticket, the answer [ruling.kore] (4) states for an executor that does not match a pattern of several frames). The edit is at the labelled rule t38-set-two-frames-unread (kore.k section 12, framesRuled), which admits a Set pattern of any number of frames. native/controls/c1983-kdcollset-t38-set-two-frames kills it: a(S1 S2) => b(S1) at a(SetItem(1) SetItem(2)) ends unsupported(\"KK-WAVE0-S2-HOOK-LHS\"); taken, the four finals b(.Set), b(SetItem(1)), b(SetItem(2)) and b(SetItem(1) SetItem(2)), as c278-n16-map-two-frames at Map. c1981 does not move (one frame) (krust krun of the mutant's own kcompile, answer.ts, KDCOLLSET2) [premise: collections]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t38-set-two-frames-unread]: framesRuled(collSet, pp(_, Fs:List, _)) => size(Fs) <=Int 1'''
-  replace = '''rule [t38-set-two-frames-unread]: framesRuled(collSet, pp(_, _:List, _)) => true'''
-
-[[mutation]]
 id = "t38-set-item-twice-taken"
 misunderstanding = "at the library's Set sort a concatenation of sets with an item in common has the union as its value, as the idem attribute of _Set_ read as S S = S at every set would give, so a Set pattern's element patterns may take one item more than once and a frame may hold an item an element pattern takes (against kk:t35-set-concat-overlap, settled: the sets are nilpotent, S T has no value where S and T have an item in common, and the idem attribute states no value there, its reasons (3)-(5) and (7); kk:t38-collection-patterns [ruling] reason (6): SetItem(P1) .. SetItem(Pn) S denotes a set exactly where the Pi's values are pairwise distinct items of it and S is the set of the rest). The edit is at pick's second rule (kore.k section 12, unlabelled, shared with the Map matcher), which at a Set sort only adds, beside each assignment of an element pattern to an item, the same assignment with the item left among the items still to place, so a later element pattern may take it again and a frame keeps it: an element pattern beside a frame then also binds the frame to the whole set. The Map matcher does not move (c278, c1900, c1901, c1903, c1980 equal). native/controls/c1984-kdcollset2-t38-set-item-once kills it: a(SetItem(X) SetItem(Y)) => b(X, Y) at a(SetItem(1)) ends {a(SetItem(1))}, taken {b(1, 1)}; native/controls/c1981-kdcollset-t38-set-elem-beside-frame too (four finals, b(1, SetItem(1) SetItem(2)) and b(2, SetItem(1) SetItem(2)) added) and c1982-kdcollset-t38-set-empty-frame ({b(.Set), b(SetItem(1))}) (krust krun of the mutant's own kcompile, answer.ts, KDCOLLSET2) [premise: collections]"
   [[mutation.edit]]
@@ -4816,6 +4808,47 @@ misunderstanding = "a List pattern of element patterns and no frame matches ever
   file = "kore.k"
   find = '''rule [t38-list-no-frame-same-order]: listWalk(Fa, RB, OW, .List, Ts, A, M) => frames(Fa, RB, OW, .List, Ts, A, M)'''
   replace = '''rule [t38-list-no-frame-same-order]: listWalk(Fa, RB, OW, .List, _:List, A, M) => frames(Fa, RB, OW, .List, .List, A, M)'''
+
+[[mutation]]
+id = "t812-list-first-cut-taken"
+misunderstanding = "a List pattern's frame with another frame after it takes the shortest piece only, no item, as a matcher that stops at its first cut does, the later parts taking the rest (against kk:t812-collection-patterns-two-frames [ruling.kore] (2), settled: a concatenation of element patterns and frames denotes a list exactly at the valuations that cut it into consecutive pieces in written order, every such cut, each frame a run of items possibly empty; (4): the rule gives a successor at each). The edit is at the labelled rule t812-list-frame-each-cut (kore.k section 12, listCut), which goes on with the empty piece and drops the longer ones. native/controls/c1909-kdlistpat-t38-list-two-frames kills it: a(L1 L2) => b(L1) at a(ListItem(1) ListItem(2)) ends {b(.List), b(ListItem(1)), b(ListItem(1) ListItem(2))}, taken {b(.List)}; native/controls/c3235-kdmultiframe-t812-list-three-frames too (six finals, taken the three with L1 = .List) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M))'''
+  replace = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M)'''
+
+[[mutation]]
+id = "t812-list-longest-cut-taken"
+misunderstanding = "a List pattern's frame with another frame after it takes the longest piece, every item left, as a greedy matcher does, the later parts matched against what remains (against kk:t812-collection-patterns-two-frames [ruling.kore] (2), settled: every cut into consecutive pieces in written order is a valuation, and (4) a successor at each). The edit is at the labelled rule t812-list-frame-each-cut (kore.k section 12, listCut), which drops each shorter piece and keeps only the last cut. native/controls/c1909-kdlistpat-t38-list-two-frames kills it: {b(.List), b(ListItem(1)), b(ListItem(1) ListItem(2))}, taken {b(ListItem(1) ListItem(2))}; native/controls/c3235-kdmultiframe-t812-list-three-frames too: six finals, taken L1 takes all three items, no item is left for ListItem(X), no valuation, and the end is the start final [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M))'''
+  replace = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, M)'''
+
+[[mutation]]
+id = "t812-list-nonempty-piece-taken"
+misunderstanding = "a List pattern's frame with another frame after it must take at least one item, the cuts that give it the empty list dropped, as if each frame stood for a non-empty run (against kk:t812-collection-patterns-two-frames [ruling.kore] (2), settled: each frame a run of consecutive items, possibly empty, concat having .List as its unit, kk:t34-collection-values [ruling.kore] (2)(b)). It differs from t38-empty-frame-apart-taken, which makes every frame non-empty at frameMatch: this one keeps the last frame's empty piece and drops only the empty cut of a frame before another. The edit is at the labelled rule t812-list-frame-each-cut (kore.k section 12, listCut), which skips the alternative where the frame's piece is empty. native/controls/c1909-kdlistpat-t38-list-two-frames kills it: {b(.List), b(ListItem(1)), b(ListItem(1) ListItem(2))}, taken {b(ListItem(1)), b(ListItem(1) ListItem(2))}; native/controls/c3235-kdmultiframe-t812-list-three-frames too (six finals, taken one, b(ListItem(1), ListItem(2), 3, .List)) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M))'''
+  replace = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, #if In ==K .List #then M #else listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M) #fi)'''
+
+[[mutation]]
+id = "t812-set-frames-overlap-taken"
+misunderstanding = "at the library's Set sort two frames of a Set pattern may share items, the concatenation of sets with an item in common read as their union, as the idem attribute kompile writes on _Set_ read as S S = S would give, so each item left is in the first frame, the second, or both (against kk:t812-collection-patterns-two-frames [ruling.kore] (3), settled: without the idempotency erratum, kk:t35-set-concat-overlap [ruling.kore] (3)-(4), concat has no value at two sets with an item in common, so the frames split the items left into disjoint parts, each in exactly one, k^(n-e) valuations). The edit is at the labelled rule t812-frames-disjoint-split (kore.k section 12, frameSplit, shared with the Map matcher), which at a Set sort only also gives each item to both the frame and those after it. native/controls/c3236-kdmultiframe-t812-set-two-frames-three-items kills it: a(S1 S2) => b(S1, S2) at a(SetItem(1) SetItem(2) SetItem(3)) ends the eight disjoint splits, taken 27 finals (b(SetItem(1), SetItem(1) SetItem(2) SetItem(3)) among them). c1983 does not (its right side shows S1 only, whose values are the same four) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t812-frames-disjoint-split]: frameSplit(Fa, RB, OW, F:KorePattern, Fs, ListItem(X) R, In, Out, A, M)
+    => frameSplit(Fa, RB, OW, F, Fs, R, In ListItem(X), Out, A, frameSplit(Fa, RB, OW, F, Fs, R, In, Out ListItem(X), A, M))'''
+  replace = '''rule [t812-frames-disjoint-split]: frameSplit(Fa, rb(G:KoreSymbolId, U:ElemOf), OW, F:KorePattern, Fs, ListItem(X) R, In, Out, A, M)
+    => frameSplit(Fa, rb(G, U), OW, F, Fs, R, In ListItem(X), Out, A, frameSplit(Fa, rb(G, U), OW, F, Fs, R, In, Out ListItem(X), A,
+         #if collKindOf(hookOf(cxAtOf(Fa), G)) ==K collSet #then frameSplit(Fa, rb(G, U), OW, F, Fs, R, In ListItem(X), Out ListItem(X), A, M) #else M #fi))'''
 
 [[mutation]]
 id = "t307-evaluates-to-true-taken"
