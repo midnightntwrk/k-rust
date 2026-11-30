@@ -4975,3 +4975,19 @@ misunderstanding = "kk:t764-array-sort's reading maps is taken: two arrays are o
   file = "kore.k"
   find = '''rule [t764-rest-keeps-models]: t764MapsAt(_:Facts, _:KoreSymbolId) => false'''
   replace = '''rule [t764-rest-keeps-models]: t764MapsAt(Fa:Facts, C:KoreSymbolId) => t764ArrHead(Fa, C) andBool valuedAt(Fa, C)'''
+
+[[mutation]]
+id = "t794-role-by-sort-key-taken"
+misunderstanding = "A collection sort's unit is the symbol its unit{}() key names, so a sort that carries no unit{}() key has no unit to write its empty value with, whatever symbol of the text is hooked with its domain's unit hook, against kk:t794-collection-sort-keys (settled): the keys concat{}(), element{}() and unit{}() of a sort state no sentence, unit{}() is read by no convention, and a text with it removed means what it meant; kk:t34-collection-values [ruling.kore] (2) takes the unit as the symbol at the sort declared with the unit hook. The edit is at rule [t794-role-by-hook] (kore.k section 12, roleSym): at the unit role, a sort whose declaration carries no unit{}() key gets none (noElem), the reading of the sort's keys that KDSMALL2 retired. native/controls/c2508-kdsmall2-t794-unit-by-hook kills it (measured 2026-11-30 by krust 48414cea98 krun of the mutant's own kcompile on mac-worker and answer.ts --expect, SMALL2W): c292's text without T's unit{}() key, nil hooked SET.unit; the end is c292's finals, the empty sets written nil; taken, unwritable(\"SortT{}\", \"kk:t503-set-difference-intersection\") at sdiff({1, 2}, {1, 2}), an end of another kind (no writing in the text's symbols), not a ticket [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, keys_list(Sy), noElem)'''
+  replace = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => #if R ==K roleUnit andBool notBool hasNamed({At:Map [ N ] orDefault .List}:>List, #token("unit", "KoreId")) #then noElem #else roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, keys_list(Sy), noElem) #fi'''
+
+[[mutation]]
+id = "unit-undeclared-marks-erratum"
+misunderstanding = "An attribute unit{}(e{}()) whose e is declared nowhere still marks its symbol as carrying a unit at kk:t100-ctor-unit [ruling.kore] (4)'s erratum condition, so the sentences of (4)(a)'s and (b)'s form at that symbol are left out of the theory as t100's errata (no reading of an entry: a plausible wrong implementation, k-rust-a8 2026-11-30), against k-rust-a8's ruling of 2026-11-30 retiring KK-UNIT-UNDECLARED: an attribute that names nothing states nothing, and the text means exactly the text without it, so those sentences are facts. The edit is rule [a8-unit-undeclared-no-mark] (kore.k, markOf), which gives markNamed. native/controls/c2793-kdsmall2-unit-undeclared-facts kills it (measured 2026-11-30 by krust 48414cea98 krun of the mutant's own kcompile and answer.ts --expect, SMALL2W): c99-kerr-t100-unit-unruled's text with plus's unit naming the undeclared Lbly and without its no-junk axiom, start plus(x, x), rule x => .E; the end is {plus(x, x)}, plus terms apart from x by the fact (4)(a)'s form states; taken, that fact is left out, plus(x, x) is no longer stated apart from x, and the end is c99's conditioned list, plus(x, x) under \\not(x) and .E under \\ceil(\\and(plus(x, x), x)), a value, not a ticket (with the no-junk axiom kept the taken run answers KK-WAVE0-L3-UNSTATED, measured). c104 and c108 do not tell it (both measured at their ends under it) [premise: errata]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [a8-unit-undeclared-no-mark]: markOf(false) => markNone'''
+  replace = '''rule [a8-unit-undeclared-no-mark]: markOf(false) => markNamed'''

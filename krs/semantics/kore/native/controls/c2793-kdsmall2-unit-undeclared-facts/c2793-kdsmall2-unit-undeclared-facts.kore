@@ -1,0 +1,23 @@
+[]
+module C2793-KDSMALL2-UNIT-UNDECLARED-FACTS
+  // c99-kerr-t100-unit-unruled's text, with plus's unit attribute naming Lbly, a symbol declared
+  // nowhere (c104-kerr-unit-undeclared's attribute), and its rewrite axiom x => .E, without its
+  // no-junk axiom (Exp's \or of .E, the plus terms and x)
+  sort SortExp{} []
+  symbol Lbl'Stop'E{}() : SortExp{} []
+  symbol Lblplus{}(SortExp{}, SortExp{}) : SortExp{} [unit{}(Lbly{}())]
+  symbol Lblx{}() : SortExp{} []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbl'Stop'E{}())) [functional{}()]
+  // t100 (4)(a)'s form, the conjuncts exchanged, at a plus whose unit names nothing: a fact
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblplus{}(Y0:SortExp{}, Y1:SortExp{}))) [constructor{}()]
+  // neither .E nor x carries unit{}(): a fact
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblx{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblplus{}(K0:SortExp{}, K1:SortExp{}))) [functional{}()]
+  // t100 (4)(b)'s form at that plus: a fact
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblplus{}(Y0:SortExp{}, Y1:SortExp{})), Lblplus{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}), \and{SortExp{}} (X1:SortExp{}, Y1:SortExp{}))) [constructor{}()]
+  // t100 (4)(a)'s form at that plus: a fact, plus terms apart from x
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblx{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblx{}())) [functional{}()]
+  // one rewrite axiom, x => .E; the start is plus(x, x)
+  axiom{} \rewrites{SortExp{}} (Lblx{}(), Lbl'Stop'E{}()) []
+endmodule []

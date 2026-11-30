@@ -349,7 +349,7 @@ READING_KORE_KEYS = {'end'}
 READING_KORE_DEFAULT_KEYS = READING_KORE_KEYS | {'default_end'}
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
-END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
+END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported', 'unwritable')
 # [ruling.kore.default_end], the end under the registry's default readings, beside an open end: one
 # of END_KEYS and this table of parameter = reading (SCHEMA.md, section 2.3, "The default-mode end")
 READINGS = 'readings'
@@ -1725,6 +1725,16 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
         elif value == own and not refuses_itself(ruling):
             out.append(f'{where}.refused names this entry, whose form is not invalid, '
                        f'nor means with {REFUSES} = true')
+    elif key == 'unwritable':
+        # a table of exactly sort (a KORE sort, kept as a string, not read here) and entry, the full
+        # id of the entry stating the value, alone or with a part " (N)" (SCHEMA.md 2.3)
+        if not isinstance(value, dict) or set(value) != {'sort', 'entry'} \
+                or not is_text(value.get('sort')) or not is_text(value.get('entry')):
+            out.append(f'{where}.unwritable is a table of exactly sort and entry, each a string')
+        else:
+            named = value['entry'].split(' (', 1)[0]
+            if not named.startswith('kk:') or named[3:] not in index:
+                out.append(f'{where}.unwritable.entry: {value["entry"]!r} names no entry by its full id')
     elif not is_text(value) or value.startswith('kk:'):
         out.append(f'{where}.unsupported is not the name of a ticket')
     if ruling.get('form') == 'invalid' and key != 'refused':
