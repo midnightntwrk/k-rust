@@ -21,12 +21,18 @@
 //! `RuleAttributes::frontend_readings`), where the axiom applies; a strict run stops there
 //! (below). Its other uses answer it too: an `smt-lemma` statement and a conditional ceil lemma
 //! are stated only in a scope that takes it (`smt::z3`'s and `definedness`'s tests), the
-//! definedness fold, the deferred atom's steps and a predicate simplification ask it where the
-//! instance applies, the critical-pair check pairs such an equation with nothing (below) and the
-//! hook-law sampling skips its instances (`Skipped::requires_reading`), an `owise` equation beside a competitor
-//! holding the token lists it (`module_to_kore`'s tests), and a claim listing it is refused,
-//! naming the row (below; ticket krust-hookless-dv-reading-claims for a claim channel). A
-//! configuration holding such a token is refused at KORE emission (`cli`'s tests).
+//! definedness fold, the deferred atom's function step and ceil decision and a predicate
+//! simplification ask it where the instance applies (below), the critical-pair check pairs such
+//! an equation with nothing (below), the hook-law sampling skips its instances where the
+//! `requires` holds (`Skipped::requires_reading`, `hook_laws`'s tests), the coverage makes no
+//! untried entry of its guard (`tests::guards`), an `owise` equation beside a competitor holding
+//! the token lists it, and so does a claim from K source (`module_to_kore`'s tests); a claim
+//! listing it is refused, naming the row (below; ticket krust-hookless-dv-reading-claims for a
+//! claim channel). krun's admitted start unfolds no equation listing it: a nullary function the
+//! initializer calls stays applied for the run's first simplification, which asks it (`cli`'s
+//! tests), and an initializer's own such equation refuses the constructor start
+//! (`StartRefusal::InitializerReading`). A configuration holding such a token is refused at KORE
+//! emission (`cli`'s tests).
 //!
 //! `requires-of-several-values-or` and `requires-predicate-at-bool` (can-evaluate-to-true) are
 //! recorded wherever a decision rests on them: a rewrite rule's, a term equation's and a predicate
@@ -58,13 +64,17 @@
 //!    `two_bindings_of_one_variable_at_the_two_zeros_read_written_sign` and
 //!    `a_domain_resting_on_two_zero_keys_reads_written_sign_symbolically`); ticket
 //!    krust-float-zero-literal-sign.)
-//! 3. `hookless-token-beyond-regex`: element, at the uses of a listing axiom not yet opened
-//!    (the ceil-theory uses in `definedness`'s first ceil walk, `simplify`'s second ceil site,
-//!    `transition`, `observation`'s products, lists and maps, and the coverage untried entries
-//!    of `simplify::scan` and `rewrite::step`), and at krun's start route, which evaluated a
-//!    listing initializer without recording it (a configuration holding the token is refused at
-//!    emission; a function the initializer calls whose rule holds it is not yet probed); ticket
-//!    krust-hookless-dv-reading.
+//! 3. `hookless-token-beyond-regex`: element, in a KORE text that holds such a token and carries
+//!    no `kRustAxiomReadings` list (one kompiled by another frontend, or written by hand), whose
+//!    axioms the backend reads as resting on nothing. A use of a listing axiom asks it, states it
+//!    only where taken, or concludes nothing from it (above); not yet a silent row but still
+//!    open: a configuration holding the token is refused at emission rather than asked (the
+//!    admitted start's fallback to the initializer application would now ask it, untried there),
+//!    `StartRefusal::InitializerReading` is reached only from hand-written KORE and has no test,
+//!    `rewrite::step`'s untried-entry filter has no listing-rule test of its own (its equation
+//!    twin in `simplify::scan` has), and a claim listing it is refused, not proven (its reading
+//!    belongs in the claim's `kRustClaimReadings`); tickets krust-hookless-dv-reading and
+//!    krust-hookless-dv-reading-claims.
 //! 4. (`claim-without-path-attribute` is recorded: the frontend lists claim-all-path on the
 //!    claim's KORE, `kRustClaimReadings`, and the claim's proof takes it before its first step,
 //!    `ReachabilityClaim::frontend_readings`; k-rust's
@@ -4269,5 +4279,149 @@ fn a_claim_listing_a_reading_is_refused_naming_the_row() {
             "{mode:?}: {message}"
         );
         assert!(prove("plain-claim").is_ok(), "{mode:?}");
+    }
+}
+
+/// `predicate` simplified in a scope of `mode` (in none for `None`), with the readings the scope
+/// recorded and the point it stopped at; the simplification's error is `None`.
+fn simplified_in(
+    definition: &BackendDefinition,
+    predicate: &k_rust_backend::rule::Predicate,
+    mode: Option<ReadingMode>,
+) -> (
+    Option<k_rust_backend::rule::Predicate>,
+    Vec<ParameterReading>,
+    Option<OpenPoint>,
+) {
+    let scope = mode.map(ReadingScope::enter);
+    let result = crate::support::unstopped::simplify_predicate_with_solver(
+        definition,
+        predicate,
+        &[],
+        k_rust_backend::simplify::SimplificationOptions::default(),
+        &k_rust_backend::smt::NoSolver,
+    )
+    .ok();
+    let (readings, opened) = scope.map_or((Vec::new(), None), |scope| {
+        (scope.readings(), scope.opened())
+    });
+    (result, readings, opened)
+}
+
+/// hookless-token-beyond-regex at the predicate simplifier: a predicate equation listing a
+/// reading of its K text, `\equals(f(X), X) = \bottom`, states its instance only under
+/// `element`. Where its `requires` holds (here always), a default-mode scope applies it and
+/// records the reading; a strict scope stops naming the row, taking none; work outside every
+/// run leaves the predicate as written (`simplify::axiom_readings_verdict`).
+#[test]
+fn a_predicate_equation_listing_a_reading_applies_only_where_it_is_taken() {
+    let definition = load(
+        r#"
+  hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
+  symbol f{}(SortS{}) : SortS{} [function{}(), total{}()]
+  axiom{R, Q} \implies{R}(
+      \top{R}(),
+      \equals{Q, R}(
+          \equals{SortS{}, Q}(f{}(X:SortS{}), X:SortS{}),
+          \and{Q}(\bottom{Q}(), \top{Q}())
+      )
+  ) [label{}("marked-predicate"), simplification{}(),
+     kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
+"#,
+    );
+    let predicate = k_rust_backend::rule::Predicate::Equals(
+        internal_term(&definition, r#"f{}(\dv{SortS{}}("value"))"#),
+        internal_term(&definition, r#"\dv{SortS{}}("value")"#),
+    );
+    let element = k_rust_backend::open_point::HOOKLESS_TOKEN_ELEMENT;
+    let (default, readings, opened) =
+        simplified_in(&definition, &predicate, Some(ReadingMode::Default));
+    assert_eq!(default, Some(k_rust_backend::rule::Predicate::False));
+    assert!(readings.contains(&element), "{readings:?}");
+    assert_eq!(opened, None);
+    let (strict, readings, opened) =
+        simplified_in(&definition, &predicate, Some(ReadingMode::Strict));
+    assert_ne!(strict, Some(k_rust_backend::rule::Predicate::False));
+    assert!(!readings.contains(&element), "{readings:?}");
+    assert_eq!(opened, Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX));
+    let (outside, _, _) = simplified_in(&definition, &predicate, None);
+    assert!(
+        outside.is_some() && outside != Some(k_rust_backend::rule::Predicate::False),
+        "{outside:?}"
+    );
+}
+
+/// hookless-token-beyond-regex at the deferred atom's decision (`deferred`): the function
+/// equation `mf(X) = X +Int 1` and the ceil equation `⌈pd(I1, I2)⌉ = (I2 =/=Int 0)` each list
+/// `element`. The atom `Defined(mf(-1))`, decided by one function step, and `Defined(pd(X, 2))`,
+/// decided by the ceil equation's folded condition, are established in a default-mode scope,
+/// which records the reading; a strict scope stops naming the row and leaves each undecided, as
+/// does work outside every run.
+#[test]
+fn a_deferred_atom_is_decided_by_an_equation_listing_a_reading_only_where_it_is_taken() {
+    let definition = load(
+        r#"
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  hooked-symbol plus{}(SortInt{}, SortInt{}) : SortInt{}
+      [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
+  hooked-symbol neInt{}(SortInt{}, SortInt{}) : SortBool{}
+      [function{}(), total{}(), hook{}("INT.ne"), smt-hook{}("distinct")]
+  symbol mf{}(SortInt{}) : SortInt{} [function{}()]
+  symbol pd{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, VarX:SortInt{}), \top{R}())),
+      \equals{SortInt{}, R}(
+          mf{}(X0:SortInt{}),
+          \and{SortInt{}}(plus{}(VarX:SortInt{}, \dv{SortInt{}}("1")), \top{SortInt{}}())
+      )
+  ) [label{}("marked-step"), kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
+  axiom{R} \implies{R}(\top{R}(), \equals{R, R}(
+      \ceil{SortInt{}, R}(pd{}(I1:SortInt{}, I2:SortInt{})),
+      \and{R}(
+          \equals{SortBool{}, R}(
+              neInt{}(I2:SortInt{}, \dv{SortInt{}}("0")),
+              \dv{SortBool{}}("true")
+          ),
+          \top{R}()
+      )
+  )) [label{}("marked-ceil"), simplification{}(),
+      kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
+"#,
+    );
+    let element = k_rust_backend::open_point::HOOKLESS_TOKEN_ELEMENT;
+    for subject in [
+        r#"mf{}(\dv{SortInt{}}("-1"))"#,
+        r#"pd{}(X:SortInt{}, \dv{SortInt{}}("2"))"#,
+    ] {
+        let atom = k_rust_backend::rule::Predicate::Defined(internal_term(&definition, subject));
+        let (default, readings, opened) =
+            simplified_in(&definition, &atom, Some(ReadingMode::Default));
+        assert_eq!(
+            default,
+            Some(k_rust_backend::rule::Predicate::True),
+            "{subject}"
+        );
+        assert!(readings.contains(&element), "{subject}: {readings:?}");
+        assert_eq!(opened, None, "{subject}");
+        let (strict, readings, opened) =
+            simplified_in(&definition, &atom, Some(ReadingMode::Strict));
+        assert_ne!(
+            strict,
+            Some(k_rust_backend::rule::Predicate::True),
+            "{subject}"
+        );
+        assert!(!readings.contains(&element), "{subject}: {readings:?}");
+        assert_eq!(
+            opened,
+            Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX),
+            "{subject}"
+        );
+        let (outside, _, _) = simplified_in(&definition, &atom, None);
+        assert_ne!(
+            outside,
+            Some(k_rust_backend::rule::Predicate::True),
+            "{subject}"
+        );
     }
 }

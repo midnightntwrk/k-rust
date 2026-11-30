@@ -4706,8 +4706,8 @@ fn compiled_kore(source: &str, backend: CompilationBackend) -> k_rust_kore::kore
     parse_definition(&artifacts.definition_kore).unwrap()
 }
 
-/// The `kRustAxiomReadings` arguments of the axiom labelled `label` in `definition`, as strings;
-/// `None` where it lists none.
+/// The `kRustAxiomReadings` arguments of the axiom or claim labelled `label` in `definition`, as
+/// strings; `None` where it lists none.
 fn axiom_readings(definition: &k_rust::kore::ast::Definition, label: &str) -> Option<Vec<String>> {
     let labelled = |arguments: &[Pattern]| arguments == [Pattern::String(label.into())];
     let attributes = definition
@@ -4715,7 +4715,7 @@ fn axiom_readings(definition: &k_rust::kore::ast::Definition, label: &str) -> Op
         .iter()
         .flat_map(|module| &module.sentences)
         .find_map(|sentence| match sentence {
-            Sentence::Axiom { attributes, .. }
+            Sentence::Axiom { attributes, .. } | Sentence::Claim { attributes, .. }
                 if attributes.0.iter().any(|attribute| {
                     matches!(attribute, Pattern::Application { symbol, arguments }
                         if symbol.name == "label" && labelled(arguments))
@@ -4808,6 +4808,39 @@ fn an_owise_equation_beside_a_competitor_holding_a_token_beyond_lists_element() 
     for label in ["TOK.hInside", "TOK.hOwise"] {
         assert_eq!(axiom_readings(&definition, label), None, "{label}");
     }
+}
+
+/// A claim lists the reading as an axiom does, compiled from K source: `cBeyond`, whose sides
+/// hold `#token("x y", "Key")`, which `Key`'s regex does not read, lists `element` on its KORE
+/// claim (the backend then refuses to prove it, `UnstatedDefinedness::AxiomReading`);
+/// `cInside`, whose token the regex reads, lists nothing.
+#[test]
+fn a_claim_holding_a_token_beyond_lists_element_from_k_source() {
+    let source = indoc! {r#"
+        module TOK
+          syntax Key ::= r"[a-z]+" [token]
+          syntax Exp ::= go(Key) | "one"
+          syntax GeneratedTopCell ::= "<top>" Exp "</top>" [symbol(top)]
+          rule [step]: <top> go(_) => one </top>
+          claim [cBeyond]: <top> go(#token("x y", "Key")) => one </top>
+          claim [cInside]: <top> go(#token("ab", "Key")) => one </top>
+        endmodule
+    "#};
+    // A definition's checks refuse claims in it, so the resolved module is emitted directly by
+    // `module_to_kore`, the emission that lists a rule's or a claim's readings.
+    let modules = module_to_kore(&rules(source, "TOK"), "TOK").expect("KORE modules should emit");
+    let definition = k_rust::kore::ast::Definition {
+        attributes: k_rust::kore::ast::Attributes(Vec::new()),
+        modules: vec![modules.semantics],
+    };
+    assert_eq!(
+        axiom_readings(&definition, "TOK.cBeyond"),
+        Some(vec![
+            "hookless-token-beyond-regex".to_owned(),
+            "element".to_owned(),
+        ])
+    );
+    assert_eq!(axiom_readings(&definition, "TOK.cInside"), None);
 }
 
 /// The token productions that decide the point are the definition's, not the main module's

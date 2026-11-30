@@ -4194,6 +4194,60 @@ fn krun_refuses_an_initializer_holding_a_hookless_token_beyond_naming_the_row() 
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A configuration whose initializer calls a nullary function whose rule holds a hookless token
+/// beyond its sort's productions (`<tag> seed() </tag>`, `rule seed() => box(#token("x y",
+/// "Key"))`): the configuration holds no such token, so it is not refused at emission, and
+/// `seed`'s equation lists `element`. krun's admitted start unfolds a nullary function of one
+/// unconditional equation into the start, which took that equation without asking the reading;
+/// such an equation now stays applied for the run's first simplification. A default run
+/// evaluates it, reaches `stop` and reports the reading; a strict run (granted the start's reading
+/// and hookless-token-literal's) stops naming the row and reports nothing.
+#[test]
+fn krun_asks_the_reading_of_a_function_an_initializer_calls_whose_rule_holds_a_hookless_token_beyond()
+ {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        "module MAIN\n  syntax Key ::= r\"[a-z]+\" [token]\n  syntax Box ::= box(Key) [symbol(box)] | seed() [function, symbol(seed)]\n  syntax Pgm ::= \"plain\" [symbol(plain)] | \"stop\" [symbol(stop)]\n  configuration <k> $PGM:Pgm </k> <tag> seed() </tag>\n  rule [seed]: seed() => box(#token(\"x y\", \"Key\"))\n  rule [direct]: <k> plain => stop </k>\nendmodule\n",
+    )
+    .unwrap();
+    let run = |strict: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command.args([
+            "krun",
+            definition.to_str().unwrap(),
+            "-m",
+            "MAIN",
+            "-s",
+            "Pgm",
+            "-e",
+            "plain",
+        ]);
+        if strict {
+            command
+                .arg("--strict-readings")
+                .args(START_COUNTER_GRANT)
+                .args(["--reading", "kk:t440-hookless-token-dv#distinct-elements"]);
+        }
+        let (output, readings) = output_with_readings(command.stdin(Stdio::null()));
+        let text = format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (output.status.success(), text, readings)
+    };
+    let element = "hookless-token-beyond-regex=element".to_owned();
+    let (success, text, readings) = run(false);
+    assert!(success, "{text}");
+    assert!(readings.contains(&element), "{readings:?}\n{text}");
+    assert!(!text.contains("seed"), "seed() is evaluated: {text}");
+    let (_, text, readings) = run(true);
+    assert!(!readings.contains(&element), "{readings:?}\n{text}");
+    assert!(text.contains("hookless-token-beyond-regex"), "{text}");
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn krun_runs_a_definition_that_declares_no_program_variable() {
     // K regression-new issue-946: `krun --definition test-kompiled` with no positional
