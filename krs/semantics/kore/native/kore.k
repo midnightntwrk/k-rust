@@ -5518,7 +5518,7 @@ module KORE-NATIVE
   // reads each unread no-junk sentence that meets nothing of the closure below: it sets the
   // sentence aside where both ways are excluded, and holds it as bearing, whatever the closure,
   // where the second is not (no base: before CONDNFNARROW such a sentence at a sort no read
-  // sentence reaches was let through, and the split taken at a text with no model):
+  // sentence reaches was let through, and the split taken at a text with no model, c3571):
   //   - it meets nothing of the fact's element closure (elemRel): the closure of [t423-condnf-closure]
   //     taken without the sort variables written at predicates and connectives (R in
   //     axiom{R} \exists{R}(V:S, \equals{S, R}(V, f(..)))), which constrain no element of any sort
@@ -5532,9 +5532,11 @@ module KORE-NATIVE
   //     kore.k establishes without S (njGround: a valued symbol of grounded arguments, or a sort
   //     whose domain values are generators, kk:t396-ctor-attribute-alone (13)), a nullary one among
   //     them; or an injection at a written pair of the subsort relation (injAt) from such a sort.
-  //     A generator that takes S is no base (kk:t710-ctor-terms-finite is unsettled: under
-  //     generated a family whose generators all take S has no finite term), nor is S's own hook,
-  //     whose domain values must then lie in the generators' images (t446's erratum, t813).
+  //     A generator that takes S is no base: the ruling's condition is a ground generator, and
+  //     such a sentence stays blocked conservatively (a written no-junk sentence states the
+  //     one-step property only, t710 (5) and [ruling.kore] (2), under which s(e) = e keeps a
+  //     model; kk:t710-ctor-terms-finite is unsettled). Nor is S's own hook a base: its domain
+  //     values must then lie in the generators' images (t446's erratum, t813).
   // Every other unread sentence, and a no-junk sentence that meets the closure (which lies within
   // [t423-condnf-closure]'s set, so it meets that too), stays in the gate's List, where
   // [t423-condnf-unread] tests it as before. Not decided here:

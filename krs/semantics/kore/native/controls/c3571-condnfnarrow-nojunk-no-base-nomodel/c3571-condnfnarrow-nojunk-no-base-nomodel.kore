@@ -35,11 +35,8 @@ module C3571-CONDNFNARROW-NOJUNK-NO-BASE-NOMODEL
   // go and done are apart; q is apart from every ys-term; no sentence names z against w
   axiom{} \not{SortCmd{}} (\and{SortCmd{}} (Lblgo{}(), Lbldone{}())) [constructor{}()]
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblys{}(X0:SortYL{}), Lblq{}())) []
-  // the no-junk sentences kompile writes at Cmd and YCell (t813-list-cell-collection/kore.txt:212,
-  // 226); none is written at YL
-  axiom{} \or{SortCmd{}} (Lbldone{}(), Lblgo{}(), \bottom{SortCmd{}}()) [constructor{}()]
-  axiom{} \or{SortYCell{}} (\exists{SortYCell{}} (X0:SortCmd{}, Lbly{}(X0:SortCmd{})), \bottom{SortYCell{}}()) [constructor{}()]
-  // the no-junk sentence of a sort with no generator: E's disjunction holds \bottom alone
+  // no no-junk sentence is written at Cmd, YCell or YL; the no-junk sentence of a sort with no
+  // generator: E's disjunction holds \bottom alone
   axiom{} \or{SortE{}} (\bottom{SortE{}}()) [constructor{}()]
   // ys(w) steps to q; the start is ys(z)
   axiom{} \rewrites{SortS{}} (Lblys{}(Lblw{}()), Lblq{}()) []

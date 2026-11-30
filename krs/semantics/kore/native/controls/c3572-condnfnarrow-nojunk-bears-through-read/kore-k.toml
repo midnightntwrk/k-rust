@@ -15,8 +15,9 @@
 #   vacuous end. Both readings of kk:t400-ctor-functional's point keep this (the constants and k carry no
 #   attribute, so its reader's test selects them, [ruling.kore] (3)): under one-value each is one
 #   element by the written axioms; under at-least-one the at-most part is an erratum ((1), (4)), and
-#   d1 still has a value, which is all of D, d2's value lies in D, and the step below needs only that
-#   k(b) and k(a) share an element, which p's equalities then give. The attribute constructor{}() on
+#   the sentence makes d1 all of D, so d2, a non-empty subset of D, lies within d1, p(d2) within p(d1),
+#   and by p's equalities k(b) within k(a): every element of k(b) is k(a)'s, so the rule applies at
+#   each and the step below holds as written. The attribute constructor{}() on
 #   the sentence states nothing beyond its pattern (kk:t396-ctor-attribute-alone (3)); d1 carries no
 #   attribute, so no reading of t396 adds a law of it. So no reading parts the end.
 #   The step at k(b). k(b) is k(a)'s element, so k(a) => c applies (kk:t02-step-successors [ruling.kore]
