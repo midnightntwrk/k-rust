@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1259-kdt397inst-t397-functional-instance.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort S; N, hooked INT.Int; go of no argument and c of N to S, each denoting exactly one
+#   element (their one-value axioms); sx declared with sort parameters {A, B}, of A to B, carrying
+#   function{}(), functional{}() and hook{}("MINT.sext"), with no sentence of its value at any
+#   instance; the apart axiom \not(\and(go, c(X0))); and the rewrite axiom go => c(sx{N, N}(5)).
+#   The point. The step from go to c(sx{N, N}(5)) needs that term to denote one element (the result
+#   restriction, kk:t02-step-successors [ruling.kore] (3)). c has one value by its axiom, and 5 is one
+#   element of N, so the term is one element exactly where sx{N, N}(5) is. A declaration with sort
+#   parameters is one operation for each assignment of sorts to its parameters
+#   (kk:t454-sort-parametric-hook-signature (1)), so sx{N, N} is one symbol of the family sx declares,
+#   and the attribute functional{}() sits on the declaration, that is, on the whole family. The sentence
+#   it stands for, if it stands for one, is the symbol's functional axiom (kk:t397-functional-attribute-alone
+#   (1)), for all x there is y with sx{A, B}(x) = y, which for a parametric symbol is itself
+#   sort-parametric: it holds at every instance, at {N, N} among them. Whether the attribute states it
+#   is kk:t397-functional-attribute-alone's open point (4), which the registry decides at its default
+#   functional-axiom (parameter functional-attribute-meaning). Under functional-axiom sx{N, N}(5) is one
+#   element; under stated-laws-only the attribute states nothing at any instance, as at a plain symbol
+#   (c131), and no sentence bounds sx{N, N}(5).
+#   The hook. K's text names no value of MINT.sext at any argument (kk:t563-mint-sext's statement: "no
+#   sentence describes the operation"), so the symbol convention adds no sentence of sx at any sort, and
+#   the answer is the same at every signature, {N, N} included, with no instance's sorts tested against
+#   the library's (kk:t405-hook-attribute [ruling.kore] (2), its last sentence; kore.k section 11's
+#   undescribed hooks, read at an instance as at a declaration without sort parameters, KDPARAM). No
+#   sentence of the text names sx{N, N}(5)'s value either. So under functional-axiom sx{N, N}(5) is one
+#   element that no sentence names, which kore.k writes as the application itself, its sort arguments
+#   kept (the instance is the symbol, t454 (1); rule t296-undescribed-unnamed), and the final is the
+#   term c(sx{N, N}(5)).
+#   The default run. kore.k computes the decided defaults in every run (KDEFAULTS): go steps to
+#   c(sx{N, N}(5)). It has no successor: the one rule's left side go and a c-term are apart by the
+#   written axiom, so no rule applies (kk:t06-final-configuration). The end is {c(sx{N, N}(5))}, the
+#   [default_end] below.
+#   Under stated-laws-only (no hypothesis kore.k reads; the mutation t397-stated-laws-only-taken reads
+#   it at plain symbols, and t397-functional-instance-unread, below, at instances) the term may be empty
+#   or several elements, and the end differs by models: kore.k answers the missing fact's ticket,
+#   unsupported("KK-WAVE0-L3-UNSTATED"), which is not {c(sx{N, N}(5))}. The readings of t397 give
+#   different ends, so its point bears and the strict end is open("kk:t397-functional-attribute-alone")
+#   (../SCHEMA.md 2.3, "Where a point bears").
+#   What this control kills. t397-functional-instance-unread (MUTATIONS.toml) reads the attribute only at
+#   a symbol with no sort parameters, so at the instance {N, N} it states nothing, and kore.k answers
+#   unsupported("KK-WAVE0-L3-UNSTATED") there, not {c(sx{N, N}(5))}.
+
+[inputs]
+DEF = { "$file" = "c1259-kdt397inst-t397-functional-instance.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1259-KDT397INST-T397-FUNCTIONAL-INSTANCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblsx\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
