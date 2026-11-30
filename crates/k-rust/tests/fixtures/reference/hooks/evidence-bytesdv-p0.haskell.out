@@ -1,0 +1,22 @@
+<k>
+  done ( ListItem ( 24930 )
+  ListItem ( 2 )
+  ListItem ( 97 )
+  ListItem ( 98 )
+  ListItem ( 255 )
+  ListItem ( 3 )
+  ListItem ( 9 )
+  ListItem ( 92 )
+  ListItem ( 34 )
+  ListItem ( b"ab" )
+  ListItem ( b"\xff\x00\x00" )
+  ListItem ( b"\x00" )
+  ListItem ( 2 )
+  ListItem ( 195 )
+  ListItem ( 169 )
+  ListItem ( 255 )
+  ListItem ( b"\xe9" )
+  ListItem ( 1 )
+  ListItem ( b"ab" )
+  ListItem ( "ab" ) ) ~> .K
+</k>
