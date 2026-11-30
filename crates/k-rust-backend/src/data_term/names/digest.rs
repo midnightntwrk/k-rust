@@ -150,6 +150,7 @@ impl Writer {
             // Provenance: source, location and place in the module.
             origins: _,
             overload,
+            frontend_readings,
         } = attributes;
         let mut names = Renaming::default();
         self.text(b'S', "sentence");
@@ -237,6 +238,15 @@ impl Writer {
         self.number(b'b', u64::from(*preserves_definedness));
         self.number(b'b', u64::from(*smt_lemma));
         self.number(b'b', u64::from(*executable));
+        // The readings the sentence rests on are part of what it states; hashed only where it
+        // lists some, so that every other sentence's digest is unchanged.
+        if !frontend_readings.is_empty() {
+            self.number(b'd', frontend_readings.len() as u64);
+            for reading in frontend_readings {
+                self.text(b'd', reading.parameter);
+                self.text(b'd', reading.reading);
+            }
+        }
         match concreteness {
             Concreteness::Unconstrained => self.text(b'c', "unconstrained"),
             Concreteness::All(kind) => self.text(b'c', &format!("all {kind:?}")),

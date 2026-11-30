@@ -530,7 +530,11 @@ impl<'d> Catalog<'d> {
                     // read it, or dropped it on a failed match, would give the solver k-rust's
                     // element as the definition's. Refused whether or not it matches, in every
                     // mode (an execution's solver then reads the application opaquely).
-                    if !rule.computed_attributes.open_literals.is_empty() {
+                    // So is one resting on a reading of its K text, which a summary would state
+                    // as the definition's (`RuleAttributes::frontend_readings`).
+                    if !rule.computed_attributes.open_literals.is_empty()
+                        || rule.attributes.rests_on_readings()
+                    {
                         return Ok(Err(Rejected::Unsupported));
                     }
                     admitted!(self.work());

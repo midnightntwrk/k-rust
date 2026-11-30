@@ -2121,6 +2121,8 @@ fn request(
         // ([`EXECUTION_REQUEST_VERSION`] v11), so a verdict holds under the decided readings its
         // leaves recorded (kink `trust.md`, "What every verdict holds under").
         reading_mode,
+        // kink passes no start readings yet (ticket krust-start-counter-reading).
+        start_readings: Vec::new(),
         schema_version: BACKEND_SCHEMA_VERSION,
     }
 }

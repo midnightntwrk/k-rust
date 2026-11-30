@@ -1349,6 +1349,65 @@ fn an_equation_holding_an_open_literal_gets_no_untried_entry() {
     );
 }
 
+/// hookless-token-beyond-regex: an equation listing a reading of its K text
+/// (`kRustAxiomReadings`, `RuleAttributes::rests_on_readings`) gets no untried entry either, an
+/// outcome of its guard being what it states only under that reading: after `rmZero` applies at
+/// 0, `rmPlain` is refuted there, and `rmMarked`, the same equation but for the list, has none.
+#[test]
+fn an_equation_listing_a_reading_gets_no_untried_entry() {
+    let at_least_one = holds_r(&format!("geInt{{}}({X}, {})", int(1)));
+    let axioms = [
+        equation("rmZero", "rm", &int(1), &holds_r(&eq_x(0)), ""),
+        equation("rmPlain", "rm", &int(5), &at_least_one, ""),
+        equation(
+            "rmMarked",
+            "rm",
+            &int(5),
+            &at_least_one,
+            r#", kRustAxiomReadings{}("hookless-token-beyond-regex", "element")"#,
+        ),
+        rule(
+            "callrm",
+            &format!("crm{{}}({A})"),
+            &format!("val{{}}(rm{{}}({A}))"),
+            "",
+            "",
+        ),
+    ];
+    let source = format!(
+        r#"[]
+        module MAIN
+            hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+            hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+            sort SortS{{}} []
+            hooked-symbol geInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                [function{{}}(), total{{}}(), hook{{}}("INT.ge"), smt-hook{{}}(">=")]
+            hooked-symbol eqInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                [function{{}}(), total{{}}(), hook{{}}("INT.eq"), smt-hook{{}}("=")]
+            symbol rm{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+            symbol val{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol crm{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            {axioms}
+        endmodule []"#,
+        axioms = axioms.join("\n"),
+    );
+    let definition = BackendDefinition::internalize(
+        &parse_definition(&source).expect("definition should parse"),
+        "MAIN",
+    )
+    .expect("definition should internalize");
+    let guards = guards_of(
+        &definition,
+        call(&definition, "rm", 0),
+        &["rmZero", "rmPlain", "rmMarked"],
+    );
+    assert_eq!(names(&guards), ["rmPlain", "rmZero"]);
+    assert_eq!(
+        guard(&guards, "rmPlain").outcomes,
+        set(&[GuardOutcome::Refuted(Refutation::False)])
+    );
+}
+
 /// Collecting the guards of every axiom, with the untried entries it makes, changes nothing
 /// else in the run: every call of both untried fixtures, in both declaration orders, gives the
 /// same leaves, halts, work and coverage as without guards (`guards_of` compares the whole

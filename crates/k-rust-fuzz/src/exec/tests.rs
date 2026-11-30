@@ -856,6 +856,67 @@ fn a_step_depending_on_whether_an_undefined_result_blocks_takes_the_decided_read
     assert_eq!(alone.readings, decided.readings, "{:?}", alone.readings);
 }
 
+/// A campaign's case of a source program is krust's assembled start, which a run takes as krun
+/// takes it (`CaseRequestShape::for_program`): from the start's admission, passing the reading
+/// its counter cell rests on, so a default-mode case records start-counter's
+/// `initializer-value`, and a strict case stops at the start, at `open(start-counter)`, before
+/// any step. A KORE template is the client's own state, whose content krust took no reading of:
+/// its case records no start-counter reading.
+#[test]
+fn a_source_programs_case_takes_the_reading_its_start_rests_on() {
+    let compiled = support::BLOCKS.compiled();
+    let options = CaseOptions::default();
+    let initial = compiled.initial_of("a(2)");
+    let source = crate::spec::ProgramInput::Source(crate::spec::ProgramSource {
+        program: Some(crate::spec::ProgramText {
+            name: "program".into(),
+            text: "a(2)".into(),
+            start_sort: "Pgm".into(),
+        }),
+        config_vars: Vec::new(),
+    });
+    let template = crate::spec::ProgramInput::KoreTemplate(initial.clone());
+    let shape = |program: &crate::spec::ProgramInput| {
+        CaseRequestShape::new(&options, &TargetNeeds::default()).for_program(program)
+    };
+    let run = |shape: &CaseRequestShape| {
+        compiled
+            .executor(&options)
+            .run(&initial, shape, &[], None)
+            .expect("no solver prelude fails")
+    };
+    let start_counter = k_rust::backend::ReadingOutput {
+        parameter: "start-counter".into(),
+        reading: "initializer-value".into(),
+    };
+
+    let assembled = run(&shape(&source));
+    let leaf = only_leaf(&assembled);
+    assert_eq!(leaf.halt, HaltReasonOutput::Stuck, "{leaf:#?}");
+    // The step from `a(2)` reads no parameter: the start's reading is the case's one reading.
+    assert_eq!(
+        assembled.readings,
+        [start_counter],
+        "{:?}",
+        assembled.readings
+    );
+
+    let own = run(&shape(&template));
+    let own_leaf = only_leaf(&own);
+    assert_eq!(own_leaf.state, leaf.state);
+    assert!(own.readings.is_empty(), "{:?}", own.readings);
+
+    let strict = run(&shape(&source).strict());
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+    let leaf = only_leaf(&strict);
+    assert_eq!(leaf.depth, 0, "{leaf:#?}");
+    assert_eq!(
+        leaf.halt_cause,
+        Some(super::HaltCause::Unjudged(UnjudgedReason::HaltOpenPoint)),
+        "{leaf:#?}"
+    );
+}
+
 #[test]
 fn a_normal_end_pattern_that_does_not_compile_is_refused() {
     let options = CaseOptions {

@@ -1031,7 +1031,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "excluded",
-                "f42533026c757256d745496f328ec00be8c1bc59e4594baf0aabc46c604d6973"
+                "e43481424fde52cadaecba6a6223d5f0e6ed8ee4f7cdecdfce5942d2f9a019cd"
             ),
             (
                 "gives_subject_back",
@@ -1071,7 +1071,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "value_production_ceil_equations",
-                "0aceaab7ce67c1653f66e1c03050fb0d6c7cd9375950f049aef1db40eb50826a"
+                "1af8f8398494ad582fc6fb24c2d899713595928239146acf55a17fad8776b10d"
             ),
             (
                 "ceil_theory_condition",
@@ -1079,7 +1079,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "21e0b77ca88677cdeab4246816f8d2e40cd963be00a1bc9f1a253efe05d5e9e6"
+                "3a55a8a7a0158a7492a68a02eb3de61b561ddefce44b7f97d2958d1549662da6"
             ),
             (
                 "irreducible_application_is_defined",
@@ -1147,7 +1147,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "observation_plain",
-                "828e4ac3f6b7e62ed0113094bb6b541ad4a5210df943fc2bc7eb60ddf513bcbd"
+                "e6e64b675b05ebbd8c784e31b6983ade41b72eaf31a9f34ded373491cdbeacd2"
             ),
             (
                 "embedding_shape",

@@ -12,6 +12,10 @@
 //! ([`TEMPLATE`]), so each case's cause is one written sentence or program.
 
 use k_rust::{
+    backend::{
+        Backend, BackendError, BackendErrorKind, BackendOptions, ExecuteRequest, SearchRequest,
+        deserialize_request,
+    },
     kompile::{ContentReading, ProgramStartError, program_start},
     kore::{
         ast::{Definition, Pattern, Sentence},
@@ -20,6 +24,7 @@ use k_rust::{
         validity::{Condition, violations},
     },
 };
+use serde_json::{Value, json};
 
 const CASE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -398,6 +403,207 @@ fn a_variable_other_than_pgm_is_missing() {
         panic!("{refused:?}");
     };
     assert_eq!(names, &["$MODE"]);
+}
+
+/// A backend over c131's text (imports first, as the start is built from) and the request JSON
+/// fields of a run of its start at its `pgm.kore`: the state, and, where `with_readings`, the
+/// start's readings exactly as `program_start` gives them, passed as `startReadings`.
+fn start_request(with_readings: bool) -> (Backend, Value) {
+    let definition = definition();
+    let start = program_start(&definition, "CASE", &program()).expect("the start is built");
+    let backend = Backend::from_definition(definition, "CASE", BackendOptions::default())
+        .expect("the backend loads c131");
+    let mut request = json!({
+        "state": k_rust::kore::json::to_value(&start.pattern).unwrap(),
+        "maxDepth": 200,
+    });
+    if with_readings {
+        let readings: Vec<_> = start
+            .content_readings
+            .iter()
+            .map(|content| json!({"parameter": content.parameter, "reading": content.reading}))
+            .collect();
+        assert!(!readings.is_empty(), "c131's start rests on a reading");
+        request["startReadings"] = Value::Array(readings);
+    }
+    (backend, request)
+}
+
+/// `request` with `field` set to `value`.
+fn with(mut request: Value, field: &str, value: Value) -> Value {
+    request[field] = value;
+    request
+}
+
+const START_COUNTER: (&str, &str) = ("start-counter", "initializer-value");
+
+/// Whether the JSON list `readings` (absent: empty) holds start-counter's `initializer-value`.
+fn names_start_counter(readings: &Value) -> bool {
+    readings.as_array().is_some_and(|readings| {
+        readings.iter().any(|reading| {
+            (reading["parameter"].as_str(), reading["reading"].as_str())
+                == (Some(START_COUNTER.0), Some(START_COUNTER.1))
+        })
+    })
+}
+
+fn execute(backend: &mut Backend, request: &Value) -> Result<Value, BackendError> {
+    let request: ExecuteRequest =
+        deserialize_request(&request.to_string()).expect("the request parses");
+    Ok(serde_json::from_str(&backend.execute_json(request)?).unwrap())
+}
+
+fn search(backend: &mut Backend, request: &Value) -> Result<Value, BackendError> {
+    let request: SearchRequest =
+        deserialize_request(&request.to_string()).expect("the request parses");
+    Ok(serde_json::from_str(&backend.search_json(request)?).unwrap())
+}
+
+/// The pairs `startReadings` refuses before a run, each with the name its refusal names: a
+/// parameter that is no registry row, and a reading that is no reading of its row.
+fn bad_pairs() -> [(Value, &'static str); 2] {
+    [
+        (
+            json!({"parameter": "no-such-row", "reading": "initializer-value"}),
+            "no-such-row",
+        ),
+        (
+            json!({"parameter": "start-counter", "reading": "no-such-reading"}),
+            "no-such-reading",
+        ),
+    ]
+}
+
+fn assert_refused(refused: Result<Value, BackendError>, named: &str) {
+    let refused = refused.expect_err("the pair is refused");
+    assert_eq!(
+        refused.kind(),
+        Some(BackendErrorKind::InvalidReadings),
+        "{refused}"
+    );
+    assert!(refused.to_string().contains(named), "{refused}");
+}
+
+/// An execution of c131's start that passes the start's readings (`startReadings`) takes
+/// start-counter's reading at the start as krun does: a default-mode run records
+/// `initializer-value` on every leaf, and a strict run stops every initial state at the start,
+/// at `open(start-counter)`, before any step. Without the field the state is the caller's own,
+/// whose content krust took no reading of, and no leaf names start-counter. A pair naming no
+/// reading of a registry parameter is refused before the run, and a pair with another field is
+/// no pair.
+#[test]
+fn an_execution_passed_its_starts_readings_records_start_counter() {
+    let (mut backend, passed) = start_request(true);
+    let default = execute(&mut backend, &passed).unwrap();
+    let leaves = default["leaves"].as_array().expect("leaves");
+    assert!(!leaves.is_empty());
+    for leaf in leaves {
+        assert!(names_start_counter(&leaf["readings"]), "{leaf}");
+    }
+
+    let strict = execute(&mut backend, &with(passed, "readingMode", "strict".into())).unwrap();
+    let leaves = strict["leaves"].as_array().expect("leaves");
+    assert!(!leaves.is_empty());
+    for leaf in leaves {
+        assert_eq!(leaf["depth"], 0, "{leaf}");
+        assert_eq!(leaf["reason"], "indeterminate", "{leaf}");
+        assert_eq!(leaf["cause"]["parameter"], START_COUNTER.0, "{leaf}");
+        assert!(!names_start_counter(&leaf["readings"]), "{leaf}");
+    }
+
+    let (mut backend, own) = start_request(false);
+    let unpassed = execute(&mut backend, &own).unwrap();
+    let leaves = unpassed["leaves"].as_array().expect("leaves");
+    assert!(!leaves.is_empty());
+    for leaf in leaves {
+        assert!(!names_start_counter(&leaf["readings"]), "{leaf}");
+    }
+
+    for (pair, named) in bad_pairs() {
+        let bad = with(own.clone(), "startReadings", json!([pair]));
+        assert_refused(execute(&mut backend, &bad), named);
+    }
+    let malformed = with(
+        own,
+        "startReadings",
+        json!([{"parameter": "start-counter", "reading": "initializer-value", "at": [1, 0]}]),
+    );
+    assert!(deserialize_request::<ExecuteRequest>(&malformed.to_string()).is_err());
+}
+
+/// Every pair a request can name, each reading of each registry row krust runs, in either mode:
+/// a row whose policy this build has no rule for, which no run can ask, is refused before the
+/// run; every other pair answers the run (it may stop at the start, or take the reading and
+/// step) and never panics, also where its row's choice does not take the reading.
+#[test]
+fn every_start_reading_is_refused_or_answers_in_either_mode() {
+    let (mut backend, own) = start_request(false);
+    let own = with(own, "maxDepth", 0.into());
+    for row in k_rust::k_rust_backend::open_point::PARAMETERS {
+        for reading in row.readings {
+            for mode in ["default", "strict"] {
+                let request = with(
+                    with(own.clone(), "readingMode", mode.into()),
+                    "startReadings",
+                    json!([{"parameter": row.name, "reading": reading}]),
+                );
+                if !row.choice_known() {
+                    assert_refused(execute(&mut backend, &request), row.name);
+                    continue;
+                }
+                let answer = execute(&mut backend, &request)
+                    .unwrap_or_else(|error| panic!("{} {reading} {mode}: {error}", row.name));
+                assert!(
+                    !answer["leaves"].as_array().expect("leaves").is_empty(),
+                    "{} {reading} {mode}",
+                    row.name
+                );
+            }
+        }
+    }
+}
+
+/// A search of c131's start that passes the start's readings records start-counter as an
+/// execution does: in default mode on every state and in the search's own `readings`, and in
+/// strict mode the start is an `indeterminate` entry at `open(start-counter)`. Without the field
+/// nothing names start-counter; a bad pair is refused.
+#[test]
+fn a_search_passed_its_starts_readings_records_start_counter() {
+    let (mut backend, passed) = start_request(true);
+    let default = search(&mut backend, &passed).unwrap();
+    assert!(names_start_counter(&default["readings"]), "{default}");
+    let states = default["states"].as_array().expect("states");
+    assert!(!states.is_empty());
+    for state in states {
+        assert!(names_start_counter(&state["readings"]), "{state}");
+    }
+
+    let strict = search(&mut backend, &with(passed, "readingMode", "strict".into())).unwrap();
+    assert!(
+        strict["states"].as_array().is_none_or(Vec::is_empty),
+        "{strict}"
+    );
+    let incomplete = strict["incomplete"].as_array().expect("incomplete");
+    assert!(
+        incomplete
+            .iter()
+            .any(|entry| entry["reason"]["parameter"] == START_COUNTER.0),
+        "{strict}"
+    );
+
+    let (mut backend, own) = start_request(false);
+    let unpassed = search(&mut backend, &own).unwrap();
+    assert!(!names_start_counter(&unpassed["readings"]), "{unpassed}");
+    let states = unpassed["states"].as_array().expect("states");
+    assert!(!states.is_empty());
+    for state in states {
+        assert!(!names_start_counter(&state["readings"]), "{state}");
+    }
+
+    for (pair, named) in bad_pairs() {
+        let bad = with(own.clone(), "startReadings", json!([pair]));
+        assert_refused(search(&mut backend, &bad), named);
+    }
 }
 
 /// A program of sort `K`: refused as `program-sort`, naming the sort.

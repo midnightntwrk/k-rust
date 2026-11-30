@@ -362,6 +362,7 @@ fn witness_rule(lhs: &Term, rhs: &Term, origins: Vec<RuleOrigin>) -> Arc<Rewrite
             owise: false,
             as_integer: false,
         },
+        frontend_readings: Vec::new(),
     };
     Arc::new(make_rule(
         lhs.clone(),

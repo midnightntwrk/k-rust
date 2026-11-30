@@ -326,6 +326,11 @@ attribute_keys! {
     // The `owise` equation local-function lowering adds to make a lambda `\bottom` off its
     // pattern; the LLVM target leaves it out.
     LambdaRefutation = "org.krust.LambdaRefutation" (Krust, false, Content),
+    // On a claim that does not mention the generated counter, to whose right side
+    // `resolve_fresh_constants` adds the counter bound by an existential: the reading
+    // `counter-any` of `claim-unmentioned-counter`, which the claim's KORE lists
+    // (`k_rust_kore::names::KoreAttribute::ClaimReadings`).
+    ClaimUnmentionedCounter = "org.krust.ClaimUnmentionedCounter" (Krust, false, Content),
 }
 
 impl AttributeKey {

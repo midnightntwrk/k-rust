@@ -1607,7 +1607,9 @@ mod tests {
         )
         .unwrap();
 
-        // Includes the ordinary exact selector-domain and reconstruction axioms.
+        // Includes the ordinary exact selector-domain and reconstruction axioms, and on the claim,
+        // which leaves the generated counter to the path, the frontend's
+        // `kRustClaimReadings{}("claim-unmentioned-counter", "counter-any")`.
         assert_eq!(
             [
                 artifact_digest(&artifacts.definition_kore),
@@ -1615,7 +1617,7 @@ mod tests {
                 artifact_digest(&artifacts.macros_kore),
             ],
             [
-                String::from("d27e4f8d0d307aa4c8a2c182259bdbc8650b68ec2f5ebfe1af602ad3d24d32a6",),
+                String::from("bd1576a241db4128a2053acfad60b9a3bb2f5351d344b65579efec9a356ebf24",),
                 String::from("aee6149a0ece4bad3ea72d9e254b795eb378eed7aa7d304bcd1b7d9b6f76c847",),
                 String::from("a78f2c566b2439463a2e7ca515bbfa3f92948506583cbadaebdd507f277542bd",),
             ],

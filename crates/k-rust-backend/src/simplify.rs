@@ -6110,17 +6110,21 @@ fn apply_predicate_equation(
     // rows it reads alike: where it holds, and, for an encoding in a position that is not
     // positive, where it is refuted, which lets a lower-priority equation apply
     // ([`reads_verdict`]).
-    let matched = match reads_verdict(
+    // Where it holds, the instance is what the axiom states only under the readings it rests on,
+    // asked as a term equation's application asks them ([`axiom_readings_verdict`]).
+    let verdict = reads_verdict(
         rule.requires_reads,
         first_predicate_term(predicate),
         verdict,
-    )? {
-        EquationCondition::Satisfied(matched) => matched,
-        EquationCondition::Refuted => return Ok(EquationAttempt::NotApplicable(())),
-        EquationCondition::Indeterminate(reason) => {
-            return Ok(EquationAttempt::Indeterminate(reason));
-        }
-    };
+    )?;
+    let matched =
+        match axiom_readings_verdict(&rule.attributes, first_predicate_term(predicate), verdict)? {
+            EquationCondition::Satisfied(matched) => matched,
+            EquationCondition::Refuted => return Ok(EquationAttempt::NotApplicable(())),
+            EquationCondition::Indeterminate(reason) => {
+                return Ok(EquationAttempt::Indeterminate(reason));
+            }
+        };
     // The equation `p[X] = q[X] requires R[X]` is an axiom over every element `X`, and the
     // subject `p[t]` equals `\ceil(t) /\ q[t]` only when `p` is strict in `X`, that is
     // `p[\bottom]` is `\bottom`: a functional `t` is either empty, where the strict `p[t]` and
@@ -12477,13 +12481,51 @@ fn hookless_equation_attempt(
 /// Asked of the verdict as the caller receives it, served by the condition memo or decided, so
 /// that each attempt answers in its own scope. Out of line, as the rest of the attempt is
 /// (`tests::recursion_stack`).
+///
+/// A verdict that the `requires` holds uses the instance, which is what the axiom states only
+/// under the readings it rests on (`RuleAttributes::frontend_readings`), so it answers them too,
+/// as the rows above: recorded in a default-mode run, a strict run stops naming `term`, and work
+/// no run answers with leaves the attempt undecided. A refutation uses no instance and holds
+/// in every reading, since a reading that gives the axiom no instance refutes it too.
 #[inline(never)]
 fn requires_reading_verdict(
     rule: &RewriteRule,
     term: &Term,
     verdict: EquationCondition,
 ) -> SimplifyResult<EquationCondition> {
-    reads_verdict(rule.computed_attributes.requires_reads, Some(term), verdict)
+    let verdict = reads_verdict(rule.computed_attributes.requires_reads, Some(term), verdict)?;
+    axiom_readings_verdict(&rule.attributes, Some(term), verdict)
+}
+
+/// How a verdict of an equation's `requires` (a term equation's or a predicate equation's)
+/// answers the readings the axiom rests on (`RuleAttributes::frontend_readings`): a verdict that
+/// it holds uses the instance, so a default-mode run takes and records them, a strict run stops
+/// naming `term`, and work no run answers with leaves the attempt undecided; at a subject of no
+/// term, which names nothing to stop at, the attempt is left undecided, taking no reading, as in
+/// [`reads_verdict`]. Any other verdict is kept.
+fn axiom_readings_verdict(
+    attributes: &crate::rule::RuleAttributes,
+    term: Option<&Term>,
+    verdict: EquationCondition,
+) -> SimplifyResult<EquationCondition> {
+    if !matches!(verdict, EquationCondition::Satisfied(_)) {
+        return Ok(verdict);
+    }
+    match (attributes.readings_answer(), term) {
+        (None | Some((_, crate::open_point::Answer::Read)), _) => Ok(verdict),
+        (Some((point, crate::open_point::Answer::Open)), Some(term)) => {
+            Err(SimplificationError::OpenPoint {
+                point,
+                term: term.clone(),
+            }
+            .into())
+        }
+        (Some((_, crate::open_point::Answer::Open | crate::open_point::Answer::Withhold)), _) => {
+            Ok(EquationCondition::Indeterminate(
+                ConditionIndeterminacy::ImplicationIndeterminate,
+            ))
+        }
+    }
 }
 
 /// [`requires_reading_verdict`] of an attempt of an equation whose `requires` reads the rows of
