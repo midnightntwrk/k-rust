@@ -375,6 +375,25 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// run that needs a JSON value is excluded as `implementation-chosen-value` where it was
 /// `unsupported-hook`, and the two are neither census hooks nor run-list hooks; the census set is
 /// unchanged, since both were run-list hooks.
+///
+/// `STRING.base2string` was on this list from KINK-17/2 until k-rust's PENDROWS
+/// (krust-pending-settled `14cc9741d0`, `e4ed843e52`; 2026-11-30). Its letter case left
+/// `chosen_value` at krust-decided-hook-readings (`cb493117ab`): KCore's row
+/// `base2string-letter-case` is decided (`lowercase`), and a default-mode run, as kink's are,
+/// takes it and records it on the leaf. Its other arm, `outside-domain` at a radix outside
+/// `2..36`, went at PENDROWS: "This radix can be anywhere between 2 and 36" (domains.md 1826)
+/// states the radix domain, and off it a function that is not total is "not defined" (14-15), no
+/// value in every model (kk:t466-string-int-conversions-off-syntax, point
+/// base2string-radix-off-range, settled in the text column), which k-rust now gives as a stated
+/// `\bottom` no class marks. Inside the domain the numeral is the text's: the radix's digits, and
+/// at a negative integer the sign, on the reach premise of 1820-1823 that t466 (7) and
+/// kk:t173-string2base-sign take; leading zeros are no point (t466 (9): the text is silent there
+/// and names none, as at `Int2String`, which no list of kink's holds either). So k-rust picks no
+/// value of the hook, `chosen_value` names it nowhere, and it is on none of kink's lists: not
+/// here, not on [`DOMAINS_OPEN_HOOKS`] (its one open phrase, the letter case of 1829-1831, is that
+/// decided row), and so not on [`IMPLEMENTATION_CHOSEN_HOOKS`]. The census and the initial-state
+/// check read it neither before (a k-rust class) nor after (no open hook), so no
+/// definition-level status moves and [`DEFINITION_EXCLUSION_VERSION`] is unchanged.
 pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "MAP.keys_list",
     "MAP.values",
@@ -387,7 +406,6 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "STRING.float2string",
     "JSON.string2json",
     "JSON.json2string",
-    "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
     "FLOAT.add",
@@ -418,8 +436,11 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 ///
 /// `Base2String`'s letter case ("determined by the backend", domains.md 1829-1831) and the count
 /// a `#read` returns ("fewer characters than requested", 2548-2549) were kink-side hooks until
-/// re-pin L-1; k-rust's classifier names both since KINK-17/2, so they are on
-/// [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`] (each hook is on one list).
+/// re-pin L-1; k-rust's classifier named both from KINK-17/2, so they moved to
+/// [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`] (each hook is on one list). `IO.read` is there still;
+/// `STRING.base2string` left that list at k-rust's PENDROWS for none (see that list): its letter
+/// case is the decided row `base2string-letter-case`, which a run records, so it does not come
+/// back here either.
 ///
 /// `RangeMap`'s `keys_list` and `values` ("a `List` of all the ranges", "of all values",
 /// 628-631, 646-649, which state no order) were here until k-rust's RANGEMAP remainder. k-rust
@@ -841,7 +862,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "STRING.float2string",
     "JSON.string2json",
     "JSON.json2string",
-    "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
     "FLOAT.add",

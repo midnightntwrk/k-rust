@@ -1545,9 +1545,12 @@ mod kink_tier {
                     exclusions.run_exclusion(&execution)
                 ));
             }
-            // A state written with `Base2String` or `Float2String` (k-rust's classes, which the
-            // state's normalization marks) is no initial-state exclusion; one written with `#read`
-            // or `Float2String` with a format is (the check's positive controls).
+            // A state written with `Base2String` (on `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` until
+            // PENDROWS, on no open list since: its letter case is a decided reading the run
+            // records, and off its radix domain it has no value) or `Float2String`
+            // (k-rust's class, which the state's normalization marks) is no initial-state
+            // exclusion; one written with `#read` or `Float2String` with a format is (the check's
+            // positive controls).
             let written = |name: &str, arguments: &str| {
                 k_rust::kore::parser::parse_pattern(&format!(
                     r#"Lbldone{{}}(inj{{{SORT}, SortKItem{{}}}}({name}{{}}({arguments})))"#,
