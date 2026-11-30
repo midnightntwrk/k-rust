@@ -33,8 +33,7 @@
 #
 # tools/check.py reads this file as TOML alone (PREMCHECK): the reading must be the reading id the
 # entry, the point and the registry row's default compose, and the entry's [default] there (for a
-# policy row, the policy and picks the registry row's and the entry's [default]'s); at a settled
-# entry whose registry row is a departure, which has no [default], the registry row's alone. A row
+# policy row, the policy and picks the registry row's and the entry's [default]'s). A row
 # of the wrong form, or one that disagrees, fails the run. A row cites its default for condition (i) of
 # the coverage rule (check.py, "the readings"); a decided registry row (of a default or a policy)
 # that no row cites is reported, and its default stays uncovered.
