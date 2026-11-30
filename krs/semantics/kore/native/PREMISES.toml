@@ -187,6 +187,7 @@ t801-injective-word-taken = ["defaults"]
 # none either since KCore's rel53: equatedOf's items name heads alone (MUTATIONS.toml,
 # t396-constructors-for-sort-taken).
 t397-stated-laws-only-taken = ["defaults"]
+t397-functional-instance-unread = ["defaults"]
 t400-at-least-one-taken = ["defaults"]
 t174-some-value-taken = ["defaults"]
 t174-rest-taken = ["defaults"]
