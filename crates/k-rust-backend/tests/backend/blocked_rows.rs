@@ -1435,25 +1435,12 @@ fn prove_goal(
     circularity: Option<&str>,
     mode: ReadingMode,
 ) -> k_rust_backend::proof::ProofResult {
-    let claim = |label: &str| {
-        definition
-            .reachability_claims()
-            .iter()
-            .find(|claim| claim.attributes.label.as_deref() == Some(label))
-            .unwrap_or_else(|| panic!("the claim {label} exists"))
-    };
-    let circularities = circularity.map(claim).into_iter().collect::<Vec<_>>();
-    k_rust_backend::proof::prove_claim(
+    prove_labelled(
         definition,
-        claim("goal"),
-        &circularities,
-        k_rust_backend::proof::ProofOptions {
-            reading_mode: mode,
-            ..k_rust_backend::proof::ProofOptions::default()
-        },
-        &k_rust_backend::smt::NoSolver,
+        "goal",
+        &circularity.into_iter().collect::<Vec<_>>(),
+        mode,
     )
-    .expect("the proof runs")
 }
 
 /// overload-uncovered-arguments at a claim's not-applicable verdict (`proof::apply_claim`), as
@@ -1466,8 +1453,9 @@ fn prove_goal(
 /// `p`'s injectivity at `(one(), a)`, which no more specific production covers: the row's
 /// question. In the family closed by `m` a default proof reads it, keeps the verdict and records
 /// overload-equal: no circularity applies, the state has no step, and its leaf is a stuck
-/// refutation, `Disproved` (`held(..)` is no instance of `got(one())`). A strict proof takes no
-/// reading and withholds the verdict, so the state's leaf is
+/// refutation, `Disproved` (`held(..)` is no instance of `got(one())`). A strict proof, naming
+/// the `functional-axiom` the step to `held(..)` rests on (t400), takes no reading of the row
+/// and withholds the verdict, so the state's leaf is
 /// `open(overload-uncovered-arguments)`, attributed to `refuted`, and the proof `Indeterminate`.
 /// In the family without `m` the policy picks overload-equal-covered-only, which does not give
 /// the injectivity: both proofs end there, the default one taking no reading of the row.
@@ -1556,10 +1544,23 @@ fn a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row
                 "{family}, Default: {default:#?}"
             );
         }
-        // A strict proof now stops before the verdict: `enter`'s step to `held(..)`, declared
-        // `functional{}()`, rests on `functional-axiom` (t400), and a proof names no reading
-        // (`ProofOptions` has no named readings), so every strict proof here, `covers`'s and
-        // the circularity-free one included, ends at `begin()` at that point, taking nothing.
+        // `enter`'s step to `held(..)`, declared `functional{}()`, rests on `functional-axiom`
+        // (t400). A strict proof naming it (case (b), `proof::prove_claim_under`) takes that
+        // step and reaches the verdict, which it withholds, listing the grant alone.
+        let granted = naming(FUNCTIONAL_AXIOM_ID, ReadingMode::Strict);
+        let strict = prove_labelled_under(
+            definition,
+            "goal",
+            &["refuted"],
+            ReadingMode::Strict,
+            &granted,
+        );
+        assert!(
+            withheld(&strict) && strict.readings == [FUNCTIONAL_AXIOM],
+            "{family}, Strict: {strict:#?}"
+        );
+        // An unnamed strict proof stops before that step: every one here, `covers`'s and the
+        // circularity-free one included, ends at `begin()` at that point, taking nothing.
         let begin = internal_term(definition, "begin{}()");
         let stops_at_the_count = |result: &k_rust_backend::proof::ProofResult| {
             result.status == ProofStatus::Indeterminate
@@ -1584,16 +1585,20 @@ fn a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row
             );
         }
 
-        let alone = prove_goal(definition, None, ReadingMode::Default);
-        assert!(
-            !alone.readings.contains(&OVERLOAD_EQUAL),
-            "{family}, no circularity, Default: {alone:#?}"
-        );
-        let covered = prove_goal(definition, Some("covers"), ReadingMode::Default);
-        assert!(
-            covered.status == ProofStatus::Proven && !covered.readings.contains(&OVERLOAD_EQUAL),
-            "{family}, covers, Default: {covered:#?}"
-        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let named = naming(FUNCTIONAL_AXIOM_ID, mode);
+            let alone = prove_labelled_under(definition, "goal", &[], mode, &named);
+            assert!(
+                !alone.readings.contains(&OVERLOAD_EQUAL),
+                "{family}, no circularity, {mode:?}: {alone:#?}"
+            );
+            let covered = prove_labelled_under(definition, "goal", &["covers"], mode, &named);
+            assert!(
+                covered.status == ProofStatus::Proven
+                    && !covered.readings.contains(&OVERLOAD_EQUAL),
+                "{family}, covers, {mode:?}: {covered:#?}"
+            );
+        }
     }
 }
 
@@ -3462,6 +3467,24 @@ fn prove_labelled(
     circularities: &[&str],
     mode: ReadingMode,
 ) -> k_rust_backend::proof::ProofResult {
+    prove_labelled_under(
+        definition,
+        label,
+        circularities,
+        mode,
+        &NamedReadings::default(),
+    )
+}
+
+/// [`prove_labelled`] under the named readings `named` (`proof::prove_claim_under`, kprove's
+/// `--reading`).
+fn prove_labelled_under(
+    definition: &BackendDefinition,
+    label: &str,
+    circularities: &[&str],
+    mode: ReadingMode,
+    named: &NamedReadings,
+) -> k_rust_backend::proof::ProofResult {
     let claim = |label: &str| {
         definition
             .reachability_claims()
@@ -3473,7 +3496,7 @@ fn prove_labelled(
         .iter()
         .map(|label| claim(label))
         .collect::<Vec<_>>();
-    k_rust_backend::proof::prove_claim(
+    k_rust_backend::proof::prove_claim_under(
         definition,
         claim(label),
         &circularities,
@@ -3481,6 +3504,7 @@ fn prove_labelled(
             reading_mode: mode,
             ..k_rust_backend::proof::ProofOptions::default()
         },
+        named,
         &k_rust_backend::smt::NoSolver,
     )
     .expect("the proof runs")
@@ -3498,7 +3522,10 @@ fn prove_labelled(
 /// `requires` reads a row applies only in default mode, which lists the reading: `goal`,
 /// `begin() => done()`, is proven through `bridge`, `held() ∧ requires #Top => done()`, there;
 /// a strict proof leaves `bridge` out and its `held()` leaf, which no rule steps, is no `done()`.
-/// Contrast: `plain`, a Boolean term `requires`, reads nothing and is proven in both modes.
+/// Contrast: `plain`, a Boolean term `requires`, reads no row and is proven in both modes.
+/// Each step here writes constructors declared `functional{}()`, so a default proof that steps
+/// lists `functional-axiom` (t400), and a strict proof past a step names it
+/// (`proof::prove_claim_under`, kprove's `--reading`), listing it alone.
 #[test]
 fn a_claims_requires_records_its_condition_slot_reading() {
     use k_rust_backend::proof::{ProofIndeterminateReason, ProofLeafOutcome, ProofStatus};
@@ -3520,8 +3547,15 @@ fn a_claims_requires_records_its_condition_slot_reading() {
         ("negated", "requires-predicate-at-bool"),
     ] {
         let default = prove_labelled(&definition, label, &[], ReadingMode::Default);
+        // `negated`'s `requires` has no instance by the reading: its proof takes no step, so
+        // no step's count is read, and the row's reading is all it lists.
+        let expected = if label == "negated" {
+            read(parameter)[1..].to_vec()
+        } else {
+            read(parameter)
+        };
         assert!(
-            default.status == ProofStatus::Proven && default.readings == read(parameter),
+            default.status == ProofStatus::Proven && default.readings == expected,
             "{label}: {default:#?}"
         );
         let strict = prove_labelled(&definition, label, &[], ReadingMode::Strict);
@@ -3546,20 +3580,29 @@ fn a_claims_requires_records_its_condition_slot_reading() {
             && default.readings == read("requires-predicate-at-bool"),
         "goal: {default:#?}"
     );
-    let strict = prove_labelled(&definition, "goal", &["bridge"], ReadingMode::Strict);
+    // A strict proof names `functional-axiom` (case (b)), so that it takes `begin()`'s step to
+    // `held()` and the row alone keeps `bridge` out; it lists the grant and nothing else.
+    let granted = |mode| naming(FUNCTIONAL_AXIOM_ID, mode);
+    let strict = prove_labelled_under(
+        &definition,
+        "goal",
+        &["bridge"],
+        ReadingMode::Strict,
+        &granted(ReadingMode::Strict),
+    );
     assert!(
-        strict.status != ProofStatus::Proven && strict.readings.is_empty(),
+        strict.status != ProofStatus::Proven && strict.readings == [FUNCTIONAL_AXIOM],
         "goal: {strict:#?}"
     );
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let plain = prove_labelled(&definition, "plain", &[], mode);
+        let plain = prove_labelled_under(&definition, "plain", &[], mode, &granted(mode));
         assert!(
-            plain.status == ProofStatus::Proven && plain.readings.is_empty(),
+            plain.status == ProofStatus::Proven && plain.readings == [FUNCTIONAL_AXIOM],
             "plain {mode:?}: {plain:#?}"
         );
-        let goal = prove_labelled(&definition, "goal", &[], mode);
+        let goal = prove_labelled_under(&definition, "goal", &[], mode, &granted(mode));
         assert!(
-            goal.status != ProofStatus::Proven && goal.readings.is_empty(),
+            goal.status != ProofStatus::Proven && goal.readings == [FUNCTIONAL_AXIOM],
             "goal {mode:?}: {goal:#?}"
         );
     }
@@ -3574,8 +3617,9 @@ fn a_claims_requires_records_its_condition_slot_reading() {
 /// destination only by the reading, the encoding standing under a negation: a default-mode
 /// proof is not proven and lists the reading, a strict one leaves the leaf open at the row.
 /// Moved: a claim's `ensures` was read so with no record (ticket
-/// krust-equation-requires-readings). Contrast: `ensures-plain`, a Boolean term, reads nothing
-/// and is proven in both modes.
+/// krust-equation-requires-readings). Contrast: `ensures-plain`, a Boolean term, reads no row
+/// and is proven in both modes. `start`'s step rests on `functional-axiom` (t400): a default
+/// proof lists it, a strict one names it to reach the row, and unnamed stops before the step.
 #[test]
 fn a_claims_ensures_records_its_condition_slot_reading() {
     use k_rust_backend::proof::{ProofIndeterminateReason, ProofLeafOutcome, ProofStatus};
@@ -3589,9 +3633,12 @@ fn a_claims_ensures_records_its_condition_slot_reading() {
             reading: "can-evaluate-to-true",
         },
     ];
+    // A strict proof names `functional-axiom` (case (b)), so that it takes `start`'s step to
+    // `done()` and stops at the row alone; it lists the grant and nothing else.
+    let granted = |mode| naming(FUNCTIONAL_AXIOM_ID, mode);
     let open_at_row = |result: &k_rust_backend::proof::ProofResult| {
         result.status == ProofStatus::Indeterminate
-            && result.readings.is_empty()
+            && result.readings == [FUNCTIONAL_AXIOM]
             && result.leaves.iter().any(|leaf| {
                 matches!(
                     &leaf.outcome,
@@ -3612,13 +3659,36 @@ fn a_claims_ensures_records_its_condition_slot_reading() {
         "ensures-negated: {default:#?}"
     );
     for label in ["ensures-top", "ensures-negated"] {
-        let strict = prove_labelled(&definition, label, &[], ReadingMode::Strict);
+        let strict = prove_labelled_under(
+            &definition,
+            label,
+            &[],
+            ReadingMode::Strict,
+            &granted(ReadingMode::Strict),
+        );
         assert!(open_at_row(&strict), "{label}: {strict:#?}");
+        // Unnamed, it stops before that step, at `start`'s count, taking nothing.
+        let unnamed = prove_labelled(&definition, label, &[], ReadingMode::Strict);
+        assert!(
+            unnamed.status == ProofStatus::Indeterminate
+                && unnamed.readings.is_empty()
+                && matches!(
+                    unnamed.leaves.as_slice(),
+                    [leaf] if leaf.depth == 0 && matches!(
+                        &leaf.outcome,
+                        ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(
+                            IndeterminateReason::OpenPoint { rule_id, point },
+                        )) if rule_id == "start"
+                            && *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+                    )
+                ),
+            "{label}, unnamed: {unnamed:#?}"
+        );
     }
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let plain = prove_labelled(&definition, "ensures-plain", &[], mode);
+        let plain = prove_labelled_under(&definition, "ensures-plain", &[], mode, &granted(mode));
         assert!(
-            plain.status == ProofStatus::Proven && plain.readings.is_empty(),
+            plain.status == ProofStatus::Proven && plain.readings == [FUNCTIONAL_AXIOM],
             "ensures-plain {mode:?}: {plain:#?}"
         );
     }
@@ -3634,7 +3704,28 @@ type ReadLeaf = (
 
 /// Each leaf of a run ([`ReadLeaf`]).
 fn read_leaves(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<ReadLeaf> {
-    run(definition, initial, mode)
+    read_leaves_under(definition, initial, mode, NamedReadings::default())
+}
+
+/// [`read_leaves`], a strict run naming `functional-axiom` ([`naming`]): the hook texts write
+/// their rules' right sides with constructors declared `functional{}()`, so that a step's own
+/// count rests on that reading alone and `one-value` is the hook's (t400).
+fn read_leaves_functional(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+) -> Vec<ReadLeaf> {
+    read_leaves_under(definition, initial, mode, naming(FUNCTIONAL_AXIOM_ID, mode))
+}
+
+/// [`read_leaves`] under `named`.
+fn read_leaves_under(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+    named: NamedReadings,
+) -> Vec<ReadLeaf> {
+    run_under(definition, initial, mode, named)
         .into_iter()
         .map(|leaf| {
             let readings = leaf
@@ -3690,8 +3781,8 @@ fn identity_hook_text(stated: bool) -> BackendDefinition {
   hooked-symbol unionSet{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
     [function{{}}(), total{{}}(), hook{{}}("SET.union")]
   sort SortC{{}} []
-  symbol done{{}}(SortBool{{}}) : SortC{{}} [constructor{{}}()]
-  symbol doneS{{}}(SortSet{{}}) : SortC{{}} [constructor{{}}()]
+  symbol done{{}}(SortBool{{}}) : SortC{{}} [constructor{{}}(), functional{{}}()]
+  symbol doneS{{}}(SortSet{{}}) : SortC{{}} [constructor{{}}(), functional{{}}()]
   symbol inS{{}}(SortKItem{{}}, SortSet{{}}) : SortC{{}} [constructor{{}}()]
   symbol unS{{}}(SortSet{{}}, SortSet{{}}) : SortC{{}} [constructor{{}}()]
   axiom{{}} \rewrites{{SortC{{}}}}(
@@ -3710,8 +3801,11 @@ fn identity_hook_text(stated: bool) -> BackendDefinition {
 /// `at-least-one` the operand may be one element of `c()` and the set hold another, giving
 /// `false` and a set of two). No written sentence states `c`'s one value, so a default-mode run
 /// takes `one-value` and records it, and a strict run stops at the point. With the one-value
-/// sentence written (form F1) neither mode reads the row; `c() in SetItem(d())` is `false` by
-/// a difference of values in both texts, reading nothing. Moved: these hooks gave the identity
+/// sentence written (form F1) neither hook reads the row; `c() in SetItem(d())` is `false` by
+/// a difference of values in both texts, reading nothing. The rules' right sides are written
+/// with constructors declared `functional{}()`, so the step's own count rests on
+/// `functional-axiom` (t400), which a strict run names; `one-value` is the hook's, except where
+/// the successor holds `c()` itself (the union), which the step counts. Moved: these hooks gave the identity
 /// answer with no record and a strict run went on (ticket krust-ctor-value-count-load-reading).
 #[test]
 fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value() {
@@ -3733,34 +3827,70 @@ fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value(
     let stated = identity_hook_text(true);
     let one_value = (ONE_VALUE.0.to_owned(), ONE_VALUE.1.to_owned());
     for (start, end) in &starts {
-        let default = read_leaves(&unstated, start, ReadingMode::Default);
+        let default = read_leaves_functional(&unstated, start, ReadingMode::Default);
         assert!(
             matches!(default.as_slice(), [(term, readings, None)]
                 if *term == internal_term(&unstated, end) && readings.contains(&one_value)),
             "{start}: {default:#?}"
         );
-        let strict = read_leaves(&unstated, start, ReadingMode::Strict);
+        let strict = read_leaves_functional(&unstated, start, ReadingMode::Strict);
         assert!(
             matches!(strict.as_slice(), [(term, readings, Some(point))]
                 if *term != internal_term(&unstated, end)
-                    && readings.is_empty()
+                    && !readings.contains(&one_value)
                     && point == "constructor-term-value-count"),
             "{start}: {strict:#?}"
         );
+        // `unS`'s successor holds `c()` in the union's value, which the step counts as its own
+        // occurrence: that count rests on `one-value` whatever is written of `c` (t400 reads no
+        // one-value sentence), so a default run records it, the step's and not the hook's, and a
+        // strict run names it (case (b)). `inS`'s successor holds no constructor of `SortP`.
+        let carries_c = start.starts_with("unS");
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let leaves = read_leaves(&stated, start, mode);
+            let leaves = if carries_c {
+                read_leaves_under(&stated, start, mode, naming(ONE_VALUE_ID, mode))
+            } else {
+                read_leaves_functional(&stated, start, mode)
+            };
             assert!(
                 matches!(leaves.as_slice(), [(term, readings, None)]
-                    if *term == internal_term(&stated, end) && !readings.contains(&one_value)),
+                    if *term == internal_term(&stated, end)
+                        && readings.contains(&one_value) == carries_c),
                 "{start} {mode:?}: {leaves:#?}"
             );
         }
+    }
+    // The hooks themselves, with `c`'s one-value sentence written: each answers in a strict
+    // scope without stopping and records nothing in a default one.
+    for (hook, arguments) in [
+        ("SET.in", [c.to_owned(), item(c)]),
+        ("SET.union", [item(c), item(c)]),
+    ] {
+        let arguments: Vec<_> = arguments
+            .iter()
+            .map(|argument| internal_term(&stated, argument))
+            .collect();
+        let valued = |result: &_| {
+            matches!(
+                result,
+                Ok(Ok(k_rust_backend::builtin::BuiltinResult::Value(_)))
+            )
+        };
+        let default = ReadingScope::enter(ReadingMode::Default);
+        let result = k_rust_backend::builtin::evaluate_hook(hook, &arguments);
+        assert!(valued(&result), "{hook} default: {result:?}");
+        assert!(default.readings().is_empty(), "{hook} default");
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        let result = k_rust_backend::builtin::evaluate_hook(hook, &arguments);
+        assert!(valued(&result), "{hook} strict: {result:?}");
+        assert_eq!(strict.opened(), None, "{hook} strict");
     }
     let absent = format!("inS{{}}({c}, {})", item(d));
     let falsity = r#"done{}(\dv{SortBool{}}("false"))"#;
     for definition in [&unstated, &stated] {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let leaves = read_leaves(definition, &absent, mode);
+            let leaves = read_leaves_functional(definition, &absent, mode);
             assert!(
                 matches!(leaves.as_slice(), [(term, readings, None)]
                     if *term == internal_term(definition, falsity) && !readings.contains(&one_value)),
@@ -3848,9 +3978,11 @@ fn set_difference_of_the_two_zeros_reads_written_sign() {
             "doneS{}(Lbl'Stop'Set{}())".to_owned(),
         ),
     ];
+    // The step to `doneS(..)` rests on `one-value` (t400), a row apart from this one: a strict
+    // run naming it (case (b)) completes the step, so that the hook alone is judged here.
     for (start, end) in &controls {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let leaves = read_leaves(&definition, start, mode);
+            let leaves = read_leaves_under(&definition, start, mode, naming(ONE_VALUE_ID, mode));
             assert!(
                 matches!(leaves.as_slice(), [(term, readings, None)]
                     if *term == internal_term(&definition, end)
@@ -3991,9 +4123,9 @@ const IDENTITY_MAP_TEXT: &str = r#"
   hooked-symbol updMap{}(SortMap{}, SortMap{}) : SortMap{}
     [function{}(), total{}(), hook{}("MAP.updateAll")]
   sort SortC{} []
-  symbol doneK{}(SortKItem{}) : SortC{} [constructor{}()]
-  symbol doneB{}(SortBool{}) : SortC{} [constructor{}()]
-  symbol doneM{}(SortMap{}) : SortC{} [constructor{}()]
+  symbol doneK{}(SortKItem{}) : SortC{} [constructor{}(), functional{}()]
+  symbol doneB{}(SortBool{}) : SortC{} [constructor{}(), functional{}()]
+  symbol doneM{}(SortMap{}) : SortC{} [constructor{}(), functional{}()]
   symbol lk{}(SortMap{}, SortKItem{}, SortKItem{}) : SortC{} [constructor{}()]
   symbol inc{}(SortMap{}, SortMap{}) : SortC{} [constructor{}()]
   symbol dif{}(SortMap{}, SortMap{}) : SortC{} [constructor{}()]
@@ -4049,17 +4181,17 @@ fn assert_hook_reads_one_value(
     arguments: &[&str],
 ) {
     let end_term = internal_term(definition, end);
-    let default = read_leaves(definition, start, ReadingMode::Default);
+    let default = read_leaves_functional(definition, start, ReadingMode::Default);
     assert!(
         matches!(default.as_slice(), [(term, readings, None)]
             if *term == end_term && readings.contains(&one_value_reading())),
         "{start}: {default:#?}"
     );
-    let strict = read_leaves(definition, start, ReadingMode::Strict);
+    let strict = read_leaves_functional(definition, start, ReadingMode::Strict);
     assert!(
         matches!(strict.as_slice(), [(term, readings, Some(point))]
             if *term != end_term
-                && readings.is_empty()
+                && !readings.contains(&one_value_reading())
                 && point == "constructor-term-value-count"),
         "{start}: {strict:#?}"
     );
@@ -4095,19 +4227,29 @@ fn assert_hook_reads_one_value(
     );
 }
 
-/// The hook's application from `start` gives no answer, whatever `c()` denotes, for a cause
-/// other than the one-value its answer would rest on: both modes leave it as `left` (the
-/// rule's right side), record no `one-value`, and a strict run does not stop.
-fn assert_hook_gives_no_answer(definition: &BackendDefinition, start: &str, left: &str) {
+/// The hook `hook`'s application to `arguments` from `start` gives no answer, whatever `c()`
+/// denotes, for a cause other than the one-value its answer would rest on: the hook asks
+/// nothing ([`assert_hook_asks_nothing`]). The step leaves the application as `left` (the
+/// rule's right side), whose arguments hold `c()`: the step's own count of that occurrence,
+/// inside a function application the normalization may rewrite, rests on `one-value` (t400),
+/// so a default-mode run records it and a strict run naming it (case (b)) reaches `left`.
+fn assert_hook_gives_no_answer(
+    definition: &BackendDefinition,
+    start: &str,
+    left: &str,
+    hook: &str,
+    arguments: &[&str],
+) {
     let left_term = internal_term(definition, left);
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = read_leaves(definition, start, mode);
+        let leaves = read_leaves_under(definition, start, mode, naming(ONE_VALUE_ID, mode));
         assert!(
             matches!(leaves.as_slice(), [(term, readings, None)]
-                if *term == left_term && !readings.contains(&one_value_reading())),
+                if *term == left_term && readings.contains(&one_value_reading())),
             "{start} {mode:?}: {leaves:#?}"
         );
     }
+    assert_hook_asks_nothing(definition, hook, arguments);
 }
 
 /// [`assert_hook_gives_no_answer`] at the hook itself, for arguments a run without a solver does
@@ -4206,6 +4348,8 @@ fn map_difference_and_update_all_read_a_constructors_one_value_only_where_they_a
             &definition,
             &format!("dif{{}}({left}, {right})"),
             &format!("doneM{{}}(diffMap{{}}({left}, {right}))"),
+            "MAP.difference",
+            &[&left, &right],
         );
     }
 }
@@ -4290,8 +4434,10 @@ fn a_step_by_an_axiom_listing_a_reading_records_it_and_a_strict_run_stops_there(
         ),
         "{strict:#?}"
     );
+    // The step `b() => c()` writes `c()`, declared `functional{}()`: a strict run names
+    // `functional-axiom` (case (b)) so that it takes the step, which lists no `element`.
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let plain = run(&definition, "b{}()", mode);
+        let plain = run_functional(&definition, "b{}()", mode);
         assert!(
             matches!(
                 plain.as_slice(),
