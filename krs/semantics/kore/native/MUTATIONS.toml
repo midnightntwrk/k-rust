@@ -5173,22 +5173,22 @@ misunderstanding = "A sort X writes no width where its name is no numeral after 
   file = "kore.k"
   find = '''rule [t823-writes-no-width]: noWidthX(At, `kore'Sort'App`(X:KoreId, .KoreSorts))
     => nameWidth(idString(X)) ==K rwNone andBool notBool natCarried(At, X)
-       andBool notBool `kore'Sort'App`(X, .KoreSorts) in mintLitXs(At, mintText(At))'''
+       andBool notBool `kore'Sort'App`(X, .KoreSorts) in mintLits(At)'''
   replace = '''rule [t823-writes-no-width]: noWidthX(At, `kore'Sort'App`(X:KoreId, .KoreSorts))
     => nameWidth(idString(X)) ==K rwNone andBool notBool natCarried(At, X)'''
 
 [[mutation]]
 id = "t823-start-literal-unread-taken"
-misunderstanding = "The MInt literals that write a sort's width are the axioms' alone, the start's not read. Against kk:t823-mint-no-width (2) (settled), which asks that no MInt literal be written at SortMInt{X} anywhere in the text, and kk:t454-sort-parametric-hook-signature reason (6): the start is a pattern of the text, and a literal there at SortMInt{X} marks X's width as one in an axiom does (kk:t427-mint-literal-width (4)). The edit stores the axioms alone for the census (the verdict rule, kore.k section 2, mintTextKey). native/controls/c3651-param5-t823-start-literal-width kills it: its one literal, 5p8 at SortM{SortEight}, is the start's; bw{Eight}(5p8) is 8, c(8); taken, c(bw{Eight}(5p8)), the unnamed application"
+misunderstanding = "The MInt literals that write a sort's width are the axioms' alone, the start's not read. Against kk:t823-mint-no-width (2) (settled), which asks that no MInt literal be written at SortMInt{X} anywhere in the text, and kk:t454-sort-parametric-hook-signature reason (6): the start is a pattern of the text, and a literal there at SortMInt{X} marks X's width as one in an axiom does (kk:t427-mint-literal-width (4)). The edit takes the census over the axioms alone (the verdict rule, kore.k section 2, mintLitsKey). native/controls/c3651-param5-t823-start-literal-width kills it: its one literal, 5p8 at SortM{SortEight}, is the start's; bw{Eight}(5p8) is 8, c(8); taken, c(bw{Eight}(5p8)), the unnamed application"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-       <attrs> At => At:Map [ mintTextKey <- ListItem(P) Ax ] </attrs>'''
+       <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, ListItem(P) Ax) ] </attrs>'''
   replace = '''rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-       <attrs> At => At:Map [ mintTextKey <- Ax ] </attrs>'''
+       <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, Ax) ] </attrs>'''

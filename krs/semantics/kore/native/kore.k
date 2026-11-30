@@ -1434,7 +1434,7 @@ module KORE-NATIVE
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-       <attrs> At => At:Map [ mintTextKey <- ListItem(P) Ax ] </attrs>   // the axioms and the start, for PARAM5's census of MInt literals (mintLitXs, section 16)
+       <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, ListItem(P) Ax) ] </attrs>   // PARAM5's census of MInt literals over the axioms and the start (mintLitXs, section 16)
   rule <k> theoryHeld(Ax) => stepFrom </k>
        <rules> _ => rulesOf(Ax) </rules>
        <stated> _ => statedOf(Ax) </stated>
@@ -17899,10 +17899,13 @@ module KORE-NATIVE
   // An instance whose every MInt place writes a width is MINTWIDTH's (mintParamApp excludes these), and
   // a declaration without sort parameters is section 11's, so neither moves. Not read here, keeping
   // the gate's ticketParam: the symbol in a left side.
-  syntax KItem ::= "mintTextKey" [symbol(mintTextKey)]   // a key no KORE name is, as cellsKey (section 12)
-  syntax List ::= mintText(Map) [function, total, symbol(mintText)]   // the axioms and the start
-  rule mintText(At) => {At:Map [ mintTextKey ]}:>List requires mintTextKey in_keys(At)
-  rule mintText(_) => .List [owise]
+  // The census is taken once, where the theory is held (the verdict rule, section 2), and kept in the
+  // attribute map under mintLitsKey, a key no KORE name is, as cellsKey (section 12): a Set of sorts,
+  // so the configuration holds no second copy of the text.
+  syntax KItem ::= "mintLitsKey" [symbol(mintLitsKey)]
+  syntax Set ::= mintLits(Map) [function, total, symbol(mintLits)]   // each X with an MInt literal at SortMInt{X}
+  rule mintLits(At) => {At:Map [ mintLitsKey ]}:>Set requires mintLitsKey in_keys(At)
+  rule mintLits(_) => .Set [owise]
   syntax Set ::= mintLitXs(Map, List)        [function, total, symbol(mintLitXs)]   // each X with an MInt literal at SortMInt{X}
                | mintLitX(Map, KorePattern)  [function, total, symbol(mintLitX)]
   rule mintLitXs(_, .List) => .Set
@@ -17917,7 +17920,7 @@ module KORE-NATIVE
                 | natIn(List)               [function, total, symbol(natIn)]
   rule [t823-writes-no-width]: noWidthX(At, `kore'Sort'App`(X:KoreId, .KoreSorts))
     => nameWidth(idString(X)) ==K rwNone andBool notBool natCarried(At, X)
-       andBool notBool `kore'Sort'App`(X, .KoreSorts) in mintLitXs(At, mintText(At))
+       andBool notBool `kore'Sort'App`(X, .KoreSorts) in mintLits(At)
   rule noWidthX(_, _) => false [owise]   // a sort variable, or a sort with arguments: no name t800 reads
   rule natCarried(At, X:KoreId) => natIn({At:Map [ X ]}:>List) requires X in_keys(At)
   rule natCarried(_, _) => false [owise]
