@@ -26,7 +26,11 @@ const object = binding.parseKoreDefinitionNative(
   fs.readFileSync(path.join(repository, "crates/k-rust-kore/tests/fixtures/canonical-collections.kore"), "utf8"),
 );
 const final = (name: string) => ({ text: fs.readFileSync(path.join(here, "finals-answer.fixtures", `${name}.kore`), "utf8") });
-const SET = { module: "COLLECTIONS", sort: JSON.stringify({ tag: "SortApp", name: "SortSet", args: [] }) };
+// No program is run here, so no start is in reach: the frame's start is the ground fixture set-1-2
+// itself, which only says the start has no free variable (finals-answer.mts, `end`), as every
+// fixture final is ground; a fixture with a free variable would be an unbound name.
+const START = binding.parseKoreNative(final("set-1-2").text).json;
+const SET = { module: "COLLECTIONS", sort: JSON.stringify({ tag: "SortApp", name: "SortSet", args: [] }), start: START };
 const done = (...names: string[]) => doneAnswer(binding, koreK, object, SET, names.map(final)).kast;
 const same = (left: string, right: string) => binding.kastFirstDifferenceNative(left, right) === null;
 
@@ -58,12 +62,12 @@ describe("finals that differ only in a collection's order", () => {
 
 describe("the sort check comes before the normal form", () => {
   test("a final of another sort than the end's is refused", () => {
-    const other = { module: "COLLECTIONS", sort: JSON.stringify({ tag: "SortApp", name: "SortMap", args: [] }) };
+    const other = { module: "COLLECTIONS", sort: JSON.stringify({ tag: "SortApp", name: "SortMap", args: [] }), start: START };
     expect(() => doneAnswer(binding, koreK, object, other, [final("set-1-2")])).toThrow(FinalUnread);
   });
 
   test("a final that does not read against the module is refused", () => {
-    const absent = { module: "NO-SUCH-MODULE", sort: SET.sort };
+    const absent = { module: "NO-SUCH-MODULE", sort: SET.sort, start: START };
     expect(() => doneAnswer(binding, koreK, object, absent, [final("set-1-2")])).toThrow(FinalUnread);
   });
 });

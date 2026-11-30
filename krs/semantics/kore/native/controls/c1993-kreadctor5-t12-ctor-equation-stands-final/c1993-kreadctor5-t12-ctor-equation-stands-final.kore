@@ -1,0 +1,11 @@
+[]
+module C1993-KREADCTOR5-T12-CTOR-EQUATION-STANDS-FINAL
+  sort SortS{} []
+  // no symbol carries an attribute
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  // the only sentence: a written equation between constructor terms, k(c) is a; no rewrite axiom
+  axiom{R} \equals{SortS{}, R} (Lblk{}(Lblc{}()), Lbla{}()) []
+endmodule []
