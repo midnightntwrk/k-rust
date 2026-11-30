@@ -1209,7 +1209,7 @@ labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
 # signature kk:t405 [ruling.kore] (2) covers, and at one it does not cover under the decided
 # hook-carries (kk:t207-hook-result-sort (7)), where the symbol is RANGEMAP.elementRng at its declared
 # sorts and t469's point governs as at a covered one (a8, 2026-11-30, T469PSIG), so no edit expresses
-# it and it has no mutant. At such a signature kore.k answers KK-WAVE0-S2-HOOK now (TICKETS.toml,
+# it and it has no mutant. At (Range, N) : R, N hooked INT.Int, kore.k answers KK-WAVE0-S2-HOOK now (TICKETS.toml,
 # KK-HOOK-DECLARED-SORT-UNREAD; native/controls/c2186-kdt469apart-t469-hook-declared-sort;
 # READINGS-BASELINE.toml).
 [[default]]
