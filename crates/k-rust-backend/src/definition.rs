@@ -4145,6 +4145,15 @@ impl BackendDefinition {
                 Arc::make_mut(symbol).attributes.apart_from_injections = Arc::new(sources);
             }
         }
+        // Before any term is built from these symbols, as above: each symbol
+        // kk:t400-ctor-functional's reader's test selects is marked, so that a step whose right
+        // side writes an application of one asks the reading its successor's count rests on
+        // (`SymbolAttributes::t400_selected`).
+        for name in t400_scope(ordered, &symbols) {
+            if let Some(symbol) = symbols.get_mut(&name) {
+                Arc::make_mut(symbol).attributes.t400_selected = true;
+            }
+        }
         let declared_with = |attribute: KoreAttribute| -> BTreeSet<Name> {
             ordered
                 .iter()
@@ -7021,6 +7030,51 @@ fn t401_scope(
             if !sources.is_empty() {
                 scope.insert(Name::from(symbol.name.as_str()), sources);
             }
+        }
+    }
+    scope
+}
+
+/// The symbols kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3)), read from the
+/// written text alone: those declared by a symbol sentence, not a hooked-symbol sentence (nor an
+/// alias sentence, which declares no symbol), with a result sort other than `SortK`, whose
+/// attributes as written hold none of `function{}()`, `sortInjection{}()`, `anywhere{}()`,
+/// `macro{}()`, `macro-rec{}()`, `alias{}()` and `alias-rec{}()`. The test reads no
+/// `constructor{}()`, no `assoc`, `comm`, `idem` or `unit`, no sort parameter, and no written
+/// one-value sentence: under `at-least-one` such a sentence states its at-least part alone
+/// ([ruling.kore] (1), (4)), so it does not take the symbol out of the reading's reach.
+fn t400_scope(ordered: &[&kore::Module], symbols: &BTreeMap<Name, Arc<Symbol>>) -> Vec<Name> {
+    const EXCLUDED: [KoreAttribute; 7] = [
+        KoreAttribute::Function,
+        KoreAttribute::SortInjection,
+        KoreAttribute::Anywhere,
+        KoreAttribute::Macro,
+        KoreAttribute::MacroRec,
+        KoreAttribute::Alias,
+        KoreAttribute::AliasRec,
+    ];
+    let mut scope = Vec::new();
+    for module in ordered {
+        for sentence in &module.sentences {
+            let kore::Sentence::SymbolDeclaration {
+                hooked: false,
+                symbol,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if EXCLUDED.into_iter().any(|key| attributes.has(key)) {
+                continue;
+            }
+            let Some(declared) = symbols.get(symbol.name.as_str()) else {
+                continue;
+            };
+            if declared.result_sort.is_builtin(BuiltinSort::K) {
+                continue;
+            }
+            scope.push(Name::from(symbol.name.as_str()));
         }
     }
     scope

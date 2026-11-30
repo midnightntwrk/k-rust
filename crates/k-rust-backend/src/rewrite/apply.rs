@@ -2978,6 +2978,8 @@ fn apply_rhs_alternative(
     if rule.computed_attributes.discharge_rests_on_functional_axiom {
         let _ = crate::open_point::rests_on_functional_axiom();
     }
+    // The right side as the rule writes it, before the match's bindings are put in its place.
+    let rhs_term = rhs;
     let rhs = substitute(&substitute(rhs, substitution), existential_substitution);
     let io = io.filter(|_| {
         pattern.constraints.is_empty()
@@ -3240,6 +3242,28 @@ fn apply_rhs_alternative(
         ),
         None => DefinedSubcase::whole(applicability),
     };
+    // The step gives a successor here. A rewrite axiom states that each element of its left side
+    // has a successor among the elements of its right side, not that every one of them is: where
+    // the right side as written applies a symbol kk:t400-ctor-functional's reader's test selects,
+    // that application denotes exactly one element at each match under `one-value` and may denote
+    // several under `at-least-one`, so the successor built, read as every element it denotes, is
+    // the step's under `one-value` alone (a8's parting test 3(a)). A variable of the right side
+    // adds no count of its own: at each match it denotes one element of the term bound to it.
+    // Asked here, once the successor exists, so that a step that applies to nothing asks
+    // nothing: a default-mode run records the reading on this alternative's paths, a strict run
+    // stops here.
+    if rhs_term
+        .written_application_counted_by_constructor_reading()
+        .is_some()
+        && crate::open_point::constructor_one_value_answer(false) != crate::open_point::Answer::Read
+    {
+        return Ok(RhsAlternativeAttempt::Indeterminate(
+            IndeterminateReason::OpenPoint {
+                rule_id: rule.attributes.unique_id.clone(),
+                point: crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            },
+        ));
+    }
     let mut constraints = pattern.constraints.clone();
     extend_unique(&mut constraints, rule_predicates.iter().cloned());
     crate::coverage::note_applied(&rule.attributes.unique_id);

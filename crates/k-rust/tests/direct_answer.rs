@@ -1857,39 +1857,54 @@ fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
 /// `kseq(k(8), dotk)` at `(K, K) : B`. The two literals of `N`, a sort hooked `INT.Int` alone, are
 /// different integers and so apart (kk:t405-hook-attribute [ruling.kore] (3)); `k` and `kseq` are
 /// one way by written facts, which carry that apartness up to the sequences. The default-mode end
-/// is end.toml's `c(false, true)`. Where end.toml's strict end is open on kk:t400-ctor-functional
-/// (the final's `c(..)` reaching one element in one model and two in another, t400's
-/// at-least-one), krust's strict run still answers the default's finals, recording no reading
-/// of constructor-term-value-count there. This pins that answer; it is a krust finding to
-/// triage (likely the part of the row parked at the load's claims, blocked_rows item 1), after
-/// which the strict run stops there instead.
+/// is end.toml's `c(false, true)`. The step's right side writes `c(..)`, a symbol
+/// kk:t400-ctor-functional's reader's test selects: under `at-least-one` its written one-value
+/// sentence states its at-least part alone, so `c(false, true)` may denote two elements, and
+/// `go`'s step reaches one of them in one model and both in another (a8's parting test 3(a)).
+/// So the default run answers those finals recording `one-value`, and the strict run stops at
+/// `open(constructor-term-value-count)` at the step.
 #[test]
 fn c57_keq_of_sequences_of_apart_literals_answers_its_end() {
-    let control = "c57-h3-keq-literals-apart";
-    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-        match control_record(control, mode).answer {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(printed(&finals), control_default_mode_finals(control), "{mode:?}");
-            }
-            other => panic!("{mode:?}: {other:?}"),
-        }
-    }
+    assert_step_rests_on_one_value("c57-h3-keq-literals-apart");
 }
 
 /// c58-h3-keq-ctors-apart: `KEQUAL.eq` of `kseq(a, dotk)` and `kseq(b, dotk)`, where the text writes
 /// that `a` and `b` are apart and that `kseq` is one way, so the sequences are different elements.
-/// The default-mode end is end.toml's `c(false)`; the strict run answers it too, the finding noted
-/// at c57.
+/// The default-mode end is end.toml's `c(false)`, recording `one-value`; the strict run stops at
+/// the step, whose right side writes the selected `c(..)`, as at c57.
 #[test]
 fn c58_keq_of_sequences_of_written_apart_items_answers_its_end() {
-    let control = "c58-h3-keq-ctors-apart";
-    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-        match control_record(control, mode).answer {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(printed(&finals), control_default_mode_finals(control), "{mode:?}");
-            }
-            other => panic!("{mode:?}: {other:?}"),
+    assert_step_rests_on_one_value("c58-h3-keq-ctors-apart");
+}
+
+/// The native control `control`'s default-mode run answers its default-mode finals recording
+/// kk:t400-ctor-functional's `one-value`, and its strict run stops at
+/// `open(constructor-term-value-count)`.
+fn assert_step_rests_on_one_value(control: &str) {
+    let default = control_record(control, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), control_default_mode_finals(control));
         }
+        other => panic!("{control} default: {other:?}"),
+    }
+    assert!(
+        default
+            .readings
+            .iter()
+            .any(|reading| reading == "kk:t400-ctor-functional#one-value"),
+        "{control}: {:?}",
+        default.readings
+    );
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains("constructor-term-value-count"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control} strict: {other:?}"),
     }
 }
 

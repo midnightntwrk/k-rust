@@ -517,6 +517,19 @@ pub struct SymbolAttributes {
     /// [`Self::constructor_equated`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) constructor_equated: bool,
+    /// kk:t400-ctor-functional's reader's test selects the symbol ([ruling.kore] (3),
+    /// `definition::t400_scope`): it is declared by a symbol sentence, not a hooked-symbol
+    /// sentence, with a result sort other than `SortK`, and carries none of `function{}()`,
+    /// `sortInjection{}()`, `anywhere{}()`, `macro{}()`, `macro-rec{}()`, `alias{}()` and
+    /// `alias-rec{}()`. Under `one-value`, the registry's default, each of its applications at
+    /// arguments that each denote one element denotes exactly one element; under `at-least-one`
+    /// at least one, a written one-value sentence of it then stating its at-least part alone
+    /// ([ruling.kore] (1), (4)). So how many elements such an application denotes is the
+    /// reading's, and a step whose right side writes one reaches all of them only under
+    /// `one-value` (`Term::written_application_counted_by_constructor_reading`). Not part of the
+    /// declaration: it is read from the definition's sentences once every symbol is known, so it
+    /// is false until then.
+    pub(crate) t400_selected: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -591,6 +604,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            t400_selected: false,
         }
     }
 }
@@ -626,6 +640,7 @@ impl SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            t400_selected: false,
         }
     }
 
@@ -1159,6 +1174,9 @@ impl SymbolAttributes {
             injective_unequated: _,
             // Read from the definition's axioms, not declared by this symbol.
             constructor_equated: _,
+            // Read from the definition's sentences by kk:t400's reader's test, not declared by
+            // this symbol.
+            t400_selected: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -2881,6 +2899,28 @@ impl Term {
         while let Some(term) = pending.pop() {
             if let TermKind::Application { symbol, .. } = term.kind()
                 && symbol.attributes.one_value_rests_on_constructor_reading()
+            {
+                return Some(symbol);
+            }
+            let children = immediate_children(term.kind());
+            pending.extend(children.into_iter().rev());
+        }
+        None
+    }
+
+    /// The first application in this term, in pre-order, of a symbol kk:t400-ctor-functional's
+    /// reader's test selects (`SymbolAttributes::t400_selected`), asking nothing. Read of a
+    /// rewrite rule's right side as written, not of its instance: a variable there denotes one
+    /// element at each match, whatever the term the match bound it to, so only an application
+    /// the rule writes adds a count of its own to the successor.
+    #[must_use]
+    pub(crate) fn written_application_counted_by_constructor_reading(
+        &self,
+    ) -> Option<&Arc<Symbol>> {
+        let mut pending = vec![self];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && symbol.attributes.t400_selected
             {
                 return Some(symbol);
             }
