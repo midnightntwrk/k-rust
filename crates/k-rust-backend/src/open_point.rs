@@ -523,7 +523,7 @@ open_points! {
     pub const FLOAT_REM_NAN_OPERAND: Self = Self::at("float-rem-nan-operand");
 
     /// kk:t145-float-arith-two-formats: a hook its ruling names (`builtin::MIXED_FORMAT_HOOKS`,
-    /// today `+Float`) at two operands of different formats, which no sentence gives a result
+    /// `+Float`, `-Float`, `*Float`, `/Float`, `%Float`, `^Float`, `atan2Float`) at two operands of different formats, which no sentence gives a result
     /// format, nor says have no value (`builtin::float`). The registry decides the row's default
     /// [`SOME_VALUE`]: a Float
     /// of a format the text does not name, so the application has a value no text names and is
@@ -1342,7 +1342,8 @@ pub(crate) const NAN_OPERAND_NO_VALUE: &str = "nan-operand-no-value";
 /// operand is a NaN of the operands' format".
 pub(crate) const NAN_OPERAND_NAN: &str = "nan-operand-nan";
 /// kk:t145-float-arith-two-formats' reading `some-value`, the registry's default at
-/// float-arith-mixed-formats: a hook of `builtin::MIXED_FORMAT_HOOKS` (`+Float`) over two
+/// float-arith-mixed-formats: a hook of `builtin::MIXED_FORMAT_HOOKS` (`+Float` and the six
+/// other operations kk:t145-float-arith-two-formats names) over two
 /// operands of different formats has a value, a Float of a format the text does not name, so one
 /// value that no text names (the entry's `value = "some"`).
 pub(crate) const SOME_VALUE: &str = "some-value";

@@ -26,7 +26,10 @@ use crate::{
 };
 
 /// The hooks of the backend's own namespaces that the dispatch answers `NotImplemented` by name: no
-/// builtin step exists at them. Each is checked against the dispatch
+/// builtin step exists at them. (`FLOAT.pow` and `FLOAT.atan2` read their operands first: at two
+/// formats they are the open point float-arith-mixed-formats, which gives no value either, so no
+/// equation at their symbols is an axiom about a builtin's values; `float::power_or_arctangent`.)
+/// Each is checked against the dispatch
 /// (`every_hook_of_the_builtin_modules_agrees_with_the_dispatch`).
 const NOT_EVALUATED: &[&str] = &[
     "BYTES.bytes2hex",

@@ -806,8 +806,8 @@ pub enum HookOutcome<'a> {
 ///   kk:t206-collection-order-choice (3) and (5)): an execution answers them before this
 ///   classification ([`evaluate_composed`], `member_order`) and notes no mark for them; outside
 ///   an execution the class leaves the application unevaluated as defined.
-/// - `FloatDestination`: `+Float`, `-Float`, `*Float`, `/Float`, `minFloat` and `maxFloat` over a
-///   binary32 and a binary64 operand, but those of [`MIXED_FORMAT_HOOKS`], are the exact result
+/// - `FloatDestination`: `minFloat` and `maxFloat` (the Float-valued binary hooks but those of
+///   [`MIXED_FORMAT_HOOKS`]) over a binary32 and a binary64 operand are the exact result
 ///   rounded to some destination format, which no text names (`float::mixed_destination`, the
 ///   reading the evaluator widens). (A hook of [`MIXED_FORMAT_HOOKS`] at two formats is no
 ///   class: it is the open point float-arith-mixed-formats, a registry reading.)
@@ -6907,12 +6907,33 @@ mod tests {
             }
         }
         // An operand of a format the backend does not read is never read as binary64, whichever
-        // operand it is; a comparison with one is the same gap.
+        // operand it is (`minFloat`, the class float-destination); a comparison with one is the
+        // same gap.
         for (left, right) in [("1.0", "0.1p11x5"), ("0.1p11x5", "1.0")] {
             assert_uncomputed_format(
-                evaluate_hook("FLOAT.div", &[float_term(left), float_term(right)]),
-                &["FLOAT.div", "p11x5"],
-                &format!("div({left}, {right})"),
+                evaluate_hook("FLOAT.min", &[float_term(left), float_term(right)]),
+                &["FLOAT.min", "p11x5"],
+                &format!("min({left}, {right})"),
+            );
+        }
+        // A hook of `MIXED_FORMAT_HOOKS` at two formats, computed or not, is the open point
+        // float-arith-mixed-formats (kk:t145-float-arith-two-formats), which reads no operand's
+        // value (moved from the uncomputed-format refusals below).
+        for (hook, left, right) in [
+            ("FLOAT.div", "1.0", "0.1p11x5"),
+            ("FLOAT.div", "1.0p113x15", "1.0"),
+            ("FLOAT.add", "1.0p113x15", "1.0p24x200"),
+        ] {
+            let outcome = evaluate_hook(hook, &[float_term(left), float_term(right)]);
+            assert!(
+                matches!(
+                    &outcome,
+                    Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(point),
+                        ..
+                    }))) if *point == crate::open_point::OpenPoint::FLOAT_ARITH_MIXED_FORMATS
+                ),
+                "{hook}({left}, {right}): {outcome:?}"
             );
         }
         // A comparison has a value over any two formats, computed exactly as real numbers.
@@ -6925,28 +6946,23 @@ mod tests {
                 );
             }
         }
-        // The decided mixed rule rounds to the operand format that contains the other: for
-        // p113x15 and binary64 that is p113x15, which the backend does not compute; for p113x15
-        // and p24x200 no operand format contains the other.
+        // k-rust's pick for `minFloat` at two formats takes the operand format that contains the
+        // other: for p113x15 and binary64 that is p113x15, which the backend does not compute;
+        // for p113x15 and p24x200 no operand format contains the other.
         for (left, right) in [("1.0p113x15", "1.0"), ("1.0", "1.0p113x15")] {
             assert_uncomputed_format(
-                evaluate_hook("FLOAT.div", &[float_term(left), float_term(right)]),
-                &["FLOAT.div", "p113x15"],
-                &format!("div({left}, {right})"),
+                evaluate_hook("FLOAT.min", &[float_term(left), float_term(right)]),
+                &["FLOAT.min", "p113x15"],
+                &format!("min({left}, {right})"),
             );
         }
         assert_uncomputed_format(
             evaluate_hook(
-                "FLOAT.add",
+                "FLOAT.min",
                 &[float_term("1.0p113x15"), float_term("1.0p24x200")],
             ),
-            &[
-                "FLOAT.add",
-                "p113x15",
-                "p24x200",
-                "krust-float-arbitrary-format-arithmetic",
-            ],
-            "add(1.0p113x15, 1.0p24x200)",
+            &["FLOAT.min", "p113x15", "p24x200"],
+            "min(1.0p113x15, 1.0p24x200)",
         );
         // A field of 0 names no format.
         for token in ["1.0p0x8", "1.0p24x0", "NaNp00x11"] {
@@ -7229,22 +7245,16 @@ mod tests {
         }
     }
 
-    /// Over a binary32 and a binary64 operand the arithmetic hooks and min/max round the exact
-    /// result once to binary64, the operand format that contains the other, whichever operand is
-    /// the binary32 one. The evaluator computes this value in every mode; only the root
-    /// evaluation outside an execution withholds it (`implementation_chosen`). A hook of
-    /// `MIXED_FORMAT_HOOKS` (`+Float`) there is the registry's point float-arith-mixed-formats
-    /// instead (`float::mixed_formats`; its cases moved from this binary64 value, which no text
-    /// names: the registry decides kk:t145-float-arith-two-formats `some-value`).
+    /// Over a binary32 and a binary64 operand min/max round the exact result once to binary64,
+    /// the operand format that contains the other, whichever operand is the binary32 one. The
+    /// evaluator computes this value in every mode; only the root evaluation outside an execution
+    /// withholds it (`implementation_chosen`). A hook of `MIXED_FORMAT_HOOKS` (the arithmetic
+    /// hooks, kk:t145-float-arith-two-formats) there is the registry's point
+    /// float-arith-mixed-formats instead (`float::mixed_formats`; its cases moved from this
+    /// binary64 value, which no text names: the registry decides `some-value`).
     #[test]
     fn float_arithmetic_over_two_formats_rounds_to_the_wider_format() {
         let cases = [
-            ("FLOAT.sub", "0.1f", "0.2", "-9.9999998509883892e-02p53x11"),
-            ("FLOAT.sub", "0.2", "0.1f", "9.9999998509883892e-02p53x11"),
-            ("FLOAT.mul", "0.1f", "0.2", "2.0000000298023225e-02p53x11"),
-            ("FLOAT.mul", "0.2", "0.1f", "2.0000000298023225e-02p53x11"),
-            ("FLOAT.div", "0.1f", "2.0", "5.0000000745058060e-02p53x11"),
-            ("FLOAT.div", "2.0", "0.1f", "1.9999999701976780e+01p53x11"),
             ("FLOAT.max", "0.5f", "0.5", "5.0000000000000000e-01p53x11"),
             ("FLOAT.max", "0.5", "0.5f", "5.0000000000000000e-01p53x11"),
             ("FLOAT.max", "0.1f", "2.0", "2.0000000000000000e+00p53x11"),
@@ -7260,12 +7270,10 @@ mod tests {
                 "{hook}({left}, {right})"
             );
         }
-        // Results that rest on which zero a zero token names: the minimum of the two zeros, and
-        // 1 over a zero.
+        // Results that rest on which zero a zero token names: the minimum of the two zeros.
         for (hook, left, right, expected) in [
             ("FLOAT.min", "-0.0f", "0.0", "-0e+00p53x11"),
             ("FLOAT.min", "0.0", "-0.0f", "-0e+00p53x11"),
-            ("FLOAT.div", "1.0p24x8", "0.0p53x11", "Infinityp53x11"),
         ] {
             assert_written_sign(
                 hook,
@@ -8438,9 +8446,10 @@ mod tests {
     #[test]
     fn every_value_class_is_withheld_in_proofs() {
         let mixed = [float_term("0.1f"), float_term("2.0")];
-        let mixed_value = evaluator_value("FLOAT.div", &mixed);
+        // `minFloat` at two formats: `/Float` there is the point float-arith-mixed-formats.
+        let mixed_value = evaluator_value("FLOAT.min", &mixed);
         let destination =
-            chosen_value("FLOAT.div", &mixed, HookOutcome::Value(&mixed_value), false).unwrap();
+            chosen_value("FLOAT.min", &mixed, HookOutcome::Value(&mixed_value), false).unwrap();
         assert_eq!(destination.class, ChosenClass::FloatDestination);
         assert!(destination.withheld_in_proof);
         // `signFloat` of a NaN is no class: its sign is the decided registry point

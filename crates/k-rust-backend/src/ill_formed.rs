@@ -4,9 +4,9 @@
 //!
 //! Neither is refused, since K's text does not forbid writing one: the load names each (a host
 //! prints them as warnings), and evaluation treats them as before. The value of a hook of
-//! `builtin::MIXED_FORMAT_HOOKS` (`+Float`) at two formats is the registry's open point
-//! float-arith-mixed-formats (kk:t145-float-arith-two-formats, decided `some-value`); that of
-//! the other mixed-format operations is class `float-destination`, which an execution marks where
+//! `builtin::MIXED_FORMAT_HOOKS` (the operations kk:t145-float-arith-two-formats names) at two
+//! formats is the registry's open point float-arith-mixed-formats (decided `some-value`); that
+//! of `minFloat` and `maxFloat` is class `float-destination`, which an execution marks where
 //! it takes k-rust's result format (`builtin::chosen_value`); the element of a literal outside its
 //! width is class
 //! `literal`, which an execution marks on every attempt of the sentence holding it
