@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c2150-minthost-t560-min-max (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2150-MINTHOST-T560-MIN-MAX"
+argument = '''
+MINTHOST: the four min/max hooks at kk:t560-mint-min-max's worked points, and the signed against
+unsigned reading at an operand whose top bit is 1.
+The text: a sort M{W} declared with hook{}("MINT.MInt"), a sort Eight with no attribute and a sort N
+declared with hook{}("INT.Int"); go and c (six arguments at M{Eight}, four at N) are constructors,
+K-shaped (one value each, injective, apart, no junk); sx (MINT.smax), sn (MINT.smin), ux (MINT.umax),
+un (MINT.umin) and pw (MINT.pow) at (M{Eight}, M{Eight}) : M{Eight}, uv (MINT.uvalue) and sv
+(MINT.svalue) at (M{Eight}) : N, each function{}() and total{}() as K's text declares it
+(domains.md:3051-3054, 3003, 2923-2924); one rewrite axiom of go. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1)).
+The signatures. Each declaration is an instance of its library declaration at {Width}
+(kk:t454-sort-parametric-hook-signature, settled): each place written MInt{W} is the one sort
+M{Eight}, the others N, so each passes t405 [ruling.kore] (2)'s test. Every literal at M{Eight} has
+width 8, so Eight writes 8: a literal marks its sort's width (t454 (6), t427 (4)); Eight's name is no
+numeral after Sort, so it writes no width by name (kk:t800-mint-kore-width#by-name) and parts from no
+literal.
+The literals. 0p8, 3p8 and 5p8 have 0 <= v < 2^7 (kk:t427-mint-literal-width (2)): under every reading
+the machine integer of 8 bits whose unsigned and signed values are both v. t427's default is not
+leaned on.
+The values. kk:t560-mint-min-max (settled): sMaxMInt(m, n) is the one of m and n whose signed value is
+the greater, sMinMInt the lesser, uMaxMInt and uMinMInt the same under the unsigned reading; at two
+operands that are one machine integer each is that machine integer.
+- sx(3p8, 5p8), sn(3p8, 5p8), ux(3p8, 5p8), un(3p8, 5p8): 5p8, 3p8, 5p8, 3p8 (t560's first point);
+- sx(5p8, 5p8), un(5p8, 5p8): 5p8, 5p8 (t560's fourth point);
+- P = pw(3p8, 5p8): kk:t561-mint-pow (settled), the machine integer congruent modulo 2^8 to 3^5 = 243,
+  in range: the eight bits 11110011, unsigned 243, signed 243 - 256 = -13 (2's complement,
+  kk:t497-mint-bitwise (1)). Against 0p8 the readings part as at t560's second and third points (M
+  there, ~MInt 0p8, needs ~MInt, which kore.k does not read yet, or the literal 255p8, t427's point):
+  signed, -13 < 0, so sn(P, 0p8) is P and sx(P, 0p8) is 0p8; unsigned, 243 > 0, so ux(P, 0p8) is P and
+  un(P, 0p8) is 0p8. Each is read back through MInt2Signed or MInt2Unsigned (kk:t521-mint-to-int):
+  sv(sn(P, 0p8)) = -13, uv(sx(P, 0p8)) = 0, uv(ux(P, 0p8)) = 243, uv(un(P, 0p8)) = 0. No MInt whose
+  top bit is 1 is written in the end, so no spelling of one (t427's point) is leaned on.
+The hook gives the operation's value, one element (kk:t405-hook-attribute (A)). Each MInt result has
+top bit 0, so its spelling "<unsigned>p8" is reading-free (t427 (2)); each Int is its numeral.
+The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
+steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
+by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+A reading swapped between the signed and the unsigned hooks (smax read as umax) gives 243 against 0
+at the eighth place.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortM{SortEight{}}}("5p8"), \dv{SortM{SortEight{}}}("3p8"), \dv{SortM{SortEight{}}}("5p8"), \dv{SortM{SortEight{}}}("3p8"), \dv{SortM{SortEight{}}}("5p8"), \dv{SortM{SortEight{}}}("5p8"), \dv{SortN{}}("-13"), \dv{SortN{}}("0"), \dv{SortN{}}("243"), \dv{SortN{}}("0"))']

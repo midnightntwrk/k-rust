@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2152-minthost-t562-round.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   MINTHOST: roundMInt at kk:t562-mint-round's worked points, narrower, wider and at one width.
+#   The text: a sort M{W} declared with hook{}("MINT.MInt") and sorts Sort4, Sort8, Sort16 and Sort64 with
+#   no attribute; go and c (six arguments) are constructors, K-shaped (one value each, injective, apart, no
+#   junk); rfour, rsixteen, reight and rsame (MINT.round) at (M{Sort8}) : M{Sort4}, (M{Sort8}) : M{Sort16},
+#   (M{Sort64}) : M{Sort8} and (M{Sort8}) : M{Sort8}, and pw (MINT.pow) at (M{Sort8}, M{Sort8}) : M{Sort8},
+#   each function{}() and total{}() as K's text declares it (domains.md:3066, 3003); one rewrite axiom of
+#   go. No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The signatures. Each round declaration is an instance of {Width1, Width2} MInt{Width1} ::=
+#   roundMInt(MInt{Width2}), argument and result each MInt at an instance of its own, and pw's of ^MInt's
+#   (kk:t454-sort-parametric-hook-signature, settled), so each passes t405 [ruling.kore] (2)'s test.
+#   The widths. Each sort parameter's name is Sort followed by a numeral, so by mint-kore-width's pick
+#   (kk:t800-mint-kore-width#by-name, decided) Sort4, Sort8, Sort16 and Sort64 write 4, 8, 16 and 64; every
+#   literal at M{Sort8} has suffix p8 and the one at M{Sort64} p64, the widths the names write, so no
+#   literal parts from its sort's mark (t800 (8)). The result's width is the result sort's, since no
+#   argument carries it (t562 (1), the sort context).
+#   The literals. 3p8, 5p8 and 21p8 have 0 <= v < 2^7 and 277p64 has 0 <= v < 2^63
+#   (kk:t427-mint-literal-width (2)): under every reading the machine integer whose unsigned and signed
+#   values are both v.
+#   The values. kk:t562-mint-round (settled), at m of MInt{N2} and the result's width N1:
+#   - N1 < N2, the low N1 bits of m: rfour(21p8), 21 = 00010101, low four bits 0101, 5p4 (t562's first
+#     point); reight(277p64), 277 = 100010101, low eight bits 00010101, 21p8;
+#   - N1 > N2, m zero-extended: rsixteen(5p8) is 5p16 (t562's third point);
+#   - P = pw(3p8, 5p8) is 3^5 = 243 < 2^8, the bits 11110011 (kk:t561-mint-pow, settled), standing for
+#     t562's M = ~MInt 0p8 (eight 1 bits), which needs ~MInt or the literal 255p8 (t427's point): rfour(P)
+#     keeps the low four bits 0011, 3p4 (truncation drops the top bits whatever they are, t562 (2));
+#     rsixteen(P) is 243p16, the eight bits above P's zero (a zero extension, not a sign one: the signed
+#     value of P, -13, is not kept, t562 (3), as at its fourth point);
+#   - N1 = N2: rsame(5p8) is exactly one machine integer of MInt{8}, none named by the text (t562 (4),
+#     kk:t14-total-no-equation's shape; t562's fifth point): no reading, so the end holds the application
+#     itself, one element (kk:t296-total-silent-hook), with no value named for it.
+#   The hook gives the operation's value, one element (kk:t405-hook-attribute (A)). Each named result has
+#   top bit 0 at its width (5 and 3 below 2^3, 21 below 2^7, 5 and 243 below 2^15), so its spelling
+#   "<unsigned>p<width>" is reading-free (t427 (2)).
+#   The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
+#   steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
+#   by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+#   A same-width round read as the identity, a value t562 (4) does not name, gives 5p8 at the sixth place
+#   (mutant t562-round-same-width-identity-taken); a sign extension gives 65523p16 at the fourth.
+
+[inputs]
+DEF = { "$file" = "c2152-minthost-t562-round.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2152-MINTHOST-T562-ROUND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort4\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p4\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p16\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort4\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"3p4\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"243p16\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"21p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblrsame\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))))))" } }]
