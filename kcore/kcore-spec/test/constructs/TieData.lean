@@ -1,5 +1,6 @@
 /- Refresh the C14 data literals of a tie.
    From kcore-spec: lake env lean --run test/constructs/TieData.lean test/TieE6ModArray.lean
+   For a split tie, pass --split and the file containing the class, signature or declaration pins.
    Compare parsed literals before writing. Refuse unexplained changes, including changes
    outside the typed conditional and Base2String migrations. -/
 import KcoreSpec.TieHeads
@@ -113,7 +114,7 @@ def typedLibraryEquation (c : Semantics) (typed : List ParamSig) (eq : Parse.Raw
       | .app _ _ args => args.length == 3 && eq.rhs == symApp c p.sig.name args
       | _ => false)
 
-def edits (src : String) (k : Kore.Definition) (d : Definition) :
+def classEdits (src : String) (k : Kore.Definition) (d : Definition) (withSizes : Bool) :
     Except String (List Edit) := do
   let c := d.sem
   let some m := k.modules.getLast? | throw "missing user module"
@@ -128,12 +129,13 @@ def edits (src : String) (k : Kore.Definition) (d : Definition) :
     if cls == "library" && (Parse.rawEqn? ad.ax).any (typedLibraryEquation c typed) then
       movable := ad.index :: movable
   let classes ← literal src "def classes" " :=\n" "\n\n" (rows (separated '[' ']' digits))
-  let sizes ← literal src "theorem account_sizes" " =\n" " := by" (rows digits)
+  let sizes ← if withSizes then literal src "theorem account_sizes" " =\n" " := by" (rows digits)
+    else pure []
   unless (classes.flatMap (·.2.val)).mergeSort == ads.map (·.index) do
     throw "recorded classes do not partition the user axioms"
   let inTextOrder := account.reverse
   let mut changes := []
-  for ((name, indices), (_, count)) in classes.zip sizes do
+  for (name, indices) in classes do
     let old := indices.val
     let expected := (inTextOrder.filter (·.2 == name)).map (·.1)
     let added := expected.filter (!old.contains ·)
@@ -146,11 +148,12 @@ def edits (src : String) (k : Kore.Definition) (d : Definition) :
         throw s!"unexplained {name} change: added {added}, removed {removed}"
       changes := (indices.edit (formatIndices expected)
         s!"classes[{name}]: added {added}, removed {removed}") :: changes
-    let n := count.val
-    if n != expected.length then
-      unless n == old.length do throw s!"unexplained recorded size for {name}: {n}"
-      changes := (count.edit (toString expected.length)
-        s!"account_sizes[{name}]: {n} -> {expected.length}") :: changes
+    if let some count := sizes.lookup name then
+      let n := count.val
+      if n != expected.length then
+        unless n == old.length do throw s!"unexplained recorded size for {name}: {n}"
+        changes := (count.edit (toString expected.length)
+          s!"account_sizes[{name}]: {n} -> {expected.length}") :: changes
   -- Keep the unmapped sentence indices pinned. Only their certified class move
   -- can change the label that lists_in_account compares against the partition.
   if src.contains "\ndef unmapped :" then
@@ -166,6 +169,9 @@ def edits (src : String) (k : Kore.Definition) (d : Definition) :
         unless label.val == "no direction" && cls == "library" && movable.contains i do
           throw s!"unexplained unmapped label at {i}: {label.val} -> {cls}"
         changes := label.edit cls.quote s!"unmapped[{i}]: {label.val} -> {cls}" :: changes
+  return changes
+
+def signatureEdits (src : String) (k : Kore.Definition) (c : Semantics) : Except String (List Edit) := do
   let size ← literal src "theorem sig_sizes" " = " " := by" (located · digits)
   let old := size.val
   let sig := sigItems c
@@ -177,7 +183,10 @@ def edits (src : String) (k : Kore.Definition) (d : Definition) :
     let extra := sig.filter fun it => !(declared.contains it.pat || it.pat == next || surplusItem k it)
     unless old + extra.length == n && extra.all (TieCheck.iteArity k c) do
       throw s!"unexplained signature size change: {old} -> {n}, extra items {extra.map (·.label)}"
-    changes := size.edit (toString n) s!"sig_sizes: {old} -> {n}" :: changes
+    return [size.edit (toString n) s!"sig_sizes: {old} -> {n}"]
+  return []
+
+def declarationEdits (src : String) (k : Kore.Definition) (c : Semantics) : Except String (List Edit) := do
   let counts ← literal src "theorem decl_counts" " = " " := by" (fun base => separated '(' ')' (located base digits))
   let decls := counts.map (·.val)
   let syms := k.symbolDecls
@@ -186,29 +195,71 @@ def edits (src : String) (k : Kore.Definition) (d : Definition) :
   let heldBy := fun (ks : List KCore.CtorSig) =>
     let names := ks.map fun s => c.symName s.name
     plain.filter fun sd => names.contains sd.name
+  let sorts := k.sortDecls.filter (·.params.isEmpty)
   let held := heldBy symbols
-  let totals := fun (n : Nat) => [k.sortDecls.length, (k.sortDecls.filter (·.params.isEmpty)).length,
+  let mut oldHeld := held
+  let mut addedArity := none
+  let mut changes := []
+  let totals := fun (n : Nat) => [k.sortDecls.length, sorts.length,
                                    syms.length, n, syms.length - plain.length, plain.length - n]
   let expected := totals held.length
   if decls != expected then
     -- STRING.base2string became a fixed hook in c05824cb1a. Removing just that registry
     -- signature must recover the old counts and remove just the matching declaration.
     let some hook := hookSigs.find? (·.name == base2String) | throw "missing base2String signature"
-    let oldHeld := heldBy (symbols.filter (· != hook))
+    oldHeld := heldBy (symbols.filter (· != hook))
     let [sd] := held.filter (fun sd => !oldHeld.any (·.name == sd.name))
       | throw "expected exactly the previously unheld Base2String declaration"
     unless sd.hooked && sd.name == c.symName base2String && (arityItem sd).pat == (symArityItem c hook).pat &&
         (Spec.symDecls k).any (fun decl => decl.name == sd.name && Spec.hookAttr? decl.attrs == some "STRING.base2string") &&
         decls == totals oldHeld.length do
       throw s!"unexplained declaration counts: {decls} -> {expected}"
+    addedArity := some (arityItem sd).pat
     for ((lit,n),i) in (counts.zip expected).zipIdx do
       if lit.val != n then changes := lit.edit (toString n) s!"decl_counts[{i}]: {lit.val} -> {n}" :: changes
+  unless src.contains "\ndef declPos :" do return changes
+  let pos ← literal src "def declPos" " :=\n" "\n\n" (located · (separated '[' ']' digits))
+  let items := sorts.map sortConstantItem ++ held.map arityItem
+  let sig := sigItems c
+  let agrees := fun (is : List Item) (ps : List Nat) (signature : List Item) =>
+    is.length == ps.length && (is.zip ps).all fun (it, p) => signature[p]?.any (·.pat == it.pat)
+  if !agrees items pos.val sig then
+    -- The recorded positions must identify the same declarations in order before the
+    -- insertion of the certified conditional arities and the string conversion hook.
+    let oldSignature := sig.filter fun it => !TieCheck.iteArity k c it && addedArity != some it.pat
+    unless agrees (sorts.map sortConstantItem ++ oldHeld.map arityItem) pos.val oldSignature do
+      throw "old declPos does not identify the text declarations in order"
+    let now := items.map fun it => sig.findIdx (·.pat == it.pat)
+    unless agrees items now sig do throw "declaration without a signature witness"
+    changes := pos.edit (formatIndices now) s!"declPos: {pos.val} -> {now}" :: changes
+  for (name, stop) in [("declPos_length", " := rfl"), ("decl_sizes", " := by")] do
+    let size ← literal src ("theorem " ++ name) " = " stop (located · digits)
+    unless size.val == pos.val.length do throw s!"unexplained {name}: {size.val}"
+    if size.val != items.length then
+      changes := size.edit (toString items.length) s!"{name}: {size.val} -> {items.length}" :: changes
+  return changes
+
+def edits (src : String) (k : Kore.Definition) (d : Definition) (split : Bool) :
+    Except String (List Edit) := do
+  let classes := !split || src.contains "\ndef classes :"
+  let sizes := !split || src.contains "\ntheorem account_sizes :"
+  let signature := !split || src.contains "\ntheorem sig_sizes :"
+  let declarations := !split || src.contains "\ntheorem decl_counts :"
+  unless classes || signature || declarations do throw "no supported pins in this tie section"
+  if sizes && !classes then throw "class sizes without a class list"
+  let mut changes := []
+  if classes then changes := (← classEdits src k d sizes) ++ changes
+  if signature then changes := (← signatureEdits src k d.sem) ++ changes
+  if declarations then changes := (← declarationEdits src k d.sem) ++ changes
   return changes.mergeSort (fun a b => a.startPos.byteIdx >= b.startPos.byteIdx)
 
 end TieData
 
 def main (args : List String) : IO Unit := do
-  let [file] := args | throw (IO.userError "usage: TieData.lean test/TieFIXTURE.lean")
+  let (split, file) ← match args with
+    | [f] => pure (false, f)
+    | ["--split", f] => pure (true, f)
+    | _ => throw (IO.userError "usage: TieData.lean [--split] test/TieFIXTURE.lean")
   let src ← IO.FS.readFile file
   let [path] := (src.splitOn "\n").filterMap (fun l => l.dropPrefix? "kore_term kore from ")
     | throw (IO.userError s!"expected one kore_term for {file}")
@@ -218,7 +269,7 @@ def main (args : List String) : IO Unit := do
   let text ← IO.FS.readFile input
   let .ok k := Kore.parseDefinition text | throw (IO.userError s!"cannot parse {input}")
   let .ok d := KCore.Parse.parse k | throw (IO.userError s!"KCore refused {input}")
-  let changes ← IO.ofExcept (TieData.edits src k d)
+  let changes ← IO.ofExcept (TieData.edits src k d split)
   unless changes.isEmpty do
     let dst := changes.foldl (fun (s : String) e =>
       String.Pos.Raw.extract s 0 e.startPos ++ e.value ++

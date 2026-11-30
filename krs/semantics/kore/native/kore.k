@@ -2934,8 +2934,8 @@ module KORE-NATIVE
                | equatedHeads(KorePatterns)   [function, total, symbol(equatedHeads)]
                | unitEquated(Map, Map, List)  [function, total, symbol(unitEquated)]   // symbols, attributes, symbols to visit
   syntax Bool ::= unitEquates(UnitLaw)        [function, total, symbol(unitEquates)]
-  rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, keys_list(Sy))
-  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set equatedOf(L, Sy, At)
+  rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, keys_list(Sy)) |Set unitPaired(Sy, At, keys_list(Sy))
+  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set pairedBy(At, P) |Set equatedOf(L, Sy, At)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equatedOf(ListItem(_) L, Sy, At) => equatedOf(L, Sy, At) [owise]
   rule [t493-unless-equated-equation]: equatedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ))
@@ -2957,6 +2957,49 @@ module KORE-NATIVE
   rule unitEquates(unitLaw(_)) => true
   rule unitEquates(unitOther) => true
   rule unitEquates(_) => false [owise]
+  // The criterion's pairs, for kk:t396-ctor-attribute-alone's reading stated-laws-only (mutation
+  // t396-stated-laws-only-taken; no rule of the decided defaults reads them, so they move no
+  // answer). That reading's test is pairwise (t396 reason (4), "What 'a sentence equates
+  // constructor terms' means"): a no-claim sentence that equates two patterns of one sort, each
+  // headed by a symbol that carries constructor{}() or a variable of the sort. An F-term equated
+  // with a G-term speaks of F and G apart (of F's injectivity where G is F); one equated with a
+  // variable speaks of F against every constructor of the sort, F itself included. So for the
+  // sentences equatedBy reads (the same forms: an \equals at the axiom's top or under an \implies
+  // premise, through a top-level \forall prefix and a side's \and) pairedBy gives, for each side
+  // headed by F (\equals is symmetric, so both sides are read), equatedPair(F, G) where the other
+  // side is headed by a G that carries constructor{}() (symHas over the attribute table), and
+  // equatedVar(F) where it is a variable; a side headed by a symbol without constructor{}() (a
+  // function symbol among them), a \dv or a connective pairs nothing. The unit law
+  // kk:t100-ctor-unit's convention adds, c(K, e()) = K, has a variable side, and so does a
+  // declaration of another shape whose sentence is not read (unitEquates, as unitEquated reads it):
+  // equatedVar(c) (unitPaired).
+  syntax EqItem ::= equatedPair(KoreSymbolId, KoreSymbolId)  [symbol(equatedPair)]
+                  | equatedVar(KoreSymbolId)                 [symbol(equatedVar)]
+  syntax Set ::= pairedBy(Map, KorePattern)                  [function, total, symbol(pairedBy)]      // attributes, a stated axiom's body
+               | pairedHead(Map, KorePattern, KorePattern)   [function, total, symbol(pairedHead)]    // attributes, a side, the other side
+               | pairedHeads(Map, KorePatterns, KorePattern) [function, total, symbol(pairedHeads)]
+               | pairedSide(Map, KoreSymbolId, KorePattern)  [function, total, symbol(pairedSide)]    // attributes, the side's head, the other side
+               | unitPaired(Map, Map, List)                  [function, total, symbol(unitPaired)]    // symbols, attributes, symbols to visit
+  rule pairedBy(At, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => pairedHead(At, A, B) |Set pairedHead(At, B, A)
+  rule pairedBy(At, \implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
+    => pairedHead(At, A, B) |Set pairedHead(At, B, A)
+  rule pairedBy(At, \forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => pairedBy(At, P)
+  rule pairedBy(_, _) => .Set [owise]
+  rule pairedHead(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), B:KorePattern) => pairedSide(At, F, B)
+  rule pairedHead(At, \and { _:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => pairedHeads(At, Ps, B)
+  rule pairedHead(_, _, _) => .Set [owise]
+  rule pairedHeads(_, .KorePatterns, _) => .Set
+  rule pairedHeads(At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B:KorePattern) => pairedHead(At, P, B) |Set pairedHeads(At, Ps, B)
+  rule pairedSide(_, F:KoreSymbolId, _:KoreElemVar) => SetItem(equatedVar(F))
+  rule pairedSide(_, F:KoreSymbolId, _:KoreSetVar) => SetItem(equatedVar(F))
+  rule pairedSide(At, F:KoreSymbolId, `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => #if symHas(At, G, #token("constructor", "KoreId")) #then SetItem(equatedPair(F, G)) #else .Set #fi
+  rule pairedSide(_, _, _) => .Set [owise]
+  rule unitPaired(_, _, .List) => .Set
+  rule unitPaired(Sy, At, ListItem(F:KoreSymbolId) L)
+    => #if unitEquates(unitOf(Sy, At, F)) #then SetItem(equatedVar(F)) #else .Set #fi |Set unitPaired(Sy, At, L)
+  rule unitPaired(Sy, At, ListItem(_) L) => unitPaired(Sy, At, L) [owise]
   // kk:t801-injective-function-symbol, parameter injective-function-symbol-meaning, default
   // injectivity-unless-equated (KCore rel53, k-rust-a8's ruling of 2026-11-29; the ticket
   // KK-T801-INJECTIVE-FUNCTION, which stood while the point had no registry row, is answered). The
@@ -3062,10 +3105,14 @@ module KORE-NATIVE
   //   - constructors-for-sort (mutation t396-constructors-for-sort-taken, the default until rel53):
   //     both facts at every symbol that carries the attribute, whatever sentences stand; the edit
   //     drops the criterion's operand from both rules.
-  //   - stated-laws-only (the pairwise criterion, t396 (4)): withholds the facts only where a
-  //     sentence equates c's terms with a constructor or variable side; it parts from the default
-  //     only at an equation whose other side is headed by a function symbol, which the facts'
-  //     equatedSym items, heads alone, do not tell apart, so it has no mutation (READINGS-BASELINE).
+  //   - stated-laws-only (the pairwise criterion, t396 (4); mutation t396-stated-laws-only-taken):
+  //     withholds c's one-way fact only where a sentence equates two c-terms or a c-term with a
+  //     variable, and c apart from d only where one equates a c-term with a d-term or either's with
+  //     a variable (the facts' equatedPair and equatedVar items, pairedBy, above); the edit reads
+  //     those items in both rules in place of equatedSym. It parts from the default where c heads an
+  //     equation whose other side is headed by a symbol without constructor{}() (a function symbol,
+  //     native/controls/c1753-kdt396-t396-function-side), and where c's equation speaks of one pair
+  //     only.
   //   - no-confusion states what the default states but no junk, which no rule here reads, so it
   //     changes no rule and has no mutation (native/UNMUTATED.toml).
   syntax Bool ::= ctorOneWay(Set, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // the facts' first Set, attributes
@@ -3447,12 +3494,23 @@ module KORE-NATIVE
   rule unitOpen(_, _) => false [owise]
   // t764's pair, recognised by its terms as the start's evaluation writes them: arr(L, 2, 0), L the
   // empty list (.List) in one and the list of the one item 0 (ListItem(0)) in the other, either way
-  // round. arr is the constructor of the sort Array, which t764 rules by its whole name SortArray{}
+  // round. L, a term of a LIST hook, is read by its items, as the matcher reads a collection
+  // value's (termPairs: the LIST unit, element and concatenation terms at the library's
+  // signature, section 9), not by its spelling. The entry rules about the two values, so any term
+  // that denotes the empty list or the one-item list of 0 is that list (k-rust-a8's ruling,
+  // T764FIX, 2026-11-30). In a kompiled text an evaluated makeArray(2, 0) [ 0 <- 0 ] holds its list
+  // as ARRAY's update equation builds it, ensureOffsetList's .List makeList(1, 0) updated at 0
+  // (domains.md:174, 177): at ==K the list is the concatenation .List ListItem(0), written
+  // Lbl'Unds'List'Unds'{}(Lbl'Stop'List{}(), LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))))
+  // (T764FIX, measured by a scratch probe at keqArgs on cases/c1343's stand-in), which a reading of
+  // the one element term alone missed (control c1263). Still only the pair: no item, or exactly
+  // one item, the KItem 0 (the injection of the INT literal 0 into SortKItem{}).
+  // arr is the constructor of the sort Array, which t764 rules by its whole name SortArray{}
   // (its [rules]), as kore.k reads SortK{} (kk:t453-k-kitem-sort-hooks); it is declared at
   // (List, Int, KItem) (domains.md:166): a constructor{}() symbol of result SortArray{}, no sort
   // parameter, no hook, its arguments of the sorts LIST.List and INT.Int hook and SortKItem{}
-  // (kitemSort). .List and ListItem are LIST.unit and LIST.element by their hooks at the library's
-  // signature (c1Sym), 2 an INT.Int literal of value 2 (litOf), and 0, as a KItem, the literal 0
+  // (kitemSort). .List, ListItem and concatenation are LIST.unit, LIST.element and LIST.concat by
+  // their hooks at the library's signature (termPairs), 2 an INT.Int literal of value 2 (litOf), and 0, as a KItem, the literal 0
   // under the injection into SortKItem{} (the symbol declared with sortInjection{}()). No name of a
   // symbol is read. Recognition reads the sort's declared name SortArray{} and arr's ARRAY structure
   // together, as a conjunction. The entry rules about ARRAY's arrays, those of the sort K's ARRAY
@@ -3469,6 +3527,7 @@ module KORE-NATIVE
                 | t764ArrHead(Facts, KoreSymbolId)           [function, total, symbol(t764ArrHead)]
                 | t764ArrDecl(Map, SymDecl)                  [function, total, symbol(t764ArrDecl)]
                 | t764List(Facts, KorePattern, Bool)         [function, total, symbol(t764List)]
+                | t764Items(Facts, ItemsOf, Bool)            [function, total, symbol(t764Items)]
                 | t764IntIs(Facts, KorePattern, Int)         [function, total, symbol(t764IntIs)]
                 | t764ZeroItem(Facts, KorePattern)           [function, total, symbol(t764ZeroItem)]
                 | t764Held(Facts, KorePattern, KorePattern)  [function, total, symbol(t764Held)]
@@ -3486,11 +3545,13 @@ module KORE-NATIVE
     => R ==K `kore'Sort'App`(#token("SortArray", "KoreId"), .KoreSorts) andBool domainSort(At, SL, "LIST.List")
        andBool domainSort(At, SN, "INT.Int") andBool SK ==K kitemSort()
   rule t764ArrDecl(_, _) => false [owise]
-  rule t764List(facts(_, _, _, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), true)
-    => c1Sym(Sy, At, U) andBool hookOf(At, U) ==String "LIST.unit"
-  rule t764List(facts(Fu, Di, In, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, .KorePatterns)), false)
-    => c1Sym(Sy, At, U) andBool hookOf(At, U) ==String "LIST.element" andBool t764ZeroItem(facts(Fu, Di, In, At, Sy), X)
+  rule t764List(facts(Fu, Di, In, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, Ps:KorePatterns), E:Bool)
+    => t764Items(facts(Fu, Di, In, At, Sy), termPairs(Sy, At, `kore'App`(U, .KoreSorts, Ps)), E)
+    requires collKindOf(hookOf(At, U)) ==K collList
   rule t764List(_, _, _) => false [owise]
+  rule t764Items(_, itemsOk(.List), true) => true
+  rule t764Items(Fa, itemsOk(ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, .KorePatterns)))), false) => t764ZeroItem(Fa, X)
+  rule t764Items(_, _, _) => false [owise]
   rule t764IntIs(facts(_, _, _, At, _), \dv { S:KoreSort } ( L:KoreString ), I:Int)
     => domainSort(At, S, "INT.Int") andBool litOf(At, S, L) ==K dvLitInt(I)
   rule t764IntIs(_, _, _) => false [owise]
@@ -9256,8 +9317,10 @@ module KORE-NATIVE
   //     row's; the host is the means: krust's Base2String writes lower-case letters (krust krun of a
   //     scratch definition, KDSTR6: Base2String(255, 16) = "ff", Base2String(10, 11) = "a"), so the
   //     decided case is its result unchanged, and c770 holds that. Leading zeros are no point ((9)).
-  //     On kdhostrev the value rules below answer KK-WAVE0-S2-HOST-CHOSEN-WAIT instead, and b2sCase
-  //     and its rule are removed (see the note at the rules; kdhostdec restores them).
+  //     So every argument of Base2String is ruled, and none waits on the host: inside the domain the
+  //     row decides the one open point, the case; outside it, a radix off 2 to 36, (6) settles no
+  //     value in the text column, and the host is never asked there (c773 at 37, c2031 at 1, c2032 at
+  //     1 of -5, the radix guard read before the sign rule).
   //     (intDv, kore.k's one spelling of an Int value in a pattern, is the end writer's, and no value
   //     of this hook.)
   syntax HDom ::= string2IntDom(List)               [function, total, symbol(string2IntDom)]
@@ -9271,6 +9334,7 @@ module KORE-NATIVE
                 | allRadix(String, Int)     [function, total, symbol(allRadix)]
   syntax Int ::= digitOf(String)            [function, total, symbol(digitOf)]       // one character's digit value, either case; -1 where none
                | radixSign(String)          [function, total, symbol(radixSign)]     // a sign character's: -1 at -, 1 else
+  syntax String ::= b2sCase(String)              [function, total, symbol(b2sCase)]       // the host's numeral in the decided letter case
   rule string2IntDom(ListItem(hStr(S))) => string2IntBy(intLit(S))
   rule string2IntDom(_) => h2In [owise]
   rule string2IntBy(intVal(I)) => h2Val(I)
@@ -9280,18 +9344,15 @@ module KORE-NATIVE
   rule radixIn(N) => N >=Int 2 andBool N <=Int 36
   rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)
   rule base2StringDom(_) => h2In [owise]
-  // (kdhostrev, a8's ruling of 2026-11-28, route (c): the host's Base2String is on kink-native's
-  // implementation-chosen lists (K_RUST_IMPLEMENTATION_CHOSEN_HOOKS), so until kink honours the
-  // decided row the numeral at I >= 0 and a radix in 2 to 36 answers KK-WAVE0-S2-HOST-CHOSEN-WAIT
-  // instead of the host's value in the decided case. The radix guard above still gives no value, and
-  // the sign rule still writes "-" before the numeral of -I: a ticket there stops the whole answer
-  // (encodeH), so the application answers the ticket, never a string of "-" alone. The branch
-  // kdhostdec restores the host call, b2sCase and the rule t466-base2string-lowercase.)
-  syntax HVal ::= b2sSigned(HVal) [function, total, symbol(b2sSigned)]   // "-" before the numeral of -I, a ticket kept whole
-  rule h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(_))) => hTicket(ticketHostChosenWait()) requires I >=Int 0
-  rule [t466-base2string-negative-signed]: h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => b2sSigned(h2Value(h2In, "STRING.base2string", ListItem(hInt(0 -Int I)) ListItem(hInt(N)))) requires I <Int 0
-  rule b2sSigned(hStr(S)) => hStr("-" +String S)
-  rule b2sSigned(H) => H [owise]
+  // Inside the radix guard (a radix in 2 to 36) the host is asked at I >= 0 only, and its numeral
+  // passes through b2sCase, the one site of the letter case registry row base2string-letter-case
+  // decides (lowercase): the host's numeral unchanged, since the host writes lower case (above; the
+  // uppercase mutant edits this rule alone); at I < 0 the sign rule writes "-" before that numeral
+  // of -I. The radix guard above is reached first, so no
+  // radix off 2 to 36 reaches the host.
+  rule h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => hStr(b2sCase(Base2String(I, N))) requires I >=Int 0
+  rule [t466-base2string-negative-signed]: h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => hStr("-" +String b2sCase(Base2String(0 -Int I, N))) requires I <Int 0
+  rule [t466-base2string-lowercase]: b2sCase(S) => S
   rule [t173-string2base-radix-no-value]: string2BaseDom(ListItem(hStr(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)
   rule string2BaseDom(ListItem(hStr(S)) ListItem(hInt(N))) => string2BaseBy(radixSign(substrString(S, 0, 1)), suffixFrom(S, 1), N) requires radixIn(N) andBool hasSign(S)
   rule string2BaseDom(ListItem(hStr(S)) ListItem(hInt(N))) => string2BaseBy(0, S, N) requires radixIn(N) andBool notBool hasSign(S)
@@ -9983,15 +10044,6 @@ module KORE-NATIVE
   // open until krust evaluates that hook (native/TICKETS.toml).
                   | ticketMemsetHost()       [function, total, symbol(ticketMemsetHost)]
                   | ticketBytes2HexHost()    [function, total, symbol(ticketBytes2HexHost)]
-  // The host-chosen wait (a8's ruling, 2026-11-28, route (c) now, route (a) to come): a value a
-  // KCore row decides, at arguments kore.k's guards keep inside the row's domain, where the host hook
-  // that computes it is on kink-native's implementation-chosen lists: STRING.base2string alone, a
-  // k-rust class, which kink-flow judges per run (a run that reads a class value is excluded). So
-  // kore.k answers this ticket there until kink honours the decided row (native/TICKETS.toml; the
-  // branch kdhostdec restores the host call). Bytes2String and String2Bytes, judged per run as well
-  // since kink's fix at main 74114333b7, are the host's again (t461's rules, BYTESSLICE).
-                  | ticketHostChosenWait()   [function, total, symbol(ticketHostChosenWait)]
-  rule ticketHostChosenWait()   => "KK-WAVE0-S2-HOST-CHOSEN-WAIT"
   rule ticketMemsetHost()       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
   rule ticketBytes2HexHost()    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
   rule ticketBytesEnd()         => "KK-WAVE0-S2-BYTES-END"

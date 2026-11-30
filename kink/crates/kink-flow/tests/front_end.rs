@@ -524,6 +524,24 @@ fn a_refused_mutation_resolved_on_the_jobs_writes_nothing() {
                 (1..=live).collect::<Vec<_>>(),
                 "--jobs {jobs} {round}: {lines:?}"
             );
+            // The live resolutions load the edited specification through the process's
+            // bubble-parse cache, on the jobs' threads as on the calling one, so each takes the
+            // bubbles its edit leaves alone from an earlier load. The counts are the process's,
+            // which this binary's other tests share, so only that some bubble hit is checked.
+            let bubbles = lines
+                .iter()
+                .filter_map(|line| line.strip_prefix("run: bubble parses while resolving: "))
+                .collect::<Vec<_>>();
+            assert_eq!(bubbles.len(), usize::from(live > 0), "{lines:?}");
+            if let Some(bubbles) = bubbles.first() {
+                let hits = bubbles
+                    .split_once(" hit,")
+                    .and_then(|(hits, _)| hits.parse::<u64>().ok());
+                assert!(
+                    hits.is_some_and(|hits| hits > 0),
+                    "--jobs {jobs}: {bubbles}"
+                );
+            }
             let rows = document["mutations"]
                 .as_array()
                 .unwrap()
