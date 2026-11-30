@@ -953,6 +953,90 @@ impl RuleIndex {
     pub fn cells(&self) -> &[CellIndex] {
         &self.keys
     }
+
+    /// Why these keys are kept for the subject cell `subject` at each position where the key
+    /// does not cover the subject's: the index keeps the rule there because the separation rests
+    /// on no written or reading-free ground ([`HeadRoot`]). Empty where every key covers. Read by
+    /// the tests that classify what the index keeps beyond the keys alone.
+    #[must_use]
+    pub fn kept_separations(&self, subject: &Self) -> Vec<KeptSeparation> {
+        self.keys
+            .iter()
+            .zip(&self.roots)
+            .zip(subject.keys.iter().zip(&subject.roots))
+            .filter(|((rule, _), (key, _))| !rule.covers(key))
+            .map(|((_, rule), (_, subject))| KeptSeparation::of(rule.as_ref(), subject.as_ref()))
+            .collect()
+    }
+}
+
+/// What separates a rule's key from a subject's key it does not cover where the index keeps the
+/// rule ([`RuleIndex::kept_separations`]).
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum KeptSeparation {
+    /// One side has no one known root (a variable, a conjunction): nothing separates the keys.
+    UnknownRoot,
+    /// A free constructor against a domain value or a collection of its sort: apart by
+    /// `constructor{}()` alone, kk:t396's point, which the matcher decides and records.
+    ConstructorAgainstValue,
+    /// A free constructor against a function or `anywhere{}()` application (ruling a8 on rigid
+    /// heads): the matcher withholds it, naming the entry
+    /// ([`crate::term::head::UnvaluedHead`]).
+    ConstructorAgainstUnvaluedHead(crate::term::head::UnvaluedHead),
+    /// Two free constructors of one sort with no written no-confusion sentence between them:
+    /// apart by `constructor{}()` alone, kk:t396's point.
+    ConstructorsWithoutApartness { rule: Name, subject: Name },
+    /// Any other pair: the roots' symbols, `None` for a domain value or a collection.
+    Other {
+        rule: Option<Name>,
+        subject: Option<Name>,
+    },
+}
+
+impl KeptSeparation {
+    fn of(rule: Option<&HeadRoot>, subject: Option<&HeadRoot>) -> Self {
+        let (Some(rule), Some(subject)) = (rule, subject) else {
+            return Self::UnknownRoot;
+        };
+        let free = |symbol: Option<&Symbol>| {
+            symbol.is_some_and(|symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor)
+        };
+        let (left, right) = (rule.symbol.as_deref(), subject.symbol.as_deref());
+        match (left, right) {
+            (Some(_), None) | (None, Some(_)) if free(left) || free(right) => {
+                return Self::ConstructorAgainstValue;
+            }
+            (Some(left), Some(right)) => {
+                let pair = match (free(Some(left)), free(Some(right))) {
+                    (true, false) => Some((right, left)),
+                    (false, true) => Some((left, right)),
+                    (true, true) => {
+                        if rule.sort == subject.sort
+                            && !left.attributes.stated_facts().apart_from(&right.name)
+                            && !right.attributes.stated_facts().apart_from(&left.name)
+                        {
+                            return Self::ConstructorsWithoutApartness {
+                                rule: left.name.clone(),
+                                subject: right.name.clone(),
+                            };
+                        }
+                        None
+                    }
+                    (false, false) => None,
+                };
+                if let Some(case) = pair.and_then(|(head, constructor)| {
+                    crate::term::head::UnvaluedHead::of_head(&head.attributes, &constructor.attributes)
+                }) {
+                    return Self::ConstructorAgainstUnvaluedHead(case);
+                }
+            }
+            _ => {}
+        }
+        Self::Other {
+            rule: left.map(|symbol| symbol.name.clone()),
+            subject: right.map(|symbol| symbol.name.clone()),
+        }
+    }
 }
 
 /// The keys rewrite selection uses for one subject, built only by [`subject_index`]: whether the

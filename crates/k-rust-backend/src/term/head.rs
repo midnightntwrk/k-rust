@@ -1393,7 +1393,7 @@ impl ConstructorGround {
 /// at an argument that denotes nothing, kk:t405-hook-attribute (B), kk:t07) and an overload
 /// family's (kk:t197 at covered arguments, kk:t407 at uncovered ones) are decided elsewhere or
 /// not yet; this type withholds where it is asked, which is never a refutation without warrant.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum UnvaluedHead {
     /// kk:t14-total-no-equation (settled): a total function where no equation applies has one
     /// value the text does not name.

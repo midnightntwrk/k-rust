@@ -903,13 +903,26 @@ fn shape_definition() -> BackendDefinition {
 #[test]
 fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
     use super::support::with_constructor_axioms_of;
-    // Kompile-shaped: every constructor apart and injective by written sentences. Its index is
-    // as selective as the keys alone (`CellIndex::covers` per cell) except where a constructor
-    // meets a domain value, a collection or an `anywhere` head of its own sort, apart by
-    // `constructor{}()` alone: `attribute_kept` counts those.
-    let (dropped, attribute_kept) = item_shape_drops(&shape_definition());
+    // Kompile-shaped: every constructor apart and injective by written sentences. The index is
+    // not as selective as the keys alone (`CellIndex::covers` per cell) even here: it keeps a
+    // candidate wherever the keys differ only on a ground no sentence writes and no reading-free
+    // fact gives, which the matcher, not the index, decides. Each kept separation is named:
+    // a constructor against a domain value or a collection of its sort (kk:t396's point,
+    // AttributeOnly), and a constructor against a function or anywhere head (ruling a8, withheld
+    // naming its entry). Any other kept separation would be a selectivity defect.
+    let definition = shape_definition();
+    let (dropped, _) = item_shape_drops(&definition);
     assert!(dropped > 1000, "only {dropped} dropped candidates");
-    assert_eq!(attribute_kept, 0, "kept by the attribute alone in a kompiled text");
+    let (kept, other) = item_shape_kept_separations(&definition);
+    assert!(other.is_empty(), "kept for no named ground: {kept:?}, first: {other:?}");
+    assert_eq!(
+        kept,
+        std::collections::BTreeMap::from([
+            ("a8 KK-KRUST-L3-ANYWHERE-APARTNESS".to_owned(), 0),
+            ("kk:t396 constructor against a value".to_owned(), 0),
+        ]),
+        "the separations a kompiled text's index keeps, by ground"
+    );
     // Written F3 on the path only: heads apart by the attribute alone are kept.
     let path_only = BackendDefinition::internalize(
         &with_constructor_axioms_of(shape_syntax(), |name| {
@@ -920,6 +933,59 @@ fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
     .expect("shape definition should internalize");
     let (dropped, attribute_kept) = item_shape_drops(&path_only);
     assert!(dropped > 0 && attribute_kept > 0, "{dropped} dropped, {attribute_kept} kept");
+}
+
+/// The separations the index keeps over every pair of item shapes where the keys alone would
+/// drop the candidate, counted by the ground each rests on, and the first few that rest on no
+/// named ground (rule label, subject head and next item, separation).
+fn item_shape_kept_separations(
+    definition: &BackendDefinition,
+) -> (std::collections::BTreeMap<String, usize>, Vec<String>) {
+    use k_rust_backend::rule::KeptSeparation;
+    let mut kept = std::collections::BTreeMap::new();
+    let mut other = Vec::new();
+    for head in SHAPE_ITEMS {
+        for next in SHAPE_ITEMS {
+            let head = head.replace("VAR", "SUBJECTHEAD");
+            let next = next.replace("VAR", "SUBJECTNEXT");
+            let subject = internal_term(
+                definition,
+                &format!(
+                    "top{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}({head}, kseq{{}}({next}, dotk{{}}()))))"
+                ),
+            );
+            let subject_index = subject_index(definition, &subject);
+            let [cell] = subject_index.cell_keys() else {
+                panic!("the shape subject is keyed by one <k> cell");
+            };
+            for stored in old_candidates(definition, &term_index(&subject)) {
+                if !stored.index.covers(&subject_index) {
+                    continue;
+                }
+                for separation in stored.index.kept_separations(cell) {
+                    let name = match &separation {
+                        KeptSeparation::ConstructorAgainstValue => {
+                            "kk:t396 constructor against a value".to_owned()
+                        }
+                        KeptSeparation::ConstructorAgainstUnvaluedHead(case) => {
+                            format!("a8 {}", case.entry())
+                        }
+                        _ => {
+                            if other.len() < 10 {
+                                other.push(format!(
+                                    "{} for <k> {head} ~> {next}: {separation:?}",
+                                    stored.attributes.label.as_deref().unwrap_or("?"),
+                                ));
+                            }
+                            "other".to_owned()
+                        }
+                    };
+                    *kept.entry(name).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+    (kept, other)
 }
 
 /// The candidates the index drops over every pair of item shapes, each asserted to fail to
