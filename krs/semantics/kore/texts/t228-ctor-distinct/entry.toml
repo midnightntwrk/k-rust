@@ -59,3 +59,7 @@ contains = "axiom{}\\implies{SortT{}} (\\and{SortT{}} (Lbla{}(X0:SortInt{}), Lbl
 [[note]]
 implementation = "kompile"
 text = "kompile writes the two no-confusion sentences of the ruling as axioms (kore.txt:60, 62, 68), and also a no-junk axiom, every element of T an a(x) or a b(x) (kore.txt:86), which no sentence of the K text this entry cites states and which the ruling does not use."
+
+[[note]]
+implementation = "kompile"
+text = "A cross-reference, outside this entry's ruling. The productions with an anywhere rule that reason (4) leaves out are ruled by kk:t816-anywhere-production-apart (settled, 2026-11-30): constructors modulo the anywhere axioms, their terms apart from other constructors' terms and injective exactly where the congruence those axioms generate does not relate them. kompile writes no sentence of that apartness or injectivity (kk:t816-anywhere-production-apart [ruling.kore])."
