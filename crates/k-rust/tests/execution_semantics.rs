@@ -18,7 +18,8 @@ use k_rust::k_rust_backend::definition::Admission;
 use k_rust::{
     backend::{
         Backend, BackendDiagnosticOutput, BackendOptions, ExecuteRequest, HaltReasonOutput,
-        KoreExecutionResult, SearchPatternRequest, SearchRequest, SearchTypeArg,
+        IncompleteSearchOutput, KoreExecutionResult, SearchFailureOutput, SearchPatternRequest,
+        SearchRequest, SearchTypeArg,
     },
     builtin::embedded,
     definition::ResolvedDefinition,
@@ -2320,22 +2321,23 @@ module ORDREQ
 endmodule
 "#;
 
-/// The facade's `execute_kore` and `search_pattern_kore` are executions: they evaluate every
-/// listing in k-rust's documented order (decimal text order for Int keys, -1 10 2), also in the
-/// conditions they decide, so a rule `requires` (on 1) and a function equation's `requires` (on
-/// 2) that hold in that order are taken.
+/// kk:t451-collection-member-order through the facade's `execute_kore` and
+/// `search_pattern_kore`: `keys_list` of a map of three keys has one value that differs between
+/// models of the definition, so the application stays unevaluated and neither execution decides a
+/// condition on it. A rule `requires` (on 1) splits the run: the rule's result under the
+/// condition (`cond(true)`) and the start kept under its negation, the application in both. A
+/// function equation's `requires` (on 2), beside an `owise` equation, is undecided at a ground
+/// application, so the run stops there (`undecided-premise`), taking no reading, and no `fres` is
+/// reached. (Moved by T451RESID: both executions decided the conditions in k-rust's listing
+/// order, giving `cond(true)` and `fres(1)`; this test was
+/// `backend_execute_and_search_keep_the_order_in_conditions`, the facade twin of cli.rs's
+/// `krun_decides_no_condition_on_an_open_member_or_order`.)
 #[test]
-fn backend_execute_and_search_keep_the_order_in_conditions() {
-    for (program, expected) in [
-        (
-            "1",
-            r#"Lblcond'LParUndsRParUnds'ORDREQ'Unds'KItem'Unds'Bool{}(\dv{SortBool{}}("true"))"#,
-        ),
-        (
-            "2",
-            r#"Lblfres'LParUndsRParUnds'ORDREQ'Unds'KItem'Unds'Int{}(\dv{SortInt{}}("1"))"#,
-        ),
-    ] {
+fn backend_execute_and_search_decide_no_condition_on_an_open_order() {
+    fn undecided<K>(cause: &SearchFailureOutput<K>) -> bool {
+        matches!(cause, SearchFailureOutput::UndecidedPremise { .. })
+    }
+    for program in ["1", "2"] {
         let compiled = compile(
             KEYS_LIST_ORDER_IN_CONDITIONS,
             "ORDREQ",
@@ -2343,12 +2345,8 @@ fn backend_execute_and_search_keep_the_order_in_conditions() {
             "Int",
             program,
         );
-        let executed = text(&execute(&compiled, "ORDREQ", None));
-        assert!(
-            matches!(executed.as_slice(), [state]
-                if state.contains(expected) && !state.contains("Lblkeys")),
-            "execute {program}: {executed:?}"
-        );
+        let result = execute(&compiled, "ORDREQ", None);
+        let executed = text(&result);
         let mut backend = Backend::new(&compiled.kore, "ORDREQ", BackendOptions::DEFAULT).unwrap();
         let target = parse_pattern("VarResult:SortGeneratedTopCell{}").unwrap();
         let response = backend
@@ -2362,11 +2360,42 @@ fn backend_execute_and_search_keep_the_order_in_conditions() {
             .iter()
             .map(|found| Printer::compact().print_pattern(&found.state.state.clone()))
             .collect::<Vec<_>>();
-        assert!(
-            matches!(found.as_slice(), [state]
-                if state.contains(expected) && !state.contains("Lblkeys")),
-            "search_pattern_kore {program}: {found:?}"
-        );
+        if program == "1" {
+            for (route, states) in [("execute", &executed), ("search_pattern_kore", &found)] {
+                assert!(
+                    states.len() == 2
+                        && states
+                            .iter()
+                            .all(|state| state.contains("Lblkeys'Unds'list"))
+                        && states.iter().any(|state| state.contains("Lblcond"))
+                        && states
+                            .iter()
+                            .any(|state| !state.contains("Lblcond") && state.contains(r"\not{")),
+                    "{route}: {states:?}"
+                );
+            }
+        } else {
+            assert!(
+                !result.leaves.is_empty()
+                    && result
+                        .leaves
+                        .iter()
+                        .all(|leaf| leaf.cause.as_ref().is_some_and(undecided))
+                    && executed.iter().all(|state| !state.contains("Lblfres")),
+                "execute: {result:?}"
+            );
+            assert!(
+                response.matches.is_empty()
+                    && !response.incomplete.is_empty()
+                    && response.incomplete.iter().all(|stop| match stop {
+                        IncompleteSearchOutput::Indeterminate { reason, .. } => undecided(reason),
+                        IncompleteSearchOutput::Simplification { error, .. } => undecided(error),
+                        _ => false,
+                    }),
+                "search_pattern_kore: {found:?} {:?}",
+                response.incomplete
+            );
+        }
     }
 }
 
