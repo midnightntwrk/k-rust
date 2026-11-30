@@ -1135,9 +1135,13 @@ mod kink_tier {
     /// it, and the run lists it on `unsupportedHooks` ("the definition does not determine its
     /// value"), so the run is `unsupported-hook` and no comparison reads it: no kill can rest on a
     /// value of it (`kink-campaign`'s `a_kill_through_the_latin1_map_stands` checks the campaign).
-    /// Since k-rust rel19 the run stops sooner: `chrChar(256)` takes krust's own pick `code-points`
-    /// at the rest row `string-code-point-above-255`, recorded by name, so the leaf is an open-point
-    /// leaf (`Indeterminate`), no end, with the pick on it.
+    /// From k-rust rel19 until KCore's rel51 the run stopped sooner: `chrChar(256)` took krust's
+    /// own pick `code-points` at the rest row `string-code-point-above-255`, recorded by name, so
+    /// the leaf was an open-point leaf (`Indeterminate`). Re-pin for rel51 (`bea277367d`), after
+    /// which this test failed: rel51 drops that row, kk:t713's text settling that a String is a
+    /// sequence of code points (`chrChar(256)` = "Ā", the value the pick gave). So `chrChar(256)`
+    /// records nothing and the run reaches `String2Bytes("Ā")` again: a `Stuck` end that holds the
+    /// unevaluated application, no reading, excluded as `unsupported-hook` as before rel19.
     /// A test's initial state that applies the pair is no longer flagged
     /// (`state_references_implementation_chosen`): its normalization is part of the run and
     /// evaluates the same map, and above 255 lists the application on `unsupportedHooks`, which
@@ -1197,17 +1201,12 @@ mod kink_tier {
             let [leaf] = wide.leaves() else {
                 panic!("enc(255): one leaf: {wide:?}")
             };
-            // Since k-rust rel19 (1121b5d888) `chrChar(256)` builds "Ā" under krust's own pick
-            // `code-points` at the rest row `string-code-point-above-255` (kk:t713), recorded by
-            // name, which no choice admits: the leaf is an open-point leaf, no end, before
-            // `String2Bytes` is even asked for a byte; its application stays in the state.
-            assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
+            // kk:t713's text settles `chrChar(256)` = "Ā" (rel51 drops the row where krust's pick
+            // `code-points` was recorded), so nothing is recorded, and `String2Bytes("Ā")` has no
+            // value: the end holds the unevaluated application.
+            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
             assert!(holds(leaf, STRING2BYTES), "enc(255): {leaf:?}");
-            assert_eq!(
-                leaf.readings,
-                ["kk:t713-string-code-point-above-255#code-points"],
-                "enc(255): {leaf:?}"
-            );
+            assert!(leaf.readings.is_empty(), "enc(255): {leaf:?}");
             assert_eq!(
                 exclusions.run_exclusion(&wide),
                 Some(Exclusion::UnsupportedHook)
@@ -1927,32 +1926,66 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
 /// kink's mode, takes krust's own value there and records it by its pick name, which the row's
 /// choice does not admit, so the leaf rests on a reading that is not decided
 /// (`execution::reading_decided`) and is an open-point leaf, never an end a verdict compares.
-/// `find(-1)` reads `findString("abc", "c", -1)`, row `find-negative-index`, krust's pick
-/// `from-start` (2). `chr(55296)` reads `chrChar` of a surrogate, row
-/// `chrchar-surrogate-number`, krust's pick `no-value` (`\bottom`), on the rule `[chr]`, beside
-/// `[zero]`, which reads nothing: under the decision `[chr]`'s application names no value and
-/// rules no successor out, so the run must not look decided with `[zero]`'s leaf alone.
+/// `pick(0)` reads `choice([0, 2) r|-> 0)`, a map binding the keys 0 and 1: which key is row
+/// `rangemap-choice-which-key` (kk:t716), krust's pick `least-first` (0), recorded beside the
+/// decided `choice-key` (kk:t469). Two controls beside it record no pick and end `Stuck`:
+/// `find(-1)` reads `findString("abc", "c", -1)`, settled, 2 and no reading; `chr(55296)` reads
+/// `chrChar` of a surrogate on the rule `[chr]`, beside `[zero]`, which reads nothing: since
+/// KCore's CHRROWS that is row `string-surrogate-code-points`' case (kk:t712 reduces to kk:t802),
+/// whose decided default `scalar-values-only` gives no character that number, so `[chr]` has
+/// no successor and the leaf that stays (`[zero]`'s) records that decided reading, a decided end.
+///
+/// Re-pin for KCore's rel51 (`bea277367d`), after which this test failed: both of its cases
+/// were krust picks at `rest` rows and neither is now. `find-negative-index` (kk:t184) is
+/// dropped, the entry's text settling `from-start`, so `find(-1)` gives the same 2 with no
+/// reading; `chrchar-surrogate-number` (kk:t712) is decided `no-value`, so `chr(55296)` records
+/// the same `no-value` as a decided reading. Both leaves are `Stuck` ends with the same values,
+/// where the test expected `Indeterminate`. The one krust pick left at a `rest` row is
+/// `rangemap-choice-which-key`'s `least-first`, so the fixture gained `pick` to keep the property
+/// the test exists for, and the two old cases stay as controls.
+///
+/// Re-pin for KCore's CHRROWS (krust-chrrows): the row `chrchar-surrogate-number` is dropped;
+/// kk:t712's case is kk:t802's, row `string-surrogate-code-points`, decided by a registry row,
+/// so `chr(55296)` records `kk:t802-string-surrogate-characters#scalar-values-only` where it
+/// recorded `kk:t712-chrchar-surrogate#no-value`: the same no value, a decided reading, the same
+/// `Stuck` end.
 #[test]
 #[ignore = "kink"]
 fn krusts_picks_at_rest_rows_are_not_decided() {
     on_a_big_stack(|| {
         let (side, module) = fixture("restpicks");
+        let pick = run(&side, &module, call("pick", 0));
+        let [leaf] = pick.leaves() else {
+            panic!("pick(0): one leaf: {pick:?}")
+        };
+        assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
+        assert!(
+            leaf.readings
+                .iter()
+                .any(|reading| reading == "kk:t716-rangemap-choice-which-key#least-first"),
+            "{leaf:?}"
+        );
+        assert!(holds(leaf, "Lblgot") && holds_value(leaf, "0"), "{leaf:?}");
+        // Settled: kk:t184's text gives from-start, 2, and nothing is recorded.
         let find = run(&side, &module, call("find", -1));
         let [leaf] = find.leaves() else {
             panic!("find(-1): one leaf: {find:?}")
         };
-        assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
-        assert_eq!(leaf.readings, ["kk:t184-find-negative-index#from-start"]);
-        assert!(holds_value(leaf, "2"), "{leaf:?}");
-        // The pick's `\bottom` leaves `[chr]` no successor; the leaf that stays (`[zero]`'s)
-        // carries the pick, so the run is not read as decided.
+        assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+        assert!(leaf.readings.is_empty(), "{leaf:?}");
+        assert!(holds(leaf, "Lbldone") && holds_value(leaf, "2"), "{leaf:?}");
+        // Decided `scalar-values-only` gives no character, so `[chr]` has no successor; the
+        // leaf that stays (`[zero]`'s) records the decided reading, an end.
         let chr = run(&side, &module, call("chr", 55296));
         let [leaf] = chr.leaves() else {
             panic!("chr(55296): one leaf: {chr:?}")
         };
-        assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
-        assert_eq!(leaf.readings, ["kk:t712-chrchar-surrogate#no-value"]);
-        assert!(holds_value(leaf, "0"), "{leaf:?}");
+        assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+        assert_eq!(
+            leaf.readings,
+            ["kk:t802-string-surrogate-characters#scalar-values-only"]
+        );
+        assert!(holds(leaf, "Lbldone") && holds_value(leaf, "0"), "{leaf:?}");
         // Control: a number that is no surrogate reads nothing, and both rules end.
         let control = run(&side, &module, call("chr", 65));
         assert_eq!(control.leaves().len(), 2, "{control:?}");

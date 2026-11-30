@@ -362,11 +362,14 @@ fn k_rust_backend() -> PathBuf {
 /// with collection-member-order `58cf0652cf`; re-pinned on the co-land head `04cf35144`):
 /// `chosen_value`'s `outside-domain` `\bottom` arm loses `STRING.ord` and `BYTES.replaceAt`,
 /// listed in [`K_RUST_SILENT_POINT_HOOKS`], and `undescribed_value` their sampled values. `ordChar`
-/// of a string that is not one code point is now the open point `chr-ord-off-range`
-/// (`kk:t174-chr-off-range`): a strict run stops at it, a default-mode run reads `no-value` and
-/// records it; at a symbol a definition declares `total` over the hook the declaration excludes
-/// `no-value`, and the application is left unevaluated as a defined value in both modes, with no
+/// of a string that is not one code point was then the open point `chr-ord-off-range`
+/// (`kk:t174-chr-off-range`): a strict run stopped at it, a default-mode run read `no-value` and
+/// recorded it; at a symbol a definition declares `total` over the hook the declaration excluded
+/// `no-value`, and the application was left unevaluated as a defined value in both modes, with no
 /// reading and no stop (compatibility.md, the point's bullet), which is no chosen value either.
+/// Since KCore's CHRROWS that point is no registry row: the entry settles that the text gives no
+/// value there, so a run takes no reading and stops at none, and the application is still no
+/// chosen value. The hook stays off `chosen_value`, so the list does not move.
 /// `replaceAtBytes` at a negative index whose end is an index (`0 <= I + N <= L`), the one input
 /// that arm classified, is now, by compatibility.md's regions of `replaceAtBytes`, the open point
 /// `bytes-negative-start` where a nonempty replacement ends below the length (`N >= 1`,
@@ -1040,8 +1043,8 @@ const K_RUST_GAP_A1_HOOKS: [&str; 13] = [
 const K_RUST_LIST_OFF_RANGE_HOOKS: [&str; 3] = ["LIST.update", "LIST.range", "LIST.updateAll"];
 
 /// The hooks the unregistered silent points (k-rust `b4879e4fb`) removed from k-rust's
-/// `chosen_value`: `ordChar` off one code point is the open point `chr-ord-off-range` (a strict
-/// stop, or unevaluated as defined at a `total` symbol), and
+/// `chosen_value`: `ordChar` off one code point, the open point `chr-ord-off-range` until
+/// KCore's CHRROWS and since then no value by `kk:t174-chr-off-range`'s text, and
 /// `replaceAtBytes` at a negative index whose end is an index is refused as unsupported
 /// (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_SILENT_POINT_HOOKS: [&str; 2] = ["STRING.ord", "BYTES.replaceAt"];
