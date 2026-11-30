@@ -685,7 +685,7 @@ program = "native/controls/c1569-float-rat2float-host-unevaluated/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
 cites = "kk:t537-rat2float-nearest"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
-reason = "t537 (settled) makes Rat2Float the one float of the format nearest the rational: the end is c(0.33333334f's datum, 0.5); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+reason = "t537 makes Rat2Float the one float of the format nearest the rational, under every reading of its one open point, above-range, which this control does not meet: the end is c(0.33333334f's datum, 0.5); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
 
 [[waiver]]
 check = "expectation"

@@ -2492,11 +2492,11 @@ misunderstanding = "fField's format ticket (ticketFloatFormat) is taken at maxVa
 
 [[mutation]]
 id = "float-literal-tie-host-read"
-misunderstanding = "A Float literal midway between two data of its format is given a value, one tie rule taken as the literal's, against kk:t90-float-literal-forms (3): which value a midway mantissa rounds to is stated by no sentence, and any tie rule is a convention (HOOK-PLAN rule 2). The rule taken is fBuild's own, exact integer arithmetic in K with no host rounding asked (fRound: floor(|q| * 2^-U + 1/2), the sign applied after, so a tie goes to the neighbour of larger magnitude); the id's host-read is historical. The edit is at fNum's rule for a tie (kore.k, FLOATSLICE). native/controls/c322-floatslice-literal-tie kills it: abs(9007199254740993.0) answers KK-WAVE0-S2-FLOAT-ROUND as due; taken, c(9007199254740994.0p53x11), 2^53 + 2 (krust krun of the mutant's own kcompile, KDS2F2, 2026-11-29)"
+misunderstanding = "A Float literal midway between two data of its format is given the neighbour of larger magnitude, against kk:t90-float-literal-forms (3), settled at a tie since a8's ruling of 2026-11-30 (read with kk:t537-rat2float-nearest (4)): the literal sentence's rounding \"to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type\" (domains.md:1481-1483) is rounding to nearest with ties to even, so the literal names the datum of even significand. The rule taken is fBuild's own, exact integer arithmetic in K with no host rounding asked (fRound: floor(|q| * 2^-U + 1/2), the sign applied after, so a tie goes to the neighbour of larger magnitude); the id's host-read is historical. The edit is at rule t90-midway-ties-to-even (kore.k, fNum, KDFLOATZERO; before, fNum's tie answered KK-WAVE0-S2-FLOAT-ROUND). native/controls/c322-floatslice-literal-tie kills it: abs(9007199254740993.0) is c(9007199254740992.0p53x11), 2^53; taken, c(9007199254740994.0p53x11), 2^53 + 2 (KDS2F2's measurement of the taken value, 2026-11-29); c2520 too, at 2^-150 written at binary32 (0.0p24x8; taken, binary32's least subnormal)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fNum(fcTie, _, _, _, _, _) => fSome(ticketFloatRound())'''
-  replace = '''rule fNum(fcTie, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))'''
+  find = '''rule [t90-midway-ties-to-even]: fNum(fcTie, Neg, D, X, N, M) => fTie(Neg, D, X, N, M)'''
+  replace = '''rule [t90-midway-ties-to-even]: fNum(fcTie, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))'''
 
 [[mutation]]
 id = "float-literal-range-above-max-taken"
@@ -4335,7 +4335,7 @@ misunderstanding = "maxFloat and minFloat are read as ruled at two data of diffe
 
 [[mutation]]
 id = "t523-zero-called"
-misunderstanding = "maxFloat and minFloat are read as ruled at a zero operand, the host called there, though kk:t523-float-max-min (5) rules no pair of the two zeros, one value and two data, of which the sentences name neither: the host's choice would be a sign no sentence states. The edit is at fMaxMin (kore.k, FLOATHOST), whose guard then drops the two zero tests. native/controls/c1562-float-max-min-zero kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host's zero at max(-0.0, 0.0) (krust krun of the mutant's own kcompile)"
+misunderstanding = "maxFloat and minFloat at a zero operand are given the host's value, the host called there, though at the format's two zeros, one value and two data, the sentences name neither: kk:t814-float-max-min-zero (4) (settled, 2026-11-30) states a zero of the format whose sign is unstated, and the host's choice would be a sign no sentence states. The edit is at fMaxMin (kore.k, FLOATHOST), whose guard then drops the two zero tests. native/controls/c1562-float-max-min-zero kills it: under kore.k (KDFLOATZERO) the unnamed application c(max(-0.0p53x11, 0.0p53x11)); taken, the host's zero (before KDFLOATZERO kore.k answered KK-WAVE0-S2-FLOAT-POINT-UNREAD there, against which the taken zero was measured by krust krun of the mutant's own kcompile)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)'''
@@ -4732,3 +4732,80 @@ misunderstanding = "kk:t764-array-sort's reading maps is taken: two arrays are o
   file = "kore.k"
   find = '''rule [t764-rest-keeps-models]: t764MapsAt(_:Facts, _:KoreSymbolId) => false'''
   replace = '''rule [t764-rest-keeps-models]: t764MapsAt(Fa:Facts, C:KoreSymbolId) => t764ArrHead(Fa, C) andBool valuedAt(Fa, C)'''
+
+# --- KDFLOATZERO (2026-11-30): maxFloat and minFloat at a zero (kk:t814-float-max-min-zero, settled),
+# Int2Float at 0 (kk:t143-float-special-operands (a), stated), an exact zero product or quotient and
+# roundFloat at a zero (t143's zero-product-sign and round-zero, decided operand-signs and
+# round-keeps-zero), and a midway literal (kk:t90-float-literal-forms (3), settled ties to even).
+
+[[mutation]]
+id = "t814-zero-beside-number-unnamed-taken"
+misunderstanding = "A zero result of maxFloat or minFloat at a zero beside a nonzero number is read as a zero whose sign is unstated, as at the format's two zeros, against kk:t814-float-max-min-zero (3): the two values differ, and the result is the operand of larger (smaller) value, that datum itself, so minFloat(0.0, 1.0) is the datum 0.0 names and maxFloat(-1.0, -0.0) the datum -0.0 names. The edits are at rules t814-zero-beside-number-max and t814-zero-beside-number-min (kore.k, FLOATHOST, fMaxMinZ). native/controls/c2518-floatzero-t814-zero-beside-number kills it: c(1.0p53x11, 0.0p53x11, -0.0p53x11, -1.0p53x11) under the default; taken, the unnamed applications min(0.0p53x11, 1.0p53x11) and max(-1.0p53x11, -0.0p53x11) stand at the second and third arguments"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t814-zero-beside-number-max]: fMaxMinZ(true, false, true, X, Y)  => hFloat(maxFloat(X, Y))'''
+  replace = '''rule [t814-zero-beside-number-max]: fMaxMinZ(true, false, true, X, Y)  => #if maxFloat(X, Y) ==Float 0.0 #then hZeroAny(precisionFloat(X), exponentBitsFloat(X)) #else hFloat(maxFloat(X, Y)) #fi'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t814-zero-beside-number-min]: fMaxMinZ(true, false, false, X, Y) => hFloat(minFloat(X, Y))'''
+  replace = '''rule [t814-zero-beside-number-min]: fMaxMinZ(true, false, false, X, Y) => #if minFloat(X, Y) ==Float 0.0 #then hZeroAny(precisionFloat(X), exponentBitsFloat(X)) #else hFloat(minFloat(X, Y)) #fi'''
+
+[[mutation]]
+id = "t814-zero-sign-by-value-taken"
+misunderstanding = "One zero twice and the format's two zeros are told apart by ==Float, as if two zeros of one value were one datum, against kk:t814-float-max-min-zero (4): 0.0 ==Float -0.0 is true (domains.md:1636-1638) and tells the two zeros from one zero twice not at all, so at the two zeros the result is taken as the first operand, a sign no sentence states, where t814 states a zero whose sign is unstated. The edit is at fMaxMinZ's two-zeros rule (kore.k, FLOATHOST), whose sign test becomes ==Float. native/controls/c1562-float-max-min-zero kills it: the unnamed application c(max(-0.0p53x11, 0.0p53x11)) under the default; taken, c(-0.0p53x11)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxMinZ(true, true, Max, X, Y) => fMaxMinZZ(signFloat(X) ==Bool signFloat(Y), Max, X, Y)'''
+  replace = '''rule fMaxMinZ(true, true, Max, X, Y) => fMaxMinZZ(X ==Float Y, Max, X, Y)'''
+
+[[mutation]]
+id = "t814-one-zero-twice-unnamed-taken"
+misunderstanding = "maxFloat and minFloat at one zero written twice are read as the two-zeros point, a zero whose sign is unstated, against kk:t814-float-max-min-zero (4): where the two operands are one datum the result is that datum (kk:t523-float-max-min, at one datum twice), so maxFloat(-0.0, -0.0) is the datum -0.0 names. The edit is at fMaxMinZ's two-zeros rule (kore.k, FLOATHOST), whose sign test is dropped (false). native/controls/c2519-floatzero-t814-one-zero-twice kills it: c(-0.0p53x11, 0.0p24x8) under the default; taken, the unnamed applications max(-0.0p53x11, -0.0p53x11) and min(0.0p24x8, 0.0p24x8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxMinZ(true, true, Max, X, Y) => fMaxMinZZ(signFloat(X) ==Bool signFloat(Y), Max, X, Y)'''
+  replace = '''rule fMaxMinZ(true, true, Max, X, Y) => fMaxMinZZ(false, Max, X, Y)'''
+
+[[mutation]]
+id = "t814-two-zeros-ordered-taken"
+misunderstanding = "maxFloat and minFloat at the format's two zeros are read by an order that puts the negative zero below the positive one, maxFloat the positive zero and minFloat the negative, against kk:t814-float-max-min-zero (4) and (6): no sentence orders the two zeros (the comparisons make them equal, domains.md:1636-1638), so the result is a zero whose sign is unstated. The edit is at rule t814-two-zeros-sign-unnamed (kore.k, FLOATHOST, fMaxMinZZ). native/controls/c1562-float-max-min-zero kills it: the unnamed application c(max(-0.0p53x11, 0.0p53x11)) under the default; taken, c(0.0p53x11)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t814-two-zeros-sign-unnamed]: fMaxMinZZ(false, _, X, _) => hZeroAny(precisionFloat(X), exponentBitsFloat(X))'''
+  replace = '''rule [t814-two-zeros-sign-unnamed]: fMaxMinZZ(false, Max, X, _) => fZeroOf(notBool Max, precisionFloat(X), exponentBitsFloat(X))'''
+
+[[mutation]]
+id = "t143-int2float-zero-unnamed-taken"
+misunderstanding = "Int2Float at the integer 0 is read as a zero of the format whose sign no sentence names, against kk:t143-float-special-operands (a), stated (a8, 2026-11-30, with kk:t537-rat2float-nearest (4)): the conversion brings the exact integer 0 into the format by IEEE 754's rounding to nearest, whose result takes the exact value's sign, and 0 has none, so the positive zero. The edit is at rule t143-int2float-zero-positive (kore.k, fI2fAt). native/controls/c2521-floatzero-t143-int2float-zero kills it: c(0.0p53x11, 0.0p24x8); taken, the unnamed applications i2f(0, 53, 11) and i2f(0, 24, 8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-int2float-zero-positive]: fI2fAt(fldHost, I, P, E) => hPosZero(P, E) requires I ==Int 0'''
+  replace = '''rule [t143-int2float-zero-positive]: fI2fAt(fldHost, I, P, E) => hZeroAny(P, E) requires I ==Int 0'''
+
+[[mutation]]
+id = "t143-zero-product-sign-exact-value-sign-taken"
+misunderstanding = "kk:t143-float-special-operands's reading exact-value-sign is taken at its point zero-product-sign: an exact zero product or quotient of finite operands is the exact value 0 brought into the format as a literal's rational is, the positive zero whatever the operands' signs, against the registry's decided default operand-signs (parameter float-zero-product-sign: the product of the operands' signs, a zero's included). The edits are at rules t143-zero-product-sign-operand-signs and t143-zero-quotient-sign-operand-signs (kore.k, fArithZero). native/controls/c2522-floatzero-t143-zero-product-sign kills it: c(-0.0p53x11, -0.0p53x11, 0.0p24x8) under the default; taken, c(0.0p53x11, 0.0p53x11, 0.0p24x8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-product-sign-operand-signs]: fArithZero(false, N, M, fMul, X, Y) => fZeroOf(signFloat(X) =/=Bool signFloat(Y), N, M)'''
+  replace = '''rule [t143-zero-product-sign-operand-signs]: fArithZero(false, N, M, fMul, _, _) => hPosZero(N, M)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-quotient-sign-operand-signs]: fArithZero(false, N, M, fDiv, X, Y) => fZeroOf(signFloat(X) =/=Bool signFloat(Y), N, M)'''
+  replace = '''rule [t143-zero-quotient-sign-operand-signs]: fArithZero(false, N, M, fDiv, _, _) => hPosZero(N, M)'''
+
+[[mutation]]
+id = "t143-round-zero-exact-value-sign-taken"
+misunderstanding = "kk:t143-float-special-operands's reading exact-value-sign is taken at its point round-zero: roundFloat at either zero rounds the rational 0 and gives the positive zero of the target format, against the registry's decided default round-keeps-zero (parameter float-round-zero-sign: the datum moved into the format, its sign with it). The edit is at rule t143-round-zero-round-keeps-zero (kore.k, fRoundZ). native/controls/c2523-floatzero-t143-round-zero kills it: c(-0.0p24x8, 0.0p53x11) under the default; taken, c(0.0p24x8, 0.0p53x11)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-round-zero-round-keeps-zero]: fRoundZ(true, F, P, E) => fZeroOf(signFloat(F), P, E)'''
+  replace = '''rule [t143-round-zero-round-keeps-zero]: fRoundZ(true, _, P, E) => hPosZero(P, E)'''
+
+[[mutation]]
+id = "t90-midway-zero-sign-dropped"
+misunderstanding = "A literal midway between 0 and its format's least datum, which kk:t90-float-literal-forms (3) rounds to a zero (the even value), is given the positive zero whatever its written sign, against t90 (3), which leaves which zero to kk:t290-float-literal-neg-zero, and the registry's decided written-sign there (parameter float-zero-literal-sign: -0.0 and every literal of value 0 written with a minus the negative zero). The edit is at fTieBy's zero rule (kore.k, fNum's tie, KDFLOATZERO). native/controls/c2520-floatzero-t90-midway-even kills it: c(9007199254740996.0p53x11, 0.0p24x8, -0.0p24x8) under the default; taken, 0.0p24x8 at the third argument"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fTieBy(true, Neg, _, _, N, M) => fZeroLit(Neg, N, M)'''
+  replace = '''rule fTieBy(true, _, _, _, N, M) => fZeroLit(false, N, M)'''
