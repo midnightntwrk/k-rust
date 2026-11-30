@@ -21,8 +21,8 @@
 #   character of code point 233, and s2b of it the byte 233 again, 233; b2s of 195, 169 is two
 #   characters, of length 2; and s2b("ab") the bytes 97, 98, read big endian unsigned 24930
 #   (domains.md:2059-2063). The end is {c(233, 2, 24930)}.
-#   What this control tells. The probe t461-rest-taken, each interpretation's own map and no reading of
-#   t461, leaves no String and no Bytes every interpretation's, so the run is not run to one end (it
+#   What this control tells. The evidence mutant t461-rest-evidence, each interpretation's own map and
+#   no reading of t461, leaves no String and no Bytes every interpretation's, so the run is not run to one end (it
 #   answers KK-WAVE0-S2-BYTES-STRING-MAP), which differs from {c(233, 2, 24930)}.
 #   The strict end. t461 is settled, and no unsettled entry bears, so the end is settled:
 #   {c(233, 2, 24930)}.

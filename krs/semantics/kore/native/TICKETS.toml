@@ -738,7 +738,7 @@ ticket = "KK-WAVE0-S2-BYTES-END"
 family = "KK-WAVE0-S2"
 construct = "a Bytes value in an end"
 function = "ticketBytesEnd (canonP)"
-prose = "An end whose final holds a Bytes value is not written. K's text states no value of a Bytes literal (kk:t405-hook-attribute [ruling] D, reason (12)), so no \\dv of a Bytes sort writes a value, and no other written form of a Bytes value in an end is given (HOOK-PLAN.md 6.2 (a), gap G10, a design item of D1's kind). Between steps kore.k carries the value as a \\dv spelled as strDv spells the string of its bytes; canonP stops at such a \\dv where the end is written. Answered when G10 gives the written form. Control c301-bytesslice-g10-bytes-end."
+prose = "An end whose final holds a Bytes value is not written. Until 2026-11-30 K's text stated no value of a Bytes literal; since a8's re-read of kk:t405-hook-attribute (12) a \\dv of a Bytes sort denotes the bytes of its decoded code points, one byte per code point (none above 0xFF), so a written form exists, but kore.k neither reads nor writes it yet (HOOK-PLAN.md 6.2 (a), gap G10). Between steps kore.k carries the value as a \\dv spelled as strDv spells the string of its bytes; canonP stops at such a \\dv where the end is written. Answered when G10 gives the written form. Control c301-bytesslice-g10-bytes-end."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-BYTES-ENUM"
@@ -752,14 +752,14 @@ ticket = "KK-WAVE0-S2-BYTES-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "Int2Bytes at a negative length; MInt2Bytes at a width other than 256; String2Bytes at a string holding a code point above 255"
 function = "ticketBytesUnnamed (hookValue BYTES.int2bytes, hookValue MINT.MInt2bytes, BYTES.string2bytes)"
-prose = "kk:t180-int2bytes-length (settled) gives Int2Bytes at a negative length one Bytes no sentence names (the function is total), which kore.k does not carry, as KK-WAVE0-S2-STR-UNNAMED at a String. kk:t473-mint-bytes-conversion (settled) (2) gives MInt2Bytes at a width other than 256 (its literal's suffix) one Bytes no sentence names, the same answer (control c522-mintslice-t473-mint2bytes-unnamed). Since BYTES3, String2Bytes at a string holding a code point above 255 too: kk:t461-bytes-string-char-map's decided latin1 names no Bytes there, and the function is total."
+prose = "kk:t180-int2bytes-length (settled) gives Int2Bytes at a negative length one Bytes no sentence names (the function is total), which kore.k does not carry, as KK-WAVE0-S2-STR-UNNAMED at a String. kk:t473-mint-bytes-conversion (settled) (2) gives MInt2Bytes at a width other than 256 (its literal's suffix) one Bytes no sentence names, the same answer (control c522-mintslice-t473-mint2bytes-unnamed). Since BYTES3, String2Bytes at a string holding a code point above 255 too: kk:t461-bytes-string-char-map is settled latin1 (a8's re-read, 2026-11-30), which names no Bytes there (its point String2Bytes at U+0100, unstated), and the function is total."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-BYTES-STRING-MAP"
 family = "KK-WAVE0-S2"
 construct = "Bytes2String and String2Bytes"
-function = "ticketBytesStringMap (only under the mutation t461-rest-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t461-bytes-string-char-map (latin1), which kore.k takes from the host's hooks (rules t461-bytes2string-latin1, t461-string2bytes-latin1). Under rest no string and no Bytes is every reading's at any argument, rest's answer under the mutation (killed by c545)."
+function = "ticketBytesStringMap (only under the evidence mutant t461-rest-evidence)"
+prose = "Bytes2String and String2Bytes with the map left to each interpretation. kk:t461-bytes-string-char-map is settled latin1 (a8's re-read, 2026-11-30), and that choice is no reading (its reasons (2) and (8)). No unmutated run answers it: kore.k takes latin1 from the host's hooks (rules t461-bytes2string-latin1, t461-string2bytes-latin1). The evidence mutant t461-rest-evidence does (killed by c545)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-HOST-CHOSEN-WAIT"
