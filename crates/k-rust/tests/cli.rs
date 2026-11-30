@@ -17778,6 +17778,251 @@ endmodule
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A pattern a configure step built (`k_rust::kompile::program_start`, the napi binding's
+/// `kompiledStart`) is that term only under the readings returned beside it: its
+/// `<generatedCounter>` holds the counter initializer's value, start-counter's
+/// `initializer-value`. `kore-exec --start-readings` with exactly those readings runs from the
+/// pattern under them: a default-mode run records them, a strict run stops at the start, at
+/// open(start-counter), and a grant of the reading lets the strict run go on. Without the flag
+/// the pattern is as written, so nothing records the reading; a pair naming no parameter of the
+/// registry is refused before the run, naming it.
+/// START's program `0` as the configuration map holds `$PGM`'s value in a definition krust
+/// kompiled: the K sequence of the item, boxed (`#KConfigValue`), the form the `$PGM`
+/// initializer's projection `#unboxKConfigValue` is stated at, so `program_start` reduces it.
+const BOXED_START_PROGRAM: &str = r#"Lbl'Hash'KConfigValue{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")), dotk{}()))"#;
+
+#[test]
+fn kore_exec_runs_a_configured_start_under_the_readings_it_rests_on() {
+    let source = r#"
+module START
+  imports INT
+  configuration <k> $PGM:Int </k>
+  rule <k> I:Int => I +Int 1 </k> requires I <Int 3
+endmodule
+"#;
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "start", source, "START", "START");
+    let definition_path = compiled.join("definition.kore");
+    let definition = parse_definition(&fs::read_to_string(&definition_path).unwrap()).unwrap();
+    let start = k_rust::kompile::program_start(&definition, "START", BOXED_START_PROGRAM)
+        .unwrap_or_else(|error| panic!("the start is built: {error:?}"));
+    // The configure step's `readings`, as the binding spells them.
+    let configured = start
+        .content_readings
+        .iter()
+        .map(|reading| {
+            serde_json::json!({"parameter": reading.parameter, "reading": reading.reading})
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        configured,
+        [serde_json::json!({"parameter": "start-counter", "reading": "initializer-value"})]
+    );
+    let initial = root.join("start.kore");
+    fs::write(
+        &initial,
+        k_rust::kore::printer::Printer::compact().print_pattern(&start.pattern),
+    )
+    .unwrap();
+    let start_readings = root.join("start-readings.json");
+    fs::write(&start_readings, serde_json::to_string(&configured).unwrap()).unwrap();
+    let unknown = root.join("unknown-readings.json");
+    fs::write(
+        &unknown,
+        r#"[{"parameter": "no-such-parameter", "reading": "initializer-value"}]"#,
+    )
+    .unwrap();
+    let report = root.join("readings.json");
+    let run = |options: &[&str]| {
+        let _ = fs::remove_file(&report);
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "kore-exec",
+                definition_path.to_str().unwrap(),
+                "--module",
+                "START",
+                "--pattern",
+                initial.to_str().unwrap(),
+                "--depth",
+                "10",
+                "--report-readings",
+                report.to_str().unwrap(),
+            ])
+            .args(options)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+            fs::read_to_string(&report)
+                .map(|text| readings_of_report(&text))
+                .unwrap_or_default(),
+        )
+    };
+    let with = ["--start-readings", start_readings.to_str().unwrap()];
+    let recorded = |readings: &[String]| {
+        readings.len() == 1 && readings[0].starts_with("start-counter=initializer-value")
+    };
+    // Default: the run takes the start's reading and records it.
+    let (success, stdout, stderr, readings) = run(&with);
+    assert!(success, "{stdout}\n{stderr}");
+    assert!(stdout.contains(r#"\dv{SortInt{}}("3")"#), "{stdout}");
+    assert!(recorded(&readings), "{readings:?}\n{stderr}");
+    // Strict: the run stops at the start, taking no reading, and prints no state.
+    let strict = [&with[..], &["--strict-readings"]].concat();
+    let (success, stdout, stderr, readings) = run(&strict);
+    assert!(!success && stdout.is_empty(), "{stdout}\n{stderr}");
+    assert!(readings.is_empty(), "{readings:?}");
+    assert!(stderr.contains("open(start-counter)"), "{stderr}");
+    // A grant of the reading runs the strict run on, recording it.
+    let granted = [
+        &strict[..],
+        &["--reading", "kk:t439-kompiled-start#initializer-value"],
+    ]
+    .concat();
+    let (success, stdout, stderr, readings) = run(&granted);
+    assert!(success, "{stdout}\n{stderr}");
+    assert!(stdout.contains(r#"\dv{SortInt{}}("3")"#), "{stdout}");
+    assert!(recorded(&readings), "{readings:?}\n{stderr}");
+    // Without the flag the pattern is as written: the run records no reading, in either mode.
+    for options in [&[][..], &["--strict-readings"][..]] {
+        let (success, stdout, stderr, readings) = run(options);
+        assert!(success, "{options:?}: {stdout}\n{stderr}");
+        assert!(readings.is_empty(), "{options:?}: {readings:?}");
+    }
+    // A pair naming no registry parameter is refused before the run, naming it.
+    let (success, _, stderr, _) = run(&["--start-readings", unknown.to_str().unwrap()]);
+    assert!(!success, "{stderr}");
+    assert!(
+        stderr.contains("--start-readings") && stderr.contains("no-such-parameter"),
+        "{stderr}"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// kore-rpc's `execute` takes the readings a configured start rests on as `start-readings`, the
+/// configure step's `readings` passed along unchanged: a default-mode run records them on its
+/// result, a strict one stops at the start at open(start-counter), the same start without them
+/// runs as written and records none, and a pair naming no registry parameter is refused as
+/// invalid params before the run, naming it.
+#[test]
+fn kore_rpc_executes_a_configured_start_under_the_readings_it_rests_on() {
+    use std::{
+        io::{BufRead, BufReader},
+        net::TcpStream,
+        time::Duration,
+    };
+    let source = r#"
+module START
+  imports INT
+  configuration <k> $PGM:Int </k>
+  rule <k> I:Int => I +Int 1 </k> requires I <Int 3
+endmodule
+"#;
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "start", source, "START", "START");
+    let definition_path = compiled.join("definition.kore");
+    let definition = parse_definition(&fs::read_to_string(&definition_path).unwrap()).unwrap();
+    let start = k_rust::kompile::program_start(&definition, "START", BOXED_START_PROGRAM)
+        .unwrap_or_else(|error| panic!("the start is built: {error:?}"));
+    let configured = start
+        .content_readings
+        .iter()
+        .map(|reading| {
+            serde_json::json!({"parameter": reading.parameter, "reading": reading.reading})
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        configured,
+        [serde_json::json!({"parameter": "start-counter", "reading": "initializer-value"})]
+    );
+    let mut server = KoreRpcServer(
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .arg("kore-rpc")
+            .arg(&definition_path)
+            .args(["--module", "START", "--server-port", "0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut announcement = String::new();
+    BufReader::new(server.0.stderr.take().unwrap())
+        .read_line(&mut announcement)
+        .unwrap();
+    let address = announcement
+        .strip_prefix("KORE JSON-RPC listening on ")
+        .unwrap_or_else(|| panic!("no listening address in {announcement:?}"))
+        .trim();
+    let stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(60)))
+        .unwrap();
+    let mut writer = stream.try_clone().unwrap();
+    let mut reader = BufReader::new(stream);
+    // The KORE JSON envelope of the configured start.
+    let state = k_rust::kore::json::to_value(&start.pattern).unwrap();
+    let mut execute = |id: u64, extra: serde_json::Value| {
+        let mut params = serde_json::json!({ "state": state.clone(), "max-depth": 10 });
+        params
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let request = serde_json::json!({
+            "jsonrpc": "2.0", "id": id, "method": "execute", "params": params,
+        });
+        writeln!(writer, "{request}").unwrap();
+        let mut response = String::new();
+        reader.read_line(&mut response).unwrap();
+        serde_json::from_str::<serde_json::Value>(&response)
+            .unwrap_or_else(|error| panic!("{error}: {response:?}"))
+    };
+    let recorded = serde_json::Value::Array(configured.clone());
+    // Default: the run takes the start's reading and records it.
+    let response = execute(1, serde_json::json!({ "start-readings": configured }));
+    assert_eq!(response["result"]["reason"], "stuck", "{response:#}");
+    assert_eq!(response["result"]["readings"], recorded, "{response:#}");
+    // Strict: the state stops at the start, taking no reading of it.
+    let response = execute(
+        2,
+        serde_json::json!({ "start-readings": configured, "reading-mode": "strict" }),
+    );
+    assert_eq!(response["result"]["reason"], "aborted", "{response:#}");
+    assert_eq!(
+        response["result"]["open-point"], "start-counter",
+        "{response:#}"
+    );
+    assert!(response["result"].get("readings").is_none(), "{response:#}");
+    // Without the field the state is as written: the run records no reading, in either mode.
+    for (id, extra) in [
+        (3, serde_json::json!({})),
+        (4, serde_json::json!({ "reading-mode": "strict" })),
+    ] {
+        let response = execute(id, extra);
+        assert_eq!(response["result"]["reason"], "stuck", "{response:#}");
+        assert!(response["result"].get("readings").is_none(), "{response:#}");
+    }
+    // A pair naming no registry parameter is refused before the run, naming it.
+    let response = execute(
+        5,
+        serde_json::json!({ "start-readings": [
+            { "parameter": "no-such-parameter", "reading": "initializer-value" }
+        ] }),
+    );
+    assert!(response.get("result").is_none(), "{response:#}");
+    assert_eq!(response["error"]["code"], -32602, "{response:#}");
+    let data = response["error"]["data"].as_str().unwrap_or_default();
+    assert!(
+        data.contains("start-readings") && data.contains("no-such-parameter"),
+        "{response:#}"
+    );
+    drop(server);
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// A proof whose step needs the definedness of an application that only a ceil equation holding
 /// an out-of-range literal states (`#Ceil(h(X))`, whose element of `256p8` decides where `h` is
 /// defined): `--strict-readings` answers indeterminate at open(mint-literal-out-of-range), never
