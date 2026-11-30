@@ -57,8 +57,8 @@ use crate::{
     term::{
         Term, TermKind, Variable,
         head::{
-            FixedRoot, Head, HeadClash, NoEvidence, Open, ReleasedRoots, RigidCycle,
-            RootComparison, SameApplication, Scanned, classify_value, compare_roots,
+            Apart, ConstructorGround, FixedRoot, Head, HeadClash, NoEvidence, Open, ReleasedRoots,
+            RigidCycle, RootComparison, SameApplication, Scanned, classify_value, compare_roots,
             rigid_occurrence,
         },
     },
@@ -174,6 +174,17 @@ pub enum UnificationFailure {
 /// `docs/compatibility.md`). Only distinct free-constructor, domain-value
 /// and injection roots clash; other equations are retained as constraints. AC collections are
 /// returned as unsupported so their dedicated multi-solution solvers can run.
+///
+/// A refutation that rests on a free constructor's no confusion that only `constructor{}()`
+/// states, no written sentence (`head::ConstructorGround::AttributeOnly`: a clash at that
+/// ground, or any refutation once such a constructor was decomposed), holds only under
+/// kk:t396-ctor-attribute-alone's `constructors-unless-equated`. The unifier asks that reading
+/// once, when the problem is otherwise solved and no refutation that reads nothing was found
+/// (`open_point::rests_on_constructors_unless_equated`): a default-mode run records it and the
+/// problem is bottom, a strict run stops there, and work no run answers with withholds the
+/// problem, returned unsolved (`Unsupported`, with no step taken past the first decomposition
+/// at that ground). A clash a written sentence states, or one at `kseq` and `dotk`, asks
+/// nothing.
 pub fn unify_term_pairs(
     definition: &BackendDefinition,
     initial: Substitution,
@@ -186,10 +197,25 @@ pub fn unify_term_pairs(
         pending: pairs.into_iter().collect(),
         equations: Vec::new(),
         unsupported: Vec::new(),
+        before_attribute_decomposition: None,
+        attribute_clash: None,
     };
     measure::bump(Counter::UnificationProblems);
     if let Err(failure) = unifier.run() {
         return UnificationResult::Bottom(failure);
+    }
+    if let Some(clash) = unifier.attribute_clash.take() {
+        if crate::open_point::rests_on_constructors_unless_equated() {
+            return UnificationResult::Bottom(clash);
+        }
+        // Withheld: the problem as it stood before the first decomposition that rests on the
+        // attribute alone, every step up to it an equivalence in every reading. Without such a
+        // decomposition the state reached is that, the withheld pair among `unsupported`.
+        if let Some(before) = unifier.before_attribute_decomposition.take() {
+            unifier.substitution = before.substitution;
+            unifier.equations = before.equations;
+            unifier.unsupported = before.unsupported;
+        }
     }
     // A residual equation recorded before a later binding mentions the bound variable; under the
     // final substitution it states the same equation on the unifier's solutions.
@@ -234,6 +260,25 @@ struct Unifier<'a> {
     /// the one substitution they undergo is the one of their two sides.
     equations: Vec<(Term, Term)>,
     unsupported: Vec<(Term, Term)>,
+    /// The problem as it stood when the unifier first decomposed two applications of a free
+    /// constructor whose injectivity only `constructor{}()` states
+    /// (`ConstructorGround::decomposes_on_attribute_alone`), the decomposed pair and the pairs
+    /// still pending among its `unsupported`; `None` before. Every later step rests on that
+    /// injectivity, so a withheld refutation returns the problem from here.
+    before_attribute_decomposition: Option<Withheld>,
+    /// The first refutation that rests on `constructor{}()`'s no confusion alone
+    /// ([`Unifier::refute`]), its pair kept among `unsupported`. The unifier goes on past it, so
+    /// that a refutation that reads nothing wins; it holds only under kk:t396's
+    /// `constructors-unless-equated`, asked when the problem is otherwise solved
+    /// ([`unify_term_pairs`]).
+    attribute_clash: Option<UnificationFailure>,
+}
+
+/// The state a withheld problem is returned in ([`Unifier::before_attribute_decomposition`]).
+struct Withheld {
+    substitution: Substitution,
+    equations: Vec<(Term, Term)>,
+    unsupported: Vec<(Term, Term)>,
 }
 
 impl Unifier<'_> {
@@ -245,9 +290,68 @@ impl Unifier<'_> {
         while let Some((left, right)) = self.pending.pop_front() {
             let left = substitute(&left, &self.substitution);
             let right = substitute(&right, &self.substitution);
-            self.unify_one(left, right)?;
+            // Past a decomposition at the attribute alone every refutation rests on it, so the
+            // pair is kept for `refute` to withhold.
+            let pair = self
+                .before_attribute_decomposition
+                .is_some()
+                .then(|| (left.clone(), right.clone()));
+            if let Err(failure) = self.unify_one(left, right) {
+                match pair {
+                    Some(pair) => self.refute(failure, None, pair)?,
+                    None => return Err(failure),
+                }
+            }
         }
         Ok(())
+    }
+
+    /// A refutation of `pair` whose leaf rests on the free constructors' no confusion at
+    /// `leaf` (`None` where it does not): refuted at once unless it, or a decomposition made
+    /// before it, rests on `constructor{}()` alone (`ConstructorGround::AttributeOnly`); such a
+    /// one is kept as [`Self::attribute_clash`], its pair among `unsupported`.
+    fn refute(
+        &mut self,
+        failure: UnificationFailure,
+        leaf: Option<ConstructorGround>,
+        pair: (Term, Term),
+    ) -> Result<(), UnificationFailure> {
+        let decomposed = self
+            .before_attribute_decomposition
+            .is_some()
+            .then_some(ConstructorGround::AttributeOnly);
+        if leaf.max(decomposed) != Some(ConstructorGround::AttributeOnly) {
+            return Err(failure);
+        }
+        self.attribute_clash.get_or_insert(failure);
+        self.unsupported.push(pair);
+        Ok(())
+    }
+
+    /// Note a decomposition of `left = right`, two applications of one symbol: the first one at
+    /// a free constructor whose injectivity rests on `constructor{}()` alone keeps the problem as
+    /// it stands ([`Self::before_attribute_decomposition`]).
+    fn note_decomposition(&mut self, left: &Term, right: &Term) {
+        if self.before_attribute_decomposition.is_some() {
+            return;
+        }
+        let TermKind::Application {
+            symbol, arguments, ..
+        } = left.kind()
+        else {
+            return;
+        };
+        if !ConstructorGround::decomposes_on_attribute_alone(symbol, arguments) {
+            return;
+        }
+        let mut unsupported = self.unsupported.clone();
+        unsupported.push((left.clone(), right.clone()));
+        unsupported.extend(self.pending.iter().cloned());
+        self.before_attribute_decomposition = Some(Withheld {
+            substitution: self.substitution.clone(),
+            equations: self.equations.clone(),
+            unsupported,
+        });
     }
 
     fn unify_one(&mut self, left: Term, right: Term) -> Result<(), UnificationFailure> {
@@ -407,6 +511,7 @@ impl Unifier<'_> {
                         Ok(())
                     }
                     UnifierStep::Decompose(decomposition) => {
+                        self.note_decomposition(&left, &right);
                         self.decompose(decomposition);
                         Ok(())
                     }
@@ -417,15 +522,30 @@ impl Unifier<'_> {
                     // `overload-equal`'s distinctness at uncovered arguments
                     // (kk:t407-overload-uncovered), and where the family's reading does not
                     // separate them the pair stays an equation.
-                    UnifierStep::Refute(_)
+                    UnifierStep::Refute(..)
                         if !crate::open_point::separates_overloaded(&left, &right) =>
                     {
                         self.equations.push((left, right));
                         Ok(())
                     }
-                    UnifierStep::Refute(witness) => Err(UnificationFailure::DifferentSymbols(
-                        HeadClash::new(witness, left, right),
-                    )),
+                    // The clash's route, the matcher's chooser (`head::Apart`): two constructors
+                    // a written sentence states apart, or `kseq` and `dotk`, are refuted reading
+                    // nothing; a clash only `constructor{}()` separates rests on kk:t396's
+                    // `constructors-unless-equated` (`Self::refute`). A pair an overload row
+                    // separated above rests on that row alone.
+                    UnifierStep::Refute(witness, ground) => {
+                        let leaf = ground.filter(|_| {
+                            crate::open_point::ruled_overload_family(&[&left, &right]).is_none()
+                        });
+                        let pair = (left.clone(), right.clone());
+                        self.refute(
+                            UnificationFailure::DifferentSymbols(HeadClash::new(
+                                witness, left, right,
+                            )),
+                            leaf,
+                            pair,
+                        )
+                    }
                     UnifierStep::Unsupported => {
                         self.unsupported.push((left, right));
                         Ok(())
@@ -552,8 +672,9 @@ enum UnifierStep<'t> {
     Decompose(Decomposition<'t>),
     /// Two applications of one symbol with different numbers of arguments.
     ArgumentLengthsDiffer,
-    /// The roots differ: no value has both.
-    Refute(ReleasedRoots),
+    /// The roots differ: no value has both. The ground of the free constructors' no confusion
+    /// the separation rests on, where it does ([`Apart::constructor_ground`]).
+    Refute(ReleasedRoots, Option<ConstructorGround>),
     /// A collection, left to the collection solvers.
     Unsupported,
     /// The roots decide nothing: the equation is kept as a constraint.
@@ -621,7 +742,9 @@ fn unification_root_policy<'t>(left: Head<'t>, right: Head<'t>) -> UnifierStep<'
                     if is_equation_head(left) || is_equation_head(right) {
                         UnifierStep::Keep
                     } else {
-                        UnifierStep::Refute(witness.release())
+                        let ground =
+                            Apart::of_roots(witness, left_root, right_root).constructor_ground();
+                        UnifierStep::Refute(witness.release(), ground)
                     }
                 }
                 RootComparison::SameApplication(same) => {
@@ -703,7 +826,7 @@ mod tests {
 
     use k_rust_kore::kore::parser::parse_definition;
 
-    use crate::term::{FunctionType, HeadRole, Sort, Symbol, SymbolType};
+    use crate::term::{FunctionType, HeadRole, Name, Sort, Symbol, SymbolType};
 
     use super::*;
 
@@ -739,6 +862,105 @@ mod tests {
             crate::term::StatedSymbolFacts::new(true, false, Default::default()),
         );
         Term::application(Arc::new(symbol), Vec::new(), arguments)
+    }
+
+    /// A constructor's application whose no confusion written sentences state as kompiled
+    /// texts state it: one value (F1), one way (F3), and apart from each of `apart` (F2).
+    fn written_constructor(name: &str, arguments: Vec<Term>, apart: &[&str]) -> Term {
+        let sorts = vec![sort(); arguments.len()];
+        let mut symbol = Symbol::constructor(name, sorts, sort());
+        symbol.attributes =
+            symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    true,
+                    apart.iter().map(|name| Name::from(*name)).collect(),
+                ));
+        Term::application(Arc::new(symbol), Vec::new(), arguments)
+    }
+
+    /// `a = b` and `f(X, a) = f(Y, b)` over constructors no written sentence states apart or
+    /// one way rest on kk:t396-ctor-attribute-alone (ruling a8): a default-mode run refutes them
+    /// and records `constructors-unless-equated`, a strict run stops there, and work no run
+    /// answers with withholds the problem, returned unsolved. Written sentences refute the same
+    /// pairs reading nothing.
+    #[test]
+    fn a_clash_on_the_constructor_attribute_alone_reads_constructors_unless_equated() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let definition = definition();
+        let attribute_only = [
+            (constructor("a", Vec::new()), constructor("b", Vec::new())),
+            (
+                constructor("f", vec![var("X"), constructor("a", Vec::new())]),
+                constructor("f", vec![var("Y"), constructor("b", Vec::new())]),
+            ),
+        ];
+        for (left, right) in attribute_only {
+            let unify = || {
+                unify_term_pairs(
+                    &definition,
+                    Substitution::new(),
+                    [(left.clone(), right.clone())],
+                )
+            };
+            let UnificationResult::Unsupported {
+                substitution,
+                remainder,
+                ..
+            } = unify()
+            else {
+                panic!("withheld outside a run: {left:?} = {right:?}");
+            };
+            assert!(substitution.is_empty(), "{substitution:?}");
+            assert_eq!(remainder, [(left.clone(), right.clone())]);
+            {
+                let scope = ReadingScope::enter(ReadingMode::Strict);
+                let result = unify();
+                assert!(
+                    !matches!(result, UnificationResult::Bottom(_)),
+                    "{result:?}"
+                );
+                assert_eq!(
+                    scope.opened(),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+                );
+            }
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let result = unify();
+            assert!(
+                matches!(
+                    result,
+                    UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
+                ),
+                "{result:?}"
+            );
+            assert_eq!(scope.readings(), [CONSTRUCTORS_UNLESS_EQUATED]);
+        }
+        let a = written_constructor("a", Vec::new(), &["b"]);
+        let b = written_constructor("b", Vec::new(), &["a"]);
+        let written = [
+            (a.clone(), b.clone()),
+            (
+                written_constructor("f", vec![var("X"), a], &[]),
+                written_constructor("f", vec![var("Y"), b], &[]),
+            ),
+        ];
+        for (left, right) in written {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let result = unify_term_pairs(&definition, Substitution::new(), [(left, right)]);
+            assert!(
+                matches!(
+                    result,
+                    UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
+                ),
+                "{result:?}"
+            );
+            assert!(scope.readings().is_empty());
+            assert_eq!(scope.opened(), None);
+        }
     }
 
     /// `X = dotk`, `dotk` a constructor no written sentence states one value of: the binding
@@ -1073,6 +1295,9 @@ mod tests {
 
     #[test]
     fn decomposes_conjunctions_before_binding_variables() {
+        // `a` and `b` are apart only by kk:t396's reading, which a default-mode run takes.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let a = constructor("a", Vec::new());
         let result = unify_term_pairs(
             &definition(),
@@ -1148,6 +1373,10 @@ mod tests {
         .expect("injective function definition should parse");
         let definition = BackendDefinition::internalize(&syntax, "MAIN")
             .expect("injective function definition should internalize");
+        // The text writes no no-confusion sentence: `c(a) = c(b)` is refuted by kk:t396's
+        // reading, which a default-mode run takes.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let unify = |left: &str, right: &str| {
             unify_term_pairs(
                 &definition,
@@ -1499,6 +1728,9 @@ mod tests {
 
     #[test]
     fn keeps_constructor_pairs_unchanged_beside_anywhere_symbols() {
+        // `s` and `z` are apart by kk:t396's reading alone, which a default-mode run takes.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         assert!(matches!(
             unify_anywhere("s{}(X:SortNat{})", "z{}()"),
             UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
@@ -1513,6 +1745,10 @@ mod tests {
 
     #[test]
     fn rejects_distinct_constructors() {
+        // No written sentence states `left` and `right` apart: kk:t396's reading does, which a
+        // default-mode run takes and records.
+        let scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let left = constructor("left", Vec::new());
         let right = constructor("right", Vec::new());
 
@@ -1525,6 +1761,10 @@ mod tests {
             panic!("two free constructors with different names clash: {result:?}");
         };
         assert_eq!(clash.into_terms(), (left, right));
+        assert_eq!(
+            scope.readings(),
+            [crate::open_point::CONSTRUCTORS_UNLESS_EQUATED]
+        );
     }
 
     /// Two applications of one free constructor with different numbers of arguments are an
@@ -1818,7 +2058,7 @@ mod tests {
                 match unification_root_policy(left_head, right_head) {
                     UnifierStep::Decompose(_) => "decompose",
                     UnifierStep::ArgumentLengthsDiffer => "argument lengths differ",
-                    UnifierStep::Refute(witness) => {
+                    UnifierStep::Refute(witness, _) => {
                         let clash = HeadClash::new(witness, left.clone(), right.clone());
                         assert_eq!(clash.into_terms(), (left.clone(), right.clone()));
                         "clash"
@@ -1853,6 +2093,8 @@ mod tests {
             pending: VecDeque::new(),
             equations: Vec::new(),
             unsupported: Vec::new(),
+            before_attribute_decomposition: None,
+            attribute_clash: None,
         };
         let counts = RefCell::new(BTreeMap::<&'static str, usize>::new());
         let mut runner = TestRunner::new(Config {

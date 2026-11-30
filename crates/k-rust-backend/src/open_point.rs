@@ -355,13 +355,15 @@ open_points! {
     /// kk:t396-ctor-attribute-alone: what `constructor{}()` states of a symbol's applications.
     /// krust takes the default `constructors-unless-equated` (ruling a8, 2026-11-29): a
     /// constructor that heads the left side of no equation of the theory is a free constructor
-    /// (`term::SymbolAttributes::constructor_equated`). Its no confusion is built in, recorded
-    /// nowhere, at every separating site but one: the deferred definedness of a set literal
-    /// whose elements are apart by it (`deferred::literal_collection`, ruling a8) asks the
-    /// reading ([`rests_on_constructors_unless_equated`]) where the apartness's route rests on
-    /// the attribute alone (`term::head::ConstructorGround::AttributeOnly`): a clash or
-    /// decomposition a written sentence states (ruling a8, 2026-11-30), or one at `kseq` and
-    /// `dotk`, asks nothing.
+    /// (`term::SymbolAttributes::constructor_equated`). Every site that separates two terms by
+    /// a free constructor's no confusion (the matcher, the unifier, the deferred definedness of
+    /// a set literal, `definedness`'s apartness) asks the reading
+    /// ([`rests_on_constructors_unless_equated`]) where the separation's route rests on the
+    /// attribute alone (`term::head::ConstructorGround::AttributeOnly`), and a site that cannot
+    /// record it (a pre-filter keyed on roots) leaves such a pair to one that does: a default
+    /// run records it, a strict run stops there, and work no run answers with withholds the
+    /// separation. A clash or decomposition a written sentence states (ruling a8, 2026-11-30),
+    /// or one at `kseq` and `dotk`, asks nothing.
     pub const CONSTRUCTOR_ATTRIBUTE_MEANING: Self = Self::at("constructor-attribute-meaning");
 
     /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications

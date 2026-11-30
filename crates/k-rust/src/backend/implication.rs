@@ -13,6 +13,7 @@ use k_rust_backend::{
         check_implication_with_existentials_complete, check_negated_consequent,
         grade_bottom_consequent, special_consequent, validate_request,
     },
+    open_point::{self, ReadingMode, RequestAnswer},
     rule::Predicate,
     stop::Stoppable,
     substitution::Substitution,
@@ -94,6 +95,66 @@ impl Backend {
         let antecedent = definition.associated_collections(antecedent);
         let consequent = definition.associated_collections(consequent);
         self.implies_associated(definition, &antecedent, &consequent, admission, finish)
+    }
+
+    /// [`Self::implies_kore`] as a request that is no run in reading mode `mode`
+    /// (`open_point::read_request`), as `kore-implies` and the RPC `implies` method answer one:
+    /// in default mode the check takes a decided parameter's default where a step depends on
+    /// one (kk:t396-ctor-attribute-alone's `constructors-unless-equated` at a refutation only
+    /// `constructor{}()` states, among others), and the answer lists the readings taken, those
+    /// the definition's load rests on included; where it takes no reading of a parameter a step
+    /// depends on (strict mode, or an undecided parameter) the answer is that open point,
+    /// whatever the check produced. The out-of-range machine-integer literals the two patterns
+    /// hold as written are read as a run's request reads them
+    /// ([`super::simplification::request_literals`]).
+    ///
+    /// [`Self::implies_kore`] is unchanged: it opens no reading scope, so a step that rests on
+    /// a reading withholds there.
+    pub fn implies_kore_reading(
+        &mut self,
+        module: Option<&str>,
+        antecedent: &Pattern,
+        consequent: &Pattern,
+        admission: Admission,
+        mode: ReadingMode,
+    ) -> Result<RequestAnswer<(ImplicationVerdict, Sort)>, BackendError> {
+        // A proof route (`k_rust_backend::evaluation`), the definition's first load included.
+        let _proof = EvaluationScope::enter(EvaluationMode::Proof);
+        let definition = self.definition_of(module)?;
+        let antecedent = definition.associated_collections(antecedent);
+        let consequent = definition.associated_collections(consequent);
+        self.with_solver_on(
+            definition,
+            &[&antecedent, &consequent],
+            |definition, solver| {
+                let sort_variables = antecedent
+                    .sort_variables()
+                    .into_iter()
+                    .chain(consequent.sort_variables())
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .map(Name::from)
+                    .collect::<Vec<_>>();
+                let literals = super::simplification::request_literals(
+                    definition,
+                    &[&antecedent, &consequent],
+                    &sort_variables,
+                );
+                // The reading scope opens where the work runs, on the operation's stack.
+                match open_point::read_request(mode, definition, &literals, || {
+                    check_kore(definition, solver, &antecedent, &consequent, admission)
+                }) {
+                    RequestAnswer::Open(point) => Ok(RequestAnswer::Open(point)),
+                    RequestAnswer::Answered { value, readings } => {
+                        let value = value?;
+                        // As in `implies_associated`: a cancellation set aside during the work
+                        // is the answer.
+                        k_rust_backend::stop::check().map_err(stopped_operation)?;
+                        Ok(RequestAnswer::Answered { value, readings })
+                    }
+                }
+            },
+        )
     }
 
     /// [`Self::implies_kore_with`] in `definition`, of the two patterns with their builtin

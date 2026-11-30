@@ -4404,8 +4404,17 @@ fn equality_of_sides(
     let equality = normalize_injection_equality(definition, equality, &known);
     let equality = match equality {
         Predicate::Equals(left, right) => {
+            // A route that rests on a free constructor's no confusion that only
+            // `constructor{}()` states (`ConstructorGround::AttributeOnly`) separates the terms
+            // only under kk:t396's `constructors-unless-equated`: a default run records it, a
+            // strict run stops there, and work no run answers with keeps the equality.
+            let apart = terms_apart(Some(definition.sort_graph()), &left, &right).filter(|apart| {
+                apart.constructor_ground()
+                    != Some(crate::term::head::ConstructorGround::AttributeOnly)
+                    || crate::open_point::rests_on_constructors_unless_equated()
+            });
             let (equality, resimplify) =
-                match terms_apart(Some(definition.sort_graph()), &left, &right) {
+                match apart {
                     // R-eq: disjoint denotations are equal exactly where both are empty;
                     // a provably defined side makes that condition false.
                     Some(apart) => {
