@@ -28,9 +28,10 @@
 //! application pair is decomposed into its argument pairs only when equal applications of the
 //! symbol have equal arguments on every instance: two fixed roots of one symbol (a free
 //! constructor, by no-confusion, which rests on no count of its values, or an equation head
-//! whose two applications are both instance-normal). A binding `X := t` reads `t` as one
-//! element, which at a constructor no written sentence states one value of is
-//! kk:t400-ctor-functional's `one-value`, asked there (`Unifier::bind`). A symbol declared
+//! whose two applications are both instance-normal). A binding `X := t` whose `X` occurs again
+//! in the problem reads the occurrences as one element, which at a constructor no written
+//! sentence states one value of is kk:t400-ctor-functional's `one-value`, asked there
+//! (`Unifier::bind`); a binding whose `X` occurs nowhere else asks nothing. A symbol declared
 //! `injective{}()` is decomposed only where kk:t493's default `injectivity-unless-equated`
 //! states its injectivity, at a symbol of the row's scope that heads the left side of no
 //! equation of the theory, and one side is defined (`injective_decomposition`); at a function
@@ -482,6 +483,18 @@ impl Unifier<'_> {
         }
     }
 
+    /// Whether `variable` occurs in the problem beyond the pair being bound: in a pending pair,
+    /// a kept equation or collection pair, or the range of a binding already made.
+    fn occurs_elsewhere(&self, variable: &Variable) -> bool {
+        let mentions = |term: &Term| term.attributes().variables.contains(variable);
+        self.pending
+            .iter()
+            .chain(&self.equations)
+            .chain(&self.unsupported)
+            .any(|(left, right)| mentions(left) || mentions(right))
+            || self.substitution.values().any(mentions)
+    }
+
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), UnificationFailure> {
         let term = substitute(&term, &self.substitution);
         if term.attributes().variables.contains(&variable) {
@@ -504,16 +517,19 @@ impl Unifier<'_> {
             self.equations.push((Term::variable(variable), term));
             return Ok(());
         }
-        // The element variable `X` equals `t` only where `t` is one element, so the binding
-        // `X := t` reads `t` as at most one element, which a term holding a constructor no
-        // written sentence states one value of is only under kk:t400-ctor-functional's
-        // `one-value` (`Term::constructor_resting_on_one_value`): asked here; not read, the
-        // equation is kept, which holds in every reading. The answer depends on the count
-        // because it is an equation: where `t` denotes several elements, `X = t` holds of none,
-        // and the substitution reads every occurrence of `X` as one element.
-        if term
-            .constructor_resting_on_one_value()
-            .is_some_and(|symbol| !symbol.attributes.constructor_one_value_read())
+        // A binding `X := t` that `X` meets nowhere else in the problem carries each element `t`
+        // denotes through on its own, and the problem's answer is the same under both readings
+        // of the count of `t`'s values: it asks nothing (ruling a8, which sites ask t400).
+        // Where `X` occurs again (another pending pair, a kept equation or collection pair, or
+        // a binding already made), substituting `t` there states that every occurrence is the
+        // same element, an identity which a term holding a constructor no written sentence
+        // states one value of has only under kk:t400-ctor-functional's `one-value`
+        // (`Term::constructor_resting_on_one_value`): asked there; not read, the equation is
+        // kept, which holds in every reading.
+        if self.occurs_elsewhere(&variable)
+            && term
+                .constructor_resting_on_one_value()
+                .is_some_and(|symbol| !symbol.attributes.constructor_one_value_read())
         {
             self.equations.push((Term::variable(variable), term));
             return Ok(());
@@ -743,11 +759,14 @@ mod tests {
         Term::application(Arc::new(symbol), Vec::new(), arguments)
     }
 
-    /// `X = dotk`, `dotk` a constructor no written sentence states one value of: the binding
-    /// `X := dotk` reads `dotk` as one element, kk:t400-ctor-functional's `one-value`, which a
-    /// default-mode scope takes and records; outside a run the equation is kept.
+    /// `dotk` a constructor no written sentence states one value of. The lone binding
+    /// `X := dotk` carries each element `dotk` denotes through, the same under both readings of
+    /// kk:t400-ctor-functional: it asks nothing and binds `X` outside a run too (ruling a8,
+    /// which sites ask t400). With `X` occurring again (`X = dotk` beside `f(X) = f(dotk)`), the
+    /// two occurrences are one element, `one-value`, which a default-mode scope takes and
+    /// records; outside a run the equations are kept.
     #[test]
-    fn a_binding_to_a_constructor_without_a_one_value_sentence_reads_one_value() {
+    fn a_repeated_binding_to_a_constructor_without_a_one_value_sentence_reads_one_value() {
         use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
         let dotk = Term::application(
             Arc::new(Symbol::constructor("dotk", Vec::new(), sort())),
@@ -755,18 +774,33 @@ mod tests {
             Vec::new(),
         );
         let definition = definition();
+        let UnificationResult::Unified(lone) = unify_term_pairs(
+            &definition,
+            Substitution::new(),
+            [(var("X"), dotk.clone())],
+        ) else {
+            panic!("X is bound");
+        };
+        assert_eq!(lone.substitution.get(&variable("X")), Some(&dotk));
+        assert!(lone.constraints.is_empty());
         let unify = || {
             unify_term_pairs(
                 &definition,
                 Substitution::new(),
-                [(var("X"), dotk.clone())],
+                [
+                    (var("X"), dotk.clone()),
+                    (
+                        constructor("f", vec![var("X")]),
+                        constructor("f", vec![dotk.clone()]),
+                    ),
+                ],
             )
         };
         let UnificationResult::Unified(kept) = unify() else {
-            panic!("the equation is kept");
+            panic!("the equations are kept");
         };
-        assert!(kept.substitution.is_empty());
-        assert_eq!(kept.constraints.len(), 1);
+        assert!(kept.substitution.is_empty(), "{kept:?}");
+        assert_eq!(kept.constraints.len(), 2, "{kept:?}");
         let scope = ReadingScope::enter(ReadingMode::Default);
         let UnificationResult::Unified(bound) = unify() else {
             panic!("X is bound");
