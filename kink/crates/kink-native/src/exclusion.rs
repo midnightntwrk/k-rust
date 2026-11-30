@@ -385,8 +385,11 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// more. So none of their values is one k-rust picks: the class `float-destination` no longer
 /// fires for them (`float::mixed_destination` returns `None` at a hook of `MIXED_FORMAT_HOOKS`),
 /// and a run is judged by its own readings, as `signFloat` of a NaN is since rel22. An end that
-/// holds the unevaluated application holds a function application, not data, as an end over a
-/// symbolic operand does. `minFloat` and `maxFloat` at two formats keep the class: an execution
+/// holds the unevaluated application has no definition-independent value: `+Float` and the
+/// others are hooked functions, neither constructors nor data heads, so the bridge reads such a
+/// path as incomplete before terminal classification ([`crate::bridge`], TV-01), as an end over a
+/// symbolic operand. (Argued from that rule; the bridge test SO-09 measures the mixed sum in a
+/// condition, not in an end.) `minFloat` and `maxFloat` at two formats keep the class: an execution
 /// still rounds to binary64 and marks it. The census never read a hook of this list
 /// ([`census_hook`]) and the initial-state check reads only `IO.read` of it, so taking the four
 /// off this list and off [`IMPLEMENTATION_CHOSEN_HOOKS`] together moves no definition-level
