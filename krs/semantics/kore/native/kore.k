@@ -14826,8 +14826,8 @@ module KORE-NATIVE
   rule fPowSel(true, _, _, U, J, V, N) => J ==Int 1 andBool N *Int U ==Int V
   rule fPowSel(false, true, I, U, J, V, N) => I ^Int N ==Int J andBool N *Int U ==Int V
   rule fPowSel(false, false, _, _, _, _, _) => false
-  // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226), which krust does not
-  // evaluate (FLOAT.rem from krust's FLOATREM on). Inside the domain their entries rule the value is the
+  // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226), which main's krust does
+  // not evaluate (krust evaluates FLOAT.rem from FLOATREM on). Inside the domain their entries rule the value is the
   // host's: ^Float at two data of one format of positive values (kk:t535-float-pow-exact), %Float at two
   // finite data of one format, the divisor nonzero (kk:t536-float-rem-non-tie; at a tie the even
   // quotient, kk:t146-float-rem-tie, settled, a tie not told apart here yet, its answer the host ticket
