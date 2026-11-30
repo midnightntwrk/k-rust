@@ -266,14 +266,14 @@ pub enum UnsupportedHookReason {
         /// and leaves open which one (a listing of a collection, an item of it, the format of
         /// a Float result): this holds whatever the symbol's declaration
         /// says. Or the description gives it no value and the applied symbol is declared
-        /// `total`, which states that it has one in every model (`Int2MInt` at a sort that
-        /// names no width, `String2Token` of a text that names no element at its open point
-        /// string-to-token-no-element). Either fact gives
+        /// `total`, which states that it has one in every model (`String2Token` of a text that
+        /// names no element at its open point string-to-token-no-element). Either fact gives
         /// a value at arguments that have values: application is pointwise, so an application
         /// left unevaluated is `defined` only where every argument is defined too, by its own
         /// construction (`arguments_defined`), at every site that sets it (`at_open_point`,
         /// `member_order`, the withheld `ChosenValue`, an undescribed `\bottom` at a `total`
-        /// symbol, `Int2MInt` and `bitwidthMInt` at a sort that names no width).
+        /// symbol). A `MINT` hook at a sort that names no width claims neither fact
+        /// (`mint::no_width`).
         ///
         /// `false` asserts nothing: neither fact is shown. The definition leaves open whether
         /// a value exists, or the description gives none and the outcome does not read the
@@ -2039,7 +2039,8 @@ pub(crate) fn evaluate_hook_into(
 /// `total`: the application's symbol is declared `total`, which decides the outcome of a hook
 /// whose value at some arguments depends on the declaration (`STRING.string2token`), and whether
 /// an application to which the hook's description gives no value is defined all the same
-/// (`MINT.integer` and `MINT.bitwidth` at a sort that names no width). An evaluation without an
+/// (`MINT.round`, `BYTES.lengthMInt` and `MINT.MInt2bytes` where no sentence names the value
+/// the declaration states). An evaluation without an
 /// applied symbol has no declaration, so it is not `total`.
 ///
 /// `facts`: the declarations of the definition the application belongs to, which the `STRING`
@@ -3513,6 +3514,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::LIST_OFF_RANGE,
         OpenPoint::LIST_MINT_VARIANTS_OFF_RANGE,
         OpenPoint::MINT_DIVISION_BY_ZERO,
+        OpenPoint::MINT_KORE_WIDTH,
         OpenPoint::CHR_ORD_OFF_RANGE,
         OpenPoint::CHRCHAR_SURROGATE_NUMBER,
         OpenPoint::STRING_TO_TOKEN_NO_ELEMENT,

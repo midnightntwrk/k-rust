@@ -168,6 +168,13 @@ open_points! {
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
 
+    /// kk:t800-mint-kore-width: the width a machine-integer sort `SortMInt{X}` has where no
+    /// literal reaches it, read from `X`'s name (`by-name`, the registry's default): `Int2MInt`,
+    /// `roundMInt`, `lengthMInt` and `size(L)` at their result sort, and `bitwidthMInt` over an
+    /// argument that is no literal (`builtin::mint::by_name`). The entry is not settled, so a
+    /// run records the reading in a default-mode scope and stops at it in a strict one.
+    pub const MINT_KORE_WIDTH: Self = Self::at("mint-kore-width");
+
     /// kk:t174-chr-off-range: `chrChar` at a number that is no code point, and `ordChar` at a
     /// string that is not one code point (`builtin::string`).
     pub const CHR_ORD_OFF_RANGE: Self = Self::at("chr-ord-off-range");

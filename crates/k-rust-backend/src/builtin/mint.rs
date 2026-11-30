@@ -267,21 +267,31 @@ fn integer(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<Builtin
         return Ok(BuiltinResult::NotApplicable);
     };
     let limit = limit(value.bits());
-    Ok(match wrap(&value, width, limit) {
-        Some(residue) => BuiltinResult::Value(word_term(sort, &residue)),
-        None => too_large(&format!("Int2MInt({})", describe_int(&value)), sort, limit),
-    })
+    match wrap(&value, width, limit) {
+        // The width is the result sort's, which no literal reaches.
+        Some(residue) => by_name(
+            &arguments[0],
+            BuiltinResult::Value(word_term(sort, &residue)),
+        ),
+        None => Ok(too_large(
+            &format!("Int2MInt({})", describe_int(&value)),
+            sort,
+            limit,
+        )),
+    }
 }
 
 /// `bitwidthMInt`: the width of its argument's sort, which every element of the sort has, so
 /// any argument of a sort with a numeral width gives it. A sort `MInt{Foo}` has no width, so the
-/// description gives no value there ([`no_width`]).
+/// description gives no value there ([`no_width`]). A literal argument marks its sort's width
+/// under every reading (kk:t800-mint-kore-width (3a)); over any other argument the width is the
+/// one the sort's name writes, the reading `by-name` ([`by_name`]).
 fn bitwidth(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("MINT.bitwidth", arguments, 1)?;
     let sort = arguments[0].sort();
-    Ok(match mint_width(&sort) {
-        None => BuiltinResult::NotApplicable,
-        Some(MIntWidth::NoWidth) => no_width("bitwidthMInt"),
+    let result = match mint_width(&sort) {
+        None => return Ok(BuiltinResult::NotApplicable),
+        Some(MIntWidth::NoWidth) => return Ok(no_width("bitwidthMInt")),
         Some(MIntWidth::Bits(width)) => BuiltinResult::Value(int_term(BigInt::from(width))),
         Some(MIntWidth::Unrepresentable) => {
             let digits = mint_width_digits(&sort).expect("a numeral width has digits");
@@ -289,7 +299,11 @@ fn bitwidth(arguments: &[Term]) -> HookResult<BuiltinResult> {
                 digits.parse().expect("width digits are a decimal numeral"),
             ))
         }
-    })
+    };
+    if read_mint(&arguments[0]).is_some() {
+        return Ok(result);
+    }
+    by_name(&arguments[0], result)
 }
 
 /// `MInt2Signed` and `MInt2Unsigned`: a reading of a literal as an `Int`.
@@ -358,6 +372,30 @@ fn by_zero(divisor: &Term) -> HookResult<BuiltinResult> {
         // whose sites compute by a named reading (`open_point::ALTERNATIVE_READINGS`), so the
         // reading is the registry's default. Were one to, krust computes no value for it.
         _ => None,
+    })
+}
+
+/// kk:t800-mint-kore-width's reading `by-name`: the width of `SortMInt{X}` is the numeral `X`'s
+/// name writes after `Sort` (`Sort64` writes 64), the registry's default (row mint-kore-width).
+pub(super) const BY_NAME: open_point::ParameterReading =
+    open_point::parameter_reading!(OpenPoint::MINT_KORE_WIDTH, "by-name");
+
+/// `result`, computed at a machine-integer sort's width where no literal of that sort reaches the
+/// application (the result sort of `Int2MInt`, `roundMInt`, `lengthMInt` and `size(L)`, the
+/// argument sort of `bitwidthMInt` over a term that is no literal), the open point
+/// mint-kore-width (kk:t800-mint-kore-width (5)). Its registry row is decided `by-name`, the width
+/// the sort's name writes, but the entry is not settled: a default-mode run takes that reading
+/// and records it, a strict run stops, and work in no scope withholds
+/// ([`super::at_open_point`]). Where a literal of the sort reaches the application its width is
+/// the sort's under every reading ((3a), (4)), and no site calls this.
+pub(super) fn by_name(at: &Term, result: BuiltinResult) -> HookResult<BuiltinResult> {
+    let point = OpenPoint::MINT_KORE_WIDTH;
+    // The parameter has a default, which reads no fact of the instance.
+    let reading = open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        // Only `by-name` is computed: krust reads no width from `nat` (`by-nat`), and `rest`
+        // gives the sort no width at all.
+        (reading? == BY_NAME.reading).then_some(Stated::Answer(result))
     })
 }
 
@@ -677,7 +715,11 @@ fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookRes
         }
         _ => word.residue,
     };
-    Ok(BuiltinResult::Value(word_term(sort, &residue)))
+    // The target width is the result sort's, which no literal reaches.
+    by_name(
+        &arguments[0],
+        BuiltinResult::Value(word_term(sort, &residue)),
+    )
 }
 
 /// The one width, in bits, at which `MInt2Bytes`'s value is stated: 256, written as 32 bytes.

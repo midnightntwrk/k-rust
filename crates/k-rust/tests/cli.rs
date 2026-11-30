@@ -17983,8 +17983,6 @@ endmodule
     }
 }
 
-/// The modal claim fixture prepared once with `kcompile --for-proving`, so that a `kprove`
-/// child loads the compiled KORE instead of compiling the definition and its prelude.
 /// Functions hooked `MINT.integer` at `MInt{Foo}`, a machine-integer sort that names no width:
 /// a user function declared without `total` (`partial`), one declared `total` (`declared`), and
 /// the prelude's `Int2MInt`, which is `total` (`prelude`).
@@ -18003,14 +18001,16 @@ module WIDTHLESS
 endmodule
 "#;
 
-/// `MInt{Foo}` names no width, so the description of `MINT.integer` gives a conversion into it
-/// no value, and only a `total` declaration says that it has one. A step that writes the
-/// application of the function declared without `total` therefore has a successor in no model the
-/// definition is known to have, on a literal as on a variable, and no claim through it is
-/// proven; the same claims through a function declared `total` are proven, the value being some
-/// machine integer the definition does not determine.
+/// `MInt{Foo}` names no width, and no entry answers a `MINT` hook there
+/// (kk:t800-mint-kore-width (8) sends it to kk:t207-hook-result-sort (7), whose row sends it
+/// back): the conversion is withheld under KK-KRUST-L3-MINT-NO-WIDTH, left unevaluated with
+/// nothing claimed of its definedness, `total` declaration or not. A step that writes it
+/// therefore has a successor in no model the definition is known to have, on a literal as on a
+/// variable, and no claim through it is proven, through the function declared `total` and the
+/// prelude's `Int2MInt` too. Moved: those four were proven, the `total` declaration read as
+/// giving the conversion a value, which rests on no entry.
 #[test]
-fn kprove_takes_a_widthless_mint_conversion_as_defined_only_where_it_is_declared_total() {
+fn kprove_proves_no_claim_through_a_widthless_mint_conversion() {
     let source = format!(
         "{WIDTHLESS_MINT}
 module WIDTHLESS-SPEC
@@ -18025,23 +18025,20 @@ endmodule
 "
     );
     let (verdicts, output) = order_claim_verdicts(&source, "WIDTHLESS", "WIDTHLESS-SPEC");
-    for claim in ["partial-literal", "partial-variable"] {
-        assert_undecided(&verdicts, claim, &output);
-    }
     for claim in [
+        "partial-literal",
+        "partial-variable",
         "declared-literal",
         "declared-variable",
         "prelude-literal",
         "prelude-variable",
     ] {
-        assert_eq!(
-            claim_verdict(&verdicts, claim, &output),
-            "proven",
-            "{claim}: {output}"
-        );
+        assert_undecided(&verdicts, claim, &output);
     }
 }
 
+/// The modal claim fixture prepared once with `kcompile --for-proving`, so that a `kprove`
+/// child loads the compiled KORE instead of compiling the definition and its prelude.
 fn compiled_modal_claim_fixture() -> (PathBuf, PathBuf) {
     let (root, definition, _) = modal_claim_fixture();
     let compiled = root.join("compiled");

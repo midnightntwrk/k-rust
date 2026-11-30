@@ -865,7 +865,9 @@ fn pad_mint(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult
 /// declared `total` (`domains.md`:2206), so it has a value at every `B`; where the length is
 /// `2^W` or more, no element of `MInt{W}` has it as its value and no sentence names which
 /// element the application is, so it is left unevaluated, defined where `total` is declared.
-/// The same holds at a sort that names no width ([`super::mint::no_width`]).
+/// At a sort that names no width it is withheld, nothing claimed of its definedness
+/// ([`super::mint::no_width`]). The width is the result sort's, which no literal reaches, so a
+/// value rests on the reading `by-name` of kk:t800-mint-kore-width ([`super::mint::by_name`]).
 fn length_mint(
     arguments: &[Term],
     result_sort: Option<&Sort>,
@@ -898,7 +900,10 @@ fn length_mint(
             },
         ));
     }
-    Ok(BuiltinResult::Value(super::mint::word_term(sort, &length)))
+    super::mint::by_name(
+        &arguments[0],
+        BuiltinResult::Value(super::mint::word_term(sort, &length)),
+    )
 }
 
 fn reverse(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -1351,9 +1356,19 @@ mod tests {
                 )),
                 Ok((BuiltinResult::Value(m(98)), vec![]))
             );
+            // The width is the result sort's, which no literal reaches: the value rests on
+            // mint-kore-width's `by-name`, recorded.
             assert_eq!(
-                super::evaluate("BYTES.lengthMInt", &[abc()], Some(&mint_sort(width)), true),
-                Ok(BuiltinResult::Value(m(3)))
+                in_mode(ReadingMode::Default, || super::evaluate(
+                    "BYTES.lengthMInt",
+                    &[abc()],
+                    Some(&mint_sort(width)),
+                    true
+                )),
+                Ok((
+                    BuiltinResult::Value(m(3)),
+                    vec![crate::builtin::mint::BY_NAME]
+                ))
             );
         }
     }
