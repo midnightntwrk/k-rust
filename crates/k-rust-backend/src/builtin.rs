@@ -4144,8 +4144,11 @@ pub(super) fn answer_reading_one_values<'a>(
 /// free symbol are equal exactly when their arguments are.
 fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) -> Option<bool> {
     let equal = equality_by_shape(left, right, sort_graph)?;
-    // `true` reads the operands as one element each, which a term holding a constructor no
-    // written sentence states one value of is only under kk:t400-ctor-functional's `one-value`
+    // A term compared with itself is equal under both readings of the count of its values:
+    // whatever it denotes, it denotes on both sides, so that `true` asks nothing (ruling a8,
+    // which sites ask t400). `true` between two different terms identifies the elements they
+    // denote, which a term holding a constructor no written sentence states one value of does
+    // only under kk:t400-ctor-functional's `one-value`
     // (`Term::constructor_resting_on_one_value`): asked here, where the answer rests on it;
     // not read, the application is left unevaluated. A hookless literal's sentence (b) is
     // asked where its pair is compared (`evaluate_hookless_equality`); the other reading pairs'
@@ -4155,7 +4158,7 @@ fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) 
             .or_else(|| right.constructor_resting_on_one_value())
             .is_none_or(|symbol| symbol.attributes.constructor_one_value_read())
     };
-    (!equal || one_value()).then_some(equal)
+    (!equal || left == right || one_value()).then_some(equal)
 }
 
 /// [`evaluate_equality`]'s answer before `true` asks what it reads of the operands' value count.
@@ -5068,34 +5071,32 @@ mod tests {
     }
 
     /// `KEQUAL`'s `true` on two copies of a term holding a constructor no written sentence
-    /// states one value of reads each copy as one element, which kk:t400-ctor-functional's
-    /// `one-value` states: a default-mode scope takes it and records it, a strict one stops
-    /// there, and work outside a run leaves the equality undecided. `false` on different
-    /// constructor terms rests on no confusion, not on the count, and asks nothing; a constructor
-    /// whose one-value sentence (F1) is written asks nothing either.
+    /// states one value of compares the term with itself, which is equal under both readings of
+    /// kk:t400-ctor-functional (ruling a8, which sites ask t400): it asks nothing, outside a
+    /// run, in a default-mode scope (which records nothing) and in a strict one (which does not
+    /// stop). `false` on different constructor terms rests on no confusion, not on the count,
+    /// and asks nothing; a constructor whose one-value sentence (F1) is written asks nothing
+    /// either.
     #[test]
-    fn equality_of_identical_constructor_terms_reads_one_value() {
-        use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+    fn equality_of_identical_constructor_terms_asks_nothing() {
+        use crate::open_point::{ReadingMode, ReadingScope};
         let k = Sort::simple("SortK");
         let dotk = Arc::new(Symbol::constructor("dotk", vec![], k));
         let other = Arc::new(Symbol::constructor("other", vec![], k));
         let term = |symbol: &Arc<Symbol>| Term::application(symbol.clone(), vec![], vec![]);
         let (left, right) = (term(&dotk), term(&other));
-        assert_eq!(evaluate_equality(&left, &left, None), None);
+        assert_eq!(evaluate_equality(&left, &left, None), Some(true));
         assert_eq!(evaluate_equality(&left, &right, None), Some(false));
         {
             let scope = ReadingScope::enter(ReadingMode::Default);
             assert_eq!(evaluate_equality(&left, &left, None), Some(true));
-            assert_eq!(scope.readings(), [ONE_VALUE]);
+            assert!(scope.readings().is_empty());
         }
         {
             let stops = crate::open_point::stops();
             let _scope = ReadingScope::enter(ReadingMode::Strict);
-            assert_eq!(evaluate_equality(&left, &left, None), None);
-            assert_eq!(
-                crate::open_point::stopped_since(&stops),
-                Some(crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
-            );
+            assert_eq!(evaluate_equality(&left, &left, None), Some(true));
+            assert_eq!(crate::open_point::stopped_since(&stops), None);
         }
         let mut stated = Symbol::constructor("unit", vec![], k);
         stated.attributes =
@@ -5826,14 +5827,17 @@ mod tests {
             (x.clone(), bare_z, None),
             (a.clone(), seq(a.clone(), dotk.clone()), None),
         ]);
-        // `true` on equal operands holding `kseq` or `dotk`, which no written sentence gives one
-        // value, reads each as one element, kk:t400-ctor-functional's `one-value`: each hook
-        // runs in a default-mode scope, which takes it and records it there and nowhere else.
+        // `true` on two different equal operands holding `kseq` or `dotk`, which no written
+        // sentence gives one value, reads each as one element, kk:t400-ctor-functional's
+        // `one-value`: each hook runs in a default-mode scope, which takes it and records it
+        // there and nowhere else. An operand compared with itself is equal under both readings
+        // and asks nothing (ruling a8, which sites ask t400).
         for (left, right, expected) in cases {
             for (left, right) in [(&left, &right), (&right, &left)] {
                 let arguments = [left.clone(), right.clone()];
-                let reads_one_value =
-                    expected == Some(true) && left.constructor_resting_on_one_value().is_some();
+                let reads_one_value = expected == Some(true)
+                    && left != right
+                    && left.constructor_resting_on_one_value().is_some();
                 let result = |hook| {
                     let scope = crate::open_point::ReadingScope::enter(
                         crate::open_point::ReadingMode::Default,
@@ -8168,10 +8172,15 @@ mod tests {
         for left in &terms {
             for right in &terms {
                 // `wrap` and the macro `m` are written `constructor{}()` with no one-value
-                // sentence (F1), so `true` on operands holding one reads each as one element,
-                // kk:t400-ctor-functional's `one-value`, which work outside a run withholds.
+                // sentence (F1), so `true` on two different operands holding one reads each as
+                // one element, kk:t400-ctor-functional's `one-value`, which work outside a run
+                // withholds; an operand compared with itself asks nothing (ruling a8).
                 let expected = match role_equality(left, right) {
-                    Some(true) if left.constructor_resting_on_one_value().is_some() => None,
+                    Some(true)
+                        if left != right && left.constructor_resting_on_one_value().is_some() =>
+                    {
+                        None
+                    }
                     expected => expected,
                 };
                 assert_eq!(
