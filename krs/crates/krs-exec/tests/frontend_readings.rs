@@ -52,7 +52,9 @@
 //! run at the point's inputs. [`Parse`] is the program parser, the rule view's load or the
 //! compile; [`ClaimBuilder`] is krust's kprove route, which writes a specification's claims and
 //! internalizes them for the prover (`kk:t230-claim-reading`, whose points the registry decides
-//! and DEFAULTS-EXEMPT.toml classes frontend). The harness's checks (the registry's state, krs's
+//! and DEFAULTS-EXEMPT.toml classes frontend); [`StartBuilder`] is k-rust's start builder, which
+//! writes the start of a run of a kompiled text (`kk:t439-kompiled-start`, at a text kompile
+//! accepts, the start being kore.k's input). The harness's checks (the registry's state, krs's
 //! outcomes and records, the hypotheses' own vectors) only compare outcomes; a subject alone
 //! builds them, and a subject's mutants are variants of what it runs, each giving one other
 //! hypothesis, which a control runs to show its input tells that hypothesis apart from krs's
@@ -63,16 +65,24 @@ use k_rust::{
     definition::{CheckMode, ResolvedDefinition},
     inner::{ParseError, ProgramParser, RuleError},
     k_rust_backend::{
-        claim::ReachabilityMode, definition::BackendDefinition, open_point::ParameterReading,
+        claim::{ReachabilityClaim, ReachabilityMode},
+        definition::BackendDefinition,
+        open_point::ParameterReading,
         rule::RuleAttributes,
+        term::{Term as BackendTerm, TermKind, Variable as BackendVariable},
     },
     kast::{Sort, identifier::encode_label, names::InternalLabel},
     kompile::{
-        CompilationBackend, CompileOptions, compile_loaded_definition,
-        compile_loaded_definition_for_proof,
+        CompilationBackend, CompileOptions, ProgramStart, compile_loaded_definition,
+        compile_loaded_definition_for_proof, program_start,
     },
     kore::{
-        ast::{Definition as KoreDefinition, Pattern, Sentence as KoreSentence, Variable},
+        ast::{
+            Definition as KoreDefinition, Pattern, Sentence as KoreSentence, Sort as KoreSort,
+            Variable, VariableKind,
+        },
+        parser::parse_definition,
+        validity::pattern_from_text,
         walk::for_each_post_order,
     },
     outer::{LoadError, LoadOptions, LoadedDefinition, ResolvedSource, load_with_options},
@@ -102,9 +112,19 @@ enum Outcome {
     /// The claim's right side holds the generated counter as the left side's free variable: the
     /// counter ends as it starts.
     CounterUnchanged,
+    /// The start the builder writes is initializer-value's start of kk:t439-kompiled-start
+    /// [ruling.kore] (5): the counter is the one the written initGeneratedCounterCell equation
+    /// states ([`StartBuilder`]).
+    InitializerValueStart,
+    /// The start is counter-unstated's of (5): the counter cell a variable under the start's
+    /// existential.
+    CounterUnstatedStart,
 }
 
-use Outcome::{AllPath, CounterAny, CounterUnchanged, Halt, NoParse, OnePath, Parses};
+use Outcome::{
+    AllPath, CounterAny, CounterUnchanged, CounterUnstatedStart, Halt, InitializerValueStart,
+    NoParse, OnePath, Parses,
+};
 
 /// The inputs a point is observed at, in its entry's text.
 #[derive(Clone, Copy)]
@@ -143,13 +163,13 @@ struct Point {
     /// where the registry has no row for the entry.
     decided: Option<(&'static str, &'static str)>,
     /// krs's outcomes now, one per input.
-    krs: &'static [Outcome],
+    krust: &'static [Outcome],
     /// The readings of registry rows krs records at each input now, as `(parameter, reading)`,
     /// one list per input: a program parse's record on its answer, success or failure; a load or
     /// a compile records none.
     recorded: &'static [&'static [Recorded]],
     /// Whether krs's frontend now compiles the text to a definition (load and compile).
-    krs_compiles: bool,
+    krust_compiles: bool,
 }
 
 impl Point {
@@ -185,6 +205,11 @@ trait Subject: Sync {
     /// The variant's outcome at each input, in the order of [`Point::readings`]' vectors, each
     /// with the readings of registry rows it records there.
     fn observe(&self, point: &Point, variant: Variant) -> Vec<(Outcome, Vec<Recorded>)>;
+    /// Whether the point's input is its entry's K text ([`Point::text`]), which krs's frontend
+    /// may compile ([`Point::krust_compiles`]); a start builder reads a kompiled KORE text instead.
+    fn reads_k_text(&self) -> bool {
+        true
+    }
 }
 
 /// krs's frontend parsers: the program parser at `Inputs::Programs`, the loader's rule view at
@@ -305,10 +330,11 @@ impl Subject for ClaimBuilder {
                         ReachabilityMode::AllPath => AllPath,
                         ReachabilityMode::OnePath => OnePath,
                     },
-                    ClaimAspect::Counter => {
-                        counter_end(claim_pattern(&mut definition, point.module, label))
-                    }
+                    ClaimAspect::Counter => counter_end(claim),
                 };
+                // A mutant's record is discarded (`distinguishing_control` reads its outcomes
+                // alone), so the one-path mutant's leftover `kRustClaimReadings`
+                // (claim-all-path) is left as the route wrote it.
                 (outcome, recorded(&claim.frontend_readings))
             })
             .collect()
@@ -424,21 +450,63 @@ fn right_binders(right: &Pattern) -> (Vec<Variable>, &Pattern) {
     (bound, body)
 }
 
-/// What the claim states of the generated counter: [`CounterAny`] where the right side's
-/// counter is a variable its own existential binds and the left side does not hold,
-/// [`CounterUnchanged`] where it is the left side's variable, free on the right; any other form
-/// fails the test, so a route that writes neither is never read as a reading.
-fn counter_end(claim: &mut Pattern) -> Outcome {
-    let (left, right, _) = claim_sides(claim);
-    let before = counter_variable(left);
-    let (bound, body) = right_binders(right);
-    let after = counter_variable(body);
-    if bound.contains(&after) && after != before {
+/// What the claim the prover reads states of the generated counter, read from the internalized
+/// claim as the modality is: [`CounterAny`] where the right side's counter is a variable among
+/// the claim's existentials that the left side does not hold, [`CounterUnchanged`] where it is
+/// the left side's variable and no existential; any other form fails the test, so a route that
+/// writes neither is never read as a reading.
+fn counter_end(claim: &ReachabilityClaim) -> Outcome {
+    let before = internal_counter(&claim.lhs.term);
+    let [right] = claim.rhs.as_slice() else {
+        panic!("a claim of {} right sides, not one", claim.rhs.len());
+    };
+    let after = internal_counter(&right.term);
+    let bound = claim.existentials.contains(&after);
+    if bound && after != before {
         CounterAny
-    } else if after == before && !bound.contains(&after) {
+    } else if after == before && !bound {
         CounterUnchanged
     } else {
-        panic!("the right side's counter {after:?} is neither its own nor the left's {before:?}")
+        panic!(
+            "the right side's counter {after:?} is neither its own nor the left's {before:?} \
+             (existentials {:?})",
+            claim.existentials
+        )
+    }
+}
+
+/// The one variable the generated counter cell holds in an internalized configuration `term`.
+/// The cell is searched in the configuration's cell tree (applications, injections and `\and`),
+/// not inside a collection, where no configuration here holds it.
+fn internal_counter(term: &BackendTerm) -> BackendVariable {
+    let counter = encode_label("<generatedCounter>");
+    let mut found = Vec::new();
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        match term.kind() {
+            TermKind::Application {
+                symbol, arguments, ..
+            } => {
+                if *symbol.name == *counter {
+                    found.push(arguments);
+                } else {
+                    pending.extend(arguments);
+                }
+            }
+            TermKind::And(left, right) => pending.extend([left, right]),
+            TermKind::Injection { term, .. } => pending.push(term),
+            _ => {}
+        }
+    }
+    match found.as_slice() {
+        [arguments] => match arguments.as_slice() {
+            [argument] => match argument.kind() {
+                TermKind::Variable(variable) => variable.clone(),
+                other => panic!("the counter cell holds no variable: {other:?}"),
+            },
+            other => panic!("the counter cell holds {} arguments", other.len()),
+        },
+        other => panic!("{} counter cells, not one", other.len()),
     }
 }
 
@@ -485,6 +553,164 @@ fn unbind(pattern: &Pattern, variable: &Variable, replacement: &Pattern) -> Patt
             body: Box::new(unbind(body, variable, replacement)),
         },
         _ => panic!("no existential binds {variable:?}"),
+    }
+}
+
+/// k-rust's start builder (`kompile::program_start`): the start of a run of a kompiled KORE text
+/// `definition` at module `module` and the program `program`, a pattern of the sort of `$PGM`'s
+/// cast (kk:t439-kompiled-start). The text is one kompile accepted, so the point is out of kore.k's
+/// reach not by a rejection but because the start is kore.k's input, written by the builder. One
+/// input, the start; the outcome is which reading's start of t439 [ruling.kore] (5) the builder
+/// wrote, by pattern equality ([`start_outcome`]), and the record the readings the start's content
+/// rests on (`ProgramStart::content_readings`). The mutant is the builder with the counter left
+/// unstated (`counter-unstated`, check.py's `t439-counter-unstated-taken`), [`counter_unstated`]
+/// applied to the start the builder writes.
+struct StartBuilder {
+    definition: &'static str,
+    module: &'static str,
+    program: &'static str,
+}
+
+impl Subject for StartBuilder {
+    fn inputs(&self) -> usize {
+        1
+    }
+
+    fn records(&self) -> bool {
+        true
+    }
+
+    fn mutants(&self) -> &'static [&'static str] {
+        &["counter-unstated"]
+    }
+
+    fn reads_k_text(&self) -> bool {
+        false
+    }
+
+    fn observe(&self, point: &Point, variant: Variant) -> Vec<(Outcome, Vec<Recorded>)> {
+        let built = self.build(point);
+        match variant {
+            Variant::Krs => vec![(
+                start_outcome(point, &built.pattern),
+                built
+                    .content_readings
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect(),
+            )],
+            Variant::Mutant(mutant) => {
+                assert!(
+                    self.mutants().contains(&mutant),
+                    "{}: no mutant gives {mutant}",
+                    point.id()
+                );
+                // The variant states no counter, so its start rests on no reading of the row.
+                vec![(start_outcome(point, &counter_unstated(&built)), Vec::new())]
+            }
+        }
+    }
+}
+
+impl StartBuilder {
+    /// The start the builder writes for the point's kompiled text and program.
+    fn build(&self, point: &Point) -> ProgramStart {
+        let definition = parse_definition(self.definition)
+            .unwrap_or_else(|error| panic!("{}: the kompiled text parses: {error}", point.id()));
+        program_start(&definition, self.module, self.program).unwrap_or_else(|error| {
+            panic!(
+                "{}: the builder writes a start ({}): {error}",
+                point.id(),
+                error.cause()
+            )
+        })
+    }
+}
+
+/// kk:t439-kompiled-start [ruling.kore] (5)'s start of c16 (P its pgm.kore) under
+/// initializer-value.
+const T439_INITIALIZER_VALUE_START: &str = r#"Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Bool{}(\dv{SortBool{}}("false"))), dotk{}())), Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))"#;
+
+/// (5)'s start of c16 under counter-unstated.
+const T439_COUNTER_UNSTATED_START: &str = r#"\exists{SortGeneratedTopCell{}}(C:SortGeneratedCounterCell{}, Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Bool{}(\dv{SortBool{}}("false"))), dotk{}())), C:SortGeneratedCounterCell{}))"#;
+
+/// A start of (5), parsed by k-rust's KORE reader.
+fn t439_start(text: &str) -> Pattern {
+    pattern_from_text(text).unwrap_or_else(|error| panic!("(5)'s start parses: {error:?}"))
+}
+
+/// Which reading's start of (5) `start` is; any other start fails the test, so a builder that
+/// writes neither is never read as a reading.
+fn start_outcome(point: &Point, start: &Pattern) -> Outcome {
+    if *start == t439_start(T439_INITIALIZER_VALUE_START) {
+        InitializerValueStart
+    } else if *start == t439_start(T439_COUNTER_UNSTATED_START) {
+        CounterUnstatedStart
+    } else {
+        panic!(
+            "{}: a start that is neither reading's: {start:?}",
+            point.id()
+        )
+    }
+}
+
+/// The builder variant that leaves the counter unstated: at the position of the start's content
+/// that rests on start-counter, the counter cell is replaced by the variable
+/// `C:SortGeneratedCounterCell{}`, which the start's existential binds. A content reading's
+/// `symbols[i]` is the application at `path[..i]`, so where the last is `<generatedCounter>`
+/// the path names that cell's content, and the cell is at `path[..n-1]`; a path that names the
+/// cell itself, or anything else, fails the test.
+fn counter_unstated(built: &ProgramStart) -> Pattern {
+    let counter = encode_label("<generatedCounter>");
+    let [reading] = built
+        .content_readings
+        .iter()
+        .filter(|reading| reading.parameter == START_COUNTER.0)
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!(
+            "not one content reading of start-counter: {:?}",
+            built.content_readings
+        );
+    };
+    assert_eq!(
+        reading.path.len(),
+        reading.symbols.len(),
+        "a content reading names one symbol per step: {reading:?}"
+    );
+    assert_eq!(
+        reading.symbols.last(),
+        Some(&counter),
+        "the reading's path names the counter cell's content: {reading:?}"
+    );
+    let cell_path = &reading.path[..reading.path.len() - 1];
+    let mut start = built.pattern.clone();
+    let cell = cell_path
+        .iter()
+        .fold(&mut start, |node, &index| match node {
+            Pattern::Application { arguments, .. } => arguments
+                .get_mut(usize::try_from(index).expect("an index fits"))
+                .unwrap_or_else(|| panic!("no argument {index} on the path {reading:?}")),
+            other => panic!("the path {reading:?} leaves no application: {other:?}"),
+        });
+    assert!(
+        matches!(cell, Pattern::Application { symbol, .. } if symbol.name == counter),
+        "the cell on the path is no counter cell: {cell:?}"
+    );
+    let sort = |name: &str| KoreSort::Application {
+        name: name.to_owned(),
+        arguments: Vec::new(),
+    };
+    let variable = Variable {
+        kind: VariableKind::Element,
+        name: "C".to_owned(),
+        sort: sort("SortGeneratedCounterCell"),
+    };
+    *cell = Pattern::Variable(variable.clone());
+    Pattern::Exists {
+        sort: sort("SortGeneratedTopCell"),
+        variable: Box::new(variable),
+        body: Box::new(start),
     }
 }
 
@@ -545,12 +771,12 @@ const T430: Point = Point {
     families: &[],
     identified: &[],
     decided: Some(LITERAL_TWO_TOKEN_PRODUCTIONS),
-    krs: &[NoParse, Parses],
+    krust: &[NoParse, Parses],
     recorded: &[
         &[LITERAL_TWO_TOKEN_PRODUCTIONS],
         &[LITERAL_TWO_TOKEN_PRODUCTIONS],
     ],
-    krs_compiles: KRS_COMPILES_PROGRAMS,
+    krust_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t431-literal-keyword-and-token`: `Exp ::= "abc"` and `Foo ::= "abc" [token, prec(1)]`.
@@ -602,12 +828,12 @@ const T431: Point = Point {
         ("per-production-token", "per-production-arbitrary", "token"),
     ],
     decided: Some(LITERAL_KEYWORD_AND_TOKEN_PRODUCTION),
-    krs: &[NoParse, Parses],
+    krust: &[NoParse, Parses],
     recorded: &[
         &[LITERAL_KEYWORD_AND_TOKEN_PRODUCTION],
         &[LITERAL_KEYWORD_AND_TOKEN_PRODUCTION],
     ],
-    krs_compiles: KRS_COMPILES_PROGRAMS,
+    krust_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t433-literal-own-prec-before-regex`: `Name ::= r"[a-c]+" [token, prec(2)]` and
@@ -636,12 +862,12 @@ const T433: Point = Point {
     families: &[],
     identified: &[],
     decided: Some(LITERAL_OWN_PREC_BELOW_REGEX),
-    krs: &[Parses, NoParse],
+    krust: &[Parses, NoParse],
     recorded: &[
         &[LITERAL_OWN_PREC_BELOW_REGEX],
         &[LITERAL_OWN_PREC_BELOW_REGEX],
     ],
-    krs_compiles: KRS_COMPILES_PROGRAMS,
+    krust_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t434-literal-equal-prec-regex`: the regex and the literal both at `prec(2)`. literal-first:
@@ -675,9 +901,9 @@ const T434: Point = Point {
     }],
     identified: &[("literal-first", "prec-order", "kw")],
     decided: Some(LITERAL_EQUAL_PREC_REGEX),
-    krs: &[Parses, NoParse],
+    krust: &[Parses, NoParse],
     recorded: &[&[LITERAL_EQUAL_PREC_REGEX], &[LITERAL_EQUAL_PREC_REGEX]],
-    krs_compiles: KRS_COMPILES_PROGRAMS,
+    krust_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t435-literal-rule-view`: `Kw ::= "abc" [token, prec(1)]` written in the rule
@@ -708,9 +934,9 @@ const T435: Point = Point {
     families: &[],
     identified: &[],
     decided: Some(LITERAL_OWN_PREC_IN_RULE_VIEW),
-    krs: &[Parses],
+    krust: &[Parses],
     recorded: &[&[]],
-    krs_compiles: true,
+    krust_compiles: true,
 };
 
 /// `kk:t112-prio-owise-written-rejected`: a rule writing `[owise, priority(40)]` beside a second
@@ -749,9 +975,9 @@ endmodule
     families: &[],
     identified: &[],
     decided: None,
-    krs: &[Parses],
+    krust: &[Parses],
     recorded: &[&[]],
-    krs_compiles: true,
+    krust_compiles: true,
 };
 
 /// Whether krs's frontend compiles the texts of t430, t431, t433 and t434 now.
@@ -798,9 +1024,9 @@ const T230_MODALITY: Point = Point {
     families: &[],
     identified: &[],
     decided: Some(CLAIM_WITHOUT_PATH_ATTRIBUTE),
-    krs: &[AllPath, AllPath],
+    krust: &[AllPath, AllPath],
     recorded: T230_RECORDED,
-    krs_compiles: false,
+    krust_compiles: false,
 };
 
 /// `kk:t230-claim-reading`, point unmentioned-counter: neither claim mentions the generated
@@ -829,9 +1055,9 @@ const T230_COUNTER: Point = Point {
     families: &[],
     identified: &[],
     decided: Some(CLAIM_UNMENTIONED_COUNTER),
-    krs: &[CounterAny, CounterAny],
+    krust: &[CounterAny, CounterAny],
     recorded: T230_RECORDED,
-    krs_compiles: false,
+    krust_compiles: false,
 };
 
 const T230_TEXT: &str =
@@ -839,7 +1065,46 @@ const T230_TEXT: &str =
 
 const T230_CLAIMS: &[&str] = &["sum-spec", "two-sum-spec"];
 
-const POINTS: [&Point; 8] = [
+/// The registry row of `kk:t439-kompiled-start`'s one point, decided at initializer-value.
+const START_COUNTER: Recorded = ("start-counter", "initializer-value");
+
+/// The start builder at c16's haskell text, module CASE, and its program (t439's input).
+const T439_START_BUILDER: StartBuilder = StartBuilder {
+    definition: include_str!(
+        "../../../semantics/kore/cases/c16-bool-pattern/definition.kompile-7.1.337-haskell.kore"
+    ),
+    module: "CASE",
+    program: include_str!("../../../semantics/kore/cases/c16-bool-pattern/pgm.kore"),
+};
+
+/// `kk:t439-kompiled-start`, its one point start-counter: what `<generatedCounter>` holds at the
+/// start of a run of a kompiled text. The input is the text [ruling.kore] (1) reads, c16's
+/// haskell `definition.kore` at module CASE, with P its `pgm.kore`, through k-rust's start builder
+/// ([`StartBuilder`]). initializer-value: the start is (5)'s constructor pattern with the counter
+/// initGeneratedCounterCell's equation states; counter-unstated: (5)'s `\exists` over the counter
+/// cell. The registry decides initializer-value (`start-counter`): the builder writes that start
+/// and lists the reading at the counter's content. The mutant leaves the counter unstated
+/// ([`counter_unstated`]). The input is no K text, so krs's frontend compiles none.
+const T439: Point = Point {
+    entry: "kk:t439-kompiled-start",
+    point: None,
+    text: "",
+    file: "",
+    module: "CASE",
+    subject: &T439_START_BUILDER,
+    readings: &[
+        ("initializer-value", &[&[InitializerValueStart]]),
+        ("counter-unstated", &[&[CounterUnstatedStart]]),
+    ],
+    families: &[],
+    identified: &[],
+    decided: Some(START_COUNTER),
+    krust: &[InitializerValueStart],
+    recorded: &[&[START_COUNTER]],
+    krust_compiles: false,
+};
+
+const POINTS: [&Point; 9] = [
     &T430,
     &T431,
     &T433,
@@ -848,6 +1113,7 @@ const POINTS: [&Point; 8] = [
     &T112,
     &T230_MODALITY,
     &T230_COUNTER,
+    &T439,
 ];
 
 /// `text`, of the point's module, loaded as krust loads a definition for the Rust backend, with the
@@ -1188,36 +1454,40 @@ fn decided_reading_is_computed(point: &Point, krs: &[(Outcome, Vec<Recorded>)]) 
     assert!(
         krs.iter().any(|(_, readings)| readings.contains(&row)),
         "{}: no answer of krs records the decided reading: {krs:?}",
-        point.entry
+        point.id()
     );
 }
 
 /// krs's outcomes at `point`, asserted to be what it does now, with what it records at each
 /// input, and whether it compiles the text; where the registry decides the point, asserted to be
 /// the decided reading's ([`decided_reading_is_computed`]).
-fn krs_is_as_now(point: &Point) -> Vec<Outcome> {
+fn krust_is_as_now(point: &Point) -> Vec<Outcome> {
     let krs = point.subject.observe(point, Variant::Krs);
     let outcomes = krs.iter().map(|(outcome, _)| *outcome).collect::<Vec<_>>();
     assert_eq!(
-        outcomes, point.krs,
+        outcomes,
+        point.krust,
         "{}: krs's outcomes changed",
-        point.entry
+        point.id()
     );
     let records = krs
         .iter()
         .map(|(_, readings)| readings.as_slice())
         .collect::<Vec<_>>();
     assert_eq!(
-        records, point.recorded,
+        records,
+        point.recorded,
         "{}: the readings krs records changed",
-        point.entry
+        point.id()
     );
-    assert_eq!(
-        compiles(point, point.file, point.text).is_ok(),
-        point.krs_compiles,
-        "{}: whether krs compiles the text changed",
-        point.entry
-    );
+    if point.subject.reads_k_text() {
+        assert_eq!(
+            compiles(point, point.file, point.text).is_ok(),
+            point.krust_compiles,
+            "{}: whether krs compiles the text changed",
+            point.id()
+        );
+    }
     decided_reading_is_computed(point, &krs);
     outcomes
 }
@@ -1238,7 +1508,7 @@ fn distinguishing_control(point: &Point, hypothesis: &str, takes: bool) {
         "{}#{hypothesis}: no outcome of its own; the inputs do not tell it apart",
         point.id()
     );
-    let krs = krs_is_as_now(point);
+    let krs = krust_is_as_now(point);
     assert_eq!(
         hypothesis_vectors(point, hypothesis).contains(&krs.as_slice()),
         takes,
@@ -1331,10 +1601,70 @@ control_tests! {
 fn t112_not_a_definition_evidence() {
     distinguishing_control(&T112, "t112-not-a-definition-evidence", false);
     assert!(
-        vectors(&T112, "ruling").contains(&T112.krs),
+        vectors(&T112, "ruling").contains(&T112.krust),
         "krs does not compute the ruling's outcome on the text: the mutant is not killed"
     );
 }
+
+/// `kk:t439-kompiled-start#counter-unstated`, the start builder's alternative at start-counter,
+/// and the kill of its variant (FRONTEND-TESTS.toml's `[[control]]` with `subject =
+/// "start-builder"`; check.py's mutant `t439-counter-unstated-taken`, whose killer this test is).
+/// The registry holds the one decided row; the builder writes, for c16 at its program, (5)'s
+/// initializer-value start and lists exactly that reading; the variant writes (5)'s
+/// counter-unstated start. The kill: the decided start this test pins fails on the variant, whose
+/// outcome is counter-unstated's alone ([`distinguishing_control`]). The default is covered only
+/// through such kills (a8's rule (a)), so it has no test row of its own.
+#[test]
+fn t439_counter_unstated() {
+    assert_eq!(
+        rows_for(&registry(), T439.entry),
+        [Row {
+            name: START_COUNTER.0.to_owned(),
+            point: None,
+            status: Some("decided".to_owned()),
+            default: Some(START_COUNTER.1.to_owned()),
+        }],
+        "the registry's rows for t439"
+    );
+    let built = T439_START_BUILDER.build(&T439);
+    assert_eq!(
+        built
+            .content_readings
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>(),
+        [START_COUNTER],
+        "the readings the builder's start rests on"
+    );
+    let decided = t439_start(T439_INITIALIZER_VALUE_START);
+    assert_eq!(
+        built.pattern, decided,
+        "the builder's start is (5)'s decided one"
+    );
+    let variant = counter_unstated(&built);
+    assert_eq!(
+        variant,
+        t439_start(T439_COUNTER_UNSTATED_START),
+        "the variant's start is (5)'s counter-unstated one"
+    );
+    // The kill: the pinned decided start fails on the variant, whose outcome belongs to
+    // counter-unstated alone; krs's outcome is the decided reading's.
+    let outcome = start_outcome(&T439, &variant);
+    assert!(
+        !vectors(&T439, START_COUNTER.1).contains(&[outcome].as_slice()),
+        "the decided start's check passes on the variant"
+    );
+    distinguishing_control(&T439, "counter-unstated", false);
+}
+
+/// Each start-builder control's id, its point, and the name of its test, which the index's
+/// `[[control]]` rows with `subject = "start-builder"` are checked against: one per alternative
+/// of a start-builder point, the record of its variant's kill.
+const START_BUILDER_TESTS: &[(&str, &Point, &str)] = &[(
+    "kk:t439-kompiled-start#counter-unstated",
+    &T439,
+    "t439_counter_unstated",
+)];
 
 /// Each frontend evidence mutant and the name of its test, which the index's `[[evidence]]` rows
 /// are checked against.
@@ -1369,7 +1699,7 @@ fn family(point: &Point, reading: &str) {
         "{}#{reading}: its outcomes are not exactly its members'",
         point.entry
     );
-    krs_is_as_now(point);
+    krust_is_as_now(point);
 }
 
 /// The test of a reading that is a family's member (a `[[not_distinguishable]]` row, a relation):
@@ -1391,7 +1721,7 @@ fn is_the_member(point: &Point, reading: &str, of: &str, member: &str) {
         "{}#{reading}: its outcomes are not {of}[{member}]'s",
         point.entry
     );
-    krs_is_as_now(point);
+    krust_is_as_now(point);
 }
 
 /// One test per family, and the table the index's `[[family]]` rows are checked against.
@@ -1474,7 +1804,7 @@ fn a_registry_row_for_an_entry_is_found() {
 fn every_point_states_one_outcome_per_input_for_each_reading() {
     for point in POINTS {
         let inputs = point.subject.inputs();
-        assert_eq!(point.krs.len(), inputs, "{}", point.entry);
+        assert_eq!(point.krust.len(), inputs, "{}", point.entry);
         assert_eq!(point.recorded.len(), inputs, "{}", point.entry);
         let members = point.families.iter().flat_map(|family| {
             family
@@ -1541,12 +1871,29 @@ fn every_family_member_is_one_behaviour_and_every_relation_names_one() {
 /// string fields checked present: a `[[control]]`'s hypothesis (`reading`, or
 /// `reading[member]`), a `[[family]]`'s `reading` and then its `members`, a
 /// `[[not_distinguishable]]`'s `reading`, `family` and `member`, an `[[evidence]]`'s `mutant`.
-fn index_rows(index: &toml::Table, key: &str) -> Vec<(Vec<String>, String)> {
+/// Only the rows whose `subject` is `subject` are read (`None`: the rows without one); the one
+/// subject a row may name is `start-builder`, on a `[[control]]` without `member`.
+fn index_rows(index: &toml::Table, key: &str, subject: Option<&str>) -> Vec<(Vec<String>, String)> {
     index
         .get(key)
         .and_then(toml::Value::as_array)
         .unwrap_or_else(|| panic!("FRONTEND-TESTS.toml has [[{key}]] rows"))
         .iter()
+        .filter(|row| {
+            let named = row.get("subject").map(|value| {
+                value
+                    .as_str()
+                    .unwrap_or_else(|| panic!("a subject is no string: {row:?}"))
+            });
+            if let Some(named) = named {
+                assert!(
+                    key == "control" && named == "start-builder" && row.get("member").is_none(),
+                    "a [[{key}]] row of subject {named}: only a [[control]] without member names \
+                     one, start-builder: {row:?}"
+                );
+            }
+            named == subject
+        })
         .map(|row| {
             let field = |name: &str| {
                 row.get(name)
@@ -1598,11 +1945,16 @@ fn index_rows(index: &toml::Table, key: &str) -> Vec<(Vec<String>, String)> {
 /// `[[not_distinguishable]]` row per reading that is a family's member (with the family and the
 /// member), and one `[[evidence]]` row per evidence mutant, each naming its test in this file, and
 /// no other row: check.py's frontend line reads the index alone, and this test keeps it the tests
-/// that exist. The families and the members' tables are the points' own. It holds no covered row:
-/// check.py has no row form that records a coverage yet, so each hypothesis the registry decides
-/// and a test covers (t430's per-production, t431's `per-production-arbitrary[token]`, t433's and
-/// t435's literal-first, t434's `prec-order[kw]`) stands in it as a control, and the killed
-/// `t112-not-a-definition-evidence` as an evidence row.
+/// that exist. The families and the members' tables are the points' own. At a text kompile
+/// rejects no row form records a coverage, so there each hypothesis the registry decides and a
+/// test covers (t430's per-production, t431's `per-production-arbitrary[token]`, t433's and t435's
+/// literal-first, t434's `prec-order[kw]`) stands as a control, and the killed
+/// `t112-not-a-definition-evidence` as an evidence row. One row form does record a coverage: a
+/// `[[control]]` with `subject = "start-builder"` ([`START_BUILDER_TESTS`]), the record of the
+/// kill of the builder variant that takes its alternative, which check.py counts
+/// covered-by-krs-case. Its point's default is covered only where each alternative of the point
+/// has such a row (a8's rule (a)), so for each start-builder point the rows name exactly its
+/// alternatives, never its default, and no other row names a reading of it.
 #[test]
 fn the_index_names_exactly_the_tests_here() {
     let index: toml::Table =
@@ -1663,16 +2015,59 @@ fn the_index_names_exactly_the_tests_here() {
             .map(|(id, name)| (vec![(*id).to_owned()], test(name)))
             .collect::<Vec<_>>()
     };
-    for (key, mut expected) in [
-        ("control", single(CONTROL_TESTS)),
-        ("family", families),
-        ("not_distinguishable", members),
-        ("evidence", single(EVIDENCE_TESTS)),
+    // Points are told apart by their ids: a `&CONST` need not be one address.
+    for point in POINTS.iter().filter(|point| {
+        START_BUILDER_TESTS
+            .iter()
+            .any(|(_, of, _)| of.id() == point.id())
+    }) {
+        let Some((_, default)) = point.decided else {
+            panic!(
+                "{}: a start-builder point the registry does not decide",
+                point.id()
+            );
+        };
+        let mut killed = START_BUILDER_TESTS
+            .iter()
+            .filter(|(_, of, _)| of.id() == point.id())
+            .map(|(id, _, _)| (*id).to_owned())
+            .collect::<Vec<_>>();
+        let mut alternatives = hypotheses(point)
+            .into_iter()
+            .filter(|hypothesis| hypothesis != default)
+            .map(|hypothesis| format!("{}#{hypothesis}", point.id()))
+            .collect::<Vec<_>>();
+        killed.sort();
+        alternatives.sort();
+        assert_eq!(
+            killed,
+            alternatives,
+            "{}: a start-builder default is covered only by each alternative's kill",
+            point.id()
+        );
+        assert!(
+            CONTROL_HYPOTHESES
+                .iter()
+                .all(|(_, of, _)| of.id() != point.id()),
+            "{}: a start-builder point has a control of another form",
+            point.id()
+        );
+    }
+    let start_builder = START_BUILDER_TESTS
+        .iter()
+        .map(|&(id, _, name)| (vec![id.to_owned()], test(name)))
+        .collect::<Vec<_>>();
+    for (key, subject, mut expected) in [
+        ("control", None, single(CONTROL_TESTS)),
+        ("control", Some("start-builder"), start_builder),
+        ("family", None, families),
+        ("not_distinguishable", None, members),
+        ("evidence", None, single(EVIDENCE_TESTS)),
     ] {
-        let mut indexed = index_rows(&index, key);
+        let mut indexed = index_rows(&index, key, subject);
         indexed.sort();
         expected.sort();
-        assert_eq!(indexed, expected, "[[{key}]]");
+        assert_eq!(indexed, expected, "[[{key}]] of subject {subject:?}");
     }
     assert!(
         index.get("covered").is_none(),
