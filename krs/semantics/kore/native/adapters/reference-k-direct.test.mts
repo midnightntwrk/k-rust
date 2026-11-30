@@ -36,9 +36,20 @@
 //                               Step.hs:241), could-not-apply backend-internal-error;
 //   c33-list-middle-frame       recorded live on the kompiled case (its committed definition): the
 //                               internal-error entry ErrorRewritesInstantiation;
-//   c182                        recorded live on the native control c182-t13-residual-in-successor:
-//                               a solution under a predicate, could-not-apply
-//                               adapter-cannot-hold-constrained-final;
+//   c182                        recorded live (kore-rpc, binding bf3a03a8 of main's
+//                               crates/k-rust-napi, 2026-11-30) on the native control
+//                               c182-t13-residual-in-successor: a solution under \ceil(f(c)),
+//                               executed as its conjunction, stuck: a final;
+//   predicate-alone             recorded live (same build) on the hand-written
+//                               predicate-alone.kore: two solutions, each a constructor term under
+//                               a predicate alone; the bare start steps (the server answers
+//                               `branching`), its conjunction with the negated condition is stuck;
+//   c246-load-refused           recorded live (same build) on the native control
+//                               c246-collslice-list-index-arg: step 0c marks Lblz, at the INT.Int
+//                               sort SortN, a constructor, and the server refuses to load DEF;
+//   n21-load-refused, c113-load recorded live (kore-rpc, binding of main's crates/k-rust-napi,
+//                               2026-11-30), each on DEF after step 0a and 0b, where 0c stops:
+//                               the server refuses n21's (ErrorVerify), loads c113's;
 //   c403-undecided              recorded live (kore-rpc, binding 26bfc65106, 2026-11-29) on the native
 //                               control c403-setvar-rhs-only: the search answers \bottom, the start
 //                               steps to one state at depth 1, which is stuck: could-not-apply
@@ -68,8 +79,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
-  INVALID_PARAMS, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type Premise, type RpcReply, type SearchReply, type Transcript,
+  ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, FINALS_UNDER_PREDICATE, moduleRefusal, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
+  INVALID_PARAMS, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type FormRefusal, type Opened, type Premise, type RpcReply, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -163,6 +174,30 @@ class Replay implements Backend {
   }
 }
 
+// A backend that answers the load as told and records each call; any later call is a defect of
+// the test (the leg asked more of it than the load).
+class Capturing implements Backend {
+  readonly calls: string[] = [];
+  constructor(private opened: Opened) {}
+  async open() {
+    this.calls.push("open");
+    return this.opened;
+  }
+  async simplify(): Promise<RpcReply> {
+    this.calls.push("simplify");
+    throw new Error("simplify asked");
+  }
+  async execute(): Promise<RpcReply> {
+    this.calls.push("execute");
+    throw new Error("execute asked");
+  }
+  async search(): Promise<SearchReply> {
+    this.calls.push("search");
+    throw new Error("search asked");
+  }
+  async close() {}
+}
+
 async function replay(name: string, def: string, pgm: string, module = "CASE", form?: Form): Promise<{ answer: Answer; premise?: Premise }> {
   return replayTranscript(JSON.parse(fixture(`${name}.transcript.json`)), def, pgm, module, form);
 }
@@ -213,7 +248,7 @@ describe("a final answer", () => {
     const { answer } = await replay("c111", c111.def, c111.pgm, c111.module, form);
     expect(answer.readings).toEqual([START_READING]);
     if (answer.end !== "final") throw new Error(`the answer is ${JSON.stringify(answer)}, not final`);
-    expect(answer.metrics).toEqual(formMetrics(form));
+    expect(answer.metrics).toEqual({ ...formMetrics(form), [FINALS_UNDER_PREDICATE]: 0 });
     const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
     const fromStart = doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c111.def), { module: c111.module, sort }, [{ text: c111.pgm }]).text;
     expect(sameCell(answer.cells.answer, fromStart)).toBe(true);
@@ -234,9 +269,12 @@ describe("a final answer", () => {
   // and injective: kore-exec now loads both texts (before it, both were "Expected function-like term").
   const strictEnd = (id: string, module: string) => {
     const c = control(id, module);
-    const end = Bun.TOML.parse(fs.readFileSync(path.resolve(native, "controls", id, "end.toml"), "utf8")) as { end: { finals: string[] }[] };
+    // The strict end's finals, or, where the strict end is open (c703 since kdendshape), the
+    // default end's, the end of the strict run's decided default that the backend's run takes.
+    const end = Bun.TOML.parse(fs.readFileSync(path.resolve(native, "controls", id, "end.toml"), "utf8")) as { end: { finals?: string[] }[]; default_end?: { finals: string[] } };
+    const finals = end.end[0].finals ?? end.default_end!.finals;
     const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
-    return { c, cell: doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module, sort }, end.end[0].finals.map((text) => ({ text }))).text };
+    return { c, cell: doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module, sort }, finals.map((text) => ({ text }))).text };
   };
 
   test("c703, marked: r1's right side is \\bottom, so the start's step is vacuous and the end is the control's {}", async () => {
@@ -251,6 +289,71 @@ describe("a final answer", () => {
     const { answer } = await replay("c1-t409-alone-marked", c.def, c.pgm, c.module, formRewrites(binding, c.def) as Form);
     expect(answer.assumes).toEqual([FREE_CONSTRUCTORS]);
     expect(sameCell(cell(answer), want)).toBe(true);
+  });
+
+  // Step 3b/4 (header): a solution under a predicate is the final \and{S}(configuration, predicate),
+  // and step 4 executes that conjunction. CaptureReplay keeps every state given to execute after the
+  // search, so the test sees which pattern the server was asked about.
+  class CaptureReplay extends Replay {
+    readonly executed: string[] = [];
+    async execute(state: string, maxDepth: number) {
+      this.executed.push(state);
+      return super.execute(state, maxDepth);
+    }
+  }
+  const constrainedRun = async (name: string, c: { def: string; pgm: string; module: string }) => {
+    const transcript = JSON.parse(fixture(`${name}.transcript.json`)) as Transcript;
+    const backend = new CaptureReplay(transcript);
+    const object = binding.parseKoreDefinitionNative(c.def);
+    const answer = await runLeg({ binding, object, module: c.module, pgm: c.pgm, backend, koreK, form: formRewrites(binding, c.def) as Form });
+    backend.done();
+    const search = transcript.find((e) => e.call === "search")!.reply as SearchReply;
+    const solutions = JSON.parse(binding.searchSolutionsNative(binding.parseKoreNative(search.output!).json, "X")) as { configuration: unknown; predicate: unknown }[];
+    const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
+    const done = (finals: string[]) => doneAnswer(binding, koreK(), object, { module: c.module, sort }, finals.map((json) => ({ json }))).text;
+    return { answer, executed: backend.executed, solutions, done };
+  };
+
+  test("c182, recorded live: the solution under \\ceil(f(c)) is a final; step 4 executes it with its predicate; its CONDNF is the control's default end", async () => {
+    const { answer, executed, solutions, done } = await constrainedRun("c182", c182);
+    expect(solutions.length).toBe(1);
+    expect(solutions[0].predicate).not.toBeNull();
+    expect(answer.readings).toEqual([START_READING]);
+    expect(answer.assumes).toBeUndefined(); // every symbol of c182 is marked: nothing assumed
+    expect(executed.length).toBe(1);
+    expect(sameCell(cell(answer), done(executed))).toBe(true);
+    // The mark counts the final under a predicate, though CONDNF absorbed the predicate.
+    if (answer.end === "final") expect(answer.metrics?.[FINALS_UNDER_PREDICATE]).toBe(1);
+    // kore.k's end at the strict run's decided defaults: \ceil(f(c)) is absorbed by e(f(c)) in CONDNF.
+    const end = Bun.TOML.parse(fs.readFileSync(path.resolve(native, "controls/c182-t13-residual-in-successor/end.toml"), "utf8")) as { default_end: { finals: string[] } };
+    expect(sameCell(cell(answer), done(end.default_end.finals.map((text) => binding.parseKoreNative(text).json)))).toBe(true);
+  });
+
+  test("predicate-alone, recorded live: two finals each conditioned by a predicate alone; the conjunctions are executed, not the bare configurations", async () => {
+    const pa = { def: fixture("predicate-alone.kore"), pgm: "Lbla{}()", module: "PREDICATE-ALONE" };
+    const { answer, executed, solutions, done } = await constrainedRun("predicate-alone", pa);
+    expect(solutions.length).toBe(2);
+    expect(solutions.every((s) => s.predicate !== null)).toBe(true);
+    expect(executed.length).toBe(2);
+    if (answer.end === "final") expect(answer.metrics?.[FINALS_UNDER_PREDICATE]).toBe(2);
+    // What execute was given is what the answer holds: the two conjunctions, through CONDNF.
+    expect(sameCell(cell(answer), done(executed))).toBe(true);
+    // Not the bare configurations a and b: the bare a steps by r (the live server answers it
+    // "branching" at depth 0, 2 next states), so executing it would have answered exhausted.
+    const bare = solutions.map((s) => JSON.stringify(s.configuration));
+    expect(sameCell(cell(answer), done(bare))).toBe(false);
+    for (const [i, state] of executed.entries()) expect(sameCell(done([state]), done([bare[i]]))).toBe(false);
+  });
+
+  test("c246, recorded live on this binding: step 0c marks Lblz, a functional{}() symbol at the INT.Int sort SortN, a constructor, and the server refuses to load DEF, so no search runs", async () => {
+    const c246 = control("c246-collslice-list-index-arg", "C246-COLLSLICE-LIST-INDEX-ARG");
+    const form = formRewrites(binding, c246.def) as Form;
+    expect(form.marks.applied.map((m) => m.symbol)).toContain("Lblz");
+    const { answer } = await replay("c246-load-refused", c246.def, c246.pgm, c246.module, form);
+    expect(answer.end).toBe("could-not-apply");
+    if (answer.end !== "could-not-apply") return;
+    expect(answer.class).toBe("backend-refused");
+    expect(answer.reason).toContain("Cannot define constructor Lblz for hooked sort SortN{}");
   });
 
   test("only `vacuous` at depth 0 explains an empty search by no final; depth-bound, or vacuous past depth 0, still fails", async () => {
@@ -276,7 +379,7 @@ describe("a final answer", () => {
 describe("step 0: DEF's form", () => {
   test("c111: hasDomainValues goes on the hooked sort T alone, never on the hookless KItem or S; no rewrite to wrap", () => {
     const form = formRewrites(binding, c111.def);
-    if ("end" in form) throw new Error(`refused: ${JSON.stringify(form)}`);
+    if ("reason" in form) throw new Error(`refused: ${JSON.stringify(form)}`);
     expect(form.domainValues).toEqual([{ module: c111.module, sentence: 2, sort: "SortT" }]);
     expect(form.sides).toEqual([]);
     expect(formMetrics(form)).toEqual({
@@ -286,18 +389,18 @@ describe("step 0: DEF's form", () => {
     });
     // The text run reads as a definition, and step 0 written again changes nothing more.
     const again = formRewrites(binding, form.text);
-    if ("end" in again) throw new Error(`refused: ${JSON.stringify(again)}`);
+    if ("reason" in again) throw new Error(`refused: ${JSON.stringify(again)}`);
     expect(again.domainValues).toEqual([]);
     expect(again.text).toBe(form.text);
   });
 
-  test("a \\rewrites off an axiom's spine is could-not-apply with the binding's reason, resting on no start", () => {
-    const refused = formRewrites(binding, fixture("rewrite-off-spine.kore"));
-    if (!("end" in refused)) throw new Error("step 0 rewrote a \\rewrites off the spine");
-    expect(refused.end).toBe("could-not-apply");
-    expect(refused.readings).toEqual([]);
-    if (refused.end === "could-not-apply") expect(refused.reason).toContain("REWRITE-OFF-SPINE");
-    if (refused.end === "could-not-apply") expect(refused.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
+  test("a \\rewrites off an axiom's spine stops step 0 with the binding's reason; the server is to be given DEF after 0a", () => {
+    const def = fixture("rewrite-off-spine.kore");
+    const refused = formRewrites(binding, def);
+    if (!("reason" in refused)) throw new Error("step 0 rewrote a \\rewrites off the spine");
+    expect(refused.reason).toContain("REWRITE-OFF-SPINE");
+    expect(refused.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
+    expect(refused.text).toBe(JSON.parse(binding.addHasDomainValuesNative(def)).text);
   });
 
   test("step 0c: a marked symbol makes every answer on the text assume free-constructors, never the binding's own name", async () => {
@@ -316,10 +419,9 @@ describe("step 0: DEF's form", () => {
   test("step 0c: c113's to-be-marked LblQ heads an \\equals operand, so the text is could-not-apply adapter-refused naming sentence 15", () => {
     const c113 = control("c113-t407-not-meet-closed", "C113-T407-NOT-MEET-CLOSED");
     const refused = formRewrites(binding, c113.def);
-    if (!("end" in refused)) throw new Error("step 0c marked c113");
-    expect(refused.end).toBe("could-not-apply");
-    expect(refused.readings).toEqual([]);
-    if (refused.end !== "could-not-apply") return;
+    if (!("reason" in refused)) throw new Error("step 0c marked c113");
+    // The text the server is given: DEF after 0a and 0b, without 0c's hypothesis.
+    expect(refused.text).toBe(JSON.parse(binding.wrapRewriteSidesNative(JSON.parse(binding.addHasDomainValuesNative(c113.def)).text)).text);
     expect(refused.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
     expect(refused.reason).toContain("sentence 15");
     expect(refused.reason).toContain("LblQ");
@@ -332,10 +434,26 @@ describe("step 0: DEF's form", () => {
     expect(formMetrics(form)["form-free-constructors-left"]).toBe(form.marks.left.length);
   });
 
-  test("the adapter answers that refusal before any reference tool is asked", () => {
-    const r = run(request("kink-implementation/6", fixture("rewrite-off-spine.kore"), "Lbla{}()", "REWRITE-OFF-SPINE"));
-    expect(r.status).toBe(0);
-    expect(JSON.parse(r.stdout)).toEqual(formRewrites(binding, fixture("rewrite-off-spine.kore")));
+  test("where step 0 stops, the backend is still asked to load DEF: its refusal is backend-refused with its words; its load leaves adapter-refused", async () => {
+    const def = fixture("rewrite-off-spine.kore");
+    const formRefused = formRewrites(binding, def) as FormRefusal;
+    const leg = (opened: Opened) => {
+      const backend = new Capturing(opened);
+      return runLeg({ binding, object: binding.parseKoreDefinitionNative(def), module: "REWRITE-OFF-SPINE", pgm: "Lbla{}()", backend, koreK, formRefused }).then((answer) => ({ answer, calls: backend.calls }));
+    };
+    const refusedLoad = await leg({ refused: "the backend's words" });
+    expect(refusedLoad.calls).toEqual(["open"]);
+    expect(refusedLoad.answer.end).toBe("could-not-apply");
+    if (refusedLoad.answer.end !== "could-not-apply") return;
+    expect(refusedLoad.answer.class).toBe("backend-refused");
+    expect(refusedLoad.answer.reason.startsWith(`${BACKEND_REFUSED} the backend's words (the server was given DEF ${formRefused.after}`)).toBe(true);
+    expect(refusedLoad.answer.readings).toEqual([]);
+    const loaded = await leg({ listening: true });
+    expect(loaded.calls).toEqual(["open"]);
+    expect(loaded.answer).toEqual({
+      end: "could-not-apply", readings: [], class: "adapter-refused",
+      reason: `${formRefused.reason} (the server loads DEF ${formRefused.after}: it is the adapter's rewrite that stops the run, not the backend)`,
+    });
   });
 });
 
@@ -368,17 +486,6 @@ describe("no answer of the program", () => {
     expect(answer.reason.startsWith(`backend-internal-error: kore-exec: ${report.stderr}`)).toBe(true);
     expect(answer.reason).toContain("form-has-domain-values-added");
     expect(report.stderr).not.toMatch(/\[\d+\]/);
-  });
-
-  test("c182: a constrained solution is could-not-apply naming the adapter's limit, never the backend's", async () => {
-    const form = formRewrites(binding, c182.def) as Form;
-    const { answer } = await replay("c182", c182.def, c182.pgm, c182.module, form);
-    expect(answer.end).toBe("could-not-apply");
-    expect(answer.readings).toEqual([START_READING]);
-    if (answer.end !== "could-not-apply") return;
-    expect(answer.reason.startsWith("adapter-cannot-hold-constrained-final: ")).toBe(true);
-    expect(answer.reason).toContain("carries a predicate");
-    expect(answer.reason).not.toContain("backend");
   });
 
   test("c403: an empty search, the start stepping to one state the server finds stuck: the backend's replies disagree, could-not-apply backend-internal-error; any other reply from that state is no answer", async () => {
@@ -508,6 +615,119 @@ describe("the request", () => {
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([]);
     expect(answer.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
+  });
+
+  // No answer is read from k-rust's validity() (header, "A text k-rust finds invalid"). A DEF it
+  // finds invalid (n21, n22, n26, n31) reaches the backend's load like any text: where step 0
+  // stops on it, the server is given DEF after the rewrites before the refused one; where it does
+  // not, DEF as step 0 rewrote it. The backend's refusal is the answer, backend-refused with its
+  // words (here a capturing backend's).
+  const corpus = path.resolve(native, "..");
+  const program = (dir: string, module: string) => {
+    const at = path.join(corpus, dir), id = path.basename(dir);
+    return { def: fs.readFileSync(path.join(at, `${id}.kore`), "utf8"), pgm: fs.readFileSync(path.join(at, "start.kore"), "utf8"), module };
+  };
+  const legOf = (p: { def: string; pgm: string; module: string }, opened: Opened) => {
+    const rewritten = formRewrites(binding, p.def);
+    const backend = new Capturing(opened);
+    const answer = runLeg({
+      binding, object: binding.parseKoreDefinitionNative(p.def), module: p.module, pgm: p.pgm, backend, koreK,
+      ...("reason" in rewritten ? { formRefused: rewritten } : { form: rewritten }),
+    });
+    return answer.then((a) => ({ answer: a, calls: backend.calls, rewritten }));
+  };
+  const words = "kore-rpc: the backend's own words";
+  for (const [dir, module] of [
+    ["malformed/n21-connective-operand", "N21-CONNECTIVE-OPERAND"],
+    ["malformed/n22-ill-unimported", "N22-ILL-UNIMPORTED"],
+    ["malformed/n26-sortvar-repeated", "N26-SORTVAR-REPEATED"],
+    ["malformed/n31-symbol-out-of-scope", "N31-SYMBOL-OUT-OF-SCOPE"],
+  ] as const) {
+    test(`${path.basename(dir)}: invalid by k-rust, yet given to the backend's load; its refusal is backend-refused with its words`, async () => {
+      const p = program(dir, module);
+      const object = binding.parseKoreDefinitionNative(p.def) as unknown as { validity(): string | null };
+      expect(object.validity()).not.toBeNull();
+      const { answer, calls } = await legOf(p, { refused: words });
+      expect(calls).toEqual(["open"]);
+      expect(answer.end).toBe("could-not-apply");
+      if (answer.end !== "could-not-apply") return;
+      expect(answer.class).toBe("backend-refused");
+      expect(answer.reason.startsWith(`${BACKEND_REFUSED} ${words}`)).toBe(true);
+      expect(answer.readings).toEqual([]);
+    });
+  }
+
+  // The same two answers over the backend's own replies, recorded live (kore-rpc, binding of main's
+  // crates/k-rust-napi, 2026-11-30): n21's DEF after 0a and 0b, which the server refuses to load
+  // (an ill-sorted \equals, ErrorVerify); c113's, which it loads.
+  for (const [name, dir, module, cls] of [
+    ["n21-load-refused", "malformed/n21-connective-operand", "N21-CONNECTIVE-OPERAND", "backend-refused"],
+    ["c113-load", "native/controls/c113-t407-not-meet-closed", "C113-T407-NOT-MEET-CLOSED", "adapter-refused"],
+  ] as const) {
+    test(`${name}, recorded live: step 0 stops, the server is given DEF after 0a and 0b, and the answer is ${cls}`, async () => {
+      const p = program(dir, module);
+      const formRefused = formRewrites(binding, p.def) as FormRefusal;
+      expect(formRefused.reason).toBeDefined();
+      const transcript = JSON.parse(fixture(`${name}.transcript.json`)) as Transcript;
+      const backend = new Replay(transcript);
+      const answer = await runLeg({ binding, object: binding.parseKoreDefinitionNative(p.def), module, pgm: p.pgm, backend, koreK, formRefused });
+      backend.done();
+      expect(answer.end).toBe("could-not-apply");
+      if (answer.end !== "could-not-apply") return;
+      expect(answer.class).toBe(cls);
+      const opened = transcript[0].reply as Opened;
+      if ("refused" in opened) expect(answer.reason.startsWith(`${BACKEND_REFUSED} ${opened.refused}`)).toBe(true);
+      else expect(answer.reason.startsWith(formRefused.reason)).toBe(true);
+    });
+  }
+
+  test("n21: where the server loads the DEF step 0 stopped on, the answer is the adapter's, adapter-refused, saying so", async () => {
+    const { answer, calls, rewritten } = await legOf(program("malformed/n21-connective-operand", "N21-CONNECTIVE-OPERAND"), { listening: true });
+    expect(calls).toEqual(["open"]);
+    if (!("reason" in rewritten)) throw new Error("step 0 rewrote n21");
+    expect(answer).toEqual({
+      end: "could-not-apply", readings: [], class: "adapter-refused",
+      reason: `${rewritten.reason} (the server loads DEF ${rewritten.after}: it is the adapter's rewrite that stops the run, not the backend)`,
+    });
+  });
+
+  // Where the adapter can form no request, it says so, adapter-refused: a MODULE DEF does not
+  // declare exactly once is answered before any backend is asked, and before any reference tool is
+  // resolved (K_KOMPILE pointed nowhere); a PGM that does not read against MODULE, once the server
+  // has loaded DEF.
+  for (const [dir, module, says] of [
+    ["native/controls/c82-mainmod-t462-module-absent", "T462-NO-SUCH-MODULE", "DEF declares no module T462-NO-SUCH-MODULE, "],
+    ["malformed/n23-dup-module", "N23-DUP-MODULE", "DEF declares the module N23-DUP-MODULE 2 times, "],
+  ] as const) {
+    test(`${path.basename(dir)}: MODULE names no one theory of DEF, so no request is formed: adapter-refused, no backend asked`, async () => {
+      const p = program(dir, module);
+      const { answer, calls } = await legOf(p, { refused: words });
+      expect(calls).toEqual([]);
+      expect(Object.keys(answer).sort()).toEqual(["class", "end", "readings", "reason"]);
+      expect(answer.end).toBe("could-not-apply");
+      if (answer.end !== "could-not-apply") return;
+      expect(answer.class).toBe("adapter-refused");
+      expect(answer.readings).toEqual([]);
+      expect(answer.reason.startsWith(`${ADAPTER_REFUSED} ${says}`)).toBe(true);
+      const r = run(request("kink-implementation/6", p.def, p.pgm, p.module), { K_KOMPILE: "/nonexistent/kompile" });
+      expect(r.status).toBe(0);
+      expect(JSON.parse(r.stdout)).toEqual(answer);
+    });
+  }
+
+  test("t463-start-not-valid-pattern: PGM does not read against MODULE, so, the server having loaded DEF, no simplify is asked: adapter-refused", async () => {
+    const { answer, calls } = await legOf(program("texts/t463-start-not-valid-pattern", "T463-START-NOT-VALID-PATTERN"), { listening: true });
+    expect(calls).toEqual(["open"]);
+    expect(answer.end).toBe("could-not-apply");
+    if (answer.end !== "could-not-apply") return;
+    expect(answer.class).toBe("adapter-refused");
+    expect(answer.reason.startsWith(`${ADAPTER_REFUSED} PGM does not read against module T463-START-NOT-VALID-PATTERN of DEF: `)).toBe(true);
+  });
+
+  test("a MODULE declared once forms a request: c111, c182, rewrite-off-spine", () => {
+    for (const p of [c111, c182, { def: fixture("rewrite-off-spine.kore"), module: "REWRITE-OFF-SPINE" }]) {
+      expect(moduleRefusal(binding.parseKoreDefinitionNative(p.def), p.module)).toBeNull();
+    }
   });
 
   // The pinned K's bin directory, where this host has it (reference-k.pin `store`).

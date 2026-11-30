@@ -95,6 +95,17 @@ pub struct ReachabilityClaim {
     /// A circularity or trusted lemma whose `ensures` reads a row, which states what applying it
     /// gives, applies only in default mode, as for [`Self::requires_reads`].
     pub ensures_reads: crate::rule::RequiresReads,
+    /// The readings of KCore's open parameters the frontend took in writing the claim's KORE,
+    /// as the claim's [`KoreAttribute::ClaimReadings`] lists them, in its order: points of the K
+    /// text that the KORE no longer shows (the modality of a claim with no path attribute,
+    /// `claim-without-path-attribute`). The claim's sentence is what the K text states under
+    /// them only, so its proof rests on them from its start, as on its out-of-range literals: a
+    /// proof in default reading mode takes each its parameter's choice admits and records it,
+    /// one in strict mode answers `open(<parameter>)` at the claim's left-hand side without a
+    /// step (`crate::proof::prove_claim`), and a circularity or trusted lemma carrying them
+    /// applies only where the proof's scope takes them, which records them there. Empty for a
+    /// claim without the attribute: a KORE claim written without it states what it writes.
+    pub frontend_readings: Vec<crate::open_point::ParameterReading>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -104,6 +115,9 @@ pub enum ClaimError {
         argument_count: usize,
     },
     MissingRightHandSide,
+    /// The claim's [`KoreAttribute::ClaimReadings`] is not a list of string pairs each naming a
+    /// registry parameter and one of its readings, so what the claim rests on is unknown.
+    MalformedReadings(String),
 }
 
 /// What is wrong with a reachability claim, in terms of what the claim states.
@@ -121,8 +135,73 @@ impl std::fmt::Display for ClaimError {
             Self::MissingRightHandSide => formatter.write_str(
                 "the claim's right-hand side has no disjunct, so it states no configuration to reach",
             ),
+            Self::MalformedReadings(problem) => write!(
+                formatter,
+                "the claim's {} attribute does not list registry readings: {problem}",
+                KoreAttribute::ClaimReadings.as_str()
+            ),
         }
     }
+}
+
+/// The readings `attributes`' [`KoreAttribute::ClaimReadings`] lists
+/// ([`ReachabilityClaim::frontend_readings`]): string arguments in pairs, a registry parameter's
+/// name ([`crate::open_point::Parameter::named`]) and one of its entry's readings at its point.
+/// None without the attribute; an error where it is written twice or any pair names no such
+/// reading.
+fn frontend_readings(
+    attributes: &kore::Attributes,
+) -> Result<Vec<crate::open_point::ParameterReading>, ClaimError> {
+    let mut lists = attributes.0.iter().filter_map(|attribute| match attribute {
+        kore::Pattern::Application { symbol, arguments }
+            if symbol.name == KoreAttribute::ClaimReadings.as_str() =>
+        {
+            Some(arguments)
+        }
+        _ => None,
+    });
+    let Some(arguments) = lists.next() else {
+        return Ok(Vec::new());
+    };
+    if lists.next().is_some() {
+        return Err(ClaimError::MalformedReadings("it is written twice".into()));
+    }
+    fn text(argument: &kore::Pattern) -> Result<&str, ClaimError> {
+        match argument {
+            kore::Pattern::String(text) => text
+                .as_utf8()
+                .map_err(|_| ClaimError::MalformedReadings("an argument is not UTF-8".into())),
+            _ => Err(ClaimError::MalformedReadings(
+                "an argument is not a string".into(),
+            )),
+        }
+    }
+    let (pairs, remainder) = arguments.as_chunks::<2>();
+    if !remainder.is_empty() {
+        return Err(ClaimError::MalformedReadings(
+            "its arguments are not in pairs".into(),
+        ));
+    }
+    pairs
+        .iter()
+        .map(|[parameter, reading]| {
+            let (name, reading) = (text(parameter)?, text(reading)?);
+            let parameter = crate::open_point::Parameter::named(name).ok_or_else(|| {
+                ClaimError::MalformedReadings(format!("{name} is no registry parameter"))
+            })?;
+            let reading = parameter
+                .readings
+                .iter()
+                .find(|known| **known == reading)
+                .ok_or_else(|| {
+                    ClaimError::MalformedReadings(format!("{reading} is no reading of {name}"))
+                })?;
+            Ok(crate::open_point::ParameterReading {
+                parameter: parameter.name,
+                reading,
+            })
+        })
+        .collect()
 }
 
 pub(crate) fn internalize_reachability_claim(
@@ -197,11 +276,21 @@ pub(crate) fn internalize_reachability_claim(
     }
     let parsed_attributes =
         RuleAttributes::parse(&claim.attributes).map_err(DefinitionError::Axiom)?;
+    // A claim resting on a reading the frontend took of its K text (`kRustAxiomReadings`) states
+    // its sides under that reading only, and a proof has no channel for it yet: refused alone,
+    // as unstated, ahead of any other reason (ticket krust-hookless-dv-reading-claims).
+    let unstated = parsed_attributes
+        .frontend_readings
+        .first()
+        .copied()
+        .map(UnstatedDefinedness::AxiomReading)
+        .or(unstated);
     let origin = parsed_attributes
         .origins
         .into_iter()
         .next()
         .expect("a parsed sentence has exactly one origin");
+    let frontend_readings = frontend_readings(&claim.attributes).map_err(DefinitionError::Claim)?;
     let attributes = ClaimAttributes {
         label: parsed_attributes.label,
         unique_id: parsed_attributes.unique_id,
@@ -222,6 +311,7 @@ pub(crate) fn internalize_reachability_claim(
             open_literals: open_literals.clone(),
             requires_reads,
             ensures_reads,
+            frontend_readings: frontend_readings.clone(),
         })
         .collect())
 }
