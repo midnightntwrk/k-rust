@@ -91,6 +91,7 @@ pub mod observed;
 pub mod outcomes;
 pub mod own_vocabulary;
 pub mod pattern;
+pub mod progress;
 pub mod projected;
 pub mod prune;
 pub mod query;

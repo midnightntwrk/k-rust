@@ -7,11 +7,28 @@
 //! identity that keys every store; `evaluation::tests` fails when a file under `src` is not named
 //! here, or when a name here is no file, so a new module cannot escape the classification.
 //!
-//! The rule: a file is [`Class::Presentation`] only when no value it computes reaches a record of
-//! any store or a key's member: it writes no record field, and no outcome file uses its items for
-//! a record's content. When in doubt a file is [`Class::Outcome`]. Edits of a presentation file
-//! keep every record; edits of an outcome file, its doc comments and inline test modules
-//! included, miss every record once.
+//! The rule: a file is [`Class::Presentation`] only when no value it computes can reach a
+//! record's content, by one of two arguments, which `evaluation::tests::
+//! presentation_files_give_nothing_back` checks the shape of on every presentation file:
+//! - **silent**: its code gives the rest of the crate nothing back. Its visible functions
+//!   return nothing, `Self`, an opaque type of its own (whose content no other file can read)
+//!   or a type parameter (which a function generic in it can only obtain from the caller's own
+//!   closure); they take no `&mut` but their own state's; and its shipped code keeps no shared
+//!   state and implements no formatting a caller could read. What it computes then leaves it only
+//!   as its writes to stderr or to the front end's progress sink, which no record, row, document
+//!   or lock reads, or as a panic, which ends the command: no `catch_unwind` of kink encloses a
+//!   presentation call (the job pools re-raise a worker's panic), so a panic writes no record,
+//!   it only leaves records unwritten. `src/progress.rs`, `src/search/progress.rs` and
+//!   `src/heap.rs`;
+//! - **input-only**: its values are only a command's inputs (which programs a command runs), and
+//!   no file but the listed callers names it. A record is a function of its key's inputs and the
+//!   outcome code (the premise of every store, which must already hold for one build under
+//!   different command lines), so code that only chooses the inputs chooses which records are
+//!   read and written, never what one holds. `src/compare/summary.rs`.
+//!
+//! When in doubt a file is [`Class::Outcome`]. Edits of a presentation file keep every record;
+//! edits of an outcome file, its doc comments and inline test modules included, miss every
+//! record once.
 //!
 //! Judgement calls (2026-11-30):
 //! - `src/cli.rs` is outcome: beside the command line it defines `FrontEnd` (the renderers whose
@@ -19,9 +36,10 @@
 //!   read, and the run command itself;
 //! - `src/report.rs` is outcome: `evidence.rs` builds a record's slots with its `slots_value`;
 //! - `src/verdicts.rs` is outcome: `lock.rs` and `clock.rs` write its renderings into `kink.lock`;
-//! - progress lines are formatted inside outcome files (`results.rs`, `search/session.rs`,
-//!   `prune.rs`, `candidates.rs`), so editing one misses every record once; moving their text to a
-//!   presentation file would let such edits keep the cache;
+//! - every progress line's text is in `src/progress.rs` (the outcome code builds a
+//!   [`crate::progress::Line`] of its facts and hands it to `say`) or, for `run --progress`'s
+//!   slice, heartbeat and rate lines, in `src/search/progress.rs`: editing a line keeps every
+//!   record. Adding a line, or a fact to one, edits the outcome file that builds it;
 //! - `src/main.rs` is outcome: it declares kink-flow's own front end, which decides the
 //!   identity's form (`crate::evaluation`, "Front ends");
 //! - `src/heap.rs` (giving freed memory back to the kernel) and `src/compare/summary.rs` (a
@@ -113,6 +131,7 @@ pub const MODULES: &[(&str, Class)] = &[
     ("src/pattern/chain.rs", Class::Outcome),
     ("src/pattern/declared.rs", Class::Outcome),
     ("src/pattern/explain.rs", Class::Outcome),
+    ("src/progress.rs", Class::Presentation),
     ("src/projected.rs", Class::Outcome),
     ("src/prune.rs", Class::Outcome),
     ("src/query.rs", Class::Outcome),
@@ -128,6 +147,7 @@ pub const MODULES: &[(&str, Class)] = &[
     ("src/search/entries.rs", Class::Outcome),
     ("src/search/grammar.rs", Class::Outcome),
     ("src/search/kill.rs", Class::Outcome),
+    ("src/search/progress.rs", Class::Presentation),
     ("src/search/projections.rs", Class::Outcome),
     ("src/search/session.rs", Class::Outcome),
     ("src/search/tests.rs", Class::Test),

@@ -17,15 +17,18 @@
 //!   any file under `src` it does not name), the build script, the manifest and `reference`;
 //! - for every crates.io (or other registry or git) package in the same closure, its name,
 //!   version, source and `Cargo.lock` checksum;
-//! - the compiler (`rustc -vV`), the target and every `CARGO_CFG_*` value Cargo gives a build
+//! - the compiler (`rustc -vV`), cargo (`cargo -V`), the target and every `CARGO_CFG_*` value Cargo gives a build
 //!   script (debug assertions, panic strategy, target features), the profile and optimization
 //!   level, the encoded `RUSTFLAGS`, kink-flow's enabled features and the workspace's `[profile]`
 //!   table (whose overrides set overflow checks and other crates' levels).
 //!
 //! What it does not name: the executable's bytes, so a rebuild that changes only presentation
 //! code, tests or other crates keeps every record. The Z3 build stays in each key's solver value,
-//! as before. Feature unification across the packages of one `cargo` invocation is not visible
-//! to a build script: the features recorded are `cargo metadata`'s resolution of the workspace.
+//! as before. Nor the features each linked crate was compiled with: one `cargo` invocation
+//! unifies them across the packages it builds, which a build script cannot see, so the
+//! `features` recorded per crate are only `cargo metadata`'s resolution of the workspace, and
+//! the identity reads the compiled feature set at run time instead (`crate::evaluation`,
+//! "Features").
 //!
 //! When the description cannot be made (no `cargo metadata`, a layout it does not expect), it is
 //! `{"unverified": reason}` and the identity is unknown, so every store recomputes and writes
@@ -128,8 +131,13 @@ fn files_under(directory: &Path, files: &mut Vec<PathBuf>) {
 /// The top-level entries of a crate directory that are hashed: all but the test, example and
 /// bench directories, dot files, `target`, and the README, license and notice files.
 fn crate_entries(directory: &Path) -> Vec<PathBuf> {
-    const SKIPPED_DIRECTORIES: [&str; 5] =
-        ["tests", "examples", "benches", "proptest-regressions", "target"];
+    const SKIPPED_DIRECTORIES: [&str; 5] = [
+        "tests",
+        "examples",
+        "benches",
+        "proptest-regressions",
+        "target",
+    ];
     const SKIPPED_PREFIXES: [&str; 4] = ["README", "LICENSE", "NOTICE", "CHANGELOG"];
     let mut entries: Vec<PathBuf> = fs::read_dir(directory)
         .into_iter()
@@ -200,7 +208,9 @@ fn describe() -> Result<Value, String> {
     let mut closure = BTreeSet::from([root]);
     let mut pending = vec![root];
     while let Some(id) = pending.pop() {
-        let node = nodes.get(id).ok_or_else(|| format!("no resolve node {id}"))?;
+        let node = nodes
+            .get(id)
+            .ok_or_else(|| format!("no resolve node {id}"))?;
         for dep in node["deps"].as_array().into_iter().flatten() {
             let linked = dep["dep_kinds"]
                 .as_array()
@@ -241,7 +251,9 @@ fn describe() -> Result<Value, String> {
         let package = packages[id];
         let name = package["name"].as_str().unwrap_or_default();
         let version = package["version"].as_str().unwrap_or_default();
-        let features = nodes.get(id).map_or(Value::Null, |node| node["features"].clone());
+        let features = nodes
+            .get(id)
+            .map_or(Value::Null, |node| node["features"].clone());
         if let Some(source) = package["source"].as_str() {
             let checksum = checksums
                 .get(&(name.to_owned(), version.to_owned(), source.to_owned()))
@@ -361,6 +373,13 @@ fn build_settings(workspace: &Path) -> Result<Value, String> {
     if !rustc.status.success() {
         return Err("rustc -vV failed".to_owned());
     }
+    let cargo = Command::new(var("CARGO")?)
+        .arg("-V")
+        .output()
+        .map_err(|e| format!("cargo -V: {e}"))?;
+    if !cargo.status.success() {
+        return Err("cargo -V failed".to_owned());
+    }
     let cfg: BTreeMap<String, String> = env::vars()
         .filter(|(name, _)| name.starts_with("CARGO_CFG_"))
         .collect();
@@ -375,6 +394,7 @@ fn build_settings(workspace: &Path) -> Result<Value, String> {
         .unwrap_or_default();
     Ok(json!({
         "rustc": String::from_utf8_lossy(&rustc.stdout).trim(),
+        "cargo": String::from_utf8_lossy(&cargo.stdout).trim(),
         "target": var("TARGET")?,
         "profile": var("PROFILE")?,
         "opt_level": var("OPT_LEVEL")?,

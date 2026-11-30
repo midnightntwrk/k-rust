@@ -80,6 +80,7 @@
 //! request and the definition, so the bound stops the run at the same point on every host, and
 //! such an `unknown` is cached, unlike a timeout.
 
+use crate::progress::{Line, say};
 use crate::{
     admit::{AdmittedSpec, CaseInputs, InputSession},
     digest::{ExecutionDigest, execution_digest, program_digest, spec_digest},
@@ -490,13 +491,6 @@ pub fn diagnostic_host_exclusion(
 
 /// The digest of a baseline row's `run` part, which depends neither on the program id nor on
 /// any other test of the campaign. `None` when the row has no `run`.
-/// Whether `KINK_FLOW_PROGRESS` is set (to anything but empty or `0`): every live definition
-/// baseline then writes a line to stderr when it starts and when it ends, with its program and
-/// its wall time, so a run that never ends names the program it is on. Diagnostics only: it
-/// changes no run, document, key or record.
-pub fn progress_enabled() -> bool {
-    std::env::var_os("KINK_FLOW_PROGRESS").is_some_and(|value| !value.is_empty() && value != "0")
-}
 
 pub fn run_digest(row: &Value) -> Option<Sha256Digest> {
     let run = row.get("run")?;
@@ -1317,17 +1311,9 @@ impl<'a> BaselineRunner<'a> {
     /// does not otherwise carry: a comparable run's slots can then rest on the thread's stack.
     pub(crate) fn run_noted(&self, test: TestCase) -> (ProgramResult, bool) {
         let mut unjudged = false;
-        let progress = progress_enabled().then(|| (test.id.clone(), std::time::Instant::now()));
-        if let Some((id, _)) = &progress {
-            eprintln!("kink-flow progress: baseline {id} start");
-        }
-        let result = self.run_judged(test, &mut unjudged);
-        if let Some((id, started)) = &progress {
-            eprintln!(
-                "kink-flow progress: baseline {id} end after {} ms",
-                started.elapsed().as_millis()
-            );
-        }
+        // `KINK_FLOW_PROGRESS`'s lines around the run (presentation).
+        let id = test.id.clone();
+        let result = crate::progress::timed_baseline(&id, || self.run_judged(test, &mut unjudged));
         (result, unjudged)
     }
 
@@ -2910,13 +2896,13 @@ pub(crate) fn update_results_with<'r>(
                 queued_test(manifest, inputs, runner, &context, program).map(|test| (index, test))
             })
             .collect::<Vec<_>>();
-        if let Some(progress) = progress {
-            progress(&format!(
-                "run: {} to run live, up to {} at once",
-                crate::search::plural(queued.len(), "baseline"),
-                jobs.ceiling
-            ));
-        }
+        say(
+            progress,
+            Line::BaselinesQueued {
+                queued: queued.len(),
+                ceiling: jobs.ceiling.get(),
+            },
+        );
         let (spec_of, manifest_of, depth) = runner.parts();
         let ran = crate::jobs::run_all(jobs, queued, &|(index, test): (usize, TestCase)| {
             let answer = BaselineRunner::with_depth(spec_of, manifest_of, depth)
@@ -2931,12 +2917,12 @@ pub(crate) fn update_results_with<'r>(
                     }
                 });
             // In the order the jobs end; the rows' lines follow in corpus order.
-            if let Some(progress) = progress {
-                progress(&format!(
-                    "run: baseline of `{}` ran on a job thread",
-                    manifest.programs[index].id
-                ));
-            }
+            say(
+                progress,
+                Line::BaselineOnJob {
+                    id: &manifest.programs[index].id,
+                },
+            );
             (index, answer)
         });
         for (index, answer) in ran {
@@ -2958,20 +2944,16 @@ pub(crate) fn update_results_with<'r>(
                 &mut mismatches,
                 answers[position].take(),
             );
-            if let Some(progress) = progress {
-                progress(&format!(
-                    "run: baseline of program {} of {}, `{}`: {}{}",
-                    position + 1,
-                    manifest.programs.len(),
-                    program.id,
-                    row.row["class"].as_str().unwrap_or("no class"),
-                    if row.row["cached"] == true {
-                        ", stored"
-                    } else {
-                        ""
-                    },
-                ));
-            }
+            say(
+                progress,
+                Line::BaselineRow {
+                    position,
+                    count: manifest.programs.len(),
+                    id: &program.id,
+                    class: row.row["class"].as_str(),
+                    stored: row.row["cached"] == true,
+                },
+            );
             row
         })
         .collect::<Vec<_>>();
