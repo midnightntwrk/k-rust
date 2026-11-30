@@ -1227,8 +1227,8 @@ mod jobs {
     }
 
     /// `run --jobs` writes each live baseline's record as its job ends, before any row is
-    /// judged: a run stopped at the first job's end (its progress line panics, on the job's
-    /// thread) has that record on disk as the line prints, the line counts it, every record kept
+    /// judged: a run stopped at the first end of a job that stored its record (its progress line
+    /// panics, on the job's thread) has that record on disk as the line prints, the line counts it, every record kept
     /// is the uninterrupted run's, and the next run reads each kept record as stored.
     #[test]
     fn a_baseline_record_is_written_as_its_job_ends() {
@@ -1247,12 +1247,35 @@ mod jobs {
             jobs: std::num::NonZeroUsize::new(2),
             ..RunOptions::default()
         };
-        let seen = std::sync::Mutex::new(Vec::<(String, BTreeMap<PathBuf, Value>)>::new());
+        // The names of the result records on disk, read while the other job may be writing
+        // one: its temporary file is not a record.
+        let names = || {
+            let mut names = BTreeSet::new();
+            let Ok(executions) = fs::read_dir(cache.join("results")) else {
+                return names;
+            };
+            for execution in executions {
+                let execution = execution.unwrap().path();
+                for entry in fs::read_dir(&execution).unwrap() {
+                    let path = entry.unwrap().path();
+                    let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                    if !name.starts_with(".tmp-") {
+                        names.insert(path.strip_prefix(&cache).unwrap().to_path_buf());
+                    }
+                }
+            }
+            names
+        };
+        let stopping = std::sync::atomic::AtomicBool::new(false);
+        let seen = std::sync::Mutex::new(Vec::<(String, BTreeSet<PathBuf>)>::new());
+        // The first job's end that stored its record stops the run.
         let progress = |line: &str| {
-            if line.starts_with("run: baseline 1 of ") {
-                seen.lock()
-                    .unwrap()
-                    .push((line.to_owned(), result_records(&cache)));
+            if line.starts_with("run: baseline ")
+                && line.contains(" done (")
+                && !line.contains(" done (0 stored)")
+                && !stopping.swap(true, std::sync::atomic::Ordering::SeqCst)
+            {
+                seen.lock().unwrap().push((line.to_owned(), names()));
                 std::panic::panic_any(STOP.to_owned());
             }
         };
@@ -1277,10 +1300,14 @@ mod jobs {
                 && line.contains("/h, ETA "),
             "{line}"
         );
-        // The ended job's record was on disk as its line printed.
+        // The ended job's record was on disk as its line printed, and every record kept is the
+        // uninterrupted run's.
         assert!(!at_end.is_empty(), "{line}");
         let kept = result_records(&cache);
-        for (path, record) in at_end.iter().chain(&kept) {
+        for path in at_end {
+            assert!(kept.contains_key(path), "{path:?}");
+        }
+        for (path, record) in &kept {
             assert_eq!(whole.get(path), Some(record), "{path:?}");
         }
         // The next run reads every kept record as stored, and no other, and ends with the

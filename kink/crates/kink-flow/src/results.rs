@@ -2875,8 +2875,9 @@ pub fn update_results(
 /// run stopped before its rows are judged keeps every baseline that ended, and the next run
 /// reads them as stored. A job writes only the record its row would write: the first pass read
 /// no stored record for it, the store is on, its result is a function of its key and no
-/// judgement of it was left unjudged ([`ProgramContext::keeps`]), and no program queued before
-/// it has the same record path, so two jobs never write one record. Its row then reads no
+/// judgement of it was left unjudged ([`ProgramContext::keeps`]), and no program before it in
+/// corpus order has the same record path ([`queued_test`]), so two jobs never write one record
+/// and no job writes a record an earlier row reads. Its row then reads no
 /// stored record, as the serial run read none before it ran, and writes nothing again where it
 /// takes that job's answer; where it does not, it runs the program and writes its record as the
 /// serial run does, over the job's.
@@ -2913,25 +2914,16 @@ pub(crate) fn update_results_with<'r>(
         .map(|_| None)
         .collect::<Vec<Option<BaselineAnswer<'r>>>>();
     if let Some(jobs) = jobs {
-        let mut queued = manifest
+        let mut claimed = BTreeSet::new();
+        let queued = manifest
             .programs
             .iter()
             .enumerate()
             .filter_map(|(index, program)| {
-                queued_test(manifest, inputs, runner, &context, program)
+                queued_test(manifest, inputs, runner, &context, program, &mut claimed)
                     .map(|queued| (index, queued))
             })
             .collect::<Vec<_>>();
-        // Programs whose inputs have one digest share a record path: only the first in corpus
-        // order writes it as its job ends; the rows after it read it, as the serial run's do.
-        let mut paths = BTreeSet::new();
-        for (_, queued) in &mut queued {
-            if let Some((_, path)) = &queued.record
-                && !paths.insert(path.clone())
-            {
-                queued.record = None;
-            }
-        }
         let count = queued.len();
         if let Some(progress) = progress {
             progress(&format!(
@@ -3372,12 +3364,19 @@ fn stored_record(
 /// `--verify`. The judging pass takes a worker's answer only for the test it builds itself, so
 /// this decides what runs ahead, never what a row is. With it, the key and path its row writes
 /// the record at where no stored record answers and the store is on ([`Queued`]).
+///
+/// `claimed` holds the record path of every program before it in corpus order whose row reads
+/// one, queued or not. Programs whose inputs have one digest share a path, under keys that may
+/// differ (a program's stop is in its key): a row reads that file and may write it, so only the
+/// first program of a path may write it as its job ends, and the rows after it read and write it
+/// as the serial run's do. A later job writing first would change what an earlier row reads.
 fn queued_test(
     manifest: &FlowManifest,
     inputs: &mut InputSession<'_>,
     runner: &BaselineRunner<'_>,
     context: &ProgramContext<'_>,
     program: &Program,
+    claimed: &mut BTreeSet<PathBuf>,
 ) -> Option<Queued> {
     if program.rejected.is_some() {
         return None;
@@ -3385,11 +3384,12 @@ fn queued_test(
     let case = inputs.read(program).ok()?;
     let digest = program_digest(program, &case);
     let (key, path, stored) = stored_record(manifest, runner, context, program, digest);
+    let first = claimed.insert(path.clone());
     if stored.is_some() && !context.verify {
         return None;
     }
     let test = inputs.test_case(program, &case).ok()?;
-    let record = (stored.is_none() && context.build.is_some() && context.store.is_ok())
+    let record = (first && stored.is_none() && context.build.is_some() && context.store.is_ok())
         .then_some((key, path));
     Some(Queued { test, record })
 }
