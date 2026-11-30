@@ -258,6 +258,25 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WAVE0-S2-NONGROUND"
 reason = "at a sort hooked INT.Int s the shift and s with fixed points at y >= 1 are both models (t396 (13)), so r1's verdict at check(Y, s(Y)) varies with the model and the valuation and the end is the list conditioned on Y; kore.k builds no end whose verdict varies by valuation and answers KK-WAVE0-S2-NONGROUND"
 
+# KDRENAME2 (k-rust-a8's ruling of 2026-11-30: one construct, one ticket, named by what is missing):
+# c3620 and c3621 pin the form tickets of an unbound variable and a set variable in an equation, whose
+# ends are no model by settled entries. `reaches` by krust krun of kore.k at kdrename2 plus answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3620-rename2-unbound-var-eq-rhs/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
+cites = "kk:t191-eq-rhs-unbound-var"
+ticket = "KK-WAVE0-S2-UNBOUND-VAR"
+reason = "t191 (settled) and t750 (3): the equation f() = c(Y) holds at every element of S, so f() is both c(a) and c(b), two one-element sets that do not meet: the text has no model; kore.k evaluates f() by the equation and meets Y unbound in its right side, which it does not read, and answers the form ticket of an unbound variable"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3621-rename2-setvar-eq-arg/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SETVAR\\\"\",\"String\"))" } }] }
+cites = "kk:t91-set-variable-lemmas"
+ticket = "KK-WAVE0-S2-SETVAR"
+reason = "t91 (settled): the equation f(@X) = c() holds at every set of S's elements, and at the empty set f(@X) denotes nothing while c() denotes one element, so the text has no model; kore.k evaluates f(a) by the equation, whose argument pattern @X it does not read, and answers the form ticket of a set variable"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c2184-nonground-t711-inj-hooked-sort/kore-k.toml"
@@ -457,12 +476,14 @@ reason = "k(a) = e makes the start e k(a)'s element, so it steps to c, and wheth
 # READCTOR6 (k-rust-a8's condition of 2026-11-30 on READCTOR5's stand for every way the verdict can
 # stop): c1286's text with its equation in the \forall form, k(X) = k(a) where X = C, the match binding
 # X to b decidedly, so that only the premise stops, once per kind no earlier control hits: C a pattern
-# kore.k does not evaluate (c2066, \not(\not(b)): KK-EQ-S1), a ticket raised by the evaluation C starts
-# (c2067, g() with b = g() under the premise \forall Y. \top: KK-EQ-S1 from g's equality), and a request
+# kore.k does not evaluate (c2066, \not(\not(b)): KK-EQ-S1, KK-WAVE0-S2-CONNECTIVE since KDRENAME2), a
+# ticket raised by the evaluation C starts (c2067, g() with b = g() under the premise \forall Y. \top:
+# KK-EQ-S1 from g's equality, KK-WAVE0-S2-CONNECTIVE since KDRENAME2), and a request
 # for a reading (c2068, f() a function with no sentence: t13's rest). At each k(b) stands (rule
 # t12-ctor-equation-undecided) and the split gate keeps the ticket at the split k(b) reaches, the
 # equation applying k and a (rules t423-condnf-ctor-combined and t423-condnf-unread); the stop mutation
-# t12-ctor-equation-undecided-stops-taken answers the stop's own reason, KK-EQ-S1, at c2066 and c2067
+# t12-ctor-equation-undecided-stops-taken answers the stop's own reason, KK-EQ-S1 (since KDRENAME2 the
+# form's ticket KK-WAVE0-S2-CONNECTIVE, by formTicket, not re-measured), at c2066 and c2067
 # instead, and KK-WAVE0-L3-UNSTATED at c2068 as kore.k does (krust krun of both kcompiles and
 # answer.ts, READCTOR6); that it forks there on the request, f() then the residual itself and the
 # premise undecided, is argued from rules t13-rest, residual and apply, not measured. That the answer
@@ -478,7 +499,7 @@ program = "native/controls/c2066-kreadctor6-t12-premise-unevaluated-decides/kore
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "\\not(\\not(b)) is b's element, so the equation makes the start k(b) k(a)'s element, it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = \\not(\\not(b)) (rule t12-ctor-equation-read), whose value it does not evaluate (KK-EQ-S1), so k(b) stands (rule t12-ctor-equation-undecided) and k(a)'s left side is undecided at it; its split gate counts the equation among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR6)"
+reason = "\\not(\\not(b)) is b's element, so the equation makes the start k(b) k(a)'s element, it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = \\not(\\not(b)) (rule t12-ctor-equation-read), whose value it does not evaluate (KK-WAVE0-S2-CONNECTIVE, a connective ev does not read; KK-EQ-S1 before KDRENAME2), so k(b) stands (rule t12-ctor-equation-undecided) and k(a)'s left side is undecided at it; its split gate counts the equation among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR6)"
 
 [[waiver]]
 check = "expectation"
@@ -486,7 +507,7 @@ program = "native/controls/c2067-kreadctor6-t12-premise-ticket-decides/kore-k.to
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "b = g() holds everywhere, so the equation makes the start k(b) k(a)'s element, it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = g() (rule t12-ctor-equation-read), and g()'s evaluation stops at its equality's premise \\forall Y. \\top (KK-EQ-S1), so k(b) stands (rule t12-ctor-equation-undecided) and k(a)'s left side is undecided at it; its split gate counts the equation among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR6)"
+reason = "b = g() holds everywhere, so the equation makes the start k(b) k(a)'s element, it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = g() (rule t12-ctor-equation-read), and g()'s evaluation stops at its equality's premise \\forall Y. \\top (KK-WAVE0-S2-CONNECTIVE, a connective the premise judge does not read; KK-EQ-S1 before KDRENAME2), so k(b) stands (rule t12-ctor-equation-undecided) and k(a)'s left side is undecided at it; its split gate counts the equation among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR6)"
 
 [[waiver]]
 check = "expectation"
@@ -783,7 +804,8 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # kore.k does not reach yet; each answers a construct ticket of the gate (TICKETS.toml). A hook no
 # row of kore.k's table reads (FLOAT, STRING's float conversions, LIST.make, updateAll, fill, in,
 # getMInt and updateMInt, BUFFER) answers KK-WAVE0-S2-HOOK; a \dv of KVAR.KVar's sort KK-WAVE0-S2-DV;
-# a left side with a predicate conjunct other than a requires KK-WAVE0-S2-SIDE; assoc sugar
+# a left side with a predicate conjunct other than a requires KK-WAVE0-S2-SIDE (KK-WAVE0-S2-CONNECTIVE
+# since KDRENAME2: a connective not read where it stands, by formTicket, re-measured); assoc sugar
 # KK-WAVE0-S2-ASSOC; a claim sentence KK-WAVE0-S2-CLAIM; a string literal written as a pattern
 # KK-WAVE0-S2-STRING. Each `reaches` is kore.k's answer by krust krun on the control's text and start
 # (READINGS readings{}()), of kore.k at kdbatch1 over main b6d4e10fba (2026-11-29), read with
@@ -871,7 +893,7 @@ reason = "t745 and t746 (settled): the \\floor of a double-negation \\iff and th
 # REVIEW3 (e5's batch 3, 2026-11-29): four controls whose end the entries state and kore.k does not
 # reach yet. Each `reaches` is kore.k's answer by krust krun on the control's text and start
 # (READINGS readings{}()), of kore.k at kdreview3, read with answer.ts. c1320 and c1322 guard a rule
-# by \ceil of an application, a left side's predicate conjunct kore.k does not read (KK-WAVE0-S2-SIDE,
+# by \ceil of an application, a left side's predicate conjunct kore.k did not read (KK-WAVE0-S2-SIDE,
 # also at a constructor under the \ceil); c1321 applies JSON.json2string and JSON.string2json, which
 # no row of kore.k reads. HOOKS5 (2026-11-29) read IO.log and IO.traceTerm, whose value t740 states
 # (.K), by a route of their own beside KKWORLD's (kore.k section 11, IOUNIT; worldClass is N1's class
