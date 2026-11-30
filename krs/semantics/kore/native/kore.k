@@ -5169,8 +5169,12 @@ module KORE-NATIVE
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
   // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
-  rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))
+  // It holds too the items of the function's bound at an equated term (fnBoundOf, section 12, lane
+  // T244STEP), read from the equation axioms as kept here, so from the one reading the evaluation takes.
+  syntax Ctx ::= ctxWith(List, Map, Map, Map) [function, total, symbol(ctxWith)]   // stated, attributes, symbols, the kept equation axioms
+  rule ctxOf(St, At, Sy) => ctxWith(St, At, Sy, ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy))
+  rule ctxWith(St, At, Sy, E)
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -10897,7 +10901,10 @@ module KORE-NATIVE
     requires W =/=K noWhy
   rule headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
     => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
-    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F)
+    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F) andBool notBool fnBoundAt(facts(Fu, Di, In, At, Sy), F)
+  rule [t244-function-bound-step]: headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
+    => unnamedBy(fnBoundSome(W, someHead(true, facts(Fu, Di, In, At, Sy), F, Ps)), hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
+    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F) andBool fnBoundAt(facts(Fu, Di, In, At, Sy), F)   // the function's bound at an equated term, below
   rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
     => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))
     requires W =/=K noWhy andBool rmGuarded(Fa, F)   // the range map's guarded fact, below
@@ -10913,6 +10920,89 @@ module KORE-NATIVE
   rule guardBy(_, kApart) => noWhy
   rule guardBy(_, kUndec(W:Why)) => W
   rule guardBy(W, _) => W [owise]   // the guard not shown, kNoItems among them; no shared item reaches here (dec refuses it)
+  // The function's bound at an equated term (lane T244STEP, k-rust-a8's ruling of 2026-11-30, route
+  // (a)). A symbol f that carries function{}() has at most one value at every argument: the theory
+  // holds that bound by the attribute's convention (kk:t244-eq-many-valued-no-functional [ruling.kore]
+  // (1) and (5)). Where f's one equation axiom states f(X1, .., Xn) = G(X1, .., Xn) at every argument,
+  // G(P1, .., Pn) denotes what f(P1, .., Pn) denotes (kk:t11-eq-applies), so it is at most one element;
+  // where G carries total{}() and no function{}(), it is at least one (kk:t464-total-attribute-alone's
+  // default at-least-one, totalAtLeastOne) at arguments that each have a value (someHead's walk). So
+  // G(P1, .., Pn) is exactly one element, and headGuard gives it noWhy (rule t244-function-bound-step).
+  // The fact is of the term, never of G: oneValueWhy cannot carry it, since noWhy there is read as
+  // exactly one value at every argument (unnTotal, elemIn, valuedAt, NOMODEL (c)), and G's applications
+  // that no such equation reaches (a rest default among them) are no one value. It is decided from the
+  // facts alone, as the guarded facts above are: the equation axioms are read once, where the context
+  // is built (ctxWith), into the items fnBoundSym(G) of the facts' first Set (read by `in` only), one
+  // for each G some such f's equation names. Each condition of the ruling is a guard clause of
+  // fnBoundEq (below), citing its entry:
+  //   (1) the equation is one kore.k reads as stated: an equation axiom eqsOf holds, as ccKeep and
+  //       hbKeep keep it (so under the current readings; errata are left out before, keptAxioms), no
+  //       simplification axiom (a claim, kk:t217-simp-ens), not non-executable, with no open number
+  //       (numOpen), and f's only equation axiom, so no sibling's number restricts its premise
+  //       (kk:t12-eq-priority-owise [ruling.kore]); f a function symbol the evaluation reads (fnSym:
+  //       declared without sort parameters, no hook, whose convention adds equations of its own and
+  //       at which a written equation is refused, eqTicket);
+  //   (2) its argument patterns are distinct element variables, so every sort-correct argument
+  //       matches them, and its right side is G applied with no sort arguments to exactly those
+  //       variables, in that order, read through the \in conjuncts \in(Xi, Vi) that name Vi for Xi
+  //       (kompile's form, kk:t11-eq-applies; fnBoundRen), under an ensures \top
+  //       (kk:t15-eq-ensures [ruling.kore]);
+  //   (3) its condition is absent: every other conjunct of the premise is \top. A premise to be decided
+  //       at the arguments needs the run's context and readings, which the facts do not hold, so a
+  //       conditioned equation gives no item (the ruling's "decided true at Ps" is not read: no route,
+  //       on the sound side);
+  //   (4) f carries function{}(), so t244 (5)'s bound holds of it; and f is no symbol
+  //       kk:t400-ctor-functional's reader's test selects (ctorSelected; one carrying function{}() is
+  //       none), whose value count is t400's;
+  //   (5) at headGuard: G(P1, .., Pn)'s existence by t464 (fnBoundAt's totalAtLeastOne, then
+  //       someHead(true, ..)'s arguments). Where it is not shown the head's Why stays oneValueWhy's.
+  syntax EqItem ::= fnBoundSym(KoreSymbolId) [symbol(fnBoundSym)]
+  syntax FnRen  ::= fnRen(Map)   [symbol(fnRen)]   // Vi |-> Xi, read from the premise's \in conjuncts
+                  | "fnRenNone"  [symbol(fnRenNone)]
+  syntax Set ::= fnBoundOf(Map, Map, Map, List)               [function, total, symbol(fnBoundOf)]   // f |-> its kept eqn List, symbols, attributes, the fs to visit
+               | fnBoundEq(Map, Map, KoreSymbolId, List)      [function, total, symbol(fnBoundEq)]   // symbols, attributes, f, its eqn List
+               | fnBoundRhs(KorePatterns, FnRen, List)        [function, total, symbol(fnBoundRhs)]  // the argument variables, the premise's names, the right side's conjuncts
+  syntax FnRen ::= fnBoundRen(List, Set, Map)                 [function, total, symbol(fnBoundRen)]  // the premise's conjuncts, the argument variables' names, Vi |-> Xi
+  syntax KorePatterns ::= fnRenAll(KorePatterns, Map)         [function, total, symbol(fnRenAll)]
+  syntax Bool ::= fnBoundAt(Facts, KoreSymbolId)              [function, total, symbol(fnBoundAt)]
+  syntax Why  ::= fnBoundSome(Why, Why)                       [function, total, symbol(fnBoundSome)]
+  rule fnBoundOf(_, _, _, .List) => .Set
+  rule fnBoundOf(E, Sy, At, ListItem(F:KoreSymbolId) L) => fnBoundEq(Sy, At, F, eqsAt(E, F)) |Set fnBoundOf(E, Sy, At, L)
+  rule fnBoundOf(E, Sy, At, ListItem(_) L) => fnBoundOf(E, Sy, At, L) [owise]
+  rule [t244-function-bound-equation]: fnBoundEq(Sy, At, F:KoreSymbolId, ListItem(eqn(I, F, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)))
+    => fnBoundRhs(Ts, fnBoundRen(conjOf(P), varNames(Ts), .Map), conjOf(Q))
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))       // (1) a claim is no sentence: kk:t217-simp-ens
+     andBool notBool isNonExec(eqn(I, F, Ts, P, Q, As))                      // (1) kore.k evaluates it as stated
+     andBool notBool numOpen(eqn(I, F, Ts, P, Q, As))                        // (1) its number decided: kk:t12-eq-priority-owise [ruling.kore], 5th bullet
+     andBool fnSym(Sy, At, F)                                                // (1) a function the evaluation reads by its equations: no hook, whose convention adds equations of its own (kk:t405-hook-attribute [ruling.kore] (2))
+     andBool distinctVars(Ts, .Set)                                          // (2) the inverse match total: kk:t11-eq-applies
+     andBool symHas(At, F, #token("function", "KoreId"))                     // (4) the bound: kk:t244-eq-many-valued-no-functional [ruling.kore] (5)
+     andBool notBool ctorSelected(Sy, At, F)                                 // (4) not t400's: kk:t400-ctor-functional [ruling.kore] (3)
+  rule fnBoundEq(_, _, _, _) => .Set [owise]   // no equation, two or more (a sibling may restrict it), or a clause fails
+  // (3): every conjunct of the premise is \top or an \in(Xi, Vi) naming the variable Vi, not itself an
+  // argument variable, for the argument variable Xi of its sort, each Vi once.
+  rule fnBoundRen(.List, _, M) => fnRen(M)
+  rule fnBoundRen(ListItem(\top { _:KoreSort } ( )) L, Xs, M) => fnBoundRen(L, Xs, M)
+  rule fnBoundRen(ListItem(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(V:KoreId, S) )) L, Xs, M)
+    => fnBoundRen(L, Xs, M[`kore'ElemVar`(V, S) <- `kore'ElemVar`(X, S)])
+    requires X in Xs andBool notBool V in Xs andBool notBool `kore'ElemVar`(V, S) in_keys(M)
+  rule fnBoundRen(_, _, _) => fnRenNone [owise]   // a condition (3), or a binding of another shape (2)
+  // (2): the right side, \and(G(W1, .., Wn), \top) (an ensures \top, kk:t15-eq-ensures) or G(W1, .., Wn),
+  // whose arguments, each Vi read as its Xi, are the argument variables in their order.
+  rule fnBoundRhs(Ts:KorePatterns, fnRen(M), ListItem(`kore'App`(G:KoreSymbolId, .KoreSorts, Ws:KorePatterns)))
+    => #if fnRenAll(Ws, M) ==K Ts #then SetItem(fnBoundSym(G)) #else .Set #fi
+  rule fnBoundRhs(Ts:KorePatterns, fnRen(M), ListItem(`kore'App`(G:KoreSymbolId, .KoreSorts, Ws:KorePatterns)) ListItem(\top { _:KoreSort } ( )))
+    => #if fnRenAll(Ws, M) ==K Ts #then SetItem(fnBoundSym(G)) #else .Set #fi
+  rule fnBoundRhs(_, _, _) => .Set [owise]
+  rule fnRenAll(.KorePatterns, _) => .KorePatterns
+  rule fnRenAll(`kore'Patterns`(W:KorePattern, Ws:KorePatterns), M) => `kore'Patterns`({M[W] orDefault W}:>KorePattern, fnRenAll(Ws, M))
+  // (5) and the item of (1)-(4). Both operands total, so the value does not hang on whether andBool
+  // reads its second.
+  rule fnBoundAt(facts(Fu, _, _, At, _), G:KoreSymbolId)
+    => fnBoundSym(G) in Fu                // (1)-(4), fnBoundEq
+       andBool totalAtLeastOne(At, G)     // (5) at least one value: kk:t464-total-attribute-alone, default at-least-one
+  rule fnBoundSome(_, noWhy) => noWhy     // every argument has a value: G(Ps) exactly one element
+  rule fnBoundSome(W, _) => W [owise]     // an argument's value not shown: oneValueWhy's answer
   // The range map's guarded fact (lane RMGUARD, k-rust-a8's ruling of 2026-11-30). A term F(R, V), F
   // hooked RANGEMAP.elementRng, or F(A, B), F hooked RANGEMAP.concat, at t405 [ruling.kore] (2)'s
   // signature (c1Sym; rmGuarded), has one value exactly where section 12 (d) computes one range map
