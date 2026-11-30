@@ -3433,6 +3433,9 @@ module KORE-NATIVE
   // section 11; t764Held). The class around the pair (one length, one default, one value at every
   // index below the length) is not read: t764's rest names the pair alone, and the class's
   // identification, maps, leaves ARRAY's sentences no model (t764 [ruling.kore] (4)).
+  // rest's clause that a sentence of the user's text telling the two apart makes them two is not
+  // read: the pair is held open whatever the user's sentences say of it. Where such a sentence
+  // stands, the answer is undecided and ==K stays applied, which is weaker than two, not wrong.
   // representations, the no-confusion instance kept at the pair, is mutation
   // t764-representations-taken (the condition disabled, so the same-head rule takes them apart); maps
   // has no model in every text importing ARRAY, not at the pair, and is no edit of this rule.
@@ -3451,7 +3454,15 @@ module KORE-NATIVE
   // (kitemSort). .List and ListItem are LIST.unit and LIST.element by their hooks at the library's
   // signature (c1Sym), 2 an INT.Int literal of value 2 (litOf), and 0, as a KItem, the literal 0
   // under the injection into SortKItem{} (the symbol declared with sortInjection{}()). No name of a
-  // symbol is read. t764Held(P, T): P and T are the pair, or have one head at one sort instance and
+  // symbol is read. Recognition reads the sort's declared name SortArray{} and arr's ARRAY structure
+  // together, as a conjunction. The entry rules about ARRAY's arrays, those of the sort K's ARRAY
+  // module declares, and in the text no hook gives that sort its identity: arr sits over the LIST
+  // and INT hooks, and the sort Array carries none. So the declared name is the text's own statement
+  // of which sort this is. h1-domain-sort-by-name guards a different mistake, reading a domain sort
+  // by its name where a hook is its meaning; here no hook is. Requiring both keeps the rule exact: a
+  // structural twin under another sort name keeps its kompiled no-confusion, which rightly takes the
+  // two apart (false), and a sort merely named SortArray{} without ARRAY's structure does not fire.
+  // t764Held(P, T): P and T are the pair, or have one head at one sort instance and
   // the pair at some one place of both (the two patterns walked in step), where the matcher meets it.
   syntax Bool ::= t764Pair(Facts, KorePattern, KorePattern) [function, total, symbol(t764Pair)]
                 | t764Arr(Facts, KorePattern, Bool)          [function, total, symbol(t764Arr)]    // the pair's term; its list .List (true) or ListItem(0) (false)
