@@ -80,11 +80,11 @@ use crate::{
     },
     substitution::{Substitution, substitute},
     term::{
-        AlgebraicAxioms, HeadRole, MapDefinition, Name, SetDefinition, Sort, Term, TermKind,
-        Variable, VariableKind, VariableLookup,
+        AlgebraicAxioms, HeadRole, MapDefinition, Name, SetDefinition, Sort, Symbol, Term,
+        TermKind, Variable, VariableKind, VariableLookup,
         head::{
-            CertifiedOrScanned, FixedRoot, Head, PatternReading, Shape, classify_pattern,
-            classify_value,
+            CertifiedOrScanned, ConstructorGround, FixedRoot, Head, PatternReading, Shape,
+            classify_pattern, classify_value,
         },
         names::{
             FreshMarker, VariableProvenance, encode_variable_name, split_marker, with_fresh_marker,
@@ -832,10 +832,78 @@ impl CellIndex {
     }
 }
 
+/// The cell keys of a rule or of one `<k>` cell of a subject, with the root each key was
+/// computed from ([`HeadRoot`]), which decides what a separation of two different keys rests on
+/// (`RuleIndex::covers`).
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct RuleIndex(Vec<CellIndex>);
+pub struct RuleIndex {
+    keys: Vec<CellIndex>,
+    roots: Vec<Option<HeadRoot>>,
+}
+
+/// The term a cell key was computed from, below its injections: its sort and, where it is an
+/// application, its symbol; `None` where no one root is known (a conjunction of two keyed
+/// conjuncts, a variable).
+///
+/// Two keys that differ at one position separate the rule from the subject only as the matcher
+/// would, and the matcher's separation of two such heads rests on what
+/// [`ConstructorGround::of_differing_root_symbols`] says of their roots: at two different sorts
+/// the injections above them are compared first, refuted by the sort order or as a constructor
+/// against an injection, which reads nothing of kk:t396; at one sort, two different
+/// constructors are apart by a written no-confusion sentence or by `kseq`/`dotk` reading-free,
+/// and otherwise (a constructor with no such sentence, or against a domain value, a collection
+/// or an `anywhere` head) only by `constructor{}()`'s reading `constructors-unless-equated`.
+/// The index takes no reading: it keeps such a rule and the matcher, which records the reading
+/// where it is taken, decides it.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+struct HeadRoot {
+    sort: Sort,
+    symbol: Option<Arc<Symbol>>,
+}
+
+impl HeadRoot {
+    fn of(term: &Term) -> Option<Self> {
+        match term.kind() {
+            TermKind::Injection { term, .. } => Self::of(term),
+            TermKind::Variable(_) | TermKind::And(..) => None,
+            TermKind::Application { symbol, .. } => Some(Self {
+                sort: term.sort(),
+                symbol: Some(symbol.clone()),
+            }),
+            TermKind::DomainValue { .. }
+            | TermKind::Map { .. }
+            | TermKind::List { .. }
+            | TermKind::Set { .. } => Some(Self {
+                sort: term.sort(),
+                symbol: None,
+            }),
+        }
+    }
+
+    /// Whether the separation of the rule's root `rule` from the subject's root `subject`, whose
+    /// keys differ, rests on `constructor{}()`'s reading alone (the type documentation); an
+    /// unknown root is taken to.
+    fn separation_reads_the_attribute(rule: Option<&Self>, subject: Option<&Self>) -> bool {
+        let (Some(rule), Some(subject)) = (rule, subject) else {
+            return true;
+        };
+        rule.sort == subject.sort
+            && ConstructorGround::of_differing_root_symbols(
+                rule.symbol.as_deref(),
+                subject.symbol.as_deref(),
+            ) == Some(ConstructorGround::AttributeOnly)
+    }
+}
 
 impl RuleIndex {
+    /// The keys of a rule or a cell that keys nothing: `Anything` at the head and the next item.
+    fn anything() -> Self {
+        Self {
+            keys: vec![CellIndex::Anything, CellIndex::Anything],
+            roots: vec![None, None],
+        }
+    }
+
     /// These keys with every key that reads a domain value's text made `Anything`: a value key,
     /// a `HooklessValue` that a conjunction of two value keys gives, and a `None` that a
     /// conjunction of a value with another rigid head gives. The keys of a
@@ -843,8 +911,9 @@ impl RuleIndex {
     /// value keys hold k-rust's element: in another model the rule may match a subject they
     /// reject, so it is attempted there, and the attempt is marked.
     pub(crate) fn reading_no_value(self) -> Self {
-        Self(
-            self.0
+        Self {
+            keys: self
+                .keys
                 .into_iter()
                 .map(|key| match key {
                     CellIndex::Value(_) | CellIndex::HooklessValue | CellIndex::None => {
@@ -853,29 +922,36 @@ impl RuleIndex {
                     key => key,
                 })
                 .collect(),
-        )
+            roots: self.roots,
+        }
     }
 
     /// Whether a rule with these keys may match the subject `subject` was computed from: every
-    /// cell key covers the keys of one of the subject's `<k>` cells.
+    /// cell key covers the keys of one of the subject's `<k>` cells, or differs from it only
+    /// where the separation rests on `constructor{}()`'s reading alone ([`HeadRoot`]), which the
+    /// matcher decides.
     pub fn covers(&self, subject: &SubjectKey) -> bool {
-        subject
-            .cells
-            .iter()
-            .any(|cells| self.covers_cells(cells.cells()))
+        subject.cells.iter().any(|cells| self.covers_cells(cells))
     }
 
-    fn covers_cells(&self, subject: &[CellIndex]) -> bool {
-        self.0.len() == subject.len()
+    fn covers_cells(&self, subject: &Self) -> bool {
+        self.keys.len() == subject.keys.len()
             && self
-                .0
+                .keys
                 .iter()
-                .zip(subject)
-                .all(|(rule, subject)| rule.covers(subject))
+                .zip(&self.roots)
+                .zip(subject.keys.iter().zip(&subject.roots))
+                .all(|((rule, rule_root), (key, root))| {
+                    rule.covers(key)
+                        || HeadRoot::separation_reads_the_attribute(
+                            rule_root.as_ref(),
+                            root.as_ref(),
+                        )
+                })
     }
 
     pub fn cells(&self) -> &[CellIndex] {
-        &self.0
+        &self.keys
     }
 }
 
@@ -3160,7 +3236,15 @@ pub fn insert_rewrite_theory(theory: &mut RewriteTheory, rule: RewriteRule, inde
         });
 }
 
+/// The keys of a rewrite rule's left-hand side `term`. A left-hand side that applies a free
+/// constructor whose injectivity no sentence states (`ConstructorGround::of_decompositions_within`
+/// is `AttributeOnly`) keys nothing: the matcher takes any refutation after such a decomposition
+/// to rest on `constructor{}()`'s reading, and the index, which takes no reading, leaves the rule
+/// to it.
 pub fn rule_index(definition: &BackendDefinition, term: &Term) -> RuleIndex {
+    if ConstructorGround::of_decompositions_within(term) == Some(ConstructorGround::AttributeOnly) {
+        return RuleIndex::anything();
+    }
     index_of(definition, term, KeySide::Rule)
 }
 
@@ -3194,19 +3278,47 @@ fn cell_keys(definition: &BackendDefinition, cell: Option<&Term>, side: KeySide)
     // constructor, a domain value, a collection), which the matcher refutes; a function
     // application or an `anywhere` head on either side is a wildcard.
     // Any other tail (`.K`, a variable, a function) keys nothing.
-    let head = cell
+    let (head, head_root) = cell
         .and_then(k_cell_head)
-        .map_or(CellIndex::Anything, |head| {
-            cell_index(definition, head, side)
+        .map_or((CellIndex::Anything, None), |head| {
+            cell_entry(definition, head, side)
         });
-    let next = match cell
+    let (next, next_root) = match cell
         .and_then(k_cell_next)
-        .map(|next| cell_index(definition, next, side))
+        .map(|next| cell_entry(definition, next, side))
     {
-        None | Some(CellIndex::Anywhere(_)) => CellIndex::Anything,
+        None | Some((CellIndex::Anywhere(_), _)) => (CellIndex::Anything, None),
         Some(next) => next,
     };
-    RuleIndex(vec![head, next])
+    RuleIndex {
+        keys: vec![head, next],
+        roots: vec![head_root, next_root],
+    }
+}
+
+/// The key of `term` ([`cell_index`]) with its root ([`HeadRoot`]): a conjunction's is the root
+/// of its one keyed conjunct, the other keyed `Anything`, and unknown where both are keyed
+/// differently.
+fn cell_entry(
+    definition: &BackendDefinition,
+    term: &Term,
+    side: KeySide,
+) -> (CellIndex, Option<HeadRoot>) {
+    match term.kind() {
+        TermKind::Injection { term, .. } => cell_entry(definition, term, side),
+        TermKind::And(left, right) => {
+            let (left_key, left_root) = cell_entry(definition, left, side);
+            let (right_key, right_root) = cell_entry(definition, right, side);
+            let root = match (&left_key, &right_key) {
+                (CellIndex::Anything, _) => right_root,
+                (_, CellIndex::Anything) => left_root,
+                _ if left_root == right_root => left_root,
+                _ => None,
+            };
+            (left_key.meet(right_key), root)
+        }
+        _ => (cell_index(definition, term, side), HeadRoot::of(term)),
+    }
 }
 
 /// The keys of a subject. The top key is fixed exactly when `classify_value`, with the
