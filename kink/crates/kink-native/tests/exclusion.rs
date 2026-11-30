@@ -1534,7 +1534,7 @@ fn builtin_files_leave_these_hook_values_open() {
 /// `UNDOCUMENTED_EVALUATED_HOOKS` or the census. The set was first scraped short of them: a
 /// lone quote in the new `ChosenClass::JsonText` documentation desynced `dispatch_arm_hooks`,
 /// which now drops comment lines.
-const K_RUST_EVALUATED_HOOKS: [&str; 237] = [
+const K_RUST_EVALUATED_HOOKS: [&str; 239] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1544,6 +1544,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 237] = [
     "BOOL.or",
     "BOOL.orElse",
     "BOOL.xor",
+    "BYTES.bytes2hex",
     "BYTES.bytes2int",
     "BYTES.bytes2string",
     "BYTES.concat",
@@ -1555,6 +1556,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 237] = [
     "BYTES.int2bytes",
     "BYTES.length",
     "BYTES.lengthMInt",
+    "BYTES.memset",
     "BYTES.padLeft",
     "BYTES.padLeftMInt",
     "BYTES.padRight",
