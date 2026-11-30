@@ -495,12 +495,32 @@ open_points! {
     pub const FLOAT_INEXACT_ARITHMETIC_ROUNDING: Self =
         Self::at("float-inexact-arithmetic-rounding");
 
-    /// kk:t146-float-rem-tie: `%Float` at two finite nonzero operands of one format krust reads
-    /// exactly whose real quotient is halfway between two integers, so that "the integer nearest"
-    /// it names neither (`builtin::float`). The registry decides the row's default
-    /// [`QUOTIENT_2`], the even one. Away from a tie the nearest integer is one, and the remainder
-    /// reads nothing (kk:t536-float-rem-non-tie, settled).
-    pub const FLOAT_REM_QUOTIENT_TIE: Self = Self::at("float-rem-quotient-tie");
+    /// kk:t809-float-rem-special-operands, point zero-result-sign: `%Float` over a finite
+    /// dividend and a finite nonzero divisor of one format krust reads exactly whose remainder
+    /// `f - n*g` is 0 (`6.0 %Float 3.0`, `0.0 %Float 3.0`), which both zeros have
+    /// (`builtin::float`): [`POSITIVE_ZERO`] gives the positive zero, [`DIVIDEND_SIGN`] the
+    /// zero of the dividend's sign.
+    pub const FLOAT_REM_ZERO_RESULT_SIGN: Self = Self::at("float-rem-zero-result-sign");
+
+    /// kk:t809-float-rem-special-operands, point zero-divisor: `%Float` at a zero divisor, the
+    /// quotient no real number (`builtin::float`): [`ZERO_DIVISOR_NO_VALUE`] gives no value,
+    /// [`ZERO_DIVISOR_NAN`] the format's NaN.
+    pub const FLOAT_REM_ZERO_DIVISOR: Self = Self::at("float-rem-zero-divisor");
+
+    /// kk:t809-float-rem-special-operands, point infinite-dividend: `%Float` of `Infinity` or
+    /// `-Infinity`, by a nonzero divisor or another infinity (`builtin::float`):
+    /// [`INFINITE_DIVIDEND_NO_VALUE`] gives no value, [`INFINITE_DIVIDEND_NAN`] the format's NaN.
+    pub const FLOAT_REM_INFINITE_DIVIDEND: Self = Self::at("float-rem-infinite-dividend");
+
+    /// kk:t809-float-rem-special-operands, point infinite-divisor: `%Float` of a finite dividend
+    /// by `Infinity` or `-Infinity` (`builtin::float`): [`INFINITE_DIVISOR_NO_VALUE`] gives no
+    /// value, [`INFINITE_DIVISOR_DIVIDEND`] the dividend itself.
+    pub const FLOAT_REM_INFINITE_DIVISOR: Self = Self::at("float-rem-infinite-divisor");
+
+    /// kk:t809-float-rem-special-operands, point nan-operand: `%Float` with a NaN operand
+    /// (`builtin::float`): [`NAN_OPERAND_NO_VALUE`] gives no value, [`NAN_OPERAND_NAN`] the
+    /// format's NaN.
+    pub const FLOAT_REM_NAN_OPERAND: Self = Self::at("float-rem-nan-operand");
 
     /// kk:t143-float-special-operands, point floor-infinity: `floorFloat` of `Infinity` or
     /// `-Infinity`, of either format krust computes (`builtin::float`).
@@ -1267,14 +1287,36 @@ pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
 ///   `-Float`, `*Float` or `/Float` of two operands of one format is the exact result rounded the
 ///   same way in that format, the overflow and underflow taking the exact result's sign.
 pub(crate) const NEAREST_EVEN: &str = "nearest-even";
-/// kk:t146-float-rem-tie's reading `quotient-2`, the registry's default at float-rem-quotient-tie:
-/// at a quotient halfway between two integers `%Float` takes the even one, so `5.0 %Float 2.0` is
-/// `1.0` ("The remainder at a tie is taken with the even quotient").
-pub(crate) const QUOTIENT_2: &str = "quotient-2";
-/// kk:t146-float-rem-tie's reading `quotient-3`: the quotient 2.5 is rounded to 3, so
-/// `5.0 %Float 2.0` is `-1.0`. Of the two integers equally near a tie it takes the one
-/// [`QUOTIENT_2`] does not, the odd one, which is 3 at 2.5 (`builtin::float`).
-pub(crate) const QUOTIENT_3: &str = "quotient-3";
+/// kk:t809-float-rem-special-operands' reading `positive-zero`, of zero-result-sign: "Every zero
+/// remainder is the positive zero of the operands' format".
+pub(crate) const POSITIVE_ZERO: &str = "positive-zero";
+/// kk:t809-float-rem-special-operands' reading `dividend-sign`, of zero-result-sign: "a zero
+/// remainder has the sign of the dividend".
+pub(crate) const DIVIDEND_SIGN: &str = "dividend-sign";
+/// kk:t809-float-rem-special-operands' reading `zero-divisor-no-value`: `%Float` has no value
+/// at a zero divisor.
+pub(crate) const ZERO_DIVISOR_NO_VALUE: &str = "zero-divisor-no-value";
+/// kk:t809-float-rem-special-operands' reading `zero-divisor-nan`: "the remainder by a zero is
+/// a NaN of the operands' format".
+pub(crate) const ZERO_DIVISOR_NAN: &str = "zero-divisor-nan";
+/// kk:t809-float-rem-special-operands' reading `infinite-dividend-no-value`: `%Float` has no
+/// value at an infinite dividend.
+pub(crate) const INFINITE_DIVIDEND_NO_VALUE: &str = "infinite-dividend-no-value";
+/// kk:t809-float-rem-special-operands' reading `infinite-dividend-nan`: "the remainder of an
+/// infinite dividend is a NaN of the operands' format".
+pub(crate) const INFINITE_DIVIDEND_NAN: &str = "infinite-dividend-nan";
+/// kk:t809-float-rem-special-operands' reading `infinite-divisor-no-value`: `%Float` has no
+/// value at a finite dividend and an infinite divisor.
+pub(crate) const INFINITE_DIVISOR_NO_VALUE: &str = "infinite-divisor-no-value";
+/// kk:t809-float-rem-special-operands' reading `infinite-divisor-dividend`: "the remainder of a
+/// finite dividend by an infinite divisor is the dividend itself".
+pub(crate) const INFINITE_DIVISOR_DIVIDEND: &str = "infinite-divisor-dividend";
+/// kk:t809-float-rem-special-operands' reading `nan-operand-no-value`: `%Float` has no value
+/// with a NaN operand.
+pub(crate) const NAN_OPERAND_NO_VALUE: &str = "nan-operand-no-value";
+/// kk:t809-float-rem-special-operands' reading `nan-operand-nan`: "the remainder with a NaN
+/// operand is a NaN of the operands' format".
+pub(crate) const NAN_OPERAND_NAN: &str = "nan-operand-nan";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -1774,11 +1816,7 @@ impl std::error::Error for NamedReadingError {}
 ///   `mint_integers` computes the integers of both readings, `unsigned` and `signed`, and takes
 ///   those of the reading it is given; the Int operation then answers at them, reading its own
 ///   points in their own right.
-/// - float-rem-quotient-tie (kk:t146-float-rem-tie): `builtin::float`'s `remainder`, the one
-///   site, computes the remainder at the integer the reading it is given takes at a tie,
-///   `quotient-2`'s even one or `quotient-3`'s odd one, and leaves the application unevaluated
-///   under `rest`, which names no integer.
-const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness", "float-rem-quotient-tie"];
+const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness"];
 
 /// The decided readings, picks of a policy rather than a default, that every site meeting their
 /// parameter takes where it computes at all: a run under named readings takes each.
@@ -3403,6 +3441,10 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // `some`. The point lies inside the stated domain (`0 <= LEN`, `0 <= VAL < 256`), where every
     // reading gives a padding.
     OpenPoint::BYTES_PAD_ADDED_LENGTH,
+    // t809-float-rem-special-operands/entry.toml, point zero-result-sign: `positive-zero`
+    // (:65-71) and `dividend-sign` (:73-79), the point's only readings, each name a zero, and
+    // each one's `value` is `{ zero-result-sign = "some" }`.
+    OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
 ];
 
 /// Whether some reading of `point`'s entry leaves the application at the point with no value:
@@ -3849,8 +3891,16 @@ mod tests {
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
             NEAREST_EVEN,
-            QUOTIENT_2,
-            QUOTIENT_3,
+            POSITIVE_ZERO,
+            DIVIDEND_SIGN,
+            ZERO_DIVISOR_NO_VALUE,
+            ZERO_DIVISOR_NAN,
+            INFINITE_DIVIDEND_NO_VALUE,
+            INFINITE_DIVIDEND_NAN,
+            INFINITE_DIVISOR_NO_VALUE,
+            INFINITE_DIVISOR_DIVIDEND,
+            NAN_OPERAND_NO_VALUE,
+            NAN_OPERAND_NAN,
             ENDS,
             WRITTEN_SIGN,
             EMPTY_STRING,
