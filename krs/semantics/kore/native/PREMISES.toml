@@ -642,6 +642,9 @@ t38-set-unruled-taken = ["collections"]
 # common, against t35's nilpotence); a Set cell collection's pattern matched without t207 (5)'s row.
 t38-set-two-frames-taken = ["collections"]
 t38-set-item-twice-taken = ["collections"]
+# COLLHIDE: a ground collection term on a rule's left side at a cell collection's sort left on the
+# gate's ticket, against kk:t38-collection-patterns [ruling] reason (2).
+t38-cell-ground-pattern-ticket-taken = ["collections"]
 # S2FHOST (kore.k, FLOATZERO, fS2fStr): an evidence mutant of the settled kk:t470-string2float-off-syntax,
 # LLVM's measured value at " 1.0" (t470's note), no reading of the text.
 t470-mpfr-read-evidence = ["hooks"]

@@ -4405,6 +4405,21 @@ misunderstanding = "at the library's Set sort a concatenation of sets with an it
          #if collKindOf(hookOf(cxAtOf(Fa), G)) ==K collSet #then assign(Fa, rb(G, U), OW, Es, Before ListItem(X) After, Fs, pairAcc(Fa, A, E, X), M) #else M #fi))'''
 
 [[mutation]]
+id = "t38-cell-ground-pattern-ticket-taken"
+misunderstanding = "a ground collection term on a rule's left side, at a cell collection's sort, is no collection pattern: collPat admits a pattern only where it holds a variable, so collHide leaves the term as written and its unit, element or concatenation answers the gate's ticket KK-WAVE0-S2-HOOK-LHS before any step, kore.k before lane COLLHIDE (against kk:t38-collection-patterns [ruling] reason (2), said of any left side: a state has a successor exactly where the left side denotes it; a left side with no variable denotes one element at every valuation, and its collection term the one collection its terms give, by kk:t405-hook-attribute A and D at a cell collection's sort, every reading of kk:t207-hook-result-sort where no instance is shared; so the term is matched as a value, item by item, whatever the order its items are written in). The edit is at the labelled rule t38-cell-ground-pattern-value (kore.k section 12, collPatSA), which drops the ground disjunct. native/controls/c2056-collhide-t38-cell-ground-pattern-value kills it: xs(xconcat(xitem(x(1)), xitem(x(2)))) => done and xs(xunit()) => empty at xs(xconcat(xitem(x(2)), xitem(x(1)))) end {done}; taken, unsupported(\"KK-WAVE0-S2-HOOK-LHS\"). cases/c131-set-overlap-library-and-cell (legacy) moves too: its rule for b holds <xs>(.XCellSet) (krust krun of the mutant's own kcompile, answer.ts --expect, COLLHIDE) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-cell-ground-pattern-value]: collPatSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => lhsRole(Sy, At, G) =/=K roleOther andBool c1Sym(Sy, At, G)
+       andBool (freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set
+                orBool (notBool libSig(Sy, At, G) andBool collWhole(patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))))
+       andBool framesRuled(collKindOf(hookOf(At, G)), patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))   // each operand total'''
+  replace = '''rule [t38-cell-ground-pattern-value]: collPatSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => lhsRole(Sy, At, G) =/=K roleOther andBool c1Sym(Sy, At, G)
+       andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set
+       andBool framesRuled(collKindOf(hookOf(At, G)), patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))   // each operand total'''
+
+[[mutation]]
 id = "t470-mpfr-read-evidence"
 misunderstanding = "An evidence mutant of kk:t470-string2float-off-syntax, no reading of its text: a measured implementation's value (LLVM, KCore's kkreg-meas batch, t470's note: the value measured at String2Float(\" 1.0\") is 1). The edit is at the rule t470-string2float-off-syntax-none (kore.k, FLOATZERO, fS2fStr): a string off Float's syntax whose first character is a space is read as the rest of it. It is no reading of the text: t470 is settled, \" 1.0\" holds a space before its mantissa, a string of Float's syntax under neither reading of kk:t90-float-literal-forms (t470 (4)), and String2Float has no value there. native/controls/c1820-s2f-t470-string2float-values kills it: {c1(1.5p53x11, 0.25p24x8)}; taken, the second rule's c2(1.0p53x11) is a second final. native/controls/c1303-depart-t470-string2float-off-syntax kills it too: {d}; taken, {c(1.0p53x11), d} (krust krun of the mutant's own kcompile, integ krust, KDS2F2 after the merge of main, 2026-11-29)"
   [[mutation.edit]]
