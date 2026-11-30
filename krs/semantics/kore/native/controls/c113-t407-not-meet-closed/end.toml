@@ -47,11 +47,17 @@ no overload rule is asked, and c is apart from every Q-term by the written sente
 of t407's point moves this end except one that makes the theory have no model, which kore.k does
 not test; t407's alternatives at a family that is not meet-closed are killed by
 c640-ovl-not-meet-closed.
+The count of c (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). Under a reading of t407
+that leaves a model (covered-only, distinct, as-written) the start steps by r to c, and under
+kk:t400-ctor-functional's at-least-one c's written one-value axiom keeps its at-least part alone, so
+c may denote {d1, d2}: the step reaches d1 only in one model and both in another, so no pattern list
+gives the finals in every model, and t400 joins the open set. Under one-value, the registry's
+decided default, the default end is {c}, below.
 '''
 
 [[end]]
-open = "kk:t407-overload-uncovered"
+open = ["kk:t407-overload-uncovered", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ["Lblc{}()"]
-defaults = { overload-uncovered-arguments = "overload-equal-covered-only" }
+defaults = { overload-uncovered-arguments = "overload-equal-covered-only", constructor-term-value-count = "one-value" }

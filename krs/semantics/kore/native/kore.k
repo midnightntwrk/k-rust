@@ -14113,9 +14113,15 @@ module KORE-NATIVE
   //   - a nonzero number that is a datum of the format: that datum, the sentence's ("Round a
   //     floating-point number to a specified precision and exponent range", 1579-1580), the value
   //     already being one of the range, and a nonzero value naming one datum: the host's;
-  //   - any other nonzero number: kk:t142-float-inexact-rounding's point, decided nearest-even
-  //     (parameter float-inexact-conversion) and read at Int2Float (t142-inexact-conversion-nearest-even),
-  //     not read here yet: ticketFloatPointUnread.
+  //   - any other nonzero number: kk:t142-float-inexact-rounding's point, which the registry decides
+  //     at t142's reading nearest-even (parameter float-inexact-conversion), the one decision for both
+  //     conversions into a format (t142's [default] reason: domains.md:1653-1654, 1579-1582): the
+  //     nearest datum of (P, E), its subnormals included, the one whose last significand bit is 0 at a
+  //     tie, an overflow the infinity of F's sign, and a result that so rounds to zero the zero of F's
+  //     sign. That is the host's roundFloat, as the host's Int2Float is at
+  //     t142-inexact-conversion-nearest-even: the labelled rule t142-inexact-round-nearest-even. The
+  //     readings rest, down and up are the edits of t142-rest-taken, t142-down-taken and t142-up-taken
+  //     at this rule, each with its edit at Int2Float.
   // Whether a nonzero F is a datum of (P, E) is told by the host alone: F rounded to (P, E) and back
   // to F's own format is F exactly when it is. At the two host formats, every binary32 datum is one of
   // binary64, so a round-trip from the wider format is the rounded datum written exactly in F's (an
@@ -14128,7 +14134,7 @@ module KORE-NATIVE
   rule fRoundZ(true, _, _, _) => hTicket(ticketFloatUnnamed())
   rule fRoundZ(false, F, P, E) => fRoundBy(roundFloat(roundFloat(F, P, E), precisionFloat(F), exponentBitsFloat(F)) ==Float F, F, P, E)
   rule fRoundBy(true, F, P, E) => hFloat(roundFloat(F, P, E))
-  rule fRoundBy(false, _, _, _) => hTicket(ticketFloatPointUnread())
+  rule [t142-inexact-round-nearest-even]: fRoundBy(false, F, P, E) => hFloat(roundFloat(F, P, E))
 
   // --Float (1552-1554): the other sign at a number not zero; --Float 0.0 is negative zero, which
   // the text states at binary64's positive zero. Every other zero (-0.0 at binary64, both zeros at

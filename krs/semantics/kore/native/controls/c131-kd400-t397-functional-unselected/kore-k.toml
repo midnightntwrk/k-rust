@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c131-kd400-t397-functional-unselected.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c126's, with k also carrying anywhere{}(). One sort S; constants a and b, each denoting
@@ -25,6 +26,16 @@
 #   c126's k, which carries functional{}() alone, is a symbol t400's test selects: there t400's
 #   default gives k(b) its one value under either reading of t397, so this text, not c126's, tells the
 #   two apart.
+#   The value count of b. b is a constant kk:t400-ctor-functional's reader's test selects ([ruling.kore]
+#   (3)), and under t400's at-least-one its written one-value axiom stands for its at-least part alone
+#   ((1), (4)), so the generic at-least-one pair parts the end: one carrier, the natural numbers, and
+#   the same symbols, a = {0}, b = {1, 2}, k(x) = {x + 2} at every x (one value everywhere, never 0, so
+#   k(b) = {3, 4}), in one model 0 steps to 3 alone and in the other to 4 alone, so the finals are {3}
+#   and {4} while every pattern without \next or \rewrites denotes one set in both (the rewrite's right
+#   side k(b) is not itself selected; its count is free through b's). So the strict end is open on
+#   kk:t397-functional-attribute-alone and on t400, and the end above, {k(b)}, is the default-mode end
+#   under both decided defaults (the [default_end] below; until T400REC the strict block carried
+#   t397's default as its own `defaults`, the earlier shape).
 
 [inputs]
 DEF = { "$file" = "c131-kd400-t397-functional-unselected.kore" }

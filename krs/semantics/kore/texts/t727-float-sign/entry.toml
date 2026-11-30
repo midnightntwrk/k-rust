@@ -68,17 +68,11 @@ quote = "The `total` attribute indicates that a symbol cannot be equal to matchi
 
 [[reading]]
 name = "written-sign"
-statement = "As kk:t290-float-literal-neg-zero's written-sign: a literal of value 0 names the zero of its written sign, so signFloat at it is the sign bit of that zero."
-answer = "signFloat(-0.0) and signFloat(-0.0f) are true; signFloat(0.0), signFloat(+0.0) and signFloat(0.0f) are false."
-consequence = "signFloat at a zero literal agrees with signFloat at the zero 1553-1554 name of the same sign: signFloat(-0.0) is signFloat(--Float 0.0) and signFloat(0.0) is signFloat(0.0 -Float 0.0)."
-value = "some"
+same_as = "kk:t290-float-literal-neg-zero#written-sign"
 
 [[reading]]
 name = "rest"
-statement = "As kk:t290-float-literal-neg-zero's rest: the text does not say which zero a literal of value 0 names, so signFloat at a zero literal is the sign bit of the zero each interpretation gives it, and the text holds of it only what holds under every choice."
-answer = "signFloat(-0.0), signFloat(0.0), signFloat(+0.0), signFloat(-0.0f) and signFloat(0.0f): each a Bool, the one of the zero the interpretation gives the literal, the text not saying which; in a text that holds Float2String's declaration, true at some zero literal of each format and false at another."
-consequence = "No value of signFloat at a zero literal is stated; signFloat at 1.0, -1.0, 0.0 -Float 0.0 and --Float 0.0 is stated, false, true, false, true."
-value = "some"
+same_as = "kk:t290-float-literal-neg-zero#rest"
 
 [rules]
 hook = ["FLOAT.sign"]

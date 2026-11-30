@@ -31,12 +31,21 @@ in an axiom the run reads (k-rust-a8's ruling, KK-ALIAS-2): not here. The elemen
 is in the rule's left side, and its successors are the element of b alone, which exists (one,
 stated), so the result restriction keeps the instance (t02 [ruling.kore] (2) and (3)). The element of
 b is not in the left side (a and b share no element, stated), so it has no successor and is final
-(kk:t06-final-configuration). The end is {Lblb{}()}, the same in every model.
+(kk:t06-final-configuration). The end is {Lblb{}()}, the same in every model under t400's default (below).
 What this control tells. Counting the chain's head as an application of rec makes the axiom apply a
 recursive alias, and kore.k's default for t481 (undefined) refuses the request naming
 kk:t481-recursive-alias; an expansion that stops at the sugar because its head is an alias answers
 KK-WAVE0-S2-ALIAS there, which is lazy here too, so the end is still {Lblb{}()}.
+The count of b (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under
+kk:t400-ctor-functional's at-least-one, b's written one-value axiom keeps its at-least part alone, so
+b may denote {b1, b2}: a's step reaches b1 only in one model and both in another, so no pattern list
+gives the finals in every model, and the strict end is open on t400. Under one-value, the registry's
+decided default, the end is {Lblb{}()}, the [default_end] below.
 '''
 
 [[end]]
-finals = ["Lblb{}()"]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =["Lblb{}()"]

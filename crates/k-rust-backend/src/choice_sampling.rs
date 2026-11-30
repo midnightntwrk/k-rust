@@ -26,10 +26,10 @@
 //!
 //! Two classes have no other value here. `literal`: a literal's element is fixed when the
 //! definition is loaded, before any seed scope of a run, and the load runs in `Proof`, so no
-//! execution computes it. `effect-order` is not a value. Within `outside-domain`, `String2Token` of a text that names no element of its sort
-//! keeps k-rust's `\bottom`: a value of the declared sort is a token the sort's lexical syntax
-//! admits, which the hook's arguments do not give; a `total` symbol's application there is
-//! defined and unknown on every route, so it has no pick to replace. The matcher's refutation of
+//! execution computes it. `effect-order` is not a value. (Moved: `String2Token` of a text that
+//! names no element of its sort was an `outside-domain` site the chooser left at k-rust's
+//! `\bottom`; it is now the open point string-to-token-no-element, a registry reading whose
+//! answer is the application left unevaluated, so no value of it is taken.) The matcher's refutation of
 //! a list-update pattern (`matching::collections`) reads the evaluator's own `\bottom` through
 //! the context-free `builtin::evaluate_hook`, which does not take the sampled value.
 //!

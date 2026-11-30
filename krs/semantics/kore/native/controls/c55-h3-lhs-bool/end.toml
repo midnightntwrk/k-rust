@@ -18,8 +18,18 @@ so no element of the start is in it: it does not apply. The second's left side g
 denotes the start's element: it applies. Its result no is one element (t02 (3)), so the start steps
 to no and to no other. No g-term is no's element, so neither rule applies at no, and it is final
 (kk:t06-final-configuration).
-The end: the finals pattern no. No unsettled entry bears: the end is the same in every model.
+The end: the finals pattern no. No unsettled entry bears but kk:t400-ctor-functional: under its
+default the end is the same in every model.
+The count of no (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under t400's at-least-one,
+no's written one-value axiom keeps its at-least part alone, so no may denote {n1, n2}: the step from
+g(false) reaches n1 only in one model and both in another, so no pattern list gives the finals in
+every model, and the strict end is open on t400. Under one-value, the registry's decided default,
+the end is {no}, the [default_end] below.
 '''
 
 [[end]]
-finals = ['''Lblno{}()''']
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =['''Lblno{}()''']

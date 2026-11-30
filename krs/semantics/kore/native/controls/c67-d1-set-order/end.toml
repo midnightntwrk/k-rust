@@ -46,9 +46,19 @@ children k(..) and k(..), one symbol; their children two \dv of one sort N, whos
 first differ at their first, 1 (U+0031) before 9 (U+0039). So el(k(\dv{N}("10"))) comes first, and S
 is cat(el(k(\dv{N}("10"))), el(k(\dv{N}("9")))), right-nested. "9" and "10" are Int2String's one
 spelling of 9 and 10 (domains.md:1822-1823). cat(el(k(9)), el(k(10))), the order written, denotes the
-same set (t34 [ruling.kore] (2)(b)) and is not the normal form. No unsettled entry bears: the end is
-the same in every model.
+same set (t34 [ruling.kore] (2)(b)) and is not the normal form. No unsettled entry bears but
+kk:t400-ctor-functional: under its default the end is the same in every model.
+The count of the r-term (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under t400's
+at-least-one, r's written one-value axiom keeps its at-least part alone, so r(S), S the set, may
+denote {v1, v2}: go's step reaches v1 only in one model and both in another, so no pattern list
+gives the finals in every model, and the strict end is open on t400 (k is selected too, but that
+needs nothing beyond this). Under one-value, the registry's decided default, the end is that one
+final, the [default_end] below.
 '''
 
 [[end]]
-finals = ['''Lblr{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("10"))), Lblel{}(Lblk{}(\dv{SortN{}}("9")))))''']
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =['''Lblr{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("10"))), Lblel{}(Lblk{}(\dv{SortN{}}("9")))))''']
