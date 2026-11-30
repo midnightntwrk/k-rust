@@ -1392,10 +1392,41 @@ module KORE-NATIVE
        <missing> X:Set </missing>
        <answer> _ => unsupported(T) </answer>
     requires notBool (T ==String ticketUnruled() andBool X =/=K .Set)
-  // A valid text: its axioms, each one-operand chain read as its operand (oneRead, kk:t691-assoc-chain
+  // A valid text, every construct of it read: first its function attributes (fnArgsChecked, below);
+  // then its axioms, each one-operand chain read as its operand (oneRead, kk:t691-assoc-chain
   // (1)(e)), by kind, then the step from the start, read so too.
+  //
+  // KK-FUNCTION-ATTR-ARGS-UNRULED (FNARGS; native/TICKETS.toml). A symbol in $MODULE's scope whose
+  // attributes hold one named function other than function{}() (written with a sort or a pattern
+  // argument, function{}("x"), function{SortS{}}(); function{}() beside it or not): no entry rules
+  // what that attribute means (k-rust-a8's ruling of 2026-11-30: e5 is judging it), whether the
+  // symbol is a function symbol, whether kk:t400-ctor-functional's reader's test leaves it out, and
+  // whether total{}() beside it is kk:t465-total-with-function's case or kk:t464-total-attribute-
+  // alone's. The readers of the attribute read it in two forms: by its name in any form
+  // (symHasNamed: fnSym, fnApp, the equation readers, declGate) and as function{}() alone (symHas:
+  // ctorExcluded, totalAtLeastOne, injFunctionOneWay, the hook readers). So the ticket is answered
+  // here, once, before the step and so before any of them reads such a symbol, whether or not the
+  // step meets it: a reader may ask of any symbol in scope (valuedAt reads every symbol of a sort).
+  // Where an entry rules the meaning, the readers read that one meaning and this gate goes.
   syntax KItem ::= theoryHeld(List) [symbol(theoryHeld)]   // the axioms read
-  rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
+                 | fnArgsChecked(Bool, List) [symbol(fnArgsChecked)]   // a function attribute with arguments in scope; the axioms
+  syntax Bool ::= fnAttrArgsIn(Map, List) [function, total, symbol(fnAttrArgsIn)]   // the attributes, the symbols in scope
+                | fnAttrArgs(List)        [function, total, symbol(fnAttrArgs)]     // a symbol's attributes
+  syntax String ::= ticketFnAttrArgs() [function, total, symbol(ticketFnAttrArgs)]
+  rule ticketFnAttrArgs() => "KK-FUNCTION-ATTR-ARGS-UNRULED"
+  rule fnAttrArgsIn(_, .List) => false
+  rule fnAttrArgsIn(At, ListItem(F:KoreSymbolId) L) => fnAttrArgs({At:Map [ F ]}:>List) orBool fnAttrArgsIn(At, L) requires F in_keys(At)
+  rule fnAttrArgsIn(At, ListItem(_) L) => fnAttrArgsIn(At, L) [owise]   // an alias, or a name with no attributes read
+  rule fnAttrArgs(.List) => false
+  rule fnAttrArgs(ListItem(A:KoreApp) L)
+    => (attrNamed(A, #token("function", "KoreId")) andBool A =/=K `kore'App`(#token("function", "KoreId"), .KoreSorts, .KorePatterns))
+       orBool fnAttrArgs(L)
+  rule <k> verdict(pass, Ax) => fnArgsChecked(fnAttrArgsIn(At, keys_list(Sy)), Ax) </k>
+       <symbols> Sy </symbols>
+       <attrs> At </attrs>
+  rule [fn-attr-args-unruled]: <k> fnArgsChecked(true, _) => .K </k>
+       <answer> _ => unsupported(ticketFnAttrArgs()) </answer>
+  rule <k> fnArgsChecked(false, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
@@ -1556,10 +1587,13 @@ module KORE-NATIVE
   rule idxIn(At, X) => {At:Map [ attrIdx(X) ] orDefault .Map}:>Map
   rule hookPut(Hs, N:KoreSymbolId, L, H) => #if hooksAre(L, H, false) #then Hs:Map [ N <- H ] #else removeAll(Hs, SetItem(N)) #fi
   rule bareNames(.List) => .Set
-  rule bareNames(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns)) L) => SetItem(F) bareNames(L)
+  // A name may be written twice among one sentence's attributes (function{}() beside function{}("x"),
+  // or one attribute twice): the Set holds it once (|Set; a Set concatenation of two sets sharing an
+  // element denotes no set, and before FNARGS such a text ended with no successor here).
+  rule bareNames(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns)) L) => SetItem(F) |Set bareNames(L)
   rule bareNames(ListItem(_) L) => bareNames(L) [owise]
   rule attrNames(.List) => .Set
-  rule attrNames(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L) => SetItem(F) attrNames(L)
+  rule attrNames(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L) => SetItem(F) |Set attrNames(L)
   rule attrNames(ListItem(_) L) => attrNames(L) [owise]
   rule symHas(At, F:KoreSymbolId, N:KoreId) => N in {{At:Map [ attrIdx(bareIdx) ]}:>Map [ F ] orDefault .Set}:>Set
     requires attrIdx(bareIdx) in_keys(At)
