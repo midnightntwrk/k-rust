@@ -3,9 +3,10 @@
 # cannot speak to them (tools/check.py, "the readings coverage"). Membership is by this index: every
 # reading id of an entry a row names is a frontend id, counted on check.py's own line and out of
 # kore.k's counts and of native/UNMUTATED.toml; check.py faults an entry whose kompile evidence
-# (evidence.json, kompile.exit) records an accepted text, unless its rows are start-builder rows
-# (below), whose point the start builder, not kompile's rejection, puts out of kore.k's reach. A row
-# records no decision.
+# (evidence.json, kompile.exit) records an accepted text. A start-builder row (below) is of its
+# point alone: the start builder, not kompile's rejection, puts that point out of kore.k's reach, so
+# that point's reading ids are frontend ids held to no kompile rejection, and the entry's other
+# points stay kore.k's. A row records no decision.
 #
 # [[family]] (a8, FRONTCOV-4, 2026-11-28): `reading`, a reading whose open choice is one of its
 # `members`', its behaviours exactly theirs, each member one behaviour; `argument`, why; `test`,
@@ -36,13 +37,16 @@
 # registry decides by a default that native/DEFAULTS-EXEMPT.toml classes frontend: the start is
 # kore.k's input, decided where it is written, so kore.k has no choice there and MUTATIONS.toml no
 # mutant. `reading` is an alternative of that point, never its default and never with `member`. The
-# test pins what the builder writes there under the default, with the readings it reports, and
-# kills the mutant that takes `reading` (named by check.py --mutant-name; no mutant of
-# MUTATIONS.toml): a variant of the builder inside the test, whose start under `reading` differs
-# there. check.py counts `reading` covered-by-krs-case(<test>), and the point's default
-# covered-by-krs-case(<the tests>) where every other reading of the point is; every reading id of
-# the entry is a frontend id, the entry need not be frontend-only (kompile accepts what the builder
-# reads), and no row of another form or subject names it.
+# mutant that takes `reading` (named by check.py --mutant-name; no mutant of MUTATIONS.toml) is a
+# variant of the builder inside the test, whose start under `reading` differs there, and the row is
+# the record of its kill, as native/kink.lock is of a kore.k mutant's: the test, its killer, pins
+# what the builder writes there under the default, with the readings it reports, and so fails under
+# the variant. The test's pass is the kill; check.py runs no test and reads the row as it reads
+# kink.lock, and the Rust index test holds the row to a test that exists. check.py counts `reading`
+# covered-by-krs-case(<test>), and the point's default covered as any default is, where every other
+# reading of its point is killed: covered-by-krs-case(<the tests>). Only that point's reading ids are
+# frontend ids (kompile accepts what the builder reads); the entry's other points stay kore.k's, and
+# no row of another form or subject names a reading of the point.
 #
 # [[not_distinguishable]]: a relation, no status of its own: `reading` is the `member` of the
 # `family` (a family's reading id of the same entry), their behaviours the same, so the two are one

@@ -95,15 +95,21 @@ distinguishing-control(<their tests>) where each has a control, else uncovered n
 none. not-distinguishable is no status any row is given. A frontend id is covered-by-krs-case only where KCore's registry decides
 its point and a test asserts that krs computes the decided reading's outcome on its control; at a
 text kompile rejects no row form records that yet. A [[control]] row with `subject = "start-builder"`
-(a8, option A, 2026-11-30) records it at a point k-rust's start builder decides: the registry
-decides the point by a default that native/DEFAULTS-EXEMPT.toml classes frontend, the row's reading
-is an alternative (never the default, never with `member`), and its test runs the builder on a text
-of the entry, pins the start it writes under the default, and kills the builder variant that takes
-the row's reading (the reading's --mutant-name, no mutant of native/MUTATIONS.toml). Its reading is
-covered-by-krs-case(<test>), and the default covered-by-krs-case(<the tests>) where every other
-reading of its point is. Every reading id of such an entry is a frontend id; the entry need not be
-frontend-only, and holds no row of another form or subject. A frontend id no row names is
-uncovered (no krs control). An [[evidence]] row (`mutant`, `kompile_exit`, `test`, `argument`; a8, 2026-11-28) records
+(a8, option A, 2026-11-30) records a kill at a point k-rust's start builder decides: the registry
+decides the point by a default that native/DEFAULTS-EXEMPT.toml classes frontend, and the row's
+reading is an alternative (never the default, never with `member`). The mutant that takes it is a
+variant of the builder (the reading's --mutant-name; no mutant of native/MUTATIONS.toml, which
+edits kore.k), and the row is the record of its kill, as native/kink.lock is of a kore.k mutant's:
+its test, the killer, runs the builder on a text of the entry, pins the start it writes under the
+default, and fails under the variant, whose start differs there. The test's pass is the kill; the
+Rust index test beside it holds the row to a test that exists, and check.py runs neither, so it
+reads the row as it reads kink.lock. The reading is covered-by-krs-case(<test>). The default is
+covered as any default is, where every other reading of its point is killed: here by those tests,
+the DEFAULTS-EXEMPT.toml row standing for the citing rule, covered-by-krs-case(<the tests>); else
+it is uncovered, naming the alternatives without a killed builder variant. A start-builder row is
+of its point (a8, 2026-11-30): every reading id of that point is a frontend id, held to no
+kompile rejection, and holds no row of another form or subject; the entry's other points stay
+kore.k's. A frontend id no row names is uncovered (no krs control). An [[evidence]] row (`mutant`, `kompile_exit`, `test`, `argument`; a8, 2026-11-28) records
 an evidence mutant of a frontend entry, kompile's rejection where the entry rules the text a
 definition: named <tNNN>-<what>-evidence of one entry, no mutant of native/MUTATIONS.toml (kink
 edits kore.k, which has no KORE of the text), its `kompile_exit` the exit evidence.json records. It
@@ -179,10 +185,11 @@ report; no record or behind-ticket row is of an alias.
              behind a ticket counts as no recorded one at a default. A behind-ticket row of another
              form, or naming no reading id, fails the run.
   frontend   a row of FRONTEND-TESTS.toml of the wrong form, naming no reading it may name, or of
-             an entry whose text kompile accepted (a start-builder entry excepted), fails the run;
-             so does a start-builder row at a point the registry does not decide by a default that
-             DEFAULTS-EXEMPT.toml classes frontend, naming the default, or beside a row of another
-             kind at its entry; the frontend ids are counted on a
+             an entry whose text kompile accepted (a start-builder row's point excepted, not its
+             entry's other points), fails the run; so does a start-builder row at a point the
+             registry does not decide by a default that DEFAULTS-EXEMPT.toml classes frontend,
+             naming the default, or beside a row of another kind at its point; the frontend ids
+             are counted on a
              line of their own, `N frontend ids: C covered, D with a distinguishing control, U
              with no control; F families of M members, R of them a reading; V evidence mutants`,
              and out of the readings line's counts; an [[evidence]] row's exit that is not
@@ -1985,8 +1992,8 @@ RECORDED_NO_MUTATION = 'recorded-no-mutation'
 # the frontend ids (a8, FRONTCOV; corrected 2026-11-28), outside kore.k's counts. A frontend id is
 # covered-by-krs-case(<test>) only where KCore's registry decides its point and a test asserts that
 # krs computes the decided reading's outcome on its control; at a text kompile rejects no index form
-# records that yet, and a start-builder [[control]] row (SUBJECT, below) gives it at a point the start
-# builder decides. A test that shows an input
+# records that yet, and a start-builder [[control]] row (SUBJECT, below), the record of a builder
+# variant's kill, gives it at a point the start builder decides. A test that shows an input
 # whose outcome under the reading is no other reading's, and asserts what krs does there, is
 # distinguishing-control(<test>): it shows a distinguishing input exists and covers nothing. A
 # reading that is a family (a8, FRONTCOV-4, 2026-11-28), its open choice one of its members', has
@@ -2024,12 +2031,14 @@ FRONTEND_OPTIONAL = {'control': ('member', 'subject')}
 # (kompile::program_start, the binding's KoreDefinition.kompiledStart), which writes a run's start, so
 # kore.k's input, under the reading its registry row decides. The row's reading is an alternative of a
 # point the registry decides with a default that native/DEFAULTS-EXEMPT.toml classes frontend (decided
-# where the start is written, not by kore.k); its test runs the builder on a text of the entry, pins
-# what the builder writes there under the decided reading, and kills the mutant that takes the row's
-# reading (its --mutant-name, no mutant of native/MUTATIONS.toml: a variant of the builder inside the
-# test), whose start differs there. The row's reading is then covered-by-krs-case(<test>), and its
-# point's default is covered-by-krs-case(<the tests>) where every other reading of its point is. Such
-# an entry is no frontend-only one: kompile need not reject its text
+# where the start is written, not by kore.k). The mutant that takes the row's reading (its
+# --mutant-name, no mutant of native/MUTATIONS.toml) is a variant of the builder inside the test,
+# whose start differs there, and the row is the record of its kill: its test, the killer, runs the
+# builder on a text of the entry, pins what the builder writes under the decided reading, and so
+# fails under the variant. The row's reading is then covered-by-krs-case(<test>), and its point's
+# default is covered as any default is, where every other reading of its point is killed. The row is
+# of its point: only that point's readings are frontend ids, kompile need not reject the entry's
+# text, and its other points stay kore.k's
 SUBJECT = 'subject'
 START_BUILDER = 'start-builder'
 SUBJECTS = (START_BUILDER,)
@@ -2449,12 +2458,14 @@ def frontend_check(rows, ids, numbers=None, mutations=(), start_points=None):
     against the report's `ids` (each with its `mutants`), as a dict of `cases`, hypothesis id ->
     (its status class, its test), a hypothesis a reading id or a family's member id; `families`,
     family reading id -> its row; `relations`, reading id -> (the member id it is, its test);
-    `named`, the reading ids the rows name; `evidence`, mutant id -> its row; `start_entries`, the
-    entries a start-builder row names; `faults`. A [[control]] row with `subject` (SUBJECTS; never
-    beside `member`) is start-builder's: its reading is no default, of a point of `start_points`
-    (start_builder_points: the points the registry decides by a default that DEFAULTS-EXEMPT.toml
-    classes frontend), and its case is covered-by-krs-case; an entry such a row names has no row of
-    another form or subject. A row's keys
+    `named`, the reading ids the rows name; `evidence`, mutant id -> its row; `start_points`, the
+    points a start-builder row names; `builder_kills`, reading id -> (its builder variant, its
+    killer); `faults`. A [[control]] row with `subject` (SUBJECTS; never beside `member`) is
+    start-builder's: its reading is no default, of a point of `start_points` (start_builder_points:
+    the points the registry decides by a default that DEFAULTS-EXEMPT.toml classes frontend), and the
+    row is the record of a kill: the builder variant that takes the reading (its --mutant-name) is
+    killed by the row's test, its killer, so its case is covered-by-krs-case(<test>). A point such a
+    row names has no row of another form or subject; the entry's other points are not its. A row's keys
     are its form's (and its optional keys, FRONTEND_OPTIONAL), each a non-empty string but
     `kompile_exit`, a nonzero integer, and `members` (is_member_list); `test` is of the form
     `<path>.rs::<name>`. A reading is a reading id of the catalogue taken by no mutant (one that
@@ -2470,9 +2481,10 @@ def frontend_check(rows, ids, numbers=None, mutations=(), start_points=None):
     by_id = {r['id']: r for r in ids}
     start_points = start_points or {}
     check = {'cases': {}, 'families': {}, 'relations': {}, 'named': set(), 'evidence': {}, 'faults': [],
-             'start_entries': set()}
+             'start_points': set(), 'builder_kills': {}}
     cases, evidence, faults, seen = check['cases'], check['evidence'], check['faults'], {}
-    # entry -> the first row of each kind that names it, start-builder or another: no entry holds both
+    # point -> the first row of each kind that names a reading of it, start-builder or another: no
+    # point holds both (a8, 2026-11-30: a start-builder row is of its point, not of its entry)
     kinds = {}
     index = dict.fromkeys(FRONTEND_FORMS, 0)
     # frontend_rows gives the rows in FRONTEND_FORMS' order: the families first
@@ -2522,12 +2534,12 @@ def frontend_check(rows, ids, numbers=None, mutations=(), start_points=None):
                 own += frontend_relation_faults(form, row, r, by_id, check)
             if not own and r is not None:
                 kind = START_BUILDER if SUBJECT in row else 'frontend'
-                other = {k: w for k, w in kinds.get(r['entry'], {}).items() if k != kind}
+                other = {k: w for k, w in kinds.get(r['point'], {}).items() if k != kind}
                 if other:
                     (k, w), = other.items()
-                    own.append(f'kk:{r["entry"]} is named by a {k} row ({w}) already: a start-builder '
-                               'entry has start-builder rows alone')
-                kinds.setdefault(r['entry'], {}).setdefault(kind, f'[[{form}]] {index[form]}')
+                    own.append(f'kk:{r["point"]} is named by a {k} row ({w}) already: a start-builder '
+                               'point has start-builder rows alone')
+                kinds.setdefault(r['point'], {}).setdefault(kind, f'[[{form}]] {index[form]}')
             if not own and form != 'not_distinguishable' and key in seen:
                 own.append(f'another row ({seen[key]}) names {key}')
             if r is not None and form != 'not_distinguishable':
@@ -2541,8 +2553,10 @@ def frontend_check(rows, ids, numbers=None, mutations=(), start_points=None):
         elif form == 'not_distinguishable':
             check['relations'][hid] = (member_id(row['family'], row['member']), row['test'])
         elif SUBJECT in row:
+            # the row records the kill of the builder variant that takes its reading, by its test
             cases[key] = (COVERED_BY_KRS_CASE, row['test'])
-            check['start_entries'].add(by_id[hid]['entry'])
+            check['start_points'].add(by_id[hid]['point'])
+            check['builder_kills'][hid] = (by_id[hid]['mutant_name'], row['test'])
         else:
             cases[key] = (DISTINGUISHING_CONTROL, row['test'])
     return check
@@ -3206,18 +3220,18 @@ def reading_coverage(package, registry=None):
     cases, frontend_evidence, frontend_faults = front['cases'], front['evidence'], front['faults']
     if frontend_fault:
         frontend_faults.insert(0, frontend_fault)
-    # an entry is a frontend entry where a row without a fault names a reading of it, whatever its
-    # form: an entry whose rows are a family, member controls and relations is one
-    frontend_entries = {r['entry'] for r in ids if r['id'] in front['named']}
+    # an entry is a frontend entry where a row without a fault, of a form but start-builder's, names
+    # a reading of it: an entry whose rows are a family, member controls and relations is one. A
+    # start-builder row is of its point alone (a8, 2026-11-30): the start builder, not kompile's
+    # rejection, puts that point out of kore.k's reach, so the point's readings are frontend ids,
+    # held to no kompile rejection, and the entry's other points stay kore.k's
+    frontend_entries = {r['entry'] for r in ids if r['id'] in front['named'] - set(front['builder_kills'])}
     exits = {}
     for row in frontend_evidence.values():
         exits.setdefault(row['entry'][3:], set()).add(row['kompile_exit'])
-    # a start-builder entry is no frontend-only one: the start builder, not kompile's rejection,
-    # puts its point out of kore.k's reach
-    frontend_faults += frontend_only_faults(package, (frontend_entries | set(exits)) - front['start_entries'],
-                                            exits)
+    frontend_faults += frontend_only_faults(package, frontend_entries | set(exits), exits)
     for row in ids:
-        row['frontend'] = row['entry'] in frontend_entries
+        row['frontend'] = row['entry'] in frontend_entries or row['point'] in front['start_points']
     frontend_ids = [r['id'] for r in ids if r['frontend']]
     behind, behind_faults = behind_rows(load_baseline(package))
     behind_faults += [f'{hid}: behind-ticket row: no reading id of the catalogue'
@@ -3297,13 +3311,25 @@ def reading_coverage(package, registry=None):
             # rule, mutant or record. A family's status is its members' (frontend_status); a
             # relation gives none, and names the member the reading is
             row['status'] = frontend_status(row['id'], front)
-            if row['default'] and row['entry'] in front['start_entries']:
-                # a start-builder point's default: its outcome is what each alternative's test pins
-                # the builder to, so it is covered where every alternative's mutant is killed there
-                alternatives = [cases.get(r['id']) for r in ids
-                                if r['entry'] == row['entry'] and r['point'] == row['point'] and r is not row]
-                if alternatives and all(c is not None and c[0] == COVERED_BY_KRS_CASE for c in alternatives):
-                    row['status'] = f'{COVERED_BY_KRS_CASE}({", ".join(c[1] for c in alternatives)})'
+            if row['id'] in front['builder_kills']:
+                # an alternative of a start-builder point: the builder variant that takes it, killed
+                # by the row's test (its killer), as a covered-by-mutant row names its killers
+                mid, test = front['builder_kills'][row['id']]
+                row['killers'] = {mid: test}
+            elif row['default'] and row['point'] in front['start_points']:
+                # a start-builder point's default, covered as any default is where every other
+                # reading of its point is killed: here by the start builder's tests (the rows'
+                # records of their builder variants' kills), and the DEFAULTS-EXEMPT.toml row
+                # (class frontend) stands for the kore.k choice rule no row cites
+                alternatives = [r for r in ids if r['point'] == row['point'] and r is not row]
+                bare = [r['id'] for r in alternatives if r['id'] not in front['builder_kills']]
+                if bare:
+                    row['status'] = (f'{UNCOVERED}(alternatives without their builder variant killed: '
+                                     f'{", ".join(bare)}; {FRONTEND_FILE})')
+                else:
+                    kills = [front['builder_kills'][r['id']] for r in alternatives]
+                    row['status'] = f'{COVERED_BY_KRS_CASE}({", ".join(t for _, t in kills)})'
+                    row['killers'] = dict(kills)
             if row['id'] in front['families']:
                 row['members'] = member_statuses(row['id'], front)
             if row['id'] in front['relations']:
