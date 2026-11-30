@@ -32,8 +32,21 @@ spelling of its decoded string. It rests on the default's one-element fact: unde
 distinct-texts \dv{K}("k\x31") may denote no element or several, so it is no token the hook reads
 (the literal ticket, KK-WAVE0-S2-HOOK-LIT; mutations t440-unconstrained-taken and
 t440-distinct-texts-taken), and \dv{K}("a b") may denote none. The apart fact is not needed.
+It rests on kk:t400-ctor-functional's decided default one-value too (parameter
+constructor-term-value-count): c is a symbol its reader's test selects ([ruling.kore] (3)), and
+under at-least-one c's written one-value axiom stands for its at-least part alone ((1), (4)), so the
+generic at-least-one pair parts the end: one carrier and the same symbols, the c-term of the three
+values above denoting two elements, 1 and 2, go = {0}, in one model 0 steps to 1 alone and in the
+other to 2 alone, while every pattern without \next or \rewrites denotes one set in both (go's
+rule's right side is a selected term with a free count). So the strict end is open on
+kk:t440-hookless-token-dv and on t400, and the end above is the default-mode end under both decided
+defaults (the [default_end] below; until T400REC the strict block carried t440's default as its own
+`defaults`, the earlier shape).
 '''
 
 [[end]]
-defaults = { hookless-token-literal = "distinct-elements" }
+open = ["kk:t440-hookless-token-dv", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { hookless-token-literal = "distinct-elements", constructor-term-value-count = "one-value" }
 finals = ['''Lblc{}(\dv{SortT{}}("k1"), \dv{SortK{}}("a b"), \dv{SortT{}}("A\n"))''']

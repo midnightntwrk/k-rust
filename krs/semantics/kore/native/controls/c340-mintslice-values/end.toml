@@ -46,8 +46,21 @@ The step. go is go's left side, and the result c(..) denotes one element by c's 
 go steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
 element by the apart axiom, so it is final (kk:t06-final-configuration). The end rests on t427's
 decided default; under t427's no-value -1p8, 200p8, 255p8 and +300p8 would denote nothing.
+It rests on kk:t400-ctor-functional's decided default one-value too (parameter
+constructor-term-value-count): c is a symbol its reader's test selects ([ruling.kore] (3)), and
+under at-least-one c's written one-value axiom stands for its at-least part alone ((1), (4)), so the
+generic at-least-one pair parts the end: one carrier and the same symbols, the c-term of the seven
+values above denoting two elements, 1 and 2, go = {0}, in one model 0 steps to 1 alone and in the
+other to 2 alone, while every pattern without \next or \rewrites denotes one set in both (go's
+rule's right side is a selected term with a free count). So the strict end is open on
+kk:t427-mint-literal-width and on t400, and the end above is the default-mode end under both
+decided defaults (the [default_end] below; until T400REC the strict block carried t427's default
+as its own `defaults`, the earlier shape).
 '''
 
 [[end]]
-defaults = {mint-literal-out-of-range = "residue"}
+open = ["kk:t427-mint-literal-width", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { mint-literal-out-of-range = "residue", constructor-term-value-count = "one-value" }
 finals = ['''Lblc{}(\dv{SortM{SortEight{}}}("8p8"), \dv{SortN{}}("255"), \dv{SortN{}}("-1"), \dv{SortN{}}("8"), \dv{SortB{}}("true"), \dv{SortM{SortEight{}}}("28p8"), \dv{SortM{SortEight{}}}("44p8"))''']
