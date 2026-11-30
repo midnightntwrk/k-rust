@@ -16676,23 +16676,27 @@ module MIXED
 endmodule
 "#;
 
-/// An execution rounds a Float operation over a binary32 and a binary64 operand to binary64, the
-/// operand format that contains the other, also where a rule condition reads it, with `krun` and
-/// with `krun --search-final`.
+/// An execution leaves a `/Float` over a binary32 and a binary64 operand unevaluated: the hook is
+/// one kk:t145-float-arith-two-formats names, so the run takes the registry's some-value of
+/// float-arith-mixed-formats, a Float of a format no text names, and computes no binary64
+/// quotient. Where a rule condition reads it, no run reaches `false`, which no reading gives
+/// (the quotient of two positive numbers is positive in every format), with `krun` and with
+/// `krun --search-final`. (Moved: the execution rounded it to binary64, class
+/// float-destination, which now names `minFloat` and `maxFloat` only.)
 #[test]
-fn krun_rounds_float_arithmetic_over_two_formats_to_the_wider_format() {
+fn krun_leaves_float_arithmetic_over_two_formats_unevaluated() {
     let source = MIXED_FLOAT_FORMATS;
     let output = krun_sorted_program(source, "MIXED", "Pgm", "div(0.1f, 2.0)", &[]);
     assert!(
-        output.contains(r#"\dv{SortFloat{}}("5.0000000745058060e-02p53x11")"#),
+        output.contains(r#"\dv{SortFloat{}}("1.00000001e-01p24x8")"#)
+            && output.contains(r#"\dv{SortFloat{}}("2.0000000000000000e+00p53x11")"#)
+            && !output.contains(r#"\dv{SortFloat{}}("5.0000000745058060e-02p53x11")"#),
         "{output}"
     );
     for extra in [&[][..], &["--search-final"][..]] {
         let output = krun_sorted_program(source, "MIXED", "Pgm", "pick(1.0f, 2.0)", extra);
         assert!(
-            output.contains(r#"\dv{SortBool{}}("true")"#)
-                && !output.contains(r#"\dv{SortBool{}}("false")"#)
-                && !output.contains("Lblpick"),
+            !output.contains(r#"\dv{SortBool{}}("false")"#),
             "{extra:?}: {output}"
         );
     }

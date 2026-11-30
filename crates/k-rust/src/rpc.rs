@@ -4042,9 +4042,13 @@ endmodule
 
     /// A Float operation over a binary32 and a binary64 operand has a result format the
     /// definition leaves open, so a default `execute`, the step primitive of provers, leaves it
-    /// unevaluated; with `"evaluation-mode": "execution"` it is the quotient rounded to binary64.
+    /// unevaluated. With `"evaluation-mode": "execution"` it is still unevaluated: `/Float` is a
+    /// hook kk:t145-float-arith-two-formats names, so the run takes and records the registry's
+    /// some-value of float-arith-mixed-formats, a Float of a format no text names. (Moved: the
+    /// execution rounded it to binary64, class float-destination, which now names `minFloat` and
+    /// `maxFloat` only.)
     #[test]
-    fn execute_rounds_a_mixed_format_float_operation_only_on_request() {
+    fn execute_leaves_a_mixed_format_float_operation_unevaluated_in_either_mode() {
         let mut service = mixed_float_service();
         let state = encode_kore(
             &parse_pattern(
@@ -4072,7 +4076,12 @@ endmodule
         let result = response["result"]["state"].to_string();
         assert_eq!(response["result"]["reason"], "stuck", "{response}");
         assert!(
-            result.contains("Lblres") && result.contains(quotient) && !result.contains(operand),
+            result.contains("Lblres") && result.contains(operand) && !result.contains(quotient),
+            "{response}"
+        );
+        assert_eq!(
+            response["result"]["readings"],
+            json!([{ "parameter": "float-arith-mixed-formats", "reading": "some-value" }]),
             "{response}"
         );
     }
