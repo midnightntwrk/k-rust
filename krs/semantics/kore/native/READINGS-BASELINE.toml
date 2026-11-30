@@ -348,7 +348,7 @@ strict = false
 "kk:t712-chrchar-surrogate#surrogate-string" = { status = "recorded-no-mutation" }
 "kk:t716-rangemap-choice-which-key#least-first" = { status = "uncovered", waits_on = "NDHOOKS" }
 "kk:t716-rangemap-choice-which-key#rest" = { status = "uncovered", waits_on = "NDHOOKS" }
-"kk:t716-rangemap-choice-which-key#value-order" = { status = "recorded-no-mutation" }
+"kk:t716-rangemap-choice-which-key#value-order" = { status = "uncovered", waits_on = "NDHOOKS" }
 "kk:t717-rangemap-update-improper-range/update-improper-range#rest" = { status = "uncovered", waits_on = "COLLSLICE" }
 "kk:t717-rangemap-update-improper-range/update-improper-range#update-no-value" = { status = "uncovered", waits_on = "COLLSLICE" }
 "kk:t717-rangemap-update-improper-range/update-improper-range#update-unchanged" = { status = "uncovered", waits_on = "COLLSLICE" }

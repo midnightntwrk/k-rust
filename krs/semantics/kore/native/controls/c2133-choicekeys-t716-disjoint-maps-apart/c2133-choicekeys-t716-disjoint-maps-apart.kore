@@ -1,0 +1,27 @@
+[]
+module C2133-CHOICEKEYS-T716-DISJOINT-MAPS-APART
+  sort SortS{} []
+  sort SortKItem{} []
+  // Range by its KORE name (kk:t798); its constructor carries both marks of K's RangeMap:Range
+  sort SortRange{} []
+  // N is Int's domain by its sort hook; R is RangeMap's by its sort hook, its element elem at (Range, KItem)
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortR{} [concat{}(Lblrcat{}()), element{}(Lblelem{}()), hook{}("RANGEMAP.RangeMap"), unit{}(Lblrunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("RangeMap:Range")]
+  // p and same are constructors
+  symbol Lblp{}(SortKItem{}, SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblsame{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rcat, elem, runit and ch are RANGEMAP.concat, RANGEMAP.elementRng, RANGEMAP.unit and
+  // RANGEMAP.choice by their hooks, ch declared as K's library declares choice (function only); their
+  // names say nothing
+  hooked-symbol Lblrcat{}(SortR{}, SortR{}) : SortR{} [function{}(), hook{}("RANGEMAP.concat")]
+  hooked-symbol Lblelem{}(SortRange{}, SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng")]
+  hooked-symbol Lblrunit{}() : SortR{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), total{}()]
+  hooked-symbol Lblch{}(SortR{}) : SortKItem{} [function{}(), hook{}("RANGEMAP.choice")]
+  // the subsort pairs N < KItem and Range < KItem; no sort is below N or Range
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortRange{}, SortKItem{}} (From:SortRange{}))) [subsort{SortRange{}, SortKItem{}}()]
+  // p(X, X) steps to same: its two arguments one element
+  axiom{} \rewrites{SortS{}} (Lblp{}(X:SortKItem{}, X:SortKItem{}), Lblsame{}()) []
+endmodule []

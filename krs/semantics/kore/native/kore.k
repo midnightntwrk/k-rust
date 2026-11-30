@@ -3440,6 +3440,16 @@ module KORE-NATIVE
   // t764-representations-taken (the condition disabled, so the same-head rule takes them apart); maps
   // has no model in every text importing ARRAY, not at the pair, and is no edit of this rule.
   rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]
+  // RANGEMAP.choice at a range map binding two or more keys, compared with a term (lane CHOICEKEYS;
+  // kk:t716-rangemap-choice-which-key, under its decided default rest and t469's choice-key; section
+  // 12 (d), rmChMatch): the unnamed application ch(M) denotes, in each interpretation, one of the keys
+  // M binds (t716 (2), (7)), so it is apart from every term that is no key M binds, and two of them,
+  // at maps M1 and M2, are apart where no key is bound by both, and one element where M1 and M2 are
+  // one range map (t716 (3)). Where neither holds the verdict rests on which key the interpretation
+  // chooses (undecided, silentAnswer, as at any unnamed value). Taken before the rules above it reads
+  // the map from ch(M)'s own argument, a range map term the evaluation wrote (rmShown), and the other
+  // side as an Int key (rmKey); any other pair is left to them.
+  rule [t716-choice-keys-match]: match(Fa, P:KorePattern, T:KorePattern) => rmChMatch(Fa, rmChSide(Fa, P), rmChSide(Fa, T)) requires rmChPair(Fa, P, T) [priority(42)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
@@ -10890,7 +10900,15 @@ module KORE-NATIVE
     requires W =/=K noWhy
   rule headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
     => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
-    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F)
+    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F) andBool notBool rmChGuarded(facts(Fu, Di, In, At, Sy), F)
+  // RANGEMAP.choice at a range map binding a key (lane CHOICEKEYS): one value, the key the
+  // interpretation chooses (kk:t469-rangemap-element-choice-writings's decided choice-key, "one of the
+  // keys M binds, the same at every occurrence of M"; kk:t716-rangemap-choice-which-key (7) at two or
+  // more), read as the range map's guarded fact below is, M through rmShown; at .RangeMap or a term
+  // rmShown does not read, oneValueWhy's answer stands.
+  rule [t716-choice-one-value]: headGuard(W, false, Fa, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, .KorePatterns))
+    => rmChGuardBy(W, rmShown(W, Fa, M))
+    requires W =/=K noWhy andBool rmChGuarded(Fa, F)
   rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
     => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))
     requires W =/=K noWhy andBool rmGuarded(Fa, F)   // the range map's guarded fact, below
@@ -10941,6 +10959,11 @@ module KORE-NATIVE
     => c1Sym(Sy, At, F) andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool hookOf(At, F) ==String "RANGEMAP.concat")
   rule rmGuardBy(_, decItems(_)) => noWhy
   rule rmGuardBy(W, _) => W [owise]   // no value, or the guard not shown (a decStop)
+  syntax Bool ::= rmChGuarded(Facts, KoreSymbolId) [function, total, symbol(rmChGuarded)]
+  syntax Why  ::= rmChGuardBy(Why, Dec)            [function, total, symbol(rmChGuardBy)]
+  rule rmChGuarded(facts(_, _, _, At, Sy), F:KoreSymbolId) => c1Sym(Sy, At, F) andBool hookOf(At, F) ==String "RANGEMAP.choice"
+  rule rmChGuardBy(_, decItems(L)) => noWhy requires rmKeyCount(L) >Int 0
+  rule rmChGuardBy(W, _) => W [owise]   // .RangeMap (no value), or M not shown
   rule rmShown(W, facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => rmShownBy(W, facts(Fu, Di, In, At, Sy), collRole(collRMap, hookOf(At, G)), Ps)
     requires c1Sym(Sy, At, G)
@@ -12157,10 +12180,8 @@ module KORE-NATIVE
   //     value exists and names none: the unnamed application ch(M) itself, which denotes that key in
   //     every model (../SCHEMA.md 2.3, "A value the text names none of"; marker evRangeUnnamed, as at
   //     t566's keys_list above, and as SET.choice and MAP.choice give at two or more members, section
-  //     12b's t451-choice-unnamed-member) ([t716-choice-rest]). Where a rule inspects the value, it is
-  //     read as any unnamed value is; that it is one of M's keys (a defined residual over them, which
-  //     would set it apart from a key M does not bind) is not built, a key inside a range having no
-  //     written term.
+  //     12b's t451-choice-unnamed-member) ([t716-choice-rest]). Where a rule inspects the value, the
+  //     matcher reads that it is one of M's keys (lane CHOICEKEYS, rmChMatch below).
   syntax EvRes ::= rmListBy(String, Ctx, KoreSort, Dec)                 [function, total, symbol(rmListBy)]
                  | rmRangesOut(Ctx, CollSort, KoreSort, MaybeSym, List) [function, total, symbol(rmRangesOut)]
                  | rmRangeOne(Ctx, MaybeSym, RItem)                     [function, total, symbol(rmRangeOne)]
@@ -12215,6 +12236,115 @@ module KORE-NATIVE
   rule rmLeast(ri(A, AP:KorePattern, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ListItem(ri(C, CP:KorePattern, D, DP:KorePattern, W:KorePattern, H:KoreSymbolId)) L)
     => #if C <Int A #then rmLeast(ri(C, CP, D, DP, W, H), L) #else rmLeast(ri(A, AP, B, BP, V, G), L) #fi
   rule rmLeast(X:RItem, ListItem(_) L) => rmLeast(X, L) [owise]
+  // Lane CHOICEKEYS: what the matcher (section 4, rule [t716-choice-keys-match]) reads of ch(M), the
+  // unnamed application [t716-choice-rest] leaves at a range map M binding two or more keys. By
+  // kk:t716-rangemap-choice-which-key (2) and (7), under its decided default rest (parameter
+  // rangemap-choice-which-key) and t469's decided choice-key: in each interpretation ch(M) is one key
+  // M binds, the same at every occurrence and writing of M, and the text holds of it only what holds
+  // under every choice. Each of its other readings (value-order, least-first) gives a key M binds too.
+  //   - Against a key k, an Int under an injection (rmKey, as in_keys reads one): where no range of M
+  //     holds k, ch(M) is k in no interpretation, so apart ([t716-choice-unbound-key-apart]); where one
+  //     does, k is ch(M) in some interpretations and not in others (M binds a second key), so the
+  //     verdict rests on which key is chosen ([t716-choice-bound-key-open]: undecided, silentAnswer, as
+  //     at an unnamed value; section 5b writes the end conditioned on it). Against a value that is no
+  //     Int (rmKey's rkNonInt, kk:t806's test) it is apart ([t716-choice-non-int-apart]).
+  //   - Against ch(M2), M2 a second such map (t716's readings part here, at how the choices at two
+  //     maps relate): where no key is bound by both, apart under every reading
+  //     ([t716-choice-maps-apart]); where M1 and M2 are one range map (each binds every key the other
+  //     binds, to the same value: rmDiff, t737's difference, empty both ways), one element, t716 (3)
+  //     ([t716-choice-same-map]). Otherwise rest leaves the two choices unrelated: "no guarantee is
+  //     given that two different range maps will return the same element" (domains.md:678-679, t716
+  //     (2)), so in some interpretations they are one key and in others two, also where M1 and M2 bind
+  //     the same keys to different values ([t716-choice-same-keys-rest]) and where they share some keys
+  //     only ([t716-choice-maps-open]). value-order (t716 (5)) differs exactly at the first: one total
+  //     order ranks every key, so two maps binding the same keys give the same least key, one element
+  //     (its mutant t716-value-order-taken); where they share some keys only, an order may put a shared
+  //     key first or a key of one alone, so it too leaves it open. Where a value comparison of rmDiff
+  //     is undecided, its answer.
+  // ch is a symbol hooked RANGEMAP.choice at the library's signature (rmChGuarded, c1Sym), and M is
+  // read from its argument as the range map's guarded fact reads one (rmShown: unit, element and
+  // concatenation by their hooks at c1Sym, the range by rmRange, each bound by rmKey), with the facts
+  // alone, the matcher having no evaluation context; the argument is a value the evaluation wrote
+  // (rmStand; a hook a sentence applies answers its ticket before any such term stands), so it is not
+  // evaluated again. The key side is read by rmKey with the same facts (rmFactsCx).
+  syntax RmChSide ::= rmChApp(List) [symbol(rmChApp)]   // ch(M) at M of these entries, two or more keys
+                    | rmChKey(RKey) [symbol(rmChKey)]   // a key: rk(I), or rkNonInt
+                    | "rmChOther"   [symbol(rmChOther)]
+  syntax RmChSame ::= "rmChSame" [symbol(rmChSame)] | "rmChDiffer" [symbol(rmChDiffer)] | rmChUnknown(Answer) [symbol(rmChUnknown)]
+  syntax RmChHit ::= rmChUpTo(Int) [symbol(rmChUpTo)] | "rmChNoHit" [symbol(rmChNoHit)]
+  syntax Bool ::= rmChPair(Facts, KorePattern, KorePattern)            [function, total, symbol(rmChPair)]
+                | rmChBoth(Bool, Facts, KorePattern, KorePattern)      [function, total, symbol(rmChBoth)]
+                | rmChPairOf(RmChSide, RmChSide)                       [function, total, symbol(rmChPairOf)]
+                | rmChHead(Facts, KorePattern)                         [function, total, symbol(rmChHead)]
+                | rmChHolds(List, Int)                                 [function, total, symbol(rmChHolds)]
+                | rmChSameKeys(List, List)                             [function, total, symbol(rmChSameKeys)]
+                | rmChCoversAll(List, List)                            [function, total, symbol(rmChCoversAll)]
+                | rmChCovers(Int, Int, List)                           [function, total, symbol(rmChCovers)]
+                | rmChCoversFrom(RmChHit, Int, List)                   [function, total, symbol(rmChCoversFrom)]
+  syntax RmChSide ::= rmChSide(Facts, KorePattern)                     [function, total, symbol(rmChSide)]
+                    | rmChSideBy(Bool, Facts, KorePattern)             [function, total, symbol(rmChSideBy)]
+                    | rmChAppOf(Dec)                                   [function, total, symbol(rmChAppOf)]
+                    | rmChKeyOf(RKey)                                  [function, total, symbol(rmChKeyOf)]
+  syntax Match ::= rmChMatch(Facts, RmChSide, RmChSide)                [function, total, symbol(rmChMatch)]
+                 | rmChMaps(Bool, Bool, RmChSame)                      [function, total, symbol(rmChMaps)]
+  syntax RmChSame ::= rmChSameMap(Facts, List, List)                   [function, total, symbol(rmChSameMap)]
+                    | rmChDiffSide(Dec)                                [function, total, symbol(rmChDiffSide)]
+                    | rmChSameAnd(RmChSame, RmChSame)                  [function, total, symbol(rmChSameAnd)]
+  syntax RmChHit ::= rmChHolder(Int, List)                             [function, total, symbol(rmChHolder)]
+  rule rmChHead(Fa, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns))) => rmChGuarded(Fa, F)
+  rule rmChHead(_, _) => false [owise]
+  rule rmChPair(Fa, P:KorePattern, T:KorePattern) => rmChBoth(rmChHead(Fa, P) orBool rmChHead(Fa, T), Fa, P, T)
+  rule rmChBoth(false, _, _, _) => false
+  rule rmChBoth(true, Fa, P:KorePattern, T:KorePattern) => rmChPairOf(rmChSide(Fa, P), rmChSide(Fa, T))
+  rule rmChPairOf(rmChApp(_), rmChKey(_)) => true
+  rule rmChPairOf(rmChKey(_), rmChApp(_)) => true
+  rule rmChPairOf(rmChApp(_), rmChApp(_)) => true
+  rule rmChPairOf(_, _) => false [owise]
+  rule rmChSide(Fa, P:KorePattern) => rmChSideBy(rmChHead(Fa, P), Fa, P)
+  rule rmChSideBy(true, Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(M:KorePattern, .KorePatterns))) => rmChAppOf(rmShown(noWhy, Fa, M))
+  rule rmChSideBy(false, Fa, P:KorePattern) => rmChKeyOf(rmKey(rmFactsCx(Fa), P))
+  rule rmChSideBy(_, _, _) => rmChOther [owise]   // rmChHead holds of a one-argument application only: none reaches it
+  rule rmChAppOf(decItems(L)) => rmChApp(L) requires rmKeyCount(L) >Int 1
+  rule rmChAppOf(_) => rmChOther [owise]
+  rule rmChKeyOf(rk(I)) => rmChKey(rk(I))
+  rule rmChKeyOf(rkNonInt) => rmChKey(rkNonInt)
+  rule rmChKeyOf(_) => rmChOther [owise]
+  rule rmChMatch(Fa, rmChKey(K:RKey), rmChApp(L)) => rmChMatch(Fa, rmChApp(L), rmChKey(K))
+  rule [t716-choice-unbound-key-apart]: rmChMatch(_, rmChApp(L), rmChKey(rk(I))) => apart requires notBool rmChHolds(L, I)
+  rule [t716-choice-bound-key-open]: rmChMatch(_, rmChApp(L), rmChKey(rk(I))) => undecided(silentAnswer()) requires rmChHolds(L, I)
+  rule [t716-choice-non-int-apart]: rmChMatch(_, rmChApp(_), rmChKey(rkNonInt)) => apart
+  rule rmChMatch(Fa, rmChApp(L1), rmChApp(L2)) => rmChMaps(rmMeetAny(L1, L2), rmChSameKeys(L1, L2), rmChSameMap(Fa, L1, L2))
+  rule rmChMatch(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // rmChPair admits the three pairs above: none reaches it
+  rule [t716-choice-maps-apart]: rmChMaps(false, _, _) => apart
+  rule [t716-choice-same-map]: rmChMaps(true, _, rmChSame) => matched(.Map)
+  rule [t716-choice-same-keys-rest]: rmChMaps(true, true, rmChDiffer) => undecided(silentAnswer())
+  rule [t716-choice-maps-open]: rmChMaps(true, false, rmChDiffer) => undecided(silentAnswer())
+  rule rmChMaps(true, _, rmChUnknown(A:Answer)) => undecided(A)
+  rule rmChMaps(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // rmChSameMap's three forms: none reaches it
+  rule rmChSameMap(Fa, L1, L2) => rmChSameAnd(rmChDiffSide(rmDiff(Fa, L1, L2)), rmChDiffSide(rmDiff(Fa, L2, L1)))
+  rule rmChDiffSide(decItems(L)) => #if L ==K .List #then rmChSame #else rmChDiffer #fi
+  rule rmChDiffSide(decStop(evStop(A:Answer))) => rmChUnknown(A)
+  rule rmChDiffSide(_) => rmChUnknown(unsupported(ticketUnbuilt())) [owise]   // rmDiff gives items or an answer: none reaches it
+  rule rmChSameAnd(rmChDiffer, _) => rmChDiffer
+  rule rmChSameAnd(rmChSame, S:RmChSame) => S
+  rule rmChSameAnd(rmChUnknown(_), rmChDiffer) => rmChDiffer
+  rule rmChSameAnd(rmChUnknown(A:Answer), rmChSame) => rmChUnknown(A)
+  rule rmChSameAnd(rmChUnknown(A:Answer), rmChUnknown(_)) => rmChUnknown(A)
+  rule rmChSameAnd(_, _) => rmChUnknown(unsupported(ticketUnbuilt())) [owise]   // rmChDiffSide's three forms: none reaches it
+  // The keys: k is bound where some entry's range holds it; two maps bind the same keys where each
+  // range of either is covered by the other's ranges, read from its lower bound up.
+  rule rmChHolder(_, .List) => rmChNoHit
+  rule rmChHolder(I, ListItem(ri(A, _, B, _, _, _)) L) => #if A <=Int I andBool I <Int B #then rmChUpTo(B) #else rmChHolder(I, L) #fi
+  rule rmChHolder(I, ListItem(_) L) => rmChHolder(I, L) [owise]
+  rule rmChHolds(L, I) => rmChHolder(I, L) =/=K rmChNoHit
+  rule rmChSameKeys(L1, L2) => rmChCoversAll(L1, L2) andBool rmChCoversAll(L2, L1)
+  rule rmChCoversAll(.List, _) => true
+  rule rmChCoversAll(ListItem(ri(A, _, B, _, _, _)) L, L2) => rmChCovers(A, B, L2) andBool rmChCoversAll(L, L2)
+  rule rmChCoversAll(ListItem(_) L, L2) => rmChCoversAll(L, L2) [owise]
+  rule rmChCovers(A, B, _) => true requires B <=Int A
+  rule rmChCovers(A, B, L) => rmChCoversFrom(rmChHolder(A, L), B, L) requires A <Int B
+  rule rmChCoversFrom(rmChUpTo(D), B, L) => rmChCovers(D, B, L)
+  rule rmChCoversFrom(rmChNoHit, _, _) => false
 
   // ================================================================ 12 (e). BUFFER (lane BUFFER)
   //
