@@ -257,7 +257,8 @@ fn total_equation(rhs: &str) -> String {
 /// element, which only `one-value` states though `c` owes no definedness. A default run takes the
 /// reading and records it once, and the step and the equation give `pair(c, c)`; a strict run
 /// stops at constructor-term-value-count, taking none; outside every run neither is used. With
-/// `c`'s one value written, nothing is read.
+/// `c`'s one value written, the binding reads nothing (the step's written `pair` rests on
+/// kk:t397's `functional-axiom`, granted to the strict run).
 #[test]
 fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_value() {
     let paired = r"pair{}(X:SortS{}, X:SortS{})";
@@ -276,7 +277,13 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("the equation applies");
     assert_eq!(result.term, both, "{result:#?}");
-    assert_eq!((scope.readings(), scope.opened()), (vec![ONE_VALUE], None));
+    // The step's right side also writes `pair`, which kk:t400's test selects and which is
+    // written `functional{}()`: the successor's count rests on kk:t397's `functional-axiom`,
+    // recorded beside the binding's `one-value` (`open_point::written_successor_count_stop`).
+    assert_eq!(
+        (scope.readings(), scope.opened()),
+        (vec![ONE_VALUE, FUNCTIONAL_AXIOM], None)
+    );
     drop(scope);
 
     let scope = ReadingScope::enter(ReadingMode::Strict);
@@ -324,9 +331,23 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
         &total_equation(paired),
     ]);
     let both = internal_term(&definition, "pair{}(c{}(), c{}())");
-    let scope = ReadingScope::enter(ReadingMode::Strict);
+    // The step's written `pair` (selected by kk:t400's test, written `functional{}()`) would
+    // stop a strict run at kk:t397 whatever `c` states; this contrast is about the binding used
+    // twice, so the step's own count is granted by kk:t397's `functional-axiom`, which the
+    // scope then records, and the equation records nothing.
+    let granted = k_rust_backend::open_point::NamedReadings::from_ids(&[
+        "kk:t397-functional-attribute-alone#functional-axiom",
+    ])
+    .expect("the reading is named");
+    let scope = ReadingScope::enter_named(ReadingMode::Strict, granted.clone());
     let (step, reached) = step_from(&definition, "f{}(c{}())");
     assert_eq!(reached, std::slice::from_ref(&both), "{step:#?}");
+    assert_eq!(
+        (scope.readings(), scope.opened()),
+        (vec![FUNCTIONAL_AXIOM], None)
+    );
+    drop(scope);
+    let scope = ReadingScope::enter_named(ReadingMode::Strict, granted);
     let result = simplify(
         &definition,
         &internal_term(&definition, "hc{}(c{}())"),
