@@ -78,16 +78,35 @@ nothing and the second {1}. kore.k computes it by section 5b's split at a left s
 head (KDC26), and again at x: rules [t423-condnf-split], [t13-condnf-cut-apart],
 [t14-condnf-decided], [t423-condnf-final]. Until CONDEND2 this control expected the interim
 unsupported("KK-WAVE0-L3-UNSTATED"), which kore.k no longer answered after KDC26.
-The strict end. stated-laws-only and constructors-unless-equated each give the conditioned list
-above (neither states c's injectivity here, and the argument reads nothing else of t396), and the
-other two readings give no model, so t396's point bears and the strict end is
-open("kk:t396-ctor-attribute-alone"). In default mode the end is the conditioned list, the
-[default_end] below (until rel53 the default was constructors-for-sort and the end nomodel("kk:t100-ctor-unit")).
+kk:t710-ctor-terms-finite (FINFOLLOW2, k-rust-a8's ruling Q1 of 2026-11-30, ruling (b) not
+narrowed). The models above are models under t710's one-step only. Under constructors-unless-equated
+(and constructors-for-sort) no junk is stated at c, S's one symbol that carries constructor{}():
+every element of S is a constructor term, built by c (an equation withholds only no confusion). Under
+t710's default generated (parameter constructor-terms-finite) every element of S is then the value of
+a finite term of the family's generators, whose leaves are elements of argument sorts outside the
+family; S has no sort hook, no domain value and no sort below it, so c is its only generator, and c
+takes S: no finite term is at S. e, x and r carry no constructor{}(), so they are no generators, and
+any element they denote is still a constructor term. No carrier is empty
+(introduction-to-matching-logic.tex:704-707; kk:t192-sort-no-constructor (1)), so under generated the
+theory has no model, under every reading of t400. Under one-step the argument above stands.
+The strict end. Under t710's one-step, stated-laws-only and constructors-unless-equated each give
+the conditioned list above (neither states c's injectivity here, and the argument reads nothing else
+of t396), and the other two readings give no model; under generated constructors-unless-equated
+gives no model too, and stated-laws-only, which states no no junk (t710 (5)), keeps the list. So t396's, t400's (below) and t710's points bear and the strict end is open on the
+three. In default mode (constructors-unless-equated, one-value, generated) the theory has no model:
+the [default_end] below is nomodel("kk:t710-ctor-terms-finite"), the entry whose reading's statement
+meets the non-empty carrier (kore.k section 3, rule t710-generated-no-base, before any step). Until
+FINFOLLOW2 the [default_end] was the conditioned list, read under one-step; until rel53 the default
+was constructors-for-sort and the end nomodel("kk:t100-ctor-unit").
 What this control kills. t396-constructors-for-sort-taken (MUTATIONS.toml) states c's one-way fact
 whatever sentences stand, and with it the no-model check (kore.k section 3, case (c)) gives
-nomodel("kk:t100-ctor-unit"), not this end. c's apart fact against another symbol is never asked
-here, c being the one symbol of S that carries constructor{}().
-t400's point under the decided t396 reading (T400SWEEP, k-rust-a8's open-set test of 2026-11-30).
+nomodel("kk:t100-ctor-unit"). Under the default end nomodel("kk:t710-ctor-terms-finite") that is no
+model as well, an end that does not differ by meaning, so since FINFOLLOW2 this control kills it by
+no value; its MUTATIONS row's record of the kill is a stale unit left for kink's measurement. c's
+apart fact against another symbol is never asked here, c being the one symbol of S that carries
+constructor{}().
+t400's point under the decided t396 reading (T400SWEEP, k-rust-a8's open-set test of 2026-11-30;
+read under t710's one-step, where the theory has models).
 Above, the conditioned list rests on c and x one element each, which under t400's default one-value
 the written axioms state and the reading states as well. Under at-least-one, t396 held at
 constructors-unless-equated, the at-most part of each written one-value axiom is an erratum (t400
@@ -108,11 +127,8 @@ readings of t400 (above), so that t400 bears is shown at the decided t396 readin
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor-terms-finite"]
 
 [default_end]
-finals = [
-  '''\and{SortS{}}(Lblc{}(Lblx{}(), Lblx{}()), \not{SortS{}}(Lblc{}(Lblr{}(), Lblx{}())))''',
-  '''\and{SortS{}}(Lblx{}(), \not{SortS{}}(Lblc{}(Lblr{}(), Lblx{}())), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(Lblr{}(), Lblx{}()), Lblc{}(Lblx{}(), Lblx{}()))))''',
-]
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
+nomodel = "kk:t710-ctor-terms-finite"
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value", constructor-terms-finite = "generated" }
