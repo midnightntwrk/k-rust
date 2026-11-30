@@ -401,7 +401,7 @@ fn semantic_input_round_trip(original: &Baseline) {
     assert!(
         !input
             .text()
-            .contains(kink_patch::repo::kink_crate("kink-patch").to_str().unwrap())
+            .contains(kink_patch::repo::kink_root().to_str().unwrap())
     );
     artifact_has_no_paths_or_measurements(&serde_json::from_str(input.text()).unwrap(), "");
     let (read, baseline) = SemanticInput::read(input.text()).unwrap();

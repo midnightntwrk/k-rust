@@ -8,8 +8,10 @@
 //! The hashed set ([`source_files`]), every path relative to the checkout's root:
 //! - `Cargo.toml`, `Cargo.lock` and `.cargo/config.toml` (the workspace, the resolved
 //!   dependencies, the build environment);
-//! - every crate directory of `crates/`, `kink/crates/` and [`EXTERNAL_CRATES`] (a directory with
-//!   a `Cargo.toml`): every file under it except its `tests`, `examples`, `benches` and
+//! - every crate directory of `kink/crates/` (a directory with a `Cargo.toml`) and every crate
+//!   [`LINKED_CRATES`] names (the crates outside kink that kink is built from; not all of
+//!   `crates/`, whose napi and wasm packages hold ignored build outputs a lived-in checkout has and
+//!   a fresh one has not): every file under it except its `tests`, `examples`, `benches` and
 //!   `proptest-regressions` directories, its README, license, notice and changelog files, and
 //!   any dot file, `target` or `node_modules` at any depth. That is each crate's sources, build
 //!   script, manifest and the data its sources embed (k-rust's `builtin` and `cparser`,
@@ -39,10 +41,24 @@ use std::{
 /// edit of a test does not rebuild every kink crate), and `KINK_REPO_ROOT` is refused.
 pub const BUILD_VARIABLE: &str = "KINK_BUILD_SOURCE_DIGEST";
 
-/// The crate directories outside `crates/` and `kink/crates/` that a kink crate is built from
-/// (kink-flow's `krs-unparse`). kink-campaign's `identity` test checks that every path
-/// dependency of a kink crate is in one of the three places.
-pub const EXTERNAL_CRATES: &[&str] = &["krs/crates/krs-unparse"];
+/// The crate directories outside `kink/crates/` that a kink crate is built from: the path
+/// dependencies of the kink crates (normal, build and dev) and theirs (normal and build),
+/// transitively, optional ones included. kink-campaign's `identity` test checks the list is exactly
+/// that closure.
+pub const LINKED_CRATES: &[&str] = &[
+    "crates/k-rust",
+    "crates/k-rust-backend",
+    "crates/k-rust-domain",
+    "crates/k-rust-fuzz",
+    "crates/k-rust-hook-validate",
+    "crates/k-rust-hook-wasmtime",
+    "crates/k-rust-hooks",
+    "crates/k-rust-hooks-abi",
+    "crates/k-rust-hooks-krypto",
+    "crates/k-rust-kore",
+    "crates/k-rust-regex",
+    "krs/crates/krs-unparse",
+];
 
 /// The directories of a crate that are not hashed whole (`tests` is hashed for its `.rs` files
 /// in a kink crate).
@@ -90,10 +106,8 @@ pub fn source_files(root: &Path) -> Result<Sources, String> {
         }
     }
     let mut crates = Vec::new();
-    for parent in ["crates", "kink/crates"] {
-        crates.extend(subdirectories(&root.join(parent)));
-    }
-    crates.extend(EXTERNAL_CRATES.iter().map(|path| root.join(path)));
+    crates.extend(subdirectories(&root.join("kink/crates")));
+    crates.extend(LINKED_CRATES.iter().map(|path| root.join(path)));
     for directory in crates {
         if !directory.join("Cargo.toml").is_file() {
             continue;

@@ -153,6 +153,5 @@ pub fn source_digest_of(root: &Path) -> Result<String, String> {
     source_digest::source_digest(root)
 }
 
-/// The path dependencies a kink crate may have outside `crates/` and `kink/crates/`, all of
-/// them in the hashed set.
-pub const EXTERNAL_CRATES: &[&str] = source_digest::EXTERNAL_CRATES;
+/// The crates outside `kink/crates/` that kink is built from, all of them in the hashed set.
+pub const LINKED_CRATES: &[&str] = source_digest::LINKED_CRATES;

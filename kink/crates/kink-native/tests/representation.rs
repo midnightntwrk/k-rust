@@ -897,7 +897,7 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
         digest,
     };
     passage::assert_pinned(
-        &kink_patch::repo::repo_root().to_path_buf(),
+        kink_patch::repo::repo_root(),
         &[
             passage(
                 "## Domain values",
@@ -999,7 +999,7 @@ fn the_passages_the_bytes_end_codec_rests_on_are_pinned() {
         )
     };
     passage::assert_pinned(
-        &kink_patch::repo::repo_root().to_path_buf(),
+        kink_patch::repo::repo_root(),
         &[
             strings(
                 "A K `String` is a sequence of code points too",

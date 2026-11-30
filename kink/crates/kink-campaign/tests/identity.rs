@@ -237,9 +237,9 @@ fn versioned(items: &Items) -> BTreeSet<(String, String)> {
     }
 }
 
-/// The directories of the path dependencies (normal, build and dev, of every target) a crate's
-/// manifest names, a `workspace = true` one through the workspace's `[workspace.dependencies]`.
-fn path_dependencies(directory: &Path) -> Vec<PathBuf> {
+/// The directories of the path dependencies (normal and build, and dev when `with_dev`, of every
+/// target, optional ones included) a crate's manifest names, a `workspace = true` one through the workspace's `[workspace.dependencies]`.
+fn path_dependencies(directory: &Path, with_dev: bool) -> Vec<PathBuf> {
     let workspace_table = cargo_toml(&workspace().join("Cargo.toml"));
     let shared = workspace_table["workspace"]["dependencies"]
         .as_table()
@@ -247,6 +247,9 @@ fn path_dependencies(directory: &Path) -> Vec<PathBuf> {
     let package = cargo_toml(&directory.join("Cargo.toml"));
     let mut tables = Vec::new();
     for kind in ["dependencies", "dev-dependencies", "build-dependencies"] {
+        if kind == "dev-dependencies" && !with_dev {
+            continue;
+        }
         tables.extend(package.get(kind).and_then(toml::Value::as_table));
         for target in package
             .get("target")
@@ -276,20 +279,14 @@ fn path_dependencies(directory: &Path) -> Vec<PathBuf> {
 }
 
 /// The source digest a test binary's `KINK_REPO_ROOT` guard compares (`kink_patch::repo`)
-/// covers `crates/`, `kink/crates/` and the crates `EXTERNAL_CRATES` names: every crate a kink
-/// crate is built from, transitively through path dependencies, is in one of them.
+/// covers `kink/crates/` and the crates `LINKED_CRATES` names, which are exactly the crates
+/// outside kink that a kink crate is built from: the path dependencies of the kink crates
+/// (normal, build and dev) and theirs (normal and build; a dev-dependency of k-rust is not linked
+/// into kink), transitively.
 #[test]
-fn every_path_dependency_of_kink_is_in_the_guards_source_digest() {
+fn the_guards_source_digest_covers_exactly_the_crates_kink_is_built_from() {
     let root = workspace().canonicalize().unwrap();
-    let covered = |directory: &Path| {
-        let relative = directory.strip_prefix(&root).unwrap();
-        let parent = relative.parent().unwrap_or(Path::new(""));
-        parent == Path::new("crates")
-            || parent == Path::new("kink/crates")
-            || kink_patch::repo::EXTERNAL_CRATES
-                .iter()
-                .any(|external| relative == Path::new(external))
-    };
+    let kink = root.join("kink/crates");
     let mut seen = BTreeSet::new();
     let mut queue: Vec<PathBuf> = members()
         .into_iter()
@@ -300,20 +297,28 @@ fn every_path_dependency_of_kink_is_in_the_guards_source_digest() {
         if !seen.insert(directory.clone()) {
             continue;
         }
-        assert!(
-            covered(&directory),
-            "{} is a path dependency of kink outside crates/ and kink/crates/; add it to \
-             EXTERNAL_CRATES in kink/crates/kink-patch/build/source_digest.rs",
-            directory.display()
-        );
-        queue.extend(path_dependencies(&directory));
+        let in_kink = directory.parent() == Some(kink.as_path());
+        queue.extend(path_dependencies(&directory, in_kink));
     }
-    for external in kink_patch::repo::EXTERNAL_CRATES {
-        assert!(
-            seen.contains(&root.join(external)),
-            "{external} is in EXTERNAL_CRATES but no kink crate is built from it"
-        );
-    }
+    let linked: BTreeSet<String> = seen
+        .iter()
+        .filter(|directory| directory.parent() != Some(kink.as_path()))
+        .map(|directory| {
+            directory
+                .strip_prefix(&root)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    let listed: BTreeSet<String> = kink_patch::repo::LINKED_CRATES
+        .iter()
+        .map(|path| (*path).to_owned())
+        .collect();
+    assert_eq!(
+        listed, linked,
+        "LINKED_CRATES of kink/crates/kink-patch/build/source_digest.rs is not the closure"
+    );
 }
 
 #[test]

@@ -179,7 +179,7 @@ const T_UNSAT_PASSAGES: [passage::Passage; 2] = [
 #[test]
 fn the_solver_reading_t_unsat_rests_on_is_pinned() {
     passage::assert_pinned(
-        &kink_patch::repo::repo_root().to_path_buf(),
+        kink_patch::repo::repo_root(),
         &T_UNSAT_PASSAGES,
     );
 }
