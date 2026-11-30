@@ -588,8 +588,8 @@ fn a_request_whose_definedness_depends_on_an_impure_application_is_refused() {
 }
 
 /// A `SET.Set` of `KItem`s, with `SortS`'s constructors `a`, `b` and `box(Int)` declared
-/// `constructor{}()` alone (no one-value sentence), the function `fn(S)` without an equation,
-/// and the hookless token sort `SortKey`, each injected into `KItem`.
+/// `constructor{}()` alone (no one-value sentence), the functions `fn(S)` and `fnInt(Int)`
+/// without an equation, and the hookless token sort `SortKey`, each injected into `KItem`.
 fn set_definition() -> BackendDefinition {
     let subsort = |sort: &str| {
         format!(
@@ -611,6 +611,7 @@ fn set_definition() -> BackendDefinition {
             symbol b{{}}() : SortS{{}} [constructor{{}}()]
             symbol box{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}()]
             symbol fn{{}}(SortS{{}}) : SortS{{}} [function{{}}()]
+            symbol fnInt{{}}(SortInt{{}}) : SortS{{}} [function{{}}()]
             hooked-sort SortSet{{}}
                 [hook{{}}("SET.Set"), unit{{}}(Lbl'Stop'Set{{}}()), element{{}}(LblSetItem{{}}()),
                  concat{{}}(Lbl'Unds'Set'Unds'{{}}())]
@@ -743,19 +744,44 @@ fn a_set_of_one_hooked_domain_value_twice_is_bottom_with_no_reading() {
     }
 }
 
-/// One `function{}()` application twice, `fn(a)`: D3 does not refute the set through it, and
-/// nothing else decides it, so the atom stays, reading nothing and stopping no strict scope.
+/// One `function{}()` application twice at a hooked domain value, `fnInt(1)`: a function has at
+/// most one value at each element of its arguments (kk:t244's bound, the attribute's
+/// convention), and `1` is one element, so the two items share their element or are both empty
+/// (`fnInt` has no equation and may be partial), and either way the set is `\bottom`, with no
+/// reading, in either mode.
 #[test]
-fn a_set_of_one_function_application_twice_is_not_refuted_by_its_elements() {
+fn a_set_of_one_function_application_twice_is_bottom_with_no_reading() {
     let definition = set_definition();
-    let subject = set_of(&["fn{}(a{}())", "fn{}(a{}())"]);
+    let application = r#"fnInt{}(\dv{SortInt{}}("1"))"#;
+    let subject = set_of(&[application, application]);
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         assert_eq!(
             decide_in(&definition, &subject, mode),
-            (Some(defined(&definition, &subject)), vec![], None),
+            (Some(Predicate::False), vec![], None),
             "{mode:?}"
         );
     }
+}
+
+/// One `function{}()` application twice at a constructor term, `fn(a)`: the function asks
+/// nothing of its own, but it has at most one value only at each element of its argument, and
+/// `a` is one element only under kk:t400-ctor-functional's `one-value`, which a default-mode
+/// scope records for the `\bottom` and at which a strict one stops, keeping the atom.
+#[test]
+fn a_set_of_one_function_application_twice_at_a_constructor_reads_its_one_value() {
+    let definition = set_definition();
+    let subject = set_of(&["fn{}(a{}())", "fn{}(a{}())"]);
+    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Default);
+    assert_eq!(decided, Some(Predicate::False), "{subject}");
+    assert_eq!(readings, [ONE_VALUE]);
+    assert_eq!(opened, None);
+    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    assert!(
+        decided.is_none_or(|decided| decided == defined(&definition, &subject)),
+        "strict: {subject}"
+    );
+    assert_eq!(readings, []);
+    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT));
 }
 
 /// A constructor term and a function application, `a` and `fn(a)`: no equation states `fn`'s

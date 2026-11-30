@@ -1407,7 +1407,9 @@ fn literal_collection(
 /// - Two elements that are one ground term each denoting at most one element share it, so
 ///   the set is `\bottom` ([`at_most_one_element`]: a hooked domain value needs no reading, a
 ///   hookless literal reads kk:t440-hookless-token-dv's sentence (b), a constructor no
-///   sentence gives one value reads kk:t400-ctor-functional's `one-value`).
+///   sentence gives one value reads kk:t400-ctor-functional's `one-value`, and a `function{}()`
+///   application needs none of its own, kk:t244's bound giving it at most one value at each
+///   element of its arguments).
 /// - Otherwise the condition holds where every pair is apart
 ///   (`definedness::elements_are_apart`, which reads sentence (a) of kk:t440 where a pair is
 ///   apart only at two hookless literals). Where a pair's apartness may rest on a free
@@ -1461,14 +1463,16 @@ fn set_items_decision_in_scope(
 /// Whether `term` is ground and denotes at most one element, asking the readings that state it
 /// where it rests on them: a domain value of a hooked sort needs none; a hookless literal reads
 /// kk:t440-hookless-token-dv's sentence (b) (`hookless::decides`); a sort injection of such a
-/// term is one; an application of a symbol that is not `function{}()` at such arguments is one
-/// where the symbol's attributes give it at most one value (`SymbolAttributes::has_one_value`,
-/// which reads kk:t400-ctor-functional's `one-value` at a constructor no sentence gives one
-/// value, and kk:t397's `functional-axiom` where the attribute alone states it). A `function{}()`
-/// application is left out (ruling a8 for this step: its at most one value, the bound of
-/// kk:t244-eq-many-valued-no-functional, refutes nothing here), and so are a variable, a
-/// collection and a conjunction. `false` where any part is not so: the caller leaves its
-/// decision open.
+/// term is one; an application at such arguments is one where the symbol's attributes give it
+/// at most one value (`SymbolAttributes::has_one_value`, which reads kk:t400-ctor-functional's
+/// `one-value` at a constructor no sentence gives one value, and kk:t397's `functional-axiom`
+/// where the attribute alone states it). A `function{}()` symbol needs no reading of its own:
+/// its at most one value at each element of its arguments is the attribute's convention, the
+/// bound of kk:t244-eq-many-valued-no-functional (ruling a8), so as for a hooked domain value
+/// only its arguments may ask one. A partial function changes nothing: an application that
+/// denotes no element empties its `SetItem`, and the set is `\bottom` as where it denotes one.
+/// A variable, a collection and a conjunction are left out. `false` where any part is not so:
+/// the caller leaves its decision open.
 fn at_most_one_element(term: &Term) -> bool {
     match term.kind() {
         TermKind::DomainValue { .. } => {
@@ -1478,8 +1482,7 @@ fn at_most_one_element(term: &Term) -> bool {
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            !symbol.attributes.declared_function()
-                && arguments.iter().all(at_most_one_element)
+            arguments.iter().all(at_most_one_element)
                 && symbol
                     .attributes
                     .has_one_value(crate::term::OneValue::AtMost)
