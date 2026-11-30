@@ -303,7 +303,8 @@ impl BinaryOperation {
 }
 
 /// The operands of a binary Float operation of which one is binary32 and the other binary64, in
-/// their argument order.
+/// their argument order (a hook of [`MIXED_FORMAT_HOOKS`] at two formats is the registry's open
+/// point float-arith-mixed-formats instead, [`mixed_formats`]).
 ///
 /// `domains.md` names no format for such an operation's result. IEEE 754 defines an operation as
 /// its exact result rounded once to a destination format and leaves the destination of operands
@@ -350,15 +351,20 @@ impl MixedPair {
 
 /// The binary32 and binary64 operands of `hook` applied to `arguments`, when `hook` is one of the
 /// Float-valued binary hooks the backend evaluates (`+Float`, `-Float`, `*Float`, `/Float`,
-/// `minFloat`, `maxFloat`) and the evaluator reads its two arguments as one binary32 and one
-/// binary64 value; `None` otherwise.
+/// `minFloat`, `maxFloat`) but those of [`MIXED_FORMAT_HOOKS`], and the evaluator reads its two
+/// arguments as one binary32 and one binary64 value; `None` otherwise.
 ///
 /// The arguments are read exactly as the evaluator reads them (`read_operands`), and the pair is
 /// the one the evaluator widens (`KFloat::binary`), so every application on which the evaluator
-/// takes the binary64 reading is named here, whatever spelling its operands use. Comparisons are
-/// not named: they need no destination format.
+/// takes the binary64 reading is named here, whatever spelling its operands use. A hook of
+/// [`MIXED_FORMAT_HOOKS`] is not named: at two formats it is the open point
+/// float-arith-mixed-formats, a registry reading ([`mixed_formats`]), and the evaluator widens
+/// nothing there. Comparisons are not named: they need no destination format.
 pub(crate) fn mixed_destination(hook: &str, arguments: &[Term]) -> Option<MixedPair> {
     BinaryOperation::of(hook)?;
+    if MIXED_FORMAT_HOOKS.contains(&hook) {
+        return None;
+    }
     let Ok(Some((Operand::Computed(left), Operand::Computed(right)))) =
         read_operands(hook, arguments)
     else {
@@ -412,8 +418,8 @@ pub(crate) fn evident_format(
     };
     match term.kind() {
         TermKind::Injection { term, .. } => format(term),
-        TermKind::DomainValue { sort, value } if sort.is_builtin(BuiltinSort::Float) => {
-            let text = value.as_utf8().ok()?;
+        TermKind::DomainValue { .. } => {
+            let text = float_text(term)?;
             is_float_syntax(text).then(|| split_token(text).1).flatten()
         }
         TermKind::Application {
@@ -1854,6 +1860,9 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
     let Some((left, right)) = read_operands(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    if MIXED_FORMAT_HOOKS.contains(&hook) && left.format() != right.format() {
+        return mixed_formats(hook, &left.format(), &right.format(), &arguments[1]);
+    }
     let (Operand::Computed(left), Operand::Computed(right)) = (&left, &right) else {
         // `+Float`, `-Float`, `*Float` and `/Float` round their exact result to the format;
         // `minFloat` and `maxFloat` are exact, but not yet computed there either.
@@ -1883,6 +1892,53 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
     }
     at_zero_operand_signs(&operands, result, |operands| {
         binary_value(hook, operation, operands[0], operands[1])
+    })
+}
+
+/// The hooks whose application to operands of two different formats is the open point
+/// float-arith-mixed-formats ([`mixed_formats`]): exactly those kk:t145-float-arith-two-formats'
+/// ruling names (its `hook` list, today `FLOAT.add` alone). Every site that asks whether a hook
+/// is at that point reads this list: the evaluator ([`binary`]), the class `float-destination`
+/// ([`mixed_destination`], which names the other binary hooks), and the load's warning. A hook
+/// the entry adds is added here, and evaluated where its operands are read: one the evaluator
+/// already reads through [`binary`] needs nothing more; another (`%Float`, `^Float`,
+/// `atan2Float`) asks [`mixed_formats`] after reading its two operands.
+pub const MIXED_FORMAT_HOOKS: &[&str] = &["FLOAT.add"];
+
+/// A hook of [`MIXED_FORMAT_HOOKS`] (`hook`) over operands of the two different formats
+/// `left` and `right`: the open point float-arith-mixed-formats
+/// (kk:t145-float-arith-two-formats), read as `super::at_open_point` says, at the second operand
+/// `at`. No sentence names the format of such a result, nor says there is none. The registry's
+/// decided reading `some-value` states that the application has a value, a Float of a format
+/// the text does not name: one value, which no text names, so krust leaves the application
+/// unevaluated, defined wherever its arguments are (a default-mode run takes the reading and
+/// records it); a strict run stops at the application, and work that holds in every reading
+/// withholds. `rest` states nothing (some Float or none, as each interpretation gives), so the
+/// application is left unevaluated with its definedness unknown there. Whether either format is
+/// one the backend computes is not read: no reading needs a value computed.
+fn mixed_formats(
+    hook: &str,
+    left: &FloatFormat,
+    right: &FloatFormat,
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::SOME_VALUE;
+    let point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || match reading? {
+        SOME_VALUE => Some(super::Stated::Answer(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "{hook} of a Float of the format {left} and one of the format {right} is at \
+                     the open point {point}, whose reading some-value gives it a value of a \
+                     format the text does not name (kk:t145-float-arith-two-formats)"
+                ),
+                defined: super::arguments_defined(),
+                defined_at_defined_arguments: true,
+                point: Some(point),
+            },
+        ))),
+        _ => None,
     })
 }
 
@@ -2505,12 +2561,17 @@ fn read_float<'a>(hook: &str, term: &'a Term) -> HookResult<Option<Operand<'a>>>
     KFloat::parse(hook, value)
 }
 
-/// The text of `term` when it is a domain value of the builtin `Float` sort.
+/// The text of `term` when it is a domain value of a sort whose elements are the Floats: the
+/// sort of the builtin's KORE name, or any sort the definition of the hook application under
+/// evaluation hooks `FLOAT.Float` ([`super::reads_as_builtin`]). A sort's elements are its
+/// hook's, whatever it is named (kk:t405-hook-attribute D), so `\dv{SortF{}}("0.1")` at a sort
+/// `SortF` hooked `FLOAT.Float` is the binary64 datum nearest 0.1, as `\dv{SortFloat{}}("0.1")`
+/// is where `SortFloat` carries that hook. Every `FLOAT` reader reads through here.
 fn float_text(term: &Term) -> Option<&str> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    if !sort.is_builtin(BuiltinSort::Float) {
+    if !super::reads_as_builtin(sort, BuiltinSort::Float, DomainKind::Float) {
         return None;
     }
     value.as_utf8().ok()
@@ -2547,18 +2608,24 @@ fn overflowed_arguments(arguments: &[Term]) -> Option<Vec<Term>> {
             if !is_above_range_operand(argument) {
                 return Some(argument.clone());
             }
-            // `float_text` holds only at `SortFloat`, so the infinity, of any format, is a value
-            // of the `FLOAT` hooks' own sort, built by their one route, `canonical_float_term`.
+            // The infinity, of any format, is an element of the literal's own sort, a sort whose
+            // elements are the Floats (`float_text`), built by the hooks' one route: an operand
+            // the hook reads, not its result, so the evaluation entry places nothing here.
+            let TermKind::DomainValue { sort, .. } = argument.kind() else {
+                return None;
+            };
             let text = canonical_float_text(float_text(argument)?).ok()?;
             let infinity = k_rust_domain::float::above_range_overflow_text(&text)?;
-            Some(canonical_float_term(infinity))
+            Some(canonical_float_term_at(*sort, infinity))
         })
         .collect()
 }
 
 /// A `Float` value of the hooks, at `SortFloat`, with the `Float` kind of the `FLOAT` hooks'
-/// builtin: the evaluation entry compares it with the kind the definition gives `SortFloat`, so
-/// it is a value only where `SortFloat` is hooked `FLOAT.Float`. Its text, `canonical_f32` or
+/// builtin. The evaluation entry places it at the application's declared result sort where the
+/// definition hooks that sort `FLOAT.Float` under another name (`super::at_declared_domain`),
+/// and elsewhere compares it with the kind the definition gives `SortFloat`, so that it is a
+/// value only at a sort whose elements are the Floats. Its text, `canonical_f32` or
 /// `canonical_f64`, is the canonical text of its value by construction, so the canonicalizer is
 /// not run again.
 fn float_term(value: KFloat) -> Term {
@@ -2604,12 +2671,18 @@ pub(super) fn non_finite_of(term: &Term) -> Option<&'static str> {
 /// The `Float` value of the hooks whose text `canonical` is canonical already (a `KFloat`'s
 /// token, or the canonicalizer's infinity of an above-range literal of any format), at
 /// `SortFloat` with the `Float` kind, as at [`float_term`].
+///
+/// A result is built here at `SortFloat` and placed by the evaluation entry at the
+/// application's declared result sort where that is another sort hooked `FLOAT.Float`
+/// (`super::at_declared_domain`): the hook's value is an element of its declared sort.
 fn canonical_float_term(canonical: String) -> Term {
-    Term::domain_value_of_canonical(
-        DomainKind::Float,
-        Sort::builtin(BuiltinSort::Float),
-        canonical,
-    )
+    canonical_float_term_at(Sort::builtin(BuiltinSort::Float), canonical)
+}
+
+/// [`canonical_float_term`] at `sort`, a sort whose elements are the Floats (`float_text`): the
+/// one construction route of the `FLOAT` hooks' domain values.
+fn canonical_float_term_at(sort: Sort, canonical: String) -> Term {
+    Term::domain_value_of_canonical(DomainKind::Float, sort, canonical)
 }
 
 fn invalid_token(hook: &str, token: &str) -> BuiltinError {
@@ -3347,6 +3420,106 @@ mod tests {
                 UnsupportedHookReason::ArgumentOutOfRange { .. }
             ))
         ));
+    }
+
+    /// A hook of `MIXED_FORMAT_HOOKS` (`+Float`, the hook kk:t145-float-arith-two-formats names)
+    /// at operands of two different formats, of formats the backend computes or not, in either
+    /// order, is the open point float-arith-mixed-formats. A default-mode run takes the
+    /// registry's default `some-value`, records it and leaves the application unevaluated, a
+    /// value of a format no text names, defined at defined arguments; a strict run stops there;
+    /// a strict run granted `some-value` takes it; work in no scope withholds, recording
+    /// nothing. The other binary hooks at two formats, and `+Float` at one format, read no part
+    /// of this point.
+    #[test]
+    fn arithmetic_at_two_formats_reads_float_arith_mixed_formats() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            NamedReadings, ParameterReading, ReadingMode, ReadingScope, SOME_VALUE,
+        };
+        let point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
+        let some_value = |result: &BuiltinResult| {
+            matches!(
+                result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    point: Some(found),
+                    defined_at_defined_arguments: true,
+                    ..
+                }) if *found == point
+            )
+        };
+        let granted =
+            NamedReadings::from_ids(&["kk:t145-float-arith-two-formats#some-value"]).unwrap();
+        for hook in MIXED_FORMAT_HOOKS {
+            for (left, right) in [
+                ("1.0f", "1.0"),
+                ("1.0", "1.0f"),
+                ("0.1f", "0.0"),
+                ("NaNf", "Infinity"),
+                ("1.0p113x15", "1.0"),
+                ("1.0p2x2", "1.0p3x2"),
+            ] {
+                let arguments = [float(left), float(right)];
+                let evaluation = || evaluate(hook, &arguments);
+                match in_mode(ReadingMode::Default, evaluation) {
+                    Ok((result, readings)) => {
+                        assert!(some_value(&result), "{hook}({left}, {right}): {result:?}");
+                        assert_eq!(
+                            readings,
+                            [ParameterReading::of(point, SOME_VALUE)],
+                            "{hook}({left}, {right})"
+                        );
+                    }
+                    Err(stopped) => panic!("{hook}({left}, {right}): default stopped at {stopped}"),
+                }
+                assert_eq!(
+                    in_mode(ReadingMode::Strict, evaluation).err(),
+                    Some(point),
+                    "{hook}({left}, {right}) strict"
+                );
+                let run = ReadingScope::enter_named(ReadingMode::Strict, granted.clone());
+                match in_mode(ReadingMode::Strict, evaluation) {
+                    Ok((result, readings)) => {
+                        assert!(some_value(&result), "{hook}({left}, {right}) granted");
+                        assert_eq!(readings, [ParameterReading::of(point, SOME_VALUE)]);
+                    }
+                    Err(stopped) => panic!("{hook}({left}, {right}) granted stopped at {stopped}"),
+                }
+                drop(run);
+                let result = evaluation().expect("work in no scope");
+                assert!(
+                    matches!(
+                        result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            point: Some(found),
+                            defined: false,
+                            ..
+                        }) if found == point
+                    ),
+                    "{hook}({left}, {right}) in no scope: {result:?}"
+                );
+            }
+        }
+        // The other binary hooks at two formats, and `+Float` at one, read nothing of it.
+        for (hook, left, right) in [
+            ("FLOAT.sub", "0.1f", "2.0"),
+            ("FLOAT.mul", "2.0", "0.1f"),
+            ("FLOAT.div", "0.1f", "2.0"),
+            ("FLOAT.min", "0.1f", "2.0"),
+            ("FLOAT.max", "2.0", "0.1f"),
+            ("FLOAT.add", "1.0f", "1.0f"),
+        ] {
+            let arguments = [float(left), float(right)];
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let (_, readings) = in_mode(mode, || evaluate(hook, &arguments))
+                    .unwrap_or_else(|stop| panic!("{hook}({left}, {right}) stopped at {stop}"));
+                assert!(
+                    readings
+                        .iter()
+                        .all(|reading| reading.parameter != point.parameter_name()),
+                    "{hook}({left}, {right}): {readings:?}"
+                );
+            }
+        }
     }
 
     /// `Float2Int` of NaN or an infinity, in every format (one the backend does not compute
@@ -4126,7 +4299,7 @@ mod tests {
         let above = [float("1.0e400"), float("-1.0e400")];
         assert!(!float2int_tie(&above[..1]));
         assert!(!signed_zeros("FLOAT.min", &above));
-        assert!(mixed_destination("FLOAT.add", &[float("1.0e400"), float("1.0f")]).is_none());
+        assert!(mixed_destination("FLOAT.min", &[float("1.0e400"), float("1.0f")]).is_none());
         // MAX, and a spelling between MAX and the threshold, are values.
         for token in ["1.7976931348623157e308", "1.7976931348623158e308"] {
             assert_eq!(computed(&float(token)).as_f64(), f64::MAX, "{token}");
@@ -4563,22 +4736,30 @@ mod tests {
     }
 
     /// `mixed_destination` names exactly the pairs the evaluator reads as one binary32 and one
-    /// binary64 operand: every spelling of each format, in both orders, for the six Float-valued
-    /// binary hooks; not one format, not a comparison, not a symbolic operand, and not a format
-    /// the evaluator does not read.
+    /// binary64 operand: every spelling of each format, in both orders, for the Float-valued
+    /// binary hooks but those of `MIXED_FORMAT_HOOKS`; not one format, not a comparison, not a
+    /// symbolic operand, and not a format the evaluator does not read. A hook of
+    /// `MIXED_FORMAT_HOOKS` is not named (moved: `+Float` was; at two formats it is the
+    /// registry's point float-arith-mixed-formats, decided `some-value`, and the evaluator
+    /// widens nothing there).
     #[test]
     fn mixed_destination_names_exactly_the_pairs_the_evaluator_widens() {
         let binary32 = ["0.1f", "0.1F", "0.1p24x8", "0.1p024x008", "0.1P24X8"];
         let binary64 = ["2.0", "2.0d", "2.0D", "2.0p53x11", "2.0p053x0011"];
-        let hooks = [
-            "FLOAT.add",
+        assert_eq!(MIXED_FORMAT_HOOKS, ["FLOAT.add"]);
+        for hook in MIXED_FORMAT_HOOKS {
+            assert!(
+                mixed_destination(hook, &[float("0.1f"), float("2.0")]).is_none(),
+                "{hook}"
+            );
+        }
+        for hook in [
             "FLOAT.sub",
             "FLOAT.mul",
             "FLOAT.div",
             "FLOAT.min",
             "FLOAT.max",
-        ];
-        for hook in hooks {
+        ] {
             for single in binary32 {
                 for double in binary64 {
                     for (left, right) in [(single, double), (double, single)] {
@@ -4823,5 +5004,115 @@ mod tests {
                 Ok((BuiltinResult::Value(_), readings)) if !readings.is_empty()
             ));
         }
+    }
+
+    /// A definition whose Floats are the sort `SortF`, hooked `FLOAT.Float`, with no sort named
+    /// `SortFloat`, and the arithmetic and a comparison declared over it (c505 and c510's shape).
+    const RENAMED_FLOAT: &str = r#"[]
+module MAIN
+  hooked-sort SortF{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  hooked-symbol add{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.add")]
+  hooked-symbol sub{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.sub")]
+  hooked-symbol mul{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.mul")]
+  hooked-symbol div{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.div")]
+  hooked-symbol neg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg")]
+  hooked-symbol lt{}(SortF{}, SortF{}) : SortBool{} [function{}(), hook{}("FLOAT.lt")]
+endmodule []"#;
+
+    /// kk:t405-hook-attribute: a sort hooked `FLOAT.Float` is the Floats whatever it is named, as
+    /// a sort hooked `INT.Int` is the integers. The `FLOAT` hooks read a `\dv` of `SortF` as the
+    /// Float it writes and give their value at the application's declared sort, `SortF`, so that
+    /// c510's four exact results are data of `SortF`, c505's inexact `0.1 + 0.2` asks
+    /// float-inexact-arithmetic-rounding as at `SortFloat` (a default-mode run records
+    /// `nearest-even`, a strict one stops), an above-range operand is the infinity of its sort,
+    /// and a comparison of two `SortF` values is a Boolean.
+    #[test]
+    fn float_hooks_read_and_write_a_float_sort_of_another_name() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::evaluation::EvaluationMode;
+        use crate::open_point::{NEAREST_EVEN, ParameterReading, ReadingMode};
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        let syntax = parse_definition(RENAMED_FLOAT).expect("the definition parses");
+        let definition = crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the definition loads");
+        let term = |pattern: &str| {
+            definition
+                .internalize_term(&parse_pattern(pattern).expect("the pattern parses"), &[])
+                .unwrap_or_else(|error| panic!("{pattern}: {error}"))
+        };
+        let f = |text: &str| term(&format!(r#"\dv{{SortF{{}}}}("{text}")"#));
+        let sort_f = Sort::simple("SortF");
+        let facts = &definition;
+        let evaluation = |hook: &'static str, arguments: Vec<Term>, result: Sort| {
+            move || -> HookResult<BuiltinResult> {
+                match super::super::evaluate_declared(
+                    hook,
+                    &arguments,
+                    &result,
+                    false,
+                    facts,
+                    EvaluationMode::Execution,
+                    None,
+                ) {
+                    Ok(Ok(result)) => Ok(result),
+                    Ok(Err(failure)) => Err(failure.into()),
+                    Err(stop) => Err(stop.into()),
+                }
+            }
+        };
+        for (hook, [left, right], expected) in [
+            ("FLOAT.add", ["1.5", "2.25"], "3.75"),
+            ("FLOAT.sub", ["1.0", "3.5"], "-2.5"),
+            ("FLOAT.mul", ["3.0f", "0.5f"], "1.5f"),
+            ("FLOAT.div", ["1.0", "4.0"], "0.25"),
+        ] {
+            let evaluate = evaluation(hook, vec![f(left), f(right)], sort_f);
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, &evaluate),
+                    Ok((BuiltinResult::Value(f(expected)), Vec::new())),
+                    "{hook}({left}, {right}) {mode:?}"
+                );
+            }
+        }
+        let inexact = evaluation("FLOAT.add", vec![f("0.1"), f("0.2")], sort_f);
+        assert_eq!(
+            in_mode(ReadingMode::Default, &inexact),
+            Ok((
+                BuiltinResult::Value(f("0.3000000000000000444089209850062616169452667236328125")),
+                vec![ParameterReading::of(
+                    OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
+                    NEAREST_EVEN
+                )]
+            ))
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Strict, &inexact),
+            Err(OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING)
+        );
+        let (above, _) = in_mode(
+            ReadingMode::Default,
+            evaluation("FLOAT.add", vec![f("1.0e400"), f("1.0")], sort_f),
+        )
+        .expect("an above-range operand overflows");
+        assert_eq!(above, BuiltinResult::Value(f("Infinity")));
+        let (negated, _) = in_mode(
+            ReadingMode::Default,
+            evaluation("FLOAT.neg", vec![f("2.5")], sort_f),
+        )
+        .expect("a negation");
+        assert_eq!(negated, BuiltinResult::Value(f("-2.5")));
+        let (less, _) = in_mode(
+            ReadingMode::Default,
+            evaluation(
+                "FLOAT.lt",
+                vec![f("1.0"), f("2.0")],
+                Sort::builtin(BuiltinSort::Bool),
+            ),
+        )
+        .expect("a comparison");
+        assert_eq!(less, BuiltinResult::Value(bool_term(true)));
     }
 }

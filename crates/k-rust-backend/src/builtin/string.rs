@@ -870,8 +870,10 @@ fn ord(arguments: &[Term]) -> HookResult<BuiltinResult> {
     )))))
 }
 
-/// The token's code points as a `String`. A `Bytes` payload holds one byte per code point, every
-/// other payload their UTF-8 (`kore::string::LiteralEncoding`).
+/// The token's code points as a `String`. A payload stores them in the encoding of its sort's
+/// name (`kore::string::LiteralEncoding::of_domain_value`): one byte per code point at
+/// `SortBytes`, their UTF-8 at every other name, a sort hooked `BYTES.Bytes` under another name
+/// included. So the encoding is read off the name here, not the hook.
 fn token_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.token2string", arguments, 1)?;
     let TermKind::DomainValue { sort, value } = arguments[0].kind() else {
@@ -1049,16 +1051,19 @@ fn saturating_i64(value: &BigInt) -> i64 {
     })
 }
 
-/// A `String` domain value's code points, stored as UTF-8 (`kore::string::LiteralEncoding`).
-/// Every reader stores them so; a payload built otherwise is not a `String` value these hooks
-/// evaluate.
+/// A `String` domain value's code points, stored as UTF-8 (`kore::string::LiteralEncoding`), at
+/// every sort the definition under evaluation hooks `STRING.String` (kk:t405-hook-attribute D:
+/// such a sort is the Strings whatever its name, `super::reads_as_builtin`, as for Int and
+/// Float). Every reader stores them so; a payload built otherwise is not a `String` value these
+/// hooks evaluate.
 pub(super) fn read_string(term: &Term) -> Option<&str> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    sort.is_builtin(BuiltinSort::String)
-        .then(|| value.as_utf8().ok())
-        .flatten()
+    if !super::reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
+        return None;
+    }
+    value.as_utf8().ok()
 }
 
 fn string_term(value: impl AsRef<str>) -> Term {
@@ -2563,5 +2568,67 @@ mod tests {
                 "{text:?}"
             );
         }
+    }
+
+    /// A definition whose Strings are the sort `SortS`, hooked `STRING.String`, with no sort
+    /// named `SortString`.
+    const RENAMED_STRING: &str = r#"[]
+module MAIN
+  hooked-sort SortS{} [hook{}("STRING.String"), hasDomainValues{}()]
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortK{} []
+  hooked-symbol concat{}(SortS{}, SortS{}) : SortS{} [function{}(), total{}(), hook{}("STRING.concat")]
+  hooked-symbol length{}(SortS{}) : SortInt{} [function{}(), total{}(), hook{}("STRING.length")]
+  hooked-symbol log{}(SortS{}) : SortK{} [function{}(), total{}(), hook{}("IO.logString")]
+endmodule []"#;
+
+    /// kk:t405-hook-attribute D: a sort hooked `STRING.String` is the Strings whatever it is
+    /// named. The `STRING` hooks read a `\dv` of `SortS` as the code points it writes and give
+    /// their value at the application's declared sort, and `IO.logString` logs it. Before the
+    /// readers keyed on the hook each application was left unevaluated (not applicable).
+    #[test]
+    fn string_hooks_read_and_write_a_string_sort_of_another_name() {
+        use crate::evaluation::EvaluationMode;
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        let syntax = parse_definition(RENAMED_STRING).expect("the definition parses");
+        let definition = crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the definition loads");
+        let term = |pattern: &str| {
+            definition
+                .internalize_term(&parse_pattern(pattern).expect("the pattern parses"), &[])
+                .unwrap_or_else(|error| panic!("{pattern}: {error}"))
+        };
+        let s = |text: &str| term(&format!(r#"\dv{{SortS{{}}}}("{text}")"#));
+        let evaluate = |hook: &str, arguments: Vec<Term>, result: Sort| {
+            match super::super::evaluate_declared(
+                hook,
+                &arguments,
+                &result,
+                true,
+                &definition,
+                EvaluationMode::Execution,
+                None,
+            ) {
+                Ok(Ok(result)) => result,
+                Ok(Err(failure)) => panic!("{hook}: {failure:?}"),
+                Err(stop) => panic!("{hook}: stopped: {stop:?}"),
+            }
+        };
+        assert_eq!(
+            evaluate("STRING.concat", vec![s("ab"), s("é")], Sort::simple("SortS")),
+            BuiltinResult::Value(s("abé"))
+        );
+        assert_eq!(
+            evaluate("STRING.length", vec![s("aé")], Sort::builtin(BuiltinSort::Int)),
+            BuiltinResult::Value(int_term(2.into()))
+        );
+        // `IO.logString` is no hook `evaluate_declared` takes: its reader, in the definition's
+        // sort scope as the evaluation entry opens one.
+        let _sorts = super::super::HookSorts::enter(Some(definition.sort_table()));
+        assert_eq!(
+            super::super::io_log_string(&[s("hé")]).expect("a log"),
+            BuiltinResult::Effect(super::super::BuiltinEffect::UserLog("hé".into()))
+        );
     }
 }

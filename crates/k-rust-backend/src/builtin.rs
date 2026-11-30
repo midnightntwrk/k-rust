@@ -44,6 +44,7 @@ pub(crate) use bytes::constant_marks_part;
 pub(crate) use collection_item::{Operand as CollectionOperand, read as read_collection_item};
 pub use declaration_facts::DeclarationFacts;
 
+pub use float::MIXED_FORMAT_HOOKS;
 pub(crate) use float::{evident_format, evident_mixed_formats};
 pub use hook_signature::{CollectionShape, SortFacts, misfit as collection_hook_misfit};
 pub(crate) use hook_signature::{LoadedSorts, render as render_sort};
@@ -806,8 +807,10 @@ pub enum HookOutcome<'a> {
 ///   classification ([`evaluate_composed`], `member_order`) and notes no mark for them; outside
 ///   an execution the class leaves the application unevaluated as defined.
 /// - `FloatDestination`: `+Float`, `-Float`, `*Float`, `/Float`, `minFloat` and `maxFloat` over a
-///   binary32 and a binary64 operand are the exact result rounded to some destination format,
-///   which no text names (`float::mixed_destination`, the reading the evaluator widens).
+///   binary32 and a binary64 operand, but those of [`MIXED_FORMAT_HOOKS`], are the exact result
+///   rounded to some destination format, which no text names (`float::mixed_destination`, the
+///   reading the evaluator widens). (A hook of [`MIXED_FORMAT_HOOKS`] at two formats is no
+///   class: it is the open point float-arith-mixed-formats, a registry reading.)
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
 ///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`). (A
 ///   zero result of `+Float` or `-Float` is no class: it is the point zero-result-sign of
@@ -1884,6 +1887,13 @@ fn misread_by_name(argument: &Term, facts: &dyn DeclarationFacts<Sort = Sort>) -
 /// injection into a supersort). Anywhere else the builtin's value is outside the declared result
 /// sort and the application has no value there; the result-sort checks after the placement
 /// decide it (`of_their_sorts_kinds_but`, `member_of_result`).
+///
+/// The placed value writes the same code points as the built one, stored in the encoding of
+/// the declared sort's name (`LiteralEncoding::of_domain_value`), as a load stores a literal of
+/// that sort: a `Bytes` result built at `SortBytes` holds one byte per code point, and at a sort
+/// of another name hooked `BYTES.Bytes` the UTF-8 of those code points. Each sort so has one
+/// payload per value, and the placed result is the term its literal loads as. Every other
+/// kind's payload is UTF-8 at every name, so it is unchanged.
 fn at_declared_domain(
     value: &Term,
     result_sort: &Sort,
@@ -1896,8 +1906,29 @@ fn at_declared_domain(
         return None;
     }
     let kind = DomainKind::named(sort)?;
-    (facts.domain_kind(result_sort) == Some(kind))
-        .then(|| Term::domain_value_of_canonical(kind, *result_sort, text.clone()))
+    if facts.domain_kind(result_sort) != Some(kind) {
+        return None;
+    }
+    let (built, declared) = (payload_encoding(sort), payload_encoding(result_sort));
+    let text = if built == declared {
+        text.clone()
+    } else {
+        declared.store(&built.code_points(text))?
+    };
+    Some(Term::domain_value_of_canonical(kind, *result_sort, text))
+}
+
+/// The encoding a domain value of `sort` stores its code points in, chosen by the sort's name as
+/// every KORE reader and writer chooses it (`kore::string::LiteralEncoding::of_domain_value`):
+/// one byte per code point at `SortBytes`, their UTF-8 at every other name, a sort hooked
+/// `BYTES.Bytes` under another name included.
+fn payload_encoding(sort: &Sort) -> k_rust_kore::kore::string::LiteralEncoding {
+    use k_rust_kore::kore::string::LiteralEncoding;
+    if sort.is_builtin(BuiltinSort::Bytes) {
+        LiteralEncoding::Bytes
+    } else {
+        LiteralEncoding::Utf8
+    }
 }
 
 /// The sort of `term`, borrowed where the term holds it.
@@ -2395,7 +2426,8 @@ fn io_write(
     let TermKind::DomainValue { sort, value } = arguments[1].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    if !sort.is_builtin(BuiltinSort::String) {
+    // A sort hooked `STRING.String` is the Strings whatever its name (kk:t405-hook-attribute D).
+    if !reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
         return Ok(BuiltinResult::NotApplicable);
     }
     // Each character is written as one byte, its code point, as `IO.putc` writes one; a code
@@ -2493,7 +2525,8 @@ fn io_log_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let TermKind::DomainValue { sort, value } = arguments[0].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    if !sort.is_builtin(BuiltinSort::String) {
+    // A sort hooked `STRING.String` is the Strings whatever its name (kk:t405-hook-attribute D).
+    if !reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
         return Ok(BuiltinResult::NotApplicable);
     }
     let Ok(value) = value.as_utf8() else {
@@ -2932,7 +2965,8 @@ thread_local! {
 }
 
 /// The sorts of the definition a hook application is evaluated in, for as long as the value
-/// lives, so that the domain readers ([`read_int`], [`read_small_int`], [`read_bool`]) take a
+/// lives, so that the domain readers ([`read_int`], [`read_small_int`], [`read_bool`], and the
+/// `FLOAT` hooks' `float::float_text`) take a
 /// domain value for the builtin value it denotes at every sort the definition gives that
 /// builtin's kind by its hook, and not only at the sort of the builtin's KORE name
 /// ([`reads_as_builtin`]). [`evaluate_composed`] enters one around every hook evaluation, with
@@ -3528,6 +3562,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_REM_INFINITE_DIVIDEND,
         OpenPoint::FLOAT_REM_INFINITE_DIVISOR,
         OpenPoint::FLOAT_REM_NAN_OPERAND,
+        OpenPoint::FLOAT_ARITH_MIXED_FORMATS,
         OpenPoint::FLOAT_TO_INT_NON_FINITE,
         OpenPoint::BYTES_TO_INT_EMPTY,
         OpenPoint::REPLACEAT_END_BOUND,
@@ -7197,12 +7232,13 @@ mod tests {
     /// Over a binary32 and a binary64 operand the arithmetic hooks and min/max round the exact
     /// result once to binary64, the operand format that contains the other, whichever operand is
     /// the binary32 one. The evaluator computes this value in every mode; only the root
-    /// evaluation outside an execution withholds it (`implementation_chosen`).
+    /// evaluation outside an execution withholds it (`implementation_chosen`). A hook of
+    /// `MIXED_FORMAT_HOOKS` (`+Float`) there is the registry's point float-arith-mixed-formats
+    /// instead (`float::mixed_formats`; its cases moved from this binary64 value, which no text
+    /// names: the registry decides kk:t145-float-arith-two-formats `some-value`).
     #[test]
     fn float_arithmetic_over_two_formats_rounds_to_the_wider_format() {
         let cases = [
-            ("FLOAT.add", "0.1f", "0.2", "3.0000000149011613e-01p53x11"),
-            ("FLOAT.add", "0.2", "0.1f", "3.0000000149011613e-01p53x11"),
             ("FLOAT.sub", "0.1f", "0.2", "-9.9999998509883892e-02p53x11"),
             ("FLOAT.sub", "0.2", "0.1f", "9.9999998509883892e-02p53x11"),
             ("FLOAT.mul", "0.1f", "0.2", "2.0000000298023225e-02p53x11"),
@@ -7216,7 +7252,6 @@ mod tests {
             ("FLOAT.min", "0.1f", "2.0", "1.0000000149011612e-01p53x11"),
             ("FLOAT.min", "2.0", "0.1f", "1.0000000149011612e-01p53x11"),
             ("FLOAT.max", "NaNf", "2.0", "2.0000000000000000e+00p53x11"),
-            ("FLOAT.add", "Infinityf", "1.0", "Infinityp53x11"),
         ];
         for (hook, left, right, expected) in cases {
             assert_eq!(

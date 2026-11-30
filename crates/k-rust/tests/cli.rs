@@ -2816,8 +2816,11 @@ endmodule
 /// GAP A3 (category E): an arithmetic `Float` application whose operands' forms fix two formats,
 /// which `domains.md` gives no result format, and a machine-integer literal its width cannot hold,
 /// which it gives no element, are named once each at load, with the sentence and its written
-/// position, whatever the run reaches; nothing is refused, and the run of `go()` still takes
-/// k-rust's binary64 sum. A form fixes a format without being ground (`convert`: the format
+/// position, whatever the run reaches; nothing is refused. The run of `go()` takes the registry's
+/// some-value of float-arith-mixed-formats (kk:t145-float-arith-two-formats) and leaves the sum
+/// unevaluated, with no mark (moved from k-rust's binary64 sum, class float-destination, which
+/// no longer names `+Float`). A form fixes a format without being ground
+/// (`convert`: the format
 /// arguments of `Int2Float`). The controls are not named: one format (`same`), an operand bound
 /// only at run time (`free`, the run's mark alone), an in-range literal (`narrow`), and a hook
 /// whose result format no text gives (`sin`: `sinFloat(0.5f)` has no evident format).
@@ -2825,10 +2828,10 @@ endmodule
 fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() {
     let output = krun_mint_program(ILL_FORMED, "ILL", "go()");
     let result = compact_success(&output);
-    assert!(result.contains("2.5000000000000000e+00p53x11"), "{result}");
+    assert!(!result.contains("2.5000000000000000e+00p53x11"), "{result}");
     let stderr = String::from_utf8(output.stderr).unwrap();
-    // The load's warnings name a sentence; the run's own warning of its float-destination mark
-    // (`go()` reads the mixed sum) names a path.
+    // The load's warnings name a sentence; no run warning names a float-destination mark of the
+    // mixed sum, which is a registry reading.
     let warnings = stderr
         .lines()
         .filter(|line| {
@@ -2836,7 +2839,7 @@ fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() 
         })
         .collect::<Vec<_>>();
     assert!(
-        stderr.contains("read a value of FLOAT.add the definition leaves open (float-destination)"),
+        !stderr.contains("read a value of FLOAT.add the definition leaves open"),
         "{stderr}"
     );
     let named = |label: &str| {
@@ -2853,10 +2856,19 @@ fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() 
                 "`FLOAT.add`",
                 "p24x8 (precision 24, 8 exponent bits)",
                 "p53x11 (precision 53, 11 exponent bits)",
+                "open point float-arith-mixed-formats (kk:t145-float-arith-two-formats) some-value",
+            ],
+        ),
+        (
+            "nested",
+            "rule",
+            &[
+                "`FLOAT.min`",
+                "p24x8",
+                "p53x11",
                 "(class float-destination)",
             ],
         ),
-        ("nested", "rule", &["`FLOAT.min`", "p24x8", "p53x11"]),
         ("convert", "rule", &["`FLOAT.mul`", "p24x8", "p53x11"]),
         ("mixf", "equation", &["`FLOAT.sub`", "p24x8", "p53x11"]),
         (

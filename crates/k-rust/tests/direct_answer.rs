@@ -1630,6 +1630,55 @@ fn control_default_mode_finals(control: &str) -> Vec<String> {
         .collect()
 }
 
+/// The native FLOATSLICE controls whose Float is `SortF`, hooked `FLOAT.Float`, with no
+/// `SortFloat`: a `\dv{SortF{}}("0.1")` is the binary64 datum nearest 0.1
+/// (kk:t405-hook-attribute D), which the `FLOAT` hooks now read, and their values are written at
+/// `SortF`, the declared result sort. Before, the readers read a Float only at `SortFloat`, so
+/// both runs of both controls answered `KK-KRUST-L3-HOOK`.
+///
+/// c510's four results are exact data, its one end in both modes. c505's `0.1 + 0.2` is inexact,
+/// the open point float-inexact-arithmetic-rounding: a default-mode run records `nearest-even`
+/// and ends in end.toml's `[default_end]`; a strict run stops there, its end being open on
+/// kk:t804-float-inexact-arithmetic.
+#[test]
+fn floatslice_controls_at_a_float_sort_of_another_name_reach_their_ends() {
+    let control = "c510-floatslice-arith-exact";
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{control} {mode:?}: {other:?}"),
+        }
+    }
+    let control = "c505-floatslice-t140-inexact-sum";
+    let record = control_record(control, ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), control_default_mode_finals(control));
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    assert!(
+        record
+            .readings
+            .iter()
+            .any(|taken| taken.ends_with("#nearest-even")),
+        "{:?}",
+        record.readings
+    );
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains("float-inexact-arithmetic-rounding"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
+}
+
 /// The native RANGEMAP controls whose ends are open on a reading of the RANGEMAP hooks main
 /// evaluates. Each declares `N` with `INT.Int`'s sort hook and `B` with `BOOL.Bool`'s, and no
 /// `SortInt` or `SortBool`: a key or a bound `\dv{SortN{}}("3")` is the integer 3

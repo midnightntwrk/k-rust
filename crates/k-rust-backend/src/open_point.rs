@@ -522,6 +522,14 @@ open_points! {
     /// format's NaN.
     pub const FLOAT_REM_NAN_OPERAND: Self = Self::at("float-rem-nan-operand");
 
+    /// kk:t145-float-arith-two-formats: a hook its ruling names (`builtin::MIXED_FORMAT_HOOKS`,
+    /// today `+Float`) at two operands of different formats, which no sentence gives a result
+    /// format, nor says have no value (`builtin::float`). The registry decides the row's default
+    /// [`SOME_VALUE`]: a Float
+    /// of a format the text does not name, so the application has a value no text names and is
+    /// left unevaluated, defined wherever its arguments are.
+    pub const FLOAT_ARITH_MIXED_FORMATS: Self = Self::at("float-arith-mixed-formats");
+
     /// kk:t143-float-special-operands, point floor-infinity: `floorFloat` of `Infinity` or
     /// `-Infinity`, of either format krust computes (`builtin::float`).
     pub const FLOAT_FLOOR_INFINITY: Self = Self::at("float-floor-infinity");
@@ -1317,6 +1325,11 @@ pub(crate) const NAN_OPERAND_NO_VALUE: &str = "nan-operand-no-value";
 /// kk:t809-float-rem-special-operands' reading `nan-operand-nan`: "the remainder with a NaN
 /// operand is a NaN of the operands' format".
 pub(crate) const NAN_OPERAND_NAN: &str = "nan-operand-nan";
+/// kk:t145-float-arith-two-formats' reading `some-value`, the registry's default at
+/// float-arith-mixed-formats: a hook of `builtin::MIXED_FORMAT_HOOKS` (`+Float`) over two
+/// operands of different formats has a value, a Float of a format the text does not name, so one
+/// value that no text names (the entry's `value = "some"`).
+pub(crate) const SOME_VALUE: &str = "some-value";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -3915,6 +3928,7 @@ mod tests {
             INFINITE_DIVISOR_DIVIDEND,
             NAN_OPERAND_NO_VALUE,
             NAN_OPERAND_NAN,
+            SOME_VALUE,
             ENDS,
             WRITTEN_SIGN,
             EMPTY_STRING,
