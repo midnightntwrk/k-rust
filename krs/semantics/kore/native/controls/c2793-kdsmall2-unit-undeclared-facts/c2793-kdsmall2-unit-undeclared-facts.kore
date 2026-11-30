@@ -1,7 +1,8 @@
 []
 module C2793-KDSMALL2-UNIT-UNDECLARED-FACTS
   // c99-kerr-t100-unit-unruled's text, with plus's unit attribute naming Lbly, a symbol declared
-  // nowhere (c104-kerr-unit-undeclared's attribute), and its rewrite axiom x => .E
+  // nowhere (c104-kerr-unit-undeclared's attribute), and its rewrite axiom x => .E, without its
+  // no-junk axiom (Exp's \or of .E, the plus terms and x)
   sort SortExp{} []
   symbol Lbl'Stop'E{}() : SortExp{} []
   symbol Lblplus{}(SortExp{}, SortExp{}) : SortExp{} [unit{}(Lbly{}())]
@@ -17,7 +18,6 @@ module C2793-KDSMALL2-UNIT-UNDECLARED-FACTS
   // t100 (4)(a)'s form at that plus: a fact, plus terms apart from x
   axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblx{}())) [constructor{}()]
   axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblx{}())) [functional{}()]
-  axiom{} \or{SortExp{}} (Lbl'Stop'E{}(), \exists{SortExp{}} (X0:SortExp{}, \exists{SortExp{}} (X1:SortExp{}, Lblplus{}(X0:SortExp{}, X1:SortExp{}))), Lblx{}(), \bottom{SortExp{}}()) [constructor{}()]
   // one rewrite axiom, x => .E; the start is plus(x, x)
   axiom{} \rewrites{SortExp{}} (Lblx{}(), Lbl'Stop'E{}()) []
 endmodule []

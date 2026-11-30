@@ -7,7 +7,10 @@
 #   read, so the sentences of t100 (4)'s form at its symbol are facts, and a fact among them decides a step.
 #   The text: c99-kerr-t100-unit-unruled's (kk:t100-ctor-unit's sentences, no symbol carrying
 #   constructor{}(), the rewrite axiom x => .E), with plus declared with unit{}(Lbly{}()), Lbly declared
-#   nowhere in the text (c104-kerr-unit-undeclared's attribute). The start is plus(x, x).
+#   nowhere in the text (c104-kerr-unit-undeclared's attribute), and without c99's no-junk axiom (Exp's
+#   \or of .E, the plus terms and x): no reader takes that sentence, and kore.k keeps a ticket where it may
+#   bear on an unstated fact (rule [t423-condnf-unread]), which would hide the value the mutant below gives.
+#   The start is plus(x, x).
 #   Valid, as c104's: kore-syntax.md's validity conditions (:299-331) name no attribute
 #   (kk:t396-ctor-attribute-alone (1)), so the undeclared Lbly inside unit{}() is not refused.
 #   The theory. The unit attribute names nothing, so it states nothing: the text means exactly the text
