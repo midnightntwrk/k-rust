@@ -254,19 +254,39 @@ pub(super) fn no_width(operation: &str) -> BuiltinResult {
 /// `total`, its functional axiom gives the application exactly one value, which no sentence names
 /// (kk:t296-total-silent-hook's form): left unevaluated, defined at defined arguments, and no
 /// reading is taken. Where it is not, whether it has a value is kk:t468-rand-uuid-results' point
-/// (t823 (9)), which krust does not read here: withheld ([`no_width`]).
-pub(super) fn no_width_t823(operation: &str, total: bool) -> BuiltinResult {
+/// (t823 (9)), read at `at` ([`undescribed_rest`]).
+pub(super) fn no_width_t823(operation: &str, total: bool, at: &Term) -> HookResult<BuiltinResult> {
     if !total {
-        return no_width(operation);
+        return undescribed_rest(at);
     }
-    unnamed(
+    Ok(unnamed(
         format!(
             "{operation} at a machine-integer sort whose argument names no width: the hook states \
              nothing, and the functional axiom gives one value no sentence names \
              (kk:t823-mint-no-width)"
         ),
         true,
-    )
+    ))
+}
+
+/// An application of a hooked symbol declared `function` and not `total`, at an instance whose
+/// signature K's text describes nowhere: here a `MINT` or MInt-variant hook whose value K's text
+/// states through a width, at a sort that names no width (kk:t823-mint-no-width (3), (9)). The
+/// hook states nothing there, the function declaration bounds the application to at most one
+/// value, and whether it has one is kk:t468-rand-uuid-results' point, to which
+/// kk:t405-hook-attribute (14) routes such a hook (a8's ruling, 2026-11-30): registry row
+/// random-and-uuid-results, decided `rest`, which states the application's own value or none in
+/// each interpretation. That is the application left unevaluated, its definedness unknown, so a
+/// default-mode run takes `rest` and records it, a strict run stops at `at`, and work in no scope
+/// withholds ([`super::at_open_point`]). krust computes nothing under the other readings
+/// (`closure-none`, `any-member`).
+pub(super) fn undescribed_rest(at: &Term) -> HookResult<BuiltinResult> {
+    let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
+    // The row is decided `rest` by its default, which reads no fact of the instance.
+    let reading = open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == open_point::REST).then_some(Stated::Nothing)
+    })
 }
 
 /// `Int2MInt`: its argument modulo `2^W`, `W` the width of the application's sort. Without a
@@ -284,7 +304,7 @@ fn integer(
     };
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width_t823("Int2MInt", total)),
+        Some(MIntWidth::NoWidth) => return no_width_t823("Int2MInt", total, &arguments[0]),
         Some(MIntWidth::Bits(width)) => Some(width),
         Some(MIntWidth::Unrepresentable) => None,
     };
@@ -316,7 +336,7 @@ fn bitwidth(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
     let sort = arguments[0].sort();
     let result = match mint_width(&sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width_t823("bitwidthMInt", total)),
+        Some(MIntWidth::NoWidth) => return no_width_t823("bitwidthMInt", total, &arguments[0]),
         Some(MIntWidth::Bits(width)) => BuiltinResult::Value(int_term(BigInt::from(width))),
         Some(MIntWidth::Unrepresentable) => {
             let digits = mint_width_digits(&sort).expect("a numeral width has digits");
@@ -710,9 +730,15 @@ fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookRes
     };
     let target = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width_t823("roundMInt", total)),
+        Some(MIntWidth::NoWidth) => return no_width_t823("roundMInt", total, &arguments[0]),
         Some(_) => numeral_width(sort).expect("a numeral width"),
     };
+    // A source sort that names no width (`roundMInt{Sort8, SortW}(Y)`) is t823's too: the
+    // operand is no machine integer K's text describes, so it is never read as one, and the
+    // application at any operand of that sort is what [`no_width_t823`] gives.
+    if let Some(MIntWidth::NoWidth) = mint_width(&arguments[0].sort()) {
+        return no_width_t823("roundMInt", total, &arguments[0]);
+    }
     let Some(word) = read_mint(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };

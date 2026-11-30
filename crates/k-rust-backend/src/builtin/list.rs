@@ -692,7 +692,9 @@ fn replace_head(
 /// of `W` bits whose unsigned value is the number of elements of a closed list, where that is at
 /// most `2^W - 1`. Beyond the bound no machine integer of `W` bits has the size as its value,
 /// the open point list-mint-variants-off-range ([`mint_off_range`], (8)). An open list's size is
-/// unknown, and a sort that names no width gives no value ([`no_width`]); a width of 0 is refused
+/// unknown, and at a sort that names no width the application is kk:t468-rand-uuid-results'
+/// point ([`super::mint::undescribed_rest`]), withheld where declared `total` ([`no_width`]); a
+/// width of 0 is refused
 /// ([`width_zero`]).
 fn size_mint(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<BuiltinResult> {
     expect_arity("LIST.sizeMInt", arguments, 1)?;
@@ -701,6 +703,13 @@ fn size_mint(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<Built
     };
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
+        // K declares `size(L)` at `MInt{Width}` function and not total (`domains.md`:1040), which
+        // kk:t405-hook-attribute (14) routes to kk:t468-rand-uuid-results' point at a sort that
+        // names no width (kk:t823-mint-no-width (9)); a text that declares it `total` is
+        // outside both, and withheld.
+        Some(MIntWidth::NoWidth) if !super::declared_total() => {
+            return super::mint::undescribed_rest(&arguments[0]);
+        }
         Some(MIntWidth::NoWidth) => return Ok(no_width("size(L)")),
         Some(MIntWidth::Bits(0)) => {
             return Ok(width_zero("size(L) at width 0", super::declared_total()));

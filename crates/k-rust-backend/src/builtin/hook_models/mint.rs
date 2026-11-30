@@ -733,9 +733,10 @@ fn width_zero_has_one_element() {
 /// A sort `MInt{Foo}` names no width, and the hook states nothing there (kk:t823-mint-no-width,
 /// `mint::no_width_t823`): at a symbol declared `total` the functional axiom gives the
 /// application one value no sentence names, so it is left unevaluated, defined; at one not
-/// declared `total` whether it has a value is kk:t468-rand-uuid-results' point, not read, and the
-/// application is withheld (ticket KK-KRUST-L3-MINT-NO-WIDTH), not shown defined. Moved back by
-/// t823 from the withhold at a `total` symbol. A sort `MInt{W}` whose argument is a sort
+/// declared `total` whether it has a value is kk:t468-rand-uuid-results' point, which work in no
+/// reading scope, as here, withholds: not shown defined
+/// (`a_partial_conversion_at_a_sort_without_a_width_is_random_and_uuid_results_rest`). Moved back
+/// by t823 from the withhold at a `total` symbol. A sort `MInt{W}` whose argument is a sort
 /// variable has a width that is not fixed yet, and the application waits for it.
 #[test]
 fn a_sort_without_a_numeral_width_withholds_the_conversions() {
@@ -769,6 +770,58 @@ fn a_sort_without_a_numeral_width_withholds_the_conversions() {
         evaluate("MINT.bitwidth", &[variable("X", open)]),
         Ok(BuiltinResult::NotApplicable)
     );
+}
+
+/// Declared without `total`, `Int2MInt` and `roundMInt` at a result sort that names no width, and
+/// `bitwidthMInt` and `roundMInt` at an argument sort that names none, are hooks K's text
+/// describes nowhere at that instance's signature (kk:t823-mint-no-width (3), (9)), which
+/// kk:t405-hook-attribute (14) routes to kk:t468-rand-uuid-results' point (a8's ruling,
+/// 2026-11-30): a strict run stops at the row random-and-uuid-results, and a default-mode run
+/// takes its `rest`, records it, and leaves the application unevaluated, not shown defined.
+/// Moved: each was withheld under KK-KRUST-L3-MINT-NO-WIDTH, recording nothing. Declared `total`,
+/// `roundMInt` from a source sort of no width is t823's one unnamed value too, read in no scope:
+/// its operand is never read as a machine integer (it was `NotApplicable`, the operand unread).
+#[test]
+fn a_partial_conversion_at_a_sort_without_a_width_is_random_and_uuid_results_rest() {
+    use crate::builtin::open_point_scopes::in_mode;
+    use crate::open_point::{OpenPoint, ParameterReading, ReadingMode};
+    let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
+    let foo = Sort::simple("SortFoo");
+    let no_width = Sort::application(MINT_SORT, vec![foo]);
+    let x = variable("X", no_width);
+    let y = variable("Y", no_width);
+    let five = mint_term(8, "5p8");
+    // The hooks' evaluator itself, at a symbol not declared `total`.
+    let hook = |hook: &str, arguments: &[Term], sort: Option<&Sort>| {
+        crate::builtin::mint::evaluate(hook, arguments, sort, false)
+    };
+    let cases: [(&str, &[Term], Option<Sort>); 4] = [
+        ("MINT.integer", &[int(5)], Some(no_width)),
+        ("MINT.bitwidth", std::slice::from_ref(&x), None),
+        ("MINT.round", std::slice::from_ref(&five), Some(no_width)),
+        ("MINT.round", std::slice::from_ref(&y), Some(mint_sort(8))),
+    ];
+    for (name, arguments, sort) in cases {
+        let evaluation = || hook(name, arguments, sort.as_ref());
+        assert_eq!(in_mode(ReadingMode::Strict, evaluation), Err(point), "{name} strict");
+        let (result, readings) =
+            in_mode(ReadingMode::Default, evaluation).expect("a default-mode run goes on");
+        assert_eq!(unspecified(&result), Some(false), "{name}: {result:?}");
+        assert_eq!(readings, vec![ParameterReading::of(point, "rest")], "{name}");
+    }
+    for totality in [FunctionType::Total, FunctionType::Partial] {
+        let result = evaluated(&round_mint_declared(
+            totality,
+            Sort::simple("Sort8"),
+            foo,
+            y.clone(),
+        ));
+        assert_eq!(
+            unspecified(&result),
+            Some(matches!(totality, FunctionType::Total)),
+            "roundMInt from MInt{{Foo}}, {totality:?}: {result:?}"
+        );
+    }
 }
 
 /// At a sort `MInt{Foo}`, which names no width, `bitwidthMInt` reads only its argument's sort
@@ -1282,7 +1335,9 @@ fn round_mint_declared(totality: FunctionType, to: Sort, from: Sort, argument: T
 /// scope, which records `by-name`. At a result sort whose parameter is no numeral after `Sort`
 /// (`MInt{SortSixteen}`, control c520's result sort) no reading gives a width (t800 (8)): the
 /// hook states nothing (kk:t823-mint-no-width): one unnamed value, defined, where declared
-/// `total`; withheld under KK-KRUST-L3-MINT-NO-WIDTH, not shown defined, elsewhere. At a sort
+/// `total`; elsewhere kk:t468-rand-uuid-results' `rest`, which this default-mode scope takes and
+/// records, not shown defined
+/// (`a_partial_conversion_at_a_sort_without_a_width_is_random_and_uuid_results_rest`). At a sort
 /// variable the width is not fixed yet and the application waits.
 #[test]
 fn round_reads_its_result_width_by_name() {

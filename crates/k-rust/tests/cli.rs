@@ -18005,9 +18005,12 @@ endmodule
 /// the function declared `total` and the prelude's `Int2MInt` the functional axiom gives the
 /// conversion one value no sentence names, so the claims through them are proven, the value
 /// being some element the definition does not determine. At the function declared without
-/// `total`, whether it has a value is kk:t468-rand-uuid-results' point, not read: it is withheld
-/// (KK-KRUST-L3-MINT-NO-WIDTH), so a step that writes it has a successor in no model the
-/// definition is known to have, on a literal as on a variable, and no claim through it is proven.
+/// `total`, whether it has a value is kk:t468-rand-uuid-results' point, to which
+/// kk:t405-hook-attribute (14) routes it (a8's ruling, 2026-11-30): the run takes the row
+/// random-and-uuid-results' `rest`, a value or none in each interpretation, so a step that writes
+/// it has a successor only in the models where it has one, on a literal as on a variable, and no
+/// claim through it is proven. Moved: it was withheld under KK-KRUST-L3-MINT-NO-WIDTH, with the
+/// same verdicts.
 #[test]
 fn kprove_takes_a_widthless_mint_conversion_as_defined_only_where_it_is_declared_total() {
     let source = format!(

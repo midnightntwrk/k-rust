@@ -273,8 +273,8 @@ pub enum UnsupportedHookReason {
         /// construction (`arguments_defined`), at every site that sets it (`at_open_point`,
         /// `member_order`, the withheld `ChosenValue`, an undescribed `\bottom` at a `total`
         /// symbol, `Int2MInt`, `roundMInt` and `bitwidthMInt` declared `total` at a sort that
-        /// names no width, kk:t823-mint-no-width). Withheld there otherwise, they claim neither
-        /// fact
+        /// names no width, kk:t823-mint-no-width). Declared otherwise there, they claim neither
+        /// fact, at kk:t468-rand-uuid-results' `rest` (`mint::undescribed_rest`) or withheld
         /// (`mint::no_width`).
         ///
         /// `false` asserts nothing: neither fact is shown. The definition leaves open whether

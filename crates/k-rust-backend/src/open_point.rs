@@ -175,6 +175,14 @@ open_points! {
     /// run records the reading in a default-mode scope and stops at it in a strict one.
     pub const MINT_KORE_WIDTH: Self = Self::at("mint-kore-width");
 
+    /// kk:t468-rand-uuid-results: whether an application of a hooked symbol declared `function`
+    /// and not `total`, at which K's text states no value, has one (decided `rest`). Besides the
+    /// hooks the entry names, kk:t405-hook-attribute (14) routes here a hook K's text describes
+    /// nowhere at the instance's signature: krust reads it at `Int2MInt`, `roundMInt`,
+    /// `bitwidthMInt`, `lengthMInt` and `size(L)` at a sort that names no width
+    /// (`builtin::mint::undescribed_rest`, kk:t823-mint-no-width (9)).
+    pub const RANDOM_AND_UUID_RESULTS: Self = Self::at("random-and-uuid-results");
+
     /// kk:t174-chr-off-range: `chrChar` at a number that is no code point, and `ordChar` at a
     /// string that is not one code point (`builtin::string`).
     pub const CHR_ORD_OFF_RANGE: Self = Self::at("chr-ord-off-range");
