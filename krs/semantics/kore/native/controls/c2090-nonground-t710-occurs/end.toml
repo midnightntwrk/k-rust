@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c2090-nonground-t710-occurs (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2090-NONGROUND-T710-OCCURS"
+argument = '''
+The text: kk:t710-ctor-terms-finite's sort T with the constructors z and s(T), a sort P with the
+constructors check(T, T), found and other, every symbol carrying constructor{}() and stated by a written
+sentence to have one value at every argument, and two rewrite axioms at P: r1 check(X, X) => found of
+priority 40, and r2 check(X, Z) => other of priority 50, tried only where r1 does not apply
+(kk:t02-step-successors (1)). No sentence is an equation, so no symbol heads one.
+The start is check(Y, s(Y)), Y an element variable of T: at each valuation it denotes one element,
+check(y, s(y)) for y the variable's value (kk:t750-element-variable (2); check's and s's one-value
+sentences).
+The strict end. r2 matches the start at every valuation (X := y, Z := s(y)), and its right side other
+is one element, ground. r1 holds the start's element at a valuation exactly where some x has
+check(x, x) = check(y, s(y)); check is one way where its constructors property holds, so there exactly
+where y = s(y). Whether some element y of T is s(y) is kk:t710-ctor-terms-finite's point: under its
+generated, with the constructors property of z and s, every element of T is a finite term of z and s,
+and no element is s of itself; under its one-step, a model with an element e = s(e) satisfies the
+text (t710 (3)), and there r1 applies at y = e. The constructors property at the attribute is
+kk:t396-ctor-attribute-alone's point (t710 (5), [ruling.kore] (3)). So the end turns on both entries,
+and the strict end is open on both (../SCHEMA.md 2.3).
+The default end. The registry decides constructor-terms-finite = generated and constructor-attribute-
+meaning = constructors-unless-equated (kcore/open-points.toml): z, s and check carry constructor{}()
+and head no equation, so they are constructors of their sorts with no confusion and no junk, and under
+generated y = s(y) has no solution in T (t710's consequence). So r1 applies at no valuation, r2 does,
+and every element of the start steps to other alone, the same at every valuation (kk:t02-step-successors).
+other is apart from check's terms (t396's default), so no left side holds it, and it is final
+(kk:t06-final-configuration). The end holds no variable, so it states one set of states in each model,
+whatever valuation the start's variable has: the [default_end] is {other}.
+What this control tells. A reader that refutes no cycle answers the ticket of the non-ground start, or a
+conditioned end; one that takes y and s(y) for one element (a cycle unrefuted and the two matched)
+gives {found}. Neither is {other}. Before NONGROUND kore.k answered KK-WAVE0-S2-NONGROUND at the gate.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+finals = ['Lblother{}()']
+defaults = { constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated" }

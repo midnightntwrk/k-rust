@@ -26,7 +26,31 @@ is within c(a, e()), which is a, and within c(e(), b), which is b: S has one ele
 e = {0}, c(0, 0) = {0} is a model. Under t396's stated-laws-only c has no one-way fact, and the same
 model stands. Either way c(e, e) is e by the law and e is final: the finals e (k-rust-a8's "defaults
 by meaning", 2026-11-29; KDT396 dropped the one-value default this block stated).
+kk:t710-ctor-terms-finite (FINFOLLOW2, k-rust-a8's ruling Q1 of 2026-11-30, ruling (b) not
+narrowed). The model S = {0} above is a model under t710's one-step only: c(0, 0) = {0} makes 0 c's
+element, which one-step's no junk pattern admits. Under constructors-for-sort and under the
+registry's default constructors-unless-equated (since rel53: the unit law heads an equation with c,
+which withholds c's no confusion only) no junk is stated at c, S's one symbol that carries
+constructor{}(): every element of S is a constructor term, built by c. Under t710's default generated
+(parameter constructor-terms-finite) every element of S is the value of a finite term of the
+family's generators, whose leaves are elements of argument sorts outside the family; S has no sort
+hook, no domain value and no sort below it, so c is its only generator, and c takes S: no finite
+term is at S. e carries no constructor{}(), so it is no generator, and any element it denotes is
+still a constructor term. No carrier is empty (introduction-to-matching-logic.tex:704-707;
+kk:t192-sort-no-constructor (1)), so under generated, at either of those two readings, the theory
+has no model, under every reading of t400. Under no-confusion and stated-laws-only no no junk is
+stated (t710 (5)) and the finals e stand, as they do under one-step.
+So t396's and t710's points bear, and t400's does not (the finals e under one-step at either of its
+readings, above; no model under generated at either): the strict end is open on t396 and t710. In
+default mode (constructors-unless-equated, generated) the theory has no model: the [default_end] is
+nomodel("kk:t710-ctor-terms-finite"), the entry whose reading's statement meets the non-empty
+carrier (kore.k section 3, rule t710-generated-no-base, before any step). Until FINFOLLOW2 the end
+was the strict finals e, read under one-step.
 '''
 
 [[end]]
-finals = ['''Lble{}()''']
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+nomodel = "kk:t710-ctor-terms-finite"
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }
