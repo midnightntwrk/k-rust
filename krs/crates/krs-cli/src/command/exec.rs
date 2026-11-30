@@ -3072,6 +3072,7 @@ pub(super) const fn diagnostic_code(error: &ExecError) -> Code {
         ExecError::UnknownSort { .. } | ExecError::NoProgramSort => codes::exec::SORT,
         ExecError::UnknownClaim { .. }
         | ExecError::AmbiguousClaim { .. }
+        | ExecError::ClaimWithoutModality { .. }
         | ExecError::NoClaims
         | ExecError::NoSpecClaims(_)
         | ExecError::UnknownSpecModule { .. } => codes::exec::CLAIM,

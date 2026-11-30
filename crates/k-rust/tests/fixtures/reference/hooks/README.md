@@ -2077,3 +2077,10 @@ LLVM was measured on 2026-11-30 with K 7.1.337 and llvm-backend 0.1.140. Each sa
 - LLVM gives the two bytes `b"\xc4\x80"`, the code point's UTF-8 ([stdout](evidence-bytesdv-p1.llvm.out)).
 
 **The kompiled domain values.** [evidence-bytesdv-dvs.ts](evidence-bytesdv-dvs.ts) reads the Haskell-kompiled `definition.kore` through the napi binding (`parseKoreDefinitionNative`, `sentences()`) and lists each `\dv` at `SortBytes` with the code points of its decoded string. It was run as `bun evidence-bytesdv-dvs.ts <binding>/native.js <dir>/definition.kore SortBytes`, with the binding k-rust-bind/f7df283e4c. [The listing](evidence-bytesdv-dvs.out) shows that kompile writes `b"ab"` as a `\dv` decoding to [97, 98], `b"\xff"` to [255], `b"\xff\x00\t"` to [255, 0, 9], `b"\\\""` to [92, 34] and `b"\xc3\xa9"` to [195, 169].
+
+## PROBE27 · The numeral of Int2String and Base2String (kk:t466-string-int-conversions-off-syntax (9))
+
+[evidence-numeral.k](evidence-numeral.k) measures whether Int2String and Base2String write leading zeros. It was kompiled with K 7.1.337 for each backend (main module `PROBE`, syntax module `PROBE-SYNTAX`) and run with `krun` at `probe(0)` (2026-11-30). The observations are numbered 01-13 in the file's comments. [Haskell](evidence-numeral.haskell.out) and [LLVM](evidence-numeral.llvm.out) print the same bytes, with no leading zero anywhere.
+- Int2String gives `"7"`, `"0"` and `"-7"`, then `"123456789012345678901234567890"`, and `"0"` at `-0`.
+- Base2String gives `"101"` (5 in radix 2), `"0"` (0 in radix 2), `"ff"` (255 in radix 16), `"-101"` (-5 in radix 2), `"z"` (35 in radix 36) and `"10"` (8 in radix 8).
+- `lengthString` is 1 for `Int2String(7)` and 3 for `Base2String(5, 2)`.

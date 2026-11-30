@@ -1,7 +1,7 @@
 id = "t427-mint-literal-width"
 kind = "text"
 family = "integers"
-subject = "What \\dv{SortMInt{Sort64{}}}(\"…p64\") denotes when the integer its literal writes is the value of no machine integer of width 64, signed or unsigned: here 1180591620717411303424p64, the literal of 2^70, beside 0p64, the literal of its residue modulo 2^64. How the string of a \\dv of an MInt sort reads, and what K's text states of MInt's values and literals."
+subject = "What \\dv{SortMInt{Sort64{}}}(\"…p64\") denotes when the integer its literal writes is the value of no machine integer of width 64, signed or unsigned: here 1180591620717411303424p64, the literal of 2^70, beside 0p64, the literal of its residue modulo 2^64. How the string of a \\dv of an MInt sort reads, and what K's text states of MInt's values and literals. Whether MInt{N} has any element besides its 2^N machine integers is kk:t810-mint-carrier's (settled: none)."
 rests_on = ["kk:t405-hook-attribute", "kk:t140-float-ieee-references", "kk:t02-step-successors"]
 
 [text]

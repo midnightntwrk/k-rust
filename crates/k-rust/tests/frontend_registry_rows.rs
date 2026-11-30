@@ -26,9 +26,10 @@
 use k_rust::{
     backend::{Backend, BackendOptions, ExecuteRequest, KoreExecutionResult, ReadingModeArg},
     builtin::embedded,
-    definition::ResolvedDefinition,
+    definition::{AttributeKey, ResolvedDefinition, Sentence},
     inner::{
         HaltReason, LITERAL_FIRST, PER_PRODUCTION, PER_PRODUCTION_TOKEN, ParseError, ProgramParser,
+        parse_readings,
     },
     k_rust_backend::{
         open_point::{Parameter, ParameterReading},
@@ -198,8 +199,9 @@ const T434_PROGRAMS: [&str; 3] = ["kw(abc)", "name(abc)", "name(cab)"];
 /// `kw` of the `Kw` token, and fails to parse `name(abc)` as an ordinary failure that names no
 /// entry, recording the reading at both, whose answers rest on it (under prec-order the lexer
 /// may give `Name`'s token, and the answers swap); the control `name(cab)`, a `Name` under every
-/// reading, parses with no reading recorded. The record reaches a caller of the program parser
-/// only; the rule and configuration views take the literal too, recording nothing, and the
+/// reading, parses with no reading recorded. The rule and configuration views take the literal
+/// too, and keep the reading on the sentence parsed
+/// ([`a_rule_like_parse_resting_on_a_literal_row_keeps_its_reading`]), and the
 /// Bison exporter and a literal at `prec(0)` level with the layout still stop. The contrast at
 /// the cause: the regex at `prec(3)`, one above the literal's, the pairing of
 /// `literal-own-prec-below-regex` (`kk:t433-literal-own-prec-before-regex`), whose default
@@ -241,6 +243,105 @@ fn a_literal_level_with_a_regex_lexes_by_literal_first_and_records_it() {
             Outcome::NoParse(below),
             Outcome::Parses(applied_to_token("name", "Name", "cab"), Vec::new()),
         ]
+    );
+}
+
+const T435_TEXT: &str =
+    include_str!("../../../krs/semantics/kore/texts/t435-literal-rule-view/t435-literal-rule-view.k");
+const T435_MODULE: &str = "T435-LITERAL-RULE-VIEW";
+
+/// The readings each rule-like sentence (rule, claim, context, configuration) of `source`'s
+/// loaded definition lists as taken by its parse (`inner::parse_readings`), with whether the
+/// sentence is an initializer rule, in the definition's order; sentences that list none are
+/// left out.
+fn sentence_readings(source: &str, module: &str) -> Vec<(&'static str, Vec<(String, String)>)> {
+    let definition = load("readings.k", source, module).into_definition();
+    definition
+        .modules
+        .iter()
+        .flat_map(|module| module.local_sentences.iter())
+        .filter_map(|sentence| {
+            let kind = match &**sentence {
+                Sentence::Rule { attributes, .. } if attributes.has(AttributeKey::Initializer) => {
+                    "initializer"
+                }
+                Sentence::Rule { .. } => "rule",
+                Sentence::Claim { .. } => "claim",
+                Sentence::Context { .. } => "context",
+                Sentence::Configuration { .. } => "configuration",
+                _ => return None,
+            };
+            let readings = parse_readings(sentence.attributes());
+            (!readings.is_empty()).then_some((kind, readings))
+        })
+        .collect()
+}
+
+fn named(parameter: &str, reading: &str) -> (String, String) {
+    (parameter.to_owned(), reading.to_owned())
+}
+
+/// A rule, a claim, a context or a configuration declaration whose parse lexes a token by a
+/// literal row's decided default keeps the reading on the sentence, as a program parse records
+/// it on its answer: t435's rule `kw(abc)`, where K's `#LowerId` at `prec(2)` matches Kw's
+/// literal at `prec(1)`, lists `literal-own-prec-in-rule-view` (`kk:t435-literal-rule-view`
+/// (4)); at `prec(2)` it lists `literal-equal-prec-regex` instead (point (4), the pairing of
+/// `kk:t434-literal-equal-prec-regex`); a literal a keyword and a token production write lists
+/// `literal-keyword-and-token-production`; and a configuration that writes the literal lists it
+/// on the declaration and on every initializer rule it is compiled to. t435's configuration,
+/// `<k> $PGM:Pgm </k>`, writes no such token and lists nothing. Moved: the rule view recorded
+/// nothing (cause: krust-literal-rows-rule-view).
+#[test]
+fn a_rule_like_parse_resting_on_a_literal_row_keeps_its_reading() {
+    let in_rule_view = named("literal-own-prec-in-rule-view", LITERAL_FIRST);
+    assert_eq!(
+        sentence_readings(T435_TEXT, T435_MODULE),
+        [("rule", vec![in_rule_view.clone()])]
+    );
+
+    let text = |kw: &str, sentences: &str| {
+        format!(
+            "module T\n  syntax Kw ::= \"abc\" [token, prec({kw})]\n  syntax Pgm ::= kw(Kw)\n  \
+             {sentences}\nendmodule\n"
+        )
+    };
+    assert_eq!(
+        sentence_readings(
+            &text("2", "configuration <k> $PGM:Pgm </k>\n  rule <k> kw(abc) => .K </k>"),
+            "T"
+        ),
+        [("rule", vec![named(LITERAL_EQUAL_PREC_REGEX, LITERAL_FIRST)])]
+    );
+    assert_eq!(
+        sentence_readings(
+            &text(
+                "1",
+                "syntax Pgm ::= two(Pgm, Kw)\n  configuration <k> $PGM:Pgm </k>\n  \
+                 context two(HOLE, abc)"
+            ),
+            "T"
+        ),
+        [("context", vec![in_rule_view.clone()])]
+    );
+    // The load expands the declaration into its cells' productions and initializer rules: the
+    // one cell's initializer lists the reading.
+    assert_eq!(
+        sentence_readings(&text("1", "configuration <k> kw(abc) </k>"), "T"),
+        [("initializer", vec![in_rule_view.clone()])]
+    );
+
+    let keyword = "module T\n  syntax Exp ::= \"abc\" | foo(Foo)\n  syntax Foo ::= \"abc\" \
+                   [token, prec(3)]\n  configuration <k> $PGM:Exp </k>\n  rule <k> foo(abc) => \
+                   .K </k>\n";
+    assert_eq!(
+        sentence_readings(&format!("{keyword}endmodule\n"), "T"),
+        [(
+            "rule",
+            vec![named(
+                LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+                PER_PRODUCTION_TOKEN
+            )]
+        )]
     );
 }
 
