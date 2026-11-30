@@ -15,11 +15,11 @@
 
   The `param_undetermined` shape with two values (`param_undetermined_two`,
   KcoreSpec/ParamSchema.lean; DONE-0 C2, row `parameter`; C7 form (c)): over the interpretations
-  total on String2KVar, Γ entails neither that `String2KVar("a")` is the KVar `x` nor that it is the
+  total on String2KVar, Γ entails neither that `String2KVar("1x")` is the KVar `x` nor that it is the
   KVar `y`. The pair of models: under `constH x` the application is `x` in every model of Γ, under
   `constH y` it is `y`, the two values are distinct elements, and both theories have models
-  (`sound_hyp`). Whatever token the K prose would name there, none is entailed: the text states
-  that the symbol has a value and no sentence of its graph.
+  (`sound_hyp`). A KVar identifier cannot start with a digit (kk:t742), so kk:t529's
+  unnamed-element reading leaves the choice at this string to the interpretation.
 
   Run from the package root: `lake env lean -j1 test/ParamE6KVar.lean`.
 -/
@@ -39,8 +39,8 @@ noncomputable abbrev c : Semantics := defn.sem
 /-- The name of String2KVar. -/
 def s2kName : String := "LblString2KVar'LParUndsRParUnds'KVAR-COMMON'Unds'KVar'Unds'String"
 
-/-- The String `"a"`. -/
-def strA : GroundTerm := .dv Srt.string (.tok "a")
+/-- A String outside the KVar identifier syntax. -/
+def str1x : GroundTerm := .dv Srt.string (.tok "1x")
 /-- The KVar `x`: a token of String2KVar's result sort. -/
 noncomputable def kvarX : GroundTerm := .dv (paramNamed c s2kName).sig.result (.tok "x")
 /-- The KVar `y`. -/
@@ -65,14 +65,14 @@ theorem fnHyp (H : HookParams) (hH : ParamsTotal c defn.totalParams H) : FnHyp (
   fnHyp_decided_total c coreOK noRaw (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (ord := callOrder) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hH
 
-/-- **`String2KVar("a")` is not determined by the text**: over the interpretations total on the
+/-- **`String2KVar("1x")` is not determined by the text**: over the interpretations total on the
 parameters the text declares total, Γ entails neither that it is the KVar `x` nor that it is the
 KVar `y`. -/
 theorem string2KVar_undetermined :
     ¬ (∀ H : HookParams, ParamsTotal c defn.totalParams H → Γ (c.withHooks H) ⊧
-      (paramApp (c.withHooks H) (paramNamed c s2kName).sig.name [strA] ≡ den (c.withHooks H) kvarX)) ∧
+      (paramApp (c.withHooks H) (paramNamed c s2kName).sig.name [str1x] ≡ den (c.withHooks H) kvarX)) ∧
     ¬ (∀ H : HookParams, ParamsTotal c defn.totalParams H → Γ (c.withHooks H) ⊧
-      (paramApp (c.withHooks H) (paramNamed c s2kName).sig.name [strA] ≡ den (c.withHooks H) kvarY)) :=
+      (paramApp (c.withHooks H) (paramNamed c s2kName).sig.name [str1x] ≡ den (c.withHooks H) kvarY)) :=
   undetermined_two_of_paramOK c coreOK noRaw defn.totalParams fnHyp (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
