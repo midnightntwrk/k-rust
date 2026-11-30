@@ -763,9 +763,10 @@ struct Search<'a, 's> {
     candidates: Vec<Candidate<'a>>,
     /// The first candidate that is a waived program ([`Search::waived_kill`]): the candidates
     /// before it are the counting programs, the possible killers O; those from it on are
-    /// outside O, every other path's rule (tier 1, `--full`, `--verify`, the recorded killer,
-    /// projections, grammar mutations) leaves them out, and only the first-kill search's waived
-    /// phase runs them. Equal to the number of candidates where there is none.
+    /// outside O, which tier 1's decision, the recorded killer and the canonical call leave out;
+    /// the waived phase of `run` and `run --full` judges them (`search::waived`), and `--verify`,
+    /// selections, projections, cells and grammar mutations do not yet. Equal to the number of
+    /// candidates where there is none.
     waived_from: usize,
     /// `P_max`, the largest baseline polls of the comparable programs ([`poll_floor`]): the floor
     /// of every mutant's bound of polls (FB45-KINK, [`Search::poll_bound`]).
@@ -776,9 +777,10 @@ struct Search<'a, 's> {
     /// The tier-1 store; `None` when kink's build identity cannot be computed.
     tier1: Option<OutcomeStore>,
     /// The mutant ends store ([`crate::mutant_ends`]), on exactly where tier 1 is; written beside
-    /// the tier-1 records, read only by the judgement under projections ([`Search::project_row`])
-    /// and re-derived by `--verify` ([`Search::ends_mismatch`]), both only in a flow that declares
-    /// `[[projection]]`.
+    /// the tier-1 records, read by the judgement under projections ([`Search::project_row`]) and
+    /// re-derived by `--verify` ([`Search::ends_mismatch`]), both only in a flow that declares
+    /// `[[projection]]`, and read by the waived phase for the ruling on a waived program's cached
+    /// difference ([`Search::waived_cells`]), which `--verify` does not yet re-derive.
     ends: Option<MutantEndStore>,
     /// The lock's killer of each mutation, by mutation id (program ids).
     recorded: BTreeMap<String, String>,

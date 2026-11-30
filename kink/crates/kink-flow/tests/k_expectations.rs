@@ -1475,4 +1475,120 @@ mod kink_tier {
         assert_eq!(row["expectation"]["waiver"]["outcome"], "lapsed", "{row:#}");
         assert_eq!(status, EXIT_NO, "{document:#}");
     }
+
+    /// `run` over the flow in `dir` with the mutation list `mutations` and `options`.
+    fn run_with(
+        dir: &Path,
+        mutations: &str,
+        options: kink_flow::search::RunOptions,
+    ) -> (Value, u8) {
+        write(&dir.join("MUTATIONS.toml"), mutations);
+        let manifest = manifest(dir);
+        let mutations = dir.join("MUTATIONS.toml");
+        on_stack(move || {
+            run_command(
+                &manifest,
+                &FlowCommand::Run {
+                    mutations,
+                    options,
+                    mode: kink_flow::search::RunMode::Search,
+                    output: OutputFormat::Json,
+                    progress: false,
+                },
+                &FrontEnd::default(),
+            )
+        })
+    }
+
+    /// The row's status, killer and candidate fixes, and whether it made a campaign call.
+    fn verdict(document: &Value) -> (Value, Value, Value, bool) {
+        let row = &document["mutations"][0];
+        (
+            row["status"].clone(),
+            row["killer"].clone(),
+            row.get("waiver_fixes").cloned().unwrap_or(Value::Null),
+            row["calls"].as_array().is_some_and(|calls| !calls.is_empty()),
+        )
+    }
+
+    /// A waived program's kill is the same under `run`, a warm `run`, `run --full` and `run
+    /// --jobs`, and is cached: the waived program's outcome and mutant ends are records under
+    /// their own keys, so a warm run makes no campaign call, and the expectation is judged on
+    /// read: once it is edited so that the mutant's ends meet it, the warm row is a candidate
+    /// fix with no call, and `--full` agrees.
+    #[test]
+    #[ignore = "kink"]
+    fn a_waived_kill_is_cached_and_the_same_in_every_mode() {
+        use kink_campaign::ScheduleMode;
+        use kink_flow::search::RunOptions;
+        let sum = serde_json::json!("cases/sum.toml");
+        let killed = serde_json::json!("killed");
+        let full = || RunOptions {
+            schedule: ScheduleMode::Full,
+            ..RunOptions::default()
+        };
+        let dir = waived_flow("waived-modes", "<k> 3 </k>", "");
+        let (cold, _) = run_with(&dir, MULTIPLIED, RunOptions::default());
+        assert_eq!(
+            verdict(&cold),
+            (killed.clone(), sum.clone(), Value::Null, true),
+            "{cold:#}"
+        );
+        let (warm, _) = run_with(&dir, MULTIPLIED, RunOptions::default());
+        assert_eq!(
+            verdict(&warm),
+            (killed.clone(), sum.clone(), Value::Null, false),
+            "{warm:#}"
+        );
+        let (whole, _) = run_with(&dir, MULTIPLIED, full());
+        let row = &whole["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["killer"], &row["killed_by"]),
+            (&killed, &sum, &serde_json::json!([sum])),
+            "{whole:#}"
+        );
+        // Cold under `--jobs`, in a cache of its own.
+        let jobs = waived_flow("waived-modes-jobs", "<k> 3 </k>", "");
+        let (parallel, _) = run_with(
+            &jobs,
+            MULTIPLIED,
+            RunOptions {
+                jobs: std::num::NonZeroUsize::new(2),
+                ..RunOptions::default()
+            },
+        );
+        assert_eq!(
+            verdict(&parallel),
+            (killed.clone(), sum.clone(), Value::Null, true),
+            "{parallel:#}"
+        );
+        // The ruling now says `<k> 2 </k>`, the mutant's end; the waiver still holds, since the
+        // baseline reaches `<k> 3 </k>`. Judged on read: a candidate fix, with no call.
+        write(
+            &dir.join("cases").join("sum.toml"),
+            &case("1 + 2", "ends = [\"<k> 2 </k>\"]"),
+        );
+        let (fixed, _) = run_with(&dir, MULTIPLIED, RunOptions::default());
+        assert_eq!(
+            verdict(&fixed),
+            (
+                serde_json::json!("survived"),
+                Value::Null,
+                serde_json::json!([sum]),
+                false
+            ),
+            "{fixed:#}"
+        );
+        let (whole, _) = run_with(&dir, MULTIPLIED, full());
+        let row = &whole["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["killed_by"], &row["waiver_fixes"]),
+            (
+                &serde_json::json!("survived"),
+                &serde_json::json!([]),
+                &serde_json::json!([sum])
+            ),
+            "{whole:#}"
+        );
+    }
 }

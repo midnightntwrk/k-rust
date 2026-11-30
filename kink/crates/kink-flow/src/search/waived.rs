@@ -1,4 +1,4 @@
-//! A waived program's kill: the first-kill search's waived phase.
+//! A waived program's kill: the waived phase of a row.
 //!
 //! A program whose expectation does not hold counts towards no kill: a mutant whose ends differ
 //! from a baseline the ruling refutes may be the one that is right there, so the difference is
@@ -10,50 +10,88 @@
 //! specification by the corpus, and is killed. A mutant whose ends meet the ruling is a candidate
 //! fix: never a kill, and reported (`waiver_fixes`), so that its author can lift the waiver with
 //! that edit. A mutant whose ends the ruling's check cannot judge (`inconclusive`: its run gave no
-//! complete whole-term side, say) is neither, and is reported too (`waiver_undecided`).
+//! complete set of ends, say) is neither, and is reported too (`waiver_undecided`).
+//! [`Search::waived_verdict`] is that one decision; every path that folds a waived program's
+//! outcome into a status asks it.
 //!
 //! Such programs are candidates after the counting ones ([`Search::waived_from`]) and outside
-//! O, so tier 1, `--full`, `--verify`, the recorded killer's call alone, the projections, the
-//! kill matrix's cells and grammar mutations judge without them, as before the rule. Only the
-//! first-kill search of a rule mutation runs them, once no counting program kills: one call over
-//! every waived program under [`ScheduleMode::Full`], so that a candidate fix does not hide a
-//! later program's kill; each difference is judged by the ruling against the mutant's ends, and
-//! the tests the fold reads are the differences the ruling refutes, the kills, alone: an
-//! agreement, an undecided run or a fix of a waived program moves no status. The fold is
-//! kink-campaign's own (`derive_mutant_report`) over the counting programs' plan then those tests,
-//! so a waived program's kill is the row's only where no counting program killed, and its killer
-//! is the first in `FLOW.toml`'s order. No tier-1 record or mutant ends record is read or written
-//! for a waived program: whether a difference kills rests on the case's expectation, which is in
-//! no key, so a stored outcome could not say it.
+//! O, so tier 1's decision, the recorded killer's call and the canonical call judge without them.
+//! The waived phase ([`Search::waived_kill`]) runs once those leave no kill (first-kill), or on
+//! every row (`--full`): every waived program under [`ScheduleMode::Full`], so that a candidate
+//! fix does not hide a later program's kill; each difference is judged by
+//! [`Search::waived_verdict`], and the tests the fold reads are the differences it calls kills,
+//! alone: an agreement, an undecided run or a fix of a waived program moves no status. The fold
+//! is kink-campaign's own (`derive_mutant_report`) over the counting programs' plan then those
+//! tests, so a waived program's kill is the row's only where no counting program killed, and its
+//! killer is the first in `FLOW.toml`'s order.
+//!
+//! **Caching.** A waived program's outcome is a function of tier 1's key (the mutant, the
+//! program, the build), not of its expectation, so it is read from and written to the outcome
+//! store and the mutant ends store as any program's is; the judgement of conditions (1) and (3)
+//! is made on read, from the current expectation and waiver, so editing either re-judges with no
+//! run. A valid record that is no difference decides no kill whatever the expectation says; a
+//! valid `killed` record decides only with the mutant's ends record beside it (the ends the
+//! ruling reads), else the program runs live. The ruling reads the mutant's ends in one form
+//! whichever way they came: the [`MutantEnds`] record of the request (`MutantEnds::of_request`,
+//! the record the ends store holds), projected by the flow's second slot as a baseline's
+//! whole-term side is (`crate::projected::project`), so a warm run judges exactly as the cold one.
 
 use super::*;
 use crate::expect::{Baseline, ExpectationVerdict};
 
-/// What the waived phase of a first-kill row gave ([`Search::waived_kill`]).
+/// What a waived program's outcome says of a mutant ([`Search::waived_verdict`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum WaivedVerdict {
+    /// No proved difference: no kill, whatever the expectation says.
+    NoDifference,
+    /// A difference whose mutant ends do not meet the ruling: a kill.
+    Kills,
+    /// A difference whose mutant ends meet the ruling: a candidate fix, never a kill.
+    Fix,
+    /// A difference the ruling's check cannot judge: no kill.
+    Undecided,
+}
+
+/// What the waived phase of a row gave ([`Search::waived_kill`]).
 pub(super) struct WaivedPhase {
-    /// The call's programs (candidate indices) and its wall time.
-    pub(super) order: Vec<usize>,
-    pub(super) wall_ms: u64,
-    pub(super) live: LiveCall,
-    /// The candidates of the tests the fold reads, in the call's plan order: the differences
-    /// whose mutant ends the ruling refutes, the waived programs' kills.
+    /// The waived programs' valid records the phase decided from, with no run.
+    pub(super) cached: Vec<(usize, OutcomeRecord)>,
+    /// The live call over the rest (candidate indices, wall time and the call), if any.
+    pub(super) call: Option<(Vec<usize>, u64, LiveCall)>,
+    /// The candidates of the tests the fold reads, in `FLOW.toml`'s order: the waived programs'
+    /// kills.
     pub(super) kept: Vec<usize>,
-    /// The call's plan with only those tests (empty where the phase kills nothing).
+    /// A plan with only those tests (the live call's mutant-scope failure, if any).
     pub(super) plan: MutantPlan,
     /// The programs whose mutant ends differ and meet the ruling: candidate fixes.
     pub(super) fixes: Vec<String>,
     /// The programs whose mutant ends differ and the ruling's check cannot judge.
     pub(super) undecided: Vec<String>,
+    /// The tier-1 and mutant ends records of the live call, for [`Search::write_records`].
+    pub(super) records: Vec<(String, OutcomeRecord)>,
+    pub(super) ends: Vec<(String, MutantEnds)>,
+}
+
+impl WaivedPhase {
+    /// The live call's mutant run, if the phase made one.
+    pub(super) fn mutant(&self) -> Option<&MutantRun> {
+        self.call.as_ref().map(|(_, _, live)| &live.mutant)
+    }
+
+    /// Whether the phase gives the fold a kill: its call failed in no mutant scope and some
+    /// waived program kills.
+    pub(super) fn folds(&self) -> bool {
+        self.plan.mutant_failure.is_none() && !self.kept.is_empty()
+    }
 }
 
 impl Search<'_, '_> {
     /// Whether this search runs the waived phase: the flow has a waived program whose waiver's
-    /// deviation holds, and this is the first-kill search of every program (no `--full`,
+    /// deviation holds, and this is a search of every program, first-kill or `--full` (no
     /// `--verify`, selection, cell or grammar mutation).
     pub(super) fn waived_phase(&self) -> bool {
         self.waived_from < self.candidates.len()
             && self.mode == RunMode::Search
-            && self.schedule == ScheduleMode::FirstKill
             && self.within.is_none()
             && self.within_case.is_none()
             && self.selection.is_none()
@@ -61,108 +99,225 @@ impl Search<'_, '_> {
             && self.excluded.is_empty()
     }
 
-    /// Whether tier 1's `decision` leaves the waived phase to run: it decides no kill, and the
-    /// search runs the phase ([`Self::waived_phase`]).
-    pub(super) fn needs_waived(&self, decision: &Tier1) -> bool {
-        self.waived_phase() && matches!(decision, Tier1::Decided { killer: None, .. })
+    /// Whether tier 1's `decision` leaves the waived phase to run live: it decides no kill, the
+    /// search runs the phase ([`Self::waived_phase`]), and some waived program's verdict is not
+    /// decided by its valid records ([`Self::waived_cells`]).
+    pub(super) fn needs_waived(&self, decision: &Tier1, identity: Option<Sha256Digest>) -> bool {
+        // A first-kill row runs the phase only where no counting program kills; a full row on
+        // every row, since it holds every cell.
+        let runs = match decision {
+            Tier1::Decided { killer: None, .. } => true,
+            Tier1::Decided { killer: Some(_), .. } => self.schedule == ScheduleMode::Full,
+            Tier1::Empty | Tier1::Call { .. } => false,
+        };
+        self.waived_phase() && runs && !self.waived_cells(identity).1.is_empty()
     }
 
-    /// The waived phase (module documentation): one call over every waived program under
-    /// [`ScheduleMode::Full`], each difference judged by the ruling against the mutant's ends.
+    /// The one decision of a waived program's kill (module documentation): candidate `c`, a
+    /// waived program at its waiver's reaches (condition 1, [`Search::waived_from`]), whose test
+    /// ran as `run` by the comparison every kill uses (condition 2: a proved `Distinguish`), and
+    /// the mutant's ends record of the request `ends` (condition 3, the ruling against them).
+    pub(super) fn waived_verdict(
+        &self,
+        c: usize,
+        run: &TestRun,
+        ends: Option<&MutantEnds>,
+    ) -> WaivedVerdict {
+        debug_assert!(c >= self.waived_from, "a waived program's candidate");
+        let differs = matches!(run, TestRun::Compared(outcomes)
+            if outcomes.contains(&OracleOutcome::Distinguish));
+        if !differs {
+            return WaivedVerdict::NoDifference;
+        }
+        match self.mutant_ruling(c, ends) {
+            ExpectationVerdict::Unmet => WaivedVerdict::Kills,
+            ExpectationVerdict::Met => WaivedVerdict::Fix,
+            ExpectationVerdict::Inconclusive => WaivedVerdict::Undecided,
+        }
+    }
+
+    /// The waived programs' cells as the stores hold them: each waived program whose valid
+    /// record decides its verdict with no run ([`Self::waived_verdict`]), with the record and,
+    /// for a difference, the mutant's ends record that serves its bound of polls; then the
+    /// waived programs that must run live (no valid record, or a difference with no ends
+    /// record), both in `FLOW.toml`'s order.
+    #[allow(clippy::type_complexity)]
+    pub(super) fn waived_cells(
+        &self,
+        identity: Option<Sha256Digest>,
+    ) -> (Vec<(usize, OutcomeRecord, Option<MutantEnds>)>, Vec<usize>) {
+        let order = (self.waived_from..self.candidates.len()).collect::<Vec<_>>();
+        let (records, _) = self.valid_records(identity, &order, &mut Map::new());
+        let (mut cached, mut live) = (Vec::new(), Vec::new());
+        for c in order {
+            let Some((_, record)) = records.iter().find(|(r, _)| *r == c) else {
+                live.push(c);
+                continue;
+            };
+            let differs = matches!(record.test_run(), TestRun::Compared(outcomes)
+                if outcomes.contains(&OracleOutcome::Distinguish));
+            if !differs {
+                cached.push((c, record.clone(), None));
+                continue;
+            }
+            let candidate = &self.candidates[c];
+            let ends = self
+                .ends
+                .as_ref()
+                .zip(identity)
+                .and_then(|(store, identity)| store.read(identity, &candidate.digest.to_string()))
+                .filter(|ends| ends.polls.serves(self.poll_bound(candidate)));
+            match ends {
+                Some(ends) => cached.push((c, record.clone(), Some(ends))),
+                None => live.push(c),
+            }
+        }
+        (cached, live)
+    }
+
+    /// The waived phase (module documentation): every waived program's verdict, from its valid
+    /// records where they decide it and otherwise from one call over the rest under
+    /// [`ScheduleMode::Full`] (`generation`, which a row that needs that call has).
     pub(super) fn waived_kill(
         &mut self,
-        generation: &CandidateGeneration<'_>,
+        generation: Option<&CandidateGeneration<'_>>,
+        identity: Option<Sha256Digest>,
     ) -> Result<WaivedPhase, CorpusError> {
-        let order = (self.waived_from..self.candidates.len()).collect::<Vec<_>>();
-        let schedule = std::mem::replace(&mut self.schedule, ScheduleMode::Full);
-        let ran = std::mem::replace(&mut self.mutant_ran, false);
-        let (wall_ms, result) = self.call(generation, &order);
-        self.schedule = schedule;
-        self.mutant_ran = ran;
-        let live = result?;
-        let mut plan = live.mutant.plan.clone();
-        let (mut fixes, mut undecided, mut kept) = (Vec::new(), Vec::new(), Vec::new());
-        plan.tests.retain(|test| {
-            let Some(c) = self.position(&test.test_id) else {
-                return false;
-            };
-            let differs = matches!(&test.run, TestRun::Compared(outcomes)
-                if outcomes.contains(&OracleOutcome::Distinguish));
-            // Only a kill is folded: an agreement, an undecided or failed run, a candidate fix
-            // and a difference the ruling cannot judge leave the row as the counting programs
-            // give it, since the rule says only when such a program kills.
-            let keep = differs
-                && match self.mutant_ruling(&live, c) {
-                    ExpectationVerdict::Unmet => true,
-                    ExpectationVerdict::Met => {
-                        fixes.push(test.test_id.clone());
-                        false
-                    }
-                    ExpectationVerdict::Inconclusive => {
-                        undecided.push(test.test_id.clone());
-                        false
-                    }
+        let (stored, order) = self.waived_cells(identity);
+        let mut judged = stored
+            .iter()
+            .map(|(c, record, ends)| {
+                let run = record.test_run();
+                let verdict = self.waived_verdict(*c, &run, ends.as_ref());
+                (
+                    *c,
+                    TestPlan {
+                        test_id: self.candidates[*c].id.to_owned(),
+                        run,
+                    },
+                    verdict,
+                )
+            })
+            .collect::<Vec<_>>();
+        let cached = stored
+            .into_iter()
+            .map(|(c, record, _)| (c, record))
+            .collect::<Vec<_>>();
+        let (mut call, mut records, mut ends) = (None, Vec::new(), Vec::new());
+        let mut plan = MutantPlan {
+            selection: None,
+            mutant_id: MutantId(0),
+            tests: Vec::new(),
+            mutant_failure: None,
+            claims: Withdrawal::default(),
+            inconsistent_pairs: Vec::new(),
+        };
+        if !order.is_empty() {
+            let generation = generation
+                .expect("a row whose waived programs need a run resolves live (`needs_waived`)");
+            let schedule = std::mem::replace(&mut self.schedule, ScheduleMode::Full);
+            let ran = std::mem::replace(&mut self.mutant_ran, false);
+            let (wall_ms, result) = self.call(generation, &order);
+            self.schedule = schedule;
+            self.mutant_ran = ran;
+            let live = result?;
+            for test in &live.mutant.plan.tests {
+                let Some(c) = self.position(&test.test_id) else {
+                    continue;
                 };
-            if keep {
-                kept.push(c);
+                let request = live
+                    .mutant
+                    .evidence
+                    .iter()
+                    .find(|evidence| evidence.test_id == test.test_id)
+                    .and_then(|evidence| {
+                        MutantEnds::of_request(self.candidates[c].id, &test.run, evidence)
+                    });
+                let verdict = self.waived_verdict(c, &test.run, request.as_ref());
+                judged.push((c, test.clone(), verdict));
             }
-            keep
-        });
+            let causes = entry_causes(
+                &live,
+                self.runner.end_reader(),
+                &self.slot_names(),
+                self.manifest.budget,
+            );
+            let opens = entry_opens(&live);
+            records = self.live_records(&live.mutant, &live.differences, &causes, &opens);
+            ends = self.live_ends(&live.mutant);
+            plan = MutantPlan {
+                tests: Vec::new(),
+                ..live.mutant.plan.clone()
+            };
+            call = Some((order, wall_ms, live));
+        }
+        judged.sort_by_key(|(c, ..)| *c);
+        let (mut fixes, mut undecided, mut kept) = (Vec::new(), Vec::new(), Vec::new());
+        for (c, test, verdict) in judged {
+            match verdict {
+                WaivedVerdict::Kills => {
+                    kept.push(c);
+                    plan.tests.push(test);
+                }
+                WaivedVerdict::Fix => fixes.push(test.test_id),
+                WaivedVerdict::Undecided => undecided.push(test.test_id),
+                WaivedVerdict::NoDifference => {}
+            }
+        }
         Ok(WaivedPhase {
-            order,
-            wall_ms,
-            live,
+            cached,
+            call,
             kept,
             plan,
             fixes,
             undecided,
+            records,
+            ends,
         })
     }
 
-    /// The ruling's verdict on candidate `c`'s mutant ends in `live`: its expectations, with no
-    /// waiver, checked against the first complete whole-term (or cells) side of the mutant's
-    /// evidence, the side of the slot projection a baseline's expectation is checked against
-    /// (`crate::results::record_final_configuration`), as KORE text in the form the campaign
-    /// report gives a baseline's. Inconclusive where the mutant has no such side (a run the
-    /// clock or its bounds cut, a failed one, a one-sided kill), as the check is for a baseline
-    /// with no ends.
-    fn mutant_ruling(&self, live: &LiveCall, c: usize) -> ExpectationVerdict {
-        use kink_campaign::{FinalResult, OracleSide, OracleValue, SideRun};
-        let candidate = &self.candidates[c];
-        let program = &self.manifest.programs[candidate.index];
-        let ends = live
-            .mutant
-            .evidence
-            .iter()
-            .find(|evidence| evidence.test_id == candidate.id)
-            .and_then(|evidence| match &evidence.run {
-                SideRun::Sides { sides } => sides.iter().find_map(|side| match side {
-                    OracleSide::Normal(OracleValue::FinalResult(FinalResult::WholeTerm(ends))) => {
-                        Some(ends)
-                    }
-                    _ => None,
-                }),
-                SideRun::Failed(_) => None,
-            });
-        let Some(ends) = ends else {
+    /// The ruling's verdict on candidate `c`'s mutant ends `ends` (the record of its request,
+    /// live or stored): its expectations, with no waiver, checked against every end of the run,
+    /// each projected as the flow's second slot projects a baseline's whole-term side
+    /// (`crate::projected::project`: the counter erased, the cells it leaves out as `\top`),
+    /// which is the side a baseline's expectation is checked against
+    /// (`crate::results::record_final_configuration`), as KORE text. Inconclusive where the
+    /// mutant has no such ends (no record: a run the clock or its bounds cut, a failed one; ends
+    /// that are not every end of the run; ends that are not data under the baseline's
+    /// definition), as the check is for a baseline with no ends.
+    fn mutant_ruling(&self, c: usize, ends: Option<&MutantEnds>) -> ExpectationVerdict {
+        let Some(ends) = ends.filter(|ends| ends.complete && ends.across.mutant.is_none()) else {
             return ExpectationVerdict::Inconclusive;
         };
-        let texts = ends.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let Ok(patterns) = ends.patterns() else {
+            return ExpectationVerdict::Inconclusive;
+        };
+        let texts = patterns
+            .iter()
+            .map(|end| crate::projected::project(&self.spec.result, end).to_string())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
         let ends = Baseline {
             class: ResultClass::Comparable.as_str(),
             cause: None,
             ends: Some(texts.iter().map(String::as_str).collect()),
         };
+        let program = &self.manifest.programs[self.candidates[c].index];
         self.inputs
             .ruling(program, ends, self.manifest.stop.as_ref())
             .unwrap_or(ExpectationVerdict::Inconclusive)
     }
 
-    /// What the waived phase adds to its row besides its fold: its call (`calls`), its tests'
+    /// What the waived phase adds to its row besides its fold: its call (`calls`), its programs'
     /// executed entries (`killer` the row's killer, named on its entry when the phase ran it),
-    /// their open applications, and the row's `waiver_fixes` and `waiver_undecided` members.
+    /// cached and live, their open applications, its records (written under `identity`), and the
+    /// row's `waiver_fixes` and `waiver_undecided` members.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn waived_row(
-        &self,
+        &mut self,
+        identity: Option<Sha256Digest>,
+        mutation: &Mutation,
         row: &mut Map<String, Value>,
         phase: &WaivedPhase,
         killer: Option<usize>,
@@ -170,28 +325,33 @@ impl Search<'_, '_> {
         executed: &mut Vec<Value>,
         opens: &mut BTreeMap<String, Undecided>,
     ) {
-        calls.push((
-            phase.order.clone(),
-            json!(status_name(phase.live.mutant.report.status)),
-            phase.wall_ms,
-        ));
         let killer = killer
             .filter(|k| *k >= self.waived_from)
             .map(|k| self.candidates[k].id);
-        executed.extend(executed_entries(
-            &phase.live,
-            self.runner.end_reader(),
-            &self.slot_names(),
-            self.manifest.budget,
-            killer,
-        ));
-        opens.extend(entry_opens(&phase.live));
-        Self::waived_members(row, phase);
-    }
-
-    /// The row's `waiver_fixes` and `waiver_undecided` members from the waived phase, each present
-    /// only where it names a program.
-    fn waived_members(row: &mut Map<String, Value>, phase: &WaivedPhase) {
+        executed.extend(
+            phase
+                .cached
+                .iter()
+                .map(|(c, record)| self.cached_entry(*c, record)),
+        );
+        opens.extend(cached_opens(&phase.cached, |c| self.candidates[c].id));
+        self.stats.programs_from_cache += phase.cached.len();
+        if let Some((order, wall_ms, live)) = &phase.call {
+            calls.push((
+                order.clone(),
+                json!(status_name(live.mutant.report.status)),
+                *wall_ms,
+            ));
+            executed.extend(executed_entries(
+                live,
+                self.runner.end_reader(),
+                &self.slot_names(),
+                self.manifest.budget,
+                killer,
+            ));
+            opens.extend(entry_opens(live));
+        }
+        self.write_records(identity, mutation, row, &phase.records, &phase.ends, None);
         if !phase.fixes.is_empty() {
             row.insert("waiver_fixes".into(), json!(phase.fixes));
         }

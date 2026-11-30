@@ -1025,7 +1025,9 @@ impl Search<'_, '_> {
             .iter()
             .filter_map(|id| self.position(id))
             .collect::<Vec<_>>();
-        killers.sort_unstable();
+        // Corpus order: a waived program's candidate follows the counting ones
+        // ([`Search::waived_from`]), its program need not.
+        killers.sort_unstable_by_key(|c| (self.candidates[*c].index, *c));
         killers.dedup();
         Some(
             killers

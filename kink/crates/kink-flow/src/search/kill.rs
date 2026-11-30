@@ -51,8 +51,9 @@ impl Search<'_, '_> {
         }
         let (records, stored) = self.valid_records(facts.identity, &order, &mut Map::new());
         let decision = self.tier1(&mutation.id, &order, &records, stored.as_ref());
-        // A decision of no kill leaves the waived phase to run live ([`Search::waived_kill`]).
-        decision.decides() && !self.needs_waived(&decision)
+        // A decision of no kill leaves the waived phase to run live where the stores do not
+        // decide every waived program ([`Search::waived_kill`]).
+        decision.decides() && !self.needs_waived(&decision, facts.identity)
     }
 
     /// The row of a mutation whose facts the resolution memo holds, when tier 1 decides it with
@@ -141,7 +142,7 @@ impl Search<'_, '_> {
         // decides with no call. Otherwise the search stops here, on the records it decides from,
         // before anything is counted or written (re-pin L1-4 fix 1, review D6), and the caller
         // resolves the mutation live.
-        if generation.is_none() && (!decision.decides() || self.needs_waived(&decision)) {
+        if generation.is_none() && (!decision.decides() || self.needs_waived(&decision, identity)) {
             return None;
         }
         if order.is_empty() {
@@ -228,11 +229,10 @@ impl Search<'_, '_> {
                     .map(|(c, record)| self.cached_entry(*c, record))
                     .collect::<Vec<_>>();
                 let mut opens = cached_opens(&read, |c| self.candidates[c].id);
-                // No cached kill: the waived programs run live ([`Search::waived_kill`]).
+                // No cached kill: the waived phase, from the stores where they decide it, else
+                // live ([`Search::waived_kill`]).
                 let waived = if killer.is_none() && self.waived_phase() {
-                    let generation = generation
-                        .expect("a memo's facts are not searched when the waived phase runs");
-                    match self.waived_kill(generation) {
+                    match self.waived_kill(generation, identity) {
                         Ok(phase) => Some(phase),
                         Err(error) => {
                             return Some(self.corpus_error(row, error, &Calls::new(), executed));
@@ -241,9 +241,7 @@ impl Search<'_, '_> {
                 } else {
                     None
                 };
-                let folded = waived
-                    .as_ref()
-                    .filter(|phase| phase.plan.mutant_failure.is_none() && !phase.kept.is_empty());
+                let folded = waived.as_ref().filter(|phase| phase.folds());
                 let report = self
                     .assemble(&read, folded.map(|phase| (&phase.kept[..], &phase.plan)))
                     .expect("cached outcomes of executed tests form a valid plan");
@@ -255,15 +253,23 @@ impl Search<'_, '_> {
                 });
                 debug_assert_eq!(report.status == MutantStatus::Killed, killer.is_some());
                 let source = killer.map(|c| {
-                    if c < self.waived_from {
+                    let cached = waived
+                        .as_ref()
+                        .is_none_or(|phase| phase.cached.iter().any(|(r, _)| *r == c));
+                    if c < self.waived_from || cached {
                         SOURCE_OUTCOME_CACHE
                     } else {
                         SOURCE_SEARCH
                     }
                 });
                 let mut calls = Calls::new();
+                if waived.as_ref().is_none_or(|phase| phase.call.is_none()) {
+                    self.stats.mutations_from_cache += 1;
+                }
                 if let Some(phase) = &waived {
                     self.waived_row(
+                        identity,
+                        mutation,
                         &mut row,
                         phase,
                         killer,
@@ -271,8 +277,6 @@ impl Search<'_, '_> {
                         &mut executed,
                         &mut opens,
                     );
-                } else {
-                    self.stats.mutations_from_cache += 1;
                 }
                 self.stats.programs_from_cache += read.len();
                 let reason = open_reason(&report, &opens);
@@ -486,7 +490,7 @@ impl Search<'_, '_> {
             && last.plan.mutant_failure.is_none()
             && report.status != MutantStatus::Killed
         {
-            match self.waived_kill(generation) {
+            match self.waived_kill(Some(generation), identity) {
                 Ok(phase) => Some(phase),
                 Err(error) => return Some(self.corpus_error(row, error, &calls, executed)),
             }
@@ -494,10 +498,7 @@ impl Search<'_, '_> {
             None
         };
         let (last_order, last, ..) = runs.last().expect("a live call");
-        let report = match waived
-            .as_ref()
-            .filter(|phase| phase.plan.mutant_failure.is_none() && !phase.kept.is_empty())
-        {
+        let report = match waived.as_ref().filter(|phase| phase.folds()) {
             Some(phase) => {
                 let mut plan = last.plan.clone();
                 plan.tests.extend(phase.plan.tests.iter().cloned());
@@ -519,6 +520,8 @@ impl Search<'_, '_> {
         }
         if let Some(phase) = &waived {
             self.waived_row(
+                identity,
+                mutation,
                 &mut row,
                 phase,
                 killer,
@@ -543,7 +546,7 @@ impl Search<'_, '_> {
                     &report,
                     runs.iter()
                         .map(|(_, run, ..)| run)
-                        .chain(waived.as_ref().map(|phase| &phase.live.mutant)),
+                        .chain(waived.as_ref().and_then(super::waived::WaivedPhase::mutant)),
                 )
             })
             .or_else(|| open_reason(&report, &opens));
@@ -804,6 +807,35 @@ impl Search<'_, '_> {
                 }
             },
         };
+        // The waived phase on every full row whose mutant ran (`search::waived`): its kills join
+        // the fold after the counting programs' cells, so the status is first-kill's.
+        let waived = if self.waived_phase()
+            && live
+                .as_ref()
+                .is_none_or(|live| live.mutant.plan.mutant_failure.is_none())
+        {
+            match self.waived_kill(generation, facts.identity) {
+                Ok(phase) => Some(phase),
+                Err(error) => return self.corpus_error(row, error, &calls, entries(executed)),
+            }
+        } else {
+            None
+        };
+        let report = match waived.as_ref().filter(|phase| phase.folds()) {
+            Some(phase) => {
+                let (order, plan) = match &live {
+                    Some(live) => {
+                        let mut plan = live.mutant.plan.clone();
+                        plan.tests.extend(phase.plan.tests.iter().cloned());
+                        (live.order.iter().chain(&phase.kept).copied().collect(), plan)
+                    }
+                    None => (phase.kept.clone(), phase.plan.clone()),
+                };
+                self.assemble(&cached, Some((&order[..], &plan)))
+                    .expect("a full row's plan and the waived phase's kills form one plan")
+            }
+            None => report,
+        };
         let mut opens = cached_opens(&cached, |c| self.candidates[c].id);
         let mut reason = open_reason(&report, &opens);
         if let Some(live) = &live {
@@ -832,14 +864,44 @@ impl Search<'_, '_> {
             .as_ref()
             .and_then(|live| live.witness.as_ref())
             .or(stored);
-        let killer = self.full_killer(
-            killed_by.as_deref(),
-            &mutation.id,
-            witness.map(|w| self.search_order(order, w)).as_deref(),
-            order,
-        );
+        // The killer first-kill names: a counting program's by the full rule, else the first
+        // waived program that kills, in `FLOW.toml`'s order.
+        let killer = self
+            .full_killer(
+                killed_by.as_deref(),
+                &mutation.id,
+                witness.map(|w| self.search_order(order, w)).as_deref(),
+                order,
+            )
+            .or_else(|| waived.as_ref().and_then(|phase| phase.kept.first().copied()))
+            .filter(|_| report.status == MutantStatus::Killed);
+        let mut waived_calls = Calls::new();
+        if let Some(phase) = &waived {
+            let mut listed = Vec::new();
+            let mut opened = BTreeMap::new();
+            self.waived_row(
+                facts.identity,
+                mutation,
+                &mut row,
+                phase,
+                killer,
+                &mut waived_calls,
+                &mut listed,
+                &mut opened,
+            );
+            executed.extend(self.indexed(listed));
+            if reason.is_none() {
+                reason = phase
+                    .mutant()
+                    .and_then(|mutant| exclusion_reason(&report, std::iter::once(mutant)));
+            }
+        }
+        calls.extend(waived_calls);
         let source = killer.map(|killer| {
-            if cached.iter().any(|(c, _)| *c == killer) {
+            let waived_cached = waived
+                .as_ref()
+                .is_some_and(|phase| phase.cached.iter().any(|(c, _)| *c == killer));
+            if waived_cached || cached.iter().any(|(c, _)| *c == killer) {
                 SOURCE_OUTCOME_CACHE
             } else {
                 SOURCE_SEARCH
