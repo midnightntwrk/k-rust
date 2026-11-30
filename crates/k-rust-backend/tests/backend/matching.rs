@@ -70,6 +70,21 @@ fn constructor() -> Arc<Symbol> {
     Arc::new(symbol)
 }
 
+/// A constructor whose injectivity is stated as a kompiled text states it (form F3), so a match
+/// decided below it, its arguments against each other's, rests on no reading of kk:t396.
+fn injective_constructor(name: &str, argument_sorts: Vec<Sort>, result_sort: Sort) -> Arc<Symbol> {
+    let mut symbol = Symbol::constructor(name, argument_sorts, result_sort);
+    let one_value = symbol.attributes.stated_facts().one_value();
+    symbol.attributes = symbol
+        .attributes
+        .with_stated_facts(StatedSymbolFacts::new(
+            one_value,
+            true,
+            std::collections::BTreeSet::new(),
+        ));
+    Arc::new(symbol)
+}
+
 fn function() -> Arc<Symbol> {
     Arc::new(Symbol {
         name: "f1".into(),
@@ -1784,11 +1799,7 @@ fn reads_ground_keys_of_a_large_map_and_leaves_the_rest_as_the_frame() {
             .collect(),
         None,
     );
-    let pair = Arc::new(Symbol::constructor(
-        "pair",
-        vec![key_sort, map_sort],
-        sort(),
-    ));
+    let pair = injective_constructor("pair", vec![key_sort, map_sort], sort());
     let read = |first: Term, read_keys: &[Term]| {
         let mut entries = vec![(var("K", key_sort), var("BY_VARIABLE", value_sort))];
         entries.extend(
@@ -2318,11 +2329,11 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
         ..(*set_definition()).clone()
     });
     let element = domain_value(Sort::simple("SetElement"), "a");
-    let pair = Arc::new(Symbol::constructor(
+    let pair = injective_constructor(
         "pair",
         vec![Sort::simple("SetElement"), Sort::simple("SetSort")],
         sort(),
-    ));
+    );
     let x = var("X", Sort::simple("SetElement"));
     let pair_of = |definition: &Arc<k_rust_backend::term::SetDefinition>, first, elements| {
         Term::application(
@@ -2994,11 +3005,7 @@ fn sort_variable_questions_leave_the_match_undecided() {
     let mut wrap = Symbol::constructor("wrap", vec![open], Sort::simple("SortWrap"));
     wrap.sort_variables = vec!["S".into()];
     let wrap = Arc::new(wrap);
-    let pair = Arc::new(Symbol::constructor(
-        "pair",
-        vec![item, int],
-        Sort::simple("SortWrap"),
-    ));
+    let pair = injective_constructor("pair", vec![item, int], Sort::simple("SortWrap"));
     let subsorting = MatchResult::Undecided(UndecidedReason::Subsorting(
         SortError::FoundSortVariable("S".into()),
     ));
