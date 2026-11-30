@@ -170,16 +170,21 @@ pub(super) enum Resolution {
     Live(Result<ResolvedMutation, InvalidMutation>),
     /// Not resolved: the resolution memo's facts of a mutation tier 1 decides with no call.
     Memo(Facts),
+    /// Not resolved, and no facts read: a mutation `run --only` does not select, which it
+    /// resolves only if a cell of it is asked.
+    Unresolved,
 }
 
 impl Resolution {
     /// The rules the mutation edits; none when it does not resolve, or when a front end refused it
-    /// (whose targets the run's `untargeted_rules` takes from a resolution of its own).
-    pub(super) fn rules(&self) -> &[EditedRule] {
+    /// (whose targets the run's `untargeted_rules` takes from a resolution of its own); `None`
+    /// when it was not resolved ([`Self::Unresolved`]), whose rules are not known.
+    pub(super) fn rules(&self) -> Option<&[EditedRule]> {
         match self {
-            Self::Live(Ok(resolved)) => &resolved.rules,
-            Self::Live(Err(_)) => &[],
-            Self::Memo(facts) => &facts.rules,
+            Self::Live(Ok(resolved)) => Some(&resolved.rules),
+            Self::Live(Err(_)) => Some(&[]),
+            Self::Memo(facts) => Some(&facts.rules),
+            Self::Unresolved => None,
         }
     }
 }
