@@ -1,0 +1,8 @@
+[
+ {
+  "call": "open",
+  "reply": {
+   "listening": true
+  }
+ }
+]

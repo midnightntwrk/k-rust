@@ -24,8 +24,11 @@ non-empty haystack, inside kk:t172-find-out-of-range's stated domain (1763-1765)
   is 2 by its equations (1896-1899: the occurrence at 0, then one in "ab", then none in ""); replace
   at 2 (1911-1916) replaces the occurrence at 0 and, in the rest "ab", the one at 0 again, the rest
   after it being "": "x" +String "x" +String "".
-- rpa("aaa", "aa", "b") = "ba". The count is 1 (the equations count left to right without overlap:
-  the occurrence at 0, then none in "a"), and replace at 1 gives "b" +String "a".
+- rpa("aaa", "aa", "b") = "ba" under the text. "aa" occurs in "aaa" at 0 and at 1, which overlap:
+  kk:t785-replace-overlap's subject, settled, which names this application (its first point, "ba").
+  The count countAllOccurrences passes is open (kk:t733-string-count-overlap: 2 or 1), but replace at
+  either gives "b" +String replace("a", "aa", "b", k - 1) = "ba" (t785 (4)), so the end rests on no
+  reading of t733.
 - rpf("abc", "d", "x") = "abc": "d" occurs in "abc" nowhere, findString("abc", "d", 0) = -1, and the
   second equation (1904-1905) gives the haystack.
 So go steps to c("xab", "xx", "ba", "abc"), a c-term, which no rule rewrites: the end is that one
