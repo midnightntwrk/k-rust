@@ -168,7 +168,7 @@ pub enum ConfigurationError {
     /// A value bound without the parser ([`ConfigurationAssembler::bind_term`]) whose sort is
     /// not at most the variable's declared sort.
     ValueSort(Box<ValueSortMismatch>),
-    /// A value whose expansion rests on `reading` (`ExpandedProgram::readings`), given where
+    /// A value whose parse or expansion rests on `reading` (`ExpandedProgram::readings`), given where
     /// nothing records the readings it rests on ([`ConfigurationAssembler::program_kore`]): it
     /// is refused rather than given under the reading silently.
     UnrecordedReading {
@@ -458,24 +458,43 @@ impl<'g> ConfigurationAssembler<'g> {
     ///
     /// As [`Self::program_file`], but for [`ConfigurationError::Duplicate`];
     /// [`ConfigurationError::UnrecordedReading`] where the expansion rests on a reading
-    /// (`ExpandedProgram::readings`): the pattern carries no list of readings, so it is not given
-    /// under one silently.
+    /// (`ExpandedProgram::readings`: the program's own parse's or an instantiated macro rule's):
+    /// the pattern carries no list of readings, so it is not given under one silently
+    /// ([`Self::program_kore_with_readings`] gives it with them).
     pub fn program_kore(
         &mut self,
         start_sort: &KastSort,
         text: &str,
         file: &str,
     ) -> Result<Pattern, ConfigurationError> {
-        let (program, denoted) = self.expanded_program(start_sort, text, file)?;
-        if let Some(&reading) = program.readings().first() {
+        let (pattern, readings) = self.program_kore_with_readings(start_sort, text, file)?;
+        if let Some(&reading) = readings.first() {
             return Err(ConfigurationError::UnrecordedReading {
                 variable: "$PGM".to_owned(),
                 reading,
             });
         }
+        Ok(pattern)
+    }
+
+    /// [`Self::program_kore`]'s pattern with the readings it rests on, each once
+    /// (`ExpandedProgram::readings`): the readings the program's parse took, then those of the
+    /// macro rules its expansion instantiated. The pattern is the program's only under them, so
+    /// a caller that takes it takes them too.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::program_kore`], but for [`ConfigurationError::UnrecordedReading`].
+    pub fn program_kore_with_readings(
+        &mut self,
+        start_sort: &KastSort,
+        text: &str,
+        file: &str,
+    ) -> Result<(Pattern, Vec<ParameterReading>), ConfigurationError> {
+        let (program, denoted) = self.expanded_program(start_sort, text, file)?;
         self.ensure_program_injector()?;
         let injector = self.reset_program_injector();
-        ConfigurationValue::kore_at(
+        let pattern = ConfigurationValue::kore_at(
             injector,
             self.grammar.resolved(),
             &self.main_module,
@@ -483,7 +502,8 @@ impl<'g> ConfigurationAssembler<'g> {
             &program,
             "$PGM",
             &denoted,
-        )
+        )?;
+        Ok((pattern, program.readings().to_vec()))
     }
 
     /// The program `text`, read from `file`, parsed with the syntax module at `start_sort` and
@@ -896,8 +916,9 @@ impl<'g> ConfigurationAssembler<'g> {
     /// order they were bound, as a [`KompiledStart`]; a run starts from its admission
     /// ([`KompiledStart::admit`]).
     ///
-    /// The start's content rests, at its root, on the readings of the macro rules the expansion
-    /// of a value it holds instantiated (`ExpandedProgram::readings`): that value is the value
+    /// The start's content rests, at its root, on the readings the parse of a value it holds
+    /// took and those of the macro rules its expansion instantiated
+    /// (`ExpandedProgram::readings`): that value is the value
     /// its text denotes only under them, so the start is the start only under them
     /// ([`KompiledStart::content_readings`]). A value a nullary initializer discards adds none.
     ///
@@ -1115,8 +1136,9 @@ pub struct ContentReading {
 /// The start of a run of a kompiled definition as [`ConfigurationAssembler::finish`] assembles
 /// it: the application of the top cell's initializer to the configuration map, the variables'
 /// values keyed on their names, with the readings those values rest on
-/// ([`Self::content_readings`], at the root: the readings of the macro rules their expansion
-/// instantiated, `ExpandedProgram::readings`; empty where none rests on one). Its admission
+/// ([`Self::content_readings`], at the root: the readings their own parses took and those of
+/// the macro rules their expansion instantiated, `ExpandedProgram::readings`; empty where none
+/// rests on one). Its admission
 /// keeps them ([`Self::admit`]).
 ///
 /// That application names the start only through the initializers' equations, and evaluating
@@ -1621,9 +1643,7 @@ fn form_a<'p>(
 /// readings (`k_rust_backend::open_point::FRONTEND_PARAMETERS`): readings the frontend's parse
 /// took, which a start may rest on as a whole and a run takes at its start. `None` where the
 /// list does not read or names another row's reading, whose point a run meets in its steps.
-fn frontend_readings_only(
-    readings: &Option<Vec<ParameterReading>>,
-) -> Option<&[ParameterReading]> {
+fn frontend_readings_only(readings: &Option<Vec<ParameterReading>>) -> Option<&[ParameterReading]> {
     let readings = readings.as_deref()?;
     readings
         .iter()
@@ -1674,9 +1694,7 @@ impl<'d> Unfolder<'d> {
                 equation_parts(&axiom.pattern).map(|parts| (parts, axiom.listed_readings()))
             })
             .filter(|((head, ..), _)| head.name == symbol)
-            .map(|((_, arguments, premise, right), readings)| {
-                (arguments, premise, right, readings)
-            })
+            .map(|((_, arguments, premise, right), readings)| (arguments, premise, right, readings))
             .collect()
     }
 
@@ -1918,8 +1936,9 @@ mod value {
     #[derive(Debug)]
     pub(super) struct ConfigurationValue {
         pattern: Pattern,
-        /// The readings the value rests on: those of the macro rules its expansion
-        /// instantiated ([`ExpandedProgram::readings`]); none for a value built otherwise.
+        /// The readings the value rests on: those its parse took and those of the macro rules
+        /// its expansion instantiated ([`ExpandedProgram::readings`]); none for a value built
+        /// otherwise.
         readings: Vec<ParameterReading>,
     }
 

@@ -618,9 +618,11 @@ pub struct ExpandedProgram {
 }
 
 impl ExpandedProgram {
-    /// The readings of registry rows the parses of the macro rules the expansion instantiated
-    /// took (`MacroSides::readings`), each once: the expanded value is the value only under
-    /// them, as a sentence a macro expands is (`Expander::with_macro_readings`). Whatever takes
+    /// The readings of registry rows the value's own parse took (`ParsedProgram::readings`),
+    /// then those the parses of the macro rules the expansion instantiated took
+    /// (`MacroSides::readings`), each once: the parsed term is the text's term only under the
+    /// first, and the expanded value is its expansion only under the second, as a sentence a
+    /// macro expands is (`Expander::with_macro_readings`). Whatever takes
     /// the value takes them too (a run's start, `KompiledStart::content_readings`), or refuses
     /// it.
     #[must_use]
@@ -829,20 +831,26 @@ impl ProgramExpansion<'_> {
         program: ParsedProgram,
         position: &Sort,
     ) -> Result<ExpandedProgram, String> {
+        let (term, mut readings) = program.into_parts();
         let mut expanded = expand_macros_in_terms_from_views_with_scope(
             &self.views,
             macro_module,
             macro_module,
-            vec![(program.into_typed_term(), position.clone())],
+            vec![(term, position.clone())],
         )
         .map_err(|diagnostic| diagnostic.message)?;
+        for reading in expanded.readings {
+            if !readings.contains(&reading) {
+                readings.push(reading);
+            }
+        }
         Ok(ExpandedProgram {
             term: expanded
                 .terms
                 .pop()
                 .expect("one input term produces one expanded term"),
             position: position.clone(),
-            readings: expanded.readings,
+            readings,
         })
     }
 }
