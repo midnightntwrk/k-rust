@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c2279-kdside1-t234-lhs-ceil-undefined (README.md,
+# "Controls"; lane SIDE1, KK-WAVE0-S2-SIDE's first slice): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file. c2278's text at go(0): a reader
+# that ignored the \ceil conjunct would step go(0) to b.
+module = "C2279-KDSIDE1-T234-LHS-CEIL-UNDEFINED"
+argument = '''
+Deliberately unmarked (KK-KSHAPE; as c2278-kdside1-t234-lhs-ceil-defined, whose text this is).
+The text: c2278-kdside1-t234-lhs-ceil-defined's. At sort S go of one Int argument and the constants b
+and c, each term stated to denote exactly one element and any two of them apart; Int the hooked sort
+INT.Int, and tdiv the hook INT.tdiv at (Int, Int) : Int, declared function and not total.
+r1 = \and{S}(go(X), \ceil{Int, S}(tdiv(1, X))) => b (50), and r2 = go(X) => c [priority(60)]. The
+start is go(0).
+r1's term part go(X) matches go(0) at X = 0. 1 /Int 0 has no value (kk:t31-int-division), so
+\ceil{Int, S} of it denotes nothing (kk:t746-definedness-equality-membership [ruling] (1)), and the
+left side, the term with that predicate, denotes nothing at X = 0 (kk:t234-lhs-and-pred [ruling] (1)):
+r1 does not apply (kk:t01-rule-applies [ruling]). r2, tried where no rule of a smaller number applies
+(kk:t08-priority-order), steps go(0) to c, final (kk:t06-final-configuration).
+The end: {c}. A reader that set the \ceil conjunct aside would apply r1 and give {b}.
+'''
+
+[[end]]
+finals = ["Lblc{}()"]

@@ -2075,7 +2075,8 @@ module KORE-NATIVE
   // sides denote the same set, tex:880-885; a variable P does not bind would range over its whole
   // sort, and the requires would be another sentence, kk:t122-rule-lhs-exists's kind). Since KDDEFGAPS
   // it also reads \equals(E, true) with E a predicate at Bool (reqAtBool), t307's point, judged by
-  // the registry's decided default (section 5, rule t307-req-predicate-default).
+  // the registry's decided default (section 5, rule t307-req-predicate-default). Since SIDE1 it also
+  // reads \ceil of such a term (rule t234-lhs-ceil-read).
   syntax Req ::= "noReq"          [symbol(noReq)]
                | req(KorePattern) [symbol(req)]
   syntax KorePattern ::= lhsTerm(KorePattern) [function, total, symbol(lhsTerm)]
@@ -2096,6 +2097,15 @@ module KORE-NATIVE
   rule reqRead(_, _, req(\top { _:KoreSort } ( )), _) => true   // \top holds at every valuation (a left side \and(\top, P), read as before KDREQ)
   rule reqRead(Sy, At, req(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )), P:KorePattern)
     => eqReqRead(reqAtBool(At, \equals { S1 , S2 } ( A , B )), Sy, At, \equals { S1 , S2 } ( A , B ), P)
+  // A \ceil conjunct (SIDE1): \ceil{S1, S2}(A), A a term a right side may hold whose variables the term
+  // part binds, the form kk:t234-lhs-and-pred [ruling.kore] writes for #Ceil(go(X)). It denotes the
+  // whole carrier where A denotes something and nothing where A denotes nothing
+  // (kk:t746-definedness-equality-membership [ruling] (1)), so the left side denotes what the term part
+  // denotes where A is defined and nothing elsewhere (t234 [ruling] (1)): a requires, judged at the
+  // match's valuation (section 5, rule t234-lhs-ceil-judged). A variable the term part lacks would
+  // range over its whole sort, as at \equals above.
+  rule [t234-lhs-ceil-read]: reqRead(Sy, At, req(\ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )), P:KorePattern)
+    => fnTerm(Sy, At, A, true) andBool freeVars(\ceil { S1 , S2 } ( A ), .Set) <=Set freeVars(P, .Set)
   rule reqRead(_, _, _, _) => false [owise]
   rule eqReqRead(false, Sy, At, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ), P:KorePattern)
     => fnTerm(Sy, At, A, true) andBool fnTerm(Sy, At, B, true)
@@ -3795,6 +3805,10 @@ module KORE-NATIVE
   syntax Jd ::= reqJdg(Bool, Ctx, Map, Map, KorePattern) [function, total, symbol(reqJdg)]
   // requires-predicate-at-bool: kk:t307-req-predicate-at-bool#can-evaluate-to-true.
   rule [t307-req-predicate-default]: reqJdg(true, Cx, Sg, Th, \equals { _:KoreSort , _:KoreSort } ( E:KorePattern , _:KorePattern )) => jdg(Cx, Sg, .List, Th, E)
+  // A left side's \ceil conjunct (section 2, rule t234-lhs-ceil-read): judged as written, holding where
+  // its operand, evaluated at the match's valuation, denotes something and failing where it denotes
+  // nothing (kk:t746-definedness-equality-membership [ruling] (1); kk:t234-lhs-and-pred [ruling] (1)).
+  rule [t234-lhs-ceil-judged]: reqJdg(false, Cx, Sg, Th, \ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )) => jdg(Cx, Sg, .List, Th, \ceil { S1 , S2 } ( A ))
   rule reqJdg(_, Cx, Sg, Th, Q:KorePattern) => jdg(Cx, Sg, .List, Th, Q) [owise]
   // A verdict below N that applies or leaves the answer open.
   syntax Bool ::= settledBelow(List, Int) [function, total, symbol(settledBelow)]
@@ -7238,6 +7252,9 @@ module KORE-NATIVE
   rule reqGate(_, _, req(\top { _:KoreSort } ( )), _) => formed
   rule reqGate(Sy, At, req(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )), P:KorePattern)
     => eqReqGate(reqAtBool(At, \equals { S1 , S2 } ( A , B )), Sy, At, \equals { S1 , S2 } ( A , B ), P)
+  // A \ceil conjunct, as reqRead reads it (rule t234-lhs-ceil-read): its operand walked as a right side's.
+  rule reqGate(Sy, At, req(\ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )), P:KorePattern)
+    => rhsGate(Sy, At, A, true) &&G reqVarsGate(freeVars(\ceil { S1 , S2 } ( A ), .Set) <=Set freeVars(P, .Set))
   rule reqGate(_, _, _, _) => notRead(ticketSide()) [owise]
   // As eqReqRead: \equals of two terms, or a predicate at Bool (reqAtBool) whose variables P binds.
   syntax Gate ::= eqReqGate(Bool, Map, Map, KorePattern, KorePattern) [function, total, symbol(eqReqGate)]

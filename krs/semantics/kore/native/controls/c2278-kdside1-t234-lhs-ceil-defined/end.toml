@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c2278-kdside1-t234-lhs-ceil-defined (README.md,
+# "Controls"; lane SIDE1, KK-WAVE0-S2-SIDE's first slice): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file. c2279 is its text at go(0).
+module = "C2278-KDSIDE1-T234-LHS-CEIL-DEFINED"
+argument = '''
+Deliberately unmarked (KK-KSHAPE; c1722-kddefgaps-t307-ceil-defined's text with its requires written
+as a \ceil conjunct of the left side, not as a predicate at Bool).
+The text: at sort S go of one Int argument and the constants b and c, each term stated to denote
+exactly one element and any two of them apart; Int the hooked sort INT.Int, and tdiv the hook INT.tdiv
+at (Int, Int) : Int, declared function and not total. r1 = \and{S}(go(X), \ceil{Int, S}(tdiv(1, X)))
+=> b (50), and r2 = go(X) => c [priority(60)]. The start is go(1).
+r1's left side is a term with a predicate: \ceil{Int, S}(P) denotes the whole of S where P denotes
+something and nothing where it denotes nothing (kk:t746-definedness-equality-membership [ruling] (1)),
+and a conjunction denotes the intersection of its operands, so a term with a predicate denotes what
+the term denotes where the predicate holds and nothing where it does not (kk:t234-lhs-and-pred
+[ruling] (1), whose [ruling.kore] writes #Ceil(go(X)) so). At X = 1, go(1) is the start and
+1 /Int 1 is 1 (kk:t31-int-division), one value, so the \ceil holds and the left side denotes go(1):
+r1 applies (kk:t01-rule-applies [ruling]) and steps go(1) to b, a constructor no rule rewrites, final
+(kk:t06-final-configuration). r2, of a larger number, is tried only where no rule of a smaller number
+applies (kk:t08-priority-order), so it states nothing here.
+The end: {b}. A reader that judged the \ceil as holding nowhere would leave r1 apart and give {c}.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]
