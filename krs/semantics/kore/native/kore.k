@@ -12152,9 +12152,15 @@ module KORE-NATIVE
   //     map binding one key, under the decided default choice-key (parameter rangemap-choice-key-or-range),
   //     that key, written as the range's lower bound term ([t469-choice-key]); at a map binding two or
   //     more keys, kk:t716-rangemap-choice-which-key's decided default rest (parameter
-  //     rangemap-choice-which-key): each interpretation gives one bound key, a defined residual over the
-  //     keys M binds, which is not built (a key inside a range has no written term), so
-  //     KK-WAVE0-S2-RANGE-REST ([t716-choice-rest]).
+  //     rangemap-choice-which-key): in each interpretation choice(M) is one of the keys M binds, the same
+  //     at every occurrence and writing of M (t716 (2), (3), (7)), so the text states that exactly one
+  //     value exists and names none: the unnamed application ch(M) itself, which denotes that key in
+  //     every model (../SCHEMA.md 2.3, "A value the text names none of"; marker evRangeUnnamed, as at
+  //     t566's keys_list above, and as SET.choice and MAP.choice give at two or more members, section
+  //     12b's t451-choice-unnamed-member) ([t716-choice-rest]). Where a rule inspects the value, it is
+  //     read as any unnamed value is; that it is one of M's keys (a defined residual over them, which
+  //     would set it apart from a key M does not bind) is not built, a key inside a range having no
+  //     written term.
   syntax EvRes ::= rmListBy(String, Ctx, KoreSort, Dec)                 [function, total, symbol(rmListBy)]
                  | rmRangesOut(Ctx, CollSort, KoreSort, MaybeSym, List) [function, total, symbol(rmRangesOut)]
                  | rmRangeOne(Ctx, MaybeSym, RItem)                     [function, total, symbol(rmRangeOne)]
@@ -12178,7 +12184,7 @@ module KORE-NATIVE
   rule rmValuesOut(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // sameAll's verdicts: none reaches it
   rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => vals(.List)
   rule [t469-choice-key]: rmChoiceBy(_, decItems(ListItem(X:RItem))) => vals(ListItem(rLow(X))) requires rmKeyCount(ListItem(X)) ==Int 1
-  rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evStop(unsupported(ticketRangeRest())) requires rmKeyCount(L) >Int 1
+  rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evRangeUnnamed requires rmKeyCount(L) >Int 1
   rule rmChoiceBy(_, D) => rmDecEnd(D) [owise]   // decNone or decStop: a read entry holds a key, so the three above take every decItems
   // A range as a KItem: inj{S, SortKItem{}}(G(A', B')), S the constructor's result sort.
   syntax KorePattern ::= rmInjRange(Ctx, KoreSymbolId, RItem) [function, total, symbol(rmInjRange)]
