@@ -174,11 +174,6 @@ open_points! {
     /// either case and is no instance.
     pub const BASE2STRING_LETTER_CASE: Self = Self::at("base2string-letter-case");
 
-    /// kk:t461-bytes-string-char-map: the map `Bytes2String` and `String2Bytes` take between
-    /// bytes and code points, read at every application to a value but `String2Bytes` of a
-    /// string holding a code point above 255, which no reading names (`builtin::bytes`).
-    pub const BYTES_STRING_CHAR_MAP: Self = Self::at("bytes-string-char-map");
-
     /// kk:t206-collection-order-choice (4): `choice` of an empty `Set` or `Map`
     /// (`builtin::set`, `builtin::map`).
     pub const COLLECTION_ORDER_AND_CHOICE: Self = Self::at("collection-order-and-choice");
@@ -1283,9 +1278,6 @@ pub(crate) const LOWERCASE: &str = "lowercase";
 /// kk:t466-string-int-conversions-off-syntax's reading `uppercase` (point
 /// base2string-letter-case): every letter `Base2String` writes is upper case.
 pub(crate) const UPPERCASE: &str = "uppercase";
-/// kk:t461-bytes-string-char-map's reading `latin1`: `Bytes2String` sends each byte to the code
-/// point of its value, and `String2Bytes` each code point at most 255 to the byte of its value.
-pub(crate) const LATIN1: &str = "latin1";
 /// kk:t538-bytes-mint-signedness's reading `unsigned`: each `MInt` argument of the six `BYTES`
 /// `MInt` variants stands for its unsigned value (`MInt2Unsigned`).
 pub(crate) const UNSIGNED: &str = "unsigned";
@@ -3351,9 +3343,6 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // `lowercase` and `uppercase` each name the letters' case, and both readings' `value` is
     // `some`; the radix and the integer are in range at every instance.
     OpenPoint::BASE2STRING_LETTER_CASE,
-    // t461-bytes-string-char-map/entry.toml: `latin1` names the value, and `rest` says
-    // Bytes2String and String2Bytes are "some total maps"; both readings' `value` is `some`.
-    OpenPoint::BYTES_STRING_CHAR_MAP,
     // t181-pad-at-least/entry.toml: `fewest` (:36-41) gives the padding of max(length, the
     // input's length) bytes, `at-least` (:43-48) "any padding that reaches at least the
     // length", and `rest` (:50-55) "some length of at least length"; each reading's `value` is
@@ -3818,7 +3807,6 @@ mod tests {
             ZERO,
             LOWERCASE,
             UPPERCASE,
-            LATIN1,
             UNSIGNED,
             UNSIGNED_INDEX,
             SIGNED,

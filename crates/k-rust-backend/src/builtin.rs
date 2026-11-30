@@ -516,10 +516,8 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 /// `decodeBytes` (they name their encoding), `replaceAtBytes` short of the end of its `Bytes` (at
 /// the end it is the open point replaceat-end-bound, kk:t178-replaceat-end-bound), and
 /// `IO.getc`, `IO.read`, `IO.putc` and `IO.write` (a function of the request's console, the
-/// count a read returns included). `String2Bytes` and `Bytes2String` are neither a class nor
-/// fixed: the map between bytes and code points is the open point bytes-string-char-map
-/// (kk:t461-bytes-string-char-map), a registry reading (`bytes::char_map`). A hook without an
-/// evaluator
+/// count a read returns included), and `Bytes2String` and `String2Bytes` at code points at most
+/// 255 (the settled kk:t461-bytes-string-char-map states latin1). A hook without an evaluator
 /// leaves its application unevaluated and so chooses no value. The undefinedness of a partial
 /// hook where its description excludes every value is determined; where its description only
 /// does not cover the arguments, the evaluator's `\bottom` is not classified here yet.
@@ -1159,9 +1157,9 @@ pub fn open_applications(
 ///
 /// The backend's own hooks are read at the sorts their text names. `Bytes2String` gives a string
 /// for every byte sequence: one `Bytes` argument, a `String` result. `domains.md` declares the
-/// hook `total`, so every reading of the open point bytes-string-char-map
-/// (kk:t461-bytes-string-char-map), which decides only which string it is, gives it one; this
-/// states that definedness at a symbol that is not declared `total`. `String2Bytes` is not
+/// hook `total`, and the settled kk:t461-bytes-string-char-map states which string that is at
+/// every `Bytes` (each byte the code point of its value, latin1); this states that definedness
+/// at a symbol that is not declared `total`. `String2Bytes` is not
 /// listed: it is declared `total` too, but the text says code points beyond the first 256 are
 /// not fully supported, and no reading names a value of a string holding one (the pending row
 /// string-to-bytes-wide-char), so at a partial symbol its definedness on a symbolic string is
@@ -8741,18 +8739,17 @@ mod tests {
         }
     }
 
-    /// kk:t461-bytes-string-char-map: `String2Bytes` on the code points 0 to 255 and
+    /// kk:t461-bytes-string-char-map, settled: `String2Bytes` on the code points 0 to 255 and
     /// `Bytes2String` on every byte sequence, Latin-1 letters and the bytes no UTF-8 sequence holds
-    /// included, are the decided open point bytes-string-char-map, through the dispatch: a strict
-    /// run stops there, a default-mode run takes `latin1`, records it, and writes one byte per code
-    /// point of the same value, and work in no scope leaves the application unevaluated at the
-    /// point. No value is a class. (Moved: GAP A1 called these values determined by AM-1, now
-    /// retired.)
+    /// included, are the values the text states (latin1), through the dispatch: one byte per code
+    /// point of the same value. A stated value is no open point, so a run of either mode gives it,
+    /// records no reading and does not stop, and work in no scope gives it too. No value is a
+    /// class. (Moved: GAP A1 called these values determined by AM-1, now retired; then they were
+    /// the decided open point bytes-string-char-map, a recorded reading, until the entry settled.)
     #[test]
-    fn byte_conversions_read_the_decided_map_and_are_no_class() {
-        use crate::open_point::{LATIN1, OpenPoint};
-        use open_point_scopes::assert_reads;
-        let point = OpenPoint::BYTES_STRING_CHAR_MAP;
+    fn byte_conversions_are_the_settled_map_and_no_class() {
+        use crate::open_point::ReadingMode;
+        use open_point_scopes::in_mode;
         for (hook, argument, value) in [
             (
                 "BYTES.string2bytes",
@@ -8786,17 +8783,16 @@ mod tests {
             ),
         ] {
             let arguments = [argument];
-            assert_reads(point, LATIN1, &BuiltinResult::Value(value), || {
-                Ok(evaluate_hook(hook, &arguments)??)
-            });
+            let value = BuiltinResult::Value(value);
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || Ok(evaluate_hook(hook, &arguments)??)),
+                    Ok((value.clone(), Vec::new())),
+                    "{hook} {mode:?}"
+                );
+            }
             assert!(
-                matches!(
-                    evaluate_hook(hook, &arguments),
-                    Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                        point: Some(stopped),
-                        ..
-                    }))) if stopped == point
-                ),
+                matches!(evaluate_hook(hook, &arguments), Ok(Ok(ref given)) if *given == value),
                 "{hook}"
             );
             assert_eq!(chosen_class(hook, &arguments), None, "{hook}");

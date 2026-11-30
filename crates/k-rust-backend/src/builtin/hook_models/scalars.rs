@@ -316,8 +316,8 @@ fn bytes_model(hook: &str, arguments: &[Val]) -> Spec {
     use Val::{Bytes, Int, Str, Tag};
     match (hook, arguments) {
         ("BYTES.empty", []) => Spec::value(Bytes(Vec::new())),
-        // Each byte is the code point of the same number: the reading `latin1` of the open point
-        // bytes-string-char-map (kk:t461-bytes-string-char-map), the one the evaluator takes.
+        // Each byte is the code point of the same number: latin1, the map the settled
+        // kk:t461-bytes-string-char-map states.
         ("BYTES.bytes2string", [Bytes(bytes)]) => Spec::value(Str(bytes
             .iter()
             .map(|byte| char::from(*byte))

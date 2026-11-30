@@ -282,11 +282,11 @@ const CONTROLS: &[Program] = &[
     program("console", PROBES, "rd(3)"),
     program("console", PROBES, "rd(1)"),
     program("fresh-association", FRESH, "one(3)"),
-    // The byte conversions are the open point bytes-string-char-map
-    // (kk:t461-bytes-string-char-map), whose `latin1` a default run takes and records, and which
-    // no seed changes.
-    program("bytes-string-char-map", GAP, r#"s2b("\xe9")"#),
-    program("bytes-string-char-map", GAP, r#"b2s(b"\xc3\xa9")"#),
+    // The byte conversions were the open point bytes-string-char-map, whose `latin1` a default
+    // run took and recorded; KCore dropped the row when kk:t461-bytes-string-char-map settled at
+    // latin1, which krust computes reading nothing, no class, and which no seed changes.
+    program("kk:t461-bytes-string-char-map", GAP, r#"s2b("\xe9")"#),
+    program("kk:t461-bytes-string-char-map", GAP, r#"b2s(b"\xc3\xa9")"#),
     program("AM-1", GAP, r#"enc("\xe9")"#),
     program("AM-2", GAP, r#"kec(b"")"#),
     program("AM-2", GAP, r#"kraw(b"")"#),

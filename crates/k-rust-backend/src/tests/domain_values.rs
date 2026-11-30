@@ -1006,8 +1006,8 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
 ///
 /// The hooks are evaluated in a default-mode execution, which takes every value an evaluator
 /// gives and the decided readings, so the comparison reads the value each sort gives:
-/// `Bytes2String` and `String2Bytes` rest on bytes-string-char-map's `latin1`
-/// (kk:t461-bytes-string-char-map), and a hex `Keccak256` (AM-2) is determined.
+/// `Bytes2String` and `String2Bytes` are the settled kk:t461-bytes-string-char-map's latin1, and
+/// a hex `Keccak256` (AM-2) is determined.
 #[test]
 fn string_and_bytes_hooks_read_their_sorts_by_hook_only() {
     let _default = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
