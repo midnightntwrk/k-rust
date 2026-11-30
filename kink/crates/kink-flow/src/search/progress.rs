@@ -26,11 +26,14 @@ pub(super) const HEARTBEAT: Duration = Duration::from_secs(60);
 /// How far back the programs-per-minute rate of a slice's line looks.
 const WINDOW: Duration = Duration::from_secs(600);
 
+/// What a progress line is printed through.
+type Line<'a> = &'a (dyn Fn(&str) + Sync);
+
 /// Where `run --progress` prints, and what its slice and rate lines read.
 #[derive(Default)]
 pub(super) struct Progress<'a> {
     /// The command's progress, `None` without `--progress`.
-    line: Option<&'a (dyn Fn(&str) + Sync)>,
+    line: Option<Line<'a>>,
     /// The mutation now searched: its place (from 1), how many the run selected, and its id.
     turn: Option<(usize, usize, String)>,
     /// Each slice of the run that ended within [`WINDOW`]: when it started, when it ended and
@@ -43,11 +46,11 @@ pub(super) struct Progress<'a> {
 }
 
 /// What a heartbeat prints while a slice runs ([`with_heartbeat`]): opaque outside this module.
-pub(super) struct Beat<'a>(Option<(&'a (dyn Fn(&str) + Sync), String)>);
+pub(super) struct Beat<'a>(Option<(Line<'a>, String)>);
 
 impl<'a> Progress<'a> {
     /// The progress of a run that prints to `line`, or nothing with `None`.
-    pub(super) fn new(line: Option<&'a (dyn Fn(&str) + Sync)>) -> Self {
+    pub(super) fn new(line: Option<Line<'a>>) -> Self {
         Self {
             line,
             ..Self::default()
@@ -61,7 +64,7 @@ impl<'a> Progress<'a> {
     }
 
     /// The lines' start: ``run: mutation i of N, `id` ``.
-    fn prefix(&self) -> Option<(&'a (dyn Fn(&str) + Sync), String)> {
+    fn prefix(&self) -> Option<(Line<'a>, String)> {
         let line = self.line?;
         let (place, count, id) = self.turn.as_ref()?;
         Some((line, format!("run: mutation {place} of {count}, `{id}`")))

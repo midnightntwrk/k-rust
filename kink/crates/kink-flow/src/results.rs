@@ -491,7 +491,6 @@ pub fn diagnostic_host_exclusion(
 
 /// The digest of a baseline row's `run` part, which depends neither on the program id nor on
 /// any other test of the campaign. `None` when the row has no `run`.
-
 pub fn run_digest(row: &Value) -> Option<Sha256Digest> {
     let run = row.get("run")?;
     // A row with an observation record ([`baseline_row`]) digests both, so that a record whose
