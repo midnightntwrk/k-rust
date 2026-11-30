@@ -44,11 +44,21 @@ What this control tells. t792-any-member-taken (srt(a) one string the text does 
 interpretation) gives {d}; t792-closure-none-taken gives {}; neither is this end. c990, whose end holds
 the residual, cannot tell any-member from rest: the unnamed application and the residual are one term
 in a final.
+The count of d (a8's t400 parting test 3(a) at c741 and c1275, 2026-11-30, applied here). d is a
+symbol the reader's test of kk:t400-ctor-functional [ruling.kore] (3) selects (declared by a symbol
+sentence, at SortS{}, with no attribute; ctorSelected), and c(X) => d's right side d is what the end
+turns on. Under t400's at-least-one, d's written one-value axiom stands for its at-least part, its
+at-most part an erratum under that reading ([ruling.kore] (1), (4)), and nothing else bounds d, so d
+may denote {d1, d2}: the c-term's step reaches d1 only in one model and both in another, the
+definedness condition unaffected, so no pattern list gives the finals in every model, and t400 joins
+the open set, as at c741-resid-dropped-by-step and c1275-kdmutwad-t787-time-dropped. (a, at SortK{}
+with no attribute, is selected as well; d's count alone already parts the end.) Under one-value, the
+registry's decided default, the default end is the one above.
 '''
 
 [[end]]
-open = ["kk:t792-kreflection-sort-getsymbol", "kk:t03-applied-rule-blocks"]
+open = ["kk:t792-kreflection-sort-getsymbol", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortT{}, SortS{}}(Lblsrt{}(Lbla{}())))']
-defaults = { kreflection-sort-getsymbol-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { kreflection-sort-getsymbol-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
