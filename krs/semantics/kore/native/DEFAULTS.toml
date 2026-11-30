@@ -135,9 +135,9 @@ no-value = ["c119-kdefaults-t208-no-value"]
 # 2026-11-29), with t493's criterion (equatedOf). Alternatives: constructors-for-sort, the default
 # before, t396-constructors-for-sort-taken (c125, c170-nomodel-t396-unit-ctor,
 # c172-nomodel-t409-pair: no model under it, by the no-model check under the unit law, kore.k
-# section 3, which reads both rules through oneWayWhy and apartWhy); stated-laws-only has no
-# mutation since rel53 (MUTATIONS.toml, t396-constructors-for-sort-taken); no-confusion is recorded
-# in UNMUTATED.toml. c125, c170 and c172 are strict open on t396 with a [default_end] under
+# section 3, which reads both rules through oneWayWhy and apartWhy); stated-laws-only,
+# t396-stated-laws-only-taken (KDT396READ, c1753); no-confusion, t396-no-confusion-taken (UNITCTOR,
+# c2155). c125, c170 and c172 are strict open on t396 with a [default_end] under
 # constructors-unless-equated.
 [[default]]
 entry = "kk:t396-ctor-attribute-alone"
@@ -428,9 +428,11 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 
 # t468's point at further hooks (rel32, 2026-11-29): each family entry has a registry row of its own,
 # decided rest as t468's random-and-uuid-results is, and a row here citing the rule that answers it.
-# kk:t741-kreflection-unparsekore's unparsekore-results is decided any-member (rel64), and has no row:
-# kore.k answers no rule at printKORE yet (the gate's KK-WAVE0-S2-HOOK; READINGS-BASELINE.toml,
-# NDHOOKS; owed, DEFAULTS-EXEMPT.toml).
+# kk:t741-kreflection-unparsekore's unparsekore-results is decided any-member (rel64): kore.k section 11,
+# PRINTKORE, rule t741-unparsekore-any-member, the unnamed application, its head's one value read by
+# hookUnnamedBy (and at an instance by printHeadAt, section 16) from the same rule (kdt741print; the
+# gate's KK-WAVE0-S2-HOOK before). Alternatives: closure-none, t741-closure-none-taken (c994, c2105,
+# c2106: {} in place of the final); rest, t741-rest-taken (c2105: KK-EQ-SILENT in place of {d}).
 # KKUNDESC, section 11 HOOK-UNDESCRIBED, undRest: a hook K's text describes nowhere, declared a
 # function with no one-value fact (kk:t405-hook-attribute reason (14)), takes t468's point; the
 # application stays a residual (the gate's KK-WAVE0-S2-HOOK it answered before). At MINT.sext and
@@ -507,6 +509,12 @@ entry = "kk:t793-string-category-results"
 parameter = "string-category-results"
 reading = "kk:t793-string-category-results#rest"
 labels = ["KORE-NATIVE.t793-string-category-rest"]
+
+[[default]]
+entry = "kk:t741-kreflection-unparsekore"
+parameter = "unparsekore-results"
+reading = "kk:t741-kreflection-unparsekore#any-member"
+labels = ["KORE-NATIVE.t741-unparsekore-any-member"]
 
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
@@ -953,6 +961,17 @@ parameter = "hookless-token-beyond-regex"
 reading = "kk:t443-hookless-token-beyond-regex#element"
 labels = ["KORE-NATIVE.t440-distinct-elements"]
 
+# TOKENSLICE (T766READ): kk:t766-token-sort-only-tokens, parameter hookless-token-sort-inhabitants,
+# default inhabited-includes-dvs. The readings part at an element no token names; kore.k meets one at
+# STRING.string2token of STRING.token2string at X, X of string2token's result sort and no \dv (f()
+# total with no equation): the default names no value there, the unnamed application. Alternative:
+# only-dvs, t766-only-dvs-taken (X itself), killed by value by c2140-t766-token-round-trip.
+[[default]]
+entry = "kk:t766-token-sort-only-tokens"
+parameter = "hookless-token-sort-inhabitants"
+reading = "kk:t766-token-sort-only-tokens#inhabited-includes-dvs"
+labels = ["KORE-NATIVE.t766-inhabited-includes-dvs"]
+
 # NDHOOKS, increment 1 (kore.k section 12b, choiceIn): SET.choice and MAP.choice at an empty
 # collection have no value. Alternatives: rest, t206-rest-taken, and empty-some-value,
 # t206-empty-some-value-taken (the unnamed application as the value: choiceIn holds the application
@@ -1200,13 +1219,24 @@ labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
 # states nothing beyond r|->'s equations, which the hook convention adds at every proper range
 # (kk:t405-hook-attribute [ruling.kore] (2)): the rule's hook operand (hookOf(At, F) ==String "") reads
 # no one-way fact from the attribute at a hooked symbol, r|-> among them, and t493's scope leaves
-# function symbols out. Alternatives: injective-word, t469-injective-attribute-injective-word-taken
-# (FOLLOWC), told apart from kore.k by native/controls/c1784-kdfollowc-t469-rangemap-nonlinear, where a
-# non-linear left side binds one variable at two range maps of one head and asks r|->'s one-way fact:
-# kore.k answers KK-WAVE0-L3-UNSTATED there (it does not read the fact t469 (1) gives at proper
-# ranges), the mutant c1784's settled finals; c1784's expectation is waived and the mutant rests on a
-# mutation waiver (FLOW.toml), a ticket against finals, not two readings parting;
-# injective-gloss adds nothing, as the default does at r|->, so no edit expresses it.
+# function symbols out. What the hook convention's equations give, r|-> one way at proper Int ranges
+# by what an element is (t469 (1), under every reading), the matcher reads at two ground elements
+# there (T469APART, rule t469-element-proper-range-one-way, keyed on the hook, never the attribute;
+# native/controls/c2096-kdt469apart-t469-no-attribute pins that; the fact holds under every reading,
+# so it has no mutant, a8, T469FIX3). Alternatives:
+# injective-word, t469-injective-attribute-injective-word-taken (FOLLOWC), which also reads the
+# attribute at every argument; since T469APART it answers as kore.k does at
+# native/controls/c1784-kdfollowc-t469-rangemap-nonlinear, and at every Int-key text whose values are
+# stated; where the two readings part by meaning (a Range element that is no RangeMap:Range pair,
+# kk:t761 (5))
+# kore.k answers a ticket (T469FIX), so it rests on a mutation waiver (FLOW.toml), its equivalence
+# argument with the owner; injective-gloss adds no sentence, as the default does at r|-> at every
+# signature kk:t405 [ruling.kore] (2) covers, and at one it does not cover under the decided
+# hook-carries (kk:t207-hook-result-sort (7)), where the symbol is RANGEMAP.elementRng at its declared
+# sorts and t469's point governs as at a covered one (a8, 2026-11-30, T469PSIG), so no edit expresses
+# it and it has no mutant. At (Range, N) : R, N hooked INT.Int, kore.k answers KK-WAVE0-S2-HOOK now (TICKETS.toml,
+# KK-HOOK-DECLARED-SORT-UNREAD; native/controls/c2186-kdt469apart-t469-hook-declared-sort;
+# READINGS-BASELINE.toml).
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-element-injective"
@@ -1338,12 +1368,17 @@ labels = ["KORE-NATIVE.t307-req-predicate-default"]
 # Alternative representations: t764-representations-taken (c1250-kdt764val-t764-rest-pair,
 # c(false, false) taken against the applied ==K; c1263-kdt764fix-t764-evaluated-update holds the
 # pair with one list computed by LIST.update, not run under the mutant). maps has no model in every text importing ARRAY
-# (t764 [ruling.kore] (4)), not at the pair, and is no edit of the rule.
+# (t764 [ruling.kore] (4)), not at the pair, and is no edit of that rule: under rest the whole-text
+# check t764MapsAt is false at every symbol (rule t764-rest-keeps-models, read before any step,
+# arrayMapsBy; NOMUT-STRUCT, 2026-11-30). Alternative maps: t764-maps-taken
+# (c2125-kdnomutstruct-t764-maps-array-text, whose text holds arr and lookup's equation in range, so
+# that under maps its no model follows from the text itself, STRUCT4; and
+# c1250-kdt764val-t764-rest-pair; each nomodel(kk:t764-array-sort#maps) taken against its finals).
 [[default]]
 entry = "kk:t764-array-sort"
 parameter = "array-value-identity"
 reading = "kk:t764-array-sort#rest"
-labels = ["KORE-NATIVE.t764-rest-pair-open"]
+labels = ["KORE-NATIVE.t764-rest-pair-open", "KORE-NATIVE.t764-rest-keeps-models"]
 
 # NONGROUND (kore.k section 4b, cycleIn): at a start with free variables, a variable met twice by a
 # left side at a variable Y and a subterm holding Y below the family's constructors (t710), or below
@@ -1352,9 +1387,9 @@ labels = ["KORE-NATIVE.t764-rest-pair-open"]
 # constructor-cycle-through-injection's injection-inclusion the construction passes through the
 # injection. Alternatives one-step (t710-one-step-taken) and injection-leaf
 # (t711-injection-leaf-taken), each leaving the verdict undecided (c2090, c2091). Since FINCOUNT
-# section 3's t710-generated-no-base takes generated too: a sort hooked BOOL.Bool or MINT.MInt all of
-# whose constructors take it has no finite term, so no element, and the text no model (c2194);
-# t710-one-step-taken's second edit makes it false (the ticket KK-NOMODEL-FINITE-CARRIER).
+# section 3's t710-generated-no-base takes generated too, since FINFOLLOW at every sort with no hook
+# and no domain values: such a sort all of whose constructors take it has no finite term, so no
+# element, and the text no model (c2198); t710-one-step-taken's second edit makes it false.
 [[default]]
 entry = "kk:t710-ctor-terms-finite"
 parameter = "constructor-terms-finite"

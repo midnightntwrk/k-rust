@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c2154-minthost-urem (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C2154-MINTHOST-UREM"
+argument = '''
+MINTHOST: %uMInt at a nonzero divisor, beside c342's zero divisor, the shape of c340's /uMInt.
+The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort Eight with no attribute; go and c
+(three arguments at M{Eight}) are constructors, K-shaped (one value each, injective, apart, no junk);
+urem (MINT.urem) at (M{Eight}, M{Eight}) : M{Eight}, function{}() and not total, as K's text declares
+%uMInt (domains.md:3008); one rewrite axiom go => c(urem(7p8, 3p8), urem(100p8, 7p8), urem(3p8, 7p8)).
+No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+The signature. urem's declaration is an instance of %uMInt's, (MInt{W}, MInt{W}) : MInt{W}
+(kk:t454-sort-parametric-hook-signature, settled), so it passes t405 [ruling.kore] (2)'s test. Every
+literal at M{Eight} has width 8, so Eight writes 8 (t454 (6), t427 (4)); Eight's name is no numeral
+after Sort, so it writes no width by name (kk:t800-mint-kore-width#by-name).
+The literals. 3p8, 7p8 and 100p8 have 0 <= v < 2^7 (kk:t427-mint-literal-width (2)): under every
+reading the machine integer of 8 bits whose unsigned and signed values are both v.
+The values. "Compute the modulus `%uMInt` of two `MInt`s interpreted as unsigned integers"
+(domains.md:2986, quoted in kk:t441-mint-division-by-zero (1)): the modulus of the unsigned readings.
+Each divisor here is nonzero, so t441's point is not met. At a nonzero divisor and non-negative
+operands t441 (6)'s two senses of "modulus" agree: the remainder of the division, smaller than the
+divisor, is the one residue of the dividend modulo the divisor in 0..divisor-1. So urem(7p8, 3p8) is
+7 - 2*3 = 1, 1p8; urem(100p8, 7p8) is 100 - 14*7 = 2, 2p8; urem(3p8, 7p8) is 3, 3p8 (a dividend below
+the divisor is its own modulus). No catalogue entry lists an in-domain point of %uMInt; the end rests
+on the sentence as t441 (1) reads it, as c340's /uMInt point does.
+The hook gives the operation's value, one element (kk:t405-hook-attribute (A)). Each result has top
+bit 0, so its spelling "<unsigned>p8" is reading-free (t427 (2)).
+The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
+steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
+by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortM{SortEight{}}}("1p8"), \dv{SortM{SortEight{}}}("2p8"), \dv{SortM{SortEight{}}}("3p8"))']
