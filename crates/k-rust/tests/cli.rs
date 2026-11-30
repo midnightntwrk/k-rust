@@ -13594,6 +13594,9 @@ endmodule []
 
 /// Disjoint collection collisions make both strict wrappers bottom, whose equality is top.
 /// The defined `ok` value therefore cannot imply the different constructor `c(empty)`.
+/// The five constructors of `SortR` carry the no-confusion sentences (F2) kompile writes beside
+/// them, so `ok` against `c(empty)` and `c(v)` against `d(v)` are apart by written sentences
+/// and not by kk:t396-ctor-attribute-alone, which `kore-implies` takes no reading of.
 #[test]
 fn kore_implies_does_not_refute_equal_bottom_collection_wrappers() {
     let (root, _) = fixture();
@@ -13619,6 +13622,16 @@ module MAIN
   symbol cSet{}(SortSet{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
   symbol dSet{}(SortSet{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
   symbol ok{}() : SortR{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(cMap{}(X0:SortMap{}), dMap{}(Y0:SortMap{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(cMap{}(X0:SortMap{}), cSet{}(Y0:SortSet{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(cMap{}(X0:SortMap{}), dSet{}(Y0:SortSet{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(cMap{}(X0:SortMap{}), ok{}())) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(dMap{}(X0:SortMap{}), cSet{}(Y0:SortSet{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(dMap{}(X0:SortMap{}), dSet{}(Y0:SortSet{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(dMap{}(X0:SortMap{}), ok{}())) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(cSet{}(X0:SortSet{}), dSet{}(Y0:SortSet{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(cSet{}(X0:SortSet{}), ok{}())) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(dSet{}(X0:SortSet{}), ok{}())) [constructor{}()]
 endmodule []"#,
     )
     .unwrap();
