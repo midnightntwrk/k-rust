@@ -49,6 +49,7 @@ use std::{
     rc::Rc,
 };
 
+use k_rust_backend::open_point::ParameterReading;
 use k_rust_kore::measure::{self, Counter};
 use k_rust_kore::names::DEFAULT_RULE_PRIORITY;
 use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
@@ -122,6 +123,11 @@ struct MacroSides {
     nonlinear: bool,
     /// The rule's place in expansion order, or the diagnostic of its invalid `priority`.
     rank: Result<MacroRank, Diagnostic>,
+    /// The readings of registry rows the parse of the rule's sentence took
+    /// (`inner::listed_parse_readings`): its sides are the terms its K text gives under these
+    /// readings only, so a sentence its right side is copied into rests on them too
+    /// ([`Expander::instantiate`]).
+    readings: Vec<ParameterReading>,
 }
 
 /// The [`MacroSides`] of the macro rules already built during one expansion of a definition,
@@ -981,6 +987,10 @@ struct Expander<'view, 'definition> {
     /// Rewrites by `macro-rec` and `alias-rec` rules made since the sentence or standalone
     /// term began expanding.
     recursive_rewrites: usize,
+    /// The readings of registry rows the parses of the macro rules instantiated since the
+    /// sentence or standalone term began expanding took, in order, each once
+    /// ([`MacroSides::readings`]); [`Self::expand_sentence`] adds them to the sentence's own.
+    readings: Vec<ParameterReading>,
     /// The depth recursive rewrites may add along one path of the term being expanded: the
     /// larger of [`MIN_RECURSIVE_GROWTH`] and the depth of the term before expansion.
     growth_allowance: usize,
@@ -1259,6 +1269,7 @@ impl<'view, 'definition> Expander<'view, 'definition> {
             binder_sorts: BTreeMap::new(),
             placed_bindings: false,
             recursive_rewrites: 0,
+            readings: Vec::new(),
             growth_allowance: MIN_RECURSIVE_GROWTH,
             red_zone: stack_zone(0),
         })
@@ -1285,7 +1296,7 @@ impl<'view, 'definition> Expander<'view, 'definition> {
             };
             let mut site = Site::new(sentence);
             self.expand_site(&mut site, fields)?;
-            return Ok(self.released_sentence(site.sentence));
+            return Ok(self.with_macro_readings(self.released_sentence(site.sentence)));
         }
         let expanded = match sentence {
             Sentence::Rule {
@@ -1329,7 +1340,24 @@ impl<'view, 'definition> Expander<'view, 'definition> {
             | sentence @ Sentence::Configuration { .. }
             | sentence @ Sentence::Bubble { .. } => Ok(sentence),
         }?;
-        Ok(self.released_sentence(expanded))
+        Ok(self.with_macro_readings(self.released_sentence(expanded)))
+    }
+
+    /// `sentence`, the expansion of a sentence, with the readings of the macro rules its
+    /// expansion instantiated ([`Self::readings`]) added to the readings its own parse took
+    /// (`inner::record_parse_readings`).
+    ///
+    /// The expanded sentence is the sentence its K text states with each macro application
+    /// replaced by the macro rule's right side. That side is the term the macro rule's K text
+    /// gives under the readings its parse took; under another reading of such a row the lexer
+    /// may give another token there, and the expansion another sentence. So the expanded
+    /// sentence states what it states under the macro rules' readings as under its own, and its
+    /// emission lists both (`kRustAxiomReadings`, `kRustClaimReadings`, an initializer's
+    /// readings). Each nested or recursive rewrite instantiates its rule, so a macro reached
+    /// through another adds its readings too.
+    fn with_macro_readings(&self, mut sentence: Sentence) -> Sentence {
+        crate::inner::record_parse_readings(sentence.attributes_mut(), &self.readings);
+        sentence
     }
 
     /// `sentence` with the placed bindings of its expansion released ([`Self::released`]).
@@ -1633,6 +1661,7 @@ impl<'view, 'definition> Expander<'view, 'definition> {
         self.identities.clear();
         self.placed_bindings = false;
         self.recursive_rewrites = 0;
+        self.readings.clear();
         self.growth_allowance = growth_allowance(input_depth);
         self.red_zone = stack_zone(input_depth);
     }
@@ -1721,6 +1750,13 @@ impl<'view, 'definition> Expander<'view, 'definition> {
         settled: &[bool],
     ) -> (Term, Known) {
         self.red_zone = self.red_zone.max(stack_zone(rule.sides.depth));
+        // The right side copied in is the macro rule's under the readings its parse took, so
+        // the sentence expanded rests on them ([`Self::with_macro_readings`]).
+        for reading in &rule.sides.readings {
+            if !self.readings.contains(reading) {
+                self.readings.push(*reading);
+            }
+        }
         let mut bindings = BTreeMap::new();
         take_bindings(&rule.sides.left, subject, shape, &mut bindings);
         let mut bindings = bindings
@@ -4040,6 +4076,7 @@ fn macro_sides(sentence: &Sentence, depth: usize) -> MacroSides {
         nonlinear: has_repeated_variable(&left),
         left,
         rank: macro_priority(sentence.attributes()),
+        readings: crate::inner::listed_parse_readings(sentence.attributes()),
     }
 }
 

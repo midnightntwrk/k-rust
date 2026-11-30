@@ -28476,6 +28476,102 @@ fn kcompile_reads_the_catalogue_texts_literal_with_its_own_prec_in_a_rule_litera
     fs::remove_dir_all(root).unwrap();
 }
 
+/// The krun twin of module_to_kore's
+/// `a_rule_a_macro_expands_into_lists_the_macro_rules_readings`: the macro rule
+/// `lit() => kw(abc)` lexes `abc` as `Kw`'s literal by literal-own-prec-in-rule-view's default
+/// (literal-first), so the rule `lit() => .K`, which does not write `abc`, is once expanded
+/// `kw(abc) => .K` only under that reading (t435's rule, written through a macro). A default
+/// krun of `kw(abc)` records the reading at that step; a strict krun granted only its start's
+/// reading stops there, naming the row; granted the row's default too
+/// (`--reading kk:t435-literal-rule-view#literal-first`) it runs to `.K` and records it. A
+/// configuration writing `lit()` rests the whole start on the reading as one writing `kw(abc)`
+/// does. The control `plain() => .K`, through a macro `plain() => done()` whose parse takes no
+/// reading, runs `done()` strict to `.K` granted only its start's reading and records nothing of
+/// the row.
+#[test]
+fn krun_asks_the_literal_reading_a_macro_rule_took_where_its_expansion_steps() {
+    const ROW: &str = "literal-own-prec-in-rule-view=literal-first";
+    const GRANT: [&str; 2] = ["--reading", "kk:t435-literal-rule-view#literal-first"];
+    let declarations = "  syntax Kw ::= \"abc\" [token, prec(1)]\n  syntax KItem ::= kw(Kw) | done() \
+                        | lit() [macro] | plain() [macro]\n  rule lit() => kw(abc)\n  rule \
+                        plain() => done()\n";
+    let (root, _) = fixture();
+    let compiled = root.join("expanded");
+    let expanded_source = root.join("expanded.k");
+    fs::write(
+        &expanded_source,
+        format!(
+            "module EXPANDED\n{declarations}  configuration <k> $PGM:KItem </k>\n  rule <k> lit() \
+             => .K </k>\n  rule <k> plain() => .K </k>\nendmodule\n"
+        ),
+    )
+    .unwrap();
+    kcompile_for_krun(&expanded_source, &["--main-module", "EXPANDED"], &compiled);
+    let configured = root.join("configured");
+    let configured_source = root.join("configured.k");
+    fs::write(
+        &configured_source,
+        format!(
+            "module CONFIGURED\n{declarations}  configuration <k> lit() </k>\n  rule <k> kw(_) => \
+             .K </k>\nendmodule\n"
+        ),
+    )
+    .unwrap();
+    kcompile_for_krun(
+        &configured_source,
+        &["--main-module", "CONFIGURED"],
+        &configured,
+    );
+    let run = |definition: &Path, program: &[&str], extra: &[&str]| {
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", "--definition"])
+                .arg(definition)
+                .args(program)
+                .args(extra)
+                .stdin(Stdio::null()),
+        );
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (output.status.success(), text, readings)
+    };
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let granted = [&strict[..], &GRANT[..]].concat();
+    for definition in [&compiled, &configured] {
+        // The configured definition declares no `$PGM`, so krun reads no program; its command
+        // line still names a sort.
+        let program: &[&str] = if definition == &compiled {
+            &["--sort", "KItem", "--expression", "kw(abc)"]
+        } else {
+            &["--sort", "KItem"]
+        };
+        let (success, text, readings) = run(definition, program, &[]);
+        assert!(success && text.contains("dotk{}()"), "{text}");
+        assert!(readings.iter().any(|row| row == ROW), "{readings:?}: {text}");
+        let (success, text, readings) = run(definition, program, &strict);
+        assert!(
+            !success
+                && text.contains(
+                    "stopped at a step depending on literal-own-prec-in-rule-view, taking no \
+                     reading of it"
+                ),
+            "{text}"
+        );
+        assert!(!readings.iter().any(|row| row == ROW), "{readings:?}: {text}");
+        let (success, text, readings) = run(definition, program, &granted);
+        assert!(success && text.contains("dotk{}()"), "{text}");
+        assert!(readings.iter().any(|row| row == ROW), "{readings:?}: {text}");
+    }
+    let control: &[&str] = &["--sort", "KItem", "--expression", "done()"];
+    let (success, text, readings) = run(&compiled, control, &strict);
+    assert!(success && text.contains("dotk{}()"), "{text}");
+    assert!(!readings.iter().any(|row| row == ROW), "{readings:?}: {text}");
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// A literal token production that writes its own precedence beside K's `#LowerId` at `prec(2)`
 /// in the rule view (`kk:t437-lexemes-in-rule-view`): the registry row
 /// `literal-own-prec-in-rule-view` (`kk:t435-literal-rule-view`) decides literal-first (KCore's
