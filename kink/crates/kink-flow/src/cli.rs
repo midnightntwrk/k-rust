@@ -72,7 +72,9 @@ macro_rules! usage_line {
          [--cache DIR] [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--verify] \
          [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
-         [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow report \
+         [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run \
+         FLOW.toml [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto \
+         [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] | kink-flow report \
          FLOW.toml [--cache DIR] [--output json|verdicts] | kink-flow query FLOW.toml [PATTERNS.toml] \
          [--only ID]... [--verify] [--full] [--lock FILE [--locked]] [--no-explain] [--cache DIR] | kink-flow fuzz FLOW.toml \
          TEMPLATES.toml --template ID (--kill MUTATION --mutations MUTATIONS \
@@ -265,6 +267,10 @@ pub fn execute(args: Vec<OsString>) -> u8 {
     }
     // A mutation's expectation the run does not meet, or cannot confirm: one line each.
     for line in crate::report::expectation_lines(&document) {
+        eprintln!("kink-flow: {line}");
+    }
+    // A baselines-only run's document is the baseline phase alone: one line says so.
+    for line in crate::search::baselines_only_lines(&document) {
         eprintln!("kink-flow: {line}");
     }
     // A kill whose premise a claim found contradicted past its point denies: one line each.
@@ -532,6 +538,9 @@ fn operands(args: &[String]) -> Option<Operands<'_>> {
             }
             rest
         }
+        // `run FLOW.toml --baselines-only` names no list: an option where the list would be
+        // begins the options (`FlowCommand::parse` asks for the list where the run reads one).
+        Verb::Run if rest.first().is_some_and(|arg| arg.starts_with('-')) => rest,
         Verb::Run | Verb::Fuzz => {
             let (file, rest) = rest.split_first()?;
             let file = Some(PathBuf::from(file));
@@ -700,6 +709,12 @@ const RUN_OPTIONS: &[VerbOption] = &[
         "judge only this mutation of the list (repeatable)",
     ),
     VERIFY,
+    option(
+        "--baselines-only",
+        "run and judge every program's baseline against its expectation, as a run does, and \
+         judge no mutation: MUTATIONS may be left out and is never read; with --lock, FILE is \
+         never written, and --locked compares only its expectation rows",
+    ),
     option(
         "--full",
         "run every comparable program on every mutation, and list every killer (killed_by)",
@@ -1139,7 +1154,9 @@ impl Verb {
                 "run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... \
                  [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs \
                  N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output \
-                 json|verdicts]"
+                 json|verdicts] | kink-flow run FLOW.toml [MUTATIONS] --baselines-only [--lock FILE \
+                 [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] \
+                 [--cache DIR]"
             }
             Self::Report => "report FLOW.toml [--cache DIR] [--output json|verdicts]",
             Self::Query => {
@@ -1563,12 +1580,19 @@ impl FlowCommand {
                 Ok(Self::Coverage { options, output })
             }
             Verb::Run => {
-                let mutations = files.mutations.ok_or("run needs a mutation list")?;
-                if !mutations.exists() {
-                    return Err(not_found(&mutations));
-                }
                 let (options, mode, output, progress) = run_options(options)?;
-                only_listed(&mutations, &options.only)?;
+                // A baselines-only run reads no list: one given (a front end's layout gives its
+                // own) is kept unread, and none is the empty path, which nothing reads.
+                let mutations = if mode == RunMode::BaselinesOnly {
+                    files.mutations.unwrap_or_default()
+                } else {
+                    let mutations = files.mutations.ok_or("run needs a mutation list")?;
+                    if !mutations.exists() {
+                        return Err(not_found(&mutations));
+                    }
+                    only_listed(&mutations, &options.only)?;
+                    mutations
+                };
                 Ok(Self::Run {
                     mutations,
                     options,
@@ -2025,6 +2049,19 @@ pub fn run_command(
             mode,
             ..
         } => {
+            // A baselines-only run reads no list, so it checks none against the flow: neither
+            // a mutation's `expect` nor a mutation waiver (the document names them unchecked).
+            if *mode == RunMode::BaselinesOnly {
+                let (document, ok) = crate::search::run_front(
+                    manifest,
+                    &MutationList::default(),
+                    options,
+                    *mode,
+                    front,
+                );
+                let status = completed(run_status(&document), ok);
+                return (document, status);
+            }
             // `run_front` annotates every document it writes and returns.
             return match MutationList::read(mutations)
                 .and_then(|list| list.check_flow(manifest).map(|()| list))
@@ -2850,6 +2887,12 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
         match arg.as_str() {
             "--output" if output.is_none() => output = Some(output_format(args.next())?),
             "--verify" if mode == RunMode::Search => mode = RunMode::Verify,
+            "--baselines-only" if mode == RunMode::Search => mode = RunMode::BaselinesOnly,
+            "--verify" | "--baselines-only" if (mode == RunMode::Verify) != (arg == "--verify") => {
+                return Err("--verify re-proves the records of a run of a list, and \
+                            --baselines-only judges no list: give one of them"
+                    .to_owned());
+            }
             "--compile-workers" if options.compile_workers.is_none() => {
                 let value = args.next().ok_or("--compile-workers needs a number")?;
                 options.compile_workers = Some(
@@ -2908,6 +2951,20 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
         return Err(
             "--memory-reserve is the memory --jobs keeps free between jobs: give --jobs".to_owned(),
         );
+    }
+    if mode == RunMode::BaselinesOnly {
+        if let Some(conflict) = crate::search::baselines_only_conflict(&options) {
+            return Err(conflict.to_owned());
+        }
+        // The verdicts rendering is the lock section a run of a list writes, which a
+        // baselines-only run neither judges nor writes.
+        if output == Some(OutputFormat::Verdicts) {
+            return Err(
+                "--output verdicts renders the lock section a run of a list writes, \
+                        and --baselines-only judges no list: drop --output verdicts"
+                    .to_owned(),
+            );
+        }
     }
     // A selection of programs: the cells of `run --full`, never re-proved or locked; a summary
     // that does not read is a usage error here, an id that names no program of the corpus one

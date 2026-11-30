@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c14-t14-silent.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c13-t13-uncovered's, with one more axiom, the one-value axiom of f,
@@ -30,6 +31,23 @@
 #   successor under the predicate is a state seen, t14-condnf-decided), as at c13-t13-uncovered; before
 #   it answered the match of d against f(c) with the interim ticket unsupported("KK-EQ-SILENT"). Where
 #   nothing inspects the value the end holds f(c) bare (c25-t14-uninspected).
+#   t400's point (T400SWEEP, k-rust-a8's open-set test of 2026-11-30). a, b, c and d carry no
+#   attribute and are declared by symbol sentences at S, so kk:t400-ctor-functional's reader's test
+#   selects each ([ruling.kore] (3)); f carries function{}() and is left out, its written one-value
+#   axiom a sentence all the same. Under its default one-value (parameter constructor-term-value-count)
+#   each constant is one element, as the written axioms state, and the end is the pattern above. Under
+#   at-least-one the at-most part of each constant's one-value axiom is an erratum ((1), (4)), so c may
+#   be two elements, and f(c), f applied at each of them, two elements though f has exactly one value at
+#   each. Two models with the same carrier {0, ..., 6} and the same symbols, d = {0}, c = {1, 2},
+#   a = {3}, b = {4}, f(1) = {5}, f(2) = {6} and f(x) = {4} at every other x: in one 0 steps to 5
+#   alone, in the other to 6 alone, and nothing else steps. Each satisfies every kept sentence: the
+#   at-least parts, the constants pairwise apart, f's one-value axiom, e (f(3) is b), the rewrite axiom
+#   (0 has a successor in f(c)) and the closure. Neither 5 nor 6 is d's, so the finals are {5} in one
+#   and {6} in the other, while every pattern without \next or \rewrites denotes the same set in both;
+#   the pattern above denotes {5, 6} in both. So under at-least-one t423 (7)'s limit is met and no end
+#   of t423 (5)'s kind exists. Two assignments differing only at t400 give different ends, so t400's
+#   point bears (t14's does not), and the strict end is open on t400. In default mode the end is the
+#   pattern above, the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c14-t14-silent.kore" }

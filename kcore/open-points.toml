@@ -8,10 +8,11 @@
 # Fields of each [[parameter]]:
 #   name     a stable descriptive name: the Rust identifier, error code and wire value. Never a catalogue id.
 #   entry    the catalogue entry's full id, kk:<dir> (krs/semantics/kore/texts/<dir>/entry.toml).
-#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. On a
-#            departure (kind = "depart") it may also be "rest", the decision's reserved outcome, with no
-#            [[reading]] of that name: where the text gives a value and the decision is rest (a8, 2026-11-28).
-#            Strict mode answers open there, and default mode rest.
+#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. Every
+#            row's default and picks name a [[reading]] of its entry, an aliasing reading (same_as)
+#            included, on a departure as on any row. "rest" is no exception: it names the entry's reading
+#            rest, which states the choice per interpretation (krs/semantics/kore/SCHEMA.md 2.2; a8,
+#            2026-11-30, withdrawing the 2026-11-28 reserved outcome).
 #   policy   instead of `default`: a stated rule that picks one named reading per instance. `picks`
 #            lists every reading it can pick. The run records the reading picked at each instance.
 #   reason   KCore's one-line reason for the default.
@@ -37,8 +38,7 @@
 # the catalogue's readings fails the check only when it removes a default or a reading a policy picks.
 # The check (with the full-id checker, L18a):
 #   - every entry exists;
-#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, or, on a departure,
-#     rest;
+#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, rest included;
 #   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
 #   - names are unique and contain neither "kk:" nor a t<digits> id.
 #   - rows of one entry carry distinct points, and a point is lower-case words joined by hyphens;
@@ -1140,11 +1140,11 @@ reason = '''Array offers fixed-sized maps from Int to KItem, to be used only thr
 status = "decided"
 lean = "Differs from rest. kEq compares ground terms with GroundTerm.cmp (KcoreSpec/Hooks.lean:205). It compares constructor arguments and list elements structurally (KcoreSpec/Value.lean:57-61,73-79), giving representations on these arr values."
 columns = [
-  { source = "text", relation = "departs", outcome = "map identity gives no model; constructor injectivity gives false", mutant = "maps", evidence = "krs/semantics/kore/texts/t764-array-sort/entry.toml:72" },
-  { source = "llvm", relation = "departs", outcome = "false at the no-op write, true at identical updates", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:10" },
-  { source = "haskell", relation = "departs", outcome = "false at the no-op write, true at identical updates", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out:4" },
+  { source = "text", relation = "departs", outcome = "map identity gives no model; constructor injectivity gives false", mutant = "maps", evidence = "krs/semantics/kore/texts/t764-array-sort/entry.toml:79" },
+  { source = "llvm", relation = "departs", outcome = "false at the no-op write, true at identical updates: representations' answer at the pair, one of the answers rest allows, taken in every run instead of left to the interpretation", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:10" },
+  { source = "haskell", relation = "departs", outcome = "false at the no-op write, true at identical updates: representations' answer at the pair, one of the answers rest allows, taken in every run instead of left to the interpretation", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out:4" },
   { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", relation = "departs", outcome = "false at the no-op write, true at identical updates (observation only)", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.krust.out:22" },
+  { source = "krust", relation = "departs", outcome = "false at the no-op write, true at identical updates (observation only): representations' answer at the pair, one of the answers rest allows, taken in every run instead of left to the interpretation", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.krust.out:22" },
 ]
 
 [[parameter]]
@@ -1154,6 +1154,14 @@ default = "inhabited-includes-dvs"
 status = "decided"
 reason = '''user_manual.md:610-612 says a token sort will be inhabited by domain values and must declare no constructors: its tokens are among its elements, and constructor terms are not (kk:t766-token-sort-only-tokens (1)-(3)). A token sort also takes the elements of its subsorts, as every S2 is an S (11_casts/README.md:165-168): the manual's token-subsort example shows that without the token attribute on the subsort production NameWithUnderbar's argument is #token("foo", "#LowerId"), a token of the subsort (user_manual.md:695-699). only-dvs would have to identify each such injected token with one of the sort's own tokens, which no sentence states (kk:t19-token-sort-pred (5) leaves it open), while inhabited-includes-dvs keeps both sentences as written. So every token of the sort is an element of it, different texts denote different elements (kk:t440-hookless-token-dv's distinct-elements), and nothing is said of other elements.'''
 lean = "The theory's hooklessTokenSentences supply the token singleton and apartness premises and no carrier-coverage premise (KcoreSpec/Spec.lean:973-987), which agrees with the default. The ground model also satisfies the stronger only-dvs: token literals pass dvOK and genWf excludes constructors, incoming injections and raw generators there (KcoreSpec/Value.lean:166-170, FaithOK.lean:47-54,126-134)."
+
+[[parameter]]
+name = "string-to-token-no-element"
+entry = "kk:t529-string2token-hooked-sort"
+default = "unnamed-element"
+reason = '''StringToInt(String) is declared function and total with result sort Int, so it has exactly one value of Int at every string (user_manual.md:546-551), and the hook on Int makes the sort the integers, the values its literals write (kk:t405-hook-attribute D). The manual's "Thus, we can create arbitary tokens of any sort" follows from "does *NOT* do any sort of parsing or validation" (user_manual.md:634-635), so it says what the conversion does not check: at a sort with no hook, as its Bar, the token of any text is an element, since no sentence bounds such a sort by its syntax (kk:t443-hookless-token-beyond-regex), while at a sort with a hook the hook names the domain, and no sentence adds to it a token whose text none of its literals writes. So at a string that is no literal of the sort, as "abc", the application is one element of the sort that no sentence names, and no rule may assume which, while StringToInt("07") stays 7; at K's own KVar the same holds of String2KVar("1x") and of freshKVar(-1), which is String2KVar("_-1"): each is one KVar the text does not name (kk:t742-kvar-sort (3), (7)).'''
+status = "decided"
+lean = "KCore follows the default off the literals and is weaker at them. STRING.string2token is a parameter no registry hook implements (test/OwnProbe.lean:1074-1079), so an application's value is the interpretation's (Semantics.paramVal); over the interpretations total on it (ParamsTotal) it is one element of the result sort at every string, none named (test/ParamE6KVar.lean, string2KVar_undetermined). That holds at a literal string too, where the text states the literal's value (StringToInt(\"07\") is 7) and KCore does not entail it."
 
 [[parameter]]
 name = "io-result-sort-membership"

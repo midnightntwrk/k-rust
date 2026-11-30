@@ -108,5 +108,10 @@ readings = { functional-attribute-meaning = "functional-axiom", start-counter = 
 implementation = "kore.k"
 text = "Read, not run (check.py --no-run): kore.k answers KK-WAVE0-S2-PARAM on this text (native/TICKETS.toml, KK-WAVE0-S2-PARAM: the MINT hooks and LIST's and BYTES's MInt variants at the library's {Width} declarations). The case is settled, so the gap is no interpreter field: its kink document's end against that answer is a coverage gap."
 
+[[disposition]]
+implementation = "haskell"
+is = "difference"
+reason = "The haskell backend's search stops with an error and reports no final configuration: kore-exec 0.1.155 has no evaluator for MINT.integer (\"Error: missing hook ... LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{Sort64{}} declared with attribute hook{}(\"MINT.integer\"). We don't recognize that hook and it was not given any rules.\", Kore/Rewrite/Function/Evaluator.hs:377). A missing evaluator is a refusal, not a value; the ruling has c(5p64, 18446744073709551615p64, 0p64, 3p64, 2p64), which the llvm backend gives."
+
 [rules]
 hook = ["MINT.integer", "BYTES.lengthMInt", "LIST.sizeMInt"]

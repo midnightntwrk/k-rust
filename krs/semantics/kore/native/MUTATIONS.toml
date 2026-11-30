@@ -315,6 +315,58 @@ misunderstanding = "kk:t691-assoc-chain (1)(e) is taken for validity only: a one
   find = '''rule [t691-one-operand-read]: oneHead(Ns, binHead(_, _, _), _, P:KorePattern) => oneReadAt(Ns, P)'''
   replace = '''rule [t691-one-operand-read]: oneHead(_, binHead(_, _, _), Q:KorePattern, _) => Q'''
 
+[[mutation]]
+id = "t691-one-operand-unmatched-head-ticket-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken only where the head matches a declaration: a one-operand chain whose head has no declaration, or is a symbol declared binary written with sort arguments of another number than its parameters or naming an undeclared sort, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (KDT691K's own choice; against (1)(e) as k-rust-a8's ruling (b) on KDT691K reads it: the chain is its operand, so the head as written is judged as the bare application F{Ss}(P1) is, whose fault refuses the text). The edit is rule [t691-one-operand-bare], which answers the ticket. c1916-kdt691k2-assoc-one-operand-param-count (p{S}(b), p with no sort parameter: refused naming kk:t412-ill-sorted-application), c1917-kdt691k2-assoc-one-operand-undeclared-symbol (q undeclared) and c1918-kdt691k2-assoc-one-operand-undeclared-sort (cat{U}(b), U undeclared: each refused naming kk:t417-undeclared-use) kill it: the refusal against the ticket"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(F:KoreSymbolId, Ss:KoreSorts), P:KorePattern) => sortOf(Ns, `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)))'''
+  replace = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(_, _), P:KorePattern) => unsorted(partial(ticketAssoc()) &&C checkAny(Ns, P))'''
+
+[[mutation]]
+id = "t492-raw-read-as-escape-taken"
+misunderstanding = "kk:t492-raw-non-ascii-literal (1) and (5) are not taken: a string literal that holds a character at or above U+0080 written as itself is read as that character, as if written as its escape (U+00E9 as \"\\xe9\"), so the text is not refused at check 0 and the reader gives it the theory of the escaped text (against t492 (5): the text is refused naming the entry, and the character is not read as its escape in the text's place; (2): that theory is what the text would otherwise have, not its meaning). The edit is rule [t492-raw-character-invalid], which then finds no such character. malformed/n33-raw-non-ascii-literal kills it (its attribute's literal holds U+00E9 as itself: the mutant reads the text and its start Lbla{}() ends, against refused(\"kk:t492-raw-non-ascii-literal\"))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t492-raw-character-invalid]: rawFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 128 orBool rawFrom(T, I +Int 1)'''
+  replace = '''rule [t492-raw-character-invalid]: rawFrom(T, I) => rawFrom(T, I +Int 1)'''
+
+[[mutation]]
+id = "t691-one-operand-alias-head-ticket-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken at a symbol head only: a one-operand chain at an alias declared binary, at sort arguments that match its declaration, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (KDT691K's own choice; against (1)(d), which gives the chain's reading at every binary head, and (3)(a), which treats a symbol and an alias head alike: the fold of one operand has no application of the head, so it does not depend on the head being a symbol). The edit is rule [t691-one-operand-alias-head], which gives noBinHead. c1920-kdt691alias-assoc-one-operand-alias-head (go => r(\\left-assoc{}(pal(b))), r(\\right-assoc{}(pal(b))) => done, pal(S, S) : S an alias: {done} against the ticket), c1921-kdt691alias-assoc-one-operand-alias-unapplied ({b} against the ticket) and c1922-kdt691alias-assoc-one-operand-alias-param-count (pal{S}(b), pal with no sort parameter, judged as the bare application by assocHeadInst: refused naming kk:t412-ill-sorted-application against the ticket) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-head]: assocHeadAt(F:KoreSymbolId, ali(Vs:KoreSortVars, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), R:KoreSort), Ss:KoreSorts, pass)
+    => assocHeadInst(F, Ss, instOf(Vs, Ss, .Map), A1, A2, R)'''
+  replace = '''rule [t691-one-operand-alias-head]: assocHeadAt(_:KoreSymbolId, ali(_:KoreSortVars, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _:KoreSort), _:KoreSorts, pass)
+    => noBinHead'''
+
+[[mutation]]
+id = "t691-one-operand-alias-bare-ticket-taken"
+misunderstanding = "k-rust-a8's ruling (b) on KDT691K is taken at a symbol head only: a one-operand chain at an alias declared binary, written with sort arguments that name an undeclared sort or a sort at another arity, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (against (1)(e) with (1)(d) and (3)(a): the chain is its operand at an alias head as at a symbol head, so the head as written is judged as the bare application F{Ss}(P1) is, whose fault refuses the text). The edit is rule [t691-one-operand-alias-bare], which gives noBinHead. c1923-kdt691alias-assoc-one-operand-alias-undeclared-sort (pal{U}(b), U undeclared: refused naming kk:t417-undeclared-use against the ticket) kills it; sort arguments of another number than the parameters pass sortsKnown and reach rule [t691-one-operand-alias-head] (c1922)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-bare]: assocHeadAt(F:KoreSymbolId, ali(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _), Ss:KoreSorts, C:Check)
+    => bareHead(F, Ss)'''
+  replace = '''rule [t691-one-operand-alias-bare]: assocHeadAt(_:KoreSymbolId, ali(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _), _:KoreSorts, C:Check)
+    => noBinHead'''
+
+[[mutation]]
+id = "t691-one-operand-alias-expansion-stop-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader but not by the alias expansion: a one-operand chain at an alias declared binary is taken for sugar of applications of the alias, which the expansion does not read, so it stops there with KK-WAVE0-S2-ALIAS (against (1)(e): the chain of one operand is P1 and has no application of its head, so no alias is applied there and nothing is left to expand but P1). The edit is rule [t691-one-operand-alias-expand], whose sugarStop holds at every alias head. c1920-kdt691alias-assoc-one-operand-alias-head (the rewrite axioms at the start's sort, so the stop bears: KK-WAVE0-S2-ALIAS against {done}) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool oneAtBinAlias(Ad, F, Ps)'''
+  replace = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, _:KorePatterns) => F in_keys(Ad)'''
+
+[[mutation]]
+id = "t691-one-operand-alias-applied-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader and the expansion but not by the recursion walk: a one-operand chain at an alias declared binary counts as an application of the alias, so where the alias is recursive an axiom or a start holding the chain is taken to apply a recursive alias, and kk:t481-recursive-alias's default undefined refuses the request (against (1)(e): the chain of one operand is P1, so the alias is applied nowhere there, and a recursive alias that no axiom applies does not bear). The edit is rule [t691-one-operand-alias-unapplied], which counts the head. c1921-kdt691alias-assoc-one-operand-alias-unapplied (\\left-assoc{}(rec(c)) => cap(Y) at another sort than the start's, stopped by the capture and lazy, rec recursive: refused naming kk:t481-recursive-alias against {b}) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => .List'''
+  replace = '''rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => aliasHere(Ad, F)'''
+
 # --- the theory of a valid text (t413)-------------------------------------------------------
 
 [[mutation]]
@@ -847,6 +899,30 @@ misunderstanding = "a state cut by a left side L with variables (split on as the
   file = "kore.k"
   find = "rule [t423-condnf-var-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condCarry(condsOf(Sg), St), Us), Seen), Seen |Set listSet(condSuccs(condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>"
   replace = "rule [t423-condnf-var-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condsOf(Sg), Us), Seen), Seen |Set listSet(condSuccs(condsOf(Sg), Us)), Fs, FL) ... </k>"
+
+[[mutation]]
+id = "t423-condnf-unread-split-taken"
+misunderstanding = "a verdict that answers the missing fact's ticket KK-WAVE0-L3-UNSTATED is split on whatever source the fact is missing from, as if every such ticket marked a fact the theory does not decide, so a verdict resting on a fact of a hooked symbol, which the hook convention's equations may state (kk:t405-hook-attribute [ruling.kore] (2)) and kore.k does not read, is split on too (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact a fixed theory does not decide; where the theory states it the end is no conditioned list, and here t469 (1) states r|-> one way at proper ranges, so the two range maps are two elements in every model and the end is unconditioned). kore.k from CONDEND2 to SPLITGATE. The edit is the labelled rule t423-condnf-read (kore.k section 5b), made true. native/controls/c1784-kdfollowc-t469-rangemap-nonlinear tells it apart from kore.k (taken, the start g(m1, m2) is split on \\exists X. g(X, X): a conditioned list of finals, against kore.k's KK-WAVE0-L3-UNSTATED, and against c1784's end {g(m1, m2)}), krust krun of the mutant's own kcompile and answer.ts (SPLITGATE). c1784's expectation is waived (FLOW.toml), so it counts toward no kill, and the mutant rests on a mutation waiver while_waived c1784: wherever the rule keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program can kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t423-condnf-read]: splitRead(Cx, L:KorePattern, T:KorePattern)\n    => match(readSupplied(cxFa(Cx), unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T)), L, T)\n       ==K match(cxFa(Cx), L, T)"
+  replace = "rule [t423-condnf-read]: splitRead(_:Ctx, _:KorePattern, _:KorePattern)\n    => true"
+
+[[mutation]]
+id = "t423-condnf-unread-sort-dropped"
+misunderstanding = "a sentence no reader takes is taken to bear on the fact a split rests on only where it applies a symbol of the left side or the state, so a sentence that applies none of their symbols but is written at a sort of their terms, which can constrain how many elements the sort has and so which of their terms are one element, does not keep the ticket (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's SPLITGATE2 ruling: an unread sentence blocks the split wherever it could bear on the fact). The edit drops clause (ii), sortsTouch, from the labelled rule t423-condnf-unread (kore.k section 5b). native/controls/c1221-ksplitgate3-t423-unread-sort-bears tells it apart from kore.k: its unread axiom, S has at most two elements, applies no symbol and decides by the pigeonhole that e is b's element, so the end is {a}; kore.k answers KK-WAVE0-L3-UNSTATED, and taken, the split on whether e is b's element is made and the answer is the conditioned list of e cut by b and a under their meet (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE3). c1221's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c1221"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, _)) Us, Sy, Fs, Ss)\n    => intersectSet(symsIn(P), Fs) =/=K .Set\n       orBool sortsTouch(Sy, P, Ss)\n       orBool unreadBears(Us, Sy, Fs, Ss)"
+  replace = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, _)) Us, Sy, Fs, Ss)\n    => intersectSet(symsIn(P), Fs) =/=K .Set\n       orBool unreadBears(Us, Sy, Fs, Ss)"
+
+[[mutation]]
+id = "t423-condnf-unread-closure-dropped"
+misunderstanding = "a sentence no reader takes is taken to bear on the fact a split rests on only where it meets the symbols and sorts of the left side and the state themselves, so an unread sentence that meets them only through sentences kore.k reads does not keep the ticket (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's SPLITGATE4 ruling: bearing travels through read sentences, so the set an unread sentence is tested against is closed over them). The edit is the labelled rule t423-condnf-closure (kore.k section 5b), which gives L's and T's symbols and sorts unclosed, the gate from SPLITGATE3 to SPLITGATE4. native/controls/c1222-ksplitgate4-t423-unread-bears-through-read tells it apart from kore.k: read p(d1) = k(a) and p(d2) = k(b) with unread d1 = d2 at D make k(b) k(a)'s element, so k(a) => c applies and the end is {c}; kore.k answers KK-WAVE0-L3-UNSTATED, and taken, the split on whether k(b) is k(a)'s element is made and the answer is the conditioned list of k(b) cut by k(a) and c under their meet (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE4). c1222's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c1222"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t423-condnf-closure]: factRel(Cx, L:KorePattern, T:KorePattern)\n    => relClose(cxSens(Cx), cxSy(Cx), rel(symsIn(L) |Set symsIn(T), factSorts(cxSy(Cx), L) |Set factSorts(cxSy(Cx), T)))"
+  replace = "rule [t423-condnf-closure]: factRel(Cx, L:KorePattern, T:KorePattern)\n    => rel(symsIn(L) |Set symsIn(T), factSorts(cxSy(Cx), L) |Set factSorts(cxSy(Cx), T))"
 
 [[mutation]]
 id = "c11-closure-none+undefined-rhs-does-not-block-taken"
@@ -1456,7 +1532,7 @@ misunderstanding = "kk:t397-functional-attribute-alone's reading stated-laws-onl
 
 [[mutation]]
 id = "t400-at-least-one-taken"
-misunderstanding = "kk:t400-ctor-functional's reading at-least-one is taken: a symbol its reader's test selects ([ruling.kore] (3): a symbol sentence, not hooked, whose result sort is not SortK{} and whose attributes hold none of function{}(), sortInjection{}(), anywhere{}(), macro{}(), macro-rec{}(), alias{}() and alias-rec{}()) has at least one value at arguments that have values, \\ceil(c(K0, ..., Kn-1)), and no upper bound; a written one-value sentence of such a symbol stands for its at-least part, its at-most part an erratum ((1), (4)) (against the registry's decided default one-value, parameter constructor-term-value-count: the one-value sentence at every symbol the test selects, written or not). Three edits: the rule [t400-constructor-term-value-count] of oneValueStated gives the one value only where it is written and the test does not select the symbol, and someIn and valuedAt (the no-model check's existence, NOMODEL) each read a selected symbol's existence as they read totalAtLeastOne's; so at native/controls/c125-kdefaults-t396-unit-one-way, where the reading leaves the theory no model as the default does (kore.k section 3, (d)), the mutant ends nomodel too and c125 does not kill it. A selected symbol that also carries functional{}() keeps its one value by t397's default, oneValueWhy's guard reading oneValueStated as one part; injective{}() gives none under t493's default injectivity-unless-equated (rule t493-unless-equated-no-value). native/controls/c84-kplain-one-value-unstated kills it: d carries no attribute and no sentence of its value, and the test selects it; under the default d is one element, go steps to d and the end is {d}; taken, d's one value is unstated (and go's written one is not read as one value) and kore.k answers KK-WAVE0-L3-UNSTATED. native/controls/c114-kdefaults-t493-injective-value kills it too: k carries injective{}() alone and the test selects it; under the default k(b) is one element, a steps to it and the end is {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED (measured by krust krun of the mutant's definition and answer.ts, kdt396)"
+misunderstanding = "kk:t400-ctor-functional's reading at-least-one is taken: a symbol its reader's test selects ([ruling.kore] (3): a symbol sentence, not hooked, whose result sort is not SortK{} and whose attributes hold none of function{}(), sortInjection{}(), anywhere{}(), macro{}(), macro-rec{}(), alias{}() and alias-rec{}()) has at least one value at arguments that have values, \\ceil(c(K0, ..., Kn-1)), and no upper bound; a written one-value sentence of such a symbol stands for its at-least part, its at-most part an erratum ((1), (4)) (against the registry's decided default one-value, parameter constructor-term-value-count: the one-value sentence at every symbol the test selects, written or not). Three edits: the rule [t400-constructor-term-value-count] of oneValueStated gives the one value only where it is written and the test does not select the symbol, and someIn and valuedAt (the no-model check's existence, NOMODEL) each read a selected symbol's existence as they read totalAtLeastOne's. native/controls/c125-kdefaults-t396-unit-one-way kills it as well: under the decided defaults (t396 at constructors-unless-equated since rel53) its end is the conditioned list of its [default_end], and taken, x's and the c-terms' one values are unstated and kore.k answers KK-WAVE0-L3-UNSTATED, as it does at texts/t423-unstated-fact-conditional-end, whose default_end is its conditioned list (krust krun of the mutant's own kcompile and answer.ts, T423DEF, 2026-11-30). A selected symbol that also carries functional{}() keeps its one value by t397's default, oneValueWhy's guard reading oneValueStated as one part; injective{}() gives none under t493's default injectivity-unless-equated (rule t493-unless-equated-no-value). native/controls/c84-kplain-one-value-unstated kills it: d carries no attribute and no sentence of its value, and the test selects it; under the default d is one element, go steps to d and the end is {d}; taken, d's one value is unstated (and go's written one is not read as one value) and kore.k answers KK-WAVE0-L3-UNSTATED. native/controls/c114-kdefaults-t493-injective-value kills it too: k carries injective{}() alone and the test selects it; under the default k(b) is one element, a steps to it and the end is {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED (measured by krust krun of the mutant's definition and answer.ts, kdt396)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t400-constructor-term-value-count]: oneValueStated(W:Bool, Sy, At, F:KoreSymbolId) => W orBool ctorSelected(Sy, At, F)'''
@@ -2222,6 +2298,22 @@ misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is tak
   file = "kore.k"
   find = '''rule fI2fAt(fldNone, _, _, _) => hNoValue'''
   replace = '''rule fI2fAt(fldNone, _, _, _) => hRest'''
+
+[[mutation]]
+id = "t442-some-value-taken-minvalue"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading some-value is taken at minValueFloat (FLOATHOOK): at a precision or an exponent width not positive minValueFloat has some value, a Float no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edit is at fMinAt's rule for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides. native/controls/c1330-float-minvalue-t442-negative-field kills it: under the default mv(53, -1) has no value and the end is {d}; taken, {c(mv(53, -1)), d} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMinAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMinAt(fldNone, _, _) => hUnnamed'''
+
+[[mutation]]
+id = "t442-rest-taken-round"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is taken at roundFloat (FLOATHOOK; productions and prose-form leave the value as rest does): at a precision or an exponent width not positive each interpretation gives roundFloat some value or none (the reading's value some-or-none), so the application is a residual of unknown definedness (hRest), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edit is at fRoundAt's rule for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides. native/controls/c1331-float-round-t442-negative-field kills it: under the default rf(1.0, 53, -1) has no value and the end is {d}; taken, the residual c(rf(1.0, 53, -1)) beside d (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fRoundAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fRoundAt(fldNone, _, _, _) => hRest'''
 
 [[mutation]]
 id = "float-literal-tie-host-read"

@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1990-cutvar-var-cut-steps.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: constants a and b, apart, each one element; g of one argument, one value at every
@@ -32,6 +33,23 @@
 #   ticket KK-WAVE0-L3-UNSTATED there (mutation t423-condnf-var-cut-interim-taken); a run that dropped
 #   the carried cut would end b bare, a final in models where T is h's element too, where b is not
 #   reached (mutation t423-condnf-var-cut-carry-dropped).
+#   t400's point (T400SWEEP, k-rust-a8's open-set test of 2026-11-30). a, b, g and h carry no
+#   attribute and are declared by symbol sentences at S, so kk:t400-ctor-functional's reader's test
+#   selects each ([ruling.kore] (3)). Under its default one-value (parameter
+#   constructor-term-value-count) each has exactly one value at every argument, as the written axioms
+#   state of a, b and g, and the end is the two finals above. Under at-least-one the at-most part of
+#   each written one-value axiom is an erratum ((1), (4)), so b, a rule's result, may be two elements.
+#   Two models with the same carrier {0, ..., 4} and the same symbols, a = {0}, b = {1, 2}, g(x) = {3}
+#   and h(x) = {4} at every x: T is {3}, outside H = {4}, so r1 does not apply and r2 does; in one 3
+#   steps to 1 alone, in the other to 2 alone, in both 4 steps to 0 alone, and nothing else steps.
+#   Each satisfies every kept sentence: the at-least parts, a apart from b, no g-term or h-term a's or
+#   b's element, both rewrite axioms (4, every h-term's element, has a successor in a; 3, outside H,
+#   one in b) and the closure. The finals
+#   from T are {1} in one and {2} in the other, while every pattern without \next or \rewrites denotes
+#   the same set in both; the two finals above denote {1, 2} in both. So under at-least-one
+#   kk:t423-unstated-fact-conditional-end (7)'s limit is met and no end of its (5)'s kind exists. Two
+#   assignments differing only at t400 give different ends, so t400's point bears, and the strict end
+#   is open on it. In default mode the end is the two finals, the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c1990-cutvar-var-cut-steps.kore" }

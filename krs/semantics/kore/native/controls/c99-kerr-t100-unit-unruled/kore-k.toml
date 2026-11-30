@@ -27,10 +27,15 @@
 #     c86-kplain-one-way-unstated, whose successor a is not stated apart from the left side k(a).)
 #   In the binary trees the first denotes plus(x, x)'s element and the second nothing; in the carrier
 #   {.E, x} the first denotes nothing and the second .E's element. No list of bare terms is the end.
-#   kore.k computes it by section 5b's split at a ground left side whose head differs from the state's
-#   (KDCONDEND): rules [t423-condnf-split], [t14-condnf-decided], [t423-condnf-final]. Until CTL9 this
-#   control expected the interim unsupported("KK-WAVE0-L3-UNSTATED"), written while the conditioned
-#   end's normal form was not ruled.
+#   From KDCONDEND to SPLITGATE2 kore.k computed it by section 5b's split at a ground left side whose
+#   head differs from the state's: rules [t423-condnf-split], [t14-condnf-decided], [t423-condnf-final].
+#   Until CTL9 this control expected the interim unsupported("KK-WAVE0-L3-UNSTATED"), written while the
+#   conditioned end's normal form was not ruled. Since SPLITGATE2 kore.k answers that ticket again
+#   (FLOW.toml's waiver, k-rust-a8's ruling (B) of 2026-11-30): the no-junk axiom :32 (Exp's \or of
+#   .E, the plus terms and x), which no reader takes, applies the symbols of x and plus(x, x), and rule
+#   [t423-condnf-unread] keeps the ticket where such a sentence may bear on the fact. It bears on none
+#   here: it holds in both models above, every element of the binary trees and of {.E, x} being .E, x
+#   or a plus term (t100 (5)), so the end stays the list.
 #   Read as facts, the errata would make x and plus(x, x) apart (:28), and the end would be
 #   {plus(x, x)}: this control tells the errata left out from the errata read.
 

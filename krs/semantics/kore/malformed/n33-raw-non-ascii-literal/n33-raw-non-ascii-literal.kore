@@ -1,0 +1,7 @@
+[]
+module N33-RAW-NON-ASCII-LITERAL
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // the attribute's literal writes U+00E9 as itself, where a string literal admits printable ASCII only
+  symbol Lblb{}() : SortA{} [label{}("é")]
+endmodule []
