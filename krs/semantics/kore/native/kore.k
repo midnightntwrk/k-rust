@@ -4160,23 +4160,26 @@ module KORE-NATIVE
   rule splitWhere(_, _, _, _, _) => noSplit [owise]
   // The split's ground is a fact the theory does not decide (kk:t423-unstated-fact-conditional-end
   // (6)(ii)); a verdict undecided because kore.k does not read a sentence that states the fact is
-  // not that ground, and keeps its ticket. The source kore.k knows it does not read for the
-  // matcher's facts is the hook: at a hooked symbol the hook convention adds the equations that give
+  // not that ground, and keeps its ticket. The source this test gates is the hook: at a hooked
+  // symbol the hook convention adds the equations that give
   // its values (kk:t405-hook-attribute [ruling.kore] (2)), from which neither its one-way fact (rule
   // [t801-unless-equated-one-way] excludes every hooked symbol; at r|-> t469 (1) makes it one way at
   // proper ranges) nor its apart facts are read (section 3). A missing fact there answers the
   // ticket an unstated fact answers, so the answer cannot tell them apart; the match can: with the
   // hooked symbols' one-way facts, and their apart facts against every other symbol of L and T,
   // supplied (readSupplied), a verdict that rested on one of them changes, and one that did not
-  // is the same term ([t423-condnf-read]). The split is taken only where it is the same: then
-  // whatever the hooks state, the verdict is undecided on a fact no hook bears on, and the
-  // argument above holds. Elsewhere the ticket stands (c1784: g(X, X) against g(m1, m2), whose two
-  // range maps are apart only by r|->'s one-way fact, which the hook states and kore.k does not
-  // read). The supplied facts decide no answer: only the comparison is read. Not read here: a
-  // stated sentence no reader takes (cxUnread, section 6) may state a fact of the symbols it
-  // applies; supplied likewise, the test would keep the ticket wherever such a sentence applies the
-  // symbol, also where it does not bear (c1660's k(c) = a, which states nothing of k at a and b),
-  // so it is left to a reading of those sentences.
+  // is the same term ([t423-condnf-read]). The split is taken only where it is the same: then the
+  // verdict does not rest on a hooked symbol's one-way or apart fact, and the ticket stands where
+  // it does (c1784: g(X, X) against g(m1, m2), whose two range maps are apart only by r|->'s one-way
+  // fact, which the hook states and kore.k does not read). The supplied facts decide no answer:
+  // only the comparison is read. Its limits: it supplies the facts one way only (apart, one way),
+  // so a verdict a hook would decide by equating two terms (p(h(a)) against p(h(b)), p with no
+  // one-way fact, where h's hook made h(a) and h(b) one element) is the same term under both and
+  // is split on; and it gates no other source kore.k does not read: a stated sentence no reader
+  // takes (cxUnread, section 6), which may state a fact of the symbols it applies (supplied
+  // likewise, the test would keep the ticket also where such a sentence does not bear, as at
+  // c1660's k(c) = a, which states nothing of k at a and b), and the overload axiom kore.k does not
+  // invert at a function (c1881 and c1940, whose waivers' tickets 5b's split now replaces).
   syntax Bool ::= splitRead(Ctx, KorePattern, KorePattern) [function, total, symbol(splitRead)]
   syntax Facts ::= readSupplied(Facts, List, List) [function, total, symbol(readSupplied)]   // the unread symbols, the symbols of L and T
   syntax List ::= symsList(KorePattern)         [function, total, symbol(symsList)]   // the symbols a pattern applies, as symsIn's Set, listed (repeats kept)
