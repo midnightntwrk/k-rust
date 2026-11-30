@@ -477,6 +477,28 @@ fn k_rust_backend() -> PathBuf {
 /// it is now excluded as `implementation-chosen-value`, since a default-mode execution marks
 /// every string it writes. A test's initial state that applies it is no initial-state exclusion
 /// any more: the state's normalization is part of the run, which marks the value.
+///
+/// Re-pin for k-rust's JSON conversions (2026-11-30; krust-json-hooks 25b9d89b13, 6025197032,
+/// 960230c20e; 37f1fa04 -> c29fd83a): `chosen_value` gains exactly two arms. `JSON.string2json`
+/// is class `json-term` (kk:t475-json-string-conversions (4)), or `json-edge-term` where
+/// `json::at_an_edge` (kk:t805-json-valid-text-edges: a repeated name, a lone surrogate escape, a
+/// number beyond binary64), at a `HookOutcome::Value`, and at an `Unknown` outcome where
+/// `json::has_a_term` (a String literal written in valid JSON, read from the argument alone).
+/// `JSON.json2string` is class `json-text` at a `Value`. The function's text differs from
+/// 37f1fa04 by those two arms alone. The classifier's hook set gains the two hooks, which move
+/// from `BUILTIN_OPEN_HOOKS` and `RUN_LIST_HOOKS` to `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`. The
+/// census set is unchanged, since neither was a census hook (both were run-list hooks). A run
+/// that needed a JSON value was excluded as `unsupported-hook`; where the class fires it is now
+/// excluded as `implementation-chosen-value`, since a default-mode execution marks every term
+/// and string the two give. Elsewhere: at a string not written in valid JSON `String2JSON` is
+/// the text's `\bottom` (t475 (6), `Undefinedness::Stated`; KK-REG rel51 dropped the departure
+/// row string2json-invalid-json that 25b9d89b13 read there), which no row reads and no class
+/// marks, so such a run is no longer excluded and takes the determined undefinedness; at a term
+/// JSON's syntax has no string for `JSON2String` reads the decided point
+/// json2string-non-json-term (kk:t795, `converted`), recorded and marked `json-text`; a refused
+/// application (a named ticket, a nesting deeper than 512; for `String2JSON`, no definition)
+/// stays unsupported, on the run's `unsupportedHooks`, while `JSON2String` with no definition is
+/// not applicable.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -512,7 +534,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // -> 1fa91a73 at rel22, the `nan_sign` arm gone, K_RUST_NAN_LITERAL_HOOKS; -> 4fa3611a at rel25,
     // the `RANGEMAP.choice` arm (class `item`) added; -> 1bb0c8ce at the decided hook readings, the
     // `letter-case` arm gone; -> 7921469a at the RANGEMAP remainder, the `rangemap-order` arm
-    // added; -> 37f1fa04 at the Float conversions, the `float-spelling` arm added; as the doc
+    // added; -> 37f1fa04 at the Float conversions, the `float-spelling` arm added; -> c29fd83a at
+    // the JSON conversions, the `JSON.string2json` and `JSON.json2string` arms added; as the doc
     // above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
@@ -532,7 +555,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "37f1fa04f7b49dabe77cb20af9cbd1b0fa70dfadc5cafa5cd1c54a1f30bafae0".to_owned()
+                "c29fd83a72dbcb4c60d7e696c55b1ee0d604f1428b2aee5c9cbf745a36bcb025".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -578,8 +601,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
         hooks.len() + served.len(),
         // 9 since rel25: `RANGEMAP.choice`'s arm (class `item`) beside the eight; 11 since the
         // RANGEMAP remainder: `RANGEMAP.keys_list` and `RANGEMAP.values` (class `rangemap-order`);
-        // 12 since the Float conversions: `STRING.float2string` (class `float-spelling`).
-        12 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
+        // 12 since the Float conversions: `STRING.float2string` (class `float-spelling`); 14
+        // since the JSON conversions: `JSON.string2json` (`json-term`, `json-edge-term`) and
+        // `JSON.json2string` (`json-text`).
+        14 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
@@ -856,6 +881,68 @@ fn float2string_is_a_k_rust_class_float_spelling() {
             .any(|(open, _, _)| *open == format)
     );
     assert!(!K_RUST_EVALUATED_HOOKS.contains(&format));
+}
+
+/// `String2JSON` and `JSON2String` since k-rust's JSON conversions (krust-json-hooks 25b9d89b13,
+/// 6025197032, 960230c20e).
+/// - `json.md` names no layout of the text `JSON2String` gives and no reading of a JSON number by
+///   `String2JSON`, and kk:t475-json-string-conversions rules that each has one value no sentence
+///   names where it has one: a term at a string written in valid JSON, a string at a term JSON's
+///   syntax has a string for. kk:t805-json-valid-text-edges rules the same at valid JSON's edges
+///   (a repeated name, a lone surrogate escape, a number beyond binary64). No registry row reads
+///   any of these values.
+/// - k-rust classes them `json-term`, `json-edge-term` (citing t805) and `json-text`, which name
+///   no row. A default-mode execution takes krust's value and marks it on the run's list; a
+///   strict one, and every evaluation outside an execution, leaves the application unevaluated
+///   as a defined value.
+/// - At a string not written in valid JSON `String2JSON` has no value (t475 (6)): the text's
+///   `\bottom`, recorded by no row and marked by no class (KK-REG rel51 dropped the departure
+///   row string2json-invalid-json). At a term JSON's syntax has no string for (`Infinity`,
+///   `NaN`, an entry standing alone, ...) `JSON2String` reads the decided point
+///   json2string-non-json-term (kk:t795, `converted`), recorded, and its string is `json-text`.
+///
+/// So both hooks are k-rust's own, judged by the run's list: a run that needs a JSON value is
+/// excluded as `implementation-chosen-value` where the class fires, where it was
+/// `unsupported-hook` while k-rust had no evaluator. Neither is a census hook, a run-list hook or
+/// a kink-side `json.md` hook any more, and the census set is unchanged (both were run-list
+/// hooks). `json.md` stays a pinned builtin file.
+#[test]
+fn json_conversions_are_k_rust_classes() {
+    use k_rust_backend::builtin::ChosenClass;
+    for (class, name, ruling) in [
+        (
+            ChosenClass::JsonTerm,
+            "json-term",
+            "kk:t475-json-string-conversions",
+        ),
+        (
+            ChosenClass::JsonEdgeTerm,
+            "json-edge-term",
+            "kk:t805-json-valid-text-edges",
+        ),
+        (
+            ChosenClass::JsonText,
+            "json-text",
+            "kk:t475-json-string-conversions",
+        ),
+    ] {
+        assert_eq!(class.name(), name);
+        assert_eq!(class.ruling(), Some(ruling), "{name}");
+    }
+    for hook in ["JSON.string2json", "JSON.json2string"] {
+        assert!(K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook), "{hook}");
+        assert!(IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook), "{hook}");
+        assert!(!RUN_LIST_HOOKS.contains(&hook), "{hook}");
+        assert!(
+            !BUILTIN_OPEN_HOOKS
+                .iter()
+                .any(|(_, open, _, _)| *open == hook),
+            "{hook}"
+        );
+        assert!(!census_hook(hook), "{hook}");
+        assert!(K_RUST_EVALUATED_HOOKS.contains(&hook), "{hook}");
+    }
+    assert!(BUILTIN_FILES.iter().any(|(file, _)| *file == "json.md"));
 }
 
 /// definition-exclusion v11's premise: KCore's registry decides the map between a byte and a
@@ -1411,7 +1498,15 @@ fn builtin_files_leave_these_hook_values_open() {
 /// declared in domains.md, so none joins `UNDOCUMENTED_EVALUATED_HOOKS` or the census.
 /// `MINT.sext` and `MINT.bytes2MInt`, which no sentence describes (t563, t473 (3)), stay
 /// unevaluated.
-const K_RUST_EVALUATED_HOOKS: [&str; 235] = [
+///
+/// k-rust's JSON conversions (krust-json-hooks 25b9d89b13, 6025197032, 960230c20e) added the two
+/// `JSON` hooks, `JSON.string2json` and `JSON.json2string`, k-rust's classes `json-term`,
+/// `json-edge-term` and `json-text` wherever they give a value, judged by the run's list
+/// (`json_conversions_are_k_rust_classes`). Both are declared in `json.md`, so neither joins
+/// `UNDOCUMENTED_EVALUATED_HOOKS` or the census. The set was first scraped short of them: a
+/// lone quote in the new `ChosenClass::JsonText` documentation desynced `dispatch_arm_hooks`,
+/// which now drops comment lines.
+const K_RUST_EVALUATED_HOOKS: [&str; 237] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1507,6 +1602,8 @@ const K_RUST_EVALUATED_HOOKS: [&str; 235] = [
     "IO.putc",
     "IO.read",
     "IO.write",
+    "JSON.json2string",
+    "JSON.string2json",
     "KEQUAL.eq",
     "KEQUAL.ite",
     "KEQUAL.ne",
@@ -1651,9 +1748,23 @@ const K_RUST_EVALUATED_HOOKS: [&str; 235] = [
 
 /// The hook literals of match arms in `text`: a `"NAMESPACE.name"` literal followed, after
 /// spaces, by `=>` or `|`.
+///
+/// Lines that are comments (`//`, `///`, `//!` after their indentation) are dropped first: the
+/// scan pairs quotes in order, so a lone `"` in prose desyncs every pair after it and hides the
+/// arms that follow. It did at krust-json-hooks 25b9d89b13, whose `ChosenClass::JsonText`
+/// documentation ("a string escaping only `"`, `\` and the control characters") hid every arm
+/// after it in `builtin.rs` (the `BOOL` hooks, `INT.add`, `KEQUAL.eq`, ...). A comment holds no
+/// match arm, so dropping it loses none. A quote in a code line outside a string literal (a
+/// `'"'` char literal, a trailing comment) would still desync the scan; a changed evaluated set
+/// then fails the comparison below and is read again.
 fn dispatch_arm_hooks(text: &str) -> BTreeSet<String> {
+    let code = text
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n");
     let mut hooks = BTreeSet::new();
-    let mut rest = text;
+    let mut rest = code.as_str();
     while let Some(start) = rest.find('"') {
         let after = &rest[start + 1..];
         let Some(end) = after.find('"') else { break };
@@ -2266,6 +2377,17 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
     // format left it at k-rust's Float conversions (`float2string_is_a_k_rust_class_float_spelling`).
     assert!(not_evaluated.contains("STRING.floatFormat"));
     assert!(!not_evaluated.contains("STRING.float2string"));
+    // `JSON` is a namespace k-rust evaluates since its JSON conversions (krust-json-hooks
+    // 25b9d89b13, `HookNamespace::Json`), and neither hook is on the list
+    // (`json_conversions_are_k_rust_classes`).
+    for hook in ["JSON.string2json", "JSON.json2string"] {
+        assert!(!not_evaluated.contains(hook), "{hook}");
+        assert_eq!(
+            HookName::parse(hook).map(HookName::kind),
+            Some(HookNamespace::Json),
+            "{hook}"
+        );
+    }
     // k-rust's `evaluated::evaluates`, which is crate-private there.
     let evaluator_has_none = |hook: &str| {
         matches!(
@@ -2340,12 +2462,17 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
     // case and no run-list hook (`rangemap_keys_list_and_values_are_a_k_rust_class`).
     // 48 since k-rust's Float conversions: `Float2String` (no format) has an evaluator, so it is no
     // case and no run-list hook (`float2string_is_a_k_rust_class_float_spelling`).
-    assert_eq!(cases.len(), 48, "{cases:?}");
+    // 46 since k-rust's JSON conversions (krust-json-hooks 25b9d89b13): `String2JSON` and
+    // `JSON2String` have evaluators, so they are no case and no run-list hook
+    // (`json_conversions_are_k_rust_classes`).
+    assert_eq!(cases.len(), 46, "{cases:?}");
     for hook in [
         "RANGEMAP.choice",
         "RANGEMAP.keys_list",
         "RANGEMAP.values",
         "STRING.float2string",
+        "JSON.string2json",
+        "JSON.json2string",
     ] {
         assert!(!cases.iter().any(|case| case == hook), "{hook}");
     }

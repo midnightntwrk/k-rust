@@ -13,8 +13,8 @@
   - `absent_proj_below`: the 17 no-direction sentences that are equations of a projection
     `project:X` are of sorts X that are K, KItem or below KItem in Γ (`GenEqs.projBelowB`).
   - `attrs_agree`: the attributes the translation does not read agree with `defn`.
-  - `sig_origin_but_next`: each of the 216 items of `sigItems c` but one is a declaration's item
-    of the text or a surplus one; the one is next's arity at the configuration sort, which Γ states
+  - `sig_origin_but_next`: each item of `sigItems c` but one is a declaration's item
+    of the text, a declared instance's arity, or a surplus item; the one is next's arity at the configuration sort, which Γ states
     and the text, having no `\rewrites` (`text_nextless`), does not. `decls_entailed`: Γ entails
     the item of each declaration without sort parameters of a symbol Γ has (by ranges of the lists).
   - The definition reads no confined sort (`readsConfined_c`) and has no open generator (`noRaw`).
@@ -52,6 +52,7 @@
   The sentences with no counterpart in f2-examples/ens.kompile.kore are `unmapped` (63);
   the sentences of a class with a theorem that no theorem here holds of are `uncovered` (0).
 -/
+import KcoreTests.TieSignatureNames
 import KcoreSpec
 
 set_option autoImplicit false
@@ -112,12 +113,12 @@ def classes : List (String × List Nat) :=
       58, 59, 60, 61, 62, 63, 64, 65, 66, 70, 78, 79, 80, 81, 82, 83, 84, 85, 86, 88, 90, 91, 92,
       93, 96, 116, 117, 118, 119, 122, 123, 124, 125, 126, 127, 128, 129, 130]),
    ("collection law", [67, 68, 69, 71, 72, 73, 74, 76, 77]),
-   ("library", [151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168,
-      169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 181, 182, 183, 184, 185, 186, 187,
-      188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
-      206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224,
-      225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 240, 241, 284, 285,
-      286, 287, 305, 306, 307, 308, 309, 310, 311, 312, 313]),
+   ("library", [151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169,
+      170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 181, 182, 183, 184, 185, 186, 187, 188, 189,
+      190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208,
+      209, 210, 211, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228,
+      229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 282, 283, 284, 285, 286, 287,
+      305, 306, 307, 308, 309, 310, 311, 312, 313]),
    ("set idempotence", [75]),
    ("set-variable lemma", [146, 147, 148, 149, 150, 314]),
    ("function law", []),
@@ -127,8 +128,8 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", []),
    ("user lemma", []),
    ("user lemma at values", []),
-   ("no direction", [34, 43, 48, 50, 87, 89, 95, 115, 131, 132, 180, 217, 239, 243, 244, 245, 246, 282, 283, 288,
-      289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304])]
+   ("no direction", [34, 43, 48, 50, 87, 89, 95, 115, 131, 132, 180, 217, 243, 244, 245, 246, 288, 289, 290,
+      291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304])]
 
 /-- The indices of a class. -/
 def classOf (n : String) : List Nat := (classes.filter (·.1 == n)).flatMap (·.2)
@@ -149,7 +150,7 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 
 /-- The class sizes. -/
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
-    [("function equation", 36), ("rewrite rule", 0), ("priority equation", 0), ("constructor functional", 6), ("subsort", 18), ("injectivity", 4), ("distinctness", 0), ("no junk", 13), ("function functional", 19), ("hooked functional", 61), ("collection law", 9), ("library", 101), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 1), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 36)] := by
+    [("function equation", 36), ("rewrite rule", 0), ("priority equation", 0), ("constructor functional", 6), ("subsort", 18), ("injectivity", 4), ("distinctness", 0), ("no junk", 13), ("function functional", 19), ("hooked functional", 61), ("collection law", 9), ("library", 104), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 1), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 33)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -400,7 +401,7 @@ def unmapped : List (Nat × String) :=
    (126, "hooked functional"), (130, "hooked functional"), (134, "no junk"), (143, "no junk"),
    (144, "no junk"), (145, "no junk"), (175, "library"), (176, "library"), (177, "library"),
    (178, "library"), (196, "library"), (200, "library"), (203, "library"), (204, "library"),
-   (207, "library"), (237, "library"), (238, "library"), (239, "no direction"), (240, "library"),
+   (207, "library"), (237, "library"), (238, "library"), (239, "library"), (240, "library"),
    (242, "function equation"), (246, "no direction"), (249, "function equation"),
    (250, "function equation"), (270, "function equation"), (271, "function equation"),
    (276, "function equation"), (277, "function equation"), (280, "function equation"),
@@ -435,9 +436,13 @@ theorem tieAllE_range {α : Type} {l : List α} {p : α → Bool} {a n : Nat}
 theorem tieAllE_whole {α : Type} {l : List α} {p : α → Bool} (h : (l.drop 0).all p = true) :
     l.all p = true := h
 
-/-- The item of Γ's signature is a declaration's item of the text, or a surplus one. -/
+/-- The item of Γ's signature is a declaration's item, a declared instance's arity, or a surplus item. -/
 noncomputable def sigFrom (it : Item) : Bool :=
-  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it
+  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it || KoreAML.instItem kore it
+
+/-- The text's signature entails the arity at the instance sort. -/
+theorem sig_instance_entailed (it : Item) (h : KoreAML.instItem kore it = true) :
+    itemsPremises (Theory.ofDefinition kore).signature ⊧ it.pat := KoreAML.instItem_sound h
 
 /-- Next's arity at the configuration sort, which Γ states whatever the text. -/
 noncomputable def nextItem : Item := KoreAML.nextArityItem [] (srtOf c topCellSort)
@@ -450,30 +455,38 @@ theorem text_nextless : kore.axiomDecls.all (fun ad => (nextSortsOf ad.ax.patter
 /-- The item has an origin in the text, or is next's arity at the configuration sort. -/
 noncomputable def sigFromN (it : Item) : Bool := sigFrom it || it.pat == nextItem.pat
 
-theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFromN = true := by decide +kernel
-theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_47 : (((sigItems c).drop 47).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_60 : (((sigItems c).drop 60).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_73 : (((sigItems c).drop 73).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_86 : (((sigItems c).drop 86).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_99 : (((sigItems c).drop 99).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_112 : (((sigItems c).drop 112).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_125 : (((sigItems c).drop 125).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_138 : (((sigItems c).drop 138).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_151 : (((sigItems c).drop 151).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_164 : (((sigItems c).drop 164).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_203 : ((sigItems c).drop 203).all sigFromN = true := by decide +kernel
+tie_signature_names names for kore from "f2-examples/e6-builtintext-unif-subst.kompile.kore"
 
-theorem sig_sizes : (sigItems c).length = 216 := by decide +kernel
+local macro "decide_sig" : tactic =>
+  `(tactic| (
+    delta sigFromN sigFrom
+    simp only [surplusItem, Parse.Names.sortNameOf, names.sorts_eq, names.syms_eq]
+    decide +kernel))
+
+theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFromN = true := by decide_sig
+theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFromN = true := by decide_sig
+theorem sigE_47 : (((sigItems c).drop 47).take 13).all sigFromN = true := by decide_sig
+theorem sigE_60 : (((sigItems c).drop 60).take 13).all sigFromN = true := by decide_sig
+theorem sigE_73 : (((sigItems c).drop 73).take 13).all sigFromN = true := by decide_sig
+theorem sigE_86 : (((sigItems c).drop 86).take 13).all sigFromN = true := by decide_sig
+theorem sigE_99 : (((sigItems c).drop 99).take 13).all sigFromN = true := by decide_sig
+theorem sigE_112 : (((sigItems c).drop 112).take 13).all sigFromN = true := by decide_sig
+theorem sigE_125 : (((sigItems c).drop 125).take 13).all sigFromN = true := by decide_sig
+theorem sigE_138 : (((sigItems c).drop 138).take 13).all sigFromN = true := by decide_sig
+theorem sigE_151 : (((sigItems c).drop 151).take 13).all sigFromN = true := by decide_sig
+theorem sigE_164 : (((sigItems c).drop 164).take 13).all sigFromN = true := by decide_sig
+theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFromN = true := by decide_sig
+theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFromN = true := by decide_sig
+theorem sigE_203 : ((sigItems c).drop 203).all sigFromN = true := by decide_sig
+
+theorem sig_sizes : (sigItems c).length = 218 := by decide +kernel
 
 /-- **Every item of Γ's signature but next's arity has its origin**: the item of a declaration of
-the text, or the sort constant of a registry sort or the arity of an interpreted hooked symbol that
+the text, a declared instance's arity, or the sort constant of a registry sort or the arity of an interpreted hooked symbol that
 the text does not declare at that shape. Next's arity at the configuration sort has none: the
 text has no rule (`text_nextless`). -/
 theorem sig_origin_but_next : (sigItems c).all (fun it =>
-    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it ||
+    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it || KoreAML.instItem kore it ||
       it.pat == nextItem.pat) = true :=
   tieAllE_whole (p := sigFromN) <|
     tieAllE_range (a := 0) (n := 34) sigE_0 <|
@@ -509,7 +522,7 @@ parameters that Γ has, symbols with parameters, symbols without parameters that
 theorem decl_counts :
     (kore.sortDecls.length, plainSorts.length, kore.symbolDecls.length, plainSyms.length,
       (kore.symbolDecls.filter fun sd => !sd.params.isEmpty).length,
-      (kore.symbolDecls.filter fun sd => sd.params.isEmpty && !hasSym sd.name).length) = (19, 18, 176, 124, 9, 43) := by
+      (kore.symbolDecls.filter fun sd => sd.params.isEmpty && !hasSym sd.name).length) = (19, 18, 176, 125, 9, 42) := by
   decide +kernel
 
 theorem declsE_0 : (((declItems).drop 0).take 25).all inSigItems = true := by decide +kernel
