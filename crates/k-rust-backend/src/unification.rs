@@ -1541,8 +1541,8 @@ mod tests {
 
     #[test]
     fn keeps_constructor_pairs_unchanged_beside_anywhere_symbols() {
-        // As in `keeps_a_ground_anywhere_redex_an_equation`: binding `X` to `z` rests on t400's
-        // `one-value` at the selected constructor `z`, which a default run takes.
+        // `X := z` is a lone binding here, which asks nothing of t400's count (ruling a8, which
+        // sites ask t400); the default run's scope is kept as the other anywhere tests run.
         let _scope =
             crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         assert!(matches!(
