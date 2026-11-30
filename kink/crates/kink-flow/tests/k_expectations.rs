@@ -1245,10 +1245,14 @@ mod kink_tier {
         }
     }
 
-    /// A program whose run refutes its own expectation, unmet or waived, counts towards no kill and
-    /// no obligation (`kink_flow::results::counts`): `add`'s mutant differs from the baseline on it,
-    /// and is not killed by it; `add` is fired by it, and the program is listed as uncounted. With
-    /// the expectation met, the same program kills the mutant and covers `add`.
+    /// A program whose run refutes its own expectation, unmet or waived, counts towards no
+    /// obligation (`kink_flow::results::counts`): `add` is fired by it, and the program is listed
+    /// as uncounted. An unmet one counts towards no kill either: `add`'s mutant differs from the
+    /// baseline on it, and is not killed by it. A waived one whose baseline reaches what the
+    /// waiver states kills the mutant (`kink_flow::expect::waived_at_reaches`): the waiver says
+    /// what the baseline is, and the mutant's `<k> 2 </k>` misses the ruling's `<k> 4 </k>` too,
+    /// so the corpus tells it from the specification. With the expectation met, the same program
+    /// kills the mutant and covers `add`.
     #[test]
     #[ignore = "kink"]
     fn a_run_its_own_expectation_refutes_counts_for_nothing() {
@@ -1299,12 +1303,18 @@ mod kink_tier {
             "{add:#}"
         );
         assert_eq!(mutation["killer"], sum, "{document:#}");
-        for (name, expect, extra) in [
-            ("counts-unmet", "ends = [\"<k> 4 </k>\"]", String::new()),
+        for (name, expect, extra, kills) in [
+            (
+                "counts-unmet",
+                "ends = [\"<k> 4 </k>\"]",
+                String::new(),
+                false,
+            ),
             (
                 "counts-waived",
                 "ends = [\"<k> 4 </k>\"]",
                 gap("sum.toml", "<k> 3 </k>"),
+                true,
             ),
         ] {
             let (add, mutation, document) = run(name, expect, &extra);
@@ -1319,8 +1329,124 @@ mod kink_tier {
                     .contains(&sum),
                 "{name}: {add:#}"
             );
-            assert_ne!(mutation["killer"], sum, "{name}: {document:#}");
-            assert_ne!(mutation["status"], "killed", "{name}: {document:#}");
+            if kills {
+                assert_eq!(
+                    (&mutation["status"], &mutation["killer"]),
+                    (&serde_json::json!("killed"), &sum),
+                    "{name}: {document:#}"
+                );
+                assert!(
+                    mutation.get("waiver_fixes").is_none(),
+                    "{name}: {mutation:#}"
+                );
+            } else {
+                assert_ne!(mutation["killer"], sum, "{name}: {document:#}");
+                assert_ne!(mutation["status"], "killed", "{name}: {document:#}");
+            }
         }
+    }
+
+    /// `run` over the flow in `dir` with the mutation list `mutations`: the document and status.
+    fn run_list(dir: &Path, mutations: &str) -> (Value, u8) {
+        write(&dir.join("MUTATIONS.toml"), mutations);
+        let manifest = manifest(dir);
+        let mutations = dir.join("MUTATIONS.toml");
+        on_stack(move || {
+            run_command(
+                &manifest,
+                &FlowCommand::Run {
+                    mutations,
+                    options: kink_flow::search::RunOptions::default(),
+                    mode: kink_flow::search::RunMode::Search,
+                    output: OutputFormat::Json,
+                    progress: false,
+                },
+                &FrontEnd::default(),
+            )
+        })
+    }
+
+    /// `sum` (`1 + 2`, expected `<k> 4 </k>`) waived at `reaches`, beside `choice`, which `add`
+    /// does not reach.
+    fn waived_flow(name: &str, reaches: &str, extra: &str) -> PathBuf {
+        flow(
+            name,
+            "",
+            &format!("{}{extra}", gap("sum.toml", reaches)),
+            &[
+                ("sum.toml", &case("1 + 2", "ends = [\"<k> 4 </k>\"]")),
+                (
+                    "choice.toml",
+                    &case("choose", "ends = [\"<k> 1 </k>\", \"<k> 2 </k>\"]"),
+                ),
+            ],
+        )
+    }
+
+    /// A mutant of `add` that adds one more: `1 + 2` ends in `<k> 4 </k>`, the ruling's end.
+    const ONE_MORE: &str = "[[mutation]]\nid = \"one-more\"\nnote = \"add adds one more\"\n\n  \
+         [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I1 +Int I2 +Int 1\"\n";
+
+    /// A waived program at its `reaches` whose mutant ends differ from the baseline's and meet the
+    /// ruling is a candidate fix (`waiver_fixes`): never a kill, reported on the row, in the
+    /// document and on stderr's line. A waived program whose baseline is off its `reaches` (the
+    /// waiver is `not-waived`) kills nothing, whatever the mutant's ends.
+    #[test]
+    #[ignore = "kink"]
+    fn a_waived_program_kills_only_off_the_ruling_and_at_its_reaches() {
+        let sum = serde_json::json!("cases/sum.toml");
+        // (b) the mutant meets the ruling: a candidate fix, the row survives.
+        let dir = waived_flow("waived-fix", "<k> 3 </k>", "");
+        let (document, _) = run_list(&dir, ONE_MORE);
+        let row = &document["mutations"][0];
+        assert_eq!(row["status"], "survived", "{document:#}");
+        assert_eq!(row["waiver_fixes"], serde_json::json!([sum]), "{row:#}");
+        assert_eq!(
+            document["waiver_fixes"],
+            serde_json::json!([{"mutation": "one-more", "program": sum}]),
+            "{document:#}"
+        );
+        assert!(
+            kink_flow::report::expectation_lines(&document).iter().any(
+                |line| line.starts_with("mutation one-more: a candidate fix of cases/sum.toml")
+            ),
+            "{document:#}"
+        );
+        // (c) the baseline is off the waiver's `reaches`: no kill, no fix.
+        for (mutations, id) in [(MULTIPLIED, "multiplied"), (ONE_MORE, "one-more")] {
+            let dir = waived_flow(&format!("waived-off-{id}"), "<k> 5 </k>", "");
+            let (document, _) = run_list(&dir, mutations);
+            let row = &document["mutations"][0];
+            assert_eq!(row["status"], "survived", "{id}: {document:#}");
+            assert!(row.get("waiver_fixes").is_none(), "{id}: {row:#}");
+            assert!(document.get("waiver_fixes").is_none(), "{id}: {document:#}");
+        }
+    }
+
+    /// A mutation waiver whose `while_waived` names the waived program its survival rested on
+    /// lapses once that program kills the mutant, as for any kill: the row is killed, and its
+    /// waiver accepts nothing.
+    #[test]
+    #[ignore = "kink"]
+    fn a_mutation_waiver_resting_on_a_waived_program_lapses_once_it_kills() {
+        let dir = waived_flow(
+            "waived-while",
+            "<k> 3 </k>",
+            "\n[[waiver]]\ncheck = \"mutation\"\nmutation = \"multiplied\"\n\
+             cites = \"kk:t1-the-text\"\nreason = \"the case that kills it misses its own \
+             expectation\"\nwhile_waived = [\"cases/sum.toml\"]\n",
+        );
+        let (document, status) = run_list(&dir, MULTIPLIED);
+        let row = &document["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["killer"]),
+            (
+                &serde_json::json!("killed"),
+                &serde_json::json!("cases/sum.toml")
+            ),
+            "{document:#}"
+        );
+        assert_eq!(row["expectation"]["waiver"]["outcome"], "lapsed", "{row:#}");
+        assert_eq!(status, EXIT_NO, "{document:#}");
     }
 }

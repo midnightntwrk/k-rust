@@ -402,6 +402,13 @@ pub(crate) fn run_session(
         let ok = ok && census_mismatch.is_empty();
         return (annotated(document), ok);
     }
+    // The floor of polls is the counting programs' alone, as before a waived program could kill;
+    // the programs whose expectation waiver's deviation holds follow the counting ones, outside O,
+    // and only the first-kill search's waived phase runs them ([`Search::waived_kill`]).
+    let floor = poll_floor(&candidates);
+    let waived_from = candidates.len();
+    let mut candidates = candidates;
+    candidates.extend(waived_candidates(manifest, &update.rows));
     // The stop sets come from the listed projections in `run` and `run --verify` alike, so that
     // `--verify` re-proves the requests `run` makes (R2-1).
     let finished = Finished::new(front.implementations, manifest);
@@ -415,7 +422,7 @@ pub(crate) fn run_session(
     // The selected programs' candidates: O holds them alone; every candidate stays a candidate,
     // so the floor of polls, the stop sets and the tests are the full run's.
     let chosen = selection.as_ref().map(|ids| Selection {
-        candidates: candidates
+        candidates: candidates[..waived_from]
             .iter()
             .enumerate()
             .filter(|(_, candidate)| ids.iter().any(|id| id == candidate.id))
@@ -433,8 +440,9 @@ pub(crate) fn run_session(
         starts: kink_campaign::MutantStarts::new(),
         excluded: BTreeSet::new(),
         grammar: None,
-        floor: poll_floor(&candidates),
+        floor,
         candidates,
+        waived_from,
         mode,
         tier1,
         ends,
@@ -1215,7 +1223,12 @@ impl KillCells for Session<'_, '_, '_> {
     }
 
     fn cell_row(&mut self, mutation: usize, program: &str) -> Result<Option<Value>, Value> {
-        let candidate = self.search.position(program);
+        // A waived program is no cell of the matrix: only the first-kill search's waived phase
+        // runs it ([`Search::waived_kill`]).
+        let candidate = self
+            .search
+            .position(program)
+            .filter(|c| *c < self.search.waived_from);
         let stated = candidate.is_none() && self.search.stated_at_parse(program);
         if candidate.is_none() && !stated {
             return Ok(None);
@@ -1376,6 +1389,7 @@ pub(crate) fn search_derived(
         excluded: BTreeSet::new(),
         grammar: None,
         floor,
+        waived_from: candidates.len(),
         candidates,
         mode,
         tier1,
@@ -1519,6 +1533,21 @@ fn poll_floor(candidates: &[Candidate<'_>]) -> u64 {
         .filter_map(|candidate| candidate.polls)
         .max()
         .unwrap_or(0)
+}
+
+/// The programs of `rows` whose expectation the flow waives and whose baseline reaches what the
+/// waiver states (`crate::expect::waived_at_reaches`), with a record whose class can kill, as
+/// candidates in `FLOW.toml`'s order: killers only where the mutant's ends miss the ruling too
+/// ([`Search::waived_kill`]).
+fn waived_candidates<'r>(manifest: &'r FlowManifest, rows: &'r [ProgramRow]) -> Vec<Candidate<'r>> {
+    manifest
+        .programs
+        .iter()
+        .zip(rows)
+        .enumerate()
+        .filter(|(_, (_, row))| crate::expect::waived_at_reaches(&row.row["expectation"]))
+        .filter_map(|(index, (program, row))| comparable(index, &program.id, row))
+        .collect()
 }
 
 fn candidates<'r>(manifest: &'r FlowManifest, rows: &'r [ProgramRow]) -> Vec<Candidate<'r>> {

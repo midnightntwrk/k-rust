@@ -2248,7 +2248,8 @@ pub fn check_pending(mutations: &mut [Value], markers: &[crate::PendingMarker]) 
 
 /// One line per mutation row of a run document whose expectation does not hold, is inconclusive
 /// or has a lapsed waiver (`mutation ID: DETAIL`), in row order, then one per row whose `pending`
-/// marker has lapsed ([`pending_lapsed`]), in row order, and one per obligation of a
+/// marker has lapsed ([`pending_lapsed`]), in row order, then one per candidate fix of the
+/// document's `waiver_fixes` ([`waiver_fixes`]), and one per obligation of a
 /// query document whose pattern's expectation is (`pattern ID: DETAIL`), which both front ends
 /// print on stderr whatever the output format: a command that fails on an expectation says
 /// which.
@@ -2292,8 +2293,41 @@ pub fn expectation_lines(document: &Value) -> Vec<String> {
             .collect::<Vec<_>>()
     };
     let mut all = lines("mutations", "mutation");
+    // A candidate fix is said loudly: the edit may lift the waiver it names.
+    all.extend(
+        waiver_fixes(document["mutations"].as_array().map_or(&[][..], Vec::as_slice))
+            .and_then(|fixes| fixes.as_array().cloned())
+            .into_iter()
+            .flatten()
+            .map(|fix| {
+                format!(
+                    "mutation {}: a candidate fix of {}: its ends differ from the baseline's and                      meet the expectation the flow waives, so it kills nothing there; if the edit                      is right, apply it and lift the waiver",
+                    fix["mutation"].as_str().unwrap_or("?"),
+                    fix["program"].as_str().unwrap_or("?"),
+                )
+            }),
+    );
     all.extend(lines("obligations", "pattern"));
     all
+}
+
+/// The run document's `waiver_fixes`: each `(mutation, program)` of a row's `waiver_fixes`
+/// (`search::waived`), a waived program on which the mutant's ends differ from the baseline's
+/// and meet the expectation the flow waives, `[{mutation, program}]` in row order; `None` where
+/// no row names one.
+#[must_use]
+pub fn waiver_fixes(mutations: &[Value]) -> Option<Value> {
+    let fixes = mutations
+        .iter()
+        .flat_map(|row| {
+            row["waiver_fixes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|program| json!({"mutation": row["id"], "program": program}))
+        })
+        .collect::<Vec<_>>();
+    (!fixes.is_empty()).then(|| json!(fixes))
 }
 
 /// The ids of the survivors among the document's mutation rows, in run order.

@@ -810,7 +810,8 @@ impl Search<'_, '_> {
             (Some(candidate), _) => vec![candidate],
             // A cell of a stated program: no candidate is in O.
             (None, Some(_)) => Vec::new(),
-            (None, None) => (0..self.candidates.len())
+            // The waived programs ([`Search::waived_from`]) are in no O.
+            (None, None) => (0..self.waived_from)
                 .filter(|c| !self.excluded.contains(c))
                 .filter(|c| {
                     self.selection
@@ -835,6 +836,8 @@ impl Search<'_, '_> {
         self.recorded
             .get(id)
             .and_then(|program| self.position(program))
+            // A waived program is run only by the waived phase ([`Search::waived_kill`]).
+            .filter(|c| *c < self.waived_from)
             .filter(|c| !self.excluded.contains(c))
             .filter(|c| {
                 self.selection

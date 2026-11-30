@@ -321,6 +321,7 @@ mod grammar;
 mod kill;
 mod projections;
 mod session;
+mod waived;
 
 pub(crate) use decisions::*;
 pub use document::*;
@@ -653,7 +654,17 @@ fn candidate<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candi
     if !row.counts() {
         return None;
     }
+    comparable(index, id, row)
+}
+
+/// The candidate of a program whose record's class can kill, whatever its expectation says: a
+/// counting program's ([`candidate`]), or a waived one's whose waiver's deviation holds
+/// (`session::waived_candidates`).
+fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candidate<'r>> {
     let record = row.record.as_ref()?;
+    if !ResultClass::can_kill(&record["class"]) {
+        return None;
+    }
     let sentences = |key: &str| {
         record["coverage"][key]
             .as_array()
@@ -750,6 +761,12 @@ struct Search<'a, 's> {
     runner: &'a BaselineRunner<'a>,
     rows: &'a [ProgramRow],
     candidates: Vec<Candidate<'a>>,
+    /// The first candidate that is a waived program ([`Search::waived_kill`]): the candidates
+    /// before it are the counting programs, the possible killers O; those from it on are
+    /// outside O, every other path's rule (tier 1, `--full`, `--verify`, the recorded killer,
+    /// projections, grammar mutations) leaves them out, and only the first-kill search's waived
+    /// phase runs them. Equal to the number of candidates where there is none.
+    waived_from: usize,
     /// `P_max`, the largest baseline polls of the comparable programs ([`poll_floor`]): the floor
     /// of every mutant's bound of polls (FB45-KINK, [`Search::poll_bound`]).
     floor: u64,
