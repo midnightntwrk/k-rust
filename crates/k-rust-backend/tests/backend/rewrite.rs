@@ -1161,8 +1161,9 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         // No task the heating pattern takes is among the subject's, but the pattern's task stands
         // beside the collection's frame, which may hold it again: under the reading `rest` of
         // hook-at-declared-sort that overlap's value is the interpretation's, so the refutation
-        // reads the point (`matching::collections::element_held_by_no_subject_element`).
-        let result = taking_hook_carries(|| {
+        // reads the point (`matching::collections::element_held_by_no_subject_element`). The
+        // step by `fallback` completes, its successor's count resting on t400's `one-value`.
+        let result = taking_hook_carries_and_one_value(|| {
             rewrite_step(&definition, &subject, &mut FreshCounter::default())
         });
         let RewriteResult::Finished(applied) = result else {
@@ -1172,8 +1173,9 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         assert!(applied.pattern.constraints.is_empty());
     }
     let (subject, other) = literal(&definition);
-    let result =
-        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
+    let result = taking_hook_carries_and_one_value(|| {
+        rewrite_step(&definition, &subject, &mut FreshCounter::default())
+    });
     let RewriteResult::Finished(applied) = result else {
         panic!("the literal heating head should select exactly one Set element: {result:?}");
     };
@@ -1278,24 +1280,34 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
     // argument pair through `heat` by kk:t493's default, which it takes there because it
     // decides the pair (re-expected from `hook-carries` alone: the search left such a pair
     // undecided before it read the default, and the outcome is unchanged).
-    let RewriteResult::Branch { branches, .. } =
-        taking_readings(&[HOOK_CARRIES, INJECTIVITY_UNLESS_EQUATED], || {
-            rewrite_step(&definition, &subject, &mut FreshCounter::default())
-        })
-    else {
+    let RewriteResult::Branch { branches, .. } = taking_readings(
+        &[
+            CONSTRUCTOR_ONE_VALUE,
+            HOOK_CARRIES,
+            INJECTIVITY_UNLESS_EQUATED,
+        ],
+        || rewrite_step(&definition, &subject, &mut FreshCounter::default()),
+    ) else {
         panic!("all mode must retain both Set candidates");
     };
     assert_eq!(branches.len(), 2);
 
     let before = snapshot();
-    let result = taking_readings(&[HOOK_CARRIES, INJECTIVITY_UNLESS_EQUATED], || {
-        rewrite_step_sequential_with_solver(
-            &definition,
-            &subject,
-            &mut FreshCounter::default(),
-            &NoSolver,
-        )
-    });
+    let result = taking_readings(
+        &[
+            CONSTRUCTOR_ONE_VALUE,
+            HOOK_CARRIES,
+            INJECTIVITY_UNLESS_EQUATED,
+        ],
+        || {
+            rewrite_step_sequential_with_solver(
+                &definition,
+                &subject,
+                &mut FreshCounter::default(),
+                &NoSolver,
+            )
+        },
+    );
     let delta = snapshot().delta(&before);
     let RewriteResult::Finished(applied) = result else {
         panic!("any mode must retain one Set candidate: {result:?}");
@@ -14558,6 +14570,13 @@ fn taking_readings<T>(
     result
 }
 
+/// [`taking_hook_carries`] where the step's work also rests on kk:t400's `one-value` for
+/// constructors declared without `functional{}()` (a completed step's successor count, case
+/// (a)), which the default-mode scope takes and records.
+fn taking_hook_carries_and_one_value<T>(step: impl FnOnce() -> T) -> T {
+    taking_readings(&[CONSTRUCTOR_ONE_VALUE, HOOK_CARRIES], step)
+}
+
 /// [`taking_hook_carries`] where the step also unifies the heating pattern's `heat(HOLE, K1)`
 /// with a subject's `heat(..)` of constructor arguments, at the cell-set fixture's plain `heat`
 /// (`[anywhere{}(), injective{}()]`, one value by its written functional sentence): no equation
@@ -14594,7 +14613,7 @@ fn branches_for_every_concrete_set_element_selection() {
         branches,
         remainder: None,
         ..
-    } = taking_hook_carries(|| rewrite_step(&definition, &subject, &mut fresh))
+    } = taking_hook_carries_and_one_value(|| rewrite_step(&definition, &subject, &mut fresh))
     else {
         panic!("set selection should produce one exhaustive branch per element");
     };
@@ -14641,7 +14660,7 @@ fn narrows_a_closed_set_pattern_into_an_empty_subject_frame() {
         branches,
         remainder: Some(remainder),
         ..
-    } = taking_hook_carries(|| {
+    } = taking_hook_carries_and_one_value(|| {
         rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
     })
     else {
@@ -14770,7 +14789,9 @@ fn branches_for_set_elements_while_preserving_an_open_subject_frame() {
         k_rust_backend::open_point::ReadingMode::Default,
     );
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
-    assert_eq!(scope.readings(), [HOOK_CARRIES]);
+    // The step's successor writes constructors declared without `functional{}()`, whose count
+    // rests on t400's `one-value`, which the scope takes too (case (a)).
+    assert_eq!(scope.readings(), [CONSTRUCTOR_ONE_VALUE, HOOK_CARRIES]);
     drop(scope);
     let RewriteResult::Branch {
         branches,
@@ -14907,7 +14928,7 @@ fn rewrites_after_cancelling_common_opaque_set_chunks() {
         branches,
         remainder: Some(_),
         ..
-    } = taking_hook_carries(|| {
+    } = taking_hook_carries_and_one_value(|| {
         rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
     })
     else {
