@@ -1567,6 +1567,11 @@ pub struct RunRecording {
     pub test_id: String,
     pub wall: Duration,
     pub census: LeafCensus,
+    /// The requests of a mutant's run (A2: one, and one more per difference of its stop set a
+    /// request ended at undecided, [`Runtime::run_keeping`]); 1 for every other run.
+    pub requests: usize,
+    /// The wall time of the run's last request, which `wall` includes.
+    pub last_request: Duration,
 }
 
 /// One baseline request of a campaign call: the recording of the live run that answered it
@@ -2234,7 +2239,7 @@ impl<'v> BaselineSession<'v> {
         if let Some(capture) = &mut self.capture {
             runtime.values = Some(capture.channels.clone());
             let (evidence, mut executed) =
-                runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None);
+                runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None, None);
             runtime.values = None;
             capture.taken = executed.values.take();
             return (evidence, executed.cache);
@@ -2290,7 +2295,7 @@ impl<'v> BaselineSession<'v> {
             return (evidence, cache);
         }
         let (evidence, executed) =
-            runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None);
+            runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None, None);
         let cache = executed.cache.clone();
         self.record_baseline(&cache, false);
         self.live += 1;
@@ -2624,10 +2629,10 @@ pub fn run_mutant_alone(
             {
                 return failed(ExecutionFailureKind::InputGate);
             }
-            // The cell's analyses end by its run's deadline, each within its work bound
-            // ([`cut_cell`]), as a pair's do ([`run_tests_sharing`]).
-            let analysis =
-                kink_native::execution::AnalysisScope::begin(Instant::now() + campaign.budget.time);
+            // The cell's run and its analyses end by its run's deadline, each analysis within its
+            // work bound ([`cut_cell`]), as a pair's do ([`run_tests_sharing`]).
+            let deadline = Instant::now() + campaign.budget.time;
+            let analysis = kink_native::execution::AnalysisScope::begin(deadline);
             let (mut mutant, _) = mutant_runtime.run_compared(
                 campaign,
                 test,
@@ -2636,6 +2641,7 @@ pub fn run_mutant_alone(
                     max_polls,
                 },
                 None,
+                deadline,
             );
             // No baseline side: only the mutant's ends are judged, under the baseline's
             // definition. A one-sided terminal distinguishes only from a baseline's complete set,
@@ -4748,11 +4754,12 @@ fn run_tests_sharing(
         let gated = pair.mutant_test.as_ref().is_some_and(|started| {
             validate_test_initial_state(&mut sides.runtime.backend, &started.initial_state).is_err()
         });
-        // The cell's analyses (its run's leaves' feasibility, the judgement of its run and of the
-        // pair's ends) end by the deadline of its run, its start plus the time budget, and each
-        // within its work bound ([`cut_cell`]).
-        let analysis =
-            kink_native::execution::AnalysisScope::begin(Instant::now() + campaign.budget.time);
+        // The cell's run (every request of it, [`Runtime::run_keeping`]) and its analyses (its
+        // run's leaves' feasibility, the judgement of its run and of the pair's ends) end by one
+        // deadline, the cell's start plus the time budget, each analysis within its work bound
+        // ([`cut_cell`]).
+        let deadline = Instant::now() + campaign.budget.time;
+        let analysis = kink_native::execution::AnalysisScope::begin(deadline);
         let (mut mutant, cache) = match &cached {
             Some(cached) => (
                 cached.evidence.clone(),
@@ -4810,6 +4817,7 @@ fn run_tests_sharing(
                                     max_polls: pair.mutant_max_polls,
                                 },
                                 baseline_record(baseline),
+                                deadline,
                             )
                         };
                         let (mut made, mut cache) = match &mutants.cancel {
@@ -5338,6 +5346,7 @@ struct Executed {
 }
 
 /// One mark of a mutant's request, judged ([`Runtime::judge_marks`]).
+#[derive(Clone)]
 struct JudgedMark {
     /// What the observation slot reads of the mark ([`Comparison::marks`]).
     marked: Marked,
@@ -6095,7 +6104,7 @@ impl Runtime {
         test: &TestCase,
         bounds: RunBounds,
     ) -> (TestEvidence, RunCache) {
-        let (evidence, executed) = self.run_keeping(campaign, test, bounds, None);
+        let (evidence, executed) = self.run_keeping(campaign, test, bounds, None, None);
         (evidence, executed.cache)
     }
 
@@ -6109,34 +6118,86 @@ impl Runtime {
         test: &TestCase,
         bounds: RunBounds,
         against: Option<&BaselineRecord>,
+        deadline: Instant,
     ) -> (TestEvidence, RunCache) {
-        let (mut evidence, executed) = self.run_keeping(campaign, test, bounds, against);
+        let (mut evidence, executed) =
+            self.run_keeping(campaign, test, bounds, against, Some(deadline));
         no_start(test, &executed, &mut evidence);
         (evidence, executed.cache)
     }
 
     /// [`Runtime::run_bounded`], also returning the classifier-independent part of the run (the
     /// execution and its run cache), which a [`BaselineSession`] stores.
+    ///
+    /// A mutant's run ends by its cell's `deadline`, its start plus the time budget, which also
+    /// bounds the cell's analyses (kink-native `AnalysisScope`): each of its requests is given
+    /// the time left to it. A run without one (a baseline's, one request) is given the budget.
     fn run_keeping(
         &mut self,
         campaign: &Campaign<'_>,
         test: &TestCase,
         bounds: RunBounds,
         against: Option<&BaselineRecord>,
+        deadline: Option<Instant>,
     ) -> (TestEvidence, Executed) {
         let started = Instant::now();
-        let mut executed = self.execute_against(campaign, test, bounds, against, 0);
-        let (mut evidence, mut one_sided) = self.judge_with(campaign, test, &executed, None);
+        let budget = || match deadline {
+            Some(deadline) => ExecutionBudget {
+                time: deadline.saturating_duration_since(Instant::now()),
+                ..campaign.budget
+            },
+            None => campaign.budget,
+        };
+        let mut executed = self.execute_against(campaign, test, budget(), bounds, against, 0);
+        let mut marks = self.judge_marks(campaign, test, &executed, None);
+        let (mut evidence, mut one_sided) =
+            self.judge_marked(campaign, test, &executed, None, marks.clone());
+        let mut last_request = started.elapsed();
         // A difference on a channel of the stop set ends the request only where it is decided
         // (Foldiboy round 3, A2): where the request ended at one its facts do not decide, it is
         // made again, latching that difference and the ones before it of the set, and so on. The
         // request is a function of the test and the probe's answers up to each point, so each
         // request repeats the previous one up to its end and goes on past it.
+        //
+        // The chain is the program's one run on the mutant, so the clock (`time_ms`) bounds the
+        // chain, not each request: a request is given the time left to the deadline, none once
+        // it has passed, and the clock stops it as it stops a single request. Where it stops the
+        // request before the end of the previous one (with no mark past that one's: each mark of
+        // the previous request is a mark of this one, and its end this one's next), the chain
+        // went furthest there, and is that request stopped by the clock at its end: timed out,
+        // keeping its marks as judged before the deadline (the facts at a mark are known at its
+        // point, so a kill there holds whatever later ends the request), with no later claim
+        // known, as a request that did not complete has none.
         let mut latches = 0;
         while against.is_some() && ended_undecided(&executed, &evidence) {
+            #[cfg(test)]
+            if let Some(pause) = tests::PAUSE_BEFORE_REREQUEST.with(std::cell::Cell::get) {
+                std::thread::sleep(pause);
+            }
             latches += 1;
-            executed = self.execute_against(campaign, test, bounds, against, latches);
-            (evidence, one_sided) = self.judge_with(campaign, test, &executed, None);
+            let request = Instant::now();
+            let made = self.execute_against(campaign, test, budget(), bounds, against, latches);
+            last_request = request.elapsed();
+            let behind = matches!(&made.execution, Ok(execution) if execution.timed_out())
+                && made.marks.len() <= executed.marks.len();
+            if behind {
+                let modality = executed
+                    .execution
+                    .as_ref()
+                    .map_or(self.modality, AdaptedExecution::modality);
+                executed.execution = Ok(AdaptedExecution::stopped_by_clock(modality));
+                executed.cache.polls = None;
+                for mark in &mut marks {
+                    mark.contradicted_later = false;
+                }
+                (evidence, one_sided) =
+                    self.judge_marked(campaign, test, &executed, None, marks.clone());
+                break;
+            }
+            executed = made;
+            marks = self.judge_marks(campaign, test, &executed, None);
+            (evidence, one_sided) =
+                self.judge_marked(campaign, test, &executed, None, marks.clone());
         }
         executed.cache.one_sided = one_sided;
         // Recording only (flow F-13): read from the execution the run already has.
@@ -6144,6 +6205,8 @@ impl Runtime {
             test_id: test.id.clone(),
             wall: started.elapsed(),
             census: LeafCensus::of(executed.execution.as_ref(), &self.functions),
+            requests: latches + 1,
+            last_request,
         });
         (evidence, executed)
     }
@@ -6168,7 +6231,14 @@ impl Runtime {
         test: &TestCase,
         max_work: Option<u64>,
     ) -> Executed {
-        self.execute_against(campaign, test, RunBounds::work(max_work), None, 0)
+        self.execute_against(
+            campaign,
+            test,
+            campaign.budget,
+            RunBounds::work(max_work),
+            None,
+            0,
+        )
     }
 
     /// [`Runtime::execute`], with the side's observation probe on a result run under an
@@ -6176,11 +6246,13 @@ impl Runtime {
     /// baseline's record `against` on a mutant's run ([`crate::observation`]). A mutant's run
     /// without a record to compare with (its baseline's run gave none) carries no probe. The
     /// probe latches the request's first `ending_latches` differences on a channel of its stop
-    /// set instead of ending at them (`ObservationProbe::with_ending_latches`, A2).
+    /// set instead of ending at them (`ObservationProbe::with_ending_latches`, A2). `budget` is
+    /// the campaign's, with the time left to the run ([`Runtime::run_keeping`]).
     fn execute_against(
         &mut self,
         campaign: &Campaign<'_>,
         test: &TestCase,
+        budget: ExecutionBudget,
         bounds: RunBounds,
         against: Option<&BaselineRecord>,
         ending_latches: usize,
@@ -6200,11 +6272,10 @@ impl Runtime {
         let mut values = None;
         let mut marks = Vec::new();
         let execution = if has_pattern {
-            match self.adapter.execute_steps(
-                &mut self.backend,
-                &test.initial_state,
-                campaign.budget,
-            ) {
+            match self
+                .adapter
+                .execute_steps(&mut self.backend, &test.initial_state, budget)
+            {
                 Ok(Ok(stepped)) => {
                     let adapted = stepped.adapted.clone();
                     cache.stepped = Some(stepped);
@@ -6216,7 +6287,7 @@ impl Runtime {
                         &mut self.backend,
                         &mut self.tables,
                         &test.initial_state,
-                        campaign.budget,
+                        budget,
                         ResultRun {
                             modality: ResultModality::PathSet,
                             max_work: bounds.max_work,
@@ -6294,7 +6365,7 @@ impl Runtime {
                         &mut self.tables,
                         &test.id,
                         &test.initial_state,
-                        campaign.budget,
+                        budget,
                         run,
                         request,
                         None,
@@ -6371,6 +6442,19 @@ impl Runtime {
         producing: Option<&DefinitionExclusions>,
     ) -> (TestEvidence, Vec<ExecutionTerminal>) {
         let marks = self.judge_marks(campaign, test, executed, producing);
+        self.judge_marked(campaign, test, executed, producing, marks)
+    }
+
+    /// [`Runtime::judge_with`] of `executed` whose marks are judged as `marks`
+    /// ([`Runtime::judge_marks`]).
+    fn judge_marked(
+        &mut self,
+        campaign: &Campaign<'_>,
+        test: &TestCase,
+        executed: &Executed,
+        producing: Option<&DefinitionExclusions>,
+        marks: Vec<JudgedMark>,
+    ) -> (TestEvidence, Vec<ExecutionTerminal>) {
         let one_sided =
             self.one_sided != OneSided::Off && test.initial_state.free_variables().is_empty();
         let mut terminals = Vec::new();
@@ -7638,6 +7722,10 @@ mod tests {
         /// discarded.
         pub(super) static CANCELLED_MADE: std::cell::RefCell<Vec<SideRun>> =
             const { std::cell::RefCell::new(Vec::new()) };
+        /// A pause on this thread before each request of a mutant's run after its first
+        /// ([`Runtime::run_keeping`]), as a chain whose earlier requests took that much longer.
+        pub(super) static PAUSE_BEFORE_REREQUEST: std::cell::Cell<Option<std::time::Duration>> =
+            const { std::cell::Cell::new(None) };
     }
 
     /// CF-33d: a judgement of a run the backend refuses leaves its slots unknown for a reason
@@ -9931,6 +10019,270 @@ mod tests {
                 .unwrap()
                 .join()
                 .unwrap();
+        }
+
+        /// The one test of `file` (main module `module`): `<k> program </k>`, then `cells`, each
+        /// 0 but `<n>`, from 20, under discard.k's slot, an exit-stop slot comparing crashes. Its
+        /// mutant has the rules `deleted` deleted, and runs under the point classes `classes`
+        /// (name, rules after which, cell read), the test's stop set `stops` and the time budget
+        /// `time`, each of its requests after its first paused by `pause` ([`Runtime::run_keeping`]).
+        /// The campaign's run, the mutant's recording of the test and the call's wall time.
+        #[allow(clippy::too_many_arguments)]
+        fn chained(
+            file: &'static str,
+            module: &'static str,
+            program: &'static str,
+            cells: &'static [&'static str],
+            deleted: &'static [&'static str],
+            classes: &'static [(&'static str, &'static [&'static str], &'static str)],
+            stops: Option<&'static [&'static str]>,
+            time: std::time::Duration,
+            pause: Option<std::time::Duration>,
+        ) -> (CampaignRun, RunRecording, std::time::Duration) {
+            use kink_patch::{Edit, SiteSelector, derive_sites, select};
+            std::thread::Builder::new()
+                .stack_size(256 << 20)
+                .spawn(move || {
+                    let validator = NativeValidator::bind(
+                        input_test_support::load_path(
+                            &std::path::Path::new(input_test_support::DIR).join(file),
+                            module,
+                        ),
+                        k_rust::kompile::CompileOptions::default(),
+                    );
+                    let baseline = validator.baseline();
+                    let patch = Patch::new(
+                        deleted
+                            .iter()
+                            .map(|rule| Edit::DeleteSentence {
+                                at: input_test_support::rule(baseline, rule),
+                            })
+                            .collect(),
+                    )
+                    .unwrap();
+                    let discovery = derive_sites(
+                        baseline,
+                        "site",
+                        &[
+                            SiteSelector::RuleLabel(deleted[0].into()),
+                            SiteSelector::Path(vec![0]),
+                        ],
+                    )
+                    .unwrap();
+                    let generation = select(&discovery, kink_patch::SelectionPolicy::Each, 1)
+                        .unwrap()
+                        .fold("chain", |_| patch.clone())
+                        .unwrap();
+                    assert_eq!(generation.candidates().len(), 1);
+                    let initial = input_test_support::initial_state(
+                        input_test_support::app(program, Vec::new()),
+                        "SortCmd",
+                    );
+                    let Pattern::Application { symbol, arguments } = &initial else {
+                        unreachable!("a configuration is an application");
+                    };
+                    let mut held = vec![arguments[0].clone()];
+                    held.extend(cells.iter().map(|cell| {
+                        input_test_support::app(
+                            &format!("Lbl'-LT-'{cell}'-GT-'"),
+                            vec![input_test_support::int(if *cell == "n" { 20 } else { 0 })],
+                        )
+                    }));
+                    held.push(arguments[1].clone());
+                    let tests = [TestCase {
+                        id: "t".into(),
+                        initial_state: Pattern::Application {
+                            symbol: symbol.clone(),
+                            arguments: held,
+                        },
+                        oracles: vec![
+                            OracleDeclaration::new(
+                                CrashPolicy::CompareIdentity,
+                                Projection::State(StateProjection::ExitStop {
+                                    exit_code_cell: None,
+                                }),
+                            )
+                            .unwrap(),
+                        ],
+                    }];
+                    let campaign = Campaign {
+                        validator: &validator,
+                        module,
+                        observation: &[],
+                        classify: &|_| ExecutionTerminalKind::Normal,
+                        tests: &tests,
+                        budget: ExecutionBudget {
+                            time,
+                            max_depth: Some(8),
+                            max_simplification_iterations: 10_000,
+                            max_breadth: None,
+                        },
+                    };
+                    let points = classes
+                        .iter()
+                        .map(|(name, after, cell)| crate::PointClass {
+                            name: (*name).into(),
+                            before: BTreeSet::new(),
+                            after: after.iter().map(|rule| (*rule).to_owned()).collect(),
+                            cells: vec![(*cell).into()],
+                            stutter: crate::Stutter::Collapse,
+                        })
+                        .collect();
+                    let mut observe = Observe::new(points, Vec::new()).unwrap();
+                    if let Some(stops) = stops {
+                        observe = observe
+                            .with_test_stops("t", stops.iter().map(|name| (*name).to_owned()));
+                    }
+                    let options = CampaignOptions {
+                        schedule: ScheduleMode::Full,
+                        selection: SelectionPolicy::None,
+                        share_evidence: false,
+                        run: RunOptions {
+                            observe,
+                            ..RunOptions::default()
+                        },
+                        compile_workers: 1,
+                    };
+                    let mut session = BaselineSession::new(&validator);
+                    PAUSE_BEFORE_REREQUEST.with(|at| at.set(pause));
+                    let started = Instant::now();
+                    let run = run_campaign_multi_with(
+                        &campaign,
+                        std::slice::from_ref(&generation),
+                        &options,
+                        &mut session,
+                    );
+                    let wall = started.elapsed();
+                    PAUSE_BEFORE_REREQUEST.with(|at| at.set(None));
+                    let recording = session.last_call().mutants[0].1[0].clone();
+                    (run.unwrap(), recording, wall)
+                })
+                .unwrap()
+                .join()
+                .unwrap()
+        }
+
+        /// The clock (`time_ms`) bounds a mutant's run, which is its chain of requests (A2), not
+        /// each request. discard.k with its lemma deleted: the mutant's request ends at the
+        /// difference of `finished` after `finish`, in a state that holds `⌈f(20)⌉`, which
+        /// nothing decides, so it is made again, latching it, and goes on to the depth bound: two
+        /// requests, the mutant `unknown`. With a pause before the second request that takes the
+        /// cell past its deadline (as a chain whose earlier requests took that long), the second
+        /// request is given no time: the clock stops it as it stops a single request, so the cell
+        /// is a `timeout` by about the time budget, where a request given the budget of its own
+        /// would have run on and left the mutant `unknown`.
+        #[test]
+        #[ignore = "kink"]
+        fn a_chain_past_its_deadline_is_a_timeout() {
+            const DISCARD: (&str, &str, &str, &[&str]) =
+                ("discard.k", "DISCARD", "Lblrun", &["n", "junk"]);
+            const FINISHED: &[(&str, &[&str], &str)] = &[("finished", &["DISCARD.finish"], "n")];
+            let chain = |time, pause| {
+                let (file, module, program, cells) = DISCARD;
+                chained(
+                    file,
+                    module,
+                    program,
+                    cells,
+                    &["DISCARD.fceil"],
+                    FINISHED,
+                    None,
+                    time,
+                    pause,
+                )
+            };
+            let (open, recording, _) = chain(std::time::Duration::from_secs(600), None);
+            assert_eq!(open.mutants[0].report.status, MutantStatus::Unknown);
+            assert_eq!(recording.requests, 2, "{recording:?}");
+
+            let time = std::time::Duration::from_secs(20);
+            let (clocked, recording, _) = chain(time, Some(time));
+            assert_eq!(
+                clocked.mutants[0].evidence[0].run,
+                SideRun::Failed(ExecutionFailureKind::TimeLimit)
+            );
+            assert_eq!(clocked.mutants[0].report.status, MutantStatus::Timeout);
+            assert_eq!(recording.requests, 2, "{recording:?}");
+            // The pause took the chain to its deadline, and the second request ended at once.
+            assert!(recording.wall >= time, "{recording:?}");
+            assert!(
+                recording.last_request < std::time::Duration::from_secs(10),
+                "{recording:?}"
+            );
+        }
+
+        /// A kill at a mark holds whatever later ends the request, the clock included, also where
+        /// the clock stops the chain of requests. chain.k with `bump` and the lemma deleted, under
+        /// the stop set `finished`: the mutant's `started` (`<m>` after `bump` or `skip`) is 0
+        /// where the baseline's is 1, a decided difference outside the set, which the request
+        /// latches at its mark 0 and goes on; it ends at the difference of `finished` after
+        /// `finish`, which `⌈f(20)⌉` leaves undecided, so it is made again. With a pause that
+        /// takes the cell past its deadline before the second request, the clock stops the chain
+        /// past the first request's end: the chain is that request stopped by the clock there, a
+        /// timed-out request whose mark kills, so the mutant is killed at `started` 0 as without
+        /// the pause.
+        #[test]
+        #[ignore = "kink"]
+        fn a_chain_the_clock_stops_keeps_the_kill_at_its_mark() {
+            const CLASSES: &[(&str, &[&str], &str)] = &[
+                ("started", &["CHAIN.bump", "CHAIN.skip"], "m"),
+                ("finished", &["CHAIN.finish"], "n"),
+            ];
+            let chain = |time, pause| {
+                chained(
+                    "chain.k",
+                    "CHAIN",
+                    "Lblbegin",
+                    &["m", "n", "junk"],
+                    &["CHAIN.bump", "CHAIN.fceil"],
+                    CLASSES,
+                    Some(&["finished"]),
+                    time,
+                    pause,
+                )
+            };
+            let position = |run: &CampaignRun| match &run.mutants[0].evidence[0].notes.observation {
+                Some(Observation::Compared(comparison)) => comparison
+                    .verdict
+                    .as_ref()
+                    .and_then(|verdict| verdict.position.clone()),
+                other => panic!("no comparison: {other:?}"),
+            };
+            let (whole, recording, _) = chain(std::time::Duration::from_secs(600), None);
+            assert_eq!(
+                whole.mutants[0].report.status,
+                MutantStatus::Killed,
+                "{:?}",
+                whole.mutants[0]
+            );
+            assert_eq!(recording.requests, 2, "{recording:?}");
+            let killed_at = position(&whole);
+            assert_eq!(
+                killed_at.as_ref().map(|at| (at.channel.as_str(), at.index)),
+                Some(("started", 0))
+            );
+
+            let time = std::time::Duration::from_secs(20);
+            let (clocked, recording, _) = chain(time, Some(time));
+            assert_eq!(
+                clocked.mutants[0].report.status,
+                MutantStatus::Killed,
+                "{:?}",
+                clocked.mutants[0]
+            );
+            assert_eq!(recording.requests, 2, "{recording:?}");
+            assert_eq!(position(&clocked), killed_at);
+            let request = clocked.mutants[0].evidence[0]
+                .notes
+                .outcome
+                .as_deref()
+                .and_then(|outcome| outcome.evidence.as_ref())
+                .expect("the request's own evidence");
+            assert_eq!(
+                request.run,
+                SideRun::Failed(ExecutionFailureKind::TimeLimit),
+                "{request:?}"
+            );
         }
 
         /// Equal patched KORE does not identify the mutant's claim-free side: an equation metadata

@@ -1824,6 +1824,27 @@ pub struct BaselineLeaf {
 }
 
 impl AdaptedExecution {
+    /// The execution of a request of `modality` the clock stopped before k-rust returned anything:
+    /// timed out, with no leaf, effect, work, poll, coverage, fact or state match, as the adapter
+    /// makes of a cancellation k-rust answers with an error. kink-campaign gives it to a chain of
+    /// requests the clock stopped past the end of the last one it completed (its
+    /// `Runtime::run_keeping`).
+    #[must_use]
+    pub fn stopped_by_clock(modality: ResultModality) -> Self {
+        Self {
+            leaves: Vec::new(),
+            effects: Vec::new(),
+            timed_out: true,
+            stack_stops: 0,
+            modality,
+            work: 0,
+            polls: 0,
+            coverage: None,
+            facts: RunFacts::default(),
+            state_matches: None,
+        }
+    }
+
     /// Erases observations from every leaf while retaining its backend result.
     #[must_use]
     pub fn erased(&self) -> Vec<BaselineLeaf> {
