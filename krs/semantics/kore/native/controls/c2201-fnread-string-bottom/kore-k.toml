@@ -25,7 +25,9 @@
 #   What this control tells. The single-point test: by-name and exact-pattern under applied-blocks give
 #   {} and no model, which differ, so t811's point bears here. The mutation t811-exact-pattern-taken
 #   (kore.k's readers of the function attribute read the form function{}() alone) reads h as a symbol
-#   t400's test selects and e as a sentence of no function symbol, and gives d a successor.
+#   t400's test selects and e as a sentence of no function symbol; exact-pattern's end by meaning is no
+#   model, which the edited kore.k does not compute: it answers unsupported("KK-WAVE0-L3-UNSTATED")
+#   (measured, FNREAD), a ticket, so this control does not yet kill it by value.
 
 [inputs]
 DEF = { "$file" = "c2201-fnread-string-bottom.kore" }
