@@ -3516,16 +3516,18 @@ module KORE-NATIVE
   // t764MapsAt is false at every symbol (rule t764-rest-keeps-models). Under maps it holds at ARRAY's
   // arr (t764ArrHead: the constructor of SortArray{} at (LIST.List, INT.Int, SortKItem{})) where arr's
   // terms have a value (valuedAt, as t770PointAt reads it), and the run answers
-  // nomodel(kk:t764-array-sort), t764's own entry, the reading itself leaving the theory no model;
-  // that reading is the mutation t764-maps-taken (MUTATIONS.toml), killed by
+  // nomodel(kk:t764-array-sort#maps), t764's entry and the reading's id (README.md, "The answer":
+  // under a taken reading a nomodel names that reading, since no settled entry's ruling yields the
+  // no model, the reading itself leaving the theory none); that reading is the mutation
+  // t764-maps-taken (MUTATIONS.toml), killed by
   // native/controls/c1250-kdt764val-t764-rest-pair. Not modelled: whether the text also writes
   // ARRAY's lookup and update equations, which (4) uses; arr's declaration at SortArray{} is read as
   // the text's import of ARRAY. t764MapsAt takes the symbol, so under rest no symbol is tested.
   syntax Bool ::= t764NoModel(Facts)                  [function, total, symbol(t764NoModel)]
                 | t764NoModelIn(Facts, List)          [function, total, symbol(t764NoModelIn)]
                 | t764MapsAt(Facts, KoreSymbolId)     [function, total, symbol(t764MapsAt)]
-  syntax String ::= t764Entry() [function, total, symbol(t764Entry)]
-  rule t764Entry() => "kk:t764-array-sort"
+  syntax String ::= t764MapsReading() [function, total, symbol(t764MapsReading)]
+  rule t764MapsReading() => "kk:t764-array-sort#maps"
   rule t764NoModel(facts(Fu, Di, In, At, Sy)) => t764NoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
   rule t764NoModelIn(_, .List) => false
   rule t764NoModelIn(Fa, ListItem(C:KoreSymbolId) L) => t764MapsAt(Fa, C) orBool t764NoModelIn(Fa, L)
@@ -3978,11 +3980,11 @@ module KORE-NATIVE
   // Then ARRAY's arrays (section 4, "the whole-text check of kk:t764-array-sort's point"), which reads
   // the facts alone too: under t764's decided rest it leaves every theory its models, and the run goes
   // on; maps (the mutation t764-maps-taken) leaves a text that imports ARRAY none, nomodel of t764's
-  // own entry.
+  // reading maps, by its reading id.
   rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => arrayMapsBy(t764NoModel(cxFa(Cx)), Cx, S, P) </k>
   syntax KItem ::= arrayMapsBy(Bool, Ctx, KoreSort, KorePattern) [symbol(arrayMapsBy)]
   rule <k> arrayMapsBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(t764Entry()) </answer>
+       <answer> _ => nomodel(t764MapsReading()) </answer>
   rule <k> arrayMapsBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>

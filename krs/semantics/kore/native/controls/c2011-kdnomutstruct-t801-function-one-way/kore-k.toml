@@ -15,8 +15,8 @@
 #   The values. Under kk:t397-functional-attribute-alone's functional-axiom (its default, parameter
 #   functional-attribute-meaning) functional{}() states k's one value at every argument, so k(a) and
 #   k(b) each denote exactly one element, one no sentence names, and g's term at them is one element of
-#   T; under its stated-laws-only k may have no value or several there. Which of the two does not part
-#   the end (below).
+#   T; under its stated-laws-only functional{}() states no law, and k may have no value or several
+#   there. Which of the two holds parts the end where t801 leaves k no injectivity (below).
 #   The point. g(X, X) holds an element of T only where both arguments are one element X denotes
 #   (kk:t17-nonlinear), so the rule applies to g(k(a), k(b)) exactly where k(a) and k(b) are one element.
 #   a and b are two elements, so that is what injective{}() states at k: kk:t801-injective-function-symbol's
@@ -26,28 +26,37 @@
 #   attribute adds nothing to function{}(), and under unique-output it states k's one value and no
 #   injectivity: under each, no sentence says whether k(a) and k(b) are one element, and a model may have
 #   either. Under rest each interpretation takes one of these. So the strict end is open on t801.
-#   It is not open on t397. Under its stated-laws-only functional{}() adds nothing, and k may have no
-#   value or several at a and at b. At each of t801's readings the end is the same as under
-#   functional-axiom. Under injective-word and injectivity-unless-equated, k(a) \and k(b) is
-#   k(a \and b), the no confusion of k with itself, and a \and b is empty, so whatever k(a) and k(b)
-#   denote they share no element, no element of g(k(a), k(b)) is a g(X, X), and the rule applies at
-#   none. Under unique-output k's one value is stated whatever t397 reads. Under injective-gloss (and
-#   the interpretations of rest that take it) the end is the meeting of g(k(a), k(b)) with
-#   \exists X. g(X, X) and its cut, one pattern whatever k(a) and k(b) denote; this is argued, not
-#   measured: with t801-injective-gloss-taken and t397-stated-laws-only-taken together kore.k answers
-#   KK-EQ-SILENT (k(a) with no stated value, kk:t13-fn-no-equation's rest), and a conditioned end at a
-#   value whose one value is unstated is outside kk:t423-unstated-fact-conditional-end's ruling (its
-#   reason (7)), so no ruling states that form there (lane STRUCT2, 2026-11-30).
+#   It is open on t397 too, at t801's injective-gloss side (k-rust-a8's ruling, 2026-11-30). open(S)
+#   asks, of each id, whether two assignments of readings that differ only at its point give different
+#   ends (../SCHEMA.md 2.3, "Where a point bears"), and the assignment of the defaults is not the only
+#   pair. Take t801 at injective-gloss, where k has no injectivity. Under t397's functional-axiom k(a)
+#   and k(b) are one element each, and whether g(X, X) applies turns only on whether k(a) and k(b) are
+#   one element: the end is kk:t423-unstated-fact-conditional-end's conditioned list ((5), (6)(ii)),
+#   c under \ceil of g(k(a), k(b)) met with \exists X. g(X, X), and g(k(a), k(b)) cut by it (measured,
+#   "What this control kills" below). Under t397's stated-laws-only functional{}() states no law, so
+#   k(a) can be empty or several elements, and a match needs an element X denotes: whether the rule
+#   applies turns on k's value count as well. That is the kind t423 (7) names, a value whose one value
+#   is unstated, where its conditioned end needs the one-value facts beside the missing one and no
+#   ruling states an end of another form. So the two assignments part the end, and t397's point bears.
+#   At t801's other readings it does not: under injective-word and injectivity-unless-equated,
+#   k(a) \and k(b) is k(a \and b), the no confusion of k with itself, and a \and b is empty, so
+#   whatever k(a) and k(b) denote they share no element and the rule applies at none; under
+#   unique-output k's one value is stated whatever t397 reads. The gloss side is argued, not measured:
+#   with t801-injective-gloss-taken and t397-stated-laws-only-taken together kore.k answers
+#   unsupported(KK-EQ-SILENT) (k(a) with no stated value, kk:t13-fn-no-equation's rest), a gap of
+#   kore.k, not an end (native/TICKETS.toml, KK-COND-UNSTATED-ONE-VALUE; lane STRUCT2, 2026-11-30).
 #   The end under the decisions. Under injectivity-unless-equated (t801's registry default since KCore's
 #   rel53, parameter injective-function-symbol-meaning) the attribute states k's no confusion except where
 #   a sentence of the theory heads an equation with k. None does: no written axiom is an equation with k
 #   on its left side (the one-value axioms of a and b and k's functional axiom, \exists y. y = k(x), give
 #   no value, the reading's statement), and no convention adds one (k carries no hook and no unit). So k is
 #   one way, k(a) and k(b) are apart, the rule does not apply, and no other rule exists: the start is final
-#   (kk:t06-final-configuration), the finals {g(k(a), k(b))}, the [default_end] below. Only t801's
-#   default bears: by the paragraph above, the end is the same under t397's stated-laws-only, since the
-#   apartness of k(a) and k(b) comes from k's no confusion and a's and b's apartness, never from k's
-#   one value. Measured (lane STRUCT2, 2026-11-30): krust krun of t397-stated-laws-only-taken's own
+#   (kk:t06-final-configuration), the finals {g(k(a), k(b))}, the [default_end] below. Its `defaults`
+#   name t801's parameter alone, although the strict end names t397 too: at t801's default the end is
+#   the same under each of t397's readings, since the apartness of k(a) and k(b) comes from k's no
+#   confusion and a's and b's apartness, never from k's one value, so the default end does not rest on
+#   t397's default (t397 bears only at t801's injective-gloss, above). Measured (lane STRUCT2,
+#   2026-11-30): krust krun of t397-stated-laws-only-taken's own
 #   kcompile and answer.ts gives {g(k(a), k(b))}, the default end; so do
 #   t397-functional-instance-unread and t397-functional-instance-off-relation-inj-unread, whose edits
 #   reach only a symbol applied at sort arguments, which k is not.
