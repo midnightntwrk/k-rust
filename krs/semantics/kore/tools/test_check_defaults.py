@@ -4,8 +4,8 @@
 
 An entry of one open point carries one [default]; an entry of several carries [[default]], one
 table per point the registry decides, each with its point, which the registry row of that
-parameter carries too. A table paired with a departure row (kind = "depart") may name rest with no
-rest reading (Departure). The entries and the registry rows are built as dicts, the TOML tables an
+parameter carries too. A table paired with a departure row (kind = "depart") names readings of
+the entry as any other does, rest included (Departure). The entries and the registry rows are built as dicts, the TOML tables an
 entry.toml and kcore/open-points.toml would parse to, and passed to check's functions; no file is
 read but an opaque placeholder text file, and no test here holds KORE or K text."""
 import os
@@ -327,82 +327,95 @@ TWO_POINTS = {'before': ['direction'], 'after': ['direction']}
 
 
 class Departure(unittest.TestCase):
-    """A departure row (kind = "depart", a8, 2026-11-28): rest is the decision's reserved outcome,
-    a default or a pick with no rest reading, and the row's point may be one no reading names; on
-    any other row rest is a name as any other, and needs its reading."""
+    """A departure row (kind = "depart", a8, 2026-11-28) names readings as any other row does: rest
+    is a default or a pick only where the entry defines a rest reading (READNAME, a8, 2026-11-30,
+    which withdrew the departure's rest with no reading), and the registry row's own default and
+    picks are readings of its entry (registry_reading_faults)."""
+
+    REST_NOT_READ = "the registry's parameter negative gives default 'rest', no [[reading]] of this entry"
 
     def faults(self, e, rows, index=DEPART_INDEX):
         """The entry's faults of cause 1 (the placeholder text file aside) and of cause 4."""
-        schema = [f for f in check.schema_faults(e, '/nonexistent/texts/' + DEPARTS, index,
-                                                 departs=check.depart_keys(e, rows))
+        schema = [f for f in check.schema_faults(e, '/nonexistent/texts/' + DEPARTS, index)
                   if not f.startswith('text.files')]
         if rows is None:
             return schema
-        return schema + check.open_point_faults(e, rows) + check.reading_value_faults(e, rows)
+        return (schema + check.open_point_faults(e, rows) + check.reading_value_faults(e, rows)
+                + check.registry_reading_faults(e, rows))
 
-    def test_depart_keys(self):
-        rows = [decided('at-length', 'rest', 'length', depart=True), decided('direction-choice', 'before', 'direction'),
-                dict(decided('elsewhere', 'rest', depart=True), entry='kk:t97-other')]
-        self.assertEqual(check.depart_keys(full_entry(TWO_POINTS, None), rows), {'length'})
-        self.assertEqual(check.depart_keys(full_entry(ONE_POINT, None), [decided('negative', 'rest', depart=True)]),
-                         {None})
-        self.assertEqual(check.depart_keys(full_entry(ONE_POINT, None), None), set())
-
-    def test_rest_default_on_a_departure(self):
+    def test_rest_default_on_a_departure_needs_its_reading(self):
         e = full_entry(ONE_POINT, at('negative', 'rest'))
+        self.assertEqual(self.faults(e, [decided('negative', 'rest', depart=True)]),
+                         ["default.reading 'rest' is no [[reading]] of the entry", self.REST_NOT_READ])
+        e = full_entry(dict(ONE_POINT, rest=None), at('negative', 'rest'))
         self.assertEqual(self.faults(e, [decided('negative', 'rest', depart=True)]), [])
 
-    def test_rest_pick_on_a_departure(self):
+    def test_rest_pick_on_a_departure_needs_its_reading(self):
         policy = {'parameter': 'negative', 'policy': 'a-policy', 'picks': ['from-start', 'rest'],
                   'decided_by': 'KCore', 'reason': 'KCore\'s reason.'}
         row = {'name': 'negative', 'entry': f'kk:{DEPARTS}', 'policy': 'a-policy', 'picks': ['rest', 'from-start'],
                'status': 'decided', 'reason': 'KCore\'s reason.', 'kind': 'depart', 'columns': COLUMNS}
-        self.assertEqual(self.faults(full_entry(ONE_POINT, policy), [row]), [])
+        self.assertEqual(self.faults(full_entry(ONE_POINT, policy), [row]),
+                         ["default.picks: 'rest' is no [[reading]] of the entry",
+                          "the registry's parameter negative gives picks 'rest', no [[reading]] of this entry"])
+        self.assertEqual(self.faults(full_entry(dict(ONE_POINT, rest=None), policy), [row]), [])
 
     def test_rest_refused_off_a_departure(self):
         faults = self.faults(full_entry(ONE_POINT, at('negative', 'rest')), [decided('negative', 'rest')])
-        self.assertEqual(faults, ["default.reading 'rest' is no [[reading]] of the entry"])
+        self.assertEqual(faults, ["default.reading 'rest' is no [[reading]] of the entry", self.REST_NOT_READ])
 
     def test_rest_refused_without_a_registry(self):
         # no registry, no kind: rest is checked against the entry alone, as any name is
         faults = self.faults(full_entry(ONE_POINT, at('negative', 'rest')), None)
         self.assertEqual(faults, ["default.reading 'rest' is no [[reading]] of the entry"])
 
-    def test_other_names_still_need_a_reading(self):
+    def test_other_names_need_a_reading(self):
         faults = self.faults(full_entry(ONE_POINT, at('negative', 'no-value')),
                              [decided('negative', 'no-value', depart=True)])
-        self.assertEqual(faults, ["default.reading 'no-value' is no [[reading]] of the entry, and not rest"])
+        self.assertEqual(faults, ["default.reading 'no-value' is no [[reading]] of the entry",
+                                  "the registry's parameter negative gives default 'no-value', no [[reading]] "
+                                  "of this entry"])
 
     def test_departure_at_a_point_no_reading_names(self):
-        # the registry's point length is the registry's: the entry's readings are of direction alone
+        # the registry's point length is the registry's, and the entry's readings are of direction
+        # alone: rest at length is no reading of that point, departure or not
         e = full_entry(TWO_POINTS, [at('direction-choice', 'before', 'direction'), at('at-length', 'rest', 'length')])
         rows = [decided('direction-choice', 'before', 'direction'), decided('at-length', 'rest', 'length', depart=True)]
-        self.assertEqual(self.faults(e, rows), [])
+        self.assertEqual(self.faults(e, rows),
+                         ["default[1].reading 'rest' is no [[reading]] of the entry",
+                          "default[1]: 'rest' is no reading of point length, whose readings are those "
+                          "whose points name it: []",
+                          "the registry's parameter at-length gives default 'rest', no [[reading]] of this entry"])
 
-    def test_rest_refused_at_the_other_point(self):
-        # rest is reserved at the departure's point only, not at the entry's other points
-        e = full_entry(TWO_POINTS, [at('direction-choice', 'rest', 'direction'), at('at-length', 'rest', 'length')])
-        rows = [decided('direction-choice', 'rest', 'direction'), decided('at-length', 'rest', 'length', depart=True)]
-        faults = self.faults(e, rows)
-        self.assertEqual(faults, ["default[0].reading 'rest' is no [[reading]] of the entry",
-                                  "default[0]: 'rest' is no reading of point direction, whose readings are those "
-                                  "whose points name it: ['before', 'after']"])
+    def test_registry_row_alone(self):
+        # a row's default and picks are read against the entry's readings, aliases included, of
+        # another entry's rows nothing
+        e = full_entry(ONE_POINT, at('negative', 'from-start'))
+        e['reading'].append({'name': 'alias', 'same_as': 'kk:t97-other/x'})
+        rows = [decided('negative', 'from-start'), dict(decided('elsewhere', 'unknown'), entry='kk:t97-other')]
+        self.assertEqual(check.registry_reading_faults(e, rows), [])
+        self.assertEqual(check.registry_reading_faults(e, [decided('negative', 'alias')]), [])
+        self.assertEqual(check.registry_reading_faults(e, [dict(decided('negative', 'from-start'), picks=['x'])]),
+                         ["the registry's parameter negative gives picks 'x', no [[reading]] of this entry"])
 
     def test_check_entry_reads_the_departure(self):
-        # check_entry threads the registry's departure rows into the schema cause: a rest default on a
-        # departure passes causes 1 and 4 and stops at the missing evidence.json; off one, it fails cause 1
-        e = full_entry(ONE_POINT, at('negative', 'rest'))
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = os.path.join(tmp, 'texts', DEPARTS)
-            os.makedirs(directory)
-            with open(os.path.join(directory, f'{DEPARTS}.kore'), 'w') as f:
-                f.write('placeholder\n')
-            with mock.patch.object(check, 'load', return_value=(e, None)):
-                _, line, _, _ = check.check_entry(directory, DEPART_INDEX, None,
-                                                  [decided('negative', 'rest', depart=True)])
-                self.assertIn('FAIL stale: no evidence.json', line)
-                _, line, _, _ = check.check_entry(directory, DEPART_INDEX, None, [decided('negative', 'rest')])
-                self.assertIn("FAIL schema: default.reading 'rest' is no [[reading]] of the entry", line)
+        # check_entry: a rest default on a departure with no rest reading fails cause 1, as off one;
+        # with the reading it passes causes 1 and 4 and stops at the missing evidence.json
+        for readings, row in ((ONE_POINT, decided('negative', 'rest', depart=True)),
+                              (ONE_POINT, decided('negative', 'rest')),
+                              (dict(ONE_POINT, rest=None), decided('negative', 'rest', depart=True))):
+            e = full_entry(readings, at('negative', 'rest'))
+            with self.subTest(readings=sorted(readings), depart=row.get('kind')), tempfile.TemporaryDirectory() as tmp:
+                directory = os.path.join(tmp, 'texts', DEPARTS)
+                os.makedirs(directory)
+                with open(os.path.join(directory, f'{DEPARTS}.kore'), 'w') as f:
+                    f.write('placeholder\n')
+                with mock.patch.object(check, 'load', return_value=(e, None)):
+                    _, line, _, _ = check.check_entry(directory, DEPART_INDEX, None, [row])
+                if 'rest' in readings:
+                    self.assertIn('FAIL stale: no evidence.json', line)
+                else:
+                    self.assertIn("FAIL schema: default.reading 'rest' is no [[reading]] of the entry", line)
 
     # a settled entry (a8, 2026-11-28): a decided departure row with no [default] carries the decision,
     # departing from the settled text, which its text column cites (t184: from-start, decided rest)
@@ -424,7 +437,9 @@ class Departure(unittest.TestCase):
     def test_settled_departure_with_a_default_refused(self):
         faults = self.faults(settled_entry(at('negative', 'rest')), [decided('negative', 'rest', depart=True)],
                              SETTLED_INDEX)
-        self.assertEqual(faults, ['default stands at an unsettled entry only: a settled entry leaves no point open'])
+        # rest is no reading of the entry, departure or not (a settled entry has none)
+        self.assertEqual(faults, ['default stands at an unsettled entry only: a settled entry leaves no point open',
+                                  "default.reading 'rest' is no [[reading]] of the entry"])
 
     def test_settled_non_departure_without_a_default_refused(self):
         faults = self.faults(settled_entry(), [decided('negative', 'rest')], SETTLED_INDEX)
@@ -435,7 +450,8 @@ class Departure(unittest.TestCase):
         e = full_entry(ONE_POINT, None)
         del e['default']
         faults = self.faults(e, [decided('negative', 'rest', depart=True)])
-        self.assertEqual(faults, ['the registry decides parameter negative of this entry, which has no default'])
+        self.assertEqual(faults, ['the registry decides parameter negative of this entry, which has no default',
+                                  self.REST_NOT_READ])
 
     def test_check_entry_reads_a_settled_departure(self):
         # a settled entry with a departure row and no default passes causes 1 and 4 and stops at the
