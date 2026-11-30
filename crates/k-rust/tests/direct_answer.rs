@@ -212,13 +212,13 @@ endmodule []
 
 /// A `total` declaration against a hook's settled no value leaves the text no model
 /// (kk:t174-chr-off-range, with the declaration; a8's ruling): the run records a contradicted
-/// `total` claim of `totalChrChar` by its hook, and the answer is unsupported with the no-model
-/// ticket, not the run's ends.
+/// `total` claim of `totalChrChar` by its hook, and the answer is `nomodel` of the entry that
+/// gives a contradicted `total` claim no model (kk:t190-eq-ens-total), not the run's ends.
 #[test]
 fn a_total_declaration_against_a_hooks_settled_no_value_answers_no_model() {
     match answer(TOTAL_CHR_OFF_RANGE, "M", "Lblgo{}()") {
-        DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(ticket, tickets::NO_MODEL, "{cause}");
+        DirectAnswer::NoModel { entry, cause } => {
+            assert_eq!(entry, k_rust::direct_answer::TOTAL_CONTRADICTED, "{cause}");
             assert!(cause.contains("contradicted claim"), "{cause}");
         }
         other => panic!("{other:?}"),
