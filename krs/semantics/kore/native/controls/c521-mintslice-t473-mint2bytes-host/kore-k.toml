@@ -22,8 +22,9 @@
 #   KK-WAVE0-S2-BYTES-END. Before MINTHOST the end was the hook's host ticket,
 #   KK-WAVE0-S2-MINT-HOST-UNEVALUATED-MINT2BYTES, now retired; c2153 reads the same Bytes back through
 #   BYTES's length and get and reaches the text's values. This end is open work, never coverage: it moves
-#   to the stated Bytes when G10 gives a Bytes value a written form. c522 holds the other side, a width
-#   other than 256.
+#   to the stated Bytes when G10 gives a Bytes value a written form. When lane G10's branch kdg10bytes
+#   lands, it retires KK-WAVE0-S2-BYTES-END and writes Bytes ends, so this end moves to that Bytes value,
+#   and G10 re-ends this control. c522 holds the other side, a width other than 256.
 
 [inputs]
 DEF = { "$file" = "c521-mintslice-t473-mint2bytes-host.kore" }

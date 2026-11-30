@@ -27,7 +27,8 @@ The values. kk:t562-mint-round (settled), at m of MInt{N2} and the result's widt
   point); reight(277p64), 277 = 100010101, low eight bits 00010101, 21p8;
 - N1 > N2, m zero-extended: rsixteen(5p8) is 5p16 (t562's third point);
 - P = pw(3p8, 5p8) is 3^5 = 243 < 2^8, the bits 11110011 (kk:t561-mint-pow, settled), standing for
-  t562's M = ~MInt 0p8 (eight 1 bits), which needs ~MInt or the literal 255p8 (t427's point): rfour(P)
+  t562's M = ~MInt 0p8 (eight 1 bits), which as a literal the text writes needs ~MInt or 255p8
+  (t427's point): rfour(P)
   keeps the low four bits 0011, 3p4 (truncation drops the top bits whatever they are, t562 (2));
   rsixteen(P) is 243p16, the eight bits above P's zero (a zero extension, not a sign one: the signed
   value of P, -13, is not kept, t562 (3), as at its fourth point);
@@ -40,6 +41,19 @@ top bit 0 at its width (5 and 3 below 2^3, 21 below 2^7, 5 and 243 below 2^15), 
 The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
 steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
 by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+What kore.k does inside, and what a t427 kill here means. kore.k hands a nested hook's result to the
+outer hook as the \dv it writes, "<unsigned>p<width>" (mintDv), and reads that \dv back with the
+literal reader (hookApp's argsOf, litOf, mintIn). P is written \dv{M{Sort8}}("243p8"), and
+2^7 <= 243 < 2^8: a half-range literal, of which t427 (9) says "only one of the two readings of
+"value" gives v: this entry does not rule those literals"; the registry's default
+(mint-literal-out-of-range, residue) settles it, through rule t427-mint-literal-residue. The width is
+not what is at stake: Sort8's name writes 8 (t800 by-name), the suffix's width, and mintIn's guard
+reads only the width and v, so reading the width from the sort would change nothing. Every spelling
+of an 8-bit machine integer whose top bit is 1 is a half-range literal, so under one representation
+of a value no spelling avoids the default. The text's end does not rest on t427: P is a value, not a
+literal. So t427-no-value-taken and t427-rest-taken would move this control's third and fourth places
+only through kore.k's own re-read of P: such a kill is no evidence about t562's round, nor about
+t427's point (whose killers are c341 and c340).
 A same-width round read as the identity, a value t562 (4) does not name, gives 5p8 at the sixth place
 (mutant t562-round-same-width-identity-taken); a sign extension gives 65523p16 at the fourth.
 '''

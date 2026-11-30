@@ -19,8 +19,8 @@
 #   numeral after Sort, so it writes no width by name (kk:t800-mint-kore-width#by-name) and parts from no
 #   literal.
 #   The literals. 0p8, 3p8 and 5p8 have 0 <= v < 2^7 (kk:t427-mint-literal-width (2)): under every reading
-#   the machine integer of 8 bits whose unsigned and signed values are both v. t427's default is not
-#   leaned on.
+#   the machine integer of 8 bits whose unsigned and signed values are both v. No literal the text writes
+#   leans on t427's default.
 #   The values. kk:t560-mint-min-max (settled): sMaxMInt(m, n) is the one of m and n whose signed value is
 #   the greater, sMinMInt the lesser, uMaxMInt and uMinMInt the same under the unsigned reading; at two
 #   operands that are one machine integer each is that machine integer.
@@ -33,12 +33,25 @@
 #     signed, -13 < 0, so sn(P, 0p8) is P and sx(P, 0p8) is 0p8; unsigned, 243 > 0, so ux(P, 0p8) is P and
 #     un(P, 0p8) is 0p8. Each is read back through MInt2Signed or MInt2Unsigned (kk:t521-mint-to-int):
 #     sv(sn(P, 0p8)) = -13, uv(sx(P, 0p8)) = 0, uv(ux(P, 0p8)) = 243, uv(un(P, 0p8)) = 0. No MInt whose
-#     top bit is 1 is written in the end, so no spelling of one (t427's point) is leaned on.
+#     top bit is 1 is written in the end, so the end leans on no spelling of one (t427's point).
 #   The hook gives the operation's value, one element (kk:t405-hook-attribute (A)). Each MInt result has
 #   top bit 0, so its spelling "<unsigned>p8" is reading-free (t427 (2)); each Int is its numeral.
 #   The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
 #   steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
 #   by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+#   What kore.k does inside, and what a t427 kill here means. kore.k hands a nested hook's result to the
+#   outer hook as the \dv it writes, "<unsigned>p<width>" (mintDv), and reads that \dv back with the
+#   literal reader (hookApp's argsOf, litOf, mintIn). P is written \dv{M{Eight}}("243p8"), and
+#   2^7 <= 243 < 2^8: a half-range literal, of which t427 (9) says "only one of the two readings of
+#   "value" gives v: this entry does not rule those literals"; the registry's default
+#   (mint-literal-out-of-range, residue) settles it, through rule t427-mint-literal-residue. The width is
+#   not what is at stake: mintIn's guard reads only the width and v, and the width is 8 whichever place
+#   gives it (the suffix; Eight writes none by name), so reading it from the sort would change nothing.
+#   Every spelling of an 8-bit machine integer whose top bit is 1 is a half-range literal, so under one
+#   representation of a value no spelling avoids the default. The text's end does not rest on t427: P is
+#   a value, not a literal. So t427-no-value-taken and t427-rest-taken would move this control's last
+#   four places only through kore.k's own re-read of P: such a kill is no evidence about t560's min and
+#   max, nor about t427's point (whose killers are c341 and c340).
 #   A reading swapped between the signed and the unsigned hooks (smax read as umax) gives 243 against 0
 #   at the eighth place.
 
