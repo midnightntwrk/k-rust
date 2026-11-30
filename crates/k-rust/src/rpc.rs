@@ -398,6 +398,17 @@ struct ExecuteParams {
     /// taking no reading of it (`aborted` with the extension field `open-point`).
     #[serde(default)]
     reading_mode: Option<k_rust::backend::ReadingModeArg>,
+    /// k-rust extension: the readings of KCore's registry the state rests on, each
+    /// `{parameter, reading}` as the registry names it (`k_rust::backend::StartReadingArg`):
+    /// the `readings` a configure step returned beside the start it built
+    /// (`k_rust::kompile::program_start`, the napi binding's `kompiledStart`), passed along
+    /// unchanged. The run takes them at its start (`ExecutionOptions::start_readings`): in
+    /// default mode every result records them; in strict mode the state stops at the start at
+    /// the first one's point, taking no reading of it. Absent, the state is as written and rests
+    /// on no reading. A pair naming no reading of a registry parameter is refused before the run
+    /// (`k_rust::backend::request_start_readings`).
+    #[serde(default)]
+    start_readings: Vec<k_rust::backend::StartReadingArg>,
 }
 
 /// The `evaluation-mode` of an `execute` request (`k_rust_backend::evaluation::EvaluationMode`).
@@ -828,7 +839,16 @@ impl RpcService {
             haskell_logging,
             evaluation_mode,
             reading_mode,
+            start_readings,
         } = params;
+        // The readings the state rests on are refused, naming the pair, before any work: a pair
+        // naming no reading of a registry parameter is a malformed request.
+        let start_readings =
+            k_rust::backend::request_start_readings(&start_readings).map_err(|error| {
+                RpcFault::invalid_params(Some(RpcValue::Plain(Value::String(format!(
+                    "start-readings: {error}"
+                )))))
+            })?;
         // The server's mode is a floor: a server started with `--strict-readings` answers every
         // request strictly, whatever it names; a default server takes the request's.
         let reading_mode = match self.reading_mode {
@@ -880,6 +900,7 @@ impl RpcService {
                         evaluation,
                         request_literals: literals.to_vec(),
                         reading_mode: reading_mode.into(),
+                        start_readings,
                         ..ExecutionOptions::default()
                     },
                     solver,
@@ -6987,7 +7008,7 @@ endmodule
     /// default `left-to-right`, and at the empty needle the defaults of count-empty-needle
     /// (`description`) and search-at-length (`occurs-at-length`). A run that takes a decided
     /// reading only (rule-with-two-priorities' `priority-smaller`) lists no `picks`. Moved: the
-    /// pick was chrchar-surrogate-number's `no-value` at `chrChar(55296)`, now that row's default
+    /// pick was kk:t712's former row's `no-value` at `chrChar(55296)`, then that row's default
     /// and no pick (cause: KCore's rel51), then replaceat-empty-off-range's `letter` at
     /// `replaceAtBytes(abcd, 5, "")`, now no pick, the row decided `description` (cause: KCore's
     /// rel44a), and then string-count-overlapping-occurrences' `left-to-right`, now that row's

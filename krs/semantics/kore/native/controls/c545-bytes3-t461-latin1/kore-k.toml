@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c545-bytes3-t461-latin1.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -16,19 +15,17 @@
 #   run starts at go.
 #   The value. i2b(1, 233, BE) is the one byte 233 and i2b(2, 50089, BE) the bytes 195, 169
 #   (kk:t180-int2bytes-length (2); 50089 = 195 * 256 + 169). Which String a Bytes is, and which Bytes a
-#   String, is kk:t461-bytes-string-char-map's point. The registry decides it, parameter
-#   bytes-string-char-map, default latin1 (kcore/open-points.toml): a byte b is the code point b, which
-#   kore.k takes from the host's Bytes2String and String2Bytes, the latter at code points at most 255
-#   (rules t461-bytes2string-latin1, t461-string2bytes-latin1). So b2s of the byte 233 is the one
+#   String, is kk:t461-bytes-string-char-map's point, settled latin1 (its statement): a byte b is the
+#   code point b, which kore.k takes from the host's Bytes2String and String2Bytes, the latter at code
+#   points at most 255 (rules t461-bytes2string-latin1, t461-string2bytes-latin1). So b2s of the byte 233 is the one
 #   character of code point 233, and s2b of it the byte 233 again, 233; b2s of 195, 169 is two
 #   characters, of length 2; and s2b("ab") the bytes 97, 98, read big endian unsigned 24930
 #   (domains.md:2059-2063). The end is {c(233, 2, 24930)}.
-#   What this control tells. Under t461's rest no String and no Bytes is every interpretation's, so the
-#   run is not run to one end (t461-rest-taken answers KK-WAVE0-S2-BYTES-STRING-MAP), which differs from
+#   What this control tells. The evidence mutant t461-rest-evidence, each interpretation's own map and
+#   no reading of t461, leaves no String and no Bytes every interpretation's, so the run is not run to one end (it
+#   answers KK-WAVE0-S2-BYTES-STRING-MAP), which differs from {c(233, 2, 24930)}.
+#   The strict end. t461 is settled, and no unsettled entry bears, so the end is settled:
 #   {c(233, 2, 24930)}.
-#   The strict end. Since rest moves the end, the strict end is open on kk:t461-bytes-string-char-map,
-#   and the default end above follows from the registry's decided reading (row bytes-string-char-map,
-#   latin1, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c545-bytes3-t461-latin1.kore" }

@@ -252,7 +252,7 @@ mod kink_tier {
         std::thread::Builder::new()
             .stack_size(64 << 20)
             .spawn(|| {
-                let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+                let root = kink_patch::repo::kink_root();
                 use OracleOutcome::{Agree as A, Distinguish as D, Unknown as U};
                 row(
                     "C1",

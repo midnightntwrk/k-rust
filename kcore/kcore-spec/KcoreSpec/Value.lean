@@ -131,8 +131,8 @@ def digitsVal : List Char → Nat → Option Nat
   | ch :: chs, acc => (digitVal ch).bind fun d => digitsVal chs (10 * acc + d)
 
 /-- The value of a canonical Int literal's text: `0`, or an optional `-` then digits not starting
-with `0`. Anything else (`"05"`, `"-0"`, `"+1"`, `""`) is not a literal. Read by `parse` only:
-the core holds the Int itself (`Lit.int`). -/
+with `0`. Anything else (`"05"`, `"-0"`, `"+1"`, `""`) is outside the canonical output of `intRepr`.
+This inverse witnesses injectivity of the emitted spelling (`ModelDen.lean`). -/
 def intLit? (lit : String) : Option Int :=
   match lit.toList with
   | ['0'] => some 0
@@ -157,8 +157,14 @@ def Lit.text : Lit → String
   | .tok s => s
   | .float p e b => KFloat.text p e b
 
+/-- Identifier texts of KVAR.KVar (kk:t742). Lean's Char.isAlpha and Char.isDigit use ASCII. -/
+def kvarText (text : String) : Bool :=
+  match text.toList with
+  | [] => false
+  | h :: t => (h.isAlpha || h == '_') && t.all fun c => c.isAlphanum || c == '_'
+
 /-- The sorts with domain values, and their literals: an Int of Int, a Bool of Bool, a token of
-KConfigVar, of String and of the library's token sorts, a byte string of Bytes and of the library's
+KConfigVar, of String and of the library's token sorts (identifier texts for KVar), a byte string of Bytes and of the library's
 byte sorts (the literal's characters are its bytes, so each is below 256), a Float of Float when its format has
 a model and its encoding is one of the format's (`KFloat.ok`: a NaN only as the canonical NaN). A
 sort hooked under its own name to one of these (`Lib.carrier`) has that sort's literals. A
@@ -166,7 +172,7 @@ literal is a value of its kind, so every literal is canonical. -/
 def dvOK (l : Lib) (s : Srt) : Lit → Bool
   | .int _ => l.carrier s == Srt.int
   | .bool _ => l.carrier s == Srt.bool
-  | .tok t => l.carrier s == Srt.kconfigVar || l.carrier s == Srt.string || l.tokenSorts.contains (l.carrier s) ||
+  | .tok t => l.carrier s == Srt.kconfigVar || l.carrier s == Srt.string || (l.tokenSorts.contains (l.carrier s) && (!l.isKVar (l.carrier s) || kvarText t)) ||
     ((l.carrier s == Srt.bytes || l.byteSorts.contains (l.carrier s)) && t.toList.all (·.toNat < 256))
   | .float p e b => l.carrier s == Srt.float && KFloat.ok p e b
 
@@ -179,7 +185,7 @@ theorem dvOK_self {l : Lib} {s : Srt} (h : l.carrier s = s) (lit : Lit) :
     dvOK l s lit = (match lit with
       | .int _ => s == Srt.int
       | .bool _ => s == Srt.bool
-      | .tok t => s == Srt.kconfigVar || s == Srt.string || l.tokenSorts.contains s ||
+      | .tok t => s == Srt.kconfigVar || s == Srt.string || (l.tokenSorts.contains s && (!l.isKVar s || kvarText t)) ||
         ((s == Srt.bytes || l.byteSorts.contains s) && t.toList.all (·.toNat < 256))
       | .float p e b => s == Srt.float && KFloat.ok p e b) := by
   cases lit <;> simp only [dvOK, h]
@@ -189,7 +195,7 @@ theorem dvOK_nil {l : Lib} (h : l.carriers = []) (s : Srt) (lit : Lit) :
     dvOK l s lit = (match lit with
       | .int _ => s == Srt.int
       | .bool _ => s == Srt.bool
-      | .tok t => s == Srt.kconfigVar || s == Srt.string || l.tokenSorts.contains s ||
+      | .tok t => s == Srt.kconfigVar || s == Srt.string || (l.tokenSorts.contains s && (!l.isKVar s || kvarText t)) ||
         ((s == Srt.bytes || l.byteSorts.contains s) && t.toList.all (·.toNat < 256))
       | .float p e b => s == Srt.float && KFloat.ok p e b) := by
   cases lit <;> simp only [dvOK, Lib.carrier_nil l h]

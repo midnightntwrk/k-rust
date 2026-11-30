@@ -8,7 +8,6 @@
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use k_rust::kompile::CompileOptions;
 use k_rust::kore::ast::{Attributes, Definition, Pattern, Sentence};
@@ -42,10 +41,7 @@ fn with_load(
     check: impl FnOnce(&Definition, &DefinitionExclusions, &ShortCircuitAnalysis<'_>),
 ) {
     let module = name.to_ascii_uppercase();
-    let loaded = support::load_path(
-        &Path::new(support::DIR).join(format!("r0c/{name}.k")),
-        &module,
-    );
+    let loaded = support::load_path(&support::dir().join(format!("r0c/{name}.k")), &module);
     let side = NativeValidator::bind(loaded, CompileOptions::default())
         .compile_baseline()
         .unwrap_or_else(|error| panic!("{name}: {error}"));
