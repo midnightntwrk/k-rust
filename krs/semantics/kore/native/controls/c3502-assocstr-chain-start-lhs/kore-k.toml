@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3502-assocstr-chain-start-lhs.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: a sort S, constructors p(S, S) : S and a, b, c, d : S, with kompile's one-value,
+#   injectivity, no-confusion and no-junk axioms. Two rewrite axioms at S:
+#   \left-assoc{}(p(a, b)) => \left-assoc{}(p(a, b, c, d)) and
+#   p(p(p(a, b), c), d) => \right-assoc{}(p(d, c, b, a)). The start is \left-assoc{}(p(a, b)).
+#   What the constructs stand for. p is declared binary. A chain of two operands is the one application
+#   p(a, b) (kk:t691-assoc-chain (1)(c)); \left-assoc{}(p(a, b, c, d)) is the chain nested on the left,
+#   p(p(p(a, b), c), d) ((1)(a)); \right-assoc{}(p(d, c, b, a)) the chain nested on the right,
+#   p(d, p(c, p(b, a))) ((1)(b)). The construct is a notation: the same reading holds in a left side, a
+#   right side and the start, each being a pattern.
+#   Validity. 1b is read of each application of each chain (t691 (2)); every application of p has two
+#   arguments of sort S, so the text is valid, and the start is a pattern of sort S.
+#   The run. The start is p(a, b). The first rule's left side is p(a, b), which it matches with no
+#   condition (kk:t01-rule-applies), and its right side is one element, every symbol in it a constructor
+#   with one value: p(a, b) has the one successor p(p(p(a, b), c), d) (kk:t02-step-successors); the second
+#   rule's left side, p(p(p(a, b), c), d), does not match p(a, b) (p's terms are apart from a and from one
+#   another unless their arguments agree). At p(p(p(a, b), c), d) the second rule applies and the first
+#   does not, so it has the one successor p(d, p(c, p(b, a))). No left side matches that term (the first
+#   asks a at its first argument, the second a p-term), so it is final (kk:t06-final-configuration); no
+#   point of kk:t03-applied-rule-blocks is met. The end is that one final.
+#   What this control tells. Reading \left-assoc{}(p(a, b, c, d)) nested on the right gives
+#   p(a, p(b, p(c, d))), which the second rule's left side does not match, and that term is the final;
+#   reading \right-assoc{}(p(d, c, b, a)) nested on the left gives the final p(p(p(d, c), b), a). Either
+#   grouping read of 1b of the written applications of three or four arguments refuses the text.
+
+[inputs]
+DEF = { "$file" = "c3502-assocstr-chain-start-lhs.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3502-ASSOCSTR-CHAIN-START-LHS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

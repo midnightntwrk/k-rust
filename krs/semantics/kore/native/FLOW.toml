@@ -783,6 +783,10 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # host called past kore.k's guards: c1001 equals its end (krust krun of kore.k at kdfloathost,
 # answer.ts --expect), and its waiver is gone. pow, rem and rat2float, which krust does not evaluate,
 # answer their host tickets: c1002's waiver now names the first one its run reaches.
+# ASSOCSTR (2026-11-30) read assoc sugar of two or more operands at a binary head as its chain
+# (kk:t691-assoc-chain (1)(a)-(d), (2)) and refuse a request of a module whose scope holds an axiom
+# that is a string literal alone (kk:t751-string-literal-pattern (3), (7)): c1041 and c1044 equal their
+# ends (krust krun of kore.k at kdassocstr, answer.ts --expect), and their waivers are gone.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
@@ -882,13 +886,17 @@ cites = "kk:t475-json-string-conversions"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t475 points 1-2 (settled): JSON2String(null) and String2JSON(\"null\") are each one value no sentence names, so the end is {c(j2s(null), s2j(\"null\"))}, the unnamed applications; since JSONK kore.k reads JSON.json2string (j2s(null) is the unnamed application, rule t475-json2string-unnamed, control c1530), but no row reads JSON.string2json: whether a string is written in valid JSON needs a JSON validator the host does not have, and deciding it otherwise would be a stand-in, so s2j(\"null\") answers the hook ticket"
 
+# An alias whose right side is a string literal alone (ALIAS, 2026-11-30; e5's sentence of
+# kk:t751-string-literal-pattern (5) at dd24cf4fdb): whether it fails 4c is unstated, with no
+# reading, and the text has no theory under either answer. kore.k answers the literal's own ticket,
+# as at a literal operand (one construct, one ticket), not KK-VALIDITY-UNDECIDED-4C.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1041-gram-assoc-chain/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ASSOC\\\"\",\"String\"))" } }] }
-cites = "kk:t691-assoc-chain"
-ticket = "KK-WAVE0-S2-ASSOC"
-reason = "t691 (1)(a)-(b): \\left-assoc and \\right-assoc of p(a, b, c) stand for p(p(a, b), c) and p(a, p(b, c)), two elements of a free constructor, so the end is that r; kore.k does not expand assoc sugar and answers its ticket"
+program = "native/controls/c3507-alias-literal-body/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STRING\\\"\",\"String\"))" } }] }
+cites = "kk:t751-string-literal-pattern"
+ticket = "KK-WAVE0-S2-STRING"
+reason = "t751 (5) (e5, dd24cf4fdb): an alias's right side that is a string literal alone leaves 4c unstated, and under either answer the text has no theory (t751 (3); t419 (2)), so the request of the module holding the alias is refused naming t751; kore.k does not decide 4c at a literal and answers the literal's ticket, as it does at a literal operand"
 
 [[waiver]]
 check = "expectation"
@@ -897,14 +905,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-C
 cites = "kk:t692-claim-sentence"
 ticket = "KK-WAVE0-S2-CLAIM"
 reason = "t692 (2): a claim is no axiom of the module's theory and adds no step, so go => c alone runs and the end is {c}; kore.k answers the claim ticket at a claim sentence in scope"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1044-gram-string-literal-alone/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STRING\\\"\",\"String\"))" } }] }
-cites = "kk:t751-string-literal-pattern"
-ticket = "KK-WAVE0-S2-STRING"
-reason = "t751 (3) and (7), refuses = true: an axiom whose pattern is a string literal alone leaves the module no theory, so a run asked of it is refused naming t751; kore.k answers the ticket of a string literal written as a pattern"
 
 [[waiver]]
 check = "expectation"
