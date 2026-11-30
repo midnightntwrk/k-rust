@@ -820,6 +820,14 @@ cites = "kk:t100-ctor-unit"
 ticket = "KK-WAVE0-S2-ADD-ARG"
 reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3635 the mutant ends {k(plus(e(), 1))} against the end {k(1)}, the unit law at hadd naming e() as 0 (t100 [ruling.kore] (2), t405's D), where kore.k answers KK-WAVE0-S2-ADD-ARG under c3635's expectation waiver; kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c3635's kill when kore.k reads what the law says of e"
 
+[[waiver]]
+check = "mutation"
+mutation = "t405-int-ctor-ctor-unmentioned-taken"
+while_waived = ["native/controls/c3640-hours5-t405-int-ctor-ctor-named/kore-k.toml"]
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WAVE0-S2-ADD-ARG"
+reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3640 the mutant ends {k(plus(c(), 1))} against the end {k(6)}, the constructor attribute's no confusion of c with h naming c() as 5 beside the written no-junk sentence (t396, t405's D), where kore.k answers KK-WAVE0-S2-ADD-ARG under c3640's expectation waiver (krust krun of the mutant's own kcompile at 747c95424c on mac-worker, answer.ts --expect, KDHOURS5); kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c3640's kill when kore.k reads what those sentences say of c"
+
 # Batch 2 (e5's n1 case plan: c1080, c1100 to c1105, c1120 to c1126; reviewed in kdbatch2, which split
 # c1430 off c1122): 8 controls whose end the entries' rulings state, or whose open end has a
 # [default_end] under the registry's defaults, and kore.k does not reach yet. A hook no row of
