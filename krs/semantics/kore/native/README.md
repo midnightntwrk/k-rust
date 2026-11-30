@@ -81,7 +81,7 @@ readings = ["kk:t03-applied-rule-blocks#applied-blocks"]
 finals = []
 ```
 
-- Each block holds exactly one end key of `[ruling.kore].end`'s form (`finals`, `open`, `nomodel`, `refused`, `unsupported`, `undetermined`: ../SCHEMA.md 2.3) and optionally `readings`, a list of hypothesis ids. A list that names an id twice is refused: readings are a set.
+- Each block holds exactly one end key of `[ruling.kore].end`'s form (`finals`, `open`, `nomodel`, `refused`, `unsupported`, `unwritable`, `undetermined`: ../SCHEMA.md 2.3) and optionally `readings`, a list of hypothesis ids. A list that names an id twice is refused: readings are a set.
 - Exactly one block is **strict**: no `readings` key, or an empty list. No two blocks name one set of readings (compared as sets, whatever the order written).
 - A plain `[end]` table, and `readings` outside a block, are refused (expect.ts exit 2). `malformed/*/end.toml` keeps its plain `[end]`: it states one strict end and is outside this directory.
 - **Documents.** The strict block's is `kore-k.toml`, so a strict program keeps its id. A block with readings has `kore-k.<R>.toml`, where R is its hypotheses' read-table rows, each written `<entry>.<reading>` from the row's two fields (never cut out of an id), or `<entry>.<point>.<reading>` at an entry of several points, `<point>` the one of the reading's `points` the row's point composes (so rest at two of t143's points gives two names), sorted and joined by `+`: c75's applied-blocks block is `kore-k.t03-applied-rule-blocks.applied-blocks.toml`. FLOW.toml matches the two names by two `[[program]]` patterns. The strict block's document binds `readings{}()`; a block's binds `readings{}(..)` of its ids in code-unit order.
