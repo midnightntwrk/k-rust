@@ -1028,13 +1028,19 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
             emit_rule_or_claim(rule, false, &emission_context, &mut owise_competitors)?;
         // An `owise` equation's premise holds copies of its competitors' sides, so it rests on
         // the readings any of them rests on: under `element` the premise excludes the instances
-        // a competitor's token matches, under `no-value` that competitor has none.
+        // a competitor's token matches, under `no-value` that competitor has none. Likewise a
+        // competitor's side parsed under a literal row's reading is that side only under it.
         let premise_rules = owise_competitors.take_premise_rules();
-        if let Some(readings) = token_texts.attribute(rule).or_else(|| {
-            premise_rules
-                .iter()
-                .find_map(|&index| token_texts.attribute(&module_rules[index]))
-        }) && let KoreSentence::Axiom { attributes, .. } = &mut emitted
+        let mut readings = token_texts.readings(rule);
+        for &index in &premise_rules {
+            for reading in token_texts.readings(&module_rules[index]) {
+                if !readings.contains(&reading) {
+                    readings.push(reading);
+                }
+            }
+        }
+        if let Some(readings) = token_readings::axiom_readings_attribute(&readings)
+            && let KoreSentence::Axiom { attributes, .. } = &mut emitted
         {
             attributes.0.push(readings);
         }

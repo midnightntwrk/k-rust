@@ -775,31 +775,33 @@ theorem wf_of_parts_all {d : Definition} {p₁ p₂ : Nat}
 
 /-- `Reordered d.emit k` from the user module's blocks: the prelude modules and the attributes
 are the same, and the blocks are the KORE's segments in another order. -/
-theorem reordered_of_blocks {d : Definition} {k : Kore.Definition} {mU : Kore.Module}
+theorem reordered_of_blocks {d : Definition} {k : Kore.Definition} {mU : Kore.Module} {ms : List Kore.Module}
     {segs : List (List Kore.Sentence)} {n : Nat} {σ : List Nat}
     (hattr : d.emit.attributes = k.attributes)
-    (hmods : k.modules = preludeModules ++ [mU])
+    (hmods : k.modules = ms ++ [mU])
     (hname : (userModule d.sem d.pres).name = mU.name)
     (hattrs : (userModule d.sem d.pres).attributes = mU.attributes)
     (hsents : mU.sentences = segs.flatten)
     (hlen : (userBlocks d.sem d.pres).length = n)
     (hslice : KoreAML.Blocks.SliceIs (userBlocks d.sem d.pres) segs 0 n σ)
-    (hperm : σ.isPerm (List.range segs.length) = true) : KoreAML.Reordered d.emit k := by
+    (hperm : σ.isPerm (List.range segs.length) = true)
+    (pre : KoreAML.Reordered ⟨[], preludeModules⟩ ⟨[], ms⟩ := by
+      refine ⟨rfl, rfl, fun pair h => ?_⟩
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem h
+      exact ⟨rfl, rfl, List.Perm.refl _⟩) : KoreAML.Reordered d.emit k := by
   subst hlen
   have hp : (userModule d.sem d.pres).sentences.Perm mU.sentences := by
     have hu : (userModule d.sem d.pres).sentences = (userBlocks d.sem d.pres).flatten := by
       simp only [userModule]
     rw [hsents, hu]; exact KoreAML.Blocks.SliceIs.perm hslice hperm
+  have length_eq : preludeModules.length = ms.length := pre.2.1
   refine ⟨hattr, ?_, ?_⟩
-  · simp only [Definition.emit, emit, hmods, List.length_append, List.length_singleton]
+  · simp only [Definition.emit, emit, hmods, List.length_append, List.length_singleton, length_eq]
   · intro mm hm
-    simp only [Definition.emit, emit, hmods, List.zip_append rfl, List.mem_append, List.zip_cons_cons,
+    simp only [Definition.emit, emit, hmods, List.zip_append length_eq, List.mem_append, List.zip_cons_cons,
       List.zip_nil_left, List.mem_singleton] at hm
     rcases hm with hm | rfl
-    · obtain ⟨i, hi, he⟩ := List.getElem_of_mem hm
-      simp only [List.getElem_zip] at he
-      subst he
-      exact ⟨rfl, rfl, List.Perm.refl _⟩
+    · exact pre.2.2 mm hm
     · exact ⟨hname, hattrs, hp⟩
 
 end KCore
