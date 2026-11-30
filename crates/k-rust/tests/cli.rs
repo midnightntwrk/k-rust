@@ -706,6 +706,93 @@ fn kcompile_keeps_the_inferred_sort_of_a_variable_under_a_later_semantic_cast() 
     }
 }
 
+/// Two rules whose `h(X)` reads as `hA` or `hB`; in each, one reading gives `X` no greatest
+/// typing (the common subsorts `C1` and `C2` of `A` and `B` are incomparable), so the portable
+/// decision leaves the rule to Z3, which keeps the other reading
+/// (`inner_rules::every_rule_needing_z3_inference_is_listed_in_one_load`).
+const Z3_REQUIRED_DEFINITION: &str = r#"
+module TEST
+  syntax C1 ::= "c1"
+  syntax C2 ::= "c2"
+  syntax A ::= C1 | C2
+  syntax B ::= C1 | C2
+  syntax KItem ::= f(A) [symbol(f)] | g(B) [symbol(g)]
+  syntax P ::= "h" "(" A ")" [symbol(hA)]
+  syntax Q ::= "h" "(" B ")" [symbol(hB)]
+  rule [first]: f(X) ~> h(X) => .K
+  rule [second]: g(X) ~> h(X) => .K
+endmodule
+"#;
+
+fn kcompile_z3_required(mode: Option<&str>) -> Output {
+    let (root, definition) = fixture();
+    fs::write(&definition, Z3_REQUIRED_DEFINITION).unwrap();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+    command
+        .args(["kcompile", definition.to_str().unwrap(), "-m", "TEST", "-o"])
+        .arg(root.join("compiled"))
+        .env_remove("KRUST_TYPE_INFERENCE_MODE");
+    if let Some(mode) = mode {
+        command.env("KRUST_TYPE_INFERENCE_MODE", mode);
+    }
+    let output = command.output().unwrap();
+    fs::remove_dir_all(root).unwrap();
+    output
+}
+
+/// `krust kcompile` under `KRUST_TYPE_INFERENCE_MODE=list` reports both rules in one load, each
+/// at its place with its ambiguous node, the alternatives' sorts, and Z3's pick (`krust` is
+/// always built with Z3 inference; the build without it is covered by `inner_rules`).
+#[test]
+fn kcompile_lists_every_rule_that_needs_z3_inference_in_one_load() {
+    let output = kcompile_z3_required(Some("list"));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("2 rule-like sentence(s) need Z3 sort inference"),
+        "{stderr}"
+    );
+    for (label, line, column, kept) in [
+        ("first", 10, 25, "Z3 picks P (hA)"),
+        ("second", 11, 26, "Z3 picks Q (hB)"),
+    ] {
+        // An entry is its sentence's line and the indented lines of its nodes below it.
+        let lines = stderr.lines().collect::<Vec<_>>();
+        let start = lines
+            .iter()
+            .position(|line| line.contains(&format!("{label}`] in module \"TEST\"")))
+            .unwrap_or_else(|| panic!("no entry for {label}: {stderr}"));
+        let end = lines[start + 1..]
+            .iter()
+            .position(|line| !line.starts_with("    "))
+            .map_or(lines.len(), |offset| start + 1 + offset);
+        let entry = lines[start..end].join("\n");
+        assert!(
+            entry.contains(&format!("definition.k:{line}:3: rule")),
+            "{entry}"
+        );
+        assert!(
+            entry.contains("ambiguous node at ")
+                && entry.contains(&format!("definition.k:{line}:{column}: alternatives ")),
+            "{entry}"
+        );
+        assert!(
+            entry.contains("P (hA)") && entry.contains("Q (hB)"),
+            "{entry}"
+        );
+        assert!(entry.contains(kept), "{entry}");
+    }
+}
+
+/// Without the listing mode the same definition compiles: Z3 decides both rules.
+#[test]
+fn kcompile_without_the_listing_mode_is_unchanged() {
+    let output = kcompile_z3_required(None);
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stderr}");
+    assert!(!stderr.contains("need Z3 sort inference"), "{stderr}");
+}
+
 #[test]
 fn runnable_compiled_artifact_is_equivalent_and_validated() {
     let (root, definition) = fixture();
@@ -19714,9 +19801,13 @@ endmodule
 
 /// A set that holds an element twice and a map that binds a key twice, with the same value or
 /// not, are `\bottom` where they are built: a rule's right-hand side, or the result of a function
-/// equation, `total` or not, as a builtin's undefined result is. `krun` ends in an undefined
-/// step and `kprove` fails the claim, on a ground repeat and on a symbolic one (`I` and `I`);
-/// disjoint collections are unchanged.
+/// equation, `total` or not, as a builtin's undefined result is. Where a partial function's
+/// equation or a rule's right-hand side builds it, `krun` ends in an undefined step; where the
+/// equation of a `total` function does, at a ground input (`tset`, `tmapsame`, `tmapdiff`), the
+/// declaration and the equation are two axioms no model holds together there, so `krun` answers
+/// no model (`NO_MODEL_EXIT`, no final state printed). `kprove` fails the claim, on a ground
+/// repeat and on a symbolic one (`I` and `I`); disjoint collections are unchanged.
+/// Moved: the `total` programs printed the undefined step's `\bottom` final and exited 0.
 #[test]
 fn a_repeated_set_element_or_map_key_is_bottom_where_it_is_built() {
     let (root, definition) = fixture();
@@ -19727,7 +19818,7 @@ fn a_repeated_set_element_or_map_key_is_bottom_where_it_is_built() {
         &["--main-module", "RCOL", "--syntax-module", "RCOL"],
         &compiled,
     );
-    let run = |program: &str| {
+    let run_with_status = |program: &str| {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args(["krun", "--definition"])
             .arg(&compiled)
@@ -19735,13 +19826,34 @@ fn a_repeated_set_element_or_map_key_is_bottom_where_it_is_built() {
             .stdin(Stdio::null())
             .output()
             .unwrap();
-        assert!(output.status.success(), "{program}: {output:?}");
         (
+            output.status.code(),
             String::from_utf8(output.stdout).unwrap(),
             String::from_utf8(output.stderr).unwrap(),
         )
     };
-    for program in ["tset", "tmapsame", "tmapdiff", "pmapsame", "rmapsame"] {
+    let run = |program: &str| {
+        let (status, stdout, stderr) = run_with_status(program);
+        assert_eq!(status, Some(0), "{program}: {stdout}{stderr}");
+        (stdout, stderr)
+    };
+    for program in ["tset", "tmapsame", "tmapdiff"] {
+        let (status, stdout, stderr) = run_with_status(program);
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+            "{program}: {stdout}{stderr}"
+        );
+        assert!(
+            stdout.is_empty()
+                && stderr.lines().any(|line| {
+                    line.starts_with("error: no model: ")
+                        && line.contains(k_rust::direct_answer::tickets::NO_MODEL)
+                }),
+            "{program}: {stdout}{stderr}"
+        );
+    }
+    for program in ["pmapsame", "rmapsame"] {
         let (stdout, stderr) = run(program);
         assert!(
             stderr.contains("execution ended with no successor at depth 1")
@@ -20507,16 +20619,213 @@ fn a_function_rule_applies_when_any_matching_of_its_map_pattern_satisfies_its_re
     }
 }
 
-/// An equation of a function declared `total` that reduces an application of it to bottom
-/// contradicts the attribute on that input (KK-81 probe). `krun` and `kprove` keep their
-/// outcomes (an undefined step; a failed claim on the undefined step's `Trivial` leaf, and a
-/// symbolic claim still proven, since the attribute is trusted), and name the symbol by its K label, the equation and
-/// its position.
-/// A partial function, or an argument that is bottom before the equation fires, names nothing;
-/// a nested total application names the innermost equation, and a total function whose equation
-/// calls a partial one names its own.
+/// `go(I)` steps to `yes` where `tDiv(I) >Int 0` and to `no` otherwise; `tDiv` is declared
+/// `total`, and its equation reduces `tDiv(0)` to `10 /Int 0`, `\bottom`. `hk(I)` steps to
+/// `r(totalChrChar(I))`, a `total` symbol hooked to `STRING.chr` with no equation. `ce(I)` steps
+/// to `rc(cDiv(I))`: `cDiv` is partial, its equation reduces `cDiv(0)` to `10 /Int 0`, and the
+/// unconditional ceil lemma `ceil-cdiv` states every application of it defined.
+const NO_MODEL: &str = r#"
+module NOMODEL
+  imports DOMAINS
+  configuration <k> $PGM:Pgm </k>
+  syntax Pgm ::= go(Int) | hk(Int) | ce(Int) | "yes" | "no" | r(String) | rc(Int)
+  syntax Int ::= tDiv(Int) [function, total]
+  rule [tdiv-eq]: tDiv(I) => 10 /Int I
+  syntax String ::= totalChrChar(Int) [function, total, hook(STRING.chr)]
+  syntax Int ::= cDiv(Int) [function]
+  rule [cdiv-eq]: cDiv(I) => 10 /Int I
+  rule [ceil-cdiv]: #Ceil(cDiv(_)) => #Top [simplification]
+  rule [go-yes]: <k> go(I) => yes </k> requires tDiv(I) >Int 0
+  rule [go-no]: <k> go(_) => no </k> [owise]
+  rule [hk]: <k> hk(I) => r(totalChrChar(I)) </k>
+  rule [ce]: <k> ce(I) => rc(cDiv(I)) </k>
+endmodule
+"#;
+
+/// `krun` (and `krun --search`) of `program` on [`NO_MODEL`], compiled in `compiled`.
+fn no_model_krun(compiled: &Path, program: &str, search: bool) -> (Option<i32>, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args(["krun", "--definition"])
+        .arg(compiled)
+        .args(["-s", "Pgm", "--io", "off", "-e", program])
+        .args(if search {
+            &["--search-final"][..]
+        } else {
+            &[][..]
+        })
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    (
+        output.status.code(),
+        String::from_utf8(output.stdout).unwrap(),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+/// Assert that `krun` answered no model: the no-model status, no final state on standard output,
+/// and an error naming the ticket, the symbol, the axiom and the input.
+fn assert_no_model(
+    (status, stdout, stderr): &(Option<i32>, String, String),
+    names: &[&str],
+    context: &str,
+) {
+    assert_eq!(
+        *status,
+        Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+        "{context}: {stdout}{stderr}"
+    );
+    assert!(stdout.is_empty(), "{context}: {stdout}");
+    let error = stderr
+        .lines()
+        .find(|line| line.starts_with("error: no model: "))
+        .unwrap_or_else(|| panic!("{context}: no no-model error in {stderr}"));
+    assert!(error.contains("KK-KRUST-L3-NO-MODEL"), "{context}: {error}");
+    for name in names {
+        assert!(error.contains(name), "{context}: {name} not in {error}");
+    }
+}
+
+/// A `total` declaration and an equation that reduces an application of the symbol to `\bottom`
+/// are two axioms no model holds together at that application. `go(0)` decides `go-yes`'s
+/// `requires` through `tDiv(0)`, so the run's path rests on the contradiction, and `krun`, with or
+/// without `--search`, answers no model: it prints no final state (the `no` the `owise` rule
+/// reaches is reached in no model) and exits with `NO_MODEL_EXIT`, naming the symbol, the
+/// equation and the application. The control `go(5)` contradicts nothing and prints `yes`.
 #[test]
-fn a_contradicted_total_attribute_is_named_without_changing_the_outcome() {
+fn krun_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
+    let (root, definition) = fixture();
+    fs::write(&definition, NO_MODEL).unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_krun(
+        &definition,
+        &["--main-module", "NOMODEL", "--syntax-module", "NOMODEL"],
+        &compiled,
+    );
+    for search in [false, true] {
+        let context = format!("go(0), search {search}");
+        let output = no_model_krun(&compiled, "go(0)", search);
+        assert_no_model(
+            &output,
+            &[
+                "the `total` attribute of tDiv(_)_NOMODEL_Int_Int",
+                "NOMODEL.tdiv-eq",
+                r#"\dv{SortInt{}}("0")"#,
+            ],
+            &context,
+        );
+        let (status, stdout, stderr) = no_model_krun(&compiled, "go(5)", search);
+        assert_eq!(status, Some(0), "go(5), search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.contains("Lblyes'Unds'NOMODEL'Unds'Pgm{}()") && !stderr.contains("no model"),
+            "go(5), search {search}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// An unconditional ceil lemma is a sentence about the models of the equations, true in some and
+/// false in others, and restricts none: `ceil-cdiv`, contradicted at `cDiv(0)` by `cdiv-eq`, shows
+/// the lemma false there, not that the definition has no model. The rule `ce` is applied with no
+/// definedness obligation on the lemma's word, so its result rests on the false lemma: `krun`,
+/// with or without `--search`, withholds the finals and answers "contradicted ceil lemma"
+/// (`CONTRADICTED_CEIL_LEMMA_EXIT`, the ticket KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA), never "no
+/// model". The control `ce(5)` contradicts nothing and prints `rc(2)`.
+#[test]
+fn krun_answers_a_contradicted_ceil_lemma_not_no_model() {
+    let (root, definition) = fixture();
+    fs::write(&definition, NO_MODEL).unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_krun(
+        &definition,
+        &["--main-module", "NOMODEL", "--syntax-module", "NOMODEL"],
+        &compiled,
+    );
+    for search in [false, true] {
+        let context = format!("ce(0), search {search}");
+        let (status, stdout, stderr) = no_model_krun(&compiled, "ce(0)", search);
+        assert_eq!(
+            status,
+            Some(i32::from(
+                k_rust::backend::execution::CONTRADICTED_CEIL_LEMMA_EXIT
+            )),
+            "{context}: {stdout}{stderr}"
+        );
+        assert!(stdout.is_empty(), "{context}: {stdout}{stderr}");
+        let error = stderr
+            .lines()
+            .find(|line| line.starts_with("error: contradicted ceil lemma: "))
+            .unwrap_or_else(|| panic!("{context}: no contradicted-ceil-lemma error in {stderr}"));
+        assert!(
+            error.contains(k_rust::direct_answer::tickets::CONTRADICTED_CEIL_LEMMA)
+                && error.contains("the ceil equation NOMODEL.ceil-cdiv")
+                && error.contains(r#"\dv{SortInt{}}("0")"#),
+            "{context}: {error}"
+        );
+        assert!(
+            !stderr.contains("no model") && !stderr.contains("inconsistent"),
+            "{context}: {stderr}"
+        );
+        let (status, stdout, stderr) = no_model_krun(&compiled, "ce(5)", search);
+        assert_eq!(status, Some(0), "ce(5), search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.contains(
+                r#"Lblrc'LParUndsRParUnds'NOMODEL'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("2"))"#
+            ) && !stderr.contains("ceil lemma"),
+            "ce(5), search {search}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// The hook route: `totalChrChar` is declared `total` and hooked to `STRING.chr`, whose settled
+/// meaning at `-1` (no code point) is no value. The declaration and the hook's meaning are two
+/// axioms no model holds together at `totalChrChar(-1)`, so `krun` answers no model there; at
+/// `65` it prints `r("A")`.
+#[test]
+#[ignore = "needs CHRROWS (INTEG7)"]
+fn krun_answers_no_model_where_a_hook_contradicts_a_total_declaration() {
+    let (root, definition) = fixture();
+    fs::write(&definition, NO_MODEL).unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_krun(
+        &definition,
+        &["--main-module", "NOMODEL", "--syntax-module", "NOMODEL"],
+        &compiled,
+    );
+    for search in [false, true] {
+        let context = format!("hk(-1), search {search}");
+        let output = no_model_krun(&compiled, "hk(-1)", search);
+        assert_no_model(
+            &output,
+            &[
+                "the `total` attribute of totalChrChar(_)_NOMODEL_String_Int",
+                r#"\dv{SortInt{}}("-1")"#,
+            ],
+            &context,
+        );
+        let (status, stdout, stderr) = no_model_krun(&compiled, "hk(65)", search);
+        assert_eq!(status, Some(0), "hk(65), search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.contains(r#"\dv{SortString{}}("A")"#) && !stderr.contains("no model"),
+            "hk(65), search {search}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// An equation of a function declared `total` that reduces an application of it to bottom
+/// contradicts the attribute on that input (KK-81 probe): the two axioms hold together in no
+/// model there, so `krun`'s answer is no model (`NO_MODEL_EXIT`, no final state printed, the
+/// error naming each claim), and its warning names the symbol by its K label, the equation and
+/// its position. `kprove` keeps its outcomes (a failed claim on the undefined step's `Trivial`
+/// leaf, and a symbolic claim still proven, since the attribute is trusted).
+/// A partial function, or an argument that is bottom before the equation fires, names nothing
+/// and the run prints its final state; a nested total application names the innermost equation,
+/// and a total function whose equation calls a partial one names its own.
+/// Moved: `krun` printed the undefined step's `\bottom` final and exited 0 beside the warning.
+#[test]
+fn a_contradicted_total_attribute_is_named_and_krun_answers_no_model() {
     let (root, definition) = fixture();
     fs::write(&definition, CONTRADICTED_TOTAL).unwrap();
     let compiled = root.join("compiled");
@@ -20525,7 +20834,7 @@ fn a_contradicted_total_attribute_is_named_without_changing_the_outcome() {
         &["--main-module", "CTOT", "--syntax-module", "CTOT"],
         &compiled,
     );
-    let run = |program: &str| {
+    let run = |program: &str, contradicted: bool| {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args(["krun", "--definition"])
             .arg(&compiled)
@@ -20533,14 +20842,26 @@ fn a_contradicted_total_attribute_is_named_without_changing_the_outcome() {
             .stdin(Stdio::null())
             .output()
             .unwrap();
-        assert!(output.status.success(), "{program}: {output:?}");
         let stdout = String::from_utf8(output.stdout).unwrap();
         let stderr = String::from_utf8(output.stderr).unwrap();
-        assert!(
-            stderr.contains("execution ended with no successor at depth 1")
-                && stdout.contains("\\bottom{SortGeneratedTopCell{}}()"),
-            "{program}: {stdout}{stderr}"
-        );
+        if contradicted {
+            assert_eq!(
+                output.status.code(),
+                Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+                "{program}: {stdout}{stderr}"
+            );
+            assert!(
+                stdout.is_empty() && stderr.contains("\nerror: no model: "),
+                "{program}: {stdout}{stderr}"
+            );
+        } else {
+            assert!(output.status.success(), "{program}: {stdout}{stderr}");
+            assert!(
+                stderr.contains("execution ended with no successor at depth 1")
+                    && stdout.contains("\\bottom{SortGeneratedTopCell{}}()"),
+                "{program}: {stdout}{stderr}"
+            );
+        }
         stderr
     };
     let position = |line: usize| format!("{}:{line}:3", definition.display());
@@ -20556,7 +20877,7 @@ fn a_contradicted_total_attribute_is_named_without_changing_the_outcome() {
             22,
         ),
     ] {
-        let stderr = run(program);
+        let stderr = run(program, true);
         let message = stderr
             .lines()
             .find(|line| line.contains("attribute of"))
@@ -20569,9 +20890,19 @@ fn a_contradicted_total_attribute_is_named_without_changing_the_outcome() {
                 && message.contains("to bottom"),
             "{program}: {message}"
         );
+        let error = stderr
+            .lines()
+            .find(|line| line.starts_with("error: no model: "))
+            .unwrap();
+        assert!(
+            error.contains("KK-KRUST-L3-NO-MODEL")
+                && error.contains(&format!("the `total` attribute of {symbol}"))
+                && error.contains(&format!("CTOT.{equation} at {}", position(line))),
+            "{program}: {error}"
+        );
     }
     for program in ["pdiv", "pset", "targ"] {
-        let stderr = run(program);
+        let stderr = run(program, false);
         assert!(!stderr.contains("attribute of"), "{program}: {stderr}");
     }
 

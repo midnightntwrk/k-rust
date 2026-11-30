@@ -639,7 +639,7 @@ fn program_evidence(
     let runner = runner_manifest
         .as_ref()
         .map(|observed| BaselineRunner::with_depth(context.spec, observed, context.depth));
-    let build = kink_campaign::kink_build()
+    let build = crate::evaluation::evaluation_identity()
         .ok()
         .filter(|_| !context.verify && result_store(manifest.budget.backend_options()).is_ok());
     let store = kink_corpus::Store::new(context.cache.to_path_buf());

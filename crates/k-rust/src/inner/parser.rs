@@ -148,6 +148,9 @@ use crate::provenance::SourceId;
 
 #[cfg(feature = "cli")]
 pub(crate) use self::disambiguation::parse_apply_priority;
+pub(crate) use self::inference::{
+    RefusedAmbiguity, collect_refused_ambiguities, z3_required_listing_requested,
+};
 use self::lists::UserList;
 #[cfg(feature = "cli")]
 pub(crate) use self::parametric::concretize_parametric_productions;
