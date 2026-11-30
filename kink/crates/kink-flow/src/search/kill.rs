@@ -299,6 +299,7 @@ impl Search<'_, '_> {
                         records: &records,
                         executed: &judged,
                         scope_failure: None,
+                        waived: waived.as_ref(),
                     },
                 );
                 return Some((value, error));
@@ -612,6 +613,7 @@ impl Search<'_, '_> {
                 records: &[],
                 executed: &judged,
                 scope_failure: last_failure,
+                waived: waived.as_ref(),
             },
         );
         Some((value, error))
@@ -969,6 +971,7 @@ impl Search<'_, '_> {
                 scope_failure: live
                     .as_ref()
                     .and_then(|live| live.mutant.plan.mutant_failure),
+                waived: waived.as_ref(),
             },
         );
         (value, error)
@@ -1018,7 +1021,7 @@ impl Search<'_, '_> {
         // reads too, though outside O.
         let mut audited = records.to_vec();
         if self.waived_phase() {
-            let waived = (self.waived_from..self.candidates.len()).collect::<Vec<_>>();
+            let waived = self.waived_order();
             audited.extend(self.valid_records(identity, &waived, &mut Map::new()).0);
         }
         self.stop_override = audited

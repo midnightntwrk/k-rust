@@ -419,10 +419,11 @@ pub(crate) fn run_session(
         &update.rows,
         &finished,
     );
-    // The selected programs' candidates: O holds them alone; every candidate stays a candidate,
-    // so the floor of polls, the stop sets and the tests are the full run's.
+    // The selected programs' candidates: O holds the counting ones alone, and the waived phase
+    // the waived ones ([`Search::waived_order`]); every candidate stays a candidate, so the floor
+    // of polls, the stop sets and the tests are the full run's.
     let chosen = selection.as_ref().map(|ids| Selection {
-        candidates: candidates[..waived_from]
+        candidates: candidates
             .iter()
             .enumerate()
             .filter(|(_, candidate)| ids.iter().any(|id| id == candidate.id))
@@ -440,6 +441,7 @@ pub(crate) fn run_session(
         starts: kink_campaign::MutantStarts::new(),
         excluded: BTreeSet::new(),
         grammar: None,
+        in_grammar: false,
         floor,
         candidates,
         waived_from,
@@ -1388,6 +1390,7 @@ pub(crate) fn search_derived(
         starts: kink_campaign::MutantStarts::new(),
         excluded: BTreeSet::new(),
         grammar: None,
+        in_grammar: false,
         floor,
         waived_from: candidates.len(),
         candidates,

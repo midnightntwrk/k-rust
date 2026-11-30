@@ -92,16 +92,29 @@ impl WaivedPhase {
 
 impl Search<'_, '_> {
     /// Whether this search runs the waived phase: the flow has a waived program whose waiver's
-    /// deviation holds, and this is a search of every program, first-kill or `--full`, or its
-    /// `--verify` (no selection, cell or grammar mutation).
+    /// deviation holds (a selected one, under a selection), and this is a search of the programs,
+    /// first-kill or `--full`, or its `--verify` (no cell or grammar mutation).
     pub(super) fn waived_phase(&self) -> bool {
-        self.waived_from < self.candidates.len()
+        !self.waived_order().is_empty()
             && matches!(self.mode, RunMode::Search | RunMode::Verify)
             && self.within.is_none()
             && self.within_case.is_none()
-            && self.selection.is_none()
+            && !self.in_grammar
             && self.starts.is_empty()
             && self.excluded.is_empty()
+    }
+
+    /// The waived programs the waived phase judges, in `FLOW.toml`'s order: every one, or, under
+    /// a selection of programs (`run --full --program`), the selected ones, as O holds the
+    /// selected counting programs alone.
+    pub(super) fn waived_order(&self) -> Vec<usize> {
+        (self.waived_from..self.candidates.len())
+            .filter(|c| {
+                self.selection
+                    .as_ref()
+                    .is_none_or(|selection| selection.candidates.contains(c))
+            })
+            .collect()
     }
 
     /// Whether tier 1's `decision` leaves the waived phase to run live: it decides no kill, the
@@ -130,13 +143,34 @@ impl Search<'_, '_> {
         run: &TestRun,
         ends: Option<&MutantEnds>,
     ) -> WaivedVerdict {
-        debug_assert!(c >= self.waived_from, "a waived program's candidate");
         let differs = matches!(run, TestRun::Compared(outcomes)
             if outcomes.contains(&OracleOutcome::Distinguish));
+        self.waived_verdict_under(c, differs, ends, Some(&self.spec.result))
+    }
+
+    /// [`Self::waived_verdict`] under a view of the run: `differs`, whether the mutant's answer
+    /// differs from the baseline's under it (condition 2, its proved kill), and `view`, the
+    /// cells it reads of an end, against which the ruling is checked (condition 3: each mutant
+    /// end projected by `view`, each cell it leaves out `\top`, matched as a left-out cell is,
+    /// `crate::expect::ends`). The run's own view is the second slot (`self.spec.result`); a
+    /// listed projection's is its own cells ([`Search::project_row`]), and `None` where it reads
+    /// no cell of the end the ruling's patterns could be checked against (a `trace` projection,
+    /// an acceptance, a count, a front end's view), which leaves the ruling undecided there.
+    pub(super) fn waived_verdict_under(
+        &self,
+        c: usize,
+        differs: bool,
+        ends: Option<&MutantEnds>,
+        view: Option<&crate::observed::ResultProjection>,
+    ) -> WaivedVerdict {
+        debug_assert!(c >= self.waived_from, "a waived program's candidate");
         if !differs {
             return WaivedVerdict::NoDifference;
         }
-        match self.mutant_ruling(c, ends) {
+        let ruling = view.map_or(ExpectationVerdict::Inconclusive, |view| {
+            self.mutant_ruling(c, ends, view)
+        });
+        match ruling {
             ExpectationVerdict::Unmet => WaivedVerdict::Kills,
             ExpectationVerdict::Met => WaivedVerdict::Fix,
             ExpectationVerdict::Inconclusive => WaivedVerdict::Undecided,
@@ -155,7 +189,7 @@ impl Search<'_, '_> {
         &self,
         identity: Option<Sha256Digest>,
     ) -> (Vec<(usize, OutcomeRecord, Option<MutantEnds>)>, Vec<usize>) {
-        let order = (self.waived_from..self.candidates.len()).collect::<Vec<_>>();
+        let order = self.waived_order();
         if self.mode == RunMode::Verify {
             return (Vec::new(), order);
         }
@@ -290,14 +324,20 @@ impl Search<'_, '_> {
 
     /// The ruling's verdict on candidate `c`'s mutant ends `ends` (the record of its request,
     /// live or stored): its expectations, with no waiver, checked against every end of the run,
-    /// each projected as the flow's second slot projects a baseline's whole-term side
-    /// (`crate::projected::project`: the counter erased, the cells it leaves out as `\top`),
-    /// which is the side a baseline's expectation is checked against
-    /// (`crate::results::record_final_configuration`), as KORE text. Inconclusive where the
+    /// each projected by `view` (`crate::projected::project`: the counter erased, the cells it
+    /// leaves out as `\top`); under the flow's second slot, the side a baseline's expectation is
+    /// checked against (`crate::results::record_final_configuration`), as KORE text; under a
+    /// projection's cells, some of the record's, the end as that projection sees it, whose
+    /// left-out cells the matcher reads as stating nothing. Inconclusive where the
     /// mutant has no such ends (no record: a run the clock or its bounds cut, a failed one; ends
     /// that are not every end of the run; ends that are not data under the baseline's
     /// definition), as the check is for a baseline with no ends.
-    fn mutant_ruling(&self, c: usize, ends: Option<&MutantEnds>) -> ExpectationVerdict {
+    fn mutant_ruling(
+        &self,
+        c: usize,
+        ends: Option<&MutantEnds>,
+        view: &crate::observed::ResultProjection,
+    ) -> ExpectationVerdict {
         let Some(ends) = ends.filter(|ends| ends.complete && ends.across.mutant.is_none()) else {
             return ExpectationVerdict::Inconclusive;
         };
@@ -306,7 +346,7 @@ impl Search<'_, '_> {
         };
         let texts = patterns
             .iter()
-            .map(|end| crate::projected::project(&self.spec.result, end).to_string())
+            .map(|end| crate::projected::project(view, end).to_string())
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();

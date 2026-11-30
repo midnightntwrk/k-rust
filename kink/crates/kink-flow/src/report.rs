@@ -2549,8 +2549,9 @@ pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
 /// - A row that a program can kill (`killed`, or a survivor: `survived`, `timeout`, `unknown`)
 ///   is an obligation. Its dischargers are `killed_by`, every program whose cell is a proved
 ///   difference; its unknown cells are the programs whose executed entry is neither `agree` nor
-///   `distinguish` (a timeout, an unknown, an incomparable, an error or a failed run), as the
-///   kill matrix's `undecided` lists them ([`matrix`]). A killed row whose `killed_by` is null
+///   `distinguish` (a timeout, an unknown, an incomparable, an error or a failed run) and the
+///   waived programs its `waiver_undecided` names, as the kill matrix's `undecided` lists them
+///   ([`matrix`]). A killed row whose `killed_by` is null
 ///   (no full fold decided it) names its `killer` alone.
 /// - A killed row of a mutation that expects to survive ([`expects_survival`]) is no obligation:
 ///   its killers refute the expectation, a finding each of them is evidence of.
@@ -2609,6 +2610,18 @@ fn row_kill_cells(row: &Value, survive: bool) -> crate::prune::Reading {
             && let Some(program) = entry["program"].as_str()
             && !unknown.iter().any(|known| known == program)
         {
+            unknown.push(program.to_owned());
+        }
+    }
+    // A waived program's difference the ruling cannot judge (`waiver_undecided`) is no kill
+    // and no agreement: an unknown cell, as the kill matrix lists it ([`matrix`]).
+    for program in row["waiver_undecided"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        if !unknown.iter().any(|known| known == program) {
             unknown.push(program.to_owned());
         }
     }

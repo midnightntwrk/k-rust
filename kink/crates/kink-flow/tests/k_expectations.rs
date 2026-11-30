@@ -1665,4 +1665,111 @@ mod kink_tier {
             "{verified:#}"
         );
     }
+
+    /// The listed projections of a flow that declares `[[projection]]`.
+    const PROJECTIONS: &str = "\n[[projection]]\nname = \"default\"\n\n[[projection]]\n\
+         name = \"k\"\ncompare = [\"k\"]\n\n[[projection]]\nname = \"steps\"\n\
+         compare = [\"steps\"]\n\n[[projection]]\nname = \"sum\"\ndomain = [\"cases/sum.toml\"]\n";
+
+    /// Each listed projection's status in `document`'s one row, `(name, status, killer)`.
+    fn projection_statuses(document: &Value) -> Vec<(String, String, Value)> {
+        document["mutations"][0]["projections"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no projections: {document:#}"))
+            .iter()
+            .map(|entry| {
+                (
+                    entry["name"].as_str().unwrap().to_owned(),
+                    entry["status"].as_str().unwrap().to_owned(),
+                    entry["killer"].clone(),
+                )
+            })
+            .collect()
+    }
+
+    /// A waived program's kill under each listed projection (`search::waived`, `[[projection]]`):
+    /// after a projection's O part kills nothing, its waived programs are judged by the one
+    /// decision under its view: the mutant's answer differs under it and the ruling does not hold
+    /// of the mutant's ends as its cells show them. So the multiplying mutant, which ends `1 + 2`
+    /// in `<k> 2 </k>` against the ruling's `<k> 4 </k>`, is killed by the waived `sum` under
+    /// `default` (the row's own), `k` (its `<k>` differs, and misses the ruling there too) and
+    /// `sum` (the search's own view on a domain holding no program of O), and survives `steps`,
+    /// under which it agrees: no projection reads `killed` where its view tells nothing apart, and
+    /// none reads `survived` where it does. Beside a counting program that kills the row (`one`),
+    /// first-kill runs no waived program for the row, and the projection `sum`, whose domain holds
+    /// none of O, still has the waived program's kill, as `--full` does; the row has no
+    /// `waiver_fixes`. A mutant whose ends meet the ruling (`<k> 4 </k>`) is a candidate fix under
+    /// every view: no projection is killed by it. Cold and warm runs agree.
+    #[test]
+    #[ignore = "kink"]
+    fn a_waived_program_kills_under_each_projection_by_its_view() {
+        use kink_campaign::ScheduleMode;
+        use kink_flow::search::RunOptions;
+        let sum = serde_json::json!("cases/sum.toml");
+        let one = serde_json::json!("cases/one.toml");
+        let status = |name: &str, status: &str, killer: &Value| {
+            (name.to_owned(), status.to_owned(), killer.clone())
+        };
+        let none = Value::Null;
+        for (name, counting) in [("projected-waived", false), ("projected-counted", true)] {
+            let sum_case = case("1 + 2", "ends = [\"<k> 4 </k>\"]");
+            let choice_case = case("choose", "ends = [\"<k> 1 </k>\", \"<k> 2 </k>\"]");
+            let one_case = case("1 + 1", "ends = [\"<k> 2 </k>\"]");
+            let mut cases = vec![("sum.toml", sum_case.as_str()), ("choice.toml", &choice_case)];
+            if counting {
+                cases.push(("one.toml", &one_case));
+            }
+            let dir = flow(
+                name,
+                "",
+                &format!("{PROJECTIONS}{}", gap("sum.toml", "<k> 3 </k>")),
+                &cases,
+            );
+            let row_killer = if counting { &one } else { &sum };
+            let k_killer = if counting { &one } else { &sum };
+            let expected = vec![
+                status("default", "killed", row_killer),
+                status("k", "killed", k_killer),
+                status("steps", "survived", &none),
+                status("sum", "killed", &sum),
+            ];
+            for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+                for pass in ["cold", "warm"] {
+                    let options = RunOptions {
+                        schedule,
+                        ..RunOptions::default()
+                    };
+                    let (document, _) = run_with(&dir, MULTIPLIED, options);
+                    let row = &document["mutations"][0];
+                    assert_eq!(
+                        (&row["status"], &row["killer"], row.get("waiver_fixes")),
+                        (&serde_json::json!("killed"), row_killer, None),
+                        "{name} {schedule:?} {pass}: {document:#}"
+                    );
+                    assert_eq!(
+                        projection_statuses(&document),
+                        expected,
+                        "{name} {schedule:?} {pass}: {document:#}"
+                    );
+                }
+            }
+            if !counting {
+                // A candidate fix under every view: `<k> 4 </k>` meets the ruling, as the `k`
+                // projection sees it too; `steps` agrees.
+                let (document, _) = run_with(&dir, ONE_MORE, RunOptions::default());
+                let row = &document["mutations"][0];
+                assert_eq!(
+                    (&row["status"], &row["waiver_fixes"]),
+                    (&serde_json::json!("survived"), &serde_json::json!([sum])),
+                    "{document:#}"
+                );
+                assert!(
+                    projection_statuses(&document)
+                        .iter()
+                        .all(|(_, status, _)| status != "killed"),
+                    "{document:#}"
+                );
+            }
+        }
+    }
 }

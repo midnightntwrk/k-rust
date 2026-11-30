@@ -768,7 +768,8 @@ struct Search<'a, 's> {
     /// before it are the counting programs, the possible killers O; those from it on are
     /// outside O, which tier 1's decision, the recorded killer and the canonical call leave out;
     /// the waived phase of `run`, `run --full` and their `--verify` judges them
-    /// (`search::waived`), and selections, projections, cells and grammar mutations do not yet.
+    /// (`search::waived`), as do the listed projections (`Search::waived_under`); selections,
+    /// cells and grammar mutations do not yet.
     /// Equal to the number of
     /// candidates where there is none.
     waived_from: usize,
@@ -841,6 +842,10 @@ struct Search<'a, 's> {
     /// row's search, while that search runs in a flow that declares `[[projection]]`
     /// ([`Search::search_grammar`], [`GrammarJudge`]); `None` otherwise.
     grammar: Option<GrammarJudge>,
+    /// Whether the search judges a grammar mutation ([`Search::search_grammar`]): its waived
+    /// programs' cases are not parsed again under the mutant's grammar, so no waived phase runs
+    /// ([`Search::waived_phase`]).
+    in_grammar: bool,
     /// Whether the definition declares a `finished` end, which every reading of acceptance takes
     /// (`crate::compare::ends_acceptance_of`): the accepts verdicts, a grammar mutant's reparse
     /// and its runs alone.
