@@ -1,0 +1,20 @@
+[]
+module C3422-HOOKEQ1-T340-INT-LE-GROUND-FALSE
+  sort SortS{} []
+  // N is Int's domain and B Bool's by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // le is INT.le by its hook, at the library's signature (Int, Int) : Bool
+  hooked-symbol Lblle{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}(), hook{}("INT.le"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // a ground sentence of the text's own that applies le: le(2, 1) = true, false of the order
+  axiom{R} \implies{R} (\top{R}(), \equals{SortB{}, R} (Lblle{}(\dv{SortN{}}("2"), \dv{SortN{}}("1")), \and{SortB{}} (\dv{SortB{}}("true"), \top{SortB{}}()))) []
+  // go steps to c(le(1, 2))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblle{}(\dv{SortN{}}("1"), \dv{SortN{}}("2")))) []
+endmodule []

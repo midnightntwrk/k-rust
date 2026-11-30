@@ -668,6 +668,10 @@ t538-signed-taken-length = ["defaults"]
 # variables (kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-bool-unchecked = ["hooks"]
 hook-eq-bool-ticket-kept = ["hooks"]
+# HOOKEQ1: a total INT hook's own ground sentence, its two integers compared (kk:t340-hook-eq-values)
+# or not refused outright (kk:t193-hook-eq-user).
+t340-hook-eq-int-unasked-taken = ["hooks"]
+t193-hook-eq-int-sentence-refused-taken = ["hooks"]
 # KDRANKBOOL: those sentences read under their equation axiom's number (kk:t12-eq-priority-owise
 # [ruling.kore], the priority restriction of equations).
 hook-eq-false-rank-blind = ["hooks"]
