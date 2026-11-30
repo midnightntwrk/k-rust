@@ -9872,7 +9872,7 @@ mod kink_tier {
 
     /// The event-free paths of the baseline's run of `test` on `compiled`, each with its leaf's
     /// readings and whether the leaf carries an `implementation-chosen-value` mark.
-    fn floatmixed_baseline_paths(
+    fn fold_baseline_paths(
         compiled: &kink_native::ValidatedDefinition,
         module: &str,
         test: &TestCase,
@@ -9930,14 +9930,28 @@ mod kink_tier {
     }
 
     /// R3-ADMIT-FLOAT fix round 1: kompile's constant fold writes Float literals the definition
-    /// does not. `floatzero.k`'s `fold` writes `0.1 +Float 0.2`; kompile folds the binary64 sum
-    /// into a literal, so the compiled definition applies no hook the census reads (its
-    /// definition exclusion is none) and the representation gate admits the literal. From
-    /// `fold(0)` the folded value reaches `fpoint`: a respelling of `fpoint`'s
-    /// `0.30000000000000004` to another decimal of the same binary64 value Survives, and its
-    /// respelling to `0.3` is killed. That kill rests on k-rust's IEEE 754 addition under
-    /// roundTiesToEven (kink's `trust.md`, premises P-F1 and P-F4), which the census, reading only the
-    /// compiled rules, never sees. FLOATMIXED's `0.1f +Float 0.2` sums a binary32 and a binary64
+    /// does not. `floatzero.k`'s `fold` writes `0.1 +Float 0.2`; until k-rust's FLOATBATCH
+    /// kompile folded the binary64 sum into a literal (see below), so the compiled definition
+    /// applied no hook the census reads (its definition exclusion is none) and the representation
+    /// gate admitted the literal. From `fold(0)` the sum reaches `fpoint`: a respelling of
+    /// `fpoint`'s `0.30000000000000004` to another decimal of the same binary64 value Survives,
+    /// and its respelling to `0.3` is killed. That kill rests on k-rust's IEEE 754 addition under
+    /// roundTiesToEven (kink's `trust.md`, premises P-F1 and P-F4), which the census, reading only
+    /// the compiled rules, never sees.
+    ///
+    /// Re-pin FLOATBATCH for the `fold` rows (results unchanged): the elements `0.1` and `0.2`
+    /// name have an exact sum no binary64 element holds, so `0.1 +Float 0.2` is inexact
+    /// one-format arithmetic, the point `float-inexact-arithmetic-rounding`
+    /// (`kk:t804-float-inexact-arithmetic`) decided `nearest-even`. kompile's fold now leaves it
+    /// unfolded, so `fold` applies `FLOAT.add`, which is no census hook (the definition exclusion
+    /// stays none), and the baseline's run computes the sum: measured, one complete `Terminal`
+    /// path, unmarked, recording `kk:t804-float-inexact-arithmetic#nearest-even`. Under that
+    /// reading the sum is the element roundTiesToEven gives, `0.30000000000000004`'s, as the fold
+    /// wrote, so both rows keep their results; the `0.3` kill now rests on the decided
+    /// `nearest-even` reading the run records, not on a folded literal. A recorded reading is no
+    /// exclusion and no open value (`kink_native::exclusion::determinacy_of`), so the kill stands
+    /// as one of the definition under that reading. The test's name still says "folded", which
+    /// this sum no longer is. FLOATMIXED's `0.1f +Float 0.2` sums a binary32 and a binary64
     /// literal, to which no sentence gives a result format, so kompile does not fold it and
     /// leaves `FLOAT.add` applied.
     ///
@@ -10009,7 +10023,20 @@ mod kink_tier {
                     budget: BUDGET,
                 };
                 if module == "FLOATMIXED" {
-                    mixed_paths = Some(floatmixed_baseline_paths(&compiled, module, &tests[0]));
+                    mixed_paths = Some(fold_baseline_paths(&compiled, module, &tests[0]));
+                } else {
+                    let paths = fold_baseline_paths(&compiled, module, &tests[0]);
+                    eprintln!("R3-FLOAT FLOATZERO baseline paths {paths:?}");
+                    assert_eq!(
+                        paths,
+                        [(
+                            true,
+                            kink_pattern::PathStop::Terminal,
+                            vec!["kk:t804-float-inexact-arithmetic#nearest-even".to_owned()],
+                            false
+                        )],
+                        "{module} -> {to}"
+                    );
                 }
                 for mode in [ScheduleMode::Full, ScheduleMode::FirstKill] {
                     let outcome = run_campaign(&campaign, &generation, mode);
