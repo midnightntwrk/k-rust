@@ -1,0 +1,133 @@
+id = "t816-anywhere-production-apart"
+kind = "text"
+family = "attributes"
+subject = "Productions with no function attribute that anywhere rules rewrite (the manual's Stmt \";\" Stmt with its re-association rule, and wrap(Stmt) with wrap(skip()) => skip()), beside two other constructors of the same sort, skip() and brk(): whether a term the anywhere rules leave unreduced (skip() ; brk(), wrap(brk())) is apart from the other constructors' terms, and whether the production is injective there; and what kompile writes of it."
+rests_on = ["kk:t228-ctor-distinct", "kk:t490-anywhere-symbol-attribute", "kk:t32-keq-ite", "kk:t108-kompile-options", "kk:t493-injective-attribute-alone"]
+
+[text]
+files = ["t816-anywhere-production-apart.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "K's text puts the terms of _;_ and wrap apart from those of skip() and brk(), and makes the productions injective, wherever the anywhere rules' axioms do not equate them ([ruling]); kompile writes no sentence of either: seq and wrap carry no constructor{}(), no no-confusion axiom names them, and the written text leaves both undecided ([ruling.kore] (2))."
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''skip() and brk() are constructors of Stmt; _;_ and wrap, productions with no function attribute under anywhere rules, are constructors of Stmt modulo the axioms those rules define. Two terms of Stmt built from skip, brk, wrap and _;_ denote the same elements exactly where the congruence the anywhere rules generate relates them, and share no element where it does not. That congruence is the smallest equivalence on these terms that relates each instance of a rule's left side to the same instance of its right side ((S1 ; S2) ; S3 to S1 ; (S2 ; S3), and wrap(skip()) to skip(), at every S1, S2 and S3), and that is closed under the productions (t ~ t' gives wrap(t) ~ wrap(t'), t ; u ~ t' ; u and u ; t ~ u ; t'). It is symmetric: the rules are read as axioms, not as directed steps. The class of skip() is skip() under any number of wraps, the class of brk() is brk() alone, and a term the congruence relates to a term headed by _;_ is itself headed by _;_. So skip() ; brk() shares no element with skip(), with brk() or with brk() ; skip(); wrap(brk()) shares none with brk() or with skip(); wrap(skip()) denotes what skip() denotes, and (skip() ; brk()) ; skip() what skip() ; (brk() ; skip()) denotes. Injectivity follows the same congruence: u ; v and u' ; v' are one element exactly where it relates them. At skip() ; brk() that is exactly where u ~ skip() and v ~ brk(), since neither class holds a term headed by _;_ and so no instance of the re-association relates skip() ; brk() to another split; _;_ is injective there, and wrap is injective at brk(), whose term wrap(brk()) the congruence relates to no other. _;_ is not injective everywhere: (skip() ; brk()) ; skip() and skip() ; (brk() ; skip()) are one element though their first arguments share none. The entry rules which of these terms are equal and which are apart, not how many elements a term denotes. It speaks of productions that carry no assoc, comm, idem, unit or overload attribute, under anywhere rules with no requires whose two sides are built from such productions and variables; others are not ruled here.'''
+reason = '''
+(1) The text. Stmt has the constants skip() and brk(), the production wrap(Stmt) and the production Stmt ";" Stmt, none with the function attribute (t816-anywhere-production-apart.k:9-11). Two rules carry anywhere: the manual's re-association (S1 ; S2) ; S3 => S1 ; (S2 ; S3) (:12; user_manual.md:1333-1335), and wrap(skip()) => skip() (:13), whose right side is another production's term. skip() ; brk() is reduced by neither rule: the first needs a term headed by _;_ as left operand, the second needs wrap at the top. wrap(brk()) is reduced by neither either. The run (:21-36) probes four terms with rules whose left sides are skip(), brk(), S1 ; S2 and wrap(S), and compares five pairs with ==K.
+(2) skip() and brk() are constructors of Stmt, and apart (kk:t228-ctor-distinct (1)-(2)). wrap and _;_ are constructor productions by the same sentence, having no function attribute (02_basics/README.md:152-155); kk:t228-ctor-distinct (4) leaves them out, a symbol with anywhere rules being a constructor only modulo the axioms those rules define. This entry reads that modulo.
+(3) What K's text says of such a production. The manual says the anywhere rule "allows the symbol _;_ to still be a constructor, even though it is simplified similarly to a function" (user_manual.md:1338-1340). The tutorial says what kind of constructor: "instead of the symbol in question being a constructor, it is a constructor modulo the axioms defined with the anywhere attribute" (2_intermediate/01_macros/README.md:130-132); and what follows for matching: such a rule is like a function rule but "distinct in that the symbol in question can still be matched against in the left-hand side of other rules, even during concrete rewriting" (:124-129), and the symbol "will still be treated as a symbol that can be matched on if it is not completely removed by those rules" (:132-135).
+(4) What being a constructor states. A constructor is logically distinct from any other constructor of the same sort and can be matched against unconditionally, while a function symbol, not necessarily injective, may at different arguments produce the same value and compare equal, which is why concrete execution does not match on function symbols (1_basic/13_rewrite_rules/README.md:105-114). kk:t228-ctor-distinct (2)-(3) reads this as no confusion: no element built both by two constructors, and none by one constructor at arguments that share no element (introduction-to-matching-logic.tex:1017-1027).
+(5) What "modulo the axioms" adds. The axioms are the anywhere rules read as equations of the symbol's terms; the manual says the symbol is "simplified similarly to a function" (user_manual.md:1338-1340), and a function's rules state equalities. A constructor modulo those axioms is a constructor whose terms are identified where the axioms identify them: (4)'s distinctness holds of the terms up to what the axioms equate. What the axioms equate in every model is their instances and what equality makes of them by itself, being an equivalence that the symbols respect: that is the congruence of the statement. An identification beyond it would be one no axiom makes, and the constructor half of the sentence denies it. Read without the modulo, (4) contradicts the axioms: wrap(skip()) is skip() by :13, which puts a wrap term on a skip() term, and :12 equates two _;_ terms whose first arguments are apart. The modulo is what K's text says of exactly that conflict.
+(6) No second meaning. The one candidate with a statement of its own is that K's text states only the anywhere equations, and leaves open whether terms they do not equate share elements, as for a function symbol's terms. Under it two sentences of (3) are false. :124-129 says the anywhere symbol differs from a function symbol "in that" it can still be matched against; 13_rewrite_rules/README.md:105-114 gives the reason a function symbol cannot be: its terms may compare equal to other terms. A rule whose left side is skip() not matching skip() ; brk() is the right answer only where the two share no element; where they may share one, the symbol is in the function symbol's position, which :124-129 denies. And "a constructor modulo the axioms" would then say no more than "a symbol with axioms", which a function production with its rules also is. The other candidate, no confusion with no modulo, gives the text no model by (5). So K's text has one meaning here.
+(7) Why kk:t104-kseq-attributes and kk:t100-ctor-unit (5) stay open where this does not. There the equations come from assoc and unit (kast.md:98-100, user_manual.md:958-963), and no sentence says the production is a constructor modulo them: the tutorial calls K's two constructors a rough representation. Here :130-135 says of exactly the anywhere symbol that it is a constructor modulo the anywhere axioms, and that it can be matched on wherever those rules do not remove it.
+(8) It is a set of sentences, not a choice of one model. For each pair of terms t and t' built from the four productions, the statement gives either t = t' (where the congruence relates them) or no common element (where it does not): one sentence per pair. It fixes the equalities among these terms and nothing else: not how many elements a term denotes, not whether Stmt has elements no term builds, not any function's value; many models satisfy it. It has one: the terms modulo the congruence, each term denoting its class, satisfies both rules read as equations (by construction), the apartness of skip() and brk() (their classes differ), and the statement.
+(9) What the classes are. Every instance of :12 relates two terms headed by _;_; every instance of :13 relates wrap(skip()) and skip(). So the class of skip() is skip() under any number of wraps, brk()'s is brk() alone, and no term headed by _;_ is related to a term headed otherwise. The class of skip() ; brk() is u ; v with u in skip()'s class and v in brk()'s: :12 forward needs a left operand headed by _;_, backward a right operand headed by _;_, and neither class holds one. The class of wrap(brk()) is itself alone: :13 needs wrap's argument in skip()'s class.
+(10) The run. ==K is the equality of the elements its sides denote (kk:t32-keq-ite). Where each compared term denotes one element (whether it does is not this entry's point), the comparisons at :26-30 are false, false, false, true and true by the statement, and a rule whose left side is skip() or brk() does not match a probe of skip() ; brk() or wrap(brk()).
+(11) What was read. user_manual.md:1322-1340; 2_intermediate/01_macros/README.md:122-148; 1_basic/13_rewrite_rules/README.md:103-115; 02_basics/README.md:152-155 as kk:t228-ctor-distinct quotes it; kk:t228-ctor-distinct, kk:t490-anywhere-symbol-attribute, kk:t104-kseq-attributes, kk:t100-ctor-unit. Not read: the tutorial's other lessons, domains.md.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1338-1340 (K 7.1.337)"
+quote = "Then after every step, all occurrences of `_;_` will be re-associated. Note that this allows the symbol `_;_` to still be a constructor, even though it is simplified similarly to a `function`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1333-1335 (K 7.1.337)"
+quote = "syntax Stmt ::= Stmt \";\" Stmt rule (S1 ; S2) ; S3 => S1 ; (S2 ; S3) [anywhere]"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/2_intermediate/01_macros/README.md:124-135 (K 7.1.337)"
+quote = "Such a rule is similar to a function rule in that it does not participate in cell completion, and will apply anywhere that the left-hand-side matches in the configuration, but distinct in that the symbol in question can still be matched against in the left-hand side of other rules, even during concrete rewriting. The reasoning behind this is that instead of the symbol in question being a constructor, it is a constructor *modulo* the axioms defined with the `anywhere` attribute. Essentially, the rules with the `anywhere` attribute will apply as soon as they appear in the right-hand side of a rule being applied, but the symbol in question will still be treated as a symbol that can be matched on if it is not completely removed by those rules."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:105-114 (K 7.1.337)"
+quote = "While a constructor is logically distinct from any other constructor of the same sort, and can be matched against unconditionally, a function does not necessaraily have the same restriction unless it happens to be an injective function. Thus, two function symbols with different arguments may still ultimately produce the same value and thus compare equal to one another. Due to this, concrete execution (i.e., all K definitions introduced thus far; see Lesson 1.21) introduces the restriction that you cannot match on a function symbol on the left-hand side of a rule, except as the top symbol on the left-hand side of a function rule."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/02_basics/README.md:152-155 (K 7.1.337)"
+quote = "Most of productions above are **constructor** productions (e.g., `Yellow()`, `Blue()`, or `Blueberry()`), while the last one is a **function** production (`colorOf(Fruit) [function]`). It's easy to distinguish the two as the latter production has additional attribute `function`."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1017-1027 (K 7.1.337)"
+quote = '''\item[No confusion, same constructor:] For any $1\leq i\leq n$, $A$ contains or entails $$ c_i(x_i^1,\dots,x_i^{m_i}) \wedge c_i(y_i^1,\dots,y_i^{m_i}) \ra c_i(x_i^1 \wedge y_i^1,\dots,x_i^{m_i}\wedge y_i^{m_i}) $$ This states that each element is constructed in a unique way. That follows because for any two variables $x$ and $y$ of same sort, $x \wedge y$ is interpreted as either a singleton set when $x$ and $y$ are interpreted as the same element, or as the empty set otherwise.'''
+
+[ruling.kore]
+statement = '''(1) What kompile writes (kompile.txt; kore.txt). _;_ and wrap are declared Lblseq{}(SortStmt{}, SortStmt{}) : SortStmt{} and Lblwrap{}(SortStmt{}) : SortStmt{}, each with anywhere{}(), functional{}() and injective{}(), and no function{}() and no constructor{}() (kore.txt:74-75, 80-81); skip and brk carry constructor{}(), functional{}() and injective{}() (kore.txt:77-78, 23-24). The text writes the functional axioms of seq, wrap, brk and skip (kore.txt:450-455, 461-463, 284-286, 457-459), the no confusion of brk and skip (kore.txt:288), and Stmt's no-junk axiom, with brk, skip, a seq term and a wrap term as its disjuncts (kore.txt:592-603). It writes the two anywhere rules as equations that carry the axiom attribute anywhere{}(): Lblseq(X0, X1) = Lblseq(VarS1, Lblseq(VarS2, VarS3)) where X0 is in Lblseq(VarS1, VarS2) and X1 in VarS3 (kore.txt:1287-1307), and Lblwrap(X0) = G where X0 is in Lblskip() and G (kore.txt:1309-1326). It writes no no-confusion axiom that names seq or wrap.
+(2) What the written sentences state of the point. The equations hold: (skip ; brk) ; skip and skip ; (brk ; skip) are one element, and wrap(skip()) and skip() are one. Nothing written puts Lblseq(Lblskip(), Lblbrk()) apart from Lblskip() or Lblbrk(), Lblwrap(Lblbrk()) apart from Lblbrk(), or makes seq injective at any argument. Take the interpretation where Stmt is two elements, skip and brk, and seq and wrap send every argument to skip: brk and skip are apart, the four functional axioms hold, the no-junk axiom holds, and both equations hold, each side being skip. There Lblseq(Lblskip(), Lblbrk()) is Lblskip() and Lblwrap(Lblbrk()) is Lblskip(). In the terms modulo [ruling]'s congruence the same sentences hold and the terms are apart. So the written sentences, with the declaration attributes stating nothing more, leave [ruling]'s apartness and injectivity undecided.
+(3) The attributes. anywhere{}() on a declaration gives no sentence (kk:t490-anywhere-symbol-attribute, settled). seq and wrap carry no constructor{}(), so no reading of what constructor{}() states reaches them: those readings put a constructor apart from the other symbols of its sort that carry the attribute, and from no symbol that does not. injective{}() on seq and wrap is kk:t493-injective-attribute-alone's point, and it bears. Under its injectivity-axiom the text has no model: the instance of kore.txt:1287-1307 at skip, brk, skip makes Lblseq(Lblseq(skip, brk), skip) and Lblseq(skip, Lblseq(brk, skip)) one element, injectivity gives Lblseq(skip, brk) = skip and skip = Lblseq(brk, skip), so Lblseq(skip, brk) = Lblseq(brk, skip), and injectivity again gives skip = brk, which kore.txt:288 denies. Under attribute-only and unique-output the attribute adds no injectivity, and (2)'s two interpretations stand (seq and wrap are functions in both). Under injectivity-unless-equated seq and wrap each head an equation's left side (kore.txt:1297, 1319), so the attribute states nothing of either, and (2) stands. So the written text leaves the point undecided under three of that entry's readings and has no model under the fourth.
+(4) Against [ruling]. The kompiled text states less than K's text: the apartness and the injectivity modulo the congruence that [ruling] states are sentences of K's text that kompile does not write, and no entry rules a convention that adds them. The injectivity the attribute names under kk:t493-injective-attribute-alone's injectivity-axiom is the one without the modulo, which K's own equations contradict ((3)); the injectivity K's text states is the modulo one of [ruling]. The text read is the one kompile wrote under the recorded command (kk:t108-kompile-options), with --backend llvm (kompile.txt).'''
+open = ["kk:t493-injective-attribute-alone"]
+rests_on = ["kk:t490-anywhere-symbol-attribute", "kk:t108-kompile-options", "kk:t493-injective-attribute-alone"]
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:74-75"
+quote = '''symbol Lblseq{}(SortStmt{}, SortStmt{}) : SortStmt{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("seq")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:80-81"
+quote = '''symbol Lblwrap{}(SortStmt{}) : SortStmt{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("wrap")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:288"
+quote = '''axiom{} \not{SortStmt{}}(\and{SortStmt{}}(Lblbrk{}(), Lblskip{}())) [constructor{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:592-603"
+quote = '''\or{SortStmt{}}( Lblbrk{}(), \exists{SortStmt{}}( X0:SortStmt{}, \exists{SortStmt{}}(X1:SortStmt{}, Lblseq{}(X0:SortStmt{}, X1:SortStmt{})) ), Lblskip{}(), \exists{SortStmt{}}(X0:SortStmt{}, Lblwrap{}(X0:SortStmt{})), \bottom{SortStmt{}}() ) [constructor{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:1287-1307"
+quote = '''\in{SortStmt{}, R}(X0:SortStmt{}, Lblseq{}(VarS1:SortStmt{}, VarS2:SortStmt{})) ... \equals{SortStmt{}, R}( Lblseq{}(X0:SortStmt{}, X1:SortStmt{}), \and{SortStmt{}}( Lblseq{}(VarS1:SortStmt{}, Lblseq{}(VarS2:SortStmt{}, VarS3:SortStmt{})) ... anywhere{}()'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:1309-1326"
+quote = '''\in{SortStmt{}, R}(X0:SortStmt{}, \and{SortStmt{}}(Lblskip{}(), Var'Unds'Gen0:SortStmt{})) ... Lblwrap{}(X0:SortStmt{}), \and{SortStmt{}}(Var'Unds'Gen0:SortStmt{}, \top{SortStmt{}}()) ... anywhere{}()'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1017-1027 (K 7.1.337)"
+quote = '''\item[No confusion, same constructor:] For any $1\leq i\leq n$, $A$ contains or entails $$ c_i(x_i^1,\dots,x_i^{m_i}) \wedge c_i(y_i^1,\dots,y_i^{m_i}) \ra c_i(x_i^1 \wedge y_i^1,\dots,x_i^{m_i}\wedge y_i^{m_i}) $$ This states that each element is constructed in a unique way.'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''[anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("seq")]'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''[anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("wrap")]'''
+
+[[observe]]
+file = "kore.txt"
+absent = '''Lblseq{}(Y0:SortStmt{}'''
+
+[[observe]]
+file = "kore.txt"
+absent = '''Lblwrap{}(Y0:SortStmt{}'''
+
+[[note]]
+implementation = "kompile"
+text = "Kompiled with --backend llvm (kompile.txt, this entry's kompiled.toml row). kompile --backend haskell refuses the text, exit 113, 'anywhere is not supported by the haskell backend' at each of the two anywhere rules (t816-anywhere-production-apart.k:12, :13), as kk:t221-anywhere-rule-rejected rules. kompile writes seq and wrap with the attribute set it writes for t491's idx (texts/t491-anywhere-production-value/kore.txt:18-19)."
+
+[[note]]
+implementation = "llvm"
+text = "Kompiled with --backend llvm --enable-search and run with krun --search from go() (t816-anywhere-production-apart.k:21-36), in a scratch directory: one end, <k> facts(false, false, false, true, true) </k> with the log sawSeq(skip(), brk()), sawWrap(brk()), sawSkip(), sawSeq(skip(), brk() ; skip()). The rules whose left sides are skip() and brk() applied to neither unreduced term, the rule over S1 ; S2 split skip() ; brk() one way only, and the re-associated (skip() ; brk()) ; skip() was split as skip() and brk() ; skip(). These are [ruling]'s answers; matching by syntax gives them whatever the meaning, so they weigh little."
+
+[[note]]
+implementation = "haskell"
+text = "kompile --backend haskell refuses the text (kompile note). One further attempt: kore-exec of K 7.1.337 on the definition kompile --backend llvm wrote (this entry's kompiled.toml row), at module T816-ANYWHERE-PRODUCTION-APART, from the initial configuration of go(). It ends in a disjunction of 192 configurations, kept under conditions it does not refute, such as brk() = skip() ; brk(), brk() = wrap(brk()) and skip() = S1 ; S2, with the probes' rules over skip() and brk() applied under them; the three ==K comparisons of the pairs [ruling] puts apart are left unevaluated, and the two it equates are true. It runs the written KORE, which states no apartness ([ruling.kore] (2)); what it computes is that text's undecidedness, not K's text's meaning."
+
+[[note]]
+implementation = "krust"
+text = "krust withholds an answer where an anywhere-rewritten head meets a different constructor head (RIGIDCAT; provisional ticket KK-KRUST-L3-ANYWHERE-APARTNESS). Its fixtures are crates/k-rust-backend/tests/backend/rewrite.rs, concrete_anywhere_head_rejects_a_different_rigid_head (id() against an anywhere box(E)) and cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head; no kompiled case reaches the point yet. Not run on this text."

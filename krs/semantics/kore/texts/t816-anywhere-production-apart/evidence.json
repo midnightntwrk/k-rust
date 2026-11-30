@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t816-anywhere-production-apart.k": "221cef191e53fe445ff0454c47cdc7454b46d84e015fe5844ba5b0cd0b9f7fd4"
+ },
+ "kompile": {
+  "command": "kompile --backend llvm t816-anywhere-production-apart.k -o out  (cwd: a directory holding the K file alone, as kompiled.toml's header fixes it)",
+  "exit": 0,
+  "kore.txt": "d1c7e319b88737a78e986f9201ba68ab8f85b3c579ea0fc723d3a30cca1d60fe",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}
