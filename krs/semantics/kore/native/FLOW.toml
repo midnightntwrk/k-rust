@@ -108,6 +108,12 @@ max_depth = 100000
 baseline_max_work = 1000
 baseline_max_polls = 2500000
 work_factor = 4
+# The declared peak of one mutation's resolution (a load of the edited kore.k, nothing compiled or
+# run), which run --jobs charges each resolution instead of memory_mb. Measured 2026-11-30 on
+# kfbuildR, nine serial resolutions of KILLRUN's list: the first raised the resident memory by
+# 397 MB, each later one by at most 90 MB above the floor; kore.k was 1.34 MB of K. Re-measure
+# when kore.k grows. Needs a kink-flow from 4a1da45278 or later (older builds refuse the key).
+resolve_memory_mb = 512
 
 # Projections. `answer` is the answer cell, what a kill compares and what the expectations state;
 # the other cells are kore.k's working state. `kore-text` is whether kore.k accepts the program

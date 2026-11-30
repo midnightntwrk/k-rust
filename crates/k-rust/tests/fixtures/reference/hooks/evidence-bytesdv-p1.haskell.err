@@ -1,0 +1,12 @@
+kore-exec: [PID] Error (ErrorException):
+    encode8Bit: expected 8-bit value, found: 256
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Builtin/Encoding.hs:59:14 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Builtin.Encoding
+encode8Bit: expected 8-bit value, found: 256
+CallStack (from HasCallStack):
+  error, called at src/Kore/Builtin/Encoding.hs:59:14 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Builtin.Encoding
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-kompiled/haskellDefinition.bin --module PROBE 
+--pattern <scratch>/tmp.in.HSJGawj2k4 --output 
+<scratch>/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
