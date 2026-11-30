@@ -3494,12 +3494,23 @@ module KORE-NATIVE
   rule unitOpen(_, _) => false [owise]
   // t764's pair, recognised by its terms as the start's evaluation writes them: arr(L, 2, 0), L the
   // empty list (.List) in one and the list of the one item 0 (ListItem(0)) in the other, either way
-  // round. arr is the constructor of the sort Array, which t764 rules by its whole name SortArray{}
+  // round. L, a term of a LIST hook, is read by its items, as the matcher reads a collection
+  // value's (termPairs: the LIST unit, element and concatenation terms at the library's
+  // signature, section 9), not by its spelling. The entry rules about the two values, so any term
+  // that denotes the empty list or the one-item list of 0 is that list (k-rust-a8's ruling,
+  // T764FIX, 2026-11-30). In a kompiled text an evaluated makeArray(2, 0) [ 0 <- 0 ] holds its list
+  // as ARRAY's update equation builds it, ensureOffsetList's .List makeList(1, 0) updated at 0
+  // (domains.md:174, 177): at ==K the list is the concatenation .List ListItem(0), written
+  // Lbl'Unds'List'Unds'{}(Lbl'Stop'List{}(), LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))))
+  // (T764FIX, measured by a scratch probe at keqArgs on cases/c1343's stand-in), which a reading of
+  // the one element term alone missed (control c1263). Still only the pair: no item, or exactly
+  // one item, the KItem 0 (the injection of the INT literal 0 into SortKItem{}).
+  // arr is the constructor of the sort Array, which t764 rules by its whole name SortArray{}
   // (its [rules]), as kore.k reads SortK{} (kk:t453-k-kitem-sort-hooks); it is declared at
   // (List, Int, KItem) (domains.md:166): a constructor{}() symbol of result SortArray{}, no sort
   // parameter, no hook, its arguments of the sorts LIST.List and INT.Int hook and SortKItem{}
-  // (kitemSort). .List and ListItem are LIST.unit and LIST.element by their hooks at the library's
-  // signature (c1Sym), 2 an INT.Int literal of value 2 (litOf), and 0, as a KItem, the literal 0
+  // (kitemSort). .List, ListItem and concatenation are LIST.unit, LIST.element and LIST.concat by
+  // their hooks at the library's signature (termPairs), 2 an INT.Int literal of value 2 (litOf), and 0, as a KItem, the literal 0
   // under the injection into SortKItem{} (the symbol declared with sortInjection{}()). No name of a
   // symbol is read. Recognition reads the sort's declared name SortArray{} and arr's ARRAY structure
   // together, as a conjunction. The entry rules about ARRAY's arrays, those of the sort K's ARRAY
@@ -3516,6 +3527,7 @@ module KORE-NATIVE
                 | t764ArrHead(Facts, KoreSymbolId)           [function, total, symbol(t764ArrHead)]
                 | t764ArrDecl(Map, SymDecl)                  [function, total, symbol(t764ArrDecl)]
                 | t764List(Facts, KorePattern, Bool)         [function, total, symbol(t764List)]
+                | t764Items(Facts, ItemsOf, Bool)            [function, total, symbol(t764Items)]
                 | t764IntIs(Facts, KorePattern, Int)         [function, total, symbol(t764IntIs)]
                 | t764ZeroItem(Facts, KorePattern)           [function, total, symbol(t764ZeroItem)]
                 | t764Held(Facts, KorePattern, KorePattern)  [function, total, symbol(t764Held)]
@@ -3533,11 +3545,13 @@ module KORE-NATIVE
     => R ==K `kore'Sort'App`(#token("SortArray", "KoreId"), .KoreSorts) andBool domainSort(At, SL, "LIST.List")
        andBool domainSort(At, SN, "INT.Int") andBool SK ==K kitemSort()
   rule t764ArrDecl(_, _) => false [owise]
-  rule t764List(facts(_, _, _, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), true)
-    => c1Sym(Sy, At, U) andBool hookOf(At, U) ==String "LIST.unit"
-  rule t764List(facts(Fu, Di, In, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, .KorePatterns)), false)
-    => c1Sym(Sy, At, U) andBool hookOf(At, U) ==String "LIST.element" andBool t764ZeroItem(facts(Fu, Di, In, At, Sy), X)
+  rule t764List(facts(Fu, Di, In, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, Ps:KorePatterns), E:Bool)
+    => t764Items(facts(Fu, Di, In, At, Sy), termPairs(Sy, At, `kore'App`(U, .KoreSorts, Ps)), E)
+    requires collKindOf(hookOf(At, U)) ==K collList
   rule t764List(_, _, _) => false [owise]
+  rule t764Items(_, itemsOk(.List), true) => true
+  rule t764Items(Fa, itemsOk(ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, .KorePatterns)))), false) => t764ZeroItem(Fa, X)
+  rule t764Items(_, _, _) => false [owise]
   rule t764IntIs(facts(_, _, _, At, _), \dv { S:KoreSort } ( L:KoreString ), I:Int)
     => domainSort(At, S, "INT.Int") andBool litOf(At, S, L) ==K dvLitInt(I)
   rule t764IntIs(_, _, _) => false [owise]
@@ -8612,7 +8626,7 @@ module KORE-NATIVE
   rule jsonLit(At, A:KoreSort, dvLitFloat(fVal(_))) => jIn requires domainSort(At, A, "FLOAT.Float")
   rule jsonLit(At, A:KoreSort, dvLitFloat(fInf(_, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
   rule jsonLit(At, A:KoreSort, dvLitFloat(fNaN(_, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
-  rule jsonLit(At, A:KoreSort, dvLitFloat(fOvf(_, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")   // an infinity (t90's overflow-to-infinity), as a token
+  rule jsonLit(At, A:KoreSort, dvLitFloat(fOvf(_, _, _, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")   // an infinity (t90's overflow-to-infinity), as a token
   rule jsonLit(_, _, _) => jOut [owise]   // fSome, fMaybe, or no literal of the sort's domain
   // The argument read, and the value.
   syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
@@ -13430,7 +13444,7 @@ module KORE-NATIVE
                 | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
                 | fSome(String)  [symbol(fSome)]
                 | fMaybe(String) [symbol(fMaybe)]
-                | fOvf(Bool, Int, Int)  [symbol(fOvf)]   // a literal at or above its format's overflow threshold: negative, its format (t90's overflow-to-infinity)
+                | fOvf(Bool, Int, Int, Int, Int)  [symbol(fOvf)]   // a literal at or above its format's overflow threshold: negative, its format (t90's overflow-to-infinity), its rational's digits D and exponent of ten X (the writer's, fOvfText)
   syntax HVal ::= hFl(FDat)          [symbol(hFl)]         // an argument, as read
                 | hFloat(Float)      [symbol(hFloat)]      // a result, the host's
                 | hPosZero(Int, Int) [symbol(hPosZero)]    // the positive zero of a format, written by kore.k
@@ -13452,7 +13466,7 @@ module KORE-NATIVE
   rule fArg(fInf(Neg, N, M)) => fInf(Neg, N, M)
   rule fArg(fSome(T)) => fSome(T)
   rule fArg(fMaybe(T)) => fMaybe(T)
-  rule fArg(fOvf(Neg, N, M)) => fInf(Neg, N, M)
+  rule fArg(fOvf(Neg, N, M, _, _)) => fInf(Neg, N, M)
   // A Float literal is one element where its value is stated (fVal); a literal kore.k does not
   // compute has no fact kore.k states: its ticket, never a match. A token and a NaN literal: below.
   rule litWhy(dvLitFloat(fVal(_))) => noWhy
@@ -13492,8 +13506,9 @@ module KORE-NATIVE
   // names the infinity of its format with its sign (fOvf, at fNum). Under both of the point's
   // readings its value is some: the literal sentence (1478-1483) rounds it to a value of its format,
   // so it has one in each interpretation. So the \dv is one element, as a token is, and stands in a
-  // term as written. Alternative: the probe t90-out-of-range-one-value-unread.
-  rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fOvf(_, _, _))) => noWhy
+  // term in its one spelling (t90-out-of-range-canonical-spelling, at dvValue). Alternative: the
+  // probe t90-out-of-range-one-value-unread.
+  rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fOvf(_, _, _, _, _))) => noWhy
   rule litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatRange()
   rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
   // A match with a token Infinity or a past-range literal under the reading rest (fSome of
@@ -13523,8 +13538,8 @@ module KORE-NATIVE
   // order of the pair, each handing the token's sign and format first to the one choice rule.
   // Alternative: the probe t90-out-of-range-match-token-unread (the token's ticket kept, as before).
   syntax Match ::= fInfOvf(Bool, Int, Int, Bool, Int, Int) [function, total, symbol(fInfOvf)]   // the token's sign and format, the literal's
-  rule dvMatchBy(false, dvLitFloat(fInf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
-  rule dvMatchBy(false, dvLitFloat(fOvf(G2, N2, M2)), dvLitFloat(fInf(G1, N1, M1))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
+  rule dvMatchBy(false, dvLitFloat(fInf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2, _, _))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
+  rule dvMatchBy(false, dvLitFloat(fOvf(G2, N2, M2, _, _)), dvLitFloat(fInf(G1, N1, M1))) => fInfOvf(G1, N1, M1, G2, N2, M2) [priority(40)]
   // (==Bool is parenthesised: BOOL's ==Bool is below andBool, so unbracketed it would compare G1 with
   // the conjunction of the rest.)
   rule [t90-out-of-range-match-token]: fInfOvf(G1, N1, M1, G2, N2, M2)
@@ -13541,7 +13556,7 @@ module KORE-NATIVE
   // names is open, the match undecided by the unlabelled rule after this one), and LLVM's
   // finite value outside the format, the literal's rational at the format's precision, which tells
   // 1.0e39f from 2.0e39f (t90-out-of-range-finite-outside-format-taken: apart).
-  rule [t90-out-of-range-match-infinity]: dvMatchBy(false, dvLitFloat(fOvf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2)))
+  rule [t90-out-of-range-match-infinity]: dvMatchBy(false, dvLitFloat(fOvf(G1, N1, M1, _, _)), dvLitFloat(fOvf(G2, N2, M2, _, _)))
     => #if (G1 ==Bool G2) andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
   // Under the reading rest alone (reached only by t90-out-of-range-literal-rest-taken): two
   // past-range literals of different texts, which datum each names open per interpretation, so
@@ -13552,16 +13567,37 @@ module KORE-NATIVE
                 | isFOvf(FDat)   [function, total, symbol(isFOvf)]
   rule isFRange(fSome(T)) => T ==String ticketFloatRange()
   rule isFRange(_) => false [owise]
-  rule isFOvf(fOvf(_, _, _)) => true
+  rule isFOvf(fOvf(_, _, _, _, _)) => true
   rule isFOvf(_) => false [owise]
   rule encodeH(R:KoreSort, hFloat(F)) => floatDv(R, F)
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
   rule encodeH(R:KoreSort, hInf(Neg, N, M)) => vals(ListItem(fTextDv(R, #if Neg #then "-Infinity" #else "Infinity" #fi +String fSuf(N, M))))
-  // A Float \dv as a value: a number in its one spelling; any other held as written (a token's
+  // A Float \dv as a value: a number and a past-range literal in their one spelling; any other held as written (a token's
   // other spelling would assert an identity the text leaves open; a NaN literal is held as written
   // too, its spellings of one format matched as one element by t90-nan-literal-spellings-one).
   rule dvValue(dvLitFloat(fVal(F)), R:KoreSort, _) => floatDv(R, F)
+  // A literal at or above its format's overflow threshold (fOvf; a8's ruling with e1, KDFLOATCANON,
+  // from kk:t90-float-literal-forms (2)-(3)): every reading of the point out-of-range-literal is a
+  // function of the literal's rational value and its format, never of its spelling, and the entry
+  // rules spelling-distinct senses out. So the \dv is written in one spelling of that pair, the form
+  // the writer gives a number (below): the rational's exact decimal expansion (a decimal rational has
+  // a finite one), its sign, then pNxM. 1.0e39f, 10e38f and 1000000000000000000000000000000000000000f
+  // are one \dv, 1000000000000000000000000000000000000000.0p24x8; the writer's text reads back as
+  // the same fOvf. What the \dv denotes is fOvf's, unchanged. Alternative: the probe
+  // t90-out-of-range-canonical-spelling-unread (the \dv held as the source wrote it, as before).
+  rule [t90-out-of-range-canonical-spelling]: dvValue(dvLitFloat(fOvf(Neg, N, M, D, X)), R:KoreSort, _)
+    => vals(ListItem(fTextDv(R, #if Neg #then "-" #else "" #fi +String fOvfText(D, X) +String fSuf(N, M))))
+  // D * 10^X (D > 0) as its exact decimal: an integer as I.0 (fDecText at J = 0); else, the trailing
+  // zeros of D cancelled against X first so that no spelling of one rational writes another string,
+  // the integer part, a point and the -X fractional digits (fFrac), the last of them not 0.
+  // No exponent cap: K's text bounds no literal's exponent, so a huge one meets the run's resource
+  // bound, an honest stop. If that ever matters, the fix is a compact canonical form for every value
+  // (a normalised mantissa with an exponent), not a threshold.
+  syntax String ::= fOvfText(Int, Int) [function, total, symbol(fOvfText)]   // D, X
+  rule fOvfText(D, X) => fDecText(D *Int (10 ^Int X), 0) requires X >=Int 0
+  rule fOvfText(D, X) => fOvfText(D /Int 10, X +Int 1) requires X <Int 0 andBool D %Int 10 ==Int 0
+  rule fOvfText(D, X) => fFrac(D, 0 -Int X) requires X <Int 0 andBool D %Int 10 =/=Int 0
   // Two Float literals of stated values matched: one element where they are one datum, the same
   // format (precisionFloat, exponentBitsFloat) and the same number (==Float, t144 (1), (2): the
   // numbers' equality, and no NaN reaches fVal) of the same sign (signFloat, 1532-1536: ==Float
@@ -13603,7 +13639,7 @@ module KORE-NATIVE
   rule fTk(fInf(_, _, _)) => ticketFloatInfinity()
   rule fTk(fSome(T)) => T
   rule fTk(fMaybe(T)) => T
-  rule fTk(fOvf(_, _, _)) => ""
+  rule fTk(fOvf(_, _, _, _, _)) => ""
   syntax String ::= tLess(String, String) [function, total, symbol(tLess)]   // the lesser ticket, "" none
   rule tLess(T1, T2) => T2 requires T1 ==String ""
   rule tLess(T1, T2) => T1 requires T1 =/=String "" andBool (T2 ==String "" orBool notBool T2 <String T1)
@@ -13841,7 +13877,7 @@ module KORE-NATIVE
   // 2^128 at p24x8 binary32's positive infinity. The registry row float-literal-above-range still
   // decides rest until KCore's row moves. Alternative: the reading rest, one datum of the format per
   // interpretation, none named (t90-out-of-range-literal-rest-taken: fSome(ticketFloatRange())).
-  rule [t90-out-of-range-overflow-to-infinity]: fNum(fcRange, Neg, _, _, N, M) => fOvf(Neg, N, M)
+  rule [t90-out-of-range-overflow-to-infinity]: fNum(fcRange, Neg, D, X, N, M) => fOvf(Neg, N, M, D, X)
   // Nearer 0 than any datum (fClass): the value 0, so which zero is t290's point as at a zero
   // literal (fDecAt), read by the same rule.
   rule fNum(fcZero, Neg, _, _, N, M) => fZeroLit(Neg, N, M)
@@ -14725,7 +14761,7 @@ module KORE-NATIVE
   rule fS2fStr(dvLitFloat(D), _) => fS2fDat(D)
   rule fS2fStr(_, _) => hTicket(ticketFloatPointUnread()) [owise]   // no other DvLit is fLit's
   rule [t470-string2float-literal-value]: fS2fDat(fVal(F)) => hFloat(F)
-  rule [t470-string2float-above-range-infinity]: fS2fDat(fOvf(Neg, N, M)) => hInf(Neg, N, M)
+  rule [t470-string2float-above-range-infinity]: fS2fDat(fOvf(Neg, N, M, _, _)) => hInf(Neg, N, M)
   rule fS2fDat(fInf(Neg, N, M)) => hInf(Neg, N, M)
   rule fS2fDat(fNaN(_, _)) => hTicket(ticketFloatNaN())
   rule fS2fDat(fSome(T)) => hTicket(T)
