@@ -2505,7 +2505,9 @@ module KORE-NATIVE
   // pairs' Set (ovlRecord). A family with a function production among them (kk:t330-ovl-fun-ctor,
   // kk:t332-ovl-fun-lhs-int: t407 rules constructor families only) records no pair or member here:
   // the axiom of a constructor overloading a function is read below as an equality of the
-  // constructor (ovlFnAxiom, t330's decided overload-equal). Any other form stays as it was read
+  // constructor (ovlFnAxiom, t330's decided overload-equal), and, in t332's narrow case, by the
+  // matcher at a pattern of the constructor against an injected integer (ovlInvRecord, below;
+  // T332READ). Any other form stays as it was read
   // before: a function production's axiom is an equality of that function where it is an operand
   // (equalitiesOf, section 6), the rest no fact.
   //
@@ -2531,11 +2533,12 @@ module KORE-NATIVE
   // default overload-equal: the restriction holds at covered arguments), and t407's picks rest on
   // it. A constructor overloading a function (kk:t330-ovl-fun-ctor, row
   // constructor-overloading-function, default overload-equal) is read at evaluation (ovlFnAxiom,
-  // below; KDOVERLOAD), not by the matcher; kk:t332-ovl-fun-lhs-int's row
+  // below; KDOVERLOAD), not by these matcher rules; kk:t332-ovl-fun-lhs-int's row
   // overloading-constructor-in-left-side (a pattern of the constructor against the function's
   // value), decided terms-only (rel51: under constructor-terms-finite's generated every element of
-  // Exp is an injected integer), is the matcher's, unchanged by that reading, and is not read:
-  // its family has a function production, which section 3b does not read.
+  // Exp is an injected integer), is the matcher's, and is read in its narrow case only (P's one
+  // equation P(X) = c *Int X; ovlInvRecord below, rules [t332-overload-preimage] and
+  // [t332-terms-only] in section 4; T332READ).
   // The matcher reads the restriction (section 4, rules [t197-overload-equal] and
   // [t197-overload-equal-down]): a Q-pattern against a P-term matches as against the Q-term
   // the restriction makes it, each covered argument t written inj{S_pi, S_qi}(t) (ovlUp); a
@@ -2756,12 +2759,15 @@ module KORE-NATIVE
   rule litFactor(dvLitInt(C)) => someFactor(C) requires C =/=Int 0
   rule litFactor(_) => noFactor [owise]
   // S2's no-junk sentence naming Q and inj{S1, S2} alone.
+  syntax Bool ::= ovlGenOne(KorePattern, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlGenOne)]
   rule ovlGenIn(.List, _, _, _, _) => false
-  rule ovlGenIn(ListItem(stated(_, \or { Y:KoreSort } ( `kore'Patterns`(D1:KorePattern, `kore'Patterns`(D2:KorePattern, `kore'Patterns`(\bottom { Y2:KoreSort } ( ), .KorePatterns))) ), _)) L,
-                Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
-    => (Y ==K S2 andBool Y2 ==K S2 andBool ((genQ(D1, Q, S2) andBool genInj(D2, I, S1, S2)) orBool (genQ(D2, Q, S2) andBool genInj(D1, I, S1, S2))))
-       orBool ovlGenIn(L, Q, I, S1, S2)
+  rule ovlGenIn(ListItem(stated(_, P:KorePattern, _)) L, Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => ovlGenOne(P, Q, I, S1, S2) orBool ovlGenIn(L, Q, I, S1, S2)
   rule ovlGenIn(ListItem(_) L, Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort) => ovlGenIn(L, Q, I, S1, S2) [owise]
+  rule ovlGenOne(\or { Y:KoreSort } ( `kore'Patterns`(D1:KorePattern, `kore'Patterns`(D2:KorePattern, `kore'Patterns`(\bottom { Y2:KoreSort } ( ), .KorePatterns))) ),
+                 Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => Y ==K S2 andBool Y2 ==K S2 andBool ((genQ(D1, Q, S2) andBool genInj(D2, I, S1, S2)) orBool (genQ(D2, Q, S2) andBool genInj(D1, I, S1, S2)))
+  rule ovlGenOne(_, _, _, _, _) => false [owise]
   rule genQ(\exists { Y:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X2:KoreId, S5:KoreSort), .KorePatterns)) ), Q2:KoreSymbolId, S2:KoreSort)
     => Y ==K S2 andBool S ==K S2 andBool S5 ==K S2 andBool X ==K X2 andBool Q ==K Q2
   rule genQ(_, _, _) => false [owise]
@@ -2769,6 +2775,45 @@ module KORE-NATIVE
               I2:KoreSymbolId, S1:KoreSort, S2:KoreSort)
     => Y ==K S2 andBool S ==K S1 andBool S5 ==K S1 andBool V ==K V2 andBool I ==K I2 andBool A1 ==K S1 andBool A2 ==K S2
   rule genInj(_, _, _, _) => false [owise]
+  // The sentences the record above reads (ovlInvSens, a Set of their patterns), which section 6's
+  // unreadSens leaves out and readSens takes: each is taken by a reader, the matcher's rules
+  // [t332-overload-preimage] and [t332-terms-only], so it is no sentence no reader takes (rule
+  // [t423-condnf-unread]), and the split's closure reads it as any read sentence ([t423-condnf-closure]).
+  // They are Q's overload axiom where it is the one Q's record (an invHit, so the only such axiom of
+  // Q) was made from, and S2's no-junk sentence where that record holds it (G true), each only where
+  // the record decides every injected literal (ovlInvDecides): G true, Q one way and inj{S1, S2} one
+  // way by section 16, so that ovlCaseN gives invPre or invNone at every such term and never invOff.
+  // Under t332's rest the no-junk sentence is read and taken to state nothing of the element at
+  // issue, which is that reading; nothing is left unread by it. Not covered: a Q-pattern against a
+  // term other than an injected literal (ovlCaseBy's invOff), whose verdict is the match's general
+  // rule's, where both sentences could still bear.
+  syntax Set ::= ovlInvSens(List, List, Facts, Map, Map) [function, total, symbol(ovlInvSens)]   // to read, the stated sentences, the recorded facts, equations, equalities
+  syntax Bool ::= ovlInvRead(Facts, List, Map, Map, KorePattern, List) [function, total, symbol(ovlInvRead)]   // the recorded facts, the stated sentences, equations, equalities, the sentence, its attributes
+                | ovlGenRead(Facts, KorePattern, KorePattern)          [function, total, symbol(ovlGenRead)]   // the recorded facts, a disjunct, the sentence
+                | ovlGenBy(Facts, InvHit, KorePattern)                 [function, total, symbol(ovlGenBy)]
+                | ovlInvDecides(Facts, InvHit)                         [function, total, symbol(ovlInvDecides)]
+  rule ovlInvSens(.List, _, _, _, _) => .Set
+  rule ovlInvSens(ListItem(stated(_, P:KorePattern, L)) Ls, St, Fa, E, Eq)
+    => #if ovlInvRead(Fa, St, E, Eq, P, L) #then SetItem(P) #else .Set #fi |Set ovlInvSens(Ls, St, Fa, E, Eq)
+  rule ovlInvSens(ListItem(_) Ls, St, Fa, E, Eq) => ovlInvSens(Ls, St, Fa, E, Eq) [owise]
+  rule ovlInvRead(facts(Fu, Di, In, At, Sy), St, E, Eq, \equals { S:KoreSort , R:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, Ts:KorePatterns) , B:KorePattern ), L)
+    => ovlInvAt(At, Q) ==K ovlInvOf(St, At, `kore'App`(Q, .KoreSorts, Ts), B, E, Eq)
+    requires ovlFnEqual() andBool notBool hasNamed(L, #token("simplification", "KoreId"))
+             andBool ovlFnAxiom(Sy, At, \equals { S , R } ( `kore'App`(Q, .KoreSorts, Ts) , B ), L)
+             andBool ovlInvDecides(facts(Fu, Di, In, At, Sy), ovlInvAt(At, Q))
+  rule ovlInvRead(Fa, _, _, _, \or { Y:KoreSort } ( `kore'Patterns`(D1:KorePattern, `kore'Patterns`(D2:KorePattern, `kore'Patterns`(\bottom { Y2:KoreSort } ( ), .KorePatterns))) ), _)
+    => ovlGenRead(Fa, D1, \or { Y } ( `kore'Patterns`(D1, `kore'Patterns`(D2, `kore'Patterns`(\bottom { Y2 } ( ), .KorePatterns))) ))
+       orBool ovlGenRead(Fa, D2, \or { Y } ( `kore'Patterns`(D1, `kore'Patterns`(D2, `kore'Patterns`(\bottom { Y2 } ( ), .KorePatterns))) ))
+  rule ovlInvRead(_, _, _, _, _, _) => false [owise]
+  rule ovlGenRead(facts(Fu, Di, In, At, Sy), \exists { _:KoreSort } ( `kore'ElemVar`(_:KoreId, _:KoreSort) , `kore'App`(Q:KoreSymbolId, .KoreSorts, _:KorePatterns) ), P:KorePattern)
+    => ovlGenBy(facts(Fu, Di, In, At, Sy), ovlInvAt(At, Q), P)
+  rule ovlGenRead(_, _, _) => false [owise]
+  rule ovlGenBy(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, true), P:KorePattern)
+    => ovlInvDecides(Fa, invHit(Q, I, S1, S2, C, true)) andBool ovlGenOne(P, Q, I, S1, S2)
+  rule ovlGenBy(_, _, _) => false [owise]
+  rule ovlInvDecides(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, _:Int, true))
+    => oneWayWhy(Fa, Q) ==K noWhy andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
+  rule ovlInvDecides(_, _) => false [owise]
 
   // OVLSLICE increment 2: overload-equal's distinctness at uncovered arguments, read where the
   // decided policy meet-closed-family picks it (registry row overload-uncovered-arguments). The
@@ -4467,8 +4512,8 @@ module KORE-NATIVE
   // variables; a left side with variables whose right side names one of them; a requires (but
   // W3's); a verdict that rests on a fact of a hooked symbol ([t423-condnf-read]: the hook's
   // equations, which kore.k does not read for it, may state it; c1784, r|->'s one-way fact); a
-  // verdict a sentence no reader takes may bear on ([t423-condnf-unread]; c1881 and c1940, the
-  // overload axiom of a family with a function production); and a verdict that rests on another fact (a one-value fact, an overload family's ticket
+  // verdict a sentence no reader takes may bear on ([t423-condnf-unread]; c99's no-junk
+  // \or and c1660's family's k(c) = a, FLOW.toml's SPLITGATE2 waivers); and a verdict that rests on another fact (a one-value fact, an overload family's ticket
   // KK-OVL-UNCOVERED). A one-way fact no sentence states is split on as an apart fact is (KDC26,
   // below a shared head). The current state's conditions ride in the readings as pCond, which
   // only this section reads; a run where no split was made never holds it.
@@ -4654,8 +4699,9 @@ module KORE-NATIVE
     => #if G =/=K F #then ListItem(dpair(F, G)) ListItem(dpair(G, F)) #else .List #fi apartOne(F, Ls)
   rule apartOne(F:KoreSymbolId, ListItem(_) Ls) => apartOne(F, Ls) [owise]
   // The other source kore.k does not read: a stated sentence no reader takes (unreadSens, section
-  // 6; at c1881 and c1940 the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)), which no fact
-  // reader takes and from which kore.k does not invert dblInt). Such a sentence may state the fact
+  // 6; at c1881 and c1940 before T332READ the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)),
+  // which section 3b's ovlInvRecord now reads, Exp's no-junk sentence with it, so that unreadSens
+  // leaves both out where it does). Such a sentence may state the fact
   // the verdict rests on, so where it may bear on it the split is not taken and the ticket stands
   // (kk:t423-unstated-fact-conditional-end (6)(ii): the split's ground is a fact the theory does
   // not decide; k-rust-a8's ruling of 2026-11-30, SPLITGATE2: an unread sentence blocks the split
@@ -5288,35 +5334,45 @@ module KORE-NATIVE
   // The sentences no reader takes, each the Held it is (section 5b's split reads them, rule
   // [t423-condnf-unread]): those unreadSyms takes the symbols of, less the overload axioms
   // section 3b reads (ovlAxiom, recorded by factsOf through ovlRecord: the matcher reads them,
-  // rules [t197-overload-equal] and [t407-overload-equal-covered-only-uncovered]). unreadSyms
+  // rules [t197-overload-equal] and [t407-overload-equal-covered-only-uncovered]) and the sentences
+  // section 3b's ovlInvRecord reads (Rd, ovlInvSens: t332's overload axiom and no-junk sentence,
+  // which the matcher reads, rules [t332-overload-preimage] and [t332-terms-only]). unreadSyms
   // keeps them (its readers ask whether a sentence other than an equation applies a symbol).
-  syntax List ::= unreadSens(List, Map, Map) [function, total, symbol(unreadSens)]   // stated, attributes, symbols
-  rule unreadSens(.List, _, _) => .List
-  rule unreadSens(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, At, Sy) => ListItem(stated(Vs, P, As)) unreadSens(L, At, Sy)
+  syntax List ::= unreadSens(List, Map, Map, Set) [function, total, symbol(unreadSens)]   // stated, attributes, symbols, those ovlInvRecord reads
+  rule unreadSens(.List, _, _, _) => .List
+  rule unreadSens(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, At, Sy, Rd) => ListItem(stated(Vs, P, As)) unreadSens(L, At, Sy, Rd)
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool readAxiom(P, At)
-     andBool notBool ovlAxiom(facts(.Set, .Set, .Set, At, Sy), P, As)
-  rule unreadSens(ListItem(_) L, At, Sy) => unreadSens(L, At, Sy) [owise]
+     andBool notBool ovlAxiom(facts(.Set, .Set, .Set, At, Sy), P, As) andBool notBool (P in Rd)
+  rule unreadSens(ListItem(_) L, At, Sy, Rd) => unreadSens(L, At, Sy, Rd) [owise]
   // The others but the simplification axioms, those a reader takes, each as readSen(P) (section 5b's
   // closure reads them, rule [t423-condnf-closure]): every stated sentence of the theory is in one
   // of the two Lists.
-  syntax List ::= readSens(List, Map, Map) [function, total, symbol(readSens)]   // stated, attributes, symbols
-  rule readSens(.List, _, _) => .List
-  rule readSens(ListItem(stated(_, P:KorePattern, As)) L, At, Sy) => ListItem(readSen(P)) readSens(L, At, Sy)
+  syntax List ::= readSens(List, Map, Map, Set) [function, total, symbol(readSens)]   // stated, attributes, symbols, those ovlInvRecord reads
+  rule readSens(.List, _, _, _) => .List
+  rule readSens(ListItem(stated(_, P:KorePattern, As)) L, At, Sy, Rd) => ListItem(readSen(P)) readSens(L, At, Sy, Rd)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
-     andBool (readAxiom(P, At) orBool ovlAxiom(facts(.Set, .Set, .Set, At, Sy), P, As))
-  rule readSens(ListItem(_) L, At, Sy) => readSens(L, At, Sy) [owise]
+     andBool (readAxiom(P, At) orBool ovlAxiom(facts(.Set, .Set, .Set, At, Sy), P, As) orBool (P in Rd))
+  rule readSens(ListItem(_) L, At, Sy, Rd) => readSens(L, At, Sy, Rd) [owise]
 
   // The evaluation's context: the facts (section 3, which hold the attributes and the symbols),
   // each function symbol's equation axioms, its equalities, the symbols sentences not read
   // apply, and those sentences followed by the read ones (readSen items).
   syntax Ctx ::= ectx(Facts, Map, Map, Set, List) [symbol(ectx)]
   syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
+               | ctxWith(List, Map, Map, Map, Map) [function, total, symbol(ctxWith)]   // stated, attributes, symbols, equations, equalities
+               | ctxRead(List, Map, Map, Map, Map, Facts) [function, total, symbol(ctxRead)]   // the same, the facts
+               | ctxSens(List, Map, Map, Map, Map, Facts, Set) [function, total, symbol(ctxSens)]   // the same, the sentences ovlInvRecord reads
   // The facts' first Set starts with t493's criterion's items (equatedOf, section 3, "the decided
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
-  // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
-  rule ctxOf(St, At, Sy)
-    => ectx(ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))
+  // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC). The
+  // equations and the equalities are computed once, and so are the facts, which section 3b's
+  // ovlInvRecord completes and whose record ovlInvSens reads back.
+  rule ctxOf(St, At, Sy) => ctxWith(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
+  rule ctxWith(St, At, Sy, E, Eq) => ctxRead(St, At, Sy, E, Eq, ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), E, Eq))
+  rule ctxRead(St, At, Sy, E, Eq, Fa) => ctxSens(St, At, Sy, E, Eq, Fa, ovlInvSens(St, St, Fa, E, Eq))
+  rule ctxSens(St, At, Sy, E, Eq, Fa, Rd)
+    => ectx(Fa, ccKeep(hbKeep(E, At, Sy), At, Sy), ccKeep(hbKeep(Eq, At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
