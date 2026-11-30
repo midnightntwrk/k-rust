@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1222-ksplitgate4-t423-unread-bears-through-read.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts A, D and K; constants a and b of A, d1 and d2 of D, c of K; k from A to K; p from D
+#   to K carrying function, and no other attribute on any symbol; the one-value axioms of a, b, d1, d2,
+#   c and k(X); the apart axiom \not(\and(c, k(X))); the equalities p(d1) = k(a) and p(d2) = k(b); the
+#   equality d1 = d2, at D; and the rewrite axiom k(a) => c. The start is k(b).
+#   The theory. d1 = d2 states that d1 and d2 denote one set, so p(d1) and p(d2) denote one set, and by
+#   the two equalities k(a) and k(b) do: k(b) is k(a)'s element (each is one element by the one-value
+#   axioms). Both readings of kk:t400-ctor-functional's point keep this (the constants and k carry no
+#   attribute, so its reader's test selects them, [ruling.kore] (3)): under one-value each is one
+#   element by the written axioms; under at-least-one the at-most part is an erratum ((1), (4)), and the
+#   step below needs only that k(b), the set k(a) is, is non-empty, which at-least-one keeps. So t400's
+#   point does not bear.
+#   The step at k(b). k(b) is k(a)'s element, so k(a) => c applies (kk:t02-step-successors [ruling.kore]
+#   (1) and (2)) and k(b) steps to c's element. At c no rule applies: c is apart from every k-term
+#   (written), so from k(a). So c is final, and the end is {c} in every model.
+#   Without d1 = d2 the fact is open: the model with A = D = {0, 1}, K = {0, 1, 2}, a = d1 = {0},
+#   b = d2 = {1}, k and p the identity on {0, 1} and c = {2} satisfies every other sentence, and there
+#   k(b) is not k(a)'s element, so it is final and the end is the conditioned list of k(b) cut by k(a)
+#   beside c under \ceil(\and(k(a), k(b))). So d1 = d2 decides the fact although it applies none of k,
+#   a and b and is written at D, a sort of none of their terms.
+#   What this control kills. kore.k reads p's equalities (equalitiesOf, each an equality of p) and no reader takes d1 = d2 (no
+#   equation, equality or fact section 3 reads: neither side applies a function symbol). Rule
+#   [t423-condnf-closure] closes the split's set over the read sentences: p(d1) = k(a) applies k and
+#   a, so it brings in p, d1 and D, and d1 = d2 then meets the set ([t423-condnf-unread]) and the
+#   ticket stands: kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's waiver).
+#   The mutation t423-condnf-unread-closure-dropped (MUTATIONS.toml) gives the set as L's and T's
+#   symbols and sorts alone: d1 = d2 meets neither, the split on whether k(b) is k(a)'s element is
+#   taken, which the read sentences leave undecided, and the answer is the conditioned list above, not
+#   the end {c}.
+
+[inputs]
+DEF = { "$file" = "c1222-ksplitgate4-t423-unread-bears-through-read.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1222-KSPLITGATE4-T423-UNREAD-BEARS-THROUGH-READ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
