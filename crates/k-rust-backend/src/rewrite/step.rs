@@ -1573,7 +1573,7 @@ fn with_successor_count(
             continue;
         }
         let Some(count) =
-            successor_introduced_count(definition, simplification_options, solver, io, applied)
+            successor_introduced_count(definition, simplification_options, solver, io, applied)?
         else {
             continue;
         };
@@ -1614,7 +1614,7 @@ fn successor_introduced_count(
     solver: &dyn SmtSolver,
     io: Option<&ExecutionIoState>,
     applied: &mut AppliedRule,
-) -> Option<crate::term::WrittenSelectedCount> {
+) -> Stoppable<Option<crate::term::WrittenSelectedCount>> {
     let introduced = |applied: &AppliedRule, term: &Term| {
         let written = applied.written_right_side.0.as_ref()?;
         let variables = &written.attributes().variables;
@@ -1630,9 +1630,9 @@ fn successor_introduced_count(
     if let Some(normalization) = &applied.normalized.0
         && normalization.is_of(&applied.pattern)
     {
-        return normalization
+        return Ok(normalization
             .term()
-            .and_then(|term| introduced(applied, term));
+            .and_then(|term| introduced(applied, term)));
     }
     let mark = crate::open_point::stops();
     let rule = applied.observing_rule();
@@ -1653,22 +1653,24 @@ fn successor_introduced_count(
     // and meets again whatever this one stopped at, a stop returned or one its simplification
     // reports as an error (`SimplificationError::OpenPoint`), so every stop since the mark is
     // withdrawn: it is the successor's to report, and the step's callers see none of it.
-    let normalization = match checked {
-        Ok(SuccessorCheck {
+    // A stop of the run (a cancellation, a spent budget) is no answer of the successor's: it is
+    // the step's, and goes up as every stop of its work does.
+    let normalization = match checked? {
+        SuccessorCheck {
             undefined: None,
             normalization: Some(normalization),
             ..
-        }) => normalization,
+        } => normalization,
         _ => {
             crate::open_point::withdraw_stops(mark);
-            return None;
+            return Ok(None);
         }
     };
     let count = normalization
         .term()
         .and_then(|term| introduced(applied, term));
     applied.normalized = NormalizedSuccessor(Some(Arc::new(normalization)));
-    count
+    Ok(count)
 }
 
 #[allow(clippy::too_many_arguments)]
