@@ -1373,14 +1373,19 @@ fn sort_s() -> k_rust::kore::ast::Sort {
     }
 }
 
-/// `normal_end` of the finals written `finals` over `SYMBOLIC`.
+/// The start of the symbolic run over `SYMBOLIC`, whose free variable `X` its finals may say.
+fn symbolic_start() -> Pattern {
+    parse_pattern("Lblf{}(X:SortS{})").unwrap()
+}
+
+/// `normal_end` of the finals written `finals` over `SYMBOLIC`, of [`symbolic_start`].
 fn end_of(finals: &[&str]) -> Result<Vec<Pattern>, DirectFailure> {
     let definition = parse_definition(SYMBOLIC).unwrap();
     let finals: Vec<_> = finals
         .iter()
         .map(|text| parse_pattern(text).unwrap())
         .collect();
-    normal_end(&definition, "M", &sort_s(), &finals)
+    normal_end(&definition, "M", &sort_s(), &symbolic_start(), &finals)
 }
 
 /// A conditioned end, a final whose state carries the condition under which it is reached, is
@@ -1395,7 +1400,10 @@ fn a_conditioned_end_is_answered_in_normal_form() {
         r"\and{SortS{}}(\top{SortS{}}(), \not{SortS{}}(Lblf{}(Lbla{}())), Lblf{}(X:SortS{}))";
     let normal = end_of(&[written]).expect("a conditioned end is answered");
     assert_eq!(normal.len(), 1);
-    assert!(end_form::is_normal_end(&sort_s(), &normal, &laws));
+    assert_eq!(
+        end_form::is_normal_end(&sort_s(), &normal, &symbolic_start(), &laws),
+        Ok(true)
+    );
     assert_eq!(end_form::end_shape_violation(&sort_s(), &normal), None);
     assert_ne!(normal, [parse_pattern(written).unwrap()]);
     assert_eq!(
@@ -1403,7 +1411,12 @@ fn a_conditioned_end_is_answered_in_normal_form() {
         [parse_pattern("Lblb{}()").unwrap()]
     );
     let split = end_of(&[r"\or{SortS{}}(Lbla{}(), Lblb{}())"]).unwrap();
-    assert!(end_form::is_normal_end(&sort_s(), &split, &laws));
+    assert_eq!(
+        end_form::is_normal_end(&sort_s(), &split, &symbolic_start(), &laws),
+        Ok(true)
+    );
+    let unbound = end_of(&["Lblf{}(Y:SortS{})"]).unwrap_err();
+    assert!(unbound.0.contains("unbound name"), "{unbound}");
     assert_eq!(split.len(), 2);
 }
 
@@ -1418,8 +1431,10 @@ fn a_final_is_sort_checked_before_its_normal_form() {
     let after = end_form::normalize_end(
         &sort_s(),
         std::slice::from_ref(&absorbed),
+        &symbolic_start(),
         &CollectionLaws::of(&definition),
-    );
+    )
+    .unwrap();
     assert!(after.is_empty(), "the normal form drops it: {after:?}");
     assert_eq!(end_form::end_shape_violation(&sort_s(), &after), None);
     let failure = end_of(&[r"\and{SortS{}}(\bottom{SortS{}}(), Lblw{}())"]).unwrap_err();
@@ -1454,7 +1469,8 @@ fn a_symbolic_run_answers_its_end_in_normal_form() {
                 printed(&finals)
             );
             assert!(
-                end_form::is_normal_end(&sort_s(), &finals, &laws),
+                end_form::is_normal_end(&sort_s(), &finals, &symbolic_start(), &laws)
+                    == Ok(true),
                 "{:?}",
                 printed(&finals)
             );

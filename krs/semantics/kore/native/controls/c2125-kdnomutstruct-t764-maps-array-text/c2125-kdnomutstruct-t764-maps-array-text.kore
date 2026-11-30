@@ -1,0 +1,47 @@
+[]
+module C2125-KDNOMUTSTRUCT-T764-MAPS-ARRAY-TEXT
+  sort SortS{} []
+  // KItem, by the name t405 [ruling.kore] (2) gives it; Array by the whole name kk:t764-array-sort rules
+  sort SortKItem{} []
+  sort SortArray{} []
+  // B, N and L are Bool's, Int's and List's domains by their sort hooks; their names say nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortL{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblnil{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // done, the program
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // arr, the constructor of Array at (List, Int, KItem), as ARRAY-IN-K declares it (domains.md:166); its name says nothing
+  symbol Lblarr{}(SortL{}, SortN{}, SortKItem{}) : SortArray{} [constructor{}(), functional{}(), injective{}()]
+  // lookup, Array's _[_] at (Array, Int) : KItem, a function with no hook, as ARRAY-SYNTAX declares it (domains.md:86)
+  symbol Lbllookup{}(SortArray{}, SortN{}) : SortKItem{} [function{}()]
+  // cat, el, nil, sz and get are LIST.concat, LIST.element, LIST.unit, LIST.size and LIST.get by their hooks
+  hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblsz{}(SortL{}) : SortN{} [function{}(), functional{}(), hook{}("LIST.size"), total{}()]
+  hooked-symbol Lblget{}(SortL{}, SortN{}) : SortKItem{} [function{}(), hook{}("LIST.get")]
+  // le, lt and andb are INT.le, INT.lt and BOOL.and by their hooks
+  hooked-symbol Lblle{}(SortN{}, SortN{}) : SortB{} [function{}(), functional{}(), hook{}("INT.le"), total{}()]
+  hooked-symbol Lbllt{}(SortN{}, SortN{}) : SortB{} [function{}(), functional{}(), hook{}("INT.lt"), total{}()]
+  hooked-symbol Lblandb{}(SortB{}, SortB{}) : SortB{} [function{}(), functional{}(), hook{}("BOOL.and"), total{}()]
+  // N < KItem and Array < KItem
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortArray{}, SortKItem{}} (From:SortArray{}))) [subsort{SortArray{}, SortKItem{}}()]
+  // done: one value
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbldone{}())) [functional{}()]
+  // arr's constructor axioms, as kompile writes them at every constructor: one value, no confusion, no junk
+  axiom{R} \exists{R}(Val:SortArray{}, \equals{SortArray{}, R}(Val:SortArray{}, Lblarr{}(K0:SortL{}, K1:SortN{}, K2:SortKItem{}))) [functional{}()]
+  axiom{} \implies{SortArray{}}(\and{SortArray{}}(Lblarr{}(X0:SortL{}, X1:SortN{}, X2:SortKItem{}), Lblarr{}(Y0:SortL{}, Y1:SortN{}, Y2:SortKItem{})), Lblarr{}(\and{SortL{}}(X0:SortL{}, Y0:SortL{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}), \and{SortKItem{}}(X2:SortKItem{}, Y2:SortKItem{}))) [constructor{}()]
+  axiom{} \or{SortArray{}}(\exists{SortArray{}}(X0:SortL{}, \exists{SortArray{}}(X1:SortN{}, \exists{SortArray{}}(X2:SortKItem{}, Lblarr{}(X0:SortL{}, X1:SortN{}, X2:SortKItem{})))), \bottom{SortArray{}}()) [constructor{}()]
+  // cat, el, nil, sz, le, lt and andb: one value each
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblcat{}(K0:SortL{}, K1:SortL{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblnil{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblsz{}(K0:SortL{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblle{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbllt{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblandb{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  // lookup's equation in range, as kompile writes ARRAY-IN-K's (domains.md:170): arr(L, _, _) [ IDX ] is L[IDX] where 0 <= IDX < size(L)
+  axiom{R} \implies{R}(\and{R}(\equals{SortB{}, R}(Lblandb{}(Lblle{}(\dv{SortN{}}("0"), VarIDX:SortN{}), Lbllt{}(VarIDX:SortN{}, Lblsz{}(VarL:SortL{}))), \dv{SortB{}}("true")), \and{R}(\in{SortArray{}, R}(X0:SortArray{}, Lblarr{}(VarL:SortL{}, VarGen0:SortN{}, VarGen1:SortKItem{})), \and{R}(\in{SortN{}, R}(X1:SortN{}, VarIDX:SortN{}), \top{R}()))), \equals{SortKItem{}, R}(Lbllookup{}(X0:SortArray{}, X1:SortN{}), \and{SortKItem{}}(Lblget{}(VarL:SortL{}, VarIDX:SortN{}), \top{SortKItem{}}()))) []
+endmodule []

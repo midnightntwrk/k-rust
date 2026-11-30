@@ -295,7 +295,7 @@ const SPELLING: &str = "[]\nmodule M\n  sort S{} []\n  sort T{} []\n  \
                         symbol c{}(F{}, T{}) : S{} []\nendmodule []\n";
 
 /// `normalize_end_kore_spelling` of the finals `finals` (KORE texts) at `S{}`, each passed as KORE
-/// JSON v1 as the binding receives them.
+/// JSON v1 as the binding receives them, of a ground start (the finals here are ground).
 fn spelled(finals: &[&str]) -> Result<Value, String> {
     let definition = parse_definition(SPELLING).unwrap();
     let sort =
@@ -305,7 +305,8 @@ fn spelled(finals: &[&str]) -> Result<Value, String> {
         .iter()
         .map(|text| kore_json::to_string(&parse_pattern(text).unwrap()).unwrap())
         .collect();
-    llvm_end::normalize_end_kore_spelling(&definition, &sort, &documents)
+    let start = kore_json::to_string(&parse_pattern("\\bottom{S{}}()").unwrap()).unwrap();
+    llvm_end::normalize_end_kore_spelling(&definition, &sort, &documents, &start)
         .map(|result| serde_json::from_str(&result).unwrap())
 }
 

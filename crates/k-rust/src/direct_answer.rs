@@ -537,25 +537,28 @@ fn indeterminacy_reason<K>(reason: &ConditionIndeterminacyOutput<K>) -> Reason {
     }
 }
 
-/// The end `finals` of a run in the theory of the module `module` of `definition`, from a start
-/// of sort `sort`, in the normal form of a conditioned end (SCHEMA.md 2.3; the module
+/// The end `finals` of a run in the theory of the module `module` of `definition`, from the start
+/// `start` of sort `sort`, in the normal form of a conditioned end (SCHEMA.md 2.3; the module
 /// documentation's "The end"), in three stages, in this order:
 /// 1. each final is read against the module (`validity::read_pattern`): it must be a valid
 ///    pattern there, at `sort`, since a final is a state the start's sort holds;
 /// 2. each Float `\dv` is written in kore.k's one spelling of its value ([`kore_k_float_spelling`]),
-///    then the end's normal form is taken (`end_form::normalize_end` at `sort`, under the text's
-///    collection laws), which may drop an operand, so the sort check is taken before it on the
-///    finals as the search wrote them; the respelling comes before the normal form, whose order
-///    of Set and Map elements reads the `\dv`'s text;
+///    then the end's normal form is taken (`end_form::normalize_end` at `sort`, of `start`, under
+///    the text's collection laws), which may drop an operand, so the sort check is taken before it
+///    on the finals as the search wrote them; the respelling comes before the normal form, whose
+///    order of Set and Map elements reads the `\dv`'s text; the free variables of `start` keep
+///    their names in every final, and a final's free variable that is not the start's is refused,
+///    an unbound name;
 /// 3. each normal final must have the shape of a final (`end_form::end_shape_violation`).
 ///
 /// # Errors
-/// [`DirectFailure`] where a final fails stage 1 or 3, or holds a Float `\dv` that has no
+/// [`DirectFailure`] where a final fails stage 1, 2 or 3, or holds a Float `\dv` that has no
 /// reading as a literal: an end the search may not report, a defect of krust.
 pub fn normal_end(
     definition: &Definition,
     module: &str,
     sort: &Sort,
+    start: &Pattern,
     finals: &[Pattern],
 ) -> Result<Vec<Pattern>, DirectFailure> {
     for (index, pattern) in finals.iter().enumerate() {
@@ -588,7 +591,12 @@ pub fn normal_end(
         }
     }
     let finals = kore_k_float_spelling(definition, finals)?;
-    let normal = normalize_end(sort, &finals, &CollectionLaws::of(definition));
+    let normal =
+        normalize_end(sort, &finals, start, &CollectionLaws::of(definition)).map_err(|unbound| {
+            DirectFailure(format!(
+                "the search reports an end of no normal form: {unbound}"
+            ))
+        })?;
     if let Some(violation) = end_shape_violation(sort, &normal) {
         return Err(DirectFailure(format!(
             "the end's normal form fails the shape of a final: {violation}"
@@ -1535,6 +1543,9 @@ pub fn direct_record_under<S: AsRef<str>>(
             ));
         }
     };
+    // The end is read at each valuation of the start's free variables, which its normal form
+    // keeps (`normal_end`).
+    let end_start = start.clone();
     let request = SearchRequest {
         search_type: SearchTypeArg::Final,
         max_depth: Some(budget.max_depth),
@@ -1579,7 +1590,7 @@ pub fn direct_record_under<S: AsRef<str>>(
                 .iter()
                 .map(|final_| unit_normal(&laws, final_))
                 .collect();
-            normal_end(&definition, module_name, &sort, &finals)
+            normal_end(&definition, module_name, &sort, &end_start, &finals)
         })?,
         readings,
         picks: picks(&response)
