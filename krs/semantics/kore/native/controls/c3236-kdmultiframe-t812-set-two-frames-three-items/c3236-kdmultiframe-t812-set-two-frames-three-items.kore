@@ -20,4 +20,8 @@ module C3236-KDMULTIFRAME-T812-SET-TWO-FRAMES-THREE-ITEMS
   axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortT{}), Lblb{}(Y0:SortT{}, Y1:SortT{}))) [constructor{}()]
   // a(S1 S2) steps to b(S1, S2): a Set pattern of two frame variables, both shown
   axiom{} \rewrites{SortS{}} (Lbla{}(Lblconcat{}(F1:SortT{}, F2:SortT{})), Lblb{}(F1:SortT{}, F2:SortT{})) []
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblb{}(X0:SortT{}, X1:SortT{}), Lblb{}(Y0:SortT{}, Y1:SortT{})), Lblb{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}), \and{SortT{}}(X1:SortT{}, Y1:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblelem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortT{}, Lbla{}(X0:SortT{})), \exists{SortS{}}(X0:SortT{}, \exists{SortS{}}(X1:SortT{}, Lblb{}(X0:SortT{}, X1:SortT{}))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

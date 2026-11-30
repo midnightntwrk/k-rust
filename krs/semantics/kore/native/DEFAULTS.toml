@@ -584,11 +584,16 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 # lhsRole, rule t207-hook-at-declared-sort-cell-set-pattern). Control:
 # native/controls/c1985-kdcollset2-t38-cell-set-pattern; dedup's and rest's readings there,
 # t207-dedup-taken-cellset (four finals) and t207-rest-taken-cellset (the gate's ticket).
+# MULTIFRAME2 (kk:t812-collection-patterns-two-frames (3), which defers to (5) here): a Set cell
+# collection's pattern of any number of frames is matched at the library Set's disjoint splits (kore.k
+# section 12, framesRuled, rule t207-hook-at-declared-sort-cell-set-frames). Control:
+# native/controls/c3590-kdmultiframe-t812-cell-set-two-frames; dedup's reading there,
+# t207-dedup-taken-cellset-frames (nine finals, the overlapping splits too).
 [[default]]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k

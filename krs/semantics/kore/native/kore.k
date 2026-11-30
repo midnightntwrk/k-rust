@@ -11806,9 +11806,9 @@ module KORE-NATIVE
   //     is in exactly one frame, every split of the rest into k disjoint parts (k^(n-e) of them; the
   //     written idem{}() is kk:t35-set-concat-overlap's erratum, read nowhere here). The Map matcher's
   //     frameSplit computes those splits (rule t812-frames-disjoint-split). At a Set cell collection's
-  //     sort t812 (3) rules nothing (the concatenation at a shared instance is kk:t207-hook-result-sort
-  //     (5)'s open point), so there a pattern of two frames stays on the gate's ticket,
-  //     KK-WAVE0-S2-HOOK-LHS (rule t812-set-frames-library-only).
+  //     sort t812 (3) defers to kk:t207-hook-result-sort (5), whose registry default hook-carries gives
+  //     the cell collection's concatenation the library Set's theory, so the same splits (lane
+  //     MULTIFRAME2, rule t207-hook-at-declared-sort-cell-set-frames).
   // List (lane KDLISTPAT). kk:t38-collection-patterns [ruling]: "for a List the element patterns
   // take the items at their positions and the frame the items between", and reason (4): ListItem(X) L
   // denotes ListItem(1) ListItem(2) exactly at X = 1, L = ListItem(2), a list being a sequence in
@@ -11862,9 +11862,16 @@ module KORE-NATIVE
   rule libSig(_, _, _) => false [owise]
   // A pattern's frames, by its collection sort and whether its signature is the library's (libSig):
   // any number at the library's Set and List sorts (kk:t812-collection-patterns-two-frames
-  // [ruling.kore] (2), (3)) and at Map (kk:t38-collection-patterns [ruling.kore] (3)); at most one at a
-  // Set cell collection's sort, which t812 (3) does not rule.
-  rule [t812-set-frames-library-only]: framesRuled(collSet, false, pp(_, Fs:List, _)) => size(Fs) <=Int 1
+  // [ruling.kore] (2), (3)) and at Map (kk:t38-collection-patterns [ruling.kore] (3)); and any number at
+  // a Set cell collection's sort (lane MULTIFRAME2): t812 (3) defers the concatenation at a shared
+  // instance there to kk:t207-hook-result-sort (5), whose registry default hook-carries (parameter
+  // hook-at-declared-sort, "one Set theory for library and cell Sets, with idempotence left out at
+  // both") makes the cell collection's concatenation the library Set's, so (3)'s reading carries over:
+  // every split of the instances left into disjoint parts, k^(n-e) valuations (frameSplit, rule
+  // t812-frames-disjoint-split). This rests on the decided default, not on a settled ruling: dedup's
+  // reading also matches the overlapping splits (mutation t207-dedup-taken-cellset-frames), rest's
+  // leaves the pattern on the gate's ticket (t207-rest-taken-cellset, at lhsRole).
+  rule [t207-hook-at-declared-sort-cell-set-frames]: framesRuled(collSet, false, _) => true
   rule framesRuled(_, _, _) => true [owise]
   // The parts of a collection pattern: its element patterns, its frames, and whether every part is
   // one of those (a part of another form, a function's application or a constructor at the sort,

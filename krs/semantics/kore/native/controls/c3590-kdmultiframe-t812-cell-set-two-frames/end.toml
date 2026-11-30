@@ -1,0 +1,61 @@
+# The end the native kore.k must give the control c3590-kdmultiframe-t812-cell-set-two-frames (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane MULTIFRAME2); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries c1985-kdcollset2-t38-cell-set-pattern's Set cell collection with a
+# pattern of two frames, both shown in the right side, at a collection of two instances: the registry
+# default hook-carries' four disjoint splits, which t207's other readings at (5) move.
+module = "C3590-KDMULTIFRAME-T812-CELL-SET-TWO-FRAMES"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+The text: as c1985-kdcollset2-t38-cell-set-pattern's, but r : (XS, XS) -> S, its one-value,
+no-confusion, apart and no-junk axioms accordingly, and the rewrite axiom xs(xconcat(M1, M2)) => r(M1,
+M2), M1 and M2 element variables of XS. The start is xs(xconcat(xitem(x(1)), xitem(x(2)))).
+XS is a cell collection's sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test and no library
+Set sort by its (2)'s test, as in c1985. The start's two instances x(1) and x(2) are apart (x's
+no-confusion axiom, 1 and 2 apart by kk:t405-hook-attribute [ruling.kore] (3)), so xconcat gives their
+union ((5), at every reading of kk:t207-hook-result-sort) and the start is xs(t), one element.
+The point. A Set pattern of two frame variables is a form K's text does not allow on a left side, but a
+KORE text holding it is valid and has one meaning (kk:t812-collection-patterns-two-frames [ruling] and
+[ruling.kore] (5)); the text here is KORE written by hand, so [ruling.kore] rules it. Its (3) rules the
+library's Set sort, where concat is the union of two sets with no item in common and has no value where
+they have one, and leaves the concatenation of two cell collections with an instance in common to
+kk:t207-hook-result-sort (5). By kk:t405-hook-attribute A and D (kk:t207-hook-result-sort [ruling] (3),
+every reading's): a value of XS is a finite set of instances, given by its instances; xitem(c) is the
+collection of the one instance c; xconcat at two collections with no instance in common is their union.
+The one point left is (5), which the registry decides for the strict run: hook-carries (parameter
+hook-at-declared-sort, native/DEFAULTS.toml, kcore/open-points.toml: one Set theory for library and cell
+Sets, with idempotence left out at both), under which xconcat has no value at a shared instance, as at
+the library's Set.
+The match. So xconcat(M1, M2) denotes a collection m exactly where M1 is a subcollection of m and M2 the
+collection of m's other instances: each instance of m in exactly one frame, 2^n splits at n instances.
+Where M1 and M2 share an instance the concatenation has no value and the left side denotes nothing. At
+t, n = 2: M1 each of the four subcollections of t, M2 the rest. With xs's no-confusion axiom the left side
+denotes xs(t) exactly at those four valuations.
+The step. xs(t) has a successor at each of the four valuations, r(M1, M2), each one element by r's
+one-value axiom, and no other (t812 [ruling.kore] (4), kk:t02-step-successors [ruling.kore] (2) and
+(3)). No r-term is an xs-term by the apart axiom, so each is final (kk:t06-final-configuration).
+The end: the four finals r(M1, M2), each collection in ../SCHEMA.md 2.3's normal form, as a library
+Set's (c231-collslice-cell-set-order): xunit as unit, one instance as its xitem term, two right-nested
+under xconcat in the instances' order.
+The other readings at (5) move it: under dedup xconcat at a shared instance is the union, so M1 and M2
+may also share instances, each of the two in M1, M2 or both, nine finals (mutation
+t207-dedup-taken-cellset-frames); under rest the concatenation there is not stated, so the valuations
+cannot all be computed and the pattern stays on the gate's ticket KK-WAVE0-S2-HOOK-LHS (mutation
+t207-rest-taken-cellset).
+The strict end. Since the other readings at (5) move the end, it is open on
+kk:t207-hook-result-sort, and the default end above follows from the registry's decided reading (row
+hook-at-declared-sort, hook-carries, kcore/open-points.toml).
+'''
+
+[[end]]
+open = "kk:t207-hook-result-sort"
+
+[default_end]
+defaults = { hook-at-declared-sort = "hook-carries" }
+finals = [
+  '''Lblr{}(Lblxunit{}(), Lblxconcat{}(Lblxitem{}(Lblx{}(\dv{SortI{}}("1"))), Lblxitem{}(Lblx{}(\dv{SortI{}}("2")))))''',
+  '''Lblr{}(Lblxitem{}(Lblx{}(\dv{SortI{}}("1"))), Lblxitem{}(Lblx{}(\dv{SortI{}}("2"))))''',
+  '''Lblr{}(Lblxitem{}(Lblx{}(\dv{SortI{}}("2"))), Lblxitem{}(Lblx{}(\dv{SortI{}}("1"))))''',
+  '''Lblr{}(Lblxconcat{}(Lblxitem{}(Lblx{}(\dv{SortI{}}("1"))), Lblxitem{}(Lblx{}(\dv{SortI{}}("2")))), Lblxunit{}())''',
+]

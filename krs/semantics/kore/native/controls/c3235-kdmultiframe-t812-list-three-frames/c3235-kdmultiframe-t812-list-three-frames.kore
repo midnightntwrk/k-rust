@@ -20,4 +20,9 @@ module C3235-KDMULTIFRAME-T812-LIST-THREE-FRAMES
   axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortT{}), Lblb{}(Y0:SortT{}, Y1:SortT{}, Y2:SortKItem{}, Y3:SortT{}))) [constructor{}()]
   // a(L1 L2 ListItem(X) L3) steps to b(L1, L2, X, L3): three frame variables, two before the element pattern
   axiom{} \rewrites{SortS{}} (Lbla{}(Lblconcat{}(Lblconcat{}(Lblconcat{}(F1:SortT{}, F2:SortT{}), Lblelem{}(X:SortKItem{})), F3:SortT{})), Lblb{}(F1:SortT{}, F2:SortT{}, X:SortKItem{}, F3:SortT{})) []
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblb{}(X0:SortT{}, X1:SortT{}, X2:SortKItem{}, X3:SortT{}), Lblb{}(Y0:SortT{}, Y1:SortT{}, Y2:SortKItem{}, Y3:SortT{})), Lblb{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}), \and{SortT{}}(X1:SortT{}, Y1:SortT{}), \and{SortKItem{}}(X2:SortKItem{}, Y2:SortKItem{}), \and{SortT{}}(X3:SortT{}, Y3:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblelem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblconcat{}(K0:SortT{}, K1:SortT{}))) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortT{}, Lbla{}(X0:SortT{})), \exists{SortS{}}(X0:SortT{}, \exists{SortS{}}(X1:SortT{}, \exists{SortS{}}(X2:SortKItem{}, \exists{SortS{}}(X3:SortT{}, Lblb{}(X0:SortT{}, X1:SortT{}, X2:SortKItem{}, X3:SortT{}))))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

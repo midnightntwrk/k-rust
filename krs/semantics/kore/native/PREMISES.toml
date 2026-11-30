@@ -712,6 +712,9 @@ t812-list-first-cut-taken = ["collections"]
 t812-list-longest-cut-taken = ["collections"]
 t812-list-nonempty-piece-taken = ["collections"]
 t812-set-frames-overlap-taken = ["collections"]
+# MULTIFRAME2 (t812 (3) deferring to kk:t207-hook-result-sort (5)'s default hook-carries at a Set cell
+# collection's sort): two frames sharing instances, dedup's union.
+t207-dedup-taken-cellset-frames = ["defaults"]
 # KDDEFGAPS: t307's evaluates-to-true at a predicate requires at Bool (the requires never holds).
 t307-evaluates-to-true-taken = ["defaults"]
 # T806: misreadings of kk:t806-rangemap-non-int-arguments (settled, no readings) at the RANGEMAP hooks;
