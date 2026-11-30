@@ -1,0 +1,98 @@
+id = "t821-float-exponent-subnormal"
+kind = "text"
+family = "float"
+subject = "exponentFloat (FLOAT.exponent, function and total) at a subnormal datum, finite, nonzero and below its format's normal range: exponentFloat(4.9406564584124654e-324) at binary64's least positive datum 2^-1074, exponentFloat(1.1125369292536007e-308) at 2^-1023, and exponentFloat(1.0e-45f) at binary32's least positive datum 2^-149; the point kk:t728-float-exponent (6) leaves out, under each of its readings."
+rests_on = ["kk:t728-float-exponent", "kk:t525-float-bounds-no-positive-datum", "kk:t140-float-ieee-references", "kk:t296-total-silent-hook"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1527 (K 7.1.337)", quote = "syntax Int ::= exponentFloat(Float) [function, total, hook(FLOAT.exponent)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of domains.md.
+What is stated, under every reading.
+(1) The sentence and the declaration are kk:t728-float-exponent's (1): "You can retrieve the value of the exponent bits of a `Float` as an integer." (1524), hook FLOAT.exponent, function and total (1527), so exactly one Int at every Float (user_manual.md:540-544, 546-548; kk:t296-total-silent-hook).
+(2) The operands. A Float is a datum of a format "represented like an IEEE754 floating-point type" with N bits of precision and M of exponent, and "The number of bits of precision is assumed to include any optional `1` that precedes the IEEE 754 mantissa" (1481-1488). The 1 is optional: a datum is written either 1.f x 2^e, e in the format's normal range, or with no leading 1, 0.f x 2^emin, emin = 2 - 2^(M-1) the least exponent of that range (-1022 at binary64, -126 at binary32), f a fraction of N - 1 bits. The second are the subnormal data, nonzero where f is. Read with kk:t525-float-bounds-no-positive-datum (3)'s encoding premise, their exponent field is the all-zeros code, which they share with the two zeros, while each code between all-zeros and all-ones is that of the normal values of one exponent, the code less the bias 2^(M-1) - 1. The literals of the subject name subnormal data: 4.9406564584124654e-324 rounds to 2^-1074 = 0.0...01 x 2^-1022, 1.1125369292536007e-308 to 2^-1023 = 0.1 x 2^-1022, and 1.0e-45f to 2^-149 = 0.0...01 x 2^-126 (binary, 1481-1483). The sign bit plays no part below: a negative subnormal datum is as its absolute value.
+Where the readings part.
+(3) Under kk:t728-float-exponent's reading field, the value is the integer the exponent bits spell. A subnormal datum's are all zeros, so the value is 0 at every subnormal datum of every format, as at the zeros (kk:t728-float-exponent (4)(a)). This is the reading field here.
+(4) Under kk:t728-float-exponent's reading exponent, the value is "the exponent the representation records, the integer e with the datum's value (+ or -) 1.f x 2^e" (its statement). At a normal datum the two halves name one integer; at a subnormal datum they part, and a third sense of "the value of the exponent bits" parts from both:
+(a) exponent-emin: the exponent the representation records. The representation of (2) writes a subnormal datum 0.f x 2^emin, so the exponent it records is emin, the same at every subnormal datum of the format: -1022 at binary64, -126 at binary32. The all-zeros code then records emin, as the code of a normal value records its exponent.
+(b) exponent-leading-bit: the integer e with the value (+ or -) 1.f x 2^e, which every nonzero real has, f in [0, 1): the position of the value's leading 1 bit, floor(log2 |v|). It is -1074 at 2^-1074, -1023 at 2^-1023 and -149 at 2^-149; it lies below emin at every subnormal datum, and the representation records it in no field.
+(c) exponent-unbiased-field: the value of the exponent bits as an integer less the bias 2^(M-1) - 1, the decoding of the code of a normal value applied to the all-zeros code: 0 - 1023 = -1023 at every subnormal datum of binary64, 0 - 127 = -127 at binary32. At a normal datum it is e, as under exponent; at a subnormal datum it is emin - 1, which does not scale the datum's stored fraction to its value (0.f x 2^(emin - 1) is half of 0.f x 2^emin), and so it takes the words "value of the exponent bits" as field does and removes the bias as exponent reads it removed.
+(5) No sentence chooses. The one sentence of exponentFloat names "the exponent bits" and their value, and neither says how the all-zeros code shared with the zeros is read. That exponentFloat has some one value at a subnormal datum which the text names none of (kk:t296-total-silent-hook's shape, as kk:t728-float-exponent's exponent gives at a zero) is no further sense of the words, since each reading above gives one, and is not recorded as a reading. The four readings share no value at 2^-1074; at 2^-1023 exponent-leading-bit and exponent-unbiased-field give one value, -1023, at binary64.
+(6) Not ruled here: the zeros (kk:t728-float-exponent), the infinities and a NaN, formats with M = 1 (kk:t525-float-bounds-no-positive-datum (3): p1x1 has no subnormal datum), and the suffix F. A KORE text: the entry has no [ruling.kore].
+(7) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1524 (K 7.1.337)"
+quote = "You can retrieve the value of the exponent bits of a `Float` as an integer."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1527 (K 7.1.337)"
+quote = "syntax Int ::= exponentFloat(Float) [function, total, hook(FLOAT.exponent)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[[reading]]
+name = "field"
+statement = "kk:t728-float-exponent's reading field at a subnormal datum: exponentFloat gives the integer the exponent bits spell, and a subnormal datum's exponent field is the all-zeros code, so the value is 0."
+answer = "exponentFloat(4.9406564584124654e-324) = exponentFloat(1.1125369292536007e-308) = exponentFloat(1.0e-45f) = 0."
+consequence = "exponentFloat does not tell a subnormal datum from a zero, nor one subnormal datum from another."
+value = "some"
+
+[[reading]]
+name = "exponent-emin"
+statement = "kk:t728-float-exponent's reading exponent, its exponent taken as the one the representation records: a subnormal datum is written 0.f x 2^emin with no leading 1, emin = 2 - 2^(M-1), and exponentFloat gives emin."
+answer = "exponentFloat(4.9406564584124654e-324) = exponentFloat(1.1125369292536007e-308) = -1022; exponentFloat(1.0e-45f) = -126."
+consequence = "exponentFloat is emin at every subnormal datum and at the least normal datum of the format alike, and the value of a nonzero finite datum is its fraction, with a leading 1 or 0, times 2 to exponentFloat."
+value = "some"
+
+[[reading]]
+name = "exponent-leading-bit"
+statement = "kk:t728-float-exponent's reading exponent, its exponent taken as the integer e with the datum's value (+ or -) 1.f x 2^e, f in [0, 1): at a subnormal datum of value v, floor(log2 |v|), the position of the leading 1 bit."
+answer = "exponentFloat(4.9406564584124654e-324) = -1074, exponentFloat(1.1125369292536007e-308) = -1023, exponentFloat(1.0e-45f) = -149."
+consequence = "exponentFloat depends on the value alone at every nonzero finite datum, and is below emin at every subnormal one."
+value = "some"
+
+[[reading]]
+name = "exponent-unbiased-field"
+statement = "The value of the exponent bits as an integer less the bias 2^(M-1) - 1: e at a normal datum, as under kk:t728-float-exponent's reading exponent, and at a subnormal datum, whose exponent field is all zeros, -(2^(M-1) - 1), one below emin."
+answer = "exponentFloat(4.9406564584124654e-324) = exponentFloat(1.1125369292536007e-308) = -1023; exponentFloat(1.0e-45f) = -127."
+consequence = "exponentFloat is the same at every subnormal datum of a format, and one below its value at the least normal datum."
+value = "some"
+
+[[note]]
+implementation = "llvm"
+text = "K 7.1.337's LLVM backend gives -1023 at exponentFloat(4.9406564584124654e-324) and -1022 at exponentFloat(2.2250738585072014e-308), binary64's least normal datum (PROBE16, cases 009 and 008: crates/k-rust/tests/fixtures/reference/hooks/README.md, the PROBE16 table; evidence-probe16-cases.llvm.out lines 8-9): the reading exponent-unbiased-field's value. Haskell was not run and krust has no hook there (the same table)."
+
+[rules]
+hook = ["FLOAT.exponent"]
