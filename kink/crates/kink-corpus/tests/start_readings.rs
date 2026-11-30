@@ -1,7 +1,8 @@
 //! A program's start carries the readings its assembly took from assembly to its runs: a program
 //! a macro expands rests on the reading the macro rule's parse took
 //! (`literal-own-prec-in-rule-view`, `testdata/corpus/macroread.k`), so a default-mode run of it
-//! records that reading on every leaf, a strict run stops at its start, and the control program,
+//! records that reading on every leaf, a strict run stops at its start taking no reading, and the
+//! control program,
 //! whose macro rule's parse took none, records none.
 
 use std::{path::PathBuf, time::Duration};
@@ -17,7 +18,9 @@ use kink_corpus::{
 };
 use kink_native::{
     NativeValidator, ValidatedDefinition,
-    execution::{AdaptedLeaf, ExecutionAdapter, ExecutionBudget, HaltClass, RunStart, SolverProfile},
+    execution::{
+        AdaptedLeaf, ExecutionAdapter, ExecutionBudget, HaltClass, RunStart, SolverProfile,
+    },
 };
 
 const PARAMETER: &str = "literal-own-prec-in-rule-view";
@@ -102,7 +105,11 @@ fn a_program_a_macro_expands_carries_the_macro_rules_reading_into_its_runs() {
         "{:?}",
         lit.content_readings
     );
-    assert!(plain.content_readings.is_empty(), "{:?}", plain.content_readings);
+    assert!(
+        plain.content_readings.is_empty(),
+        "{:?}",
+        plain.content_readings
+    );
     // An assembly that gives the pattern alone refuses the start resting on the reading.
     assert!(matches!(
         assemble_input_with(&loaded, Some(&compiled), &spec("lit()")),
@@ -118,13 +125,20 @@ fn a_program_a_macro_expands_carries_the_macro_rules_reading_into_its_runs() {
     assert!(!control.is_empty());
     assert!(!control.iter().any(names_reading), "{control:#?}");
 
-    // Strict mode: the run stops at its start, taking no reading, and names the reading.
+    // Strict mode: the run stops at its start, taking no reading of it. It stops at the first
+    // start reading it asks, the start counter's (`start-counter`), which kink grants none of,
+    // so its leaf names that point; it records the macro rule's reading nowhere.
     let strict = leaves(&loaded, &compiled, &lit, ReadingModeArg::Strict);
     assert!(!strict.is_empty());
     assert!(
-        strict.iter().all(|leaf| leaf.halt == HaltClass::Indeterminate
-            && leaf.branch.depth == 0
-            && names_reading(leaf)),
+        strict
+            .iter()
+            .all(|leaf| leaf.halt == HaltClass::Indeterminate
+                && leaf.branch.depth == 0
+                && !leaf
+                    .readings
+                    .iter()
+                    .any(|reading| reading.contains("t435-literal-rule-view"))),
         "{strict:#?}"
     );
     let control = leaves(&loaded, &compiled, &plain, ReadingModeArg::Strict);
