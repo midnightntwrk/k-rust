@@ -1025,9 +1025,11 @@ impl<'a> KrsChecks<'a> {
     /// Only the mutations the command runs are judged: a refusal decides only what a mutation
     /// runs, and each judgement runs KRS's admission checks on a whole theory, which `run --only`
     /// and a kill job, the inner loop of fixing one mutation, would otherwise repeat for every
-    /// mutation of the list. kink-flow counts what every mutation of the list targets in the run's
-    /// `untargeted_rules` by its own resolution, whether the front end judged or refused it, so
-    /// the list does not depend on which mutations are judged.
+    /// mutation of the list. On a full run kink-flow counts what every mutation of the list targets
+    /// in the run's `untargeted_rules` by its own resolution, whether the front end judged or
+    /// refused it, so the count does not depend on which mutations are judged. Under `run --only`
+    /// kink-flow resolves only the selected mutations (kink-only-resolve) and reports the rules it
+    /// did not resolve as not checked, so the count there covers the selection alone.
     pub(crate) fn refusals(
         &self,
         manifest: &FlowManifest,
