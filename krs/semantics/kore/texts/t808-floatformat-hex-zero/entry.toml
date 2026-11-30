@@ -1,0 +1,109 @@
+id = "t808-floatformat-hex-zero"
+kind = "text"
+family = "float"
+subject = '''Float2String(Float, format) (STRING.floatFormat, function, not total), whose value is stated by reference to mpfr_printf (SCHEMA.md 2.2, "A value stated by reference"), at a zero under a format of one conversion of type R with conversion a or A and nothing else written: here Float2String(0.0, "%Ra"), Float2String(0.0, "%RA"), Float2String(--Float 0.0, "%Ra") and Float2String(--Float 0.0, "%RA"). kk:t797-floatformat-hex-binary reads a and A at nonzero values and names a zero as not ruled; its open point, the leading digit, is "at every nonzero real value" and does not reach a zero. A zero's digit and exponent are stated; the one open point is the sign of a negative zero, which is kk:t472-floatformat-mpfr-precision's point zero-sign, and this entry's readings are aliases of that point's.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t472-floatformat-mpfr-precision", "kk:t797-floatformat-hex-binary"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1814 (K 7.1.337)", quote = "syntax String ::= Float2String ( Float , format: String )     [function, symbol(FloatFormat), hook(STRING.floatFormat)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md; "MPFR" is the MPFR manual of the pin mpfr-manual-4.2.2 (specs/local/mpfr-4.2.2/mpfr.info, gitignored; specs/SPECS.toml records it), node "Formatted Output Functions", by its lines. C's printf is read in two editions by their committee drafts, N1570 (C11, pin n1570, 7.21.6.1) and N3220 (C23, pin n3220, 7.23.6.1), by printed page and paragraph; N2176 (C17) is password-protected and unread. Every passage relied on is a [[ruling.external_quote]] table, cited by index, transcribed as kk:t797-floatformat-hex-binary transcribed them, verified = false (SCHEMA.md 2.2, PDF locators).
+What K's text states, under every reading.
+(1) The declaration and the reference. Float2String(Float, format) is declared function and not total (1814): at most one value at each argument (manual:540-544); the hook gives it what K's text states (kk:t405-hook-attribute A). Its value is "the resulting string" of "passing that `format` to `mpfr_printf`" (1806-1808), stated by reference (SCHEMA.md 2.2), and with a and A the manual describes the string written, so a format of one such conversion has exactly one resulting string at each Float, on the premise kk:t797-floatformat-hex-binary (2) names as its step most open to reversal.
+(2) The shape read. One conversion specification of type R, conversion a or A, with no flag, no width, no precision, no rounding field and no other %; the Floats 0.0, positive zero, and --Float 0.0, the negative zero (1552-1554). A zero is exact at every precision of the mpfr_t that carries it and under every rounding mode, so no reading of kk:t472-floatformat-mpfr-precision (6) bears here, nor any rounding.
+(3) The digit, the precision and the exponent at a zero. MPFR hands a and A to C's printf, "the same meaning as for a ‘double’ argument" (MPFR, external_quote[0]). C's paragraph (N1570, external_quote[3]; N3220, external_quote[4], the same words at every word relied on) writes the value in the style [-]0xh.hhhhp±d and says: "If the value is zero, the exponent is zero." The digit before the point is nonzero only at "a normalized floating-point number" and "otherwise unspecified"; a zero is no normalized number, so the requirement of a nonzero digit does not apply, and MPFR's four exponents that "allow the first hexadecimal digit to be non-zero" (MPFR, external_quote[2]) are none at a zero: kk:t797-floatformat-hex-binary's point does not arise. With the precision missing, MPFR's own sentence governs (SCHEMA.md 2.2, precedence): "it is chosen to have an exact representation with no trailing zeros" (MPFR, external_quote[1]); C's paragraph says the same of an exact representation where FLT_RADIX is a power of 2. An exact representation of zero with the exponent zero is h.hhhh times 2 to the 0 equal to 0, so every digit is 0: the digit before the point is 0, and every digit after it is a trailing zero, so none is written, the precision is zero, and with no # flag no decimal-point character appears. So "unspecified" leaves no choice here: the one digit an exact representation of zero at exponent zero has is 0. The exponent is written in decimal (MPFR's own words, external_quote[5]) with at least one digit and no more than necessary: 0. The ± of the style is read in its ordinary sense, a plus sign before an exponent that is not negative, as kk:t797-floatformat-hex-binary (4) reads it; that is the step most open to reversal here, and, reversed, the sign before the exponent of a zero is unnamed. Under a the letters are x and p, under A X and P (C's paragraph).
+(4) So, under every reading: Float2String(0.0, "%Ra") is "0x0p+0" and Float2String(0.0, "%RA") is "0X0P+0", positive zero taking no sign with no + flag under both editions' sentences (kk:t472-floatformat-mpfr-precision (5)(e)). At the negative zero the magnitude is written alike, "0x0p+0" and "0X0P+0", and whether a minus sign comes before it is (5)'s point.
+What the text does not determine.
+(5) The sign of a negative zero. MPFR's own sign words are of non-real values only (MPFR, external_quote[6]) and do not reach a zero, so C's sign paragraph governs, the same paragraph for every signed conversion, a and A among them: N3220 begins a conversion with a sign "only when a value with a negative sign is converted" (external_quote[8]), N1570 "only when a negative value is converted" (external_quote[7]). That is kk:t472-floatformat-mpfr-precision's point zero-sign, read there at the conversions e, E, f, F, g and G, and its readings are claims of that paragraph at every signed conversion: negative-sign, a negative zero begins with a minus sign, and negative-value, it is written with no sign. They are this entry's two readings, as aliases (SCHEMA.md 2.4, "A reading alias"), and that point's registry row decides them. Under negative-sign Float2String(--Float 0.0, "%Ra") is "-0x0p+0" and Float2String(--Float 0.0, "%RA") "-0X0P+0"; under negative-value they are "0x0p+0" and "0X0P+0".
+(6) Not ruled here: a zero under a format with a precision, flag, width or rounding field written; a zero under b (kk:t797-floatformat-hex-binary (7) states no layout of b); a NaN.
+Coverage: read domains.md 1552-1554, 1797-1816; manual 538-544; MPFR 2330-2500; N1570 printed 309-314 and N3220 printed 330-335, as kk:t797-floatformat-hex-binary read them. No passage read speaks of a zero under a or A but C's "If the value is zero, the exponent is zero."'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1806-1810 (K 7.1.337)"
+quote = '''You can also convert a `Float` to a string in a particular syntax using the
+variant of `Float2String` with a `format`. In this case, the resulting string
+is one which results directly from passing that `format` to `mpfr_printf`. This
+functionality may not be supported on backends that do not use Gnu MPFR to
+implement floating-point numbers.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1814 (K 7.1.337)"
+quote = "syntax String ::= Float2String ( Float , format: String )     [function, symbol(FloatFormat), hook(STRING.floatFormat)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1552-1554 (K 7.1.337)"
+quote = "Compute the unary negation `--Float` of a float. `--Float X` is distinct from `0.0 -Float X`. For example, `0.0 -Float 0.0` is positive zero. `--Float 0.0` is negative zero."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2443-2446"
+text = "The conversion specifier ‘b’, which displays the argument in binary, is specific to ‘mpfr_t’ arguments and should not be used with other types. Other conversion specifiers have the same meaning as for a ‘double’ argument."
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2475-2478"
+text = "If the precision is missing, it is chosen as follows, depending on the conversion specifier. ... With ‘a’, ‘A’, and ‘b’, it is chosen to have an exact representation with no trailing zeros."
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2486-2488"
+text = "For a given number with ‘a’/‘A’, 4 exponent values allow the first hexadecimal digit to be non-zero as required, and the choice is unspecified in ISO C99 and later."
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "313:8-314"
+text = "A double argument representing a floating-point number is converted in the style [−]0xh.hhhhp±d, where there is one hexadecimal digit (which is nonzero if the argument is a normalized floating-point number and is otherwise unspecified) before the decimal-point character ... and the number of hexadecimal digits after it is equal to the precision; if the precision is missing and FLT_RADIX is a power of 2, then the precision is sufficient for an exact representation of the value; if the precision is missing and FLT_RADIX is not a power of 2, then the precision is sufficient to distinguish ... values of type double, except that trailing zeros may be omitted; if the precision is zero and the # flag is not specified, no decimal-point character appears. The letters abcdef are used for a conversion and the letters ABCDEF for A conversion. The A conversion specifier produces a number with X and P instead of x and p. The exponent always contains at least one digit, and only as many more digits as necessary to represent the decimal exponent of 2. If the value is zero, the exponent is zero."
+verified = false
+
+[[ruling.external_quote]]
+pin = "n3220"
+locator = "333:8-334"
+text = "A double argument representing a floating-point number is converted in the style [-]0xh.hhhhp±d, where there is one hexadecimal digit (which is nonzero if the argument is a normalized floating-point number and is otherwise unspecified) before the decimal-point character ... and the number of hexadecimal digits after it is equal to the precision; if the precision is missing and FLT_RADIX is a power of 2, then the precision is sufficient for an exact representation of the value; if the precision is missing and FLT_RADIX is not a power of 2, then the precision is sufficient to distinguish ... values of type double, except that trailing zeros may be omitted; if the precision is zero and the # flag is not specified, no decimal-point character appears. The letters abcdef are used for a conversion and the letters ABCDEF for A conversion. The A conversion specifier produces a number with X and P instead of x and p. The exponent always contains at least one digit, and only as many more digits as necessary to represent the decimal exponent of 2. If the value is zero, the exponent is zero."
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2448-2449"
+text = "In case of non-decimal output, only the significand is written in the specified base, the exponent is always displayed in decimal."
+verified = false
+
+[[ruling.external_quote]]
+pin = "mpfr-manual-4.2.2"
+locator = "2451-2456"
+text = "Non-real values are always displayed as ‘nan’ / ‘inf’ for the ‘a’, ‘b’, ‘e’, ‘f’, and ‘g’ specifiers, and ‘NAN’ / ‘INF’ for ‘A’, ‘E’, ‘F’, and ‘G’ specifiers, possibly preceded by a sign or a space (the minus sign when the value has a negative sign, the plus sign when the value has a positive sign and the ‘+’ flag is used, a space when the value has a positive sign and the _space_ flag is used)."
+verified = false
+
+[[ruling.external_quote]]
+pin = "n1570"
+locator = "310:6"
+text = "+ The result of a signed conversion always begins with a plus or minus sign. (It begins with a sign only when a negative value is converted if this flag is not specified.)"
+verified = false
+
+[[ruling.external_quote]]
+pin = "n3220"
+locator = "331:6"
+text = "only when a value with a negative sign is converted"
+verified = false
+
+[[reading]]
+name = "negative-sign"
+same_as = "kk:t472-floatformat-mpfr-precision/zero-sign#negative-sign"
+
+[[reading]]
+name = "negative-value"
+same_as = "kk:t472-floatformat-mpfr-precision/zero-sign#negative-value"
