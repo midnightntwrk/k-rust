@@ -663,9 +663,10 @@ reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digit
 # c1430 off c1122): 8 controls whose end the entries' rulings state, or whose open end has a
 # [default_end] under the registry's defaults, and kore.k does not reach yet. A hook no row of
 # kore.k's table reads (MAP.keys_list, MAP.values, SET.set2list, the MINT operations without a
-# signature row, IO.logString) answers KK-WAVE0-S2-HOOK; a MINT hook krust does not evaluate answers
-# its host ticket KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<OP> (mintGap); an end holding a Bytes value
-# answers KK-WAVE0-S2-BYTES-END. Each `reaches` is kore.k's answer by krust krun on the control's
+# signature row, IO.logString) answers KK-WAVE0-S2-HOOK; a MINT hook krust did not evaluate then
+# answered its host ticket KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<OP> (mintGap, retired by MINTHOST: krust
+# evaluates pow, smax, smin, umax, umin, round and MInt2bytes since main e588f3a6de, and kore.k applies
+# them on the host); an end holding a Bytes value answers KK-WAVE0-S2-BYTES-END. Each `reaches` is kore.k's answer by krust krun on the control's
 # text and start (READINGS readings{}()), of kore.k at kdbatch2 over e5-batch2 8c01eff152
 # (2026-11-29), read with answer.ts. Each waiver goes when the slice that reads its construct lands.
 [[waiver]]

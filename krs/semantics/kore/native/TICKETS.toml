@@ -645,7 +645,9 @@ prose = "An implementation limit of kore.k's, named by its condition: the host c
 # kk:t473-mint-bytes-conversion), so by HOOK-PLAN 6.2 (a)'s standing rule their values are the
 # host's, and while krust left them unevaluated each answered a host ticket of its own (a8,
 # 2026-11-28; one ticket, KK-WAVE0-S2-MINT-HOST-UNEVALUATED, before). krust evaluates pow, smax, smin,
-# umax, umin, round and MInt2bytes since main 48414cea98 (k-rust-backend builtin/mint.rs), and since
+# umax, umin, round and MInt2bytes since main e588f3a6de (k-rust-backend builtin/mint.rs and hook_models/mint.rs;
+# the lanes' krust at 48414cea98 carries it; roundMInt's result width read by name at 8, 64 and 256
+# pinned by krust's tests since 4d3d787a62), and since
 # MINTHOST kore.k applies them on the host behind their guards (kore.k section 11, MINTSLICE): the
 # five tickets of the one-width hooks, roundMInt's and MInt2Bytes's are retired. The other two,
 # signExtendMInt and Bytes2MInt, are described by no sentence: since KKUNDESC kore.k reads them as
@@ -656,42 +658,42 @@ prose = "An implementation limit of kore.k's, named by its condition: the host c
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW"
 family = "KK-WAVE0-S2"
-construct = "MINT.pow (^MInt), which krust's backend does not evaluate"
+construct = "MINT.pow (^MInt), which krust's backend did not evaluate before main e588f3a6de"
 function = "none: retired (no rule names it)"
 prose = "RETIRED by MINTHOST: no run of kore.k as written answers it. ^MInt at (MInt{W}, MInt{W}) : MInt{W} (domains.md:3003): kk:t561-mint-pow (settled) states the value at every argument, the power of the unsigned readings modulo 2^N, 0 ^MInt 0 being 1, with no dispute inside the function, so by HOOK-PLAN 6.2 (a)'s standing rule it is the host's MINT.pow, which krust evaluates since main 48414cea98; kore.k applies it behind the width guard (mintBin, mintAt8/64/256; it named ticketMIntUnevaluatedPow, at mintGap, before). Controls: c1101-minthost-t561-pow, c2151-minthost-t561-pow-64."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMAX"
 family = "KK-WAVE0-S2"
-construct = "MINT.smax (sMaxMInt), which krust's backend does not evaluate"
+construct = "MINT.smax (sMaxMInt), which krust's backend did not evaluate before main e588f3a6de"
 function = "none: retired (no rule names it)"
 prose = "RETIRED by MINTHOST: no run of kore.k as written answers it. sMaxMInt at (MInt{W}, MInt{W}) : MInt{W}: kk:t560-mint-min-max (settled) states the value at every argument, the operand of the greater signed value, with no dispute inside the function, so by HOOK-PLAN 6.2 (a)'s standing rule it is the host's MINT.smax, which krust evaluates since main 48414cea98; kore.k applies it behind the width guard (mintBin; it named ticketMIntUnevaluatedSmax, at mintGap, before). Controls: c346-mintslice-host-unevaluated-smax, c2150-minthost-t560-min-max."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN"
 family = "KK-WAVE0-S2"
-construct = "MINT.smin (sMinMInt), which krust's backend does not evaluate"
+construct = "MINT.smin (sMinMInt), which krust's backend did not evaluate before main e588f3a6de"
 function = "none: retired (no rule names it)"
 prose = "RETIRED by MINTHOST: no run of kore.k as written answers it. sMinMInt at (MInt{W}, MInt{W}) : MInt{W}: kk:t560-mint-min-max (settled) states the value at every argument, the operand of the lesser signed value, with no dispute inside the function, so by HOOK-PLAN 6.2 (a)'s standing rule it is the host's MINT.smin, which krust evaluates since main 48414cea98; kore.k applies it behind the width guard (mintBin; it named ticketMIntUnevaluatedSmin, at mintGap, before). Controls: c1102-minthost-t560-smin, c2150-minthost-t560-min-max."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX"
 family = "KK-WAVE0-S2"
-construct = "MINT.umax (uMaxMInt), which krust's backend does not evaluate"
+construct = "MINT.umax (uMaxMInt), which krust's backend did not evaluate before main e588f3a6de"
 function = "none: retired (no rule names it)"
 prose = "RETIRED by MINTHOST: no run of kore.k as written answers it. uMaxMInt at (MInt{W}, MInt{W}) : MInt{W}: kk:t560-mint-min-max (settled) states the value at every argument, the operand of the greater unsigned value, with no dispute inside the function, so by HOOK-PLAN 6.2 (a)'s standing rule it is the host's MINT.umax, which krust evaluates since main 48414cea98; kore.k applies it behind the width guard (mintBin; it named ticketMIntUnevaluatedUmax, at mintGap, before). Controls: c1103-minthost-t560-umax, c2150-minthost-t560-min-max."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN"
 family = "KK-WAVE0-S2"
-construct = "MINT.umin (uMinMInt), which krust's backend does not evaluate"
+construct = "MINT.umin (uMinMInt), which krust's backend did not evaluate before main e588f3a6de"
 function = "none: retired (no rule names it)"
 prose = "RETIRED by MINTHOST: no run of kore.k as written answers it. uMinMInt at (MInt{W}, MInt{W}) : MInt{W}: kk:t560-mint-min-max (settled) states the value at every argument, the operand of the lesser unsigned value, with no dispute inside the function, so by HOOK-PLAN 6.2 (a)'s standing rule it is the host's MINT.umin, which krust evaluates since main 48414cea98; kore.k applies it behind the width guard (mintBin; it named ticketMIntUnevaluatedUmin, at mintGap, before). Controls: c1104-minthost-t560-umin, c2150-minthost-t560-min-max."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-ROUND"
 family = "KK-WAVE0-S2"
-construct = "MINT.round (roundMInt), which krust's backend does not evaluate"
+construct = "MINT.round (roundMInt), which krust's backend did not evaluate before main e588f3a6de"
 function = "none: retired (no rule names it)"
 prose = "RETIRED by MINTHOST: no run of kore.k as written answers it. roundMInt at {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) (domains.md:3066), read at its signature (hsig), at one held MInt: kk:t562-mint-round (settled) states the value where the two widths differ, the argument's low-order bits truncated or zero-extended (3059-3063), a library's operation over bits with no dispute inside it, so by HOOK-PLAN 6.2 (a)'s standing rule the host's MINT.round, which krust evaluates since main 48414cea98; where the two widths are one, t562 (4) names no value, the unnamed value, decided before any host call (rule t562-round-same-width-unnamed). The result's width is the one the result sort's parameter writes by name (kk:t800-mint-kore-width#by-name; resultWidth, widthValue); where the name writes none, KK-WAVE0-S2-MINT-WIDTH (c520); a pair of widths kore.k writes no instance for, KK-WAVE0-S2-MINT-HOST-WIDTH. It named ticketMIntUnevaluatedRound before. roundMInt at the library's {Width1, Width2} declaration answers the gate's KK-WAVE0-S2-PARAM (kore.k section 16). Controls: c520-mintslice-host-unevaluated-round, c2152-minthost-t562-round."
 
@@ -705,7 +707,7 @@ prose = "RETIRED by KKUNDESC: no run of kore.k as written answers it, and none w
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-MINT2BYTES"
 family = "KK-WAVE0-S2"
-construct = "MINT.MInt2bytes (MInt2Bytes), which krust's backend does not evaluate"
+construct = "MINT.MInt2bytes (MInt2Bytes), which krust's backend did not evaluate before main e588f3a6de"
 function = "none: retired (no rule names it)"
 prose = "RETIRED by MINTHOST: no run of kore.k as written answers it. MInt2Bytes at {Width} Bytes ::= MInt2Bytes(MInt{Width}) (domains.md:2933), read at its signature (msig), at one held MInt of width 256 (its literal's suffix, kk:t427-mint-literal-width (4)): kk:t473-mint-bytes-conversion (settled) states the value there, the 32 bytes of the word, most significant first, a library's conversion with no dispute inside it, so by HOOK-PLAN 6.2 (a)'s standing rule the host's MINT.MInt2bytes, which krust evaluates since main 48414cea98 (mintBytes256; it named ticketMIntUnevaluatedMInt2bytes before). At any other width the value is one Bytes no sentence names (t473 (2)), KK-WAVE0-S2-BYTES-UNNAMED, decided before any host call. A Bytes value in an end answers KK-WAVE0-S2-BYTES-END (G10). Controls: c521-mintslice-t473-mint2bytes-host (258p256, the Bytes-end ticket), c2153-minthost-t473-mint2bytes (read back through BYTES hooks), c522-mintslice-t473-mint2bytes-unnamed (1p64)."
 
