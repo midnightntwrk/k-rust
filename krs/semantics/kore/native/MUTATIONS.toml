@@ -2316,6 +2316,30 @@ misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is tak
   replace = '''rule fRoundAt(fldNone, _, _, _) => hRest'''
 
 [[mutation]]
+id = "t442-productions-taken"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading productions is taken: a zero field names a format of the literal syntax (kk:t90-float-literal-forms read at its productions), whose finite data no sentence states, so the value at a zero field, and at a negative field, which names no format under either reading, is as rest leaves it (t442 (4), (7); the reading's value some-or-none): maxValueFloat and Int2Float at a field not positive are a residual of unknown definedness (hRest), against the registry's decided default no-value (parameter float-format-nonpositive-field). kore.k holds no fact that a zero field names a format (fField gives fldNone at every field not positive), so the reading moves kore.k's answer only through its value, and its edits are t442-rest-taken's: at fMaxAt's and fI2fAt's rules for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides, one edit per rule. native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default maxv(-1, 11) has no value and the end is {}; taken, the residual c(maxv(-1, 11))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMaxAt(fldNone, _, _) => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fI2fAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fI2fAt(fldNone, _, _, _) => hRest'''
+
+[[mutation]]
+id = "t442-prose-form-taken"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading prose-form is taken: N and M are positive (kk:t90-float-literal-forms read at its prose), so a zero field names no format, as a negative field names none, and the value at either is as rest leaves it (t442 (4), (5), (7); the reading's value some-or-none): maxValueFloat and Int2Float at a field not positive are a residual of unknown definedness (hRest), against the registry's decided default no-value (parameter float-format-nonpositive-field). kore.k already reads a zero field as the negative field's point (fField gives fldNone at both), so the reading moves kore.k's answer only through its value, and its edits are t442-rest-taken's: at fMaxAt's and fI2fAt's rules for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides, one edit per rule. native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default maxv(-1, 11) has no value and the end is {}; taken, the residual c(maxv(-1, 11))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMaxAt(fldNone, _, _) => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fI2fAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fI2fAt(fldNone, _, _, _) => hRest'''
+
+[[mutation]]
 id = "float-literal-tie-host-read"
 misunderstanding = "A Float literal midway between two data of its format is given a value, one tie rule taken as the literal's, against kk:t90-float-literal-forms (3): which value a midway mantissa rounds to is stated by no sentence, and any tie rule is a convention (HOOK-PLAN rule 2). The rule taken is fBuild's own, exact integer arithmetic in K with no host rounding asked (fRound: floor(|q| * 2^-U + 1/2), the sign applied after, so a tie goes to the neighbour of larger magnitude); the id's host-read is historical. The edit is at fNum's rule for a tie (kore.k, FLOATSLICE). native/controls/c322-floatslice-literal-tie kills it: abs(9007199254740993.0) answers KK-WAVE0-S2-FLOAT-ROUND as due; taken, c(9007199254740994.0p53x11), 2^53 + 2 (krust krun of the mutant's own kcompile, KDS2F2, 2026-11-29)"
   [[mutation.edit]]

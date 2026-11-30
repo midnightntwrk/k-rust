@@ -893,7 +893,9 @@ labels = ["KORE-NATIVE.t90-out-of-range-overflow-to-infinity", "KORE-NATIVE.t90-
 # FLOATSLICE, increment 2 (kore.k, FLOATSLICE, fField): maxValueFloat and Int2Float at a precision or
 # an exponent width not positive have no value. Alternatives: some-value, t442-some-value-taken; rest
 # (and productions and prose-form, each "as rest leaves it"), t442-rest-taken; both killed by
-# native/controls/c325-floatslice-t442-nonpositive-field. FLOATHOOK (2026-11-30): minValueFloat and
+# native/controls/c325-floatslice-t442-nonpositive-field. productions and prose-form have mutants of
+# their own since NOMUT (2026-11-30), t442-productions-taken and t442-prose-form-taken, each with
+# t442-rest-taken's edits (kore.k reads no fact of a zero field's format), killed by c325. FLOATHOOK (2026-11-30): minValueFloat and
 # roundFloat, the point's other two sites, read through the same fField (fMinAt, fRoundAt); mutants
 # t442-some-value-taken-minvalue (killed by c1330-float-minvalue-t442-negative-field) and
 # t442-rest-taken-round (killed by c1331-float-round-t442-negative-field).
