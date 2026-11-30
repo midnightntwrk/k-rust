@@ -3333,7 +3333,7 @@ module KORE-NATIVE
   // held open there, and only there (t764 [ruling.kore] (2), (3)): in each interpretation they are
   // one element or two. The matcher does not take them apart, and has no sentence that makes them
   // one: undecided, as at a value no sentence names (silentAnswer). ==K at two arguments holding
-  // them stays applied, the unnamed application of a symbol whose one value is stated (keqArgs,
+  // them at one place stays applied, the unnamed application of a symbol whose one value is stated (keqArgs,
   // section 11; t764Held). The class around the pair (one length, one default, one value at every
   // index below the length) is not read: t764's rest names the pair alone, and the class's
   // identification, maps, leaves ARRAY's sentences no model (t764 [ruling.kore] (4)).
@@ -3355,7 +3355,8 @@ module KORE-NATIVE
   // (kitemSort). .List and ListItem are LIST.unit and LIST.element by their hooks at the library's
   // signature (c1Sym), 2 an INT.Int literal of value 2 (litOf), and 0, as a KItem, the literal 0
   // under the injection into SortKItem{} (the symbol declared with sortInjection{}()). No name of a
-  // symbol is read. t764Held: a pattern that is one of the two terms or holds one.
+  // symbol is read. t764Held(P, T): P and T are the pair, or have one head at one sort instance and
+  // the pair at some one place of both (the two patterns walked in step), where the matcher meets it.
   syntax Bool ::= t764Pair(Facts, KorePattern, KorePattern) [function, total, symbol(t764Pair)]
                 | t764Arr(Facts, KorePattern, Bool)          [function, total, symbol(t764Arr)]    // the pair's term; its list .List (true) or ListItem(0) (false)
                 | t764ArrHead(Facts, KoreSymbolId)           [function, total, symbol(t764ArrHead)]
@@ -3363,9 +3364,8 @@ module KORE-NATIVE
                 | t764List(Facts, KorePattern, Bool)         [function, total, symbol(t764List)]
                 | t764IntIs(Facts, KorePattern, Int)         [function, total, symbol(t764IntIs)]
                 | t764ZeroItem(Facts, KorePattern)           [function, total, symbol(t764ZeroItem)]
-                | t764Held(Facts, KorePattern)               [function, total, symbol(t764Held)]
-                | t764HeldIn(Facts, KorePattern)             [function, total, symbol(t764HeldIn)]
-                | t764HeldAll(Facts, KorePatterns)           [function, total, symbol(t764HeldAll)]
+                | t764Held(Facts, KorePattern, KorePattern)  [function, total, symbol(t764Held)]
+                | t764HeldAll(Facts, KorePatterns, KorePatterns) [function, total, symbol(t764HeldAll)]
   rule t764Pair(Fa, P:KorePattern, T:KorePattern)
     => (t764Arr(Fa, P, true) andBool t764Arr(Fa, T, false)) orBool (t764Arr(Fa, P, false) andBool t764Arr(Fa, T, true))
   rule t764Arr(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(L:KorePattern, `kore'Patterns`(N:KorePattern, `kore'Patterns`(D:KorePattern, .KorePatterns)))), E:Bool)
@@ -3390,11 +3390,12 @@ module KORE-NATIVE
   rule t764ZeroItem(facts(Fu, Di, In, At, Sy), `kore'App`(J:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(K:KoreSort, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
     => symHasNamed(At, J, #token("sortInjection", "KoreId")) andBool K ==K kitemSort() andBool t764IntIs(facts(Fu, Di, In, At, Sy), V, 0)
   rule t764ZeroItem(_, _) => false [owise]
-  rule t764Held(Fa, P:KorePattern) => t764Arr(Fa, P, true) orBool t764Arr(Fa, P, false) orBool t764HeldIn(Fa, P)
-  rule t764HeldIn(Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => t764HeldAll(Fa, Ps)
-  rule t764HeldIn(_, _) => false [owise]
-  rule t764HeldAll(_, .KorePatterns) => false
-  rule t764HeldAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => t764Held(Fa, P) orBool t764HeldAll(Fa, Ps)
+  rule t764Held(Fa, P:KorePattern, T:KorePattern) => true requires t764Pair(Fa, P, T)
+  rule t764Held(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns)) => t764HeldAll(Fa, Ps, Ts)
+    requires notBool t764Pair(Fa, `kore'App`(F, Ss, Ps), `kore'App`(F, Ss, Ts))
+  rule t764Held(_, _, _) => false [owise]
+  rule t764HeldAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(T:KorePattern, Ts:KorePatterns)) => t764Held(Fa, P, T) orBool t764HeldAll(Fa, Ps, Ts)
+  rule t764HeldAll(_, _, _) => false [owise]
   rule headsApart(noWhy) => apart
   rule headsApart(why(A:Answer)) => undecided(A)
   // Whether a head is an unnamed value's: a function symbol the evaluation reads (fnSym), since a
@@ -7609,11 +7610,11 @@ module KORE-NATIVE
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => unitArgs(valuesInAll(Fa, Vs)) requires unitHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)   // IOUNIT, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => jsonArgs(Fa, Vs) requires jsonHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)   // JSONK, below
-  // At two arguments that each hold a term of kk:t764-array-sort's pair (t764Held, section 4), the
+  // At two arguments that hold kk:t764-array-sort's pair at one place (t764Held, section 4), the
   // matcher's undecided answer at the pair under rest (rule t764-rest-pair-open) is read as at an
   // unnamed value: ==K's application is one Bool, which no sentence names there, and it stays applied.
   rule keqArgs(Fa, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B) orBool (t764Held(Fa, A) andBool t764Held(Fa, B)), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
+    => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B) orBool t764Held(Fa, A, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
   rule keqArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // two arguments, by the signature: none reaches it
   rule keqBy(noWhy, matched(_)) => hargs(ListItem(hEqK(true)))
   rule keqBy(noWhy, apart) => hargs(ListItem(hEqK(false)))
