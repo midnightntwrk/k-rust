@@ -49,7 +49,7 @@ fn assert_error(text: &str, key: &str, message: &str) {
 }
 
 fn flow() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/clock")
+    kink_patch::repo::kink_root().join("testdata/flow/clock")
 }
 
 /// A private copy of the fixture, with each `(name, text)` of `extra` written as

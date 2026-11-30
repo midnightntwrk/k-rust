@@ -44,8 +44,8 @@ fn fixture(name: &str, list: &str, workers: usize) -> PathBuf {
         .join(format!("{}-{list}-{workers}", name.replace('/', "_")));
     let _ = fs::remove_dir_all(&dir);
     copy_dir(
-        &Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../testdata/flow")
+        &kink_patch::repo::kink_root()
+            .join("testdata/flow")
             .join(name),
         &dir,
     );

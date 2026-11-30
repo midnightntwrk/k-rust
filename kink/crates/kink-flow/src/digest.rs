@@ -889,8 +889,7 @@ mod tests {
         std::thread::Builder::new()
             .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
             .spawn(|| {
-                let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../testdata/flow/calc");
+                let dir = kink_patch::repo::kink_root().join("testdata/flow/calc");
                 let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
                 assert!(manifest.hook_modules.is_empty());
                 let (_, admitted) = crate::admit::admit_spec(&manifest);

@@ -31,8 +31,8 @@ use std::{
 };
 
 fn flow(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 
@@ -184,7 +184,9 @@ fn manifest_spec_digest(manifest: &FlowManifest) -> String {
     spec_digest(manifest, &loaded.files).to_string()
 }
 
-const CALC_FLOW: &str = include_str!("../../../testdata/flow/calc/FLOW.toml");
+fn calc_flow() -> &'static str {
+    kink_patch::repo::repo_text("kink/testdata/flow/calc/FLOW.toml")
+}
 
 /// The calc manifest with every value unchanged: other key order, comments, inline tables,
 /// and the defaults written out.
@@ -222,7 +224,7 @@ id = "inline"
 #[test]
 fn digests_ignore_formatting_and_program_ids() {
     let dir = fixture("calc", "digests-format");
-    let original = FlowManifest::decode(CALC_FLOW, &dir).unwrap();
+    let original = FlowManifest::decode(calc_flow(), &dir).unwrap();
     let reformatted = FlowManifest::decode(CALC_FLOW_REFORMATTED, &dir).unwrap();
     assert_eq!(
         manifest_spec_digest(&original),
@@ -240,7 +242,7 @@ fn digests_ignore_formatting_and_program_ids() {
         assert_eq!(digest(&original, id), digest(&reformatted, id), "{id}");
     }
     // Renaming a program changes no digest.
-    let renamed = FlowManifest::decode(&CALC_FLOW.replace("\"add\"", "\"plus\""), &dir).unwrap();
+    let renamed = FlowManifest::decode(&calc_flow().replace("\"add\"", "\"plus\""), &dir).unwrap();
     assert_eq!(digest(&original, "add"), digest(&renamed, "plus"));
     assert_eq!(
         manifest_spec_digest(&original),
@@ -1338,7 +1340,7 @@ endmodule
     fn an_array_declaration_is_comparable() {
         let dir = scratch("cause-subterm-simple");
         fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/overload/simple.md"),
+            kink_patch::repo::kink_root().join("testdata/k/overload/simple.md"),
             dir.join("simple.md"),
         )
         .unwrap();

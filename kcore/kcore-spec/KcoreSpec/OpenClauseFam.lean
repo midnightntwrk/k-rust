@@ -63,7 +63,7 @@ theorem sortOf_numbered_ofCl (hg : genWf c = true) [OvlOK c] (hsorts : Model.sor
     | bool _ => simp only [dvOK, hcs] at hd; rw [beq_iff_eq.mp hd]; exact Nat.lt_of_lt_of_le (by decide) (Nat.le_add_right _ _)
     | tok t =>
       simp only [dvOK, hcs, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at hd
-      rcases hd with ((hd | hd) | hd) | ⟨hd | hd, -⟩
+      rcases hd with ((hd | hd) | ⟨hd, -⟩) | ⟨hd | hd, -⟩
       · rw [hd]; exact Nat.lt_of_lt_of_le (by decide) (Nat.le_add_right _ _)
       · rw [hd]; exact Nat.lt_of_lt_of_le (by decide) (Nat.le_add_right _ _)
       · exact hn.1.2 _ (List.mem_append_left _ (List.mem_append_left _ (List.contains_iff_mem.mp hd)))

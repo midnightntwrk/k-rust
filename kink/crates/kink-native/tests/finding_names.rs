@@ -11,7 +11,6 @@
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 use std::sync::Arc;
 
 use k_rust::builtin;
@@ -299,7 +298,7 @@ fn a_front_ends_spelling_is_read_and_printed() {
 #[test]
 fn a_name_is_one_proposition_on_every_fixture() {
     on_a_big_stack(|| {
-        let root = Path::new(support::DIR).join("../flow/findings");
+        let root = support::dir().join("../flow/findings");
         let mut fixtures = std::fs::read_dir(&root)
             .unwrap()
             .map(|entry| entry.unwrap().path())

@@ -9,7 +9,6 @@
 #[path = "../../../testdata/k/support.rs"]
 mod support;
 
-use std::path::Path;
 use std::time::Duration;
 
 use k_rust::kast::{Sort, Term};
@@ -45,7 +44,7 @@ fn normal(_: &Pattern) -> ExecutionTerminalKind {
 fn validator(name: &str) -> NativeValidator {
     NativeValidator::bind(
         support::load_path(
-            &Path::new(support::DIR).join(format!("r0b/{name}.k")),
+            &support::dir().join(format!("r0b/{name}.k")),
             &name.to_ascii_uppercase(),
         ),
         CompileOptions::default(),
@@ -57,7 +56,7 @@ fn validator(name: &str) -> NativeValidator {
 fn r0c_validator(name: &str) -> NativeValidator {
     NativeValidator::bind(
         support::load_path(
-            &Path::new(support::DIR).join(format!("r0c/{name}.k")),
+            &support::dir().join(format!("r0c/{name}.k")),
             &name.to_ascii_uppercase(),
         ),
         CompileOptions::default(),
@@ -295,7 +294,7 @@ fn timed_out_contradiction(schedules: &'static [ScheduleMode], own_run_and_alone
 fn a1_validator(name: &str) -> NativeValidator {
     NativeValidator::bind(
         support::load_path(
-            &Path::new(support::DIR).join(format!("a1/{name}.k")),
+            &support::dir().join(format!("a1/{name}.k")),
             &name.to_ascii_uppercase(),
         ),
         CompileOptions::default(),
@@ -1057,8 +1056,7 @@ mod kink_tier {
     ) {
         use k_rust::kompile::initial_configuration::{kore_application, kore_sort};
         on_a_big_stack(move || {
-            let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../../crates/k-rust-fuzz/tests/data/fresh");
+            let fixture = kink_patch::repo::repo_root().join("crates/k-rust-fuzz/tests/data/fresh");
             let validator = NativeValidator::bind(
                 support::load_path(&fixture.join(format!("{baseline}.k")), "FRESH"),
                 CompileOptions::default(),
@@ -1228,7 +1226,7 @@ mod kink_tier {
     fn a_difference_only_in_the_generated_counter_is_no_kill() {
         on_a_big_stack(|| {
             let validator = NativeValidator::bind(
-                support::load_path(&Path::new(support::DIR).join("fresh/counter.k"), "COUNTER"),
+                support::load_path(&support::dir().join("fresh/counter.k"), "COUNTER"),
                 CompileOptions::default(),
             );
             let generation = one_to_zero(validator.baseline(), "COUNTER.go");

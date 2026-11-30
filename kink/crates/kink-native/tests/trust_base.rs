@@ -179,7 +179,7 @@ const T_UNSAT_PASSAGES: [passage::Passage; 2] = [
 #[test]
 fn the_solver_reading_t_unsat_rests_on_is_pinned() {
     passage::assert_pinned(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."),
+        kink_patch::repo::repo_root(),
         &T_UNSAT_PASSAGES,
     );
 }
@@ -549,7 +549,7 @@ fn review_leaves(
     instances: &[(&'static str, Vec<TermRelation>)],
 ) -> Vec<ReviewLeaf> {
     let validator = NativeValidator::bind(
-        support::load_path(&std::path::Path::new(support::DIR).join(fixture), module),
+        support::load_path(&support::dir().join(fixture), module),
         CompileOptions::default(),
     );
     let side = validator.compile_baseline().expect("fixture compiles");
@@ -808,10 +808,7 @@ fn audit_vi_t10_partial_equalities_require_input_refusal() {
         ),
     ];
     let validator = NativeValidator::bind(
-        support::load_path(
-            &std::path::Path::new(support::DIR).join("partialreq.k"),
-            "TV01UNSAT",
-        ),
+        support::load_path(&support::dir().join("partialreq.k"), "TV01UNSAT"),
         CompileOptions::default(),
     );
     let side = validator.compile_baseline().expect("baseline");
@@ -1369,10 +1366,7 @@ mod kink_tier {
             let condition =
                 k_rust::kore::parser::parse_pattern(&condition).expect("the condition parses");
             let validator = NativeValidator::bind(
-                support::load_path(
-                    &std::path::Path::new(support::DIR).join("partialreq.k"),
-                    "TV01UNSAT",
-                ),
+                support::load_path(&support::dir().join("partialreq.k"), "TV01UNSAT"),
                 CompileOptions::default(),
             );
             let side = validator.compile_baseline().expect("fixture compiles");
@@ -1433,10 +1427,7 @@ mod kink_tier {
     #[ignore = "kink"]
     fn review_kept_calls_do_not_supply_terminals() {
         let validator = NativeValidator::bind(
-            support::load_path(
-                &std::path::Path::new(support::DIR).join("unbound.k"),
-                "TV01TERMINAL",
-            ),
+            support::load_path(&support::dir().join("unbound.k"), "TV01TERMINAL"),
             CompileOptions::default(),
         );
         let baseline = validator.baseline();
@@ -1528,10 +1519,7 @@ mod kink_tier {
     #[ignore = "kink"]
     fn injections_are_values_only_in_normal_form() {
         let validator = NativeValidator::bind(
-            support::load_path(
-                &std::path::Path::new(support::DIR).join("unbound.k"),
-                "TV01TERMINAL",
-            ),
+            support::load_path(&support::dir().join("unbound.k"), "TV01TERMINAL"),
             CompileOptions::default(),
         );
         let side = validator.compile_baseline().expect("fixture compiles");
@@ -1637,10 +1625,7 @@ mod kink_tier {
     #[ignore = "kink"]
     fn identity_injections_do_not_supply_terminals() {
         let validator = NativeValidator::bind(
-            support::load_path(
-                &std::path::Path::new(support::DIR).join("unbound.k"),
-                "TV01TERMINAL",
-            ),
+            support::load_path(&support::dir().join("unbound.k"), "TV01TERMINAL"),
             CompileOptions::default(),
         );
         let side = validator.compile_baseline().expect("fixture compiles");
@@ -1748,10 +1733,7 @@ mod kink_tier {
             ),
         ];
         let validator = NativeValidator::bind(
-            support::load_path(
-                &std::path::Path::new(support::DIR).join("partialreq.k"),
-                "TV01UNSAT",
-            ),
+            support::load_path(&support::dir().join("partialreq.k"), "TV01UNSAT"),
             CompileOptions::default(),
         );
         let side = validator.compile_baseline().expect("baseline");
@@ -1828,10 +1810,7 @@ mod kink_tier {
         const TOP: &str = "SortGeneratedTopCell{}";
         let atom = format!(r#"\equals{{SortInt{{}},{TOP}}}({PART},\dv{{SortInt{{}}}}("7"))"#);
         let validator = NativeValidator::bind(
-            support::load_path(
-                &std::path::Path::new(support::DIR).join("partialreq.k"),
-                "TV01UNSAT",
-            ),
+            support::load_path(&support::dir().join("partialreq.k"), "TV01UNSAT"),
             CompileOptions::default(),
         );
         let side = validator.compile_baseline().expect("baseline");

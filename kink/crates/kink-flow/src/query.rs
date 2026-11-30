@@ -1955,7 +1955,7 @@ mod tests {
     }
 
     fn calc() -> (FlowManifest, PatternList) {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc");
+        let dir = kink_patch::repo::kink_root().join("testdata/flow/calc");
         (
             FlowManifest::read(&dir.join("FLOW.toml")).unwrap(),
             PatternList::read(&dir.join("PATTERNS.toml")).unwrap(),
@@ -2000,7 +2000,7 @@ mod tests {
 
     /// The witness fixture's manifest: programs A, B and C, in that order.
     fn witness_manifest() -> FlowManifest {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/witness");
+        let dir = kink_patch::repo::kink_root().join("testdata/flow/witness");
         FlowManifest::read(&dir.join("FLOW.toml")).unwrap()
     }
 
@@ -2179,8 +2179,7 @@ mod tests {
             std::thread::Builder::new()
                 .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
                 .spawn(move || {
-                    let dir =
-                        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/chain");
+                    let dir = kink_patch::repo::kink_root().join("testdata/flow/chain");
                     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
                     let list = PatternList::read(&dir.join("PATTERNS.toml")).unwrap();
                     let options = QueryOptions {

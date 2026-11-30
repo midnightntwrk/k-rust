@@ -552,8 +552,7 @@ struct ClaimCampaign {
 
 impl ClaimCampaign {
     fn load(file: &str) -> Self {
-        let baseline =
-            support::load_path(&std::path::Path::new(support::DIR).join(file), "SYMPARTIAL");
+        let baseline = support::load_path(&support::dir().join(file), "SYMPARTIAL");
         let validator = NativeValidator::bind(baseline, CompileOptions::default());
         let specs = step_support::guardedmem(true)[..2].to_vec();
         let vocabulary = StepObservation::vocabulary_of(&specs).expect("vocabulary");

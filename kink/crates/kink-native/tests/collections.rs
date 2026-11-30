@@ -45,7 +45,7 @@ struct Fixture {
 impl Fixture {
     fn new(file: &str, main: &str, syntax: &str) -> Self {
         let validator = NativeValidator::bind(
-            support::load_path(&Path::new(support::DIR).join(file), main),
+            support::load_path(&support::dir().join(file), main),
             CompileOptions::default(),
         );
         let compiled = validator.compile_baseline().expect("fixture compiles");
@@ -247,7 +247,7 @@ fn execute_rows(
 #[test]
 fn b1_non_natural_role_is_not_a_terminal_value() {
     let validator = NativeValidator::bind(
-        support::load_path(&Path::new(support::DIR).join("b1coll.k"), "B1COLL"),
+        support::load_path(&support::dir().join("b1coll.k"), "B1COLL"),
         CompileOptions::default(),
     );
     let (stage, detail) = support::expected_compile_failure("b1coll.k").expect("listed");
