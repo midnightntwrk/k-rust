@@ -10706,6 +10706,13 @@ mod tests {
             field("notes.determinacy", x.determinacy == y.determinacy);
             match (&x.observation, &y.observation) {
                 (Some(Observation::Compared(x)), Some(Observation::Compared(y))) => {
+                    let Comparison {
+                        trace: _,
+                        leaf: _,
+                        every: _,
+                        marks: _,
+                        verdict: _,
+                    } = x;
                     field("observation.trace", x.trace.eq_but_handles(&y.trace));
                     field("observation.leaf", x.leaf == y.leaf);
                     field("observation.every", x.every == y.every);
@@ -10716,7 +10723,17 @@ mod tests {
             }
             match (&x.outcome, &y.outcome) {
                 (Some(x), Some(y)) => {
+                    let Outcome {
+                        extent: _,
+                        evidence: _,
+                        one_sided: _,
+                        outcomes: _,
+                        diverged: _,
+                        channels: _,
+                        contradicted_later: _,
+                    } = x.as_ref();
                     field("outcome.extent", x.extent == y.extent);
+                    field("outcome.diverged", x.diverged == y.diverged);
                     field("outcome.one_sided", x.one_sided == y.one_sided);
                     field("outcome.outcomes", x.outcomes == y.outcomes);
                     field("outcome.channels", x.channels == y.channels);
