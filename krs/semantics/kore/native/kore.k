@@ -4207,14 +4207,14 @@ module KORE-NATIVE
   //     with a requires matches (its requires would be judged at a valuation holding the variable),
   //     a rule matches, and every successor is ground or built as the start is over the start's
   //     variables (ngSteps); such a successor is read as the start is, by the same guards. A state
-  //     with a free variable no rule applies to (a final holding one), and every other case,
-  //     answers KK-WAVE0-S2-NONGROUND: its end would hold a free variable, or vary by valuation.
-  //     Such an end is ruled (k-rust-a8's ruling of 2026-11-30, ../SCHEMA.md 2.3, the finals row:
-  //     it is read at each valuation of the start's free variables, a conditioned list over them
-  //     where the step varies), and kore.k does not
-  //     build it yet: section 5b's split admits no verdict undecided by valuation, its finals are
-  //     written with every variable renamed as a bound one (condAlpha), and a state under
-  //     conditions is judged without ngSteps's guards.
+  //     with a free variable no rule applies to at any valuation, every verdict apart, is a final
+  //     holding the start's variables, written with their names (rule ng-final-holds-start-var,
+  //     NONGROUND1). Every other case answers KK-WAVE0-S2-NONGROUND: its end would vary by
+  //     valuation. Such an end is ruled (k-rust-a8's ruling of 2026-11-30, ../SCHEMA.md 2.3, the
+  //     finals row: it is read at each valuation of the start's free variables, a conditioned list
+  //     over them where the step varies), and kore.k does not build it yet: section 5b's split
+  //     admits no verdict undecided by valuation, and a state under conditions is judged without
+  //     ngSteps's guards.
   syntax Bool ::= ngStart(Map, Map, KorePattern)   [function, total, symbol(ngStart)]
                 | ngCtor(Map, Map, KorePattern)    [function, total, symbol(ngCtor)]
                 | ngCtors(Map, Map, KorePatterns)  [function, total, symbol(ngCtors)]
@@ -4252,16 +4252,26 @@ module KORE-NATIVE
   // start's element to U's). A ground successor is read as before. A successor that holds a
   // variable not the start's, or holds one below a function, a domain value or a connective (its
   // value would be computed from the variable's), stops the step at the ticket.
-  // A state with a free variable that no rule of the least number reaches (noLeast) is a final
-  // holding a free variable of the start: the ruling admits it, but its end form, a final written
-  // over the start's variables and alpha-renamed with the conditioned ends' bound ones, is ENDNORM's
-  // and CONDALPHA's, not yet landed; until then such a run answers the ticket (ngSteps false).
+  // A state with a free variable that no rule reaches (noLeast), where no verdict that bears is
+  // undecided and no rule with a requires matches, is a final holding the start's variables (rule
+  // ng-final-holds-start-var, NONGROUND1). Every verdict is then apart, and apart at every valuation:
+  // match gives apart only where no instance of the left side meets the state's constructors and
+  // injections, whatever the variables' values (a left side's application or domain value at a
+  // variable of the state is undecided, below; a variable met twice is apart only by cycleIn). So at
+  // each valuation of the start's variables the state's one element (kk:t750-element-variable (2))
+  // has no rule that applies, and it is a final configuration (kk:t06-final-configuration). The end
+  // is read at each valuation (k-rust-a8's ruling of 2026-11-30, ../SCHEMA.md 2.3, the finals row):
+  // the final is written as the state, the start's variables free and keeping their names
+  // (CONDALPHA/ENDNORM: a start variable is one variable across the end's finals, and a final with
+  // no binder is renamed nowhere). Its free variables are the start's: the start's own, or a
+  // successor's, which ngSucc admits only so. An undecided verdict, or a matched requires, keeps the
+  // ticket (ngSteps false): the end would vary by valuation, and section 5b's split is not read here.
   syntax Bool ::= ngSteps(Map, Map, Set, List, Least)  [function, total, symbol(ngSteps)]
                 | ngPend(List)                         [function, total, symbol(ngPend)]
                 | ngSuccs(Map, Map, Set, List, Int)    [function, total, symbol(ngSuccs)]
                 | ngSucc(Map, Map, Set, KorePattern)   [function, total, symbol(ngSucc)]
   rule ngSteps(Sy, At, Vs, Res, least(I)) => relevantWhy(Res, least(I)) ==K noWhy andBool notBool ngPend(Res) andBool ngSuccs(Sy, At, Vs, Res, I)
-  rule ngSteps(_, _, _, _, noLeast) => false
+  rule [ng-final-holds-start-var]: ngSteps(_, _, _, Res, noLeast) => relevantWhy(Res, noLeast) ==K noWhy andBool notBool ngPend(Res)
   rule ngPend(.List) => false
   rule ngPend(ListItem(pend(_, _, _, _)) _) => true
   rule ngPend(ListItem(_) Rs) => ngPend(Rs) [owise]
@@ -4911,7 +4921,20 @@ module KORE-NATIVE
   // it denotes an element (valuesIn).
   rule elemIn(Fa, X:KorePattern, .List, cmpDiffer) => #if valuesIn(Fa, X) ==K noWhy #then cmpDiffer #else cmpUndecided #fi
   rule elemIn(_, _, .List, C) => C requires C =/=K cmpDiffer
-  rule elemIn(Fa, X:KorePattern, ListItem(Y:KorePattern) L, C) => elemAt(Fa, X, L, C, match(Fa, X, Y))
+  rule elemIn(Fa, X:KorePattern, ListItem(Y:KorePattern) L, C) => elemAt(Fa, X, L, C, finalMatch(Fa, X, Y))
+  // Two finals compared as states. match reads its first argument as a left side, whose variables
+  // bind: right for a ground final, but a final that holds the start's variables (section 4b, rule
+  // ng-final-holds-start-var) is read at each valuation of them, its variables fixed there, not
+  // ranging (../SCHEMA.md 2.3, the finals row). So such a final is the same state as another only
+  // where the two are one pattern, and apart from it where match says so (apart at every instance
+  // of its variables, so at each valuation); a match that binds its variables is not told.
+  syntax Match ::= finalMatch(Facts, KorePattern, KorePattern) [function, total, symbol(finalMatch)]
+                 | finalMatchHeld(Match)                       [function, total, symbol(finalMatchHeld)]
+  rule finalMatch(Fa, X:KorePattern, Y:KorePattern) => match(Fa, X, Y) requires freeVars(X, .Set) ==K .Set
+  rule finalMatch(_, X:KorePattern, Y:KorePattern) => matched(.Map) requires freeVars(X, .Set) =/=K .Set andBool X ==K Y
+  rule finalMatch(Fa, X:KorePattern, Y:KorePattern) => finalMatchHeld(match(Fa, X, Y)) [owise]
+  rule finalMatchHeld(apart) => apart
+  rule finalMatchHeld(_) => undecided(unsupported(ticketNonGround())) [owise]
   rule elemIn(_, _, _, _) => cmpUndecided [owise]
   rule elemAt(_, _, _, _, matched(_)) => cmpSame
   rule elemAt(_, _, _, _, matchedAll(_)) => cmpSame   // two finals have no alternatives (collPat): none reaches it
@@ -5776,9 +5799,9 @@ module KORE-NATIVE
   // NONGROUND/CONDALPHA): a variable a rule's right side introduces is bound within its final, so
   // a free one outside the start's is an unbound name, of no valuation the end is read at
   // (../SCHEMA.md 2.3, the finals row). No such end is written: the run answers the ticket
-  // KK-END-UNBOUND-NAME, which names the guard (TICKETS.toml). No decided input reaches it: a start
-  // with a free variable is the gate's ticket (KK-WAVE0-S2-NONGROUND) and a right side's variable
-  // its left side lacks is the rules gate's (KK-WAVE0-S2-RHS-VAR), so every state is ground.
+  // KK-END-UNBOUND-NAME, which names the guard (TICKETS.toml). No decided input reaches it: a state's
+  // free variables are the start's (section 4b, ngSucc) and a right side's variable its left side
+  // lacks is the rules gate's (KK-WAVE0-S2-RHS-VAR).
   rule [t423-condnf-final-unbound]: <k> judged(_, _, Sg, St:KorePattern, Res, noLeast, _, _, _, _)
         => ended(stopEnd(unsupported(ticketUnboundName()))) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs> <start> P0:KorePattern </start>
