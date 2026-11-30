@@ -24,11 +24,40 @@ kk:t171-substr-empty-range leaves the empty range open only inside the string: i
 +String R +String substrString("abc", 3, 3), each operand one string (substrString total, 1758);
 so both substrings are "". At the KORE level that is STRING.substr's value there, which the hook
 attribute carries (t405 A, reason (4); t171's reason, "At the KORE level"). So go steps to
-c("", ""), a c-term, which no rule rewrites: the end is {c("", "")} (kk:t06-final-configuration).
+c("", ""), a c-term, which no rule rewrites: the end is {c("", "")} (kk:t06-final-configuration)
+where c("", "") is one element (below).
+The count of the c-term (KDHOURS4, k-rust-a8's ruling of 2026-11-30 on HOURS3's point 4: c308's single
+test; a point parts the end where some combination of its readings with the others' gives another
+end, not only under the decided defaults). c is declared by a symbol sentence at S with
+constructor{}(), functional{}() and injective{}() and none of the attributes kk:t400-ctor-functional's
+reader's test excludes, so t400 selects it; it carries functional{}() (the K shape's mark). Two points
+bear on whether c("", "") is one element:
+  - kk:t397-functional-attribute-alone. Under its decided default functional-axiom, functional{}()
+    states c's one value at every argument, whatever t400's reading. Under its alternative
+    stated-laws-only the attribute states nothing.
+  - t400. Under its decided default one-value c is one element. Under its at-least-one the written
+    one-value axiom of c stands for its at-least part alone (t400 (1), (4)).
+Nothing else in the text gives c's at-most part: the no-confusion axiom of c with itself
+(\implies(\and(c(X0, X1), c(Y0, Y1)), c(X0 and Y0, X1 and Y1))) says that two c-terms share an element
+only at arguments that share one, which bounds no c-term to one element; the apart axioms and the
+no-junk axiom speak of go against c and of which elements S has, not of how many a c-term denotes;
+and sub's one value ("" at both edges) is a value of sub, not of c. So under stated-laws-only and
+at-least-one together nothing gives c's at-most part, and the generic at-least-one pair parts the end
+(as at native/controls/c131-kd400-t397-functional-unselected and c308): one carrier, two models with
+the same symbols, c("", "") = {v1, v2}, go's step reaching v1 alone in one and v2 alone in the other,
+so the finals differ by models while every pattern without \next or \rewrites denotes one set in
+both. So the strict end is open on kk:t397-functional-attribute-alone and on t400, t400 parting only
+under t397's alternative. Under t397's default the end is {c("", "")} whichever t400 reading holds,
+and so under both decided defaults: the [default_end] below, the end this control stated strictly
+before KDHOURS4.
 What this control tells. kore.k answered the point's ticket KK-WAVE0-S2-SUBSTR-EMPTY at every empty
 range before (STRSLICE's first slice); this end is the same under each of t171's readings, so no
-reading of it is taken here and none is open.
+reading of t171 is taken here and t171 is not open.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
 finals = ['Lblc{}(\dv{SortT{}}(""), \dv{SortT{}}(""))']
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

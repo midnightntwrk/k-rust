@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c3635-kdhours4-t405-int-ctor-unit-named (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3635-KDHOURS4-T405-INT-CTOR-UNIT-NAMED"
+argument = '''
+The text: c3630's (a sort N declared with hook{}("INT.Int"); a constant e() : N declared with no
+attribute; plus declared with hook{}("INT.add") at (N, N) : N, function{}() and total{}(), with its
+one-value axiom written; go and k of one argument at N, the one-value axioms of go and every k-term,
+go and k apart; the one rewrite axiom go => k(plus(e(), 1))), and one symbol more, hadd, declared
+like plus with hook{}("INT.add") and with unit{}(e()), its one-value axiom written. No axiom applies
+e or hadd. The run starts at go.
+The value of e(). hadd is INT.add by its hook at N (kk:t405-hook-attribute's D: N's carrier is the
+integers and hadd's value at two integers is their sum). Its declaration, a hooked-symbol sentence of
+the shape c : N, N -> N carrying unit{}(e()) with e a symbol of no argument and result sort N, gets
+the unit law by the convention keyed on the attribute (kk:t100-ctor-unit [ruling.kore] (2), settled):
+the theory holds hadd(K, e()) = K and hadd(e(), K) = K at every K of N. At the integer 0, hadd(0, e())
+denotes the sums 0 + v for v in e(), and the law makes that set {0}: e() has an element (a symbol
+applied to the empty set is empty, introduction-to-matching-logic.tex:704-715, and {0} is not), and
+each of its elements v has 0 + v = 0, so v is 0. So e() is the one integer 0 in every model of the
+theory, whatever e's count would be without the law: under kk:t400-ctor-functional's at-least-one as
+under its one-value; e carries no functional{}(), so kk:t397-functional-attribute-alone does not bear
+on it. No open point parts this value: e() is 0.
+The value of plus(e(), 1). plus is INT.add by its hook at N (t405's D), total with its one value
+written, so plus(e(), 1) is plus(0, 1), the integer 1 (kk:t296-total-silent-hook (1): a sentence names
+it).
+The steps. go's rule gives go the one successor k(1), whose right side has a value in every model
+(kk:t03-applied-rule-blocks's point is not met); no left side holds a k-term, so it is final
+(kk:t06-final-configuration). The end is {k(1)} in every model, a strict end.
+What this control tells (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 3: a symbol named by an
+attribute that adds a sentence is mentioned). e() counts as unnamed (rule t405-int-ctor-unnamed) only
+where no sentence of the theory mentions e apart from its one-value sentence; the unit law the
+convention adds mentions it, though no axiom of the text does. kore.k does not read what that law
+says of e and does not take the unnamed reading: it answers a ticket (FLOW.toml's expectation waiver
+names which). The mutation t405-int-ctor-unit-unmentioned-taken reads the stated axioms alone, as
+kore.k did before KDHOURS4; it takes e() as the unnamed integer here and gives the end
+{k(plus(e(), 1))}, which states that no sentence names the sum, against 1. So does
+t405-int-ctor-lhs-only-taken, e heading no equation's left side.
+'''
+
+[[end]]
+finals = ['Lblk{}(\dv{SortN{}}("1"))']

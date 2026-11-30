@@ -333,6 +333,7 @@ t181-at-least-taken = ["defaults"]
 t477-letter-no-value-taken = ["hooks"]
 t296-add-unnamed-no-value-taken = ["hooks"]
 t405-int-ctor-lhs-only-taken = ["silent"]
+t405-int-ctor-unit-unmentioned-taken = ["silent"]
 # kk:t461-bytes-string-char-map is settled latin1 (re-read 2026-11-30, a8's request): its evidence
 # mutant (rest, each interpretation's own map, no reading) breaks a BYTES hook's settled value, as
 # t184's mutants do, so `hooks`.

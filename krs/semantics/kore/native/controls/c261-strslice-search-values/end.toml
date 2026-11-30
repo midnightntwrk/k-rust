@@ -32,8 +32,36 @@ The values, each one every reading of the entries gives.
   rfindChar(_, "", _) => -1 (1892, 1894) hold at every haystack and index, past the end and below 0
   too.
 So go steps to c(1, 3, -1, 1, -1, -1), a c-term, which no rule rewrites: the end is that one final
-(kk:t06-final-configuration).
+(kk:t06-final-configuration) where that c-term is one element (below).
+The count of the c-term (KDHOURS4, k-rust-a8's ruling of 2026-11-30 on HOURS3's point 4: c308's single
+test; a point parts the end where some combination of its readings with the others' gives another
+end, not only under the decided defaults). c is declared by a symbol sentence at S with
+constructor{}(), functional{}() and injective{}() and none of the attributes kk:t400-ctor-functional's
+reader's test excludes, so t400 selects it; it carries functional{}() (the K shape's mark). Two points
+bear on whether c(1, 3, -1, 1, -1, -1) is one element:
+  - kk:t397-functional-attribute-alone. Under its decided default functional-axiom, functional{}()
+    states c's one value at every argument, whatever t400's reading. Under its alternative
+    stated-laws-only the attribute states nothing.
+  - t400. Under its decided default one-value c is one element. Under its at-least-one the written
+    one-value axiom of c stands for its at-least part alone (t400 (1), (4)).
+Nothing else in the text gives c's at-most part: the no-confusion axiom of c with itself says that
+two c-terms share an element only at arguments that share one, which bounds no c-term to one element;
+the apart axioms and the no-junk axiom speak of go against c and of which elements S has, not of how
+many a c-term denotes; and the six search values are values of fch, rfnd and rfch, each one integer,
+not values of c. So under stated-laws-only and at-least-one together nothing gives c's at-most part,
+and the generic at-least-one pair parts the end (as at
+native/controls/c131-kd400-t397-functional-unselected and c308): one carrier, two models with the same
+symbols, the c-term = {v1, v2}, go's step reaching v1 alone in one and v2 alone in the other, so the
+finals differ by models while every pattern without \next or \rewrites denotes one set in both. So
+the strict end is open on kk:t397-functional-attribute-alone and on t400, t400 parting only under
+t397's alternative. Under t397's default the end is the one final above whichever t400 reading holds,
+and so under both decided defaults: the [default_end] below, the end this control stated strictly
+before KDHOURS4.
 '''
 
 [[end]]
-finals = ['Lblc{}(\dv{SortN{}}("1"), \dv{SortN{}}("3"), \dv{SortN{}}("-1"), \dv{SortN{}}("1"), \dv{SortN{}}("-1"), \dv{SortN{}}("-1"))']
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+finals =['Lblc{}(\dv{SortN{}}("1"), \dv{SortN{}}("3"), \dv{SortN{}}("-1"), \dv{SortN{}}("1"), \dv{SortN{}}("-1"), \dv{SortN{}}("-1"))']

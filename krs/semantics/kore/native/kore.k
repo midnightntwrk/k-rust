@@ -6365,14 +6365,15 @@ module KORE-NATIVE
   // read beside the equation axioms as written (ctxBy, Ex).
   // It holds too the items of the function's bound at an equated term (fnBoundOf, section 12, lane
   // T244STEP), read from the equation axioms as kept here (ctxWith, E), so from the one reading the
-  // evaluation takes, and the symbols no stated axiom mentions (unmentionedOf, KDHOURS3, beside
-  // rule [t405-int-ctor-unnamed], whose test it is).
+  // evaluation takes, and the symbols no stated axiom and no sentence an attribute's convention adds
+  // mentions (unmentionedOf, attrMentionedOf, KDHOURS3 and KDHOURS4, beside rule
+  // [t405-int-ctor-unnamed], whose test it is).
   syntax Ctx ::= ctxBy(List, Map, Map, Map)        [function, total, symbol(ctxBy)]     // stated, attributes, symbols, the equation axioms
                | ctxWith(List, Map, Map, Map, Map) [function, total, symbol(ctxWith)]   // .., the equation axioms, the kept ones
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map))
   rule ctxBy(St, At, Sy, Ex) => ctxWith(St, At, Sy, Ex, ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy))
   rule ctxWith(St, At, Sy, Ex, E)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(keys_list(Sy), mentionedOf(St)) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(keys_list(Sy), mentionedOf(St) |Set attrMentionedOf(Sy, At, keys_list(Sy))) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -9548,7 +9549,25 @@ module KORE-NATIVE
   // step (section "axiom kinds", kk:t02-step-successors [ruling.kore] (2)), and a step whose right
   // side has no value blocks (kk:t03-applied-rule-blocks's decided default applied-blocks), so the
   // rule constrains no model's c. A claim is no axiom (kk:t692-claim-sentence (2)). So a run whose
-  // own rule applies c, as go => k(plus(c(), 1)) does, leaves c unmentioned.
+  // own rule applies c, as go => k(plus(c(), 1)) does, leaves c unmentioned. (k-rust-a8 confirmed
+  // both, 2026-11-30, on HOURS3's point 2: rewrite axioms and claims are no mentions.)
+  //   A sentence that a convention keyed on an attribute adds is a sentence of the theory as a
+  // written one is (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 3; attrMentionedOf, below):
+  // the symbols it applies are mentioned. The attributes kore.k reads as adding a sentence that
+  // applies a symbol, each by its entry:
+  //   - unit{}(e()) at c (kk:t100-ctor-unit [ruling.kore] (2), settled): the convention adds
+  // c(K, e()) = K and c(e(), K) = K, which apply c and e, and may name e's value: at c hooked INT.add
+  // K + e() = K at every integer K makes e() the integer 0. At a declaration of another shape
+  // (unitOther) the convention's sentence is not read, so c and every symbol the attribute's argument
+  // applies are mentioned, as unitEquated marks c (section 3); an undeclared unit (unitUndeclared)
+  // adds no sentence and mentions nothing. Rule [t405-int-ctor-unit-mentioned].
+  //   - assoc{}() and idem{}(): their laws are written axioms (kk:t398-hooked-algebraic-attribute
+  // [ruling.kore] (1), kk:t406-ctor-algebraic-attribute [ruling.kore] (2), (3)), which mentionedOf
+  // reads as any stated axiom; no convention adds them.
+  //   - comm{}(): nothing written carries the law, and no convention adds it (t406 [ruling] (3)).
+  // Not counted here: the attributes a symbol carries of itself (functional{}(), constructor{}(),
+  // injective{}(), hook{}()); c's one-value sentence is set aside above, and whether the
+  // no-confusion and no-junk sentences of constructor{}() and injective{}() mention c is not ruled.
   //   The facts carry the complement (unmentionedSym(F) for each declared F no stated axiom
   // mentions), so a Facts built anywhere without these items reads every constant as mentioned: the
   // ticket, never an unnamed value by omission.
@@ -9565,6 +9584,22 @@ module KORE-NATIVE
   rule mentionedOf(ListItem(_) L) => mentionedOf(L) [owise]
   rule [t405-int-ctor-mentioned]: mentionedBy(P:KorePattern) => symsIn(P) -Set oneValueFu(factOf(noFacts(), P))
   rule oneValueFu(facts(Fu, _, _, _, _)) => Fu
+  // The symbols a convention keyed on an attribute applies (above): at each declared F whose unit
+  // law kore.k reads or whose unit attribute it does not read (unitEquates, section 3), F and the
+  // symbols the unit attribute's argument applies. F's attributes are looked up only there, where
+  // unitOf has found a unit attribute on F, so F in_keys(At).
+  syntax Set ::= attrMentionedOf(Map, Map, List)                  [function, total, symbol(attrMentionedOf)]   // symbols, attributes, symbols to visit
+               | unitMentioned(UnitLaw, Map, KoreSymbolId)        [function, total, symbol(unitMentioned)]     // F's unit law, attributes, F
+               | attrArgSyms(List)                                [function, total, symbol(attrArgSyms)]
+  rule attrMentionedOf(_, _, .List) => .Set
+  rule attrMentionedOf(Sy, At, ListItem(F:KoreSymbolId) L) => unitMentioned(unitOf(Sy, At, F), At, F) |Set attrMentionedOf(Sy, At, L)
+  rule attrMentionedOf(Sy, At, ListItem(_) L) => attrMentionedOf(Sy, At, L) [owise]
+  rule [t405-int-ctor-unit-mentioned]: unitMentioned(U:UnitLaw, At, F:KoreSymbolId) => SetItem(F) |Set attrArgSyms(unitAttrs({At:Map [ F ]}:>List))
+    requires unitEquates(U)
+  rule unitMentioned(_, _, _) => .Set [owise]
+  rule attrArgSyms(.List) => .Set
+  rule attrArgSyms(ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => symsInAll(patList(Ps)) |Set attrArgSyms(L)
+  rule attrArgSyms(ListItem(_) L) => attrArgSyms(L) [owise]
   rule unnTotal(false, hargsUnnTwo) => hargsNoDv   // INT.add's one value not stated: ADD-ARG, as at one
   rule hookBy(true, _, _, hargsUnnTwo) => evStop(unsupported(ticketAddTwoUnn()))
   rule keqUnnBy(true, noWhy, undecided(A:Answer)) => hargsUnnKeq(A) requires unnLeafAnswer(A)
