@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c2199-finfollow-base-plain-sort (README.md,
+# "Controls"; FINFOLLOW): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C2199-FINFOLLOW-BASE-PLAIN-SORT"
+argument = '''
+The text: c2198's, with z of no argument and result T, carrying constructor{}(): a sort T with no
+attribute and the constructors z and s(T); a sort P with go. No sentence is an axiom. The start is go.
+Under every reading of kk:t396-ctor-attribute-alone and kk:t710-ctor-terms-finite the theory has a
+model: T the numerals z, s(z), s(s(z)), ..., all distinct, with s one way and z apart from s (t396
+(4)), meets no junk in both of t710's senses (every element a finite term of z and s, and so in the
+image of z or s) and every reading's no confusion and at least one value (t396 (5)); P = {go}. No
+rewrite axiom stands, so go is final in every model (kk:t06-final-configuration), and no point
+bears: the end is go's finals.
+What kore.k reaches. Its no-base check (section 3, finNoBase, rule t710-generated-no-base) reads T,
+and z takes no T, so the rule gives false; T has no hook, so the finite carrier checks do not read
+it, and the run answers go's finals. This is c2198's near miss: the rule reads a sort's every
+constructor, not one.
+'''
+
+[[end]]
+finals = ["Lblgo{}()"]

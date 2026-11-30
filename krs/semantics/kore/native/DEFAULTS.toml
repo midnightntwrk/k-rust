@@ -882,11 +882,14 @@ labels = ["KORE-NATIVE.t290-written-sign"]
 # t144-rest-taken, killed by native/controls/c762-kdfloat6-t144-infinity-ends. REVIEW3: floatFormat
 # at a token under one conversion letter (t472 (4)(d)): rule t144-floatformat-infinity-ends;
 # alternative t144-floatformat-rest-taken, killed by native/controls/c1323-string-floatformat-infinity.
+# SMALL3: a token against a number literal of other text is apart, the token naming an infinite
+# value: rule t144-infinity-token-number-apart; alternative t144-infinity-token-number-rest-taken,
+# told by native/controls/c2940-small3-t144-infinity-token-number-apart.
 [[default]]
 entry = "kk:t144-float-comparisons"
 parameter = "float-infinity-token-order"
 reading = "kk:t144-float-comparisons#ends"
-labels = ["KORE-NATIVE.t144-infinity-token-order-ends", "KORE-NATIVE.t144-infinity-isnan-ends", "KORE-NATIVE.t144-floatformat-infinity-ends"]
+labels = ["KORE-NATIVE.t144-infinity-token-order-ends", "KORE-NATIVE.t144-infinity-isnan-ends", "KORE-NATIVE.t144-floatformat-infinity-ends", "KORE-NATIVE.t144-infinity-token-number-apart"]
 
 # T472PREC (kore.k, FLOATREST, fFmtEBy): Float2String(F, "%Re") and (F, "%RE") at a number, no
 # precision written: the mpfr_t carrying F has F's own precision N, so ceil(N log(2)/log(10)) digits
@@ -1461,6 +1464,28 @@ entry = "kk:t815-dv-outside-domain"
 parameter = "dv-outside-domain"
 reading = "kk:t815-dv-outside-domain#no-sentence"
 labels = ["KORE-NATIVE.t815-no-sentence-held", "KORE-NATIVE.t815-no-sentence-bare-sort"]
+
+# NONGROUND (kore.k section 4b, cycleIn): at a start with free variables, a variable met twice by a
+# left side at a variable Y and a subterm holding Y below the family's constructors (t710), or below
+# them and injections along the written subsort relation (t711), takes the two apart: under
+# constructor-terms-finite's generated no element is a proper subterm of itself, and under
+# constructor-cycle-through-injection's injection-inclusion the construction passes through the
+# injection. Alternatives one-step (t710-one-step-taken) and injection-leaf
+# (t711-injection-leaf-taken), each leaving the verdict undecided (c2090, c2091). Since FINCOUNT
+# section 3's t710-generated-no-base takes generated too, since FINFOLLOW at every sort with no hook
+# and no domain values: such a sort all of whose constructors take it has no finite term, so no
+# element, and the text no model (c2198); t710-one-step-taken's second edit makes it false.
+[[default]]
+entry = "kk:t710-ctor-terms-finite"
+parameter = "constructor-terms-finite"
+reading = "kk:t710-ctor-terms-finite#generated"
+labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base"]
+
+[[default]]
+entry = "kk:t711-ctor-cycle-through-inj"
+parameter = "constructor-cycle-through-injection"
+reading = "kk:t711-ctor-cycle-through-inj#injection-inclusion"
+labels = ["KORE-NATIVE.t711-injection-inclusion"]
 
 # T260 (kore.k section 18, a cell below its collection; t260NoModel, read by cellCollBy after t770's
 # check): a written subsort pair of a cell's sort into its cell collection's sort (instanceSort) is
