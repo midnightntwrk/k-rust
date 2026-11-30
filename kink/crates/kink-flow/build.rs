@@ -17,9 +17,10 @@
 //!   any file under `src` it does not name), the build script, the manifest and `reference`;
 //! - for every crates.io (or other registry or git) package in the same closure, its name,
 //!   version, source and `Cargo.lock` checksum;
-//! - the compiler (`rustc -vV`), the target and every `CARGO_CFG_*` value (debug assertions,
-//!   overflow checks, panic strategy, target features), the profile and optimization level, the
-//!   encoded `RUSTFLAGS`, kink-flow's enabled features and the workspace's `[profile]` table.
+//! - the compiler (`rustc -vV`), the target and every `CARGO_CFG_*` value Cargo gives a build
+//!   script (debug assertions, panic strategy, target features), the profile and optimization
+//!   level, the encoded `RUSTFLAGS`, kink-flow's enabled features and the workspace's `[profile]`
+//!   table (whose overrides set overflow checks and other crates' levels).
 //!
 //! What it does not name: the executable's bytes, so a rebuild that changes only presentation
 //! code, tests or other crates keeps every record. The Z3 build stays in each key's solver value,
