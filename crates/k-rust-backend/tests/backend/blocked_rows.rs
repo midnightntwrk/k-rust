@@ -95,9 +95,15 @@
 //! 8. `literal-two-token-productions`, `literal-keyword-and-token-production`,
 //!    `literal-own-prec-below-regex`, `literal-equal-prec-regex` and
 //!    `literal-own-prec-in-rule-view`: per-production, per-production-token and literal-first in
-//!    the frontend's kompile-time rule, context, claim and configuration parses, which take the
-//!    defaults and have no channel to carry a reading to their caller (a program parse records
-//!    one); ticket krust-literal-rows-rule-view.
+//!    the frontend's kompile-time rule, context, claim and configuration parses. The parse now
+//!    records the readings it took on the sentence (k-rust's `inner::parse_readings`; a
+//!    context's heating and cooling rules and a configuration's initializer rules carry them;
+//!    `a_rule_like_parse_resting_on_a_literal_row_keeps_its_reading`), as a program parse
+//!    records them on its answer, but the KORE does not list them: the rows are frontend rows
+//!    (`registry_rows::FRONTEND_ROWS`), and `kRustAxiomReadings`, `kRustClaimReadings` and a
+//!    start's readings name backend parameters only, so no run asks them and a strict run does
+//!    not stop. A refusal at emission naming the reading is drafted on branch
+//!    `krust-literal-views-refusal`, not landed; ticket krust-literal-rows-rule-view.
 //! 9. The same rows, literal-first: in a program parse beside the lexemes a private import
 //!    brings (`ID-SYNTAX`'s or `KVAR-SYNTAX`'s, whose view is not ruled), and in the parse of a
 //!    context alias, which no lexing walk judges. Both read the literal (`kw(abc)` is a `Kw`) and
