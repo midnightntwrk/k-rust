@@ -598,11 +598,18 @@ impl Search<'_, '_> {
         }
         for (key, record) in &stored.records {
             let program = key_program(key);
+            // A waived program at its waiver's reaches is comparable, whether or not this search
+            // holds it as a candidate (`search::waived`; a derived search does not): its kill is
+            // no unusable one.
             if record.outcome == CachedOutcome::Killed
                 && !self
                     .candidates
                     .iter()
                     .any(|c| c.digest.to_string() == program)
+                && !self.rows.iter().any(|row| {
+                    row.digest.is_some_and(|d| d.to_string() == program)
+                        && crate::expect::waived_at_reaches(&row.row["expectation"])
+                })
             {
                 self.unusable(row, program, SOURCE_OUTCOME_CACHE);
             }

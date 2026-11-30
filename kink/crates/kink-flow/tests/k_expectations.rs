@@ -1547,8 +1547,17 @@ mod kink_tier {
             (&killed, &sum, &serde_json::json!([sum])),
             "{whole:#}"
         );
-        // Cold under `--jobs`, in a cache of its own.
-        let jobs = waived_flow("waived-modes-jobs", "<k> 3 </k>", "");
+        // Cold under `--jobs`, in a cache of its own, with a second waived program so that the
+        // waived phase's call is a pooled one; its killer is the first in `FLOW.toml`'s order.
+        let jobs = waived_flow(
+            "waived-modes-jobs",
+            "<k> 3 </k>",
+            &gap("twin.toml", "<k> 3 </k>"),
+        );
+        write(
+            &jobs.join("cases").join("twin.toml"),
+            &case("2 + 1", "ends = [\"<k> 4 </k>\"]"),
+        );
         let (parallel, _) = run_with(
             &jobs,
             MULTIPLIED,
