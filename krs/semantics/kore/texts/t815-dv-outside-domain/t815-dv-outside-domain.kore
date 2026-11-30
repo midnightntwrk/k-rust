@@ -1,0 +1,7 @@
+[]
+module T815-DV-OUTSIDE-DOMAIN
+  hooked-sort SortFloat{} [hasDomainValues{}(), hook{}("FLOAT.Float")]
+  symbol Lbla{}() : SortFloat{} [function{}(), total{}()]
+  // "f" is a literal of Float under no reading of kk:t90-float-literal-forms: the \dv's string names no float
+  axiom{R} \equals{SortFloat{}, R}(Lbla{}(), \dv{SortFloat{}}("f")) []
+endmodule []
