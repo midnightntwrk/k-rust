@@ -234,7 +234,7 @@ theorem E10 : Eval c5 389 [.dv Srt.int (.int 1)] (some (.dv Srt.int (.int 0))) :
     (fun t ht => by rw [clO_ens] at ht; cases ht) (Clause.holds_postTop (by rfl) _)
   · rw [clO_facts.2] at hs
     cases j with
-    | zero => cases hs; exact ⟨_, rfl, sortOf_int 1⟩
+    | zero => cases hs; exact ⟨_, rfl, sortOf_int (c := c5) 1⟩
     | succ j => simp at hs
   · rw [g5_clauses] at hcl'
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hcl'
