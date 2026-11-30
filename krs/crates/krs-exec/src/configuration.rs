@@ -7,6 +7,7 @@ use k_rust::k_rust_backend::{
     term::{CollectionMetadata, Sort as BackendSort, SortNode, Symbol as BackendSymbol},
 };
 use k_rust::{
+    backend::StartReadingArg,
     definition::{AttributeKey, Attributes, Definition, Sentence},
     inner::{PresentedProgram, ProgramParser},
     kast::Sort as KastSort,
@@ -52,6 +53,26 @@ impl From<ConfigurationError> for AssemblyError {
     fn from(error: ConfigurationError) -> Self {
         Self::Configuration(error)
     }
+}
+
+/// The readings of `KCore`'s registry an assembled start's content rests on
+/// ([`k_rust::kompile::KompiledStart::content_readings`]: those of the macro rules the expansion
+/// of a value it holds instantiated), each `{parameter, reading}` as the registry names them, the
+/// shape a backend request's `start_readings` takes, each once in the start's order. A position
+/// below the root is no part of that shape: the start then rests on the reading as a whole,
+/// which holds wherever it holds at a part.
+fn start_readings(start: &k_rust::kompile::KompiledStart) -> Vec<StartReadingArg> {
+    let mut readings = Vec::new();
+    for content in &start.content_readings {
+        let reading = StartReadingArg {
+            parameter: content.parameter.to_owned(),
+            reading: content.reading.to_owned(),
+        };
+        if !readings.contains(&reading) {
+            readings.push(reading);
+        }
+    }
+    readings
 }
 
 /// `frontend` with the sort predicates `isS` and projections `project:S` the compiled definition
@@ -470,6 +491,7 @@ impl Configuration {
     /// A defaulted variable that is not supplied is bound to its default ([`Self::with_input_defaults`]).
     /// `$IO` and `$STDIN`, when declared and omitted, receive stream defaults with IO off and empty stdin.
     /// Each supplied variable is also rendered on its own through the surface pipeline that cell expectations use, for routes that pass a value as KORE; a default is no supplied text, so it is not rendered.
+    /// The JSON's `readings` lists the readings the start rests on, each `{parameter, reading}` (empty where it rests on none; [`k_rust::kompile::KompiledStart::content_readings`]): a route that runs `pattern` passes them as the request's `start_readings`.
     ///
     /// # Errors
     ///
@@ -523,8 +545,19 @@ impl Configuration {
         self.bind_input_defaults(|name| variables.contains_key(name))?;
         self.assembler
             .bind_stream_defaults(false, true, || Ok::<_, ConfigurationError>(Vec::new()))?;
-        let pattern = self.assembler.finish()?.pattern;
-        let configured = json!({"pattern": pattern.to_string(), "variables": rendered});
+        let start = self.assembler.finish()?;
+        // The pattern is the start only under the readings its values rest on, so a tool handed
+        // it is handed them too, as the napi binding's `kompiledStart` hands them.
+        let readings = start_readings(&start)
+            .into_iter()
+            .map(|reading| json!({"parameter": reading.parameter, "reading": reading.reading}))
+            .collect::<Vec<_>>();
+        let pattern = start.pattern;
+        let configured = json!({
+            "pattern": pattern.to_string(),
+            "variables": rendered,
+            "readings": readings,
+        });
         Ok((pattern, configured))
     }
 
@@ -548,6 +581,9 @@ impl Configuration {
     /// A defaulted variable that is not supplied is bound to its default ([`Self::with_input_defaults`]).
     /// Declared `$IO` and `$STDIN` that are not supplied receive the stream defaults with IO off;
     /// `$STDIN` is `stdin` (already buffered as krun buffers it) or empty.
+    /// Beside the pattern are the readings its content rests on, each once
+    /// ([`k_rust::kompile::KompiledStart::content_readings`]), which a run or search from it
+    /// takes at its start (a backend request's `start_readings`).
     ///
     /// # Errors
     ///
@@ -557,7 +593,7 @@ impl Configuration {
         program: Option<&Binding>,
         variables: &BTreeMap<String, Binding>,
         stdin: Option<&[u8]>,
-    ) -> Result<Pattern, AssemblyError> {
+    ) -> Result<(Pattern, Vec<StartReadingArg>), AssemblyError> {
         self.assembler.clear();
         let result = self.assemble_typed(program, variables, stdin);
         self.assembler.clear();
@@ -569,7 +605,7 @@ impl Configuration {
         program: Option<&Binding>,
         variables: &BTreeMap<String, Binding>,
         stdin: Option<&[u8]>,
-    ) -> Result<Pattern, AssemblyError> {
+    ) -> Result<(Pattern, Vec<StartReadingArg>), AssemblyError> {
         match program {
             Some(Binding::Text(source)) => {
                 let start_sort = self.grammar.variables.get("PGM").map_or_else(
@@ -613,7 +649,9 @@ impl Configuration {
             .bind_stream_defaults(false, stdin.is_none(), || {
                 Ok::<_, ConfigurationError>(stdin.map(<[u8]>::to_vec).unwrap_or_default())
             })?;
-        Ok(self.assembler.finish()?.pattern)
+        let start = self.assembler.finish()?;
+        let readings = start_readings(&start);
+        Ok((start.pattern, readings))
     }
 
     /// The KORE of a ground KAST term over the definition's labels, with the injections its
@@ -1625,6 +1663,7 @@ endmodule
             )
             .unwrap();
         assert_eq!(from_term, from_text);
+        assert!(from_text.1.is_empty(), "{:?}", from_text.1);
         let three = k_rust::kast::Term::Token {
             token: "3".to_owned(),
             sort: Sort::builtin(BuiltinSort::Int),
