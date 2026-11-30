@@ -9610,9 +9610,10 @@ module KORE-NATIVE
   // [ruling.kore] (1), kk:t406-ctor-algebraic-attribute [ruling.kore] (2), (3)), which mentionedOf
   // reads as any stated axiom; no convention adds them.
   //   - comm{}(): nothing written carries the law, and no convention adds it (t406 [ruling] (3)).
-  // Not counted here: the attributes a symbol carries of itself (functional{}(), constructor{}(),
-  // injective{}(), hook{}()); c's one-value sentence is set aside above, and whether the
-  // no-confusion and no-junk sentences of constructor{}() and injective{}() mention c is not ruled.
+  //   - constructor{}() and injective{}() at c (a8's ruling 3 of 2026-11-30; kk:t396-ctor-attribute-alone,
+  // kk:t493-injective-attribute-alone): their no-confusion and no-junk sentences apply c, so c is
+  // mentioned. Rule [t405-int-ctor-ctor-mentioned].
+  // Not counted here: functional{}() and hook{}(); c's one-value sentence is set aside above.
   //   The facts carry the complement (unmentionedSym(F) for each declared F no stated axiom
   // mentions), so a Facts built anywhere without these items reads every constant as mentioned: the
   // ticket, never an unnamed value by omission.
@@ -9637,11 +9638,24 @@ module KORE-NATIVE
                | unitMentioned(UnitLaw, Map, KoreSymbolId)        [function, total, symbol(unitMentioned)]     // F's unit law, attributes, F
                | attrArgSyms(List)                                [function, total, symbol(attrArgSyms)]
   rule attrMentionedOf(_, _, .List) => .Set
-  rule attrMentionedOf(Sy, At, ListItem(F:KoreSymbolId) L) => unitMentioned(unitOf(Sy, At, F), At, F) |Set attrMentionedOf(Sy, At, L)
+  rule attrMentionedOf(Sy, At, ListItem(F:KoreSymbolId) L) => unitMentioned(unitOf(Sy, At, F), At, F) |Set ctorMentioned(At, F) |Set attrMentionedOf(Sy, At, L)
   rule attrMentionedOf(Sy, At, ListItem(_) L) => attrMentionedOf(Sy, At, L) [owise]
   rule [t405-int-ctor-unit-mentioned]: unitMentioned(U:UnitLaw, At, F:KoreSymbolId) => SetItem(F) |Set attrArgSyms(unitAttrs({At:Map [ F ]}:>List))
     requires unitEquates(U)
   rule unitMentioned(_, _, _) => .Set [owise]
+  // A symbol F declared with constructor{}() or injective{}() is mentioned (k-rust-a8's ruling 3 of
+  // 2026-11-30: a symbol named by an attribute that adds a sentence counts). Under every reading of
+  // kk:t396-ctor-attribute-alone the constructor attribute adds F's no confusion with itself and with
+  // the other symbols of its result sort that carry it (and, but under stated-laws-only and
+  // no-confusion, a no junk ranging over them), and kk:t493-injective-attribute-alone's reading adds
+  // F's injectivity: each applies F. Where a sentence of the theory heads an equation with F those
+  // are not stated, but that sentence mentions F already. Such a sentence can bear on F's value: at
+  // a sort hooked INT.Int, F() apart from a symbol h that carries the attribute, with a written
+  // sentence that every integer but n is an h-term, is n (control c3640).
+  syntax Set ::= ctorMentioned(Map, KoreSymbolId) [function, total, symbol(ctorMentioned)]
+  rule [t405-int-ctor-ctor-mentioned]: ctorMentioned(At, F:KoreSymbolId) => SetItem(F)
+    requires symHas(At, F, #token("constructor", "KoreId")) orBool symHas(At, F, #token("injective", "KoreId"))
+  rule ctorMentioned(_, _) => .Set [owise]
   rule attrArgSyms(.List) => .Set
   rule attrArgSyms(ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => symsInAll(patList(Ps)) |Set attrArgSyms(L)
   rule attrArgSyms(ListItem(_) L) => attrArgSyms(L) [owise]

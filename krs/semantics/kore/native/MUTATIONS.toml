@@ -2434,6 +2434,14 @@ misunderstanding = "A probe, no reading: rule [t405-int-ctor-unnamed]'s test tha
   replace = '''rule [t405-int-ctor-unit-mentioned]: unitMentioned(U:UnitLaw, _, _:KoreSymbolId) => .Set'''
 
 [[mutation]]
+id = "t405-int-ctor-ctor-unmentioned-taken"
+misunderstanding = "A probe, no reading: rule [t405-int-ctor-unnamed]'s test that no sentence mentions c leaves out the sentences constructor{}() and injective{}() add (no confusion with itself and with the sort's other constructors, no junk, injectivity: kk:t396-ctor-attribute-alone, kk:t493-injective-attribute-alone), against k-rust-a8's ruling 3 of 2026-11-30: a symbol named by an attribute that adds a sentence is mentioned. The edit is rule [t405-int-ctor-ctor-mentioned], whose right side becomes .Set. native/controls/c3640-hours5-t405-int-ctor-ctor-named is its control: c() and h(N) constructors of a sort N hooked INT.Int, a written no-junk sentence that every element of N is 5 or an h-term, and go => k(plus(c(), 1)); the attribute's no confusion of c with h makes c() the integer 5 in every model, so the end is {k(6)}; taken, c() is read as the unnamed integer and the end is {k(plus(c(), 1))}, against 6, a kill by value; kore.k itself answers a ticket there under an expectation waiver (FLOW.toml), so the kill counts by the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1), with FLOW.toml's mutation waiver while c3640's expectation waiver stands. At c3630 to c3635, whose c and e carry no attribute, the mutant ends as kore.k does [premise: silent]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t405-int-ctor-ctor-mentioned]: ctorMentioned(At, F:KoreSymbolId) => SetItem(F)'''
+  replace = '''rule [t405-int-ctor-ctor-mentioned]: ctorMentioned(At, F:KoreSymbolId) => .Set'''
+
+[[mutation]]
 id = "t143-abs-zero-rest-taken"
 misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed, KDFLOAT7), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros, 0.0p53x11 and 0.0p24x8, in the c-term; taken, the unnamed application is no \\dv, and a hook c321 applies to an abs result answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile). The point's other reading, keeps-zero, parts from the default at a negative zero only: mutation t143-abs-zero-keeps-zero-taken, killed by c512-floatslice-t143-neg-zero"
   [[mutation.edit]]
