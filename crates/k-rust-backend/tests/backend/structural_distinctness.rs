@@ -524,9 +524,11 @@ fn an_equation_set_aside_by_concrete_or_symbolic_withholds_the_normal_form_certi
 /// Without the attribute the evaluator applies the equation to both subjects. Its result
 /// `wrap(z)` is certified as a normal form: `z` against the equation's `s(X)` is refuted by the
 /// written F2 (kompile's sentences, kk:t396 not being this test's subject). Its result
-/// `wrap(pick(z))` is not: `pick(z)` against `s(X)` is a constructor against an anywhere
-/// production no equation decides, ruling a8's case (d) (KK-KRUST-L3-ANYWHERE-APARTNESS), so
-/// whether `unwrap` applies again is withheld and nothing certifies the term.
+/// `wrap(pick(z))` is not: `pick(z)` against `s(X)` is a constructor against an `anywhere{}()`
+/// symbol no equation decides, ruling a8's case (d). `pick` heads no equation carrying the axiom
+/// attribute `anywhere{}()` (only `wrap` does), so it is outside kk:t818-kore-anywhere-apart's
+/// scope (its (7)) and the pair is withheld as KK-KRUST-L3-UNSTATED-APARTNESS: whether `unwrap`
+/// applies again is withheld and nothing certifies the term.
 #[test]
 fn the_same_equation_without_the_attribute_is_applied_and_certifies_its_result() {
     // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.

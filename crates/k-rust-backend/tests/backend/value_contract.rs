@@ -1668,8 +1668,10 @@ fn an_equation_on_a_hooked_symbol_agrees_with_the_hook_where_claims_are_kept() {
 // Every definition here takes kompile's F2/F3 ([`kompiled_definition`]), so `k()` and `k2()` are
 // apart by a written sentence (kk:t396 is not these tests' subject). Ruling a8: a constructor
 // against a non-constructor head is never kk:t396's; `h(1)` against `k()`, with no equation
-// deciding `h` there, is case (d), a kompiled anywhere production, withheld naming
-// KK-KRUST-L3-ANYWHERE-APARTNESS in every declaration, the rigid one included. The rigid
+// deciding `h` there, is case (d). `h` (as `j`, `g` and `hb` below) heads no equation carrying
+// the axiom attribute `anywhere{}()`, so it is outside kk:t818-kore-anywhere-apart's scope (its
+// (7)), and the pair is withheld naming KK-KRUST-L3-UNSTATED-APARTNESS in every declaration,
+// the rigid one included. The rigid
 // readings these tests keep are between two equation-head normal forms.
 
 /// `k` and `k2` constructors of `A`; `h` and `j` plain `anywhere` value productions of `A` with
@@ -1826,7 +1828,7 @@ fn exchanging_the_ground_value_of_a_pattern_and_of_the_query_changes_no_answer()
 /// constructor `k2()` in the pattern, apart from `k()` by the written F2, so the `owise`
 /// equation applies. Ruling a8 withdraws the item's refutation: `h(1)` is an application of an
 /// anywhere production at which no equation applies, which states nothing of its value, so the
-/// pattern against `k()` is case (d), withheld naming KK-KRUST-L3-ANYWHERE-APARTNESS, with the
+/// pattern against `k()` is case (d), withheld naming KK-KRUST-L3-UNSTATED-APARTNESS, with the
 /// rigid `h` as with the plain one, and `f(k())` is returned as written.
 #[test]
 fn an_anywhere_head_pattern_against_a_constructor_is_withheld() {
@@ -1912,7 +1914,7 @@ fn a_pattern_that_names_a_ground_subterm_reads_as_its_value() {
 /// `b1()`, which only `g(2)`'s own token refuted. Ruling a8 withdraws both refutations the old
 /// reading chained: `g(2)` against `b1()` and `hb(b1())` against `k()` are each an anywhere
 /// production at which no equation applies against a constructor, case (d), withheld naming
-/// KK-KRUST-L3-ANYWHERE-APARTNESS. So with the rigid heads as with the plain ones neither
+/// KK-KRUST-L3-UNSTATED-APARTNESS. So with the rigid heads as with the plain ones neither
 /// `f(h(b1())) = mk(1)` on `f(k())` nor the exchanged definition is decided, and both queries
 /// are returned as written: the withhold is symmetric.
 #[test]
@@ -1976,7 +1978,7 @@ fn a_ground_pattern_normal_through_another_recorded_pattern_is_withheld_against_
 /// predicate `\equals(fp(b), Z)` under the lemma written with `a`, and the exchanged pair, both
 /// reach the second lemma. With the plain heads the first lemma's match stays open, so neither
 /// lemma applies and neither direction is `\bottom`; so does `k()` against `h(1)` with either
-/// head (ruling a8, case (d), withheld as KK-KRUST-L3-ANYWHERE-APARTNESS).
+/// head (ruling a8, case (d), withheld as KK-KRUST-L3-UNSTATED-APARTNESS).
 #[test]
 fn a_predicate_lemma_reads_a_ground_normal_form_in_its_terms_as_its_value() {
     let lemma = |pattern: &str, result: &str, priority: u32| {
@@ -2056,7 +2058,7 @@ fn a_predicate_lemma_reads_a_ground_normal_form_in_its_terms_as_its_value() {
 /// lemma: with the rigid heads `h(1)` and `j(1)` are certified normal forms of two equation
 /// heads, so the pair is two distinct values. `k()` against `h(1)` is a constructor against an
 /// anywhere production no equation decides, ruling a8's case (d), withheld as
-/// KK-KRUST-L3-ANYWHERE-APARTNESS with either head. With the plain heads each pair holds a
+/// KK-KRUST-L3-UNSTATED-APARTNESS with either head. With the plain heads each pair holds a
 /// plain-head application, whose first-lemma match stays open, so neither direction is
 /// `\bottom`.
 #[test]

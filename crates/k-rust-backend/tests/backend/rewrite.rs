@@ -949,28 +949,6 @@ fn left_open_at(result: &RewriteResult, rule: &str) -> bool {
     )
 }
 
-/// Whether `result` is the step withheld at `rule` by ruling a8's case (d): the rule's pattern
-/// holds an application of a kompiled anywhere production at which no equation applies (`box(E)`
-/// or `heat(HOLE, K1)` at the rigid heads), against a free constructor of the subject. Only an
-/// equation decides such a head's value and none applies, so no sentence states it apart from
-/// the constructor: the step names the unstated apartness and is neither refuted nor taken.
-/// TODO(RIGIDROUTE-5): where `box` and `heat` head anywhere equations with no requires clause,
-/// kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` now decides these pairs (a default
-/// run refutes them and records `congruence-apart`); re-pin the callers by that meaning once a
-/// run shows the step's result.
-fn withheld_as_anywhere_apartness_at(result: &RewriteResult, rule: &str) -> bool {
-    matches!(
-        result,
-        RewriteResult::Indeterminate {
-            reason: IndeterminateReason::UnstatedFact {
-                rule_id,
-                fact: k_rust_backend::matching::MissingFact::Apartness { .. },
-            },
-            ..
-        } if rule_id == rule
-    )
-}
-
 fn cell_map_coverage_definition() -> BackendDefinition {
     let syntax = with_constructor_axioms(
         parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
@@ -1164,8 +1142,10 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
 /// The Set-cell form of the two cell-map tests above: with the rigid `heat`, injected integer and
 /// statement heads are refuted (the fallback applies). The literal head does not select its
 /// element alone: the other element `expA()` is a constructor against the rigid
-/// `heat(HOLE, K1)`, a kompiled anywhere production no equation decides, ruling a8's case (d),
-/// so the step is withheld at the heating rule (re-expected from the literal
+/// `heat(HOLE, K1)`, an `anywhere{}()` symbol that heads no equation carrying the axiom
+/// attribute `anywhere{}()` (outside kk:t818-kore-anywhere-apart's scope, its (7)), at which no
+/// equation applies: ruling a8's case (d), KK-KRUST-L3-UNSTATED-APARTNESS, so the step is
+/// withheld at the heating rule (re-expected from the literal
 /// head's selection, which read `expA()` apart from every `heat` value without a sentence).
 /// Re-expected for the fixture's plain `heat` under the never-rigid ruling (`kk:t490`): neither
 /// the integer head nor the constructor `expA` is refuted against `heat(HOLE, K1)`, so every
@@ -1212,8 +1192,10 @@ fn cell_set_heating_rejects_rigid_heads_and_withholds_a_constructor_beside_the_l
         assert!(applied.pattern.constraints.is_empty());
     }
     // The Set match keeps the element pair `expA()` / `heat(HOLE, K1)` as its remainder, so the
-    // step is withheld at `heat` as an undecided match: it does not yet carry the case (d)
-    // ticket through the collection (the plain match does, `withheld_as_anywhere_apartness_at`).
+    // step is withheld at `heat` as an undecided match: the collection solver drops the element
+    // match's undecided reason (`PairSolution::Indeterminate` carries none), so it does not yet
+    // carry the case (d) fact `MissingFact::Apartness` through (TODO: carry it, then pin
+    // `IndeterminateReason::UnstatedFact` here).
     let (subject, _) = literal(&definition);
     let result =
         taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
@@ -1370,15 +1352,18 @@ fn rigid_rewrite_coverage_definition() -> BackendDefinition {
 }
 
 /// The constructor `id()` under `state` against the heating rule's `state(box(E))`. With the
-/// rigid `box` (`functional{}()` beside `anywhere{}()`) the roots differ, but `box` is a
-/// kompiled anywhere production at which no equation applies, whose value no sentence states
-/// apart from `id()`'s: ruling a8's case (d), so the heating rule is withheld naming
-/// KK-KRUST-L3-ANYWHERE-APARTNESS and blocks the lookup (re-expected from the lookup applying,
-/// which read the differing roots as apart without a sentence). Re-expected for the fixture's
-/// plain `box` under the never-rigid ruling (`anywhere{}()` adds no sentence, `kk:t490`):
-/// `box(E)` is not refuted against `id()`, so the step stays open at the heating rule.
+/// rigid `box` (`functional{}()` beside `anywhere{}()`) the roots differ, and `box` heads the
+/// fixture's one anywhere equation, which has no requires clause (its premise holds only `\top`
+/// and the argument's membership): a production kk:t818-kore-anywhere-apart's row
+/// `kore-anywhere-apart` speaks of (its (7)), at which no equation applies. Under the row's
+/// default `congruence-apart` that normal form shares no element with `id()`, so a default run
+/// refutes the heating rule, records the reading, and the lookup applies. Outside a run the row
+/// is open: under `written-only` the two may share an element, so the heating rule stays open
+/// as an undecided match and blocks the lookup. Re-expected for the fixture's plain `box` under
+/// the never-rigid ruling (`anywhere{}()` adds no sentence, `kk:t490`): `box(E)` is not refuted
+/// against `id()`, so the step stays open at the heating rule.
 #[test]
-fn a_constructor_against_a_concrete_anywhere_head_is_withheld() {
+fn a_constructor_against_a_concrete_anywhere_production_reads_the_anywhere_row() {
     let subject = |definition: &BackendDefinition| Pattern {
         term: internal_term(definition, "state{}(id{}())"),
         constraints: Vec::new(),
@@ -1387,11 +1372,32 @@ fn a_constructor_against_a_concrete_anywhere_head_is_withheld() {
     let definition = rigid_rewrite_coverage_definition();
     let rigid_subject = subject(&definition);
     assert!(rigid_subject.term.attributes().constructor_like);
+    {
+        let scope = crate::support::default_run();
+        let mut fresh = FreshCounter::default();
+        let result = rewrite_step(&definition, &rigid_subject, &mut fresh);
+        let RewriteResult::Finished(applied) = result else {
+            panic!("congruence-apart refutes the heating rule, so the lookup applies: {result:?}");
+        };
+        assert_eq!(applied.unique_id, "lookup");
+        assert!(
+            scope.readings().contains(&crate::support::CONGRUENCE_APART),
+            "{:?}",
+            scope.readings()
+        );
+        assert_eq!(fresh.next_index(), 0);
+    }
     let mut fresh = FreshCounter::default();
     let result = rewrite_step(&definition, &rigid_subject, &mut fresh);
     assert!(
-        withheld_as_anywhere_apartness_at(&result, "heat"),
-        "{result:?}"
+        matches!(
+            &result,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::Match { rule_id, .. },
+                ..
+            } if rule_id == "heat"
+        ),
+        "outside a run the row is open: {result:?}"
     );
     assert_eq!(fresh.next_index(), 0);
 
