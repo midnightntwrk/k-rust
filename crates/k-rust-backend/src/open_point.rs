@@ -190,7 +190,8 @@ open_points! {
     /// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): the member
     /// `choice` gives of a `Set` or a `Map` of two or more items, and the order (and, for
     /// `values`, the multiplicity) in which `Set2List`, `keys_list` and `values` list two or more
-    /// items (`builtin`'s `member_order`).
+    /// items (`builtin`'s `member_order`), where every evaluation leaves the application
+    /// unevaluated, reading none of the parameter's readings.
     pub const COLLECTION_MEMBER_ORDER: Self = Self::at("collection-member-order");
 
     /// kk:t355-rangemap-off-domain: `M [ K ]` and `find_range(M, K)` at a key `M` does not
@@ -1292,11 +1293,6 @@ pub(crate) const FROM_BACK_UPDATE: &str = "from-back-update";
 /// kk:t206-collection-order-choice's reading `empty-no-value`: `choice` of an empty collection
 /// has no value; of the order and the member chosen at two or more it states nothing.
 pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
-/// kk:t451-collection-member-order's reading `value-order`: one total order on `KItem`, fixed by
-/// the interpretation for every collection; `choice` of two or more items gives the least,
-/// `Set2List` and `keys_list` list in increasing order, and `values` lists one value per key in
-/// `keys_list`'s order.
-pub(crate) const VALUE_ORDER: &str = "value-order";
 /// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
 pub(crate) const ZERO: &str = "zero";
 /// kk:t790-hook-constant-recognition's reading `by-id`: a symbol is `LE`, `BE`, `Signed` or
@@ -3878,7 +3874,6 @@ mod tests {
             AT_OR_BEFORE,
             FROM_BACK_UPDATE,
             EMPTY_NO_VALUE,
-            VALUE_ORDER,
             ZERO,
             LOWERCASE,
             UPPERCASE,

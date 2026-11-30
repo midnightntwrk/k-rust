@@ -7290,9 +7290,14 @@ endmodule
 
 #[test]
 fn a_discarded_choice_over_a_ground_map_is_decided_by_the_hook() {
-    // `choice` of a closed map of literal keys is one of its keys, which an execution chooses
+    // `choice` of a closed map of one literal key is that key, which an execution computes
     // without an equation: the discarded operand is defined and the conditional is a bare `7`.
-    // The empty map has no key, so `choice(.Map)` is undefined and the conditional is `\bottom`.
+    // Of two keys it is one of them, which differs between models, so it stays unevaluated
+    // (kk:t451-collection-member-order, ruling a8, 2026-11-30): the conditional is `7` under the
+    // definedness of the discarded `{choice(..)}:>Int`, which holds in every model, since both
+    // keys are Int, but which the run does not discharge, the expected loss of leaving the member
+    // open. (Moved: `pickTwo()` gave a bare `7` too, through k-rust's order's member.) The empty
+    // map has no key, so `choice(.Map)` is undefined and the conditional is `\bottom`.
     let (root, _) = fixture();
     let choice = compiled_for_execution(
         &root,
@@ -7301,14 +7306,23 @@ fn a_discarded_choice_over_a_ground_map_is_decided_by_the_hook() {
         "CHOICEHOOK",
         "CHOICEHOOK",
     );
-    for expression in ["pickTwo()", "pickOne()"] {
+    let seven = k_cell_output(r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("7"))"#);
+    let int = |value: &str| {
+        format!(r#"inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#)
+    };
+    let two = format!(
+        r#"\and{{SortGeneratedTopCell{{}}}}({seven}, \ceil{{SortInt{{}}, SortGeneratedTopCell{{}}}}(Lblproject'Coln'Int{{}}(kseq{{}}(LblMap'Coln'choice{{}}(Lbl'Unds'Map'Unds'{{}}(Lbl'UndsPipe'-'-GT-Unds'{{}}({}, {}), Lbl'UndsPipe'-'-GT-Unds'{{}}({}, {}))), dotk{{}}()))))"#,
+        int("1"),
+        int("10"),
+        int("3"),
+        int("30")
+    );
+    for (expression, expected) in [("pickTwo()", &two), ("pickOne()", &seven)] {
         let output = bounded_krun(&choice, "Exp", expression, &["-w", "all"]);
         assert!(output.status.success(), "{expression}: {output:?}");
         assert_eq!(
             squashed(&String::from_utf8_lossy(&output.stdout)),
-            squashed(&k_cell_output(
-                r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("7"))"#
-            )),
+            squashed(expected),
             "{expression}"
         );
     }
@@ -12034,40 +12048,84 @@ module CHOICEREQ
 endmodule
 "#;
 
-/// An execution evaluates `choice` of two or more items as the item the collection's listing
-/// (`keys_list`, `Set2List`) puts first, k-rust's documented order: 1 of the keys 3, 1 and 2,
-/// and 1 of the set. The fold over a map's values through `choice` sums them whatever the
-/// choice. At the base each run halted with the unsupported-hook error on `MAP.choice` or
-/// `SET.choice`.
+/// kk:t451-collection-member-order: which item `choice` gives of a collection of two or more
+/// items differs between the models of the definition, and the application itself denotes it in
+/// each, so an execution ends with it unevaluated (ruling a8, 2026-11-30). The fold over a map's
+/// values through `choice` is 60 in every model, but its steps read `M[choice(M)]` and remove
+/// `choice(M)`, which stay unevaluated, so the run ends on the residual sum under the condition
+/// that the chosen key is in the map: the expected loss of leaving the member open. (Moved: an
+/// execution took the item k-rust's listing order puts first, 1 of the keys 3, 1 and 2, and 1 of
+/// the set, and summed the fold to 60.)
 #[test]
-fn krun_evaluates_choice_as_the_first_listed_key() {
-    for (program, value) in [("mchoice", "1"), ("schoice", "1"), ("sum", "60")] {
+fn krun_leaves_choice_of_several_items_unevaluated() {
+    for (program, application) in [
+        ("mchoice", "LblMap'Coln'choice"),
+        ("schoice", "LblSet'Coln'choice"),
+        ("sum", "LblMap'Coln'choice"),
+    ] {
         let output = krun_sorted_program(CHOICE_OF_SEVERAL, "CHOICES", "Op", program, &[]);
         assert!(
-            output.contains("Lblres") && printed_ints(&output).first() == Some(&value.to_owned()),
+            output.contains("Lblres") && output.contains(application),
             "{program}: {output}"
         );
-        assert!(!output.contains("choice"), "{program}: {output}");
+        if program == "sum" {
+            assert!(
+                output.contains("LblsumValues") && !output.contains(r#"\dv{SortInt{}}("60")"#),
+                "{output}"
+            );
+        }
     }
 }
 
-/// An execution evaluates `choice` also in the conditions it decides: a rule `requires` (on 1)
-/// and a function equation's `requires` (on 2), with `krun` and with `krun --search-final`.
+/// `krun` of `source` (main and syntax module `main`, `$PGM` of sort Int) on `program`, with the
+/// `extra` arguments: the process's output, whether or not it succeeded.
+fn krun_int_output(source: &str, main: &str, program: &str, extra: &[&str]) -> Output {
+    let (root, definition) = fixture();
+    fs::write(&definition, source).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args(["krun", definition.to_str().unwrap()])
+        .args(["--main-module", main, "--syntax-module", main])
+        .args(["--sort", "Int", "--expression", program, "--io", "off"])
+        .args(extra)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    fs::remove_dir_all(root).unwrap();
+    output
+}
+
+/// kk:t451-collection-member-order: a condition on `choice` or `keys_list` of several items holds
+/// in some models of the definition and fails in others, and the application stays unevaluated,
+/// so an execution decides neither, with `krun` and with `krun --search-final`. A rule `requires`
+/// (on 1) splits the run: the rule's result under the condition (`cond(true)`) and the start kept
+/// under its negation. A function equation's `requires` (on 2), beside an `owise` equation, is
+/// undecided at a ground application, so the run stops there, taking no reading. (Moved: an
+/// execution decided both conditions in k-rust's order, giving `cond(true)` and `fres(1)`; this
+/// test was `krun_evaluates_choice_in_rule_and_equation_conditions` and
+/// `krun_keeps_the_order_in_rule_and_equation_conditions`.)
 #[test]
-fn krun_evaluates_choice_in_rule_and_equation_conditions() {
-    let cond = Regex::new(r#"Lblcond[^(]*\(\\dv\{SortBool\{\}\}\("true"\)\)"#).unwrap();
-    let fres = Regex::new(r#"Lblfres[^(]*\(\\dv\{SortInt\{\}\}\("1"\)\)"#).unwrap();
-    for extra in [&[][..], &["--search-final"][..]] {
-        let output = krun_int_program(CHOICE_IN_CONDITIONS, "CHOICEREQ", "1", extra);
-        assert!(
-            cond.is_match(&output) && !output.contains("choice"),
-            "{extra:?}: {output}"
-        );
-        let output = krun_int_program(CHOICE_IN_CONDITIONS, "CHOICEREQ", "2", extra);
-        assert!(
-            fres.is_match(&output) && !output.contains("choice"),
-            "{extra:?}: {output}"
-        );
+fn krun_decides_no_condition_on_an_open_member_or_order() {
+    for (source, main, application) in [
+        (CHOICE_IN_CONDITIONS, "CHOICEREQ", "LblMap'Coln'choice"),
+        (KEYS_LIST_ORDER_IN_CONDITIONS, "ORDREQ", "Lblkeys'Unds'list"),
+    ] {
+        for extra in [&[][..], &["--search-final"][..]] {
+            let output = krun_int_program(source, main, "1", extra);
+            assert!(
+                output.contains("Lblcond")
+                    && output.contains(application)
+                    && output.contains(r#"\not{"#),
+                "{main} {extra:?}: {output}"
+            );
+            let output = krun_int_output(source, main, "2", extra);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(!output.status.success(), "{main} {extra:?}: {stderr}");
+            assert!(
+                stderr.contains("owise equation's premise is undecided")
+                    && stderr.contains("krust takes no reading"),
+                "{main} {extra:?}: {stderr}"
+            );
+        }
     }
 }
 
@@ -16399,24 +16457,14 @@ fn krun_sorted_program(
     stdout
 }
 
-/// The Int domain values of `output`, in the order they are printed.
-fn printed_ints(output: &str) -> Vec<String> {
-    Regex::new(r#"\\dv\{SortInt\{\}\}\("(-?[0-9]+)"\)"#)
-        .unwrap()
-        .captures_iter(output)
-        .map(|found| found[1].to_owned())
-        .collect()
-}
-
-/// An execution lists the keys of a map in k-rust's documented order, the decimal text order
-/// for Int keys: -1, 10, 2.
+/// kk:t451-collection-member-order: the order `keys_list` lists three keys in differs between
+/// the models of the definition, and the application itself denotes it in each, so an execution
+/// ends with it unevaluated (ruling a8, 2026-11-30). (Moved: an execution listed the keys in
+/// k-rust's order, the decimal text order for Int keys: -1, 10, 2.)
 #[test]
-fn krun_lists_keys_in_the_documented_order() {
+fn krun_leaves_keys_list_of_several_keys_unevaluated() {
     let output = krun_int_program(KEYS_LIST_ORDER, "ORD", "-1", &[]);
-    assert!(
-        printed_ints(&output).starts_with(&["-1".into(), "10".into(), "2".into()]),
-        "{output}"
-    );
+    assert!(output.contains("Lblkeys'Unds'list"), "{output}");
 }
 
 /// Both results of the search read the tie `Float2Int(2.5)` (class `float-rounding`), a value
@@ -16518,35 +16566,6 @@ endmodule
         );
     }
     fs::remove_dir_all(root).unwrap();
-}
-
-/// An execution evaluates every listing in its documented order, also in the conditions it
-/// decides: a rule `requires` (on 1) and a function equation's `requires` (on 2), with `krun` and
-/// with `krun --search-final`.
-#[test]
-fn krun_keeps_the_order_in_rule_and_equation_conditions() {
-    let cond = Regex::new(r#"Lblcond[^(]*\(\\dv\{SortBool\{\}\}\("true"\)\)"#).unwrap();
-    let fres = Regex::new(r#"Lblfres[^(]*\(\\dv\{SortInt\{\}\}\("1"\)\)"#).unwrap();
-    let source = KEYS_LIST_ORDER_IN_CONDITIONS;
-    let listed = krun_int_program(source, "ORDREQ", "0", &[]);
-    assert!(
-        listed.contains("Lblres")
-            && printed_ints(&listed).starts_with(&["-1".into(), "10".into(), "2".into()]),
-        "{listed}"
-    );
-    for extra in [&[][..], &["--search-final"][..]] {
-        // The condition is decided, not carried as a constraint on the result.
-        let output = krun_int_program(source, "ORDREQ", "1", extra);
-        assert!(
-            cond.is_match(&output) && !output.contains("Lblkeys"),
-            "{extra:?}: {output}"
-        );
-        let output = krun_int_program(source, "ORDREQ", "2", extra);
-        assert!(
-            fres.is_match(&output) && !output.contains("Lblkeys"),
-            "{extra:?}: {output}"
-        );
-    }
 }
 
 /// Float operations over a binary32 and a binary64 operand, whose result format domains.md does
