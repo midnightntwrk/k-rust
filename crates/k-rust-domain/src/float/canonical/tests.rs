@@ -564,8 +564,19 @@ fn an_above_range_text_overflows_to_the_infinity_of_its_format_and_sign() {
             "{token}"
         );
     }
-    for token in ["1.0", "-0.0", "Infinity", "NaN", "1.7976931348623158e308", "1.0p11x5"] {
-        assert_eq!(above_range_overflow_text(&canonical(token)), None, "{token}");
+    for token in [
+        "1.0",
+        "-0.0",
+        "Infinity",
+        "NaN",
+        "1.7976931348623158e308",
+        "1.0p11x5",
+    ] {
+        assert_eq!(
+            above_range_overflow_text(&canonical(token)),
+            None,
+            "{token}"
+        );
     }
 }
 
@@ -756,7 +767,10 @@ fn kore_k_spelling_is_the_exact_decimal_of_the_rounded_value() {
             dyadic_spelling(false, &big(3_602_879_701_896_397), 55, "p53x11"),
         ),
         // binary32's 0.1 is 13421773 / 2^27.
-        ("0.1f", dyadic_spelling(false, &big(13_421_773), 27, "p24x8")),
+        (
+            "0.1f",
+            dyadic_spelling(false, &big(13_421_773), 27, "p24x8"),
+        ),
         // The least subnormals: 2^-1074 and 2^-149.
         ("4.9e-324", dyadic_spelling(false, &big(1), 1074, "p53x11")),
         ("-1.0e-45f", dyadic_spelling(true, &big(1), 149, "p24x8")),
@@ -814,7 +828,10 @@ fn kore_k_spelling_refuses_nan_infinity_above_range_and_unreadable_literals() {
         ("65520.0p11x5", Refused::AboveRange),
         ("-NaN", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
         ("1.0p24", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
-        ("1.0p24x", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
+        (
+            "1.0p24x",
+            Refused::Unreadable(FloatTextRefusal::NotALiteral),
+        ),
         ("1.0.0", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
         ("inf", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
         (
