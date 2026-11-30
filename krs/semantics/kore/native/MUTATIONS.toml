@@ -283,7 +283,39 @@ misunderstanding = "an alias sentence's left side and right side are not checked
   find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
   replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), false)"
 
-# --- the theory of a valid text (t413) -------------------------------------------------------
+[[mutation]]
+id = "t691-zero-operand-accepted-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(f) is not taken: a \\left-assoc or \\right-assoc of no operand is read as a valid pattern (some unit of the head, \\bottom, or a construct left unread), so the text is not refused at check 2b and goes on to the reader, whose sortOf answers the construct ticket KK-WAVE0-S2-ASSOC (against t691 (1)(f): a fold of no operand has no value and no sort, so the text is no valid KORE text and is refused naming kk:t691-assoc-chain). The edit is rule [t691-no-operand-invalid], which no longer finds the form. c1914-kdt691-assoc-no-operand kills it (go => r(\\left-assoc{}(p()), a): refused against the ticket)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-no-operand-invalid]: patNoOperand(P:KorePattern) => chainOfNone(P) orBool patsNoOperand(subPatterns(P))'''
+  replace = '''rule [t691-no-operand-invalid]: patNoOperand(P:KorePattern) => patsNoOperand(subPatterns(P))'''
+
+[[mutation]]
+id = "t691-one-operand-written-application-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is not taken: \\left-assoc{}(foo(P1)) and \\right-assoc{}(foo(P1)) at a symbol foo declared binary are read as the written application foo(P1), whose one argument fails condition 1b's number, so the text is refused naming kk:t412-ill-sorted-application (against t691 (1)(e) and (2): the construct stands for its chain, the chain of one operand is P1 and has no application, so no condition on foo's arguments arises). The edit is rule [t691-one-operand-sort], which answers ill. c1915-kdt691k-assoc-one-operand kills it (go => r(\\left-assoc{}(p(b))), r(\\right-assoc{}(p(b))) => done: {done} against the refusal)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => sortOf(Ns, P)'''
+  replace = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => unsorted(ill &&C checkAny(Ns, P))'''
+
+[[mutation]]
+id = "t691-one-operand-head-sorts-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken only in part: a one-operand chain at a symbol foo declared binary stands for P1, but at foo's result sort, P1 checked against it, so a P1 of another sort is ill sorted and the text is refused naming kk:t412-ill-sorted-application (against t691 (1)(e): its sort is P1's, and P1 need not have foo's sorts). The edit is rule [t691-one-operand-sort], which gives foo's result sort and checks P1 at it. c1915-kdt691k-assoc-one-operand kills it (b of sort T under p(S, S) : S: {done} against the refusal)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => sortOf(Ns, P)'''
+  replace = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, R:KoreSort), P:KorePattern) => sorted(R, checkAt(Ns, P, R))'''
+
+[[mutation]]
+id = "t691-one-operand-kept-as-written-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken for validity only: a one-operand chain at a symbol declared binary has its operand's sort, but the theory and the start keep \\left-assoc{}(foo(P1)) as written instead of P1, so the step meets a construct it does not read (against t691 (1)(e) and (1)(a)-(b): the construct is a notation, and the pattern it stands for is P1 itself). The edit is rule [t691-one-operand-read], which returns the chain unchanged. c1915-kdt691k-assoc-one-operand kills it (the rule r(\\right-assoc{}(p(b))) => done kept as written: the mutant answers KK-WAVE0-S2-SIDE against {done})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-read]: oneHead(Ns, binHead(_, _, _), _, P:KorePattern) => oneReadAt(Ns, P)'''
+  replace = '''rule [t691-one-operand-read]: oneHead(_, binHead(_, _, _), Q:KorePattern, _) => Q'''
+
+# --- the theory of a valid text (t413)-------------------------------------------------------
 
 [[mutation]]
 id = "inj-subsort-required"
@@ -786,7 +818,7 @@ misunderstanding = "where the run splits on a left side L with variables (t423-c
 
 [[mutation]]
 id = "t423-condnf-var-several-taken"
-misunderstanding = "where several undecided verdicts bear at a state and one is a left side with variables kore.k could split on alone, it counts among those split on, so the run splits on every one in turn (against ../SCHEMA.md 2.3, CONDNF, \"W1's cut, carried past a step\", which rules the carried predicate for a ground left side only: split among several, the state cut by the left side with variables steps by another verdict's rule in some branch, where its cut has no ruled spelling, so that branch answers the cut verdict's ticket and the answer no longer combines the state's tickets as README.md, 'Combining answers' does). The edit drops the groundness condition of the labelled rule t423-condnf-var-alone (kore.k section 5b). native/controls/c1935-two-tickets-unsplit kills it (taken, h(X) => a is split on first, and the branch where g(b) => a then steps from the cut state answers h's ticket KK-WAVE0-L3-UNSTATED, against KK-EQ-SILENT), krust krun of the mutant's own kcompile and answer.ts --expect (CONDEND2)"
+misunderstanding = "where several undecided verdicts bear at a state and one is a left side with variables kore.k could split on alone, it counts among those split on, so the run splits on every one in turn (against k-rust-a8's ruling of 2026-11-30, ../SCHEMA.md 2.3, \"A left side with variables\": kore.k splits on a left side with variables only where its verdict is the one open verdict at the state, and otherwise the tickets stand, combined as README.md, 'Combining answers' does). The edit drops the groundness condition of the labelled rule t423-condnf-var-alone (kore.k section 5b). native/controls/c1935-two-tickets-unsplit kills it (taken, h(X) => a is split on first, then g(b) => a in each branch, and the cut state's successors carry the bound cut (CUTVAR): a conditioned list of finals, against KK-EQ-SILENT; until CUTVAR the branch where g(b) => a stepped from the cut state answered h's ticket KK-WAVE0-L3-UNSTATED), krust krun of the mutant's own kcompile and answer.ts --expect (CONDEND2, re-measured at CUTVAR)"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t423-condnf-var-alone]: splitHas(split(L:KorePattern, _, _)) => 1 requires freeVars(L, .Set) ==K .Set"
@@ -799,6 +831,22 @@ misunderstanding = "where a left side and the state are headed by two symbols an
   file = "kore.k"
   find = "rule splitTest(Fa, Sg, `kore'App`(G:KoreSymbolId, .KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))\n    => splitVerdict(`kore'App`(G, .KoreSorts, Gp), S, match(Fa, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts)))\n    requires notBool condKnown("
   replace = "rule splitTest(Fa, Sg, `kore'App`(G:KoreSymbolId, .KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))\n    => splitVerdict(`kore'App`(G, .KoreSorts, Gp), S, match(Fa, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts)))\n    requires notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G) andBool notBool condKnown("
+
+[[mutation]]
+id = "t423-condnf-var-cut-interim-taken"
+misunderstanding = "a state cut by a left side L with variables (W1, \\and(T, \\not(\\exists X1 .. Xn. L)), split on as the one open verdict) that steps by another rule has no successor kore.k can write, since the carried cut is ruled for a ground left side only, and the run answers the cut verdict's interim ticket (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii), and k-rust-a8's ruling of 2026-11-30, CUTVAR, ../SCHEMA.md 2.3, \"W1's cut, carried past a step\": the cut is carried as the predicate \\not(\\ceil(\\and(L, T))), L's variables bound by \\exists as in W2, a fact of every model the branch stands for; a8: a silent answer hides a point kore.k computes). The edit is the labelled rule t423-condnf-var-cut-steps (kore.k section 5b), which answers the ticket the conds hold, as before CUTVAR. native/controls/c1990-cutvar-var-cut-steps kills it (taken, KK-WAVE0-L3-UNSTATED, the ticket of h(X)'s verdict, against its two finals), krust krun of the mutant's own kcompile and answer.ts --expect (CUTVAR)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t423-condnf-var-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condCarry(condsOf(Sg), St), Us), Seen), Seen |Set listSet(condSuccs(condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>"
+  replace = "rule [t423-condnf-var-cut-steps]: <k> stepped(Cx, _, Sg, St:KorePattern, Us, _, _, _, _)\n        => ended(stopEnd(condTicket(condsOf(Sg)))) ... </k>"
+
+[[mutation]]
+id = "t423-condnf-var-cut-carry-dropped"
+misunderstanding = "a state cut by a left side L with variables (split on as the one open verdict) that steps by another rule passes its successors only the predicates it holds, and the cut is forgotten, since a successor is no instance of L's that the cut speaks of, so a successor stands in models where T is some instance of L too (against kk:t423-unstated-fact-conditional-end, settled: each final carries the condition under which it is reached, the same list in every model; k-rust-a8's ruling of 2026-11-30, CUTVAR, ../SCHEMA.md 2.3, \"W1's cut, carried past a step\": the cut stands beside a successor as the predicate \\not(\\ceil(\\and(L, T))), L's variables bound by \\exists as in W2). The edit is the labelled rule t423-condnf-var-cut-steps (kore.k section 5b), which carries the state's predicates without its cuts. native/controls/c1990-cutvar-var-cut-steps kills it (taken, b bare, a final in the models where g(a) is an h-term's element too, beside a under W2's predicate, against b under the carried predicate), krust krun of the mutant's own kcompile and answer.ts --expect (CUTVAR)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t423-condnf-var-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condCarry(condsOf(Sg), St), Us), Seen), Seen |Set listSet(condSuccs(condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>"
+  replace = "rule [t423-condnf-var-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condsOf(Sg), Us), Seen), Seen |Set listSet(condSuccs(condsOf(Sg), Us)), Fs, FL) ... </k>"
 
 [[mutation]]
 id = "c11-closure-none+undefined-rhs-does-not-block-taken"
