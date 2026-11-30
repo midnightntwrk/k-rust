@@ -59,7 +59,10 @@ pub const FLOAT_ZERO_RESULT_SIGN: &str = "float-zero-result-sign";
 pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
 /// `FLOAT.floor` of an infinity (kk:t143-float-special-operands, point floor-infinity).
 pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
-/// `FLOAT.rem` where the text gives no value.
+/// `FLOAT.rem` where the text gives no value: a zero divisor or dividend, a NaN or infinite
+/// operand, and the sign of a zero remainder (kk:t536-float-rem-non-tie (6)). `FLOAT.rem`'s
+/// evaluator leaves those applications unevaluated, reading no row (`builtin::float`'s
+/// `remainder_undecided`), until this row decides them.
 pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
 /// `LIST.fill` at a negative length alone (kk:t799-list-fill-negative-length, decided
 /// `no-value`: the length counts the elements replaced, and no run holds a negative number of
@@ -240,7 +243,6 @@ const REFUSALS: &[(&str, &[&str])] = &[
             "bytes-negative-start",
         ],
     ),
-    ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
 ];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
@@ -475,7 +477,9 @@ mod tests {
             detail: "a detail".to_owned(),
         };
         assert_eq!(refusal_text("LIST.fill", &other), "a detail");
-        assert_eq!(refusal_rows("FLOAT.rem"), &[FLOAT_REM_OFF_DOMAIN]);
+        // `%Float` has an evaluator, which leaves its off-domain points unevaluated without
+        // refusing: no refusal names float-rem-off-domain.
+        assert!(refusal_rows("FLOAT.rem").is_empty());
         // `minValueFloat` has an evaluator: its refusal at a format the backend does not compute
         // names no row, and `p1x1` is the open point float-min-value-off-domain, read there.
         assert!(refusal_rows("FLOAT.minValue").is_empty());

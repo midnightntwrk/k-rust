@@ -495,6 +495,13 @@ open_points! {
     pub const FLOAT_INEXACT_ARITHMETIC_ROUNDING: Self =
         Self::at("float-inexact-arithmetic-rounding");
 
+    /// kk:t146-float-rem-tie: `%Float` at two finite nonzero operands of one format krust reads
+    /// exactly whose real quotient is halfway between two integers, so that "the integer nearest"
+    /// it names neither (`builtin::float`). The registry decides the row's default
+    /// [`QUOTIENT_2`], the even one. Away from a tie the nearest integer is one, and the remainder
+    /// reads nothing (kk:t536-float-rem-non-tie, settled).
+    pub const FLOAT_REM_QUOTIENT_TIE: Self = Self::at("float-rem-quotient-tie");
+
     /// kk:t143-float-special-operands, point floor-infinity: `floorFloat` of `Infinity` or
     /// `-Infinity`, of either format krust computes (`builtin::float`).
     pub const FLOAT_FLOOR_INFINITY: Self = Self::at("float-floor-infinity");
@@ -1260,6 +1267,14 @@ pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
 ///   `-Float`, `*Float` or `/Float` of two operands of one format is the exact result rounded the
 ///   same way in that format, the overflow and underflow taking the exact result's sign.
 pub(crate) const NEAREST_EVEN: &str = "nearest-even";
+/// kk:t146-float-rem-tie's reading `quotient-2`, the registry's default at float-rem-quotient-tie:
+/// at a quotient halfway between two integers `%Float` takes the even one, so `5.0 %Float 2.0` is
+/// `1.0` ("The remainder at a tie is taken with the even quotient").
+pub(crate) const QUOTIENT_2: &str = "quotient-2";
+/// kk:t146-float-rem-tie's reading `quotient-3`: the quotient 2.5 is rounded to 3, so
+/// `5.0 %Float 2.0` is `-1.0`. Of the two integers equally near a tie it takes the one
+/// [`QUOTIENT_2`] does not, the odd one, which is 3 at 2.5 (`builtin::float`).
+pub(crate) const QUOTIENT_3: &str = "quotient-3";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -1759,7 +1774,11 @@ impl std::error::Error for NamedReadingError {}
 ///   `mint_integers` computes the integers of both readings, `unsigned` and `signed`, and takes
 ///   those of the reading it is given; the Int operation then answers at them, reading its own
 ///   points in their own right.
-const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness"];
+/// - float-rem-quotient-tie (kk:t146-float-rem-tie): `builtin::float`'s `remainder`, the one
+///   site, computes the remainder at the integer the reading it is given takes at a tie,
+///   `quotient-2`'s even one or `quotient-3`'s odd one, and leaves the application unevaluated
+///   under `rest`, which names no integer.
+const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness", "float-rem-quotient-tie"];
 
 /// The decided readings, picks of a policy rather than a default, that every site meeting their
 /// parameter takes where it computes at all: a run under named readings takes each.
@@ -3830,6 +3849,8 @@ mod tests {
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
             NEAREST_EVEN,
+            QUOTIENT_2,
+            QUOTIENT_3,
             ENDS,
             WRITTEN_SIGN,
             EMPTY_STRING,

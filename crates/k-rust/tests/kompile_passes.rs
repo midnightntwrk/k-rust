@@ -4577,17 +4577,22 @@ module MAIN
 }
 
 /// The fold leaves as written every `FLOAT` application the backend does not compute outside an
-/// execution, in every build: the 12 hooks it has no evaluator for, arithmetic in a format other
+/// execution, in every build: the 11 hooks it has no evaluator for, arithmetic in a format other
 /// than binary32 and binary64, `minValueFloat` and `roundFloat` in a format with a field of 1
 /// (`p1x1`, which has no positive finite value, included), an operation over a binary32 and a
-/// binary64 operand and the sign of a NaN (values only an execution chooses), and `Float2Int` of
-/// a NaN (a value the definition does not determine). Execution does not compute them either
-/// outside a run, so a fold evaluated in the execution mode, which would write k-rust's choices,
-/// fails here.
+/// binary64 operand and the sign of a NaN (values only an execution chooses), `Float2Int` of
+/// a NaN (a value the definition does not determine), and `%Float` at a quotient tie (the row
+/// float-rem-quotient-tie, which only a run reads) and at a zero divisor (which no row decides).
+/// Execution does not compute them either outside a run, so a fold evaluated in the execution
+/// mode, which would write k-rust's choices, fails here.
 ///
 /// Re-pinned (cause: the exact operations at every format whose fields are at least 2):
 /// `minValueFloat(113, 15)` and `roundFloat(1.0, 113, 15)` fold now
 /// (`folds_exact_float_operations_at_every_format`); their places are taken by p24x1.
+///
+/// Re-pinned (cause: `%Float` has an evaluator): `5.0 %Float 3.0` is `-1.0` by
+/// kk:t536-float-rem-non-tie (settled), reading nothing, so it folds now; its place is taken by
+/// the tie `5.0 %Float 2.0` and the zero divisor `5.0 %Float 0.0`.
 #[test]
 fn leaves_float_hooks_the_backend_does_not_evaluate_unfolded() {
     let applications = [
@@ -4601,7 +4606,8 @@ fn leaves_float_hooks_the_backend_does_not_evaluate_unfolded() {
         "atanFloat(1.0)",
         "atan2Float(1.0, 2.0)",
         "2.0 ^Float 0.5",
-        "5.0 %Float 3.0",
+        "5.0 %Float 2.0",
+        "5.0 %Float 0.0",
         "exponentFloat(1.0)",
         "minValueFloat(24, 1)",
         "minValueFloat(1, 1)",

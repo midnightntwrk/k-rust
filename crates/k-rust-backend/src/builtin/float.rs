@@ -886,6 +886,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
             let operation = BinaryOperation::of(hook).expect("a binary Float operation");
             binary(hook, arguments, operation)
         }
+        "FLOAT.rem" => remainder(hook, arguments),
         "FLOAT.lt" => compare(hook, arguments, Comparison::Less),
         "FLOAT.le" => compare(hook, arguments, Comparison::LessEqual),
         "FLOAT.gt" => compare(hook, arguments, Comparison::Greater),
@@ -1562,8 +1563,10 @@ fn same_number(input: &FloatValue, result: &FloatValue) -> bool {
     if input.is_nan() || input.is_infinite() {
         return true;
     }
-    let (Some((negative, numerator, denominator)), Some((kept, result_numerator, result_denominator))) =
-        (input.ratio(), result.ratio())
+    let (
+        Some((negative, numerator, denominator)),
+        Some((kept, result_numerator, result_denominator)),
+    ) = (input.ratio(), result.ratio())
     else {
         return false;
     };
@@ -1953,6 +1956,166 @@ fn inexact_arithmetic(rounded: Term, at: &Term) -> HookResult<BuiltinResult> {
     super::at_open_point(point, &[reading], at, || match reading? {
         NEAREST_EVEN => Some(super::Stated::Answer(BuiltinResult::Value(rounded))),
         _ => None,
+    })
+}
+
+/// `F %Float G`, the remainder "computed based on rounding the quotient of the two floats to the
+/// nearest integer" (`domains.md`:1556-1558): for finite nonzero `F` and `G` of one format, of
+/// values `f` and `g`, `f - n*g` with `n` the integer nearest the real quotient `f/g`
+/// (kk:t536-float-rem-non-tie, settled), computed on the operands' exact rationals in every
+/// format the backend reads exactly, binary32 and binary64 and every other format whose fields
+/// are at least 2 alike.
+///
+/// The remainder is a datum of the operands' format, so no rounding is read. Every finite datum
+/// of a format of precision `p` is `m * 2^e` with `|m| < 2^p` and `e` in the format's quantum
+/// range `[qmin, qmax]` (subnormals included, `qmin` the least subnormal's), and every such
+/// product is a datum. Write `f = mf * 2^ef`, `g = mg * 2^eg` so, and let `e = min(ef, eg)`, the
+/// exponent of the operand `x` with the finer quantum. `f - n*g` is an integer multiple of `2^e`.
+/// Since `n` is nearest `f/g`, `|f/g - n| <= 1/2`, so `|f - n*g| <= |g|/2`; and where `n = 0`
+/// the remainder is `f`, while `n != 0` needs `|f/g| >= 1/2`, so `|g|/2 <= |f|`: in both
+/// `|f - n*g| <= min(|f|, |g|/2) <= |x| < 2^(p + e)`. So `f - n*g = M * 2^e` with `|M| < 2^p`
+/// and `e` in `[qmin, qmax]`: a datum, whichever of the two integers a tie takes, whatever the
+/// width of the exponent range. The result is still checked to be the exact remainder, and is
+/// never a rounded one.
+///
+/// At a quotient halfway between two integers the point float-rem-quotient-tie
+/// (kk:t146-float-rem-tie), read as `super::at_open_point` says: the registry's default
+/// `quotient-2` takes the even integer (a default-mode run records it), a strict run stops, a
+/// grant of `quotient-3` takes the other, odd, integer, `rest` names none and leaves the
+/// application unevaluated, and work in no scope withholds. The remainder is computed before the
+/// point is asked, so a refusal reads nothing.
+///
+/// Every other case is left unevaluated ([`remainder_undecided`]): operands of two formats, a
+/// NaN, an infinity or a zero operand, and a zero remainder.
+fn remainder(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    use crate::open_point::{QUOTIENT_2, QUOTIENT_3};
+    let Some((left, right)) = read_operands(hook, arguments)? else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let format = left.format();
+    if format != right.format() {
+        // kk:t145-float-arith-two-formats: row float-arith-mixed-formats' default `some-value`
+        // states a value it does not name, which krust does not compute, and `rest` names none.
+        return Ok(remainder_undecided(format!(
+            "{hook} of Floats of the formats {format} and {}: kk:t145-float-arith-two-formats \
+             names no result format, and krust computes no value there",
+            right.format()
+        )));
+    }
+    let (Some(dividend), Some(divisor)) = (left.exact(), right.exact()) else {
+        return Ok(uncomputed_operands(hook, &[&format]));
+    };
+    let (Some(f), Some(g)) = (dividend.ratio(), divisor.ratio()) else {
+        return Ok(remainder_undecided(format!(
+            "{hook} at a NaN or infinite operand: no registry row decides it \
+             (kk:t143-float-special-operands; kk:t536-float-rem-non-tie (6))"
+        )));
+    };
+    if f.1.is_zero() || g.1.is_zero() {
+        return Ok(remainder_undecided(format!(
+            "{hook} at a zero {}: no registry row decides it (kk:t143-float-special-operands; \
+             kk:t536-float-rem-non-tie (6))",
+            if g.1.is_zero() { "divisor" } else { "dividend" }
+        )));
+    }
+    let signed = |(negative, numerator, denominator): (bool, num_bigint::BigUint, _)| {
+        let numerator = BigInt::from(numerator);
+        (
+            if negative { -numerator } else { numerator },
+            BigInt::from(denominator),
+        )
+    };
+    // f = a/b and g = c/d, b and d positive.
+    let ((a, b), (c, d)) = (signed(f), signed(g));
+    // The quotient f/g = (a*d) / (b*c), its denominator made positive.
+    let (mut numerator, mut denominator) = (&a * &d, &b * &c);
+    if denominator.is_negative() {
+        numerator = -numerator;
+        denominator = -denominator;
+    }
+    let mut floor = &numerator / &denominator;
+    let mut excess = &numerator - &floor * &denominator;
+    if excess.is_negative() {
+        floor -= 1;
+        excess += &denominator;
+    }
+    let twice: BigInt = excess * 2;
+    let above = &floor + 1;
+    let point = OpenPoint::FLOAT_REM_QUOTIENT_TIE;
+    let (tie, nearest) = match twice.cmp(&denominator) {
+        Ordering::Less => (None, Some(floor)),
+        Ordering::Greater => (None, Some(above)),
+        Ordering::Equal => {
+            let reading = crate::open_point::chosen_reading(point, false);
+            let (even, odd) = if floor.bit(0) {
+                (above, floor)
+            } else {
+                (floor, above)
+            };
+            let nearest = match reading {
+                Some(QUOTIENT_2) => Some(even),
+                Some(QUOTIENT_3) => Some(odd),
+                _ => None,
+            };
+            (Some(reading), nearest)
+        }
+    };
+    // f - n*g = (a*d - n*c*b) / (b*d), exactly.
+    let exact = nearest.map(|n| (&a * &d - n * &c * &b, &b * &d));
+    let value = match exact {
+        None => None,
+        Some((numerator, _)) if numerator.is_zero() => {
+            // A zero remainder (6.0 %Float 3.0, F %Float F): never at a tie, whose remainder is
+            // half the divisor.
+            return Ok(remainder_undecided(format!(
+                "{hook} at a zero remainder: its sign is stated by no sentence and decided by no \
+                 registry row (kk:t536-float-rem-non-tie (6))"
+            )));
+        }
+        Some((numerator, denominator)) => {
+            let negative = numerator.is_negative();
+            let (magnitude, denominator) = (numerator.magnitude(), denominator.magnitude());
+            match round_to_format(negative, magnitude.clone(), denominator.clone(), &format) {
+                Ok(Rounding::Value(value))
+                    if value.ratio().is_some_and(|(sign, held, over)| {
+                        sign == negative && held * denominator == magnitude * over
+                    }) =>
+                {
+                    Some(datum_term(&value))
+                }
+                // No datum is the remainder: the argument above shows this cannot be, and
+                // kk:t536-float-rem-non-tie states a value only where one is, so no rounded value
+                // is given.
+                Ok(_) => {
+                    return Ok(remainder_undecided(format!(
+                        "{hook}: the remainder is no datum of the format {format}"
+                    )));
+                }
+                Err(_) => return Ok(beyond_bound(hook, &format)),
+            }
+        }
+    };
+    let Some(reading) = tie else {
+        return Ok(BuiltinResult::Value(
+            value.expect("a non-tie has one nearest integer"),
+        ));
+    };
+    super::at_open_point(point, &[reading], &arguments[1], || {
+        value.map(|value| super::Stated::Answer(BuiltinResult::Value(value)))
+    })
+}
+
+/// `%Float` where no registry row decides the application: left unevaluated, its definedness
+/// unknown, resting on no reading (so nothing is recorded and no mode stops). This stands only
+/// until a row decides each such case (the pending row float-rem-off-domain,
+/// `crate::registry_rows`; float-arith-mixed-formats for two formats); it computes no value no
+/// row gives.
+fn remainder_undecided(detail: String) -> BuiltinResult {
+    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+        detail,
+        defined: false,
+        defined_at_defined_arguments: false,
+        point: None,
     })
 }
 
@@ -2603,10 +2766,22 @@ mod tests {
         }
         // Exact zero results and a zero divisor read their own points, not this one.
         for (hook, [left, right], own) in [
-            ("FLOAT.sub", ["1.0", "1.0"], OpenPoint::FLOAT_ZERO_RESULT_SIGN),
-            ("FLOAT.add", ["0.1", "-0.1"], OpenPoint::FLOAT_ZERO_RESULT_SIGN),
+            (
+                "FLOAT.sub",
+                ["1.0", "1.0"],
+                OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+            ),
+            (
+                "FLOAT.add",
+                ["0.1", "-0.1"],
+                OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+            ),
             ("FLOAT.div", ["1.0", "0.0"], OpenPoint::FLOAT_ZERO_DIVISOR),
-            ("FLOAT.mul", ["0.0", "2.0"], OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
+            (
+                "FLOAT.mul",
+                ["0.0", "2.0"],
+                OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+            ),
         ] {
             let arguments = [float(left), float(right)];
             let (_, readings) = in_mode(ReadingMode::Default, || evaluate(hook, &arguments))
@@ -2626,6 +2801,231 @@ mod tests {
                 "{hook}({left}, {right}) strict"
             );
         }
+    }
+
+    /// The value of the Float literal `token`, of any format, as a hook writes it.
+    fn datum(token: &str) -> BuiltinResult {
+        let value = read_float_value(token)
+            .expect("a Float literal")
+            .expect("in range");
+        BuiltinResult::Value(datum_term(&value))
+    }
+
+    /// `%Float` at the residual: unevaluated, its definedness unknown, at no registry row.
+    fn undecided(result: &BuiltinResult) -> bool {
+        matches!(
+            result,
+            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                defined: false,
+                defined_at_defined_arguments: false,
+                point: None,
+                ..
+            })
+        )
+    }
+
+    /// kk:t146-float-rem-tie: `%Float` at a quotient halfway between two integers is the open
+    /// point float-rem-quotient-tie. A default-mode run takes the registry's default
+    /// `quotient-2`, records it and gives the remainder at the even integer; a strict run stops
+    /// there; a strict run granted `quotient-3` takes the odd integer and records it, one granted
+    /// `rest` records it and leaves the application unevaluated; work in no scope withholds. At
+    /// binary64, binary32, a subnormal tie, p113x15 and the thin format p2x2, whose quantum range
+    /// is [-1, 0].
+    #[test]
+    fn rem_at_a_tie_reads_float_rem_quotient_tie() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{
+            NamedReadings, ParameterReading, QUOTIENT_2, QUOTIENT_3, REST, ReadingMode,
+            ReadingScope,
+        };
+        let point = OpenPoint::FLOAT_REM_QUOTIENT_TIE;
+        let binary64 = |value: f64| BuiltinResult::Value(float_term(KFloat::Binary64(value)));
+        let u = |count: u64| float_term(KFloat::Binary64(f64::from_bits(count)));
+        // (dividend, divisor, the remainder at the even integer, at the odd one).
+        let ties: Vec<([Term; 2], BuiltinResult, BuiltinResult)> = vec![
+            // 5/2 = 2.5: 5 - 2*2 = 1 and 5 - 3*2 = -1 (the entry's own instance).
+            ([float("5.0"), float("2.0")], binary64(1.0), binary64(-1.0)),
+            // -5/2 = -2.5: -5 + 2*2 = -1 and -5 + 3*2 = 1.
+            ([float("-5.0"), float("2.0")], binary64(-1.0), binary64(1.0)),
+            // 7/2 = 3.5: 7 - 4*2 = -1 and 7 - 3*2 = 1.
+            ([float("7.0"), float("2.0")], binary64(-1.0), binary64(1.0)),
+            // 5/(-2) = -2.5: 5 - (-2)(-2) = 1 and 5 - (-3)(-2) = -1.
+            ([float("5.0"), float("-2.0")], binary64(1.0), binary64(-1.0)),
+            (
+                [float("5.0f"), float("2.0f")],
+                datum("1.0f"),
+                datum("-1.0f"),
+            ),
+            // 3u/2u = 1.5, u the least subnormal: 3u - 4u = -u and 3u - 2u = u.
+            (
+                [u(3), u(2)],
+                binary64(-f64::from_bits(1)),
+                BuiltinResult::Value(u(1)),
+            ),
+            (
+                [float("5.0p113x15"), float("2.0p113x15")],
+                datum("1.0p113x15"),
+                datum("-1.0p113x15"),
+            ),
+            // p2x2: 3/2 = 1.5: 3 - 2*2 = -1 and 3 - 1*2 = 1.
+            (
+                [float("3.0p2x2"), float("2.0p2x2")],
+                datum("-1.0p2x2"),
+                datum("1.0p2x2"),
+            ),
+        ];
+        let grant = |id: &str| NamedReadings::from_ids(&[id]).unwrap();
+        for (arguments, even, odd) in &ties {
+            let evaluation = || evaluate("FLOAT.rem", arguments);
+            assert_reads(point, QUOTIENT_2, even, evaluation);
+            for (id, reading, expected) in [
+                ("kk:t146-float-rem-tie#quotient-3", QUOTIENT_3, Some(odd)),
+                ("kk:t146-float-rem-tie#rest", REST, None),
+            ] {
+                let run = ReadingScope::enter_named(ReadingMode::Strict, grant(id));
+                let (result, readings) = in_mode(ReadingMode::Strict, evaluation)
+                    .unwrap_or_else(|stop| panic!("{arguments:?} granted {id}: stopped at {stop}"));
+                // Named while the grant is in scope, which is what admits a reading other than
+                // the row's default.
+                let granted = ParameterReading::of(point, reading);
+                drop(run);
+                assert_eq!(readings, vec![granted], "{arguments:?} granted {id}");
+                match expected {
+                    Some(expected) => assert_eq!(&result, expected, "{arguments:?} granted {id}"),
+                    None => assert!(
+                        matches!(
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: Some(at),
+                                ..
+                            }) if at == point
+                        ),
+                        "{arguments:?} granted {id}: {result:?}"
+                    ),
+                }
+            }
+            let result = evaluation().expect("work in no scope");
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                ),
+                "{arguments:?} in no scope: {result:?}"
+            );
+        }
+    }
+
+    /// kk:t536-float-rem-non-tie (settled): away from a tie `%Float` is `f - n*g`, `n` the one
+    /// integer nearest `f/g`, a datum of the operands' format, in every mode and in no scope,
+    /// reading nothing: the entry's five points, binary32, subnormals, p113x15 and p2x2.
+    #[test]
+    fn rem_away_from_a_tie_is_the_exact_remainder_reading_nothing() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        let binary64 = |value: f64| BuiltinResult::Value(float_term(KFloat::Binary64(value)));
+        let u = |count: u64| float_term(KFloat::Binary64(f64::from_bits(count)));
+        let cases: Vec<([Term; 2], BuiltinResult)> = vec![
+            ([float("5.0"), float("3.0")], binary64(-1.0)),
+            ([float("7.0"), float("3.0")], binary64(1.0)),
+            ([float("5.0"), float("4.0")], binary64(1.0)),
+            ([float("1.0"), float("3.0")], binary64(1.0)),
+            ([float("-5.0"), float("3.0")], binary64(1.0)),
+            ([float("5.0"), float("-3.0")], binary64(-1.0)),
+            // 0.1 / 0.3 is nearest 0, so the remainder is the dividend itself.
+            ([float("0.1"), float("0.3")], datum("0.1")),
+            ([float("5.0f"), float("3.0f")], datum("-1.0f")),
+            ([float("0.1f"), float("0.03f")], {
+                // n = 3; the binary32 data of 0.1f and 0.03f, exactly.
+                let (left, right) = (0.1_f32 as f64, 0.03_f32 as f64);
+                let exact = left - 3.0 * right;
+                BuiltinResult::Value(float_term(KFloat::Binary32(exact as f32)))
+            }),
+            // 7u / 3u is nearest 2: 7u - 6u = u.
+            ([u(7), u(3)], BuiltinResult::Value(u(1))),
+            // 2^1023 / 3 is nearest an integer of 1022 bits; the remainder is 2^1023 mod 3 at
+            // the nearest quotient: 2^1023 = 3 * (2^1023 - 2)/3 + 2, so n = (2^1023 + 1)/3 and
+            // the remainder is -1.
+            (
+                [
+                    float_term(KFloat::Binary64(2.0_f64.powi(1023))),
+                    float("3.0"),
+                ],
+                binary64(-1.0),
+            ),
+            (
+                [float("5.0p113x15"), float("3.0p113x15")],
+                datum("-1.0p113x15"),
+            ),
+            // p2x2: 2/1.5 is nearest 1: 2 - 1.5 = 0.5.
+            ([float("2.0p2x2"), float("1.5p2x2")], datum("0.5p2x2")),
+        ];
+        for (arguments, expected) in &cases {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate("FLOAT.rem", arguments)),
+                    Ok((expected.clone(), Vec::new())),
+                    "{arguments:?} {mode:?}"
+                );
+            }
+            assert_eq!(
+                evaluate("FLOAT.rem", arguments).expect("work in no scope"),
+                *expected,
+                "{arguments:?} in no scope"
+            );
+        }
+    }
+
+    /// `%Float` where no registry row decides the application is left unevaluated, its
+    /// definedness unknown, recording nothing and stopping nowhere: a zero divisor or dividend
+    /// (either sign), an infinite or NaN operand, a zero remainder, and operands of two formats
+    /// (kk:t145-float-arith-two-formats, whose default `some-value` names no value). A format
+    /// with a field of 1 is not read.
+    #[test]
+    fn rem_where_no_row_decides_is_left_unevaluated() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        for [left, right] in [
+            ["5.0", "0.0"],
+            ["5.0", "-0.0"],
+            ["0.0", "3.0"],
+            ["-0.0", "3.0"],
+            ["0.0", "0.0"],
+            ["Infinity", "3.0"],
+            ["-Infinity", "3.0"],
+            ["5.0", "Infinity"],
+            ["Infinity", "-Infinity"],
+            ["NaN", "3.0"],
+            ["5.0", "NaN"],
+            ["6.0", "3.0"],
+            ["-6.0", "3.0"],
+            ["2.0f", "2.0f"],
+            ["5.0f", "3.0"],
+            ["5.0", "2.0f"],
+            ["5.0p113x15", "3.0"],
+        ] {
+            let arguments = [float(left), float(right)];
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let (result, readings) = in_mode(mode, || evaluate("FLOAT.rem", &arguments))
+                    .unwrap_or_else(|stop| panic!("{left} % {right} {mode:?}: stopped at {stop}"));
+                assert!(undecided(&result), "{left} % {right} {mode:?}: {result:?}");
+                assert!(
+                    readings.is_empty(),
+                    "{left} % {right} {mode:?}: {readings:?}"
+                );
+            }
+            let result = evaluate("FLOAT.rem", &arguments).expect("work in no scope");
+            assert!(
+                undecided(&result),
+                "{left} % {right} in no scope: {result:?}"
+            );
+        }
+        let thin = [float("1.0p2x1"), float("3.0p2x1")];
+        assert!(matches!(
+            evaluate("FLOAT.rem", &thin),
+            Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::ArgumentOutOfRange { .. }
+            ))
+        ));
     }
 
     /// `Float2Int` of NaN or an infinity, in every format (one the backend does not compute
