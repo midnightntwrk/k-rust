@@ -1194,13 +1194,16 @@ labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
 # states nothing beyond r|->'s equations, which the hook convention adds at every proper range
 # (kk:t405-hook-attribute [ruling.kore] (2)): the rule's hook operand (hookOf(At, F) ==String "") reads
 # no one-way fact from the attribute at a hooked symbol, r|-> among them, and t493's scope leaves
-# function symbols out. Alternatives: injective-word, t469-injective-attribute-injective-word-taken
-# (FOLLOWC), told apart from kore.k by native/controls/c1784-kdfollowc-t469-rangemap-nonlinear, where a
-# non-linear left side binds one variable at two range maps of one head and asks r|->'s one-way fact:
-# kore.k answers KK-WAVE0-L3-UNSTATED there (it does not read the fact t469 (1) gives at proper
-# ranges), the mutant c1784's settled finals; c1784's expectation is waived and the mutant rests on a
-# mutation waiver (FLOW.toml), a ticket against finals, not two readings parting;
-# injective-gloss adds nothing, as the default does at r|->, so no edit expresses it.
+# function symbols out. What the hook convention's equations give, r|-> one way at proper Int ranges
+# by what an element is (t469 (1), under every reading), the matcher reads at two ground elements
+# there (T469APART, rule t469-element-proper-range-one-way, keyed on the hook, never the attribute;
+# native/controls/c2096-kdt469apart-t469-no-attribute pins that, mutation
+# t469-element-one-way-attribute-only). Alternatives: injective-word,
+# t469-injective-attribute-injective-word-taken (FOLLOWC), which also reads the attribute at every
+# argument; since T469APART it answers as kore.k does at
+# native/controls/c1784-kdfollowc-t469-rangemap-nonlinear, and at every Int-key text whose values are
+# stated, and rests on a mutation waiver (FLOW.toml); injective-gloss adds nothing, as the default
+# does at r|->, so no edit expresses it.
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-element-injective"

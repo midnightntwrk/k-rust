@@ -543,6 +543,12 @@ t469-injective-attribute-injective-word-taken = ["defaults"]
 # case (t469-rangemap-guarded-fact); as KK-GUARDED-FACT's guard, it has no overlap or empty-range case
 # of its own (dec refuses both before such a term stands), so no mutation of one.
 rangemap-guarded-fact-unread = ["collections"]
+# T469APART: r|->'s one way at proper Int ranges (kk:t469-rangemap-element-choice-writings (1), under
+# every reading of injective-attribute) dropped at its apart-argument case (t469-element-apart-argument),
+# and read from the attribute only (t469-element-one-way-attribute-only), against the default
+# injectivity-unless-equated's statement that the attribute adds nothing at r|->.
+t469-element-one-way-unread = ["collections"]
+t469-element-one-way-attribute-only = ["collections"]
 # FOLLOWC: kk:t147-float-defined-ops's point float-isinfinite-at-infinity-tokens, off its default ends,
 # at t144's comparison rule (t144-infinity-token-order-ends), which isInfinite's equation meets.
 t147-rest-taken = ["defaults"]
