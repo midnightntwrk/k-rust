@@ -3981,11 +3981,19 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-som
 
 [[mutation]]
 id = "t716-least-first-taken"
-misunderstanding = "kk:t716-rangemap-choice-which-key's reading least-first is taken: choice(M) at a range map binding two or more keys is the least key M binds by Int's order, the lower bound of M's lowest range (against the registry's decided default rest, parameter rangemap-choice-which-key: one bound key per map in each interpretation, the text naming none). The edit is at rule t716-choice-rest (kore.k section 12 (d), RANGE5). native/controls/c1415-range5-t716-choice-rest kills it: under the default the ticket KK-WAVE0-S2-RANGE-REST; taken, the one final t(0) at choice(([10, 11) r|-> 2) ([0, 1) r|-> 1)) (direct krust krun of the mutant, answer.ts)"
+misunderstanding = "kk:t716-rangemap-choice-which-key's reading least-first is taken: choice(M) at a range map binding two or more keys is the least key M binds by Int's order, the lower bound of M's lowest range (against the registry's decided default rest, parameter rangemap-choice-which-key: one bound key per map in each interpretation, the text naming none, so the end holds the unnamed application ch(M): ../SCHEMA.md 2.3, \"A value the text names none of\"). The edit is at rule t716-choice-rest (kore.k section 12 (d), RANGE5). native/controls/c1415-range5-t716-choice-rest kills it: under the default the one final t(ch(([10, 11) r|-> 2) ([0, 1) r|-> 1))), which denotes t(0) in some interpretations and t(10) in others; taken, the one final t(0) (direct krust krun of the mutant, answer.ts)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evStop(unsupported(ticketRangeRest())) requires rmKeyCount(L) >Int 1'''
+  find = '''rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evRangeUnnamed requires rmKeyCount(L) >Int 1'''
   replace = '''rule [t716-choice-rest]: rmChoiceBy(_, decItems(ListItem(X:RItem) L)) => vals(ListItem(rLow(rmLeast(X, L)))) requires rmKeyCount(ListItem(X) L) >Int 1'''
+
+[[mutation]]
+id = "t716-value-order-taken"
+misunderstanding = "kk:t716-rangemap-choice-which-key's reading value-order is taken: choice(M) at a range map binding two or more keys is the least key M binds by one total order on KItem that the interpretation fixes once for every collection (t716 (5)), so two maps that bind the same keys, to different values, give the same key, one element (against the registry's decided default rest, parameter rangemap-choice-which-key: in each interpretation each map's own key, two different range maps unrelated, domains.md:678-679, so the two choices are one key in some interpretations and two in others). The edit is at rule t716-choice-same-keys-rest (kore.k section 12 (d), lane CHOICEKEYS, rmChMatch, which the matcher reads at two applications ch(M1) and ch(M2)). native/controls/c2132-choicekeys-t716-same-keys-two-maps kills it: p(X, X) => same() at p(ch(M1), ch(M2)), M1 = ([0, 1) r|-> 1) ([10, 11) r|-> 2) and M2 = ([0, 1) r|-> 3) ([10, 11) r|-> 4); under the default the conditioned end, p(ch(M1), ch(M2)) where the two choices differ and same() where they are one key; taken, the one final same() (direct krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t716-choice-same-keys-rest]: rmChMaps(true, true, rmChDiffer) => undecided(silentAnswer())'''
+  replace = '''rule [t716-choice-same-keys-rest]: rmChMaps(true, true, rmChDiffer) => matched(.Map)'''
 
 [[mutation]]
 id = "t770-exhaustive-taken"
