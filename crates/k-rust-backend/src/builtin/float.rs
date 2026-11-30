@@ -1,7 +1,7 @@
 //! Portable IEEE binary32/binary64 implementations of K's `FLOAT` hooks.
 
 use num_bigint::BigInt;
-use num_traits::{FromPrimitive, Signed, ToPrimitive};
+use num_traits::{FromPrimitive, Signed, ToPrimitive, Zero};
 
 use std::cmp::Ordering;
 
@@ -191,8 +191,9 @@ fn beyond_bound(hook: &str, format: &FloatFormat) -> BuiltinResult {
 }
 
 /// `value` rounded to nearest, ties to even, in `format` (IEEE 754's convertFormat under
-/// roundTiesToEven, `docs/amendments.md`, AM-4): a NaN to the format's NaN, an infinity and a
-/// zero to the one of its sign, and an overflow to the infinity of its sign.
+/// roundTiesToEven, the reading `nearest-even` of float-inexact-conversion where `value` is no
+/// datum of `format`): a NaN to the format's NaN, an infinity and a zero to the one of its sign,
+/// and an overflow to the infinity of its sign.
 fn round_value(value: &FloatValue, format: &FloatFormat) -> Result<FloatValue, FloatTextRefusal> {
     if value.is_nan() {
         return Ok(FloatValue::nan(format.clone()));
@@ -479,11 +480,13 @@ pub(crate) fn signed_zeros(hook: &str, arguments: &[Term]) -> bool {
 /// away from zero, half up), so no evident intent fixes it. NaN and the infinities have no
 /// nearest integer, which the evaluator leaves unevaluated on every route.
 ///
-/// The other conversions are determined: `Int2Float` and `roundFloat` round as IEEE 754's
-/// `convertFromInt` and `convertFormat` under roundTiesToEven, an overflow to the infinity of
-/// the sign and `Int2Float` of 0 to `+0` (`docs/amendments.md`, AM-4 and AM-5), which is how the
-/// evaluator computes them (`num-bigint`'s round-to-odd conversion, then Rust's
-/// round-to-nearest-even `as` casts).
+/// The other conversions are no chosen value: an exact `Int2Float` or `roundFloat` is its input,
+/// and an inexact one is the open point float-inexact-conversion (kk:t142-float-inexact-rounding),
+/// whose decided default `nearest-even` is IEEE 754's `convertFromInt` and `convertFormat` under
+/// roundTiesToEven, an overflow to the infinity of the sign; `Int2Float` of 0 is `+0`
+/// (`docs/amendments.md`, AM-5). That is how the evaluator computes them (`num-bigint`'s
+/// round-to-odd conversion, then Rust's round-to-nearest-even `as` casts), asking the point
+/// where the conversion is inexact ([`inexact_conversion`]).
 pub(crate) fn float2int_tie(arguments: &[Term]) -> bool {
     let [value] = arguments else {
         return false;
@@ -822,26 +825,25 @@ impl KFloat {
 
 /// A `FLOAT` hook applied to `arguments`.
 ///
-/// An argument that is a Float literal above range names no value the text states
-/// (float-literal-above-range, kk:t90-float-literal-forms `out-of-range-literal`, decided
-/// `rest`: a consumer computes no value for it), so what a hook gives there, its format's fields
-/// and its NaN-ness included, rests on the row. A default-mode run takes krust's own pick,
-/// `overflow-to-infinity` (`crate::open_point::chosen_or_picked`), records it, and evaluates the
-/// hook with each such argument read as the infinity of its format and sign
+/// An argument that is a Float literal above range names a value the text does not state
+/// (float-literal-above-range, kk:t90-float-literal-forms `out-of-range-literal`), so what a
+/// hook gives there, its format's fields and its NaN-ness included, rests on the row. The
+/// registry decides its default `overflow-to-infinity` (`crate::open_point::chosen_or_picked`
+/// gives it, the row's choice being no `rest`): a default-mode run takes it, records it, and
+/// evaluates the hook with each such argument read as the infinity of its format and sign
 /// ([`overflowed_arguments`]), whose own points are then read as at that infinity. Elsewhere the
-/// open point is read as `super::at_open_point` says under the row's `rest`, which states
-/// nothing: work that holds in every reading leaves the application unevaluated, and a strict
-/// run stops. Under `rest` such a literal is no infinite operand, so float-infinity-token-order
-/// is not read at it.
+/// open point is read as `super::at_open_point` says: work that holds in every reading leaves
+/// the application unevaluated, and a strict run stops. Under the entry's `rest` such a literal
+/// is no infinite operand, so float-infinity-token-order is not read at it.
 pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     if let Some(at) = above_range_operand(arguments) {
         use crate::open_point::{Answer, OVERFLOW_TO_INFINITY, answer_readings, chosen_or_picked};
         let point = OpenPoint::FLOAT_LITERAL_ABOVE_RANGE;
         let overflowed = overflowed_arguments(arguments);
-        // The pick and what the hook gives at the infinities are asked only where the hook
+        // The default and what the hook gives at the infinities are asked only where the hook
         // answers there (`super::asked_once_settled`). Where it gives no answer (another operand
-        // symbolic, say), krust computes no answer under its pick, and `rest` states nothing at
-        // the literal: what krust gives, the application left so, rests on no reading of the
+        // symbolic, say), krust computes no answer under the default, and `rest` states nothing
+        // at the literal: what krust gives, the application left so, rests on no reading of the
         // row, and no mode records or stops.
         return super::asked_once_settled(super::gives_an_answer, || {
             let reading = chosen_or_picked(point, false, OVERFLOW_TO_INFINITY);
@@ -1469,10 +1471,15 @@ fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(format) = format else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // IEEE 754's convertFormat under roundTiesToEven (`docs/amendments.md`, AM-4).
+    // IEEE 754's convertFormat under roundTiesToEven, which is the input itself where the input is
+    // a datum of the format and float-inexact-conversion's `nearest-even` elsewhere.
     if let Operand::Computed(value) = value
         && format.is_computed()
     {
+        let rounded = value.round_to(&format);
+        if !same_number(&value.exact(), &rounded.exact()) {
+            return inexact_conversion(datum_term(&rounded), &arguments[0]);
+        }
         return at_zero_operand_signs(
             &[(value, &arguments[0])],
             value.round_to(&format),
@@ -1489,6 +1496,9 @@ fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Ok(rounded) = round_value(&exact, &format) else {
         return Ok(beyond_bound(hook, &format));
     };
+    if !same_number(&exact, &rounded) {
+        return inexact_conversion(datum_term(&rounded), &arguments[0]);
+    }
     at_zero_operand_signs(&[(exact, &arguments[0])], rounded, |operands| {
         round_value(&operands[0], &format).ok()
     })
@@ -1506,36 +1516,88 @@ fn int_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(integer) = read_int(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let value = if format.is_binary32() {
-        KFloat::Binary32(
-            integer
-                .to_f32()
-                .expect("num-bigint defines binary32 conversion for every BigInt"),
-        )
-    } else if format.is_binary64() {
-        KFloat::Binary64(
-            integer
-                .to_f64()
-                .expect("num-bigint defines binary64 conversion for every BigInt"),
-        )
+    // IEEE 754's convertFromInt under roundTiesToEven: rounded once, an overflow to the infinity
+    // of the sign, 0 to `+0` (`docs/amendments.md`, AM-5). Where the integer is a datum of the
+    // format that is the integer itself; elsewhere it is float-inexact-conversion's
+    // `nearest-even`, asked once the value is computed.
+    let (value, exact) = if format.is_binary32() || format.is_binary64() {
+        let value = if format.is_binary32() {
+            KFloat::Binary32(
+                integer
+                    .to_f32()
+                    .expect("num-bigint defines binary32 conversion for every BigInt"),
+            )
+        } else {
+            KFloat::Binary64(
+                integer
+                    .to_f64()
+                    .expect("num-bigint defines binary64 conversion for every BigInt"),
+            )
+        };
+        (float_term(value), is_integer(&value.exact(), &integer))
     } else if format.has_a_field_of_one() {
         return Ok(uncomputed_destination(hook, &format));
     } else {
-        // IEEE 754's convertFromInt under roundTiesToEven (`docs/amendments.md`, AM-4 and AM-5):
-        // rounded once, an overflow to the infinity of the sign, 0 to `+0`.
-        let (sign, magnitude) = integer.into_parts();
-        let negative = sign == num_bigint::Sign::Minus;
-        return Ok(
-            match round_to_format(negative, magnitude, 1_u8.into(), &format) {
-                Ok(Rounding::Value(value)) => BuiltinResult::Value(datum_term(&value)),
-                Ok(Rounding::Overflow { negative }) => {
-                    BuiltinResult::Value(datum_term(&FloatValue::infinity(format, negative)))
-                }
-                Err(_) => beyond_bound(hook, &format),
-            },
-        );
+        let negative = integer.is_negative();
+        let magnitude = integer.magnitude().clone();
+        let value = match round_to_format(negative, magnitude, 1_u8.into(), &format) {
+            Ok(Rounding::Value(value)) => value,
+            Ok(Rounding::Overflow { negative }) => FloatValue::infinity(format.clone(), negative),
+            Err(_) => return Ok(beyond_bound(hook, &format)),
+        };
+        (datum_term(&value), is_integer(&value, &integer))
     };
-    Ok(BuiltinResult::Value(float_term(value)))
+    if exact {
+        return Ok(BuiltinResult::Value(value));
+    }
+    inexact_conversion(value, &arguments[0])
+}
+
+/// Whether `result`, `input` put into a format by `roundFloat`, is the number `input` is: a NaN
+/// gives the format's NaN and an infinity the infinity of its sign, data of every format, and a
+/// finite value is kept exactly where it is a datum of the format, a zero with its sign. Where it
+/// is not, the result is another number, rounded, overflowed to an infinity or underflowed to a
+/// zero.
+fn same_number(input: &FloatValue, result: &FloatValue) -> bool {
+    if input.is_nan() || input.is_infinite() {
+        return true;
+    }
+    let (Some((negative, numerator, denominator)), Some((kept, result_numerator, result_denominator))) =
+        (input.ratio(), result.ratio())
+    else {
+        return false;
+    };
+    negative == kept && &numerator * &result_denominator == &result_numerator * &denominator
+}
+
+/// Whether `result`, `integer` put into a format by `Int2Float`, is that integer: finite, of its
+/// magnitude and, but at 0, of its sign. `Int2Float` of 0 is `+0` (`docs/amendments.md`, AM-5),
+/// a datum of every format.
+fn is_integer(result: &FloatValue, integer: &BigInt) -> bool {
+    let Some((negative, numerator, denominator)) = result.ratio() else {
+        return false;
+    };
+    (integer.is_zero() || negative == integer.is_negative())
+        && numerator == integer.magnitude() * &denominator
+}
+
+/// An `Int2Float` or `roundFloat` whose input is no datum of the target format, so that the
+/// conversion gives another number: the open point float-inexact-conversion
+/// (kk:t142-float-inexact-rounding), read as `super::at_open_point` says. `rounded`, the input
+/// rounded to nearest, ties to even, with an overflow to the infinity and an underflow to the
+/// zero of its sign, is what the reading `nearest-even` states, the registry's decided default:
+/// a default-mode run takes it, records it and gives `rounded`, a strict run stops at the
+/// application, and work that holds in every reading withholds. krust computes no other reading
+/// (`down`, `up`), and `rest` states nothing: the application is left unevaluated there. The
+/// caller computes `rounded` first, so the point is asked only where the hook answers.
+fn inexact_conversion(rounded: Term, at: &Term) -> HookResult<BuiltinResult> {
+    use crate::open_point::NEAREST_EVEN;
+    let point = OpenPoint::FLOAT_INEXACT_CONVERSION;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || match reading? {
+        NEAREST_EVEN => Some(super::Stated::Answer(BuiltinResult::Value(rounded))),
+        _ => None,
+    })
 }
 
 fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -3256,16 +3318,24 @@ mod tests {
         }
     }
 
-    /// GAP A2: the values the amendments determine are IEEE 754's (`docs/amendments.md`): AM-4,
+    /// GAP A2: the values IEEE 754 gives in a default-mode run (`docs/amendments.md`):
     /// `Int2Float` and `roundFloat` correctly rounded under roundTiesToEven, an overflow to the
-    /// infinity of the sign, and an inexact root correctly rounded; AM-5, `Int2Float` of 0 is
-    /// `+0`; AM-6, `floorFloat`, `ceilFloat` and `truncFloat` are roundToIntegral in their
-    /// direction, a NaN to a NaN, an infinity to itself, a zero result with the argument's sign.
+    /// infinity of the sign, the decided default `nearest-even` of float-inexact-conversion where
+    /// the conversion is inexact (AM-4 once, now the registry's; the run records it,
+    /// `inexact_conversions_read_float_inexact_conversion`); an inexact root correctly
+    /// rounded (AM-4); AM-5, `Int2Float` of 0 is `+0`; AM-6, `floorFloat`, `ceilFloat` and
+    /// `truncFloat` are roundToIntegral in their direction, a NaN to a NaN, an infinity to itself,
+    /// a zero result with the argument's sign. Moved: `value` evaluated in no scope, which now
+    /// withholds an inexact conversion; it evaluates in a default-mode run.
     #[test]
     fn the_amended_conversions_roots_and_integral_roundings_are_ieee_754s() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, WRITTEN_SIGN};
-        let value = |hook: &str, arguments: &[Term]| match evaluate(hook, arguments) {
+        let value = |hook: &str, arguments: &[Term]| match in_mode(ReadingMode::Default, || {
+            evaluate(hook, arguments)
+        })
+        .map(|(result, _)| result)
+        {
             Ok(BuiltinResult::Value(value)) => match read_float("test", &value) {
                 Ok(Some(Operand::Computed(value))) => value,
                 _ => panic!("a computed Float: {value:?}"),
@@ -3405,6 +3475,151 @@ mod tests {
         assert_eq!(bits64(unary("FLOAT.ceil", "0.5")), 1.0_f64.to_bits());
         assert_eq!(bits64(unary("FLOAT.trunc", "-0.7")), (-0.0_f64).to_bits());
         assert_eq!(bits32(unary("FLOAT.trunc", "0.7f")), 0.0_f32.to_bits());
+    }
+
+    /// kk:t142-float-inexact-rounding: an `Int2Float` or `roundFloat` whose input is no datum of
+    /// the target format is the open point float-inexact-conversion. A default-mode run takes the
+    /// registry's default `nearest-even`, records it and gives the input rounded to nearest, ties
+    /// to even (a tie at either parity, a generic format, an overflow, an underflow); a strict
+    /// run stops there; a strict run granted `nearest-even` takes it; work in no scope withholds.
+    /// An exact conversion is its input under every reading: it reads nothing and stops nowhere.
+    #[test]
+    fn inexact_conversions_read_float_inexact_conversion() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{
+            NEAREST_EVEN, NamedReadings, ParameterReading, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::FLOAT_INEXACT_CONVERSION;
+        let int = |value: BigInt| int_term(value);
+        let small = |value: i64| int_term(BigInt::from(value));
+        let binary32 = |value: f32| BuiltinResult::Value(float_term(KFloat::Binary32(value)));
+        // 4, the even of 4 and 6 in p2x3 (5 is midway): Int2Float(5, 2, 3).
+        let p2x3 = FloatFormat::of(2, 3);
+        let Ok(Rounding::Value(four)) = round_to_format(false, 5_u8.into(), 1_u8.into(), &p2x3)
+        else {
+            panic!("5 rounds to a value of p2x3");
+        };
+        assert_eq!(four.ratio(), Some((false, 4_u8.into(), 1_u8.into())));
+        let inexact: Vec<(&str, Vec<Term>, BuiltinResult)> = vec![
+            // 2^24 + 1: the even neighbour is the lower one, 2^24 (c327).
+            (
+                "FLOAT.int2float",
+                vec![small(16_777_217), small(24), small(8)],
+                binary32(16_777_216.0),
+            ),
+            // 2^24 + 3: the even neighbour is the upper one, 2^24 + 4 (c1756).
+            (
+                "FLOAT.int2float",
+                vec![small(16_777_219), small(24), small(8)],
+                binary32(16_777_220.0),
+            ),
+            (
+                "FLOAT.int2float",
+                vec![small(-16_777_217), small(24), small(8)],
+                binary32(-16_777_216.0),
+            ),
+            (
+                "FLOAT.int2float",
+                vec![small(5), small(2), small(3)],
+                BuiltinResult::Value(datum_term(&four)),
+            ),
+            (
+                "FLOAT.int2float",
+                vec![int(BigInt::from(2).pow(128_u32)), small(24), small(8)],
+                binary32(f32::INFINITY),
+            ),
+            (
+                "FLOAT.round",
+                vec![float("0.1"), small(24), small(8)],
+                binary32(0.1),
+            ),
+            (
+                "FLOAT.round",
+                vec![float("1.0e300"), small(24), small(8)],
+                binary32(f32::INFINITY),
+            ),
+            (
+                "FLOAT.round",
+                vec![float("-1.0e-50"), small(24), small(8)],
+                binary32(-0.0),
+            ),
+        ];
+        let granted =
+            NamedReadings::from_ids(&["kk:t142-float-inexact-rounding#nearest-even"]).unwrap();
+        for (hook, arguments, expected) in &inexact {
+            let evaluation = || evaluate(hook, arguments);
+            assert_reads(point, NEAREST_EVEN, expected, evaluation);
+            let _run = ReadingScope::enter_named(ReadingMode::Strict, granted.clone());
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Ok((
+                    expected.clone(),
+                    vec![ParameterReading::of(point, NEAREST_EVEN)]
+                )),
+                "{hook}{arguments:?} granted"
+            );
+            drop(_run);
+            let result = evaluation().expect("work in no scope");
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                ),
+                "{hook}{arguments:?} in no scope: {result:?}"
+            );
+        }
+        // Exact: the input itself, in every mode and in no scope, reading nothing.
+        let Ok(Rounding::Value(exact_four)) =
+            round_to_format(false, 4_u8.into(), 1_u8.into(), &p2x3)
+        else {
+            panic!("4 is a value of p2x3");
+        };
+        let exact: Vec<(&str, Vec<Term>, BuiltinResult)> = vec![
+            (
+                "FLOAT.int2float",
+                vec![small(3), small(24), small(8)],
+                binary32(3.0),
+            ),
+            (
+                "FLOAT.int2float",
+                vec![small(16_777_218), small(24), small(8)],
+                binary32(16_777_218.0),
+            ),
+            (
+                "FLOAT.int2float",
+                vec![small(0), small(24), small(8)],
+                binary32(0.0),
+            ),
+            (
+                "FLOAT.int2float",
+                vec![small(4), small(2), small(3)],
+                BuiltinResult::Value(datum_term(&exact_four)),
+            ),
+            (
+                "FLOAT.round",
+                vec![float("0.5"), small(24), small(8)],
+                binary32(0.5),
+            ),
+            (
+                "FLOAT.round",
+                vec![float("Infinity"), small(24), small(8)],
+                binary32(f32::INFINITY),
+            ),
+        ];
+        for (hook, arguments, expected) in &exact {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, arguments)),
+                    Ok((expected.clone(), Vec::new())),
+                    "{hook}{arguments:?} {mode:?}"
+                );
+            }
+            assert_eq!(
+                evaluate(hook, arguments).expect("work in no scope"),
+                *expected,
+                "{hook}{arguments:?} in no scope"
+            );
+        }
     }
 
     /// `mixed_destination` names exactly the pairs the evaluator reads as one binary32 and one

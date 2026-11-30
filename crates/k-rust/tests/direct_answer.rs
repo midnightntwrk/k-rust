@@ -1762,6 +1762,53 @@ fn rangemap_controls_reach_their_ends() {
     }
 }
 
+/// The native FLOAT controls whose ends are open on kk:t142-float-inexact-rounding: an inexact
+/// `Int2Float` at a tie of either parity (c327, c1756) and an inexact `roundFloat` (c1335, a
+/// binary64 0.1 into binary32; c1336, a tie). A strict run stops at float-inexact-conversion; a
+/// default-mode run takes the registry's default `nearest-even`, records it by that reading (no
+/// krust pick), and ends in end.toml's `[default_end]`. Moved: both modes ended in the
+/// nearest-even finals and recorded nothing (cause: the hooks rounded to nearest-even under the
+/// local amendment AM-4 and never asked the row).
+#[test]
+fn float_inexact_conversion_controls_stop_strict_and_record_the_default() {
+    let nearest_even = k_rust_backend::open_point::Parameter::named("float-inexact-conversion")
+        .unwrap()
+        .reading_id("nearest-even");
+    for control in [
+        "c327-floatslice-t142-int2float-inexact",
+        "c1756-kdfollowa-t142-int2float-down",
+        "c1335-float-round-t142-inexact",
+        "c1336-float-round-t142-tie",
+    ] {
+        match control_record(control, ReadingModeArg::Strict).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains("float-inexact-conversion"),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} strict: {other:?}"),
+        }
+        let record = control_record(control, ReadingModeArg::Default);
+        match &record.answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(
+                    printed(finals),
+                    control_default_mode_finals(control),
+                    "{control}"
+                );
+            }
+            other => panic!("{control} default: {other:?}"),
+        }
+        assert!(
+            record.readings.contains(&nearest_even),
+            "{control}: {record:?}"
+        );
+        assert!(record.picks.is_empty(), "{control}: {record:?}");
+    }
+}
+
 /// c1415's default run answers by krust's own pick `least-first` at rangemap-choice-which-key, a
 /// row whose choice gives `rest`: `choice` of `([10, 11) r|-> 2) ([0, 1) r|-> 1)`, which binds two
 /// keys, is its least key 0, so the one final is `t(0)` (end.toml's argument: "Under
