@@ -2480,20 +2480,26 @@ fn entries<'r>(row: &'r Value, member: &str) -> &'r [Value] {
 /// The kill matrix of a full run (`run --full`), from its program rows (the `coverage` rows, in
 /// corpus order) and its mutation rows: `{programs: [{id, kills, sole_killer_of, undecided}]}`,
 /// one entry per program that can kill (`comparable` or `comparable-prefix`), in corpus order (a list, since a JSON
-/// object would order the ids by name). `kills` are the mutations (in row order) whose
-/// `killed_by` holds the program, `sole_killer_of` those whose `killed_by` is exactly the
-/// program, and `undecided` those whose `executed` has an entry of the program with an outcome
-/// other than `agree` and `distinguish` (a timeout, an unknown, an incomparable, an error or a
-/// failed run), or, for a grammar mutation, whose `grammar` case of the program is `unknown` (its
-/// reparse, which runs nothing, left it undecided): the cells where the program might kill and
-/// the run could not tell. A row with no cell (a mutation that does not resolve, an `unkillable`
-/// one, a corpus error, a mutant that failed as a whole) is in no list. Nothing reads it back.
+/// object would order the ids by name): each program that counts ([`crate::results::counts`]),
+/// and each waived program that kills outside O ([`crate::results::kills_waived`]), whose entry
+/// says `waived: true`, so that every program a row's `killed_by` names has its entry. `kills`
+/// are the mutations (in row order) whose `killed_by` holds the program, `sole_killer_of` those
+/// whose `killed_by` is exactly the program (a kill a waived program shares is no counting
+/// program's alone), and `undecided` those whose `executed` has an entry of the program with an
+/// outcome other than `agree` and `distinguish` (a timeout, an unknown, an incomparable, an error
+/// or a failed run), or, for a grammar mutation, whose `grammar` case of the program is `unknown`
+/// (its reparse, which runs nothing, left it undecided), or, for a waived program, whose
+/// `waiver_undecided` names it (a difference the ruling cannot judge): the cells where the
+/// program might kill and the run could not tell. A row with no cell (a mutation that does not
+/// resolve, an `unkillable` one, a corpus error, a mutant that failed as a whole) is in no list.
+/// Nothing reads it back.
 pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
     let comparable = programs
         .iter()
-        .filter(|row| crate::results::counts(row))
+        .filter(|row| crate::results::counts(row) || crate::results::kills_waived(row))
         .map(|row| {
             let id = &row["id"];
+            let waived = !crate::results::counts(row);
             let ids = |keep: &dyn Fn(&Value) -> bool| {
                 mutations
                     .iter()
@@ -2508,7 +2514,7 @@ pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
                     .unwrap_or_default()
                     .to_vec()
             };
-            json!({
+            let mut entry = json!({
                 "id": id,
                 "kills": ids(&|mutation| killed_by(mutation).contains(id)),
                 "sole_killer_of": ids(&|mutation| killed_by(mutation) == [id.clone()]),
@@ -2519,9 +2525,18 @@ pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
                             && entry["outcome"] != "distinguish"
                     }) || mutation["grammar"].as_array().into_iter().flatten().any(|case| {
                         case["program"] == *id && case["verdict"] == "unknown"
-                    })
+                    }) || (waived
+                        && mutation["waiver_undecided"]
+                            .as_array()
+                            .is_some_and(|programs| programs.contains(id)))
                 }),
-            })
+            });
+            // Absent on a counting program's entry, so a flow with no waived program's matrix is
+            // the one it was.
+            if waived {
+                entry["waived"] = json!(true);
+            }
+            entry
         })
         .collect::<Vec<_>>();
     json!({"programs": comparable})

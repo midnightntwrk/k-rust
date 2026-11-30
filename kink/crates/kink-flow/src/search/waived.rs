@@ -35,6 +35,11 @@
 //! whichever way they came: the [`MutantEnds`] record of the request (`MutantEnds::of_request`,
 //! the record the ends store holds), projected by the flow's second slot as a baseline's
 //! whole-term side is (`crate::projected::project`), so a warm run judges exactly as the cold one.
+//!
+//! **`--verify`.** The waived phase runs where `run`'s does, with tier 1 off: every waived
+//! program live ([`Search::waived_cells`]), judged by the same decision, its kills folded after
+//! the cold call's plan; each waived program's valid outcome record and ends record are
+//! re-proved against that run (`Search::verify_records`), as O's are, and none is written.
 
 use super::*;
 use crate::expect::{Baseline, ExpectationVerdict};
@@ -87,11 +92,11 @@ impl WaivedPhase {
 
 impl Search<'_, '_> {
     /// Whether this search runs the waived phase: the flow has a waived program whose waiver's
-    /// deviation holds, and this is a search of every program, first-kill or `--full` (no
-    /// `--verify`, selection, cell or grammar mutation).
+    /// deviation holds, and this is a search of every program, first-kill or `--full`, or its
+    /// `--verify` (no selection, cell or grammar mutation).
     pub(super) fn waived_phase(&self) -> bool {
         self.waived_from < self.candidates.len()
-            && self.mode == RunMode::Search
+            && matches!(self.mode, RunMode::Search | RunMode::Verify)
             && self.within.is_none()
             && self.within_case.is_none()
             && self.selection.is_none()
@@ -107,7 +112,9 @@ impl Search<'_, '_> {
         // every row, since it holds every cell.
         let runs = match decision {
             Tier1::Decided { killer: None, .. } => true,
-            Tier1::Decided { killer: Some(_), .. } => self.schedule == ScheduleMode::Full,
+            Tier1::Decided {
+                killer: Some(_), ..
+            } => self.schedule == ScheduleMode::Full,
             Tier1::Empty | Tier1::Call { .. } => false,
         };
         self.waived_phase() && runs && !self.waived_cells(identity).1.is_empty()
@@ -140,13 +147,18 @@ impl Search<'_, '_> {
     /// record decides its verdict with no run ([`Self::waived_verdict`]), with the record and,
     /// for a difference, the mutant's ends record that serves its bound of polls; then the
     /// waived programs that must run live (no valid record, or a difference with no ends
-    /// record), both in `FLOW.toml`'s order.
+    /// record), both in `FLOW.toml`'s order. Under `--verify`, which decides nothing from the
+    /// stores, every waived program runs live, and its records are re-proved against that run
+    /// (`Search::verify_records`).
     #[allow(clippy::type_complexity)]
     pub(super) fn waived_cells(
         &self,
         identity: Option<Sha256Digest>,
     ) -> (Vec<(usize, OutcomeRecord, Option<MutantEnds>)>, Vec<usize>) {
         let order = (self.waived_from..self.candidates.len()).collect::<Vec<_>>();
+        if self.mode == RunMode::Verify {
+            return (Vec::new(), order);
+        }
         let (records, _) = self.valid_records(identity, &order, &mut Map::new());
         let (mut cached, mut live) = (Vec::new(), Vec::new());
         for c in order {
@@ -312,7 +324,12 @@ impl Search<'_, '_> {
     /// What the waived phase adds to its row besides its fold: its call (`calls`), its programs'
     /// executed entries (`killer` the row's killer, named on its entry when the phase ran it),
     /// cached and live, their open applications, its records (written under `identity`), and the
-    /// row's `waiver_fixes` and `waiver_undecided` members.
+    /// row's `waiver_fixes` and `waiver_undecided` members. A row a counting program kills (a
+    /// `--full` row, whose waived phase runs on every row) has no `waiver_fixes`: a candidate fix
+    /// is an edit only the ruling tells apart from the specification, and there a counting
+    /// program's answer differs too, so the edit is no correction to apply; first-kill, which runs
+    /// no waived program there, says the same. Its `waiver_undecided` cells stay, as every cell
+    /// of a full row does.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn waived_row(
         &mut self,
@@ -325,6 +342,7 @@ impl Search<'_, '_> {
         executed: &mut Vec<Value>,
         opens: &mut BTreeMap<String, Undecided>,
     ) {
+        let counted = killer.is_some_and(|k| k < self.waived_from);
         let killer = killer
             .filter(|k| *k >= self.waived_from)
             .map(|k| self.candidates[k].id);
@@ -351,8 +369,11 @@ impl Search<'_, '_> {
             ));
             opens.extend(entry_opens(live));
         }
-        self.write_records(identity, mutation, row, &phase.records, &phase.ends, None);
-        if !phase.fixes.is_empty() {
+        // `--verify` writes no record: it compares them (`Search::verify_records`).
+        if self.mode != RunMode::Verify {
+            self.write_records(identity, mutation, row, &phase.records, &phase.ends, None);
+        }
+        if !phase.fixes.is_empty() && !counted {
             row.insert("waiver_fixes".into(), json!(phase.fixes));
         }
         if !phase.undecided.is_empty() {

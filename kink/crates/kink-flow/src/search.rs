@@ -764,8 +764,9 @@ struct Search<'a, 's> {
     /// The first candidate that is a waived program ([`Search::waived_kill`]): the candidates
     /// before it are the counting programs, the possible killers O; those from it on are
     /// outside O, which tier 1's decision, the recorded killer and the canonical call leave out;
-    /// the waived phase of `run` and `run --full` judges them (`search::waived`), and `--verify`,
-    /// selections, projections, cells and grammar mutations do not yet. Equal to the number of
+    /// the waived phase of `run`, `run --full` and their `--verify` judges them
+    /// (`search::waived`), and selections, projections, cells and grammar mutations do not yet.
+    /// Equal to the number of
     /// candidates where there is none.
     waived_from: usize,
     /// `P_max`, the largest baseline polls of the comparable programs ([`poll_floor`]): the floor
@@ -780,7 +781,7 @@ struct Search<'a, 's> {
     /// the tier-1 records, read by the judgement under projections ([`Search::project_row`]) and
     /// re-derived by `--verify` ([`Search::ends_mismatch`]), both only in a flow that declares
     /// `[[projection]]`, and read by the waived phase for the ruling on a waived program's cached
-    /// difference ([`Search::waived_cells`]), which `--verify` does not yet re-derive.
+    /// difference ([`Search::waived_cells`]), which `--verify` re-derives in any flow.
     ends: Option<MutantEndStore>,
     /// The lock's killer of each mutation, by mutation id (program ids).
     recorded: BTreeMap<String, String>,

@@ -827,7 +827,10 @@ impl Search<'_, '_> {
                     Some(live) => {
                         let mut plan = live.mutant.plan.clone();
                         plan.tests.extend(phase.plan.tests.iter().cloned());
-                        (live.order.iter().chain(&phase.kept).copied().collect(), plan)
+                        (
+                            live.order.iter().chain(&phase.kept).copied().collect(),
+                            plan,
+                        )
                     }
                     None => (phase.kept.clone(), phase.plan.clone()),
                 };
@@ -873,7 +876,11 @@ impl Search<'_, '_> {
                 witness.map(|w| self.search_order(order, w)).as_deref(),
                 order,
             )
-            .or_else(|| waived.as_ref().and_then(|phase| phase.kept.first().copied()))
+            .or_else(|| {
+                waived
+                    .as_ref()
+                    .and_then(|phase| phase.kept.first().copied())
+            })
             .filter(|_| report.status == MutantStatus::Killed);
         let mut waived_calls = Calls::new();
         if let Some(phase) = &waived {
@@ -983,10 +990,13 @@ impl Search<'_, '_> {
 
     /// `run --verify` for one resolved mutation (README 7.5.3): the search of step 4 with tier 1
     /// off (under first-kill the recorded killer alone, when it is a program of O, then, unless it
-    /// killed, the cold call over O), a one-program call per valid record those calls did not
-    /// execute, and the comparison of every valid record and of the cached path's status with the
-    /// live ones. In a flow that declares `[[projection]]`, whose run reads the mutant ends store
-    /// (`identity` is the mutation's directory in it), each valid record's ends record is
+    /// killed, the cold call over O), the waived phase where `run` runs it, with every waived
+    /// program live (`search::waived`), a one-program call per valid record those calls did not
+    /// execute, and the comparison of every valid record (O's and the waived programs') and of
+    /// the cached path's status over O with the live ones. The row's status is the cold call's
+    /// folded with the waived phase's kills, as `run`'s is. Where a run reads the mutant ends
+    /// store (`identity` is the mutation's directory in it: every program in a flow that declares
+    /// `[[projection]]`, a waived program in any flow), each valid record's ends record is
     /// re-derived too ([`Search::ends_mismatch`]).
     ///
     /// Each valid `complete` record is re-proved by a request with the empty stop set, which goes
@@ -1004,7 +1014,14 @@ impl Search<'_, '_> {
         stored: Option<&EditWitness>,
         identity: Option<Sha256Digest>,
     ) -> (Value, bool) {
-        self.stop_override = records
+        // The records re-proved: O's, then the waived programs' (`search::waived`), which `run`
+        // reads too, though outside O.
+        let mut audited = records.to_vec();
+        if self.waived_phase() {
+            let waived = (self.waived_from..self.candidates.len()).collect::<Vec<_>>();
+            audited.extend(self.valid_records(identity, &waived, &mut Map::new()).0);
+        }
+        self.stop_override = audited
             .iter()
             .map(|(c, record)| {
                 (
@@ -1017,8 +1034,9 @@ impl Search<'_, '_> {
                 )
             })
             .collect();
-        let verified =
-            self.verify_records(row, mutation, generation, order, records, stored, identity);
+        let verified = self.verify_records(
+            row, mutation, generation, order, records, &audited, stored, identity,
+        );
         self.stop_override.clear();
         verified
     }
@@ -1032,6 +1050,7 @@ impl Search<'_, '_> {
         generation: &CandidateGeneration<'_>,
         order: &[usize],
         records: &[(usize, OutcomeRecord)],
+        audited: &[(usize, OutcomeRecord)],
         stored: Option<&EditWitness>,
         identity: Option<Sha256Digest>,
     ) -> (Value, bool) {
@@ -1092,14 +1111,93 @@ impl Search<'_, '_> {
             self.collect_live(&one.mutant, &causes, &opens, &mut live);
             self.collect_ends(&one.mutant, &mut live_ends);
             let killed = one.mutant.report.status == MutantStatus::Killed;
-            cold = Some((one.mutant, opens));
+            cold = Some((one.mutant, opens, one.order));
             if alone && killed {
                 source = SOURCE_RECORD;
                 break;
             }
         }
-        let (cold, cold_opens) = cold.expect("the cold call ran");
-        for (c, _) in records {
+        let (cold, mut cold_opens, cold_order) = cold.expect("the cold call ran");
+        // The waived phase where `run` runs it (`search::waived`), once the counting programs
+        // leave no kill (first-kill) or on every row (`--full`), of a mutant that ran: every
+        // waived program live ([`Search::waived_cells`]), judged by the one decision
+        // ([`Search::waived_verdict`]); its kills fold after the cold call's plan.
+        let waived = if self.waived_phase()
+            && cold.plan.mutant_failure.is_none()
+            && (self.schedule == ScheduleMode::Full || cold.report.status != MutantStatus::Killed)
+        {
+            match self.waived_kill(Some(generation), identity) {
+                Ok(phase) => Some(phase),
+                Err(error) => return self.corpus_error(row, error, &calls, executed),
+            }
+        } else {
+            None
+        };
+        let report = match waived.as_ref().filter(|phase| phase.folds()) {
+            Some(phase) => {
+                let mut plan = cold.plan.clone();
+                plan.tests.extend(phase.plan.tests.iter().cloned());
+                let order = cold_order
+                    .iter()
+                    .chain(&phase.kept)
+                    .copied()
+                    .collect::<Vec<_>>();
+                self.assemble(&[], Some((&order, &plan)))
+                    .expect("a live plan and the waived phase's tests form one plan")
+            }
+            None => cold.report.clone(),
+        };
+        // Under `Full` the cold call ran every program of O in corpus order, so its killers are
+        // the row's `killed_by`, with the waived programs' kills; under first-kill the call ran
+        // in C, so its first killer is the first in C, unless the recorded killer killed alone;
+        // either way, with no counting program's kill, the first waived program that kills.
+        let killed_by = self.killed_by(&report);
+        let killer = match &killed_by {
+            Some(killers) => self.full_killer(
+                Some(killers),
+                &mutation.id,
+                witness
+                    .as_ref()
+                    .map(|w| self.search_order(order, w))
+                    .as_deref(),
+                order,
+            ),
+            None => report
+                .killing_test_ids
+                .first()
+                .and_then(|id| self.position(id)),
+        }
+        .or_else(|| {
+            waived
+                .as_ref()
+                .and_then(|phase| phase.kept.first().copied())
+        })
+        .filter(|_| report.status == MutantStatus::Killed);
+        if let Some(phase) = &waived {
+            if let Some((_, _, call)) = &phase.call {
+                let causes = entry_causes(
+                    call,
+                    self.runner.end_reader(),
+                    &self.slot_names(),
+                    self.manifest.budget,
+                );
+                let opens = entry_opens(call);
+                self.collect_live(&call.mutant, &causes, &opens, &mut live);
+                self.collect_ends(&call.mutant, &mut live_ends);
+            }
+            // Its call, entries and `waiver_fixes`/`waiver_undecided`; no record is written.
+            self.waived_row(
+                identity,
+                mutation,
+                &mut row,
+                phase,
+                killer,
+                &mut calls,
+                &mut executed,
+                &mut cold_opens,
+            );
+        }
+        for (c, _) in audited {
             if live.contains_key(c) {
                 continue;
             }
@@ -1136,7 +1234,7 @@ impl Search<'_, '_> {
         let mut mismatches = Vec::new();
         // The record's report (an unknown's cause, the undecided-answer counts) is compared too:
         // it is a function of the key, as the outcome is (CF-33d).
-        for (c, record) in records {
+        for (c, record) in audited {
             let (outcome, mutant, report) = match &live[c] {
                 Live::Ran(outcome, mutant, report) => {
                     (outcome.clone(), mutant.clone(), report.clone())
@@ -1233,50 +1331,27 @@ impl Search<'_, '_> {
             self.mismatches.extend(mismatches);
             return (finish(row, None, None, calls, executed), false);
         }
-        // The cold call's reason, as `run` gives it for the same call.
+        // The cold call's reason, as `run` gives it for the same calls.
         let reason = cold
             .plan
             .mutant_failure
             .map(|failure| kebab(&format!("{failure:?}")))
-            .or_else(|| exclusion_reason(&cold.report, std::iter::once(&cold)))
-            .or_else(|| open_reason(&cold.report, &cold_opens));
+            .or_else(|| {
+                exclusion_reason(
+                    &report,
+                    std::iter::once(&cold)
+                        .chain(waived.as_ref().and_then(super::waived::WaivedPhase::mutant)),
+                )
+            })
+            .or_else(|| open_reason(&report, &cold_opens));
         verdict_claims(&mut row, &cold.plan.claims, |claims| {
             claims_value(self.spec.validator.baseline(), claims)
         });
-        // Under `Full` the cold call ran every program of O in corpus order, so its killers are
-        // the row's `killed_by`; under first-kill the call ran in C, so its first killer is the
-        // first in C, unless the recorded killer killed alone.
-        let killed_by = self.killed_by(&cold.report);
-        let killer = match &killed_by {
-            Some(killers) => self.full_killer(
-                Some(killers),
-                &mutation.id,
-                witness
-                    .as_ref()
-                    .map(|w| self.search_order(order, w))
-                    .as_deref(),
-                order,
-            ),
-            None => cold
-                .report
-                .killing_test_ids
-                .first()
-                .and_then(|id| self.position(id)),
-        };
-        let killer = killer
-            .filter(|_| cold.report.status == MutantStatus::Killed)
-            .map(|k| self.candidates[k].id.to_owned());
+        let killer = killer.map(|k| self.candidates[k].id.to_owned());
         let source = killer.as_ref().map(|_| source);
         (
             verdict_row(
-                row,
-                &cold.report,
-                killed_by,
-                killer,
-                reason,
-                source,
-                calls,
-                executed,
+                row, &report, killed_by, killer, reason, source, calls, executed,
             ),
             false,
         )
@@ -1340,12 +1415,9 @@ impl Search<'_, '_> {
     }
 
     /// Each executed test of a live run's mutant ends record ([`MutantEnds::of`], `None` where
-    /// the run gives none), by candidate, in a flow that declares `[[projection]]`
-    /// ([`Search::ends_mismatch`]).
+    /// the run gives none), by candidate: in a flow that declares `[[projection]]` every
+    /// program's, else a waived program's, whose ruling reads them ([`Search::ends_mismatch`]).
     fn collect_ends(&self, run: &MutantRun, ends: &mut BTreeMap<usize, Option<MutantEnds>>) {
-        if self.manifest.projections.is_empty() {
-            return;
-        }
         for test in &run.plan.tests {
             if test.run == TestRun::SkippedAfterKill {
                 continue;
@@ -1353,6 +1425,9 @@ impl Search<'_, '_> {
             let Some(c) = self.position(&test.test_id) else {
                 continue;
             };
+            if self.manifest.projections.is_empty() && c < self.waived_from {
+                continue;
+            }
             let record = run
                 .evidence
                 .iter()
@@ -1362,8 +1437,9 @@ impl Search<'_, '_> {
         }
     }
 
-    /// `run --verify`'s re-derivation of candidate `c`'s mutant ends record, in a flow that
-    /// declares `[[projection]]` (the only run that reads the store): the record a run would read
+    /// `run --verify`'s re-derivation of candidate `c`'s mutant ends record where a run reads
+    /// the store: every program's in a flow that declares `[[projection]]`, else a waived
+    /// program's (the ruling on its difference, `search::waived`): the record a run would read
     /// (the store's checks and `polls.serves`, as [`Search::judge`] reads it) against the live
     /// run's (`live`, `None` where it gives none); a mismatch `{mutation, program, cached:
     /// {ends_sha256}, live: {ends_sha256}}` where they do not record the same run
@@ -1375,7 +1451,7 @@ impl Search<'_, '_> {
         c: usize,
         live: Option<&MutantEnds>,
     ) -> Option<Value> {
-        if self.manifest.projections.is_empty() {
+        if self.manifest.projections.is_empty() && c < self.waived_from {
             return None;
         }
         let (store, identity) = self.ends.as_ref().zip(identity)?;

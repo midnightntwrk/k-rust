@@ -1144,8 +1144,9 @@ mod kink_tier {
     /// The uniform rule at the sites `a_run_its_own_expectation_refutes_counts_for_nothing` does not
     /// reach: `check --mutations` reads no witness from a refuted run's record (`add`'s mutation is
     /// `unmatched-rule` with only that run matching it), `query` asks it no pattern (an obligation
-    /// only it would hit is `open`), `run --full`'s kill matrix has no entry for it, and `prune`
-    /// keeps its case. With the expectation met, each counts the run.
+    /// only it would hit is `open`), `run --full`'s kill matrix has no entry for it (but for a
+    /// waived run at its waiver's `reaches`, which kills, and has its entry marked `waived`), and
+    /// `prune` keeps its case. With the expectation met, each counts the run.
     #[test]
     #[ignore = "kink"]
     fn every_site_of_the_uniform_rule_leaves_a_refuted_run_out() {
@@ -1226,7 +1227,15 @@ mod kink_tier {
                 .unwrap_or_else(|| panic!("{name}: {full:#}"))
                 .iter()
                 .any(|entry| entry["id"] == sum);
-            assert_eq!(in_matrix, !refuted, "{name}: {:#}", full["matrix"]);
+            // A waived program at its waiver's `reaches` kills outside O (`search::waived`), so
+            // its entry is there, marked `waived`, as `killed_by` names it.
+            let waived = !extra.is_empty();
+            assert_eq!(
+                in_matrix,
+                !refuted || waived,
+                "{name}: {:#}",
+                full["matrix"]
+            );
             let pruned = command(FlowCommand::Prune {
                 mutations: Some(dir.join("MUTATIONS.toml")),
                 patterns: Some(dir.join("PATTERNS.toml")),
@@ -1482,6 +1491,16 @@ mod kink_tier {
         mutations: &str,
         options: kink_flow::search::RunOptions,
     ) -> (Value, u8) {
+        run_mode(dir, mutations, options, kink_flow::search::RunMode::Search)
+    }
+
+    /// [`run_with`] in `mode` (`run --verify`, say).
+    fn run_mode(
+        dir: &Path,
+        mutations: &str,
+        options: kink_flow::search::RunOptions,
+        mode: kink_flow::search::RunMode,
+    ) -> (Value, u8) {
         write(&dir.join("MUTATIONS.toml"), mutations);
         let manifest = manifest(dir);
         let mutations = dir.join("MUTATIONS.toml");
@@ -1491,7 +1510,7 @@ mod kink_tier {
                 &FlowCommand::Run {
                     mutations,
                     options,
-                    mode: kink_flow::search::RunMode::Search,
+                    mode,
                     output: OutputFormat::Json,
                     progress: false,
                 },
@@ -1507,7 +1526,9 @@ mod kink_tier {
             row["status"].clone(),
             row["killer"].clone(),
             row.get("waiver_fixes").cloned().unwrap_or(Value::Null),
-            row["calls"].as_array().is_some_and(|calls| !calls.is_empty()),
+            row["calls"]
+                .as_array()
+                .is_some_and(|calls| !calls.is_empty()),
         )
     }
 
@@ -1546,6 +1567,33 @@ mod kink_tier {
             (&row["status"], &row["killer"], &row["killed_by"]),
             (&killed, &sum, &serde_json::json!([sum])),
             "{whole:#}"
+        );
+        // `--verify` and `--full --verify` agree with them: the waived program runs live, its
+        // records (the outcome and the mutant's ends) are re-proved with no mismatch, and its kill
+        // is folded as `run` folds it.
+        let verify = kink_flow::search::RunMode::Verify;
+        let (verified, _) = run_mode(&dir, MULTIPLIED, RunOptions::default(), verify);
+        assert_eq!(
+            verified["mismatches"],
+            serde_json::json!([]),
+            "{verified:#}"
+        );
+        assert_eq!(
+            verdict(&verified),
+            (killed.clone(), sum.clone(), Value::Null, true),
+            "{verified:#}"
+        );
+        let (verified, _) = run_mode(&dir, MULTIPLIED, full(), verify);
+        assert_eq!(
+            verified["mismatches"],
+            serde_json::json!([]),
+            "{verified:#}"
+        );
+        let row = &verified["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["killer"], &row["killed_by"]),
+            (&killed, &sum, &serde_json::json!([sum])),
+            "{verified:#}"
         );
         // Cold under `--jobs`, in a cache of its own, with a second waived program so that the
         // waived phase's call is a pooled one; its killer is the first in `FLOW.toml`'s order.
@@ -1598,6 +1646,23 @@ mod kink_tier {
                 &serde_json::json!([sum])
             ),
             "{whole:#}"
+        );
+        // `--verify` judges the edited expectation as `run` does: a candidate fix, no kill.
+        let (verified, _) = run_mode(&dir, MULTIPLIED, RunOptions::default(), verify);
+        assert_eq!(
+            verified["mismatches"],
+            serde_json::json!([]),
+            "{verified:#}"
+        );
+        assert_eq!(
+            verdict(&verified),
+            (
+                serde_json::json!("survived"),
+                Value::Null,
+                serde_json::json!([sum]),
+                true
+            ),
+            "{verified:#}"
         );
     }
 }
