@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1221-ksplitgate3-t423-unread-sort-bears.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort S; constants a, b and e of S, none carrying an attribute; the one-value axioms
+#   of a, b and e; the apart axioms \not(\and(a, b)) and \not(\and(a, e)); the axiom
+#   \forall X, Y, Z:S. \or(X = Y, Y = Z, X = Z), which carries no attribute, applies no symbol and is
+#   written at S; and the rewrite axiom b => a. The start is e.
+#   The theory. S has at most two elements (the \forall axiom: of any three, two are one). a, b and e
+#   are one element each, and a's is neither b's nor e's. So S's elements are a's and b's, and e's,
+#   which is not a's, is b's: by the pigeonhole, a fact no sentence writes of b and e by name. Both
+#   readings of kk:t400-ctor-functional's point keep it (a, b and e carry no attribute, so its reader's
+#   test selects them, [ruling.kore] (3)): under one-value each is one element by the written axioms;
+#   under at-least-one the at-most part of each is an erratum ((1), (4)), and a, b and e are non-empty,
+#   a apart from b and from e; a set of at most two elements holding a's non-empty part and b's,
+#   disjoint, gives each one element and leaves e none but b's. So t400's point does not bear.
+#   The step at e. e is b's element, so b => a applies (kk:t02-step-successors [ruling.kore] (1) and
+#   (2)) and e steps to a's element. At a no rule applies: a is apart from b (written). So a is final,
+#   and the end is {a} in every model.
+#   What this control kills. Rule [t423-condnf-unread] keeps the ticket where a sentence no reader
+#   takes may bear on the fact the split rests on; here the \forall axiom applies no symbol of b or e
+#   (its clause (i) is quiet) and is written at S, the sort of their terms (clause (ii)). kore.k takes no
+#   reader of it (it is no equation, equality or fact section 3 reads), so it answers the interim
+#   unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's waiver). The mutation t423-condnf-unread-sort-dropped
+#   (MUTATIONS.toml) drops clause (ii): the axiom no longer counts, the split is taken on whether e is
+#   b's element, which the read sentences leave undecided, and the answer is the conditioned list of e
+#   cut by b and a under their meet, not the end {a}: the axiom decides the fact, which the split treats
+#   as open. Without the \forall axiom the text has the model {0, 1, 2}, a = {0}, b = {1}, e = {2},
+#   where e is final, and the end is that conditioned list.
+
+[inputs]
+DEF = { "$file" = "c1221-ksplitgate3-t423-unread-sort-bears.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1221-KSPLITGATE3-T423-UNREAD-SORT-BEARS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
