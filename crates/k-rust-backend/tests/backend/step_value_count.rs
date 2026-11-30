@@ -27,9 +27,11 @@ use crate::support::internal_term;
 const POINT: &str = "constructor-term-value-count";
 const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
 
-/// `a`, `b`, `w` and `p` are selected by t400's test (symbol sentences at `SortS`, none of the
-/// excluded attributes) and have their one-value sentences written; `f` is `function{}()` and
-/// `total{}()` with the equation `f() = b()`; and the hooked sort `Int` steps `0` to `1`.
+/// `a`, `b`, `w`, `p` and `d` are selected by t400's test (symbol sentences at `SortS`, none of
+/// the excluded attributes) and have their one-value sentences written; `f` is `function{}()`
+/// and `total{}()` with the equation `f() = d()`, which bounds `d()`'s count, not `b()`'s (an
+/// equation naming `b()` would bound `b()` too, TEST.md item 4, and `a => b` would part
+/// nothing); and the hooked sort `Int` steps `0` to `1`.
 const TEXT: &str = r#"
 []
 module MAIN
@@ -39,14 +41,16 @@ module MAIN
   symbol b{}() : SortS{} [constructor{}()]
   symbol w{}(SortS{}) : SortS{} [constructor{}()]
   symbol p{}() : SortS{} [constructor{}()]
+  symbol d{}() : SortS{} [constructor{}()]
   symbol f{}() : SortS{} [function{}(), total{}()]
   axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, a{}())) []
   axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, b{}())) []
   axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, w{}(K0:SortS{}))) []
   axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, p{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, d{}())) []
   axiom{R} \implies{R}(
       \and{R}(\top{R}(), \top{R}()),
-      \equals{SortS{}, R}(f{}(), \and{SortS{}}(b{}(), \top{SortS{}}()))
+      \equals{SortS{}, R}(f{}(), \and{SortS{}}(d{}(), \top{SortS{}}()))
   ) []
   axiom{} \rewrites{SortS{}}(
       \and{SortS{}}(a{}(), \top{SortS{}}()),
@@ -165,7 +169,7 @@ fn a_step_to_a_written_selected_term_rests_on_one_value() {
 
 /// The non-parting controls: `w(X) => X` from `w(b)` (the right side a variable, so each
 /// element of the start steps to itself and the finals are `[b]` in every model), `p => f` with
-/// `f() = b()` (`f`'s at most one value bounds `b()`'s count), and `0 => 1` (a domain value of a
+/// `f() = d()` (`f`'s at most one value bounds `d()`'s count), and `0 => 1` (a domain value of a
 /// hooked sort). In both modes each ends at its final, recording no `one-value` and stopping
 /// nowhere.
 #[test]
@@ -173,7 +177,7 @@ fn a_bound_variable_a_function_and_a_domain_value_rest_on_no_count() {
     let definition = definition();
     for (start, end) in [
         ("w{}(b{}())", "b{}()"),
-        ("p{}()", "b{}()"),
+        ("p{}()", "d{}()"),
         (r#"\dv{SortInt{}}("0")"#, r#"\dv{SortInt{}}("1")"#),
     ] {
         let end = internal_term(&definition, end);

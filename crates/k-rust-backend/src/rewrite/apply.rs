@@ -3251,11 +3251,17 @@ fn apply_rhs_alternative(
     // adds no count of its own: at each match it denotes one element of the term bound to it.
     // Asked here, once the successor exists, so that a step that applies to nothing asks
     // nothing: a default-mode run records the reading on this alternative's paths, a strict run
-    // stops here.
+    // stops here. That the rule applies, and that each successor is an element of the built
+    // term, hold in every reading, so work no run answers with (no scope, or a withholding one)
+    // takes the step as built: the term states where every successor lies, the weaker
+    // statement, and only the claim that each of its elements is reached rests on the reading.
     if rhs_term
         .written_application_counted_by_constructor_reading()
         .is_some()
-        && crate::open_point::constructor_one_value_answer(false) != crate::open_point::Answer::Read
+        && crate::open_point::answer(
+            crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            &[crate::open_point::ONE_VALUE],
+        ) == crate::open_point::Answer::Open
     {
         return Ok(RhsAlternativeAttempt::Indeterminate(
             IndeterminateReason::OpenPoint {
