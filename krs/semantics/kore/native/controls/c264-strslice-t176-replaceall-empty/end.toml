@@ -36,11 +36,17 @@ t176-below-length-taken counts 2, and replace("ab", "", "x", 2) is {c("xaxb")};
 t176-1898-holds-taken leaves the count no value, and go no successor, {}; none is {c("xaxbx")}.
 t186's mutants at the count 3 differ from it too (equation "xxxab", not-past-length "xaxb", the
 former policy's rest a residual); c562 and c563 are their killers.
+The count of the c-term (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). Under the two
+descriptions rpa("ab", "", "x") is "xaxbx" and go steps to c("xaxbx"); under
+kk:t400-ctor-functional's at-least-one c's written one-value axiom keeps its at-least part alone, so
+c("xaxbx") may denote {e1, e2}: go's step reaches e1 only in one model and both in another, so no
+pattern list gives the finals in every model, and t400 joins the open set. Under one-value, the
+registry's decided default, the default end is {c("xaxbx")}.
 '''
 
 [[end]]
-open = ["kk:t176-count-empty-needle", "kk:t186-replace-empty-needle"]
+open = ["kk:t176-count-empty-needle", "kk:t186-replace-empty-needle", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("xaxbx"))']
-defaults = { count-empty-needle = "description", replace-empty-needle = "description" }
+defaults = { count-empty-needle = "description", replace-empty-needle = "description", constructor-term-value-count = "one-value" }

@@ -50,12 +50,22 @@ of go and the r-terms, so each is final (kk:t06-final-configuration).
 The end: those four finals, written in ../SCHEMA.md 2.3's normal form of a library collection (a
 convention, not a ruling): a List's nest flattened right-nested, its units dropped, its items in the
 written order, never sorted or merged. So the two spellings of a, b, a are one final,
-r(cat(el(a), cat(el(b), el(a)))), and b, a and a, b are two. No unsettled entry bears: the end is the
-same in every model.
+r(cat(el(a), cat(el(b), el(a)))), and b, a and a, b are two. No unsettled entry bears but
+kk:t400-ctor-functional: under its default the end is the same in every model.
+The count of the r-terms (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). cat's unit law
+bounds only nil, a hooked function already fixed, not r. Under t400's at-least-one r's written
+one-value axiom keeps its at-least part alone, so r(nil) may denote {v1, v2}: go's step reaches v1
+only in one model and both in another, so no pattern list gives the finals in every model, and the
+strict end is open on t400. Under one-value, the registry's decided default, the end is the four
+finals above, the [default_end] below.
 '''
 
 [[end]]
-finals = [
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =[
   '''Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblcat{}(Lblel{}(Lblb{}()), Lblel{}(Lbla{}()))))''',
   '''Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblel{}(Lblb{}())))''',
   '''Lblr{}(Lblcat{}(Lblel{}(Lblb{}()), Lblel{}(Lbla{}())))''',

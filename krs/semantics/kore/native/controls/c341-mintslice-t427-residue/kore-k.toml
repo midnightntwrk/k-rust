@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c341-mintslice-t427-residue.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort 64 with no attribute; constants
@@ -21,6 +22,16 @@
 #   the two literals being one machine integer, so a(0p64) steps to b, and to nothing else, go's rule
 #   being apart from it. b is no rule's left side by the apart axioms, so it is final
 #   (kk:t06-final-configuration). The end is {b} under the registry's default.
+#   The value counts. go, a and b are symbols kk:t400-ctor-functional's reader's test selects
+#   ([ruling.kore] (3)), and the steps above read the one-value axioms of a(0p64) and b, which under
+#   t400's at-least-one stand for their at-least parts alone ((1), (4)); so the generic at-least-one
+#   pair parts the end: one carrier and the same symbols, b denoting two elements, 1 and 2, go = {0},
+#   a(0p64) = {5}, in one model 5 steps to 1 alone and in the other to 2 alone, while every pattern
+#   without \next or \rewrites denotes one set in both (the second rule's right side is a selected term
+#   with a free count). So the strict end is open on kk:t427-mint-literal-width and on t400, and {b} is
+#   the default-mode end under both decided defaults, residue and t400's one-value (the [default_end]
+#   below; until T400REC the strict block carried t427's default as its own `defaults`, the earlier
+#   shape).
 
 [inputs]
 DEF = { "$file" = "c341-mintslice-t427-residue.kore" }

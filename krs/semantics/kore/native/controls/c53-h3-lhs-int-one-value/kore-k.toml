@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c53-h3-lhs-int-one-value.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort N declared with hook{}("INT.Int"), a symbol c at (N, N) and a constant d, the
@@ -18,7 +19,13 @@
 #   the element its literal writes, whatever its spelling. The result d denotes one element by its
 #   one-value axiom (t02 (3)), so the start steps to d and to no other. No c-term is d's element by the
 #   apart axiom, so r does not apply at d, and d is final (kk:t06-final-configuration).
-#   The end: the finals pattern d. No unsettled entry bears: the end is the same in every model.
+#   The end: the finals pattern d. No unsettled entry bears but kk:t400-ctor-functional: under its
+#   default the end is the same in every model.
+#   The count of d (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under t400's at-least-one, d's
+#   written one-value axiom keeps its at-least part alone, so d may denote {d1, d2}: the start's step by
+#   r reaches d1 only in one model and both in another, so no pattern list gives the finals in every
+#   model, and the strict end is open on t400 (the start having two elements would not part it by
+#   itself). Under one-value, the registry's decided default, the end is {d}, the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c53-h3-lhs-int-one-value.kore" }

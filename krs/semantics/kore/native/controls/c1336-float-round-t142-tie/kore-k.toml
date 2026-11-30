@@ -1,0 +1,55 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1336-float-round-t142-tie.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps. KSHAPE3: the
+#   added axioms are go's and c's (apart, one-to-one, no junk); rf, not total, gains no one-value
+#   axiom, so they state nothing of rf(1.000000059604644775390625, 24, 8).
+#   Why this control. c1335's twin at a tie. At c1335's operand the nearer neighbour is the larger one,
+#   so up agrees with nearest-even there and no control tells them apart at roundFloat (FLOATROUND,
+#   KRS). Here the operand lies exactly halfway, and nearest-even takes the even neighbour, the smaller
+#   one, where up takes the larger.
+#   The text: as c1335's, a sort N declared with hook{}("INT.Int") and a sort F with
+#   hook{}("FLOAT.Float"); rf declared with hook{}("FLOAT.round") at (F, N, N) : F, function{}() and no
+#   total{}(), as K's text declares roundFloat (domains.md:1609); a constant go and c of one argument at
+#   F; the one-value axioms of go and every c-term; the apart axiom; and one rewrite axiom,
+#   (1) go => c(rf(1.000000059604644775390625, 24, 8)). No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)): N is Int's domain and F Float's by their sort hooks, and rf passes t405
+#   (2)'s test at (Float, Int, Int) : Float.
+#   The operand. 1.000000059604644775390625 is a literal with no suffix, a binary64 one (domains.md:
+#   1478-1490), and the exact decimal of 1 + 2^-24, a binary64 datum, so the literal's value is that
+#   number. (24, 8) is binary32 (kk:t140-float-ieee-references (1), (7)), whose data next to 1 are 1 and
+#   1 + 2^-23, the significands 2^23 and 2^23 + 1 at the exponent 2^-23. The operand is
+#   (2^23 + 0.5) * 2^-23, exactly halfway between them: no datum of binary32, so the conversion is
+#   inexact, and a tie.
+#   The value of rf(1.000000059604644775390625, 24, 8), per reading of kk:t142-float-inexact-rounding:
+#   under nearest-even, IEEE 754's rounding to nearest with ties to the even significand (t142's
+#   reading), the datum whose significand 2^23 is even, 1.0; under down, the neighbour of smaller
+#   magnitude, 1.0 too; under up, the neighbour of larger magnitude, 1 + 2^-23, exactly
+#   1.00000011920928955078125; under rest, some Float or none per interpretation.
+#   The strict end. (1) is go's one rule; c of a value is final (kk:t02-step-successors,
+#   kk:t06-final-configuration). Under nearest-even and down the end is {c(1.0 at p24x8)}, under up
+#   {c(1.00000011920928955078125 at p24x8)}, and under rest
+#   {c(rf(1.000000059604644775390625, 24, 8))}, the residual absorbed (../SCHEMA.md 2.3, CONDNF). The
+#   readings part the end, so the strict end is open on kk:t142-float-inexact-rounding, and the end under
+#   the decision, float-inexact-conversion = nearest-even, is the first.
+#   The default end. The registry's row float-inexact-conversion decides t142's point at nearest-even,
+#   so the [default_end] is nearest-even's end above. kore.k reads it at roundFloat by the rule
+#   t142-inexact-round-nearest-even (native/kore.k, fRoundBy; FLOATROUND).
+#   What this control tells. Under up (mutation t142-up-taken) the end is
+#   c(1.00000011920928955078125 at p24x8); under rest (t142-rest-taken) the application stays a
+#   residual. down agrees with nearest-even here, so this control does not tell them apart; c1335 does.
+#   Its reference legs record what the Haskell and LLVM backends give at a tie of roundFloat. A backend
+#   that gives 1 + 2^-23 rounds ties away from even, or up, not as the decision.
+
+[inputs]
+DEF = { "$file" = "c1336-float-round-t142-tie.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1336-FLOAT-ROUND-T142-TIE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

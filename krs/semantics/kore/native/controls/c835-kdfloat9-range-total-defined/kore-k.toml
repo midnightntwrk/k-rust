@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c835-kdfloat9-range-total-defined.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); sign, isNaN and
@@ -24,7 +25,7 @@
 #   so its successor is d, which drops no residual of unknown definedness (there is none). d is apart
 #   from go and from every c-term, so no left side holds d and d is final (kk:t06-final-configuration).
 #   The end is {d} under each block:
-#   - Strict (no hypothesis): {Lbld{}()}.
+#   - Strict (no hypothesis): open on kk:t400-ctor-functional (below); in default mode {Lbld{}()}.
 #   - Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: the same: {Lbld{}()}.
 #   What this control tells. Reading the value as 'some or none', the reading t296 rejects (a hook has no
 #   value where its prose states none), would make each application a residual of unknown definedness,
@@ -32,6 +33,13 @@
 #   literals as the infinities they name, so that probe has no rule to edit (retired,
 #   t296-range-total-some-unread). A hook that does not read the literal as the infinity it names keeps
 #   its ticket, KK-WAVE0-S2-FLOAT-RANGE at go's right side.
+#   The count of d (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under
+#   kk:t400-ctor-functional's at-least-one, d's written one-value axiom keeps its at-least part alone, so
+#   d may denote {d1, d2}: the c-term's step by c(X, Y, Z) => d reaches d1 only in one model and both in
+#   another, so no pattern list gives the finals in every model, and the strict end is open on t400.
+#   Under one-value, the registry's decided default, the end is {d}, the [default_end] below. The same
+#   holds of the block under undefined-rhs-does-not-block, whose end {d} rests on one-value as well; a
+#   block with readings states no defaults (expect.ts, END_DEFAULTS), so it keeps {d}.
 
 [inputs]
 DEF = { "$file" = "c835-kdfloat9-range-total-defined.kore" }

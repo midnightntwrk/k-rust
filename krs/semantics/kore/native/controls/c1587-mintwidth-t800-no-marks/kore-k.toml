@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1587-mintwidth-t800-no-marks.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c1582-mintwidth-t800-marks-slice's, with the width sort declared sort SortW{} []: a sort
@@ -25,9 +26,14 @@
 #   one spelling "5".
 #   The step. go is go's left side, and c(5) denotes one element by c's one-value axiom, so go steps to
 #   it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by
-#   the apart axiom, so it is final (kk:t06-final-configuration). The end is {c(5)}, settled, resting on
-#   no reading. A reader that gave a sort with no mark of its own no width at a literal would answer
-#   otherwise here.
+#   the apart axiom, so it is final (kk:t06-final-configuration). The end is {c(5)} under t400's default,
+#   resting on no other reading. A reader that gave a sort with no mark of its own no width at a literal
+#   would answer otherwise here.
+#   The count of c(5) (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under
+#   kk:t400-ctor-functional's at-least-one, c's written one-value axiom keeps its at-least part alone, so
+#   c(5) may denote {e1, e2}: go's step reaches e1 only in one model and both in another, so no pattern
+#   list gives the finals in every model, and the strict end is open on t400. Under one-value, the
+#   registry's decided default, the end is {c(5)}, the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c1587-mintwidth-t800-no-marks.kore" }

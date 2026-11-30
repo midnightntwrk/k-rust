@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c444-inj-ctor-apart.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts S and T, the injection inj with sortInjection{}(), a constant a of S and constants
@@ -20,6 +21,12 @@
 #   and r2's left side d none by the written sentence, so no rule applies and c is final
 #   (kk:t06-final-configuration). The end is {c}. Without t401 (1) whether d and the start share an
 #   element is stated by no sentence, and the answer is the missing fact's.
+#   The count of c (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under
+#   kk:t400-ctor-functional's at-least-one, c's written one-value axiom keeps its at-least part alone, so
+#   r1's right side states a successor in c, not every element: with c = {c1, c2}, the step from
+#   inj(a) reaches c1 only in one model and both in another, so no pattern list gives the finals in
+#   every model, and the strict end is open on t400. Under one-value, the registry's decided default,
+#   the end is {c}, the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c444-inj-ctor-apart.kore" }

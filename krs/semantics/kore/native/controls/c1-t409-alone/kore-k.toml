@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1-t409-alone.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND):
@@ -19,6 +20,12 @@
 #   are the element of b alone, which exists (one, stated), so the result restriction (3) keeps the
 #   instance. The element of b is not in r's left side (a and b share no element, stated), so by the
 #   closure it has no successor and is final (kk:t06-final-configuration). The end is {Lblb{}()}.
+#   The count of b (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under
+#   kk:t400-ctor-functional's at-least-one, b's written one-value axiom keeps its at-least part alone and
+#   nothing else bounds b, so b may denote {b1, b2}: a's step reaches b1 only in one model and both in
+#   another, every pattern denoting the same set in both, so no pattern list gives the finals in every
+#   model and the strict end is open on t400. Under one-value, the registry's decided default (parameter
+#   constructor-term-value-count), the end is {Lblb{}()}, the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c1-t409-alone.kore" }

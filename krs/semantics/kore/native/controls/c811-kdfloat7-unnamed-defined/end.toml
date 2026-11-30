@@ -37,14 +37,22 @@ has no value and go no successor under applied-blocks, {}); neg-infinity's other
 being total and its value at the token one element under every reading. So the strict end is open on
 kk:t145-float-arith-two-formats, and the default end {d} follows from the registry's decided reading
 (row float-arith-mixed-formats, some-value, kcore/open-points.toml).
+The count of d (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). Under t145's no-value
+go has no successor and t400 parts nothing; under some-value the c-term steps by c(X, Y) => d, and
+under kk:t400-ctor-functional's at-least-one d's written one-value axiom keeps its at-least part
+alone, so d may denote {d1, d2}: the step reaches d1 only in one model and both in another, so no
+pattern list gives the finals in every model, and t400 joins the open set. Under one-value, the
+registry's decided default, the default end is {d}. The same holds of the block under
+undefined-rhs-does-not-block, whose end {d} rests on one-value as well; a block with readings states
+no defaults (expect.ts, END_DEFAULTS), so it keeps {d}.
 '''
 
 [[end]]
-open = "kk:t145-float-arith-two-formats"
+open = ["kk:t145-float-arith-two-formats", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ["Lbld{}()"]
-defaults = { float-arith-mixed-formats = "some-value" }
+defaults = { float-arith-mixed-formats = "some-value", constructor-term-value-count = "one-value" }
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]

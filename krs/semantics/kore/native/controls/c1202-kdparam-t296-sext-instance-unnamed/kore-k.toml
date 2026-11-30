@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1202-kdparam-t296-sext-instance-unnamed.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c993-kdundesc-t468-sext-rest's shape, with sx declared with hook{}("MINT.sext") at two sort
@@ -23,9 +24,15 @@
 #   sx and of the c-terms. The right side has a value in every model, so kk:t03-applied-rule-blocks's
 #   point (a rule whose right side has no value) is not met, and its readings agree. No left side holds
 #   the c-term (go and the c-terms are apart), so it is final (kk:t06-final-configuration). The end is
-#   that one final, settled.
+#   that one final under t400's default (below).
 #   What this control tells. It reads a sort-parametric hook K's text describes nowhere at an instance,
 #   the instance's sorts kept in the term. Before KDPARAM kore.k answered KK-WAVE0-S2-PARAM here.
+#   The count of the c-term (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). sx{N, N}(5) is one
+#   element, but under kk:t400-ctor-functional's at-least-one c's written one-value axiom keeps its
+#   at-least part alone, so c(sx{N, N}(5)) may denote {e1, e2}: go's step reaches e1 only in one model
+#   and both in another, so no pattern list gives the finals in every model, and the strict end is open
+#   on t400. Under one-value, the registry's decided default, the end is that one final, the
+#   [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c1202-kdparam-t296-sext-instance-unnamed.kore" }
