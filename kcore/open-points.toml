@@ -509,6 +509,14 @@ status = "decided"
 lean = "Weaker than the default: roundFloat leaves the result open at a zero operand (Hooks.lean:907-908), where the default states the zero of the operand's sign. Fix: give roundFloat at a zero the zero of its sign in the target format."
 
 [[parameter]]
+name = "float-root-zero-sign"
+entry = "kk:t819-float-root-off-domain"
+default = "operand-sign"
+reason = '''The root of 0 is 0, so the question at rootFloat(±0.0, N), N >= 1, is only which zero (kk:t819-float-root-off-domain). A zero's sign says on which side of 0 it stands: the literals write it (row float-zero-literal-sign), --Float flips it (row float-neg-zero), and the zero rows of the other operations keep it (rows float-zero-product-sign, float-round-zero-sign). At odd N the root is an odd, increasing function of the reals, so a number just below 0 has its root just below 0. operand-sign keeps that side: rootFloat(-0.0, 3) is -0.0, and 1.0 /Float rootFloat(-0.0, 3) is the infinity 1.0 /Float -0.0 is (row float-zero-divisor). exact-value-sign would give the positive zero there, and so turn the side of a zero over at an operation that keeps every other number's side. At even N no real number below 0 has a root, so the side gives nothing of its own. operand-sign then keeps the one rule, that a root of a zero is that zero, and agrees with IEEE 754's squareRoot, whose root of -0 is -0 (sqrtFloat(-0.0), as the entry's reading names it). IEEE 754's rootn gives +0 at an even N; that is the one place the default parts from a recommendation of that standard, which FLOAT names only generically (kk:t140-float-ieee-references, settled). Neither backend is measured.'''
+status = "decided"
+lean = "Weaker than the default: sqrtFloat leaves both zeros open (FloatDomain.lean sqrt?, Hooks.lean:954-956), and rootFloat is a parameter of the reading with no value (Hooks.lean:24-27). Fix: give sqrtFloat and rootFloat at a zero that zero."
+
+[[parameter]]
 name = "substr-start-after-end"
 entry = "kk:t170-substr-invalid-indices"
 default = "empty-string"
