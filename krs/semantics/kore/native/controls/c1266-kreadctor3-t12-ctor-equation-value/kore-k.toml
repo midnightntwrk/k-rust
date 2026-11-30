@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1266-kreadctor3-t12-ctor-equation-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts A and K; a constant a of A, constants c and e of K, and k from A to K, no symbol
+#   carrying an attribute; the one-value axioms of a, c, e and k(X); the apart axiom \not(\and(c, e));
+#   the axiom \equals{K, R}(k(a), e), which carries no attribute; and the rewrite axiom e => c. The start
+#   is k(a).
+#   The equation. k(a) = e is a sentence of the theory as written (kk:t12-eq-priority-owise
+#   [ruling.kore], 3rd bullet: an equality that is no equation axiom is a sentence of the theory), and
+#   \equals{K, R}(k(a), e) states that k(a) and e denote one set at every valuation
+#   (introduction-to-matching-logic.tex:880-885). So the start denotes e's element.
+#   The step. e's rule applies at e's element (kk:t02-step-successors [ruling.kore] (1) and (2)), and
+#   the start steps to c's element. At c no rule applies: e => c is the one rule, and c is apart from e
+#   (written). So c is final, and under kk:t400-ctor-functional's default one-value (below) the end is
+#   {c} in every model. No split is made: the one verdict at the start, e's left side against e, and the
+#   one at c, against c, are each decided.
+#   t400's point (as at native/controls/c1660-kdt493new-injective-equated). a, c, e and k carry no
+#   attribute and are declared by symbol sentences at sorts other than SortK, so the reader's test
+#   selects all four ([ruling.kore] (3)). Under one-value each has exactly one value at every argument,
+#   which the written axioms state as well, and the end is {c}. Under at-least-one the at-most part of
+#   each written one-value axiom is an erratum ((1), (4)), and t423 (7)'s limit is met: the result c is
+#   no longer one element. Two models with A = {0}, K = {1, 2, 3}, a = {0}, k(0) = e = {1}, c = {2, 3}:
+#   in one 1 steps to 2 alone, in the other to 3 alone, and nothing else steps. Each satisfies every
+#   kept sentence (the at-least parts, c apart from e, k(a) = e, the rewrite axiom: 1, all of e, has a
+#   successor in c). From the start the finals are {2} in one and {3} in the other, while every pattern
+#   without \next or \rewrites denotes the same set in both, c denoting {2, 3}. So under at-least-one
+#   no end of t423 (5)'s kind exists, t423 (7) rules no other form, and none is stated here: the strict
+#   end is open on t400, and in default mode it is {c}, the [default_end] below.
+#   What this control kills. kore.k reads k(a) = e as an equality of k (rule [t12-ctor-equation-read];
+#   section 6, ctorEquality) and judges it at k(a) as a constructor's equality: a matches a, so k(a)'s
+#   value is e (section 7, writtenVal), and the run is the step above. The mutation
+#   t12-ctor-equation-unread-taken (MUTATIONS.toml) reads no such equation: k(a) stays the start term,
+#   e's left side against it rests on a fact no read sentence states (k(a) and e are stated apart by
+#   none), and the sentence k(a) = e, then read by no reader, keeps the ticket at that split (rule
+#   [t423-condnf-unread]), so the answer is not {c}. Under k-rust-a8's ruling (b) (READCTOR3) the
+#   equation, which the one-value axioms of a, e and k(X) combine with, is counted in the split gate
+#   among the unread (rule [t423-condnf-ctor-combined]); no split is made here, so the gate is not
+#   asked, and the equation gives k(a)'s value all the same.
+
+[inputs]
+DEF = { "$file" = "c1266-kreadctor3-t12-ctor-equation-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1266-KREADCTOR3-T12-CTOR-EQUATION-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
