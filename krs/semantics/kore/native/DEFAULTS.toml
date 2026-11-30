@@ -941,11 +941,12 @@ labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
 # total, domains.md:1069; t34), so where the default names none the text states one value and names
 # none, and the end holds the unnamed application itself, ch(C), Set2List(S), keys_list(M) or
 # values(M) (../SCHEMA.md 2.3, "A value the text names none of"; rules t451-choice-unnamed-member and
-# t451-list-unnamed). These two rules compute the default's end: under value-order no member or
-# listing is named, and they answer the application. They are not the default alone (rest's end is
-# the same, and so is least-first's and greatest-first's away from integers), but at integers
-# least-first and greatest-first name one, and those departures are the mutants below that edit these
-# rules: the row cites them for that reason (LISTRES's judgement; before, KKCOLLQ2b's refusal rules
+# t451-list-unnamed). These rules give the reading-independent residual: the application denotes the
+# end under every reading of t451, value-order's included. The decided default value-order bears only
+# where a run inspects the chosen member or the listing (a conditioned end, SCHEMA 2.3; not yet built),
+# and the defaults mutants (least-first and greatest-first, below) are placed at these rules. The row
+# cites them for that reason, so that the decision stays cited without claiming these rules implement
+# value-order as such (k-rust-a8, 2026-11-30; before, KKCOLLQ2b's refusal rules
 # t451-choice-order-refused and t451-list-order-refused, both gone). What every reading agrees on is
 # computed: none or one member, and values at bindings whose values are pairwise one element. Before
 # KKCOLLQ2b kore.k chose and listed by ../SCHEMA.md 2.3's order of patterns (NDHOOKS, KDCOLL4,
