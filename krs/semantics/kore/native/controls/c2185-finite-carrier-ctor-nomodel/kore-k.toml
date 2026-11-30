@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2185-finite-carrier-ctor-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c2094-nonground-cycle-hooked-sort's, except that T is declared with hook{}("BOOL.Bool")
+#   instead of hook{}("INT.Int"): z and s(T) of T and check(T, T), found and other of P all carry
+#   constructor{}() and are stated by written sentences to have one value at every argument; r1
+#   check(X, X) => found of priority 40, r2 check(X, Z) => other of priority 50. No sentence is an
+#   equation. The start is check(Y, s(Y)), Y an element variable of T.
+#   The carrier. kk:t405-hook-attribute's D, a settled entry, states that a sort declared with
+#   hook{}("BOOL.Bool") is the two values true and false, distinct, and no other ([ruling] D; [ruling.kore]
+#   (3): the literal sentences at "true" and "false" and "no other element" as the one finite disjunction
+#   \or{SortT{}}(\dv{SortT{}}("true"), \dv{SortT{}}("false"))). kk:t103-ctor-hooked-sort is a refusal of
+#   K's frontend, not a sentence of the KORE theory, and none of kk:t396-ctor-attribute-alone's,
+#   kk:t710-ctor-terms-finite's or kk:t711-ctor-cycle-through-inj's statements makes an exception of a
+#   hooked sort (k-rust-a8's ruling of 2026-11-30): the readings add their sentences over that carrier.
+#   The facts. s is one way (no confusion with itself) and z and s are apart (no confusion of two
+#   constructors) under every reading of kk:t396-ctor-attribute-alone: constructors-for-sort and
+#   no-confusion state both at every symbol that carries the attribute; constructors-unless-equated (the
+#   registry's default) withholds them only at a symbol that heads an equation, and none does here;
+#   stated-laws-only withholds them only where a sentence equates the symbol's terms with another side,
+#   and no sentence does. z's term and every s-term have an element: the written one-value sentences
+#   state one value, and under kk:t400-ctor-functional's at-least-one their at-least part stands (t400
+#   [ruling.kore] (1), (4)), which is all the argument below reads.
+#   No model. Choose for each element x of T an element g(x) of s(x) (it has one). Different x have
+#   different g(x), s being one way: an element of s(x) and of s(x') is in s(x and x'), empty unless x
+#   is x' (introduction-to-matching-logic.tex:1017-1027; a symbol applied to the empty set is empty). So g
+#   is one to one from T into T, and T has two elements, so g is onto: z's element is g(x) for some x, an
+#   element of s(x), which the apart fact of z and s denies. Put as a count: z, s(z), s(s(z)), ... are
+#   pairwise distinct (an equation s^i(z) = s^j(z), i < j, gives z = s^(j-i)(z) by injectivity, against
+#   z apart from s), more elements than two. The argument reads no generation and no acyclicity, so it
+#   holds under every reading of kk:t710-ctor-terms-finite and kk:t711-ctor-cycle-through-inj, and the
+#   rules r1 and r2 add sentences to a theory that has no model already. No start has a final in a model
+#   of it. The no model is the meeting of the settled entry's carrier with the facts every reading of the
+#   open points here states, so no point bears (../SCHEMA.md 2.3, "Where a point bears"): the end is
+#   nomodel("kk:t405-hook-attribute") (k-rust-a8's ruling of 2026-11-30: where the readings are jointly
+#   unsatisfiable over the hook's carrier, the answer is no model, never a value).
+#   What kore.k reaches. Its check "no model at a finite hooked carrier" (section 3, rule
+#   [t405-finite-carrier-no-model], read at modelOf before any step) meets s's one-way and valued facts and
+#   z's apart and valued facts with Bool's carrier: nomodel("kk:t405-hook-attribute"). Before it (kore.k at
+#   93b785291f, measured) the run read the cycle Y = s(Y) as apart by t710's default, r1 applying at no
+#   valuation, and answered {other}, the end c2094 gives at Int's carrier, where the theory has a model.
+
+[inputs]
+DEF = { "$file" = "c2185-finite-carrier-ctor-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2185-FINITE-CARRIER-CTOR-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\"))" } }]

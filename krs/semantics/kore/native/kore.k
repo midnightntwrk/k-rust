@@ -3185,6 +3185,91 @@ module KORE-NATIVE
   syntax String ::= unitLawEntry() [function, total, symbol(unitLawEntry)]
   rule unitLawEntry() => "kk:t100-ctor-unit"
   //
+  // ---- no model at a finite hooked carrier (FINCARRIER)
+  //
+  // kk:t405-hook-attribute's D (settled) fixes the carrier of a sort declared with
+  // hook{}("BOOL.Bool") with no sort parameter as exactly the two values true and false, distinct
+  // ([ruling.kore] (3): "no other element" is the finite disjunction \or{S}(\dv{S}("true"),
+  // \dv{S}("false")), a sentence of the theory). It is the one finite carrier D fixes: Int, String,
+  // Float, Bytes and the collections are unbounded, and MINT.MInt is left out of t405 (its reason
+  // (12)), kk:t427-mint-literal-width (1) leaving open whether MInt{N} has an element besides its
+  // machine integers; so no rule here reads an MInt sort. The facts of this section meet that
+  // carrier, whatever source each fact has (a written sentence, or a decided default). At a symbol
+  // c : S1, ..., Sn -> S, declared with no sort parameter, S such a sort and some Si being S itself,
+  // where
+  //   - c is one way (oneWayWhy: a written sentence, or kk:t396-ctor-attribute-alone's default
+  //     constructors-unless-equated, c carrying constructor{}() and heading no equation; the
+  //     other readings of t396 state it too where no sentence equates c's terms),
+  //   - c's term has a value at every argument (valuedAt: a written one-value sentence, the
+  //     defaults of kk:t400-ctor-functional or kk:t397-functional-attribute-alone, or total{}()'s
+  //     at least one), and
+  //   - another symbol d of S whose term has a value is apart from c (apartValued: written, or
+  //     t396's apart fact, both carrying constructor{}() and neither heading an equation),
+  // the theory has no model. Fix each argument of c other than the i-th at an element (no carrier
+  // is empty) and choose for each element x of S an element g(x) of c(..., x, ...), which has one.
+  // Different x have different g(x), c being one way, so g is one to one from the finite set S
+  // into itself, hence onto. d's term has an element (at some argument, the carriers not being
+  // empty); it is some g(x), an element of c's term, which the apart fact denies. Put as a count:
+  // d's element, c applied to it, c applied twice, ... are pairwise distinct, more elements than
+  // two. The argument reads no generation and no acyclicity, so it holds under every reading of
+  // kk:t710-ctor-terms-finite and kk:t711-ctor-cycle-through-inj. Where it holds the run answers
+  // nomodel(kk:t405-hook-attribute) (finCarrierEntry), the settled entry whose carrier the facts
+  // meet, before any step, as "no model under the unit law" does (modelOf, section 5): a theory
+  // has a model or not whatever the start (k-rust-a8's ruling of 2026-11-30: where the readings
+  // are jointly unsatisfiable over the hook's carrier, the answer is no model, never a value).
+  // Control: native/controls/c2185 (the start check(Y, s(Y)) at a sort hooked BOOL.Bool; without
+  // this check kore.k read the cycle and answered {other}, an end of a theory with no model).
+  // Undecided (finOpen): a symbol of such a sort that carries constructor{}() and takes an
+  // argument, where the facts above do not all meet. Under t396's and t710's decided defaults its
+  // terms may still need more than two elements (a recursive constructor with no base apart from
+  // it, whose acyclic terms are infinitely many; a one-way constructor from a larger sort), and
+  // kore.k decides no such meeting: the run answers KK-NOMODEL-FINITE-CARRIER (ticketFinCarrier,
+  // modelOf), never a value. Nullary symbols and the library's hooked operations at Bool, which
+  // carry no constructor{}(), are not read by it. Neither check counts pairwise apart symbols of
+  // no argument against the two elements.
+  syntax Bool ::= finNoModel(Facts)                       [function, total, symbol(finNoModel)]
+                | finNoModelIn(Facts, List)               [function, total, symbol(finNoModelIn)]
+                | finClash(Bool, Facts, KoreSymbolId)     [function, total, symbol(finClash)]
+                | finRec(Map, Map, KoreSymbolId)          [function, total, symbol(finRec)]
+                | finRecDecl(Map, SymDecl)                [function, total, symbol(finRecDecl)]
+                | finSort(Map, KoreSort)                  [function, total, symbol(finSort)]
+                | sortAmong(KoreSort, KoreSorts)          [function, total, symbol(sortAmong)]
+                | finOpen(Facts)                          [function, total, symbol(finOpen)]
+                | finOpenIn(Map, Map, List)               [function, total, symbol(finOpenIn)]
+                | finCtorAt(Map, Map, KoreSymbolId)       [function, total, symbol(finCtorAt)]
+                | finArgDecl(Map, SymDecl)                [function, total, symbol(finArgDecl)]
+  rule finNoModel(facts(Fu, Di, In, At, Sy)) => finNoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule finNoModelIn(_, .List) => false
+  rule finNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(C:KoreSymbolId) L)
+    => finClash(finRec(Sy, At, C), facts(Fu, Di, In, At, Sy), C) orBool finNoModelIn(facts(Fu, Di, In, At, Sy), L)
+  rule finNoModelIn(Fa, ListItem(_) L) => finNoModelIn(Fa, L) [owise]
+  // The facts are read only at a symbol finRec selects (Bool-dispatched), so a text with no such
+  // symbol computes none of them.
+  rule [t405-finite-carrier-no-model]: finClash(true, facts(Fu, Di, In, At, Sy), C:KoreSymbolId)
+    => oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy andBool valuedAt(facts(Fu, Di, In, At, Sy), C)
+       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, C, keys_list(Sy))))
+  rule finClash(false, _, _) => false
+  rule finRec(Sy, At, C:KoreSymbolId) => finRecDecl(At, {Sy:Map [ C ]}:>SymDecl) requires C in_keys(Sy)
+  rule finRec(_, _, _) => false [owise]
+  rule finRecDecl(At, sym(.KoreSortVars, As:KoreSorts, S:KoreSort, _)) => finSort(At, S) andBool sortAmong(S, As)
+  rule finRecDecl(_, _) => false [owise]
+  rule finSort(At, S:KoreSort) => domainSort(At, S, "BOOL.Bool")
+  rule sortAmong(_, .KoreSorts) => false
+  rule sortAmong(S:KoreSort, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => S ==K A orBool sortAmong(S, As)
+  rule finOpen(facts(_, _, _, At, Sy)) => finOpenIn(At, Sy, keys_list(Sy))
+  rule finOpenIn(_, _, .List) => false
+  rule finOpenIn(At, Sy, ListItem(C:KoreSymbolId) L) => finCtorAt(At, Sy, C) orBool finOpenIn(At, Sy, L)
+  rule finOpenIn(At, Sy, ListItem(_) L) => finOpenIn(At, Sy, L) [owise]
+  rule finCtorAt(At, Sy, C:KoreSymbolId) => symHas(At, C, #token("constructor", "KoreId")) andBool finArgDecl(At, {Sy:Map [ C ]}:>SymDecl)
+    requires C in_keys(Sy)
+  rule finCtorAt(_, _, _) => false [owise]
+  rule finArgDecl(At, sym(.KoreSortVars, `kore'Sorts`(_:KoreSort, _:KoreSorts), S:KoreSort, _)) => finSort(At, S)
+  rule finArgDecl(_, _) => false [owise]
+  syntax String ::= finCarrierEntry()  [function, total, symbol(finCarrierEntry)]
+                  | ticketFinCarrier() [function, total, symbol(ticketFinCarrier)]
+  rule finCarrierEntry() => "kk:t405-hook-attribute"
+  rule ticketFinCarrier() => "KK-NOMODEL-FINITE-CARRIER"
+  //
   // kk:t464-total-attribute-alone, parameter total-attribute-meaning, default at-least-one. The
   // reading's statement: total{}() on a symbol that carries no function{}() "states that every
   // application of it has at least one value: axiom{R} \ceil{S, R}(f(X1:S1, ..., Xn:Sn)) at the
@@ -3782,10 +3867,11 @@ module KORE-NATIVE
   // t711's statements makes an exception of a hooked sort. kk:t405-hook-attribute's D fixes the
   // carrier, and the decided defaults add their sentences over it; where the two together have no
   // model the answer is no model, never this ticket. So the cycle is read there as anywhere
-  // (native/controls/c2094, c2184). kore.k does not test that joint satisfiability: a text whose
-  // hooked carrier cannot hold its constructors' finite terms with no confusion (a finite carrier
-  // under a recursive constructor) has no model, and kore.k reads the cycle there too and gives
-  // the end it gives where the theory has one, not nomodel.
+  // (native/controls/c2094, c2184). The run never reaches a cycle at a finite hooked carrier under
+  // a recursive constructor with a base apart from it: that theory has no model, and modelOf
+  // answers nomodel before any step (section 3, "no model at a finite hooked carrier"; c2185); a
+  // constructor with an argument at such a carrier that check does not decide answers its ticket
+  // there too (finOpen).
   // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols) of result sort S carries
   // constructor{}() and heads an equation (equatedSym, the facts' first Set).
   rule cycSortClean(.List, _, _, _, _) => true
@@ -4146,7 +4232,18 @@ module KORE-NATIVE
   syntax KItem ::= ioResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ioResultBy)]
   rule <k> ioResultBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(t770ClashEntry()) </answer>
-  rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => finResultBy(finNoModel(cxFa(Cx)), Cx, S, P) </k>
+  // Then the facts against a finite hooked carrier (section 3, "no model at a finite hooked
+  // carrier"), which read the facts alone too: nomodel(kk:t405-hook-attribute) where they meet it,
+  // the ticket where a constructor of such a sort is read by neither (finOpen), else the run.
+  syntax KItem ::= finResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finResultBy)]
+                 | finOpenBy(Bool, Ctx, KoreSort, KorePattern)   [symbol(finOpenBy)]
+  rule <k> finResultBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(finCarrierEntry()) </answer>
+  rule <k> finResultBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> finOpenBy(true, _, _, _) => .K </k>
+       <answer> _ => unsupported(ticketFinCarrier()) </answer>
+  rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
