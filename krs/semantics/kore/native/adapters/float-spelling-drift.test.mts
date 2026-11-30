@@ -101,10 +101,44 @@ describe("kore.k's Float spelling and the binding's", () => {
     // NaN and infinity: not checked against kore.k (kept as written; kore.k leaves them open).
     expect(notChecked.every((s) => s.endsWith("(nan)") || s.endsWith("(infinity)"))).toBe(true);
     expect(notChecked.length).toBeGreaterThan(0);
-    // Past-range literals: the binding refuses them, never respells them (until e1's writer spells them as kore.k).
-    expect(pastRange.length).toBeGreaterThan(0);
+    // Past-range literals in an end hold kore.k's one spelling (KDFLOATCANON): the binding either
+    // refuses it (above-range) or spells it as itself (checked above). No refusal is required: the
+    // test's job is agreement, which a binding that spells them meets or fails.
     console.log(`float drift: ${checked.length} finite checked; not checked against kore.k (NaN, infinity): ${notChecked.join(", ")}; past-range kept as written: ${pastRange.join(", ")}`);
   });
+
+  // Past-range source literals and kore.k's spelling of each (KDFLOATCANON, rule
+  // t90-out-of-range-canonical-spelling): where the binding spells the source literal, its spelling
+  // must be kore.k's; where it refuses, the refusal must be above-range. A control's pin reads kore.k's
+  // string from that control's end (the `at`-th Float \dv of the first final of `block`) and checks
+  // that the source is a Float \dv of its text; the literal reading has no control and pins kore.k's
+  // string as measured (krust krun of kore.k on a copy of c836's text with the literal changed).
+  const PAST_RANGE: ({ id: string; block: "end" | "default_end"; at: number; source: string } | { source: string; kore: string })[] = [
+    { id: "c831-kdfloat8-range-one-value", block: "end", at: 0, source: "1.0e39f" },
+    { id: "c831-kdfloat8-range-one-value", block: "end", at: 1, source: "-1.0e309" },
+    { id: "c833-kdfloat8-range-match-number", block: "default_end", at: 0, source: "1.0e39f" },
+    { id: "c836-kdfloat10-threshold-one-value", block: "end", at: 0, source: "340282356779733661637539395458142568448.0f" },
+    { id: "c1991-kdfloatcanon-t90-range-fraction", block: "end", at: 0, source: "340282356779733661637539395458142568448.5f" },
+    { id: "c1992-kdfloatcanon-t90-range-cancel-sign", block: "end", at: 0, source: "-3402823567797336616375393954581425684485.0e-1f" },
+    { source: "340282356779733661637539395458142568448.00f", kore: "340282356779733661637539395458142568448.0p24x8" },
+  ];
+  for (const p of PAST_RANGE) {
+    const label = "id" in p ? `${p.id} ${p.block}[${p.at}]` : "literal reading";
+    test(`past-range ${p.source} (${label}): the binding refuses it or spells it as kore.k`, () => {
+      let kore: string;
+      if ("id" in p) {
+        const c = controls.find((x) => x.id === p.id)!;
+        expect(c).toBeDefined();
+        expect(floatDvs(JSON.parse(b.parseKoreDefinitionNative(c.def).toJson()), c.sorts).map((d) => d.value)).toContain(p.source);
+        const e = Bun.TOML.parse(fs.readFileSync(path.join(native, "controls", p.id, "end.toml"), "utf8")) as any;
+        const blk = p.block === "end" ? e.end[0] : e.default_end;
+        kore = floatDvs(JSON.parse(b.parseKoreNative(blk.finals[0]).json), c.sorts)[p.at].value;
+      } else kore = p.kore;
+      const r = floatText(p.source);
+      if ("text" in r) expect(r.text).toBe(kore);
+      else expect(r.refused).toBe("above-range");
+    });
+  }
 
   test("c322: at the tie literal the binding rounds to even where kore.k gives no value (krust-float-reader-kore-k-differences)", () => {
     const c = controls.find((x) => x.id === "c322-floatslice-literal-tie")!;
