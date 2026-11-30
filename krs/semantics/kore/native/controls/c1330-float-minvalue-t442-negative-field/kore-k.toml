@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1330-float-minvalue-t442-negative-field.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps. KSHAPE3: the
+#   added axioms are go's, d's and c's (apart, one-to-one, no junk); mv, not total, gains no one-value
+#   axiom, so they state nothing of mv(53, -1).
+#   Why this control. n1's row h:FLOAT.minValue had no program (REFFILL, e5, 2026-11-30): no text of the
+#   corpus applied FLOAT.minValue. This is the first, at a point of kk:t442-float-nonpositive-format-field,
+#   an entry ruling the row, so the reference legs can record an answer there.
+#   The text: a sort N declared with hook{}("INT.Int") and a sort F with hook{}("FLOAT.Float"); mv
+#   declared with hook{}("FLOAT.minValue") at (N, N) : F, function{}() and no total{}(), as K's text
+#   declares minValueFloat (domains.md:1626); constants go and d, and c of one argument at F; the
+#   one-value axioms of go, d and every c-term; the apart axioms; and two rewrite axioms, neither with a
+#   priority attribute, so of one priority: (1) go => c(mv(53, -1)) and (2) go => d. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)): N is Int's domain and F Float's by their sort
+#   hooks, and mv passes t405 (2)'s test at the sorts K's text states FLOAT.minValue at,
+#   (Int, Int) : Float.
+#   The value of mv(53, -1). The exponent width -1 is not positive: kk:t442-float-nonpositive-format-field's
+#   point, unsettled (readings productions, prose-form, no-value, some-value, rest). Its zero-field
+#   readings (productions, prose-form) part only at a zero field; at a negative one each names no format.
+#   The registry decides the point (parameter float-format-nonpositive-field, default no-value, t442's
+#   [default]): minValueFloat at a field that is not positive has no value.
+#   The strict end. Under no-value mv(53, -1) denotes nothing, so c of it denotes nothing
+#   (kk:t10-fn-innermost (2)) and (1) gives go no successor; (2) gives go the successor d, which is final
+#   (kk:t02-step-successors, kk:t06-final-configuration): {d}. Under some-value or rest, mv(53, -1) is
+#   some Float or none per interpretation, and the end adds c of it: {c(mv(53, -1)), d}, the residual
+#   absorbed (../SCHEMA.md 2.3, CONDNF). The readings part the end, so the strict end is open on
+#   kk:t442-float-nonpositive-format-field, and the end under the decision is {Lbld{}()}. (1) and (2)
+#   are of one priority, so kk:t03-applied-rule-blocks's question does not arise.
+#   The end kore.k gives today: unsupported("KK-WAVE0-S2-HOOK"). kore.k's hook table holds no row for
+#   FLOAT.minValue (native/HOOK-PLAN.md, "Left": tickets at minValue and at t442's field), so the
+#   application on (1)'s right side answers the interim ticket of a hook kore.k does not read. When
+#   kore.k reads FLOAT.minValue, this end becomes the strict open on kk:t442-float-nonpositive-format-field
+#   with a [default_end] of {Lbld{}()} under float-format-nonpositive-field = no-value.
+#   What this control tells. Its reference legs record what the Haskell and LLVM backends give at
+#   minValueFloat(53, -1). A backend that gives some Float there takes some-value or rest, not the
+#   decision.
+
+[inputs]
+DEF = { "$file" = "c1330-float-minvalue-t442-negative-field.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1330-FLOAT-MINVALUE-T442-NEGATIVE-FIELD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }]
