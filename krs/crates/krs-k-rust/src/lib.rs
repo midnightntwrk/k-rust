@@ -727,7 +727,17 @@ fn compile_loaded_definition_with(
         kompile::CompileOptions {
             backend,
             kore_width: options.kore_width,
-            default_claims_to_all_path: false,
+            // A claim that neither it nor its module marks one-path or all-path
+            // (from Definition IR only a `raw_k!` claim: the adapter writes the
+            // attribute on every structured claim; a definition loaded from K text
+            // may hold any) has no claim type in its K text
+            // (kk:t230-claim-reading (d)), and its KORE carries the type only in the
+            // name of the modality alias around its right side ([ruling.kore] (1)).
+            // Without the alias the sentence states no reachability at all, so the
+            // claim is written with the all-path alias, the registry's decided
+            // reading `claim-all-path` of `claim-without-path-attribute`, and lists
+            // that reading, which its proof records (strict mode stops at it).
+            default_claims_to_all_path: true,
             // upstream k-rust/krypto-hook-namespace (fixed): `Some` replaces the
             // target's default namespaces rather than extending them, so this is
             // the default list (`CompilationBackend::default_hook_namespaces`, on

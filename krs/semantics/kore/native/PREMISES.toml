@@ -183,11 +183,12 @@ t493-criterion-premise-unread = ["defaults"]
 t493-criterion-and-unread = ["defaults"]
 t493-criterion-forall-unread = ["defaults"]
 t396-constructors-for-sort-taken = ["defaults"]
+t396-stated-laws-only-taken = ["defaults"]
 t801-injective-word-taken = ["defaults"]
 # kk:t396-ctor-attribute-alone's no-confusion has no mutation and so no entry: no in-place edit of
-# kore.k expresses it (native/UNMUTATED.toml). Its stated-laws-only (the pairwise criterion) has
-# none either since KCore's rel53: equatedOf's items name heads alone (MUTATIONS.toml,
-# t396-constructors-for-sort-taken).
+# kore.k expresses it (native/UNMUTATED.toml). Its stated-laws-only (the pairwise criterion), with
+# no mutation from KCore's rel53 while equatedOf's items named heads alone, is
+# t396-stated-laws-only-taken since KDT396READ, over the facts' equatedPair and equatedVar items.
 t397-stated-laws-only-taken = ["defaults"]
 t397-functional-instance-unread = ["defaults"]
 t397-functional-instance-off-relation-inj-unread = ["defaults"]
@@ -388,6 +389,9 @@ t90-out-of-range-literal-rest-taken = ["defaults"]
 # changed no baseline run. float-literal-range-host-read is retired too: its rule is gone, and the
 # host's overflow value at binary32 and binary64 is the decided infinity, no misunderstanding.
 t90-out-of-range-hook-arg-unread = ["hooks"]
+# KDFLOATCANON: a past-range literal written back in its one spelling (the exact decimal and pNxM),
+# as hooks' "a value is written back in its one spelling" for Int; a8's ruling with e1 (t90 (2)-(3)).
+t90-out-of-range-canonical-spelling-unread = ["hooks"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
