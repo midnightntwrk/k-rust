@@ -27,10 +27,21 @@ among it. The sentence it stands for, if it stands for one, is the symbol's func
 sort-parametric: it holds at every instance, on the relation or off it, since nothing in it names a
 subsort. Whether the attribute states it is t397's open point (4), which the registry decides at its
 default functional-axiom (parameter functional-attribute-meaning). Under functional-axiom
-inj{S, T}(a) is one element by the text's own attribute, not by a written pair's sentences, so
-t413 [ruling] (4) (a reader that gives an unwritten pair a written pair's one element per element
-states more than the text) does not bite: t413's text carries sortInjection{}() alone. Under
-stated-laws-only the attribute states nothing, and no sentence bounds inj{S, T}(a).
+inj{S, T}(a) is one element.
+Why kk:t413-inj-no-subsort-pair [ruling] (4) does not forbid this. (4) forbids carrying a written
+subsort pair's conventions (one element per element, injectivity, coherence, distinctness) over to
+a pair the text does not write: at a written pair those sentences come from the subsort relation
+(the written subsort axiom and the conventions keyed on its pairs, t413 [ruling] (5)), and off the
+relation that source is absent, so a reader that gives them there states more than the text. The
+one element here has another source: functional{}() is the text's own attribute, written on the
+declaration of inj{From, To}, and under t397's default it states the functional axiom at every
+instance of that declaration (kk:t397-functional-attribute-alone (1) through
+kk:t454-sort-parametric-hook-signature (1)), whether the instance's pair is on the relation or off
+it. Nothing is borrowed from a written pair: no subsort pair is written, and the injectivity,
+coherence and distinctness conventions stay unread at (S, T). t413's own text carries
+sortInjection{}() alone, so there no sentence and no attribute states the one element, and (4)
+keeps it unstated. Under stated-laws-only the attribute states nothing, and no sentence bounds
+inj{S, T}(a).
 The default run. kore.k computes the decided defaults in every run (KDEFAULTS): go steps to
 c(inj{S, T}(a)), the value of inj{S, T}(a) being the injection of a's value, written as the
 application. It has no successor: the one rule's left side go and a c-term are apart by the written

@@ -151,7 +151,8 @@ labels = ["KORE-NATIVE.t396-one-way", "KORE-NATIVE.t396-apart"]
 # (c131-kd400-t397-functional-unselected) at a symbol applied at no sort arguments, and
 # t397-functional-instance-unread (c1259-kdt397inst-t397-functional-instance) at an instance;
 # t397-functional-instance-off-relation-inj-unread
-# (c1258-kdt397inj-t397-functional-inj-off-relation) at an injection's instance off the subsort
+# (c1258-kdt397inj-t397-functional-inj-off-relation; c1264-kdt397inj-t397-functional-inj-several
+# where the text declares several injection symbols) at an injection's instance off the subsort
 # relation (T397INJ).
 [[default]]
 entry = "kk:t397-functional-attribute-alone"
