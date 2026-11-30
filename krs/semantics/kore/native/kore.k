@@ -6798,7 +6798,13 @@ module KORE-NATIVE
   rule evFnUnit(unitLaw(_), _, _, _, _, _) => evStop(unsupported(ticketUnitFn()))
   rule evFnUnit(unitOther, _, _, _, _, _) => evStop(unsupported(ticketUnitShape()))
   rule evFnUnit(unitUndeclared, _, _, _, _, _) => evStop(unsupported(ticketUnitUndeclared()))
-  rule evApp(otherKind, _, _, _, _, _) => evStop(unsupported(ticketEqS1()))
+  // A symbol ev does not read (no constructor, no function, no hook h1Sym passes: a hook kore.k
+  // reads nowhere, or one at a signature its table does not pass, kk:t207-hook-result-sort's
+  // point): the construct the gate names at a rule's right side or the start (appGate, section
+  // 10), wherever it stands. One construct answers one ticket wherever it stands (k-rust-a8's
+  // ruling, 2026-11-30: a ticket names what is missing, not where it was met); before KDONETICKET,
+  // KK-EQ-S1 in an equation's premise or right side.
+  rule [one-ticket-app]: evApp(otherKind, Cx, _, _, F:KoreSymbolId, _) => evStop(unsupported(gateTicket(appGate(cxSy(Cx), cxAt(Cx), F))))
   syntax EvRes ::= evCtor(KoreSymbolId, EvArgs)                    [function, total, symbol(evCtor)]
                  | evApply(Ctx, Map, List, KoreSymbolId, EvArgs)   [function, total, symbol(evApply)]
   rule evCtor(F:KoreSymbolId, argVals(Vs)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
@@ -7159,7 +7165,14 @@ module KORE-NATIVE
   rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
     => argsJd(Cx, Sg, Stk, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))
     requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
-  rule jdgEq(_, _, _, _, _) => eqStop(evStop(unsupported(ticketEqS1()))) [owise]
+  // An argument pattern ctorTerms does not read: the construct the gate names in a rule's left side
+  // (lhsGates, the walk of ctorTerm's forms), wherever it stands (k-rust-a8's ruling, 2026-11-30):
+  // a function symbol KK-WAVE0-S2-FN-LHS, a hooked one -HOOK-LHS, a \dv of no domain read -DV-LHS,
+  // a sort-parametric one -PARAM, a connective -SIDE. Before KDONETICKET, KK-EQ-S1.
+  rule [one-ticket-arg]: jdgEq(Cx, _, _, eqn(_, _, Ts:KorePatterns, _, _, _), _)
+    => eqStop(evStop(unsupported(gateTicket(lhsGates(cxSy(Cx), cxAt(Cx), Ts)))))
+    requires notBool ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
+  rule jdgEq(_, _, _, _, _) => eqStop(evStop(unsupported(ticketEqS1()))) [owise]   // an EqAx other than eqn (hookEqFalse)
   rule argsJd(_, _, _, _, acc(_, B, C, _)) => eqFails requires B orBool C
   rule argsJd(_, _, _, _, acc(_, false, false, why(A:Answer))) => eqStop(evStop(A))
   rule argsJd(Cx, Sg, Stk, P:KorePattern, acc(Th, false, false, noWhy)) => eqOf(conj(Cx, Sg, Stk, Th, conjOf(P)))
@@ -8341,8 +8354,13 @@ module KORE-NATIVE
   rule rhsAppGate(true, _, _, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)   // an H1 hook at a passing signature
   rule rhsAppGate(false, true, _, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)
   rule rhsAppGate(false, false, true, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)
-  rule rhsAppGate(false, false, false, Sy, At, F:KoreSymbolId, _, _)
-    => addGate(hookIs(At, F, "INT.add"), Sy, At, F)
+  rule rhsAppGate(false, false, false, Sy, At, F:KoreSymbolId, _, _) => appGate(Sy, At, F)
+  // A symbol a right side's walk does not read (no H1 hook at a passing signature, no constructor,
+  // no function): its construct, by appGate, the one classification the gate and ev's evApp at
+  // otherKind (section 7, rule one-ticket-app) both call, so the symbol answers one ticket in a
+  // rule's right side, the start, and an equation's premise or right side.
+  syntax Gate ::= appGate(Map, Map, KoreSymbolId) [function, total, symbol(appGate)]
+  rule appGate(Sy, At, F:KoreSymbolId) => addGate(hookIs(At, F, "INT.add"), Sy, At, F)
   // INT.add by its attribute and no H1 hook: its signature fails t405 (2)'s test, H0's answer kept.
   // Another symbol, an H1 hook at a failing signature among them, is named by its declaration
   // (symGate). (H0's argument not written as a \dv, ticketAddArg here, is evaluated since H1.)
@@ -8569,6 +8587,12 @@ module KORE-NATIVE
   syntax EvRes ::= evOther(Ctx, Bool, KorePattern)     [function, total, symbol(evOther)]
                  | dvValue(DvLit, KoreSort, KoreString) [function, total, symbol(dvValue)]
   rule evOther(Cx, true, \dv { S:KoreSort } ( L:KoreString )) => dvValue(litOf(cxAt(Cx), S, L), S, L)
+  // An application with sort arguments that no evParam rule reads (section 16): the construct the
+  // gate names at a rule's right side or the start (rhsParamGate, whose reading rules have
+  // evParam's conditions, so here its [owise]), wherever it stands (k-rust-a8's ruling,
+  // 2026-11-30; before KDONETICKET, KK-EQ-S1 in an equation's premise or right side).
+  rule [one-ticket-param]: evOther(Cx, _, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns))
+    => evStop(unsupported(gateTicket(rhsParamGate(cxSy(Cx), cxAt(Cx), `kore'App`(F, `kore'Sorts`(S, Ss), Ps), true))))
   rule evOther(_, _, _) => evStop(unsupported(ticketEqS1())) [owise]
   rule dvValue(dvLitInt(I), S:KoreSort, _) => vals(ListItem(intDv(S, I)))
   rule dvValue(dvLitBool(B), S:KoreSort, _) => vals(ListItem(boolDv(S, B)))
