@@ -1,0 +1,40 @@
+[]
+module C2182-CHOICEEQ2-T716-KEQ-BOUND-KEY
+  sort SortS{} []
+  // K and KItem, by the names t405 [ruling.kore] (2) gives them
+  sort SortK{} []
+  sort SortKItem{} []
+  // Range by its KORE name (kk:t798); its constructor carries both marks of K's RangeMap:Range
+  sort SortRange{} []
+  // B and N are Bool's and Int's domains by their sort hooks; R is RangeMap's by its sort hook, its element elem at (Range, KItem)
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortR{} [concat{}(Lblrcat{}()), element{}(Lblelem{}()), hook{}("RANGEMAP.RangeMap"), unit{}(Lblrunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("RangeMap:Range")]
+  // c, one Bool; kseq and dotk, a K sequence and the empty one
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  // rcat, elem, runit and ch are RANGEMAP.concat, RANGEMAP.elementRng, RANGEMAP.unit and
+  // RANGEMAP.choice by their hooks, ch declared as K's library declares choice (function only); their
+  // names say nothing
+  hooked-symbol Lblrcat{}(SortR{}, SortR{}) : SortR{} [function{}(), hook{}("RANGEMAP.concat")]
+  hooked-symbol Lblelem{}(SortRange{}, SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng")]
+  hooked-symbol Lblrunit{}() : SortR{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), total{}()]
+  hooked-symbol Lblch{}(SortR{}) : SortKItem{} [function{}(), hook{}("RANGEMAP.choice")]
+  // eqk is KEQUAL.eq by its hook, at (K, K) : B, as K's text declares ==K (domains.md:2325)
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), functional{}(), hook{}("KEQUAL.eq"), total{}()]
+  // the subsort pairs N < KItem and Range < KItem; no sort is below N or Range
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortRange{}, SortKItem{}} (From:SortRange{}))) [subsort{SortRange{}, SortKItem{}}()]
+  // c: one value, no confusion
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}), Lblc{}(Y0:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}))) [constructor{}()]
+  // every kseq-term and dotk denote one element; kseq is one way
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{} \implies{SortK{}} (\and{SortK{}} (kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}} (X1:SortK{}, Y1:SortK{}))) []
+  // eqk: one value
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbleqk{}(K0:SortK{}, K1:SortK{}))) [functional{}()]
+endmodule []

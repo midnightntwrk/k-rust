@@ -3487,6 +3487,16 @@ module KORE-NATIVE
   // t764-representations-taken (the condition disabled, so the same-head rule takes them apart); maps
   // has no model in every text importing ARRAY, not at the pair, and is no edit of this rule.
   rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]
+  // RANGEMAP.choice at a range map binding two or more keys, compared with a term (lane CHOICEKEYS;
+  // kk:t716-rangemap-choice-which-key, under its decided default rest and t469's choice-key; section
+  // 12 (d), rmChMatch): the unnamed application ch(M) denotes, in each interpretation, one of the keys
+  // M binds (t716 (2), (7)), so it is apart from every term that is no key M binds, and two of them,
+  // at maps M1 and M2, are apart where no key is bound by both, and one element where M1 and M2 are
+  // one range map (t716 (3)). Where neither holds the verdict rests on which key the interpretation
+  // chooses (undecided, silentAnswer, as at any unnamed value). Taken before the rules above it reads
+  // the map from ch(M)'s own argument, a range map term the evaluation wrote (rmShown), and the other
+  // side as an Int key (rmKey); any other pair is left to them.
+  rule [t716-choice-keys-match]: match(Fa, P:KorePattern, T:KorePattern) => rmChMatch(Fa, rmChSide(Fa, P), rmChSide(Fa, T)) requires rmChPair(Fa, P, T) [priority(42)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
@@ -3900,7 +3910,8 @@ module KORE-NATIVE
   // final is false: done of the empty set names that no state exists, a decided end.
   // A final holds an element no datum names where it holds, at any depth, an application that is
   //   - marked a residual in the readings (pResid, section 7, residual: [t13-rest], a hook's rest
-  //     through hookRestBy, t409's classes), of either definedness; or
+  //     through hookRestBy, t409's classes), whatever its mark (resUnnamed's value is one no
+  //     sentence names); or
   //   - an unnamed value: of a function symbol the evaluation reads (unnamedSym, as match reads it,
   //     section 4: a value holds no other application of one), or of an H1 hook whose value at
   //     these arguments is hUnnamed (hookUnnamedAt, as headValueWhy reads it, section 12).
@@ -4247,7 +4258,7 @@ module KORE-NATIVE
   rule dropAt(ListItem(R) Rs, I) => ListItem(R) dropAt(Rs, I) [owise]
 
   rule <k> stepped(Cx, _, Sg, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(steppedWhy(cxFa(Cx), Sg, T, Us)))) ... </k>
-    requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy
+    requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy andBool notBool dropStated(Cx, Sg, T, Us)
   rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
     requires steppedWhy(cxFa(Cx), Sg, T, Us) ==K noWhy andBool notBool pCond in_keys(Sg)
   // A step from T to the successors Us passes where T and each successor is read so (stepValuesWhy,
@@ -4257,13 +4268,14 @@ module KORE-NATIVE
   // successors are the states reached only where R has a value. A successor U holding R denotes
   // nothing exactly where R does, so U is those states in every model. A successor U that does not
   // hold R (a rule c(X) => d whose match binds X to R and whose right side drops X) denotes its
-  // states in every model, also where R has none and no state was reached: the end would be
-  // conditioned on R's definedness, silentAnswer's until the end writer writes that form. So for
-  // go => c(1.0 /Float 0.0), c(X) => d (control c741) the end is {d} where the quotient has a value
-  // and, where it has none, {} under t03's applied-blocks (go's rule applies and gives no
-  // successor, and go is no final configuration, stepEmpty above) and {go} under
-  // undefined-rhs-does-not-block (go's rule failed, no other applies, go is final). Where the
-  // residual stays in every successor nothing changes; a defined residual (resDefined) and an
+  // states in every model, also where R has none and no state was reached: U is reached exactly
+  // where R has a value, the state U under the predicate \ceil(R). Section 5b writes that
+  // conditioned state (rule [t13-rest-dropped]); silentAnswer stands where the condition cannot be
+  // stated (dropStated). So for go => c(root(2.0, 2)), c(X) => d (control c741) the end is {d}
+  // where the root has a value and, where it has none, {} under t03's applied-blocks (go's rule
+  // applies and gives no successor, and go is no final configuration, stepEmpty above) and {go}
+  // under undefined-rhs-does-not-block (go's rule failed, no other applies, go is final). Where the
+  // residual stays in every successor nothing changes; a defined residual (resDefined, resUnnamed) and an
   // unnamed value (hUnnamed, one element by a fact) are not read here. A residual that a right side
   // takes and drops within itself does not reach this point: an equation's argument that is a
   // residual falls to its gap or ticket (apply, termsValuesWhy), an H1 hook's to argTicket, KEQUAL.eq's
@@ -4326,6 +4338,9 @@ module KORE-NATIVE
   rule stepValuesInAll(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(stepValuesIn(Fa, Sg, P), stepValuesInAll(Fa, Sg, Ps))
   rule residStepBy(true, _) => noWhy
   rule residStepBy(false, resDefined(_)) => noWhy
+  // A residual marked resUnnamed is one element in every model (section 7, residual): the
+  // successor holding it denotes one state in every model, and nothing turns on its definedness.
+  rule residStepBy(false, resUnnamed) => noWhy
   rule residStepBy(false, resUnknown) => why(silentAnswer())
   rule residStepBy(_, _) => why(unsupported(ticketUnbuilt())) [owise]
 
@@ -4689,8 +4704,9 @@ module KORE-NATIVE
   syntax Set ::= declSortsOf(SymDecl) [function, total, symbol(declSortsOf)]
   rule declSortsOf(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => listSet(sortList(As) ListItem(R))
   rule declSortsOf(_) => .Set [owise]
-  // Not decided by the state's conditions, and T no residual the readings mark defined (residMatch
-  // reads that one): the match rests on the apart fact of two heads alone, or on an unnamed value,
+  // Not decided by the state's conditions, and T no residual the readings mark defined by its values
+  // (resDefined(Ls): residMatch reads that one; a residual marked resUnnamed names no value, and is
+  // split on as an unnamed value is): the match rests on the apart fact of two heads alone, or on an unnamed value,
   // at T or below a head T shares with L (c26: g(b) against g(f(c)) asks which element f(c) is),
   // or, at two heads an overload axiom relates (section 3b), on what the family's decided policy
   // leaves unstated (rule [t407-overload-equal-covered-only-uncovered], c640); splitVerdict keeps
@@ -4700,7 +4716,8 @@ module KORE-NATIVE
   rule splitTest(Fa, Sg, `kore'App`(G:KoreSymbolId, .KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
     => splitVerdict(`kore'App`(G, .KoreSorts, Gp), S, match(Fa, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts)))
     requires notBool condKnown(condsOf(Sg), S, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts))
-     andBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
+     andBool ((Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
+              orBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnnamed)
   rule splitTest(_, _, _, _, _) => noSplit [owise]
   rule [t423-condnf-verdict]: splitVerdict(L:KorePattern, S:KoreSort, undecided(A:Answer)) => split(L, S, A)
     requires A ==K silentAnswer() orBool A ==K unsupported(ticketUnstated())
@@ -4845,8 +4862,17 @@ module KORE-NATIVE
 
   // The final of a state under conditions ([t423-condnf-final]): the state in the canonical form
   // (section 13), cut by each left side it is cut by (W1), under its predicates (W2).
-  rule condFinal(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAlpha(condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) Ps))
+  rule condFinal(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAlpha(condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) condAbsorbed(T, Ps)))
   rule condFinal(_, _, _, T:KorePattern) => T [owise]
+  // Absorption (../SCHEMA.md 2.3, CONDNF, law 5): a predicate \ceil(R) that a dropped residual left
+  // ([t13-rest-dropped]) is not written beside a state that holds R again under applications, where
+  // the state already denotes nothing wherever R does; so the written final stays a fixed point of
+  // the normal form. No other predicate is a \ceil of a term the state holds (W2's is of an \and).
+  syntax List ::= condAbsorbed(KorePattern, List) [function, total, symbol(condAbsorbed)]
+  rule condAbsorbed(_, .List) => .List
+  rule condAbsorbed(T:KorePattern, ListItem(\ceil { _:KoreSort , _:KoreSort } ( R:KorePattern )) Ps) => condAbsorbed(T, Ps)
+    requires heldIn(R, T)
+  rule condAbsorbed(T:KorePattern, ListItem(P) Ps) => ListItem(P) condAbsorbed(T, Ps) [owise]
   // The variables of a conditioned final, named in the end normal form's way (k-rust-kore's
   // normalizeEnd, crates/k-rust-napi/README.md: each final's variables renamed on its own; SCHEMA
   // 2.3 rules the laws, not the names): VarAlpha0, VarAlpha1, .. in order of first occurrence, the
@@ -4945,6 +4971,83 @@ module KORE-NATIVE
   rule condCutPreds(_, .List, _, Ps) => Ps
   rule condCutPreds(S:KoreSort, ListItem(L:KorePattern) Ns, T:KorePattern, Ps) => condCutPreds(S, Ns, T, condAdd(\not { S } ( condMeet(S, L, T) ), Ps))
   rule condCutPreds(S:KoreSort, ListItem(_) Ns, T:KorePattern, Ps) => condCutPreds(S, Ns, T, Ps) [owise]
+
+  // A residual a step drops ([t13-rest-dropped]; kk:t13-fn-no-equation's rest, the registry's decided
+  // default of function-application-without-equation, and a hook's rest, which reads the same; the
+  // conditioned end of kk:t423-unstated-fact-conditional-end (5) and ../SCHEMA.md 2.3, CONDNF).
+  // Take d => e(f(c)), e(X) => g, f declared function{}() alone and c uncovered (native/controls/
+  // c2080-dropres-residual-dropped). The state T = e(f(c)) holds the residual R = f(c), of unknown
+  // definedness: in each interpretation R is one element or none. Where it is none, T denotes
+  // nothing (an application whose argument denotes nothing denotes nothing), so no state T is
+  // reached. Where it is one element, T is one state, and e(X) => g matches it at X := R without
+  // reading which element R is, so T steps to g. g does not hold R, so g alone would denote g's
+  // element also in the models where no state T is reached: the successor is g under the predicate
+  // \ceil(R), which holds exactly where R has a value (introduction-to-matching-logic.tex:836-845),
+  // and the end is \and{S}(g, \ceil{S', S}(R)), the step's result conditioned on the dropped
+  // application's definedness, one list in every model while what it denotes varies (t423 (5)).
+  // Absorption (CONDNF law 5) does not apply, since g does not hold R; a successor that holds R gets
+  // no \ceil of it, which absorption would drop (c182: e(f(c)) final stays the residual alone).
+  // What the condition rests on. That T is reached only where R has a value holds whichever
+  // reading of kk:t03-applied-rule-blocks the run is under: under undefined-rhs-does-not-block the
+  // step that built T from d already answers silentAnswer (residStepBy), so only applied-blocks and
+  // a start that holds R reach here. Under kk:t13-fn-no-equation's closure-none R has no value and
+  // the run never reaches T; under any-member R is one unnamed element in every model, which kore.k
+  // reads as resting on a one-value fact (t13-any-member-taken, KK-WAVE0-L3-UNSTATED); both part
+  // from this end, so it is the default's end (control c2080's [default_end]).
+  // When it is written: every successor's step values pass (stepValuesWhy), some successor drops an
+  // unknown residual T holds (residsKeptWhy's silentAnswer), T's sort is a state sort the conditions
+  // can be written at, and each dropped residual's head has a declared result sort, the \ceil's
+  // operand sort (stateSort of R). Otherwise the ticket KK-EQ-SILENT stands (the rule above in
+  // section 8). A successor U gets one \ceil per residual of T it does not hold (dropsAt), beside
+  // the predicates and carried cuts of T's own conditions (condCarry); the first condition of a run
+  // makes its queue states under conditions as the first split does (condQueue, condSeen).
+  // This builds the ticket KK-RESID-DROPPED-CONDITIONED-END (native/TICKETS.toml, lane DROPRES).
+  syntax Bool ::= dropStated(Ctx, Map, KorePattern, List) [function, total, symbol(dropStated)]
+                | dropSorted(Map, List, List)             [function, total, symbol(dropSorted)]
+                | residSortedAll(Map, List)               [function, total, symbol(residSortedAll)]
+                | condSortKnown(CondSort)                    [function, total, symbol(condSortKnown)]
+  syntax List ::= dropsAt(List, KorePattern)              [function, total, symbol(dropsAt)]
+                | dropSuccs(Map, List, CondSet, List)     [function, total, symbol(dropSuccs)]
+                | dropCeils(Map, KoreSort, List, List)    [function, total, symbol(dropCeils)]
+  syntax KorePattern ::= residCeil(CondSort, KoreSort, KorePattern) [function, total, symbol(residCeil)]
+  syntax KItem ::= droppedAt(CondSort, Ctx, List, Map, KorePattern, List, List, Set, Set, List) [symbol(droppedAt)]
+  rule dropStated(Cx, Sg, T:KorePattern, Us)
+    => steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy
+       andBool stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us) ==K noWhy
+       andBool condSortKnown(stateSort(cxSy(Cx), T))
+       andBool dropSorted(cxSy(Cx), unknownResids(Sg, T), Us)
+  rule dropSorted(_, _, .List) => true
+  rule dropSorted(Sy, Ds, ListItem(U:KorePattern) Us) => residSortedAll(Sy, dropsAt(Ds, U)) andBool dropSorted(Sy, Ds, Us)
+  rule dropSorted(Sy, Ds, ListItem(_) Us) => dropSorted(Sy, Ds, Us) [owise]
+  rule residSortedAll(_, .List) => true
+  rule residSortedAll(Sy, ListItem(R:KorePattern) Rs) => condSortKnown(stateSort(Sy, R)) andBool residSortedAll(Sy, Rs)
+  rule residSortedAll(_, _) => false [owise]
+  rule condSortKnown(condSortOf(_)) => true
+  rule condSortKnown(_) => false [owise]
+  rule dropsAt(.List, _) => .List
+  rule dropsAt(ListItem(R:KorePattern) Ds, U:KorePattern) => #if heldIn(R, U) #then dropsAt(Ds, U) #else ListItem(R) dropsAt(Ds, U) #fi
+  rule dropsAt(ListItem(_) Ds, U:KorePattern) => dropsAt(Ds, U) [owise]
+  rule dropSuccs(_, _, _, .List) => .List
+  rule dropSuccs(Sy, Ds, conds(S:KoreSort, Ps, Ns, A:Answer), ListItem(U:KorePattern) Us)
+    => ListItem(cst(U, conds(S, dropCeils(Sy, S, dropsAt(Ds, U), Ps), .List, A))) dropSuccs(Sy, Ds, conds(S, Ps, Ns, A), Us)
+  rule dropSuccs(Sy, Ds, C, ListItem(X) Us) => ListItem(X) dropSuccs(Sy, Ds, C, Us) [owise]
+  rule dropCeils(_, _, .List, Ps) => Ps
+  rule dropCeils(Sy, S:KoreSort, ListItem(R:KorePattern) Rs, Ps) => dropCeils(Sy, S, Rs, condAdd(residCeil(stateSort(Sy, R), S, R), Ps))
+  rule dropCeils(Sy, S:KoreSort, ListItem(_) Rs, Ps) => dropCeils(Sy, S, Rs, Ps) [owise]
+  rule residCeil(condSortOf(S2:KoreSort), S:KoreSort, R:KorePattern) => \ceil { S2 , S } ( R )
+  // Not reached: dropStated requires each dropped residual's sort (residSortedAll).
+  rule residCeil(_, S:KoreSort, _) => \top { S } ( ) [owise]
+  rule [t13-rest-dropped]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
+        => droppedAt(stateSort(cxSy(Cx), St), Cx, Rs, Sg, St, Us, Q, Seen, Fs, FL) ... </k>
+    requires dropStated(Cx, Sg, St, Us)
+  rule <k> droppedAt(condSortOf(S:KoreSort), Cx, Rs, Sg, St:KorePattern, Us, Q, _, Fs, FL)
+        => explore(Cx, Rs, Sg, condQueue(S, silentAnswer(), Q) unseen(dropSuccs(cxSy(Cx), unknownResids(Sg, St), conds(S, .List, .List, silentAnswer()), Us), listSet(condQueue(S, silentAnswer(), Q))),
+                   listSet(condQueue(S, silentAnswer(), Q)) |Set listSet(dropSuccs(cxSy(Cx), unknownResids(Sg, St), conds(S, .List, .List, silentAnswer()), Us)), Fs, FL) ... </k>
+    requires notBool pCond in_keys(Sg)
+  rule <k> droppedAt(condSortOf(_), Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, Q unseen(dropSuccs(cxSy(Cx), unknownResids(Sg, St), condCarry(condsOf(Sg), St), Us), Seen),
+                   Seen |Set listSet(dropSuccs(cxSy(Cx), unknownResids(Sg, St), condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>
+    requires pCond in_keys(Sg)
 
   // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
   // the end. Every fork is of one reading, a mark (evNeeds is made by residual's pResid and by
@@ -5049,21 +5152,31 @@ module KORE-NATIVE
   // readings the run is under (pResid, section 8): resUnknown where each interpretation gives none
   // or one element (kk:t13-fn-no-equation's rest, rule [t13-rest], section 7), resDefined(Ls) where
   // every class of a decided default's interpretations gives one element, Ls their values (built
-  // for no default yet). The mark is set by a fork of one reading, which runs the state again with
-  // it (begun, stepAt); apply then gives the residual itself (section 7). The readers that read it:
+  // for no default yet), resUnnamed where the application is defined and its one value is one no
+  // sentence names (kk:t13-fn-no-equation's reading any-member; produced under no decided default,
+  // only by the mutations t13-any-member-taken and c11-any-member-taken at [t13-rest]). resUnnamed
+  // is not resDefined(.List): that would say the value is one of no values, a set with no element,
+  // which no defined application has. The mark is set by a fork of one reading, which runs the state
+  // again with it (begun, stepAt); apply then gives the residual itself (section 7). Of the marks,
+  // resUnnamed is read as defined (no \ceil condition, no split on its definedness: residStepBy,
+  // unknownResids) and as naming no value (namesNone; residMatch has no values to compare, so a
+  // match against it stays undecided and section 5b splits on which element it is, splitTest, as it
+  // does at an unnamed value). The readers that read it:
   //   - stepped (stepValuesWhy): a successor holding a residual of unknown definedness under t03's
   //     applied-blocks denotes nothing exactly where the residual does, and there the rule applies
   //     and gives no successor, so the pattern is the successors in every model and passes; under
   //     undefined-rhs-does-not-block whether the state is final turns on the residual's definedness,
-  //     a conditioned end: silentAnswer. A defined residual passes.
+  //     a conditioned end: silentAnswer. A defined residual (resDefined, resUnnamed) passes.
   //   - stepped (residsKeptWhy): a step from a configuration holding a residual of unknown
   //     definedness to a successor that does not hold it (a match binding dropped by the right
   //     side) gives a state reached only where the residual has a value: silentAnswer.
   //   - every other reader reads it as the application of a symbol with no one-value fact, so a
   //     match against a left side whose head is another symbol (unnamedApart), a \ceil and an
-  //     \equals of it, and an equation's argument fall to their gap or ticket, never to a value.
+  //     \equals of it, and an equation's argument fall to their gap or ticket, never to a value;
+  //     at resUnnamed too, whose one-value fact no sentence writes.
   syntax ResDef ::= "resUnknown"      [symbol(resUnknown)]
                   | resDefined(List)  [symbol(resDefined)]
+                  | "resUnnamed"      [symbol(resUnnamed)]
   syntax EvRes ::= residual(KoreSymbolId, KorePatterns, ResDef) [function, total, symbol(residual)]
   rule residual(F:KoreSymbolId, Vs:KorePatterns, D:ResDef) => evNeeds(pResid(`kore'App`(F, .KoreSorts, Vs)), ListItem(D))
 
@@ -8101,7 +8214,8 @@ module KORE-NATIVE
   // either zero is the positive zero, abs-zero; andBool at false, orBool at true), and kore.k does not
   // read which unnamed argument it is.
   //   ==K (and =/=K) at two arguments of one value each (valuesIn) whose match the matcher's facts
-  // leave undecided, where an unnamed value is held in either (unnHeld): KEQUAL.eq is a function
+  // leave undecided, where an unnamed value is held in either (unnHeld: an H1 hook's, read by
+  // hookUnnamedAt, or ch(M) at a range map of two or more keys, read by rmChUnnamed): KEQUAL.eq is a function
   // declared total (domains.md:2325), so its application is one element, true or false; the facts
   // decide neither, and the unnamed value's datum, which no sentence names, is what an equality of
   // it would need. The value is the unnamed application of ==K (rule t296-keq-unnamed). It is read
@@ -8137,7 +8251,29 @@ module KORE-NATIVE
   rule unnamedArg(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => hookUnnamedAt(h1Sym(Sy, At, G), facts(Fu, Di, In, At, Sy), G, Ps)
   rule unnamedArg(_, _) => false [owise]
-  rule unnHeld(Fa, P:KorePattern) => unnamedArg(Fa, P) orBool unnHeldIn(Fa, P)
+  rule unnHeld(Fa, P:KorePattern) => unnamedArg(Fa, P) orBool rmChUnnamed(Fa, P) orBool unnHeldIn(Fa, P)
+  //   A second unnamed value unnHeld reads (lane CHOICEEQ2): ch(M), ch hooked RANGEMAP.choice at the
+  // library's signature (rmChHead), where ch's value at M is the unnamed application itself. Under
+  // kk:t469-rangemap-element-choice-writings's decided choice-key and kk:t716-rangemap-choice-which-key's
+  // decided rest, at a range map binding two or more keys ch(M) is one key M binds in each
+  // interpretation, the same at every occurrence of M, and no sentence names which (t716 (2), (7)):
+  // one element the text names none of, the value [t716-choice-rest] gives (marker evRangeUnnamed,
+  // which rmOn turns into unnamedValue). ==K of it against a key M binds is then true in the
+  // interpretations that choose that key and false in the others, and KEQUAL.eq is a function declared
+  // total, so the application is one Bool no sentence names: kk:t296-total-silent-hook's unnamed value,
+  // the unnamed application of ==K (rule t296-keq-unnamed), through keqUnnBy's existing path. The fact
+  // is read from rmChoiceBy's own answer at M (M read as t716-choice-one-value reads it, rmShown, the
+  // facts alone), never from ch's name or a second statement of the key count, so a mutation of that
+  // answer (another key, a range, no value) changes this fact at once, as hookUnnamedAt's fact follows
+  // hookValue's. Where ch(M) is not unnamed (.RangeMap, one key, M not shown) it is false and the
+  // matcher's answer stands (keqBy).
+  syntax Bool ::= rmChUnnamed(Facts, KorePattern)         [function, total, symbol(rmChUnnamed)]
+                | rmChUnnamedBy(Bool, Facts, KorePattern) [function, total, symbol(rmChUnnamedBy)]
+  rule rmChUnnamed(Fa, P:KorePattern) => rmChUnnamedBy(rmChHead(Fa, P), Fa, P)
+  rule rmChUnnamedBy(false, _, _) => false
+  rule [t716-choice-keq-unnamed]: rmChUnnamedBy(true, Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(M:KorePattern, .KorePatterns)))
+    => rmChoiceBy(rmFactsCx(Fa), rmShown(noWhy, Fa, M)) ==K evRangeUnnamed
+  rule rmChUnnamedBy(_, _, _) => false [owise]   // rmChHead holds of a one-argument application only: none reaches it
   rule unnHeldIn(Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => unnHeldAll(Fa, Ps)
   rule unnHeldIn(_, _) => false [owise]
   rule unnHeldAll(_, .KorePatterns) => false
@@ -8517,8 +8653,8 @@ module KORE-NATIVE
   // same value. So both classes give the unnamed application itself, one element (unnamedValue, as
   // kk:t14-total-no-equation's shape gives an uncovered function: hUnnamed, rules
   // [t475-json2string-unnamed] and [t795-json2string-converted]). syntax, t795's text-reading mutant
-  // t795-syntax-taken, gives no value at t795's class (hNoValue). rest (a residual, hRest) is no
-  // mutant: where nothing inspects the application its end is converted's (measured at c1531).
+  // t795-syntax-taken, gives no value at t795's class (hNoValue). rest, t795-rest-taken, is a residual
+  // (hRest): converted's end where nothing inspects it (c1531), told apart where a step drops it (c1880).
   // A text whose only addition to the JSON sort is a subsort production from a sort with a constructor
   // of its own, syntax JSON ::= Foo with syntax Foo ::= foo(), is kk:t803-json-sort-subsort-only's
   // point: a subsort production is no constructor production of result sort JSON (t803 (2)), and the
@@ -11084,7 +11220,15 @@ module KORE-NATIVE
     requires W =/=K noWhy
   rule headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
     => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
-    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F)
+    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F) andBool notBool rmChGuarded(facts(Fu, Di, In, At, Sy), F)
+  // RANGEMAP.choice at a range map binding a key (lane CHOICEKEYS): one value, the key the
+  // interpretation chooses (kk:t469-rangemap-element-choice-writings's decided choice-key, "one of the
+  // keys M binds, the same at every occurrence of M"; kk:t716-rangemap-choice-which-key (7) at two or
+  // more), read as the range map's guarded fact below is, M through rmShown; at .RangeMap or a term
+  // rmShown does not read, oneValueWhy's answer stands.
+  rule [t716-choice-one-value]: headGuard(W, false, Fa, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, .KorePatterns))
+    => rmChGuardBy(W, rmShown(W, Fa, M))
+    requires W =/=K noWhy andBool rmChGuarded(Fa, F)
   rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
     => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))
     requires W =/=K noWhy andBool rmGuarded(Fa, F)   // the range map's guarded fact, below
@@ -11135,6 +11279,11 @@ module KORE-NATIVE
     => c1Sym(Sy, At, F) andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool hookOf(At, F) ==String "RANGEMAP.concat")
   rule rmGuardBy(_, decItems(_)) => noWhy
   rule rmGuardBy(W, _) => W [owise]   // no value, or the guard not shown (a decStop)
+  syntax Bool ::= rmChGuarded(Facts, KoreSymbolId) [function, total, symbol(rmChGuarded)]
+  syntax Why  ::= rmChGuardBy(Why, Dec)            [function, total, symbol(rmChGuardBy)]
+  rule rmChGuarded(facts(_, _, _, At, Sy), F:KoreSymbolId) => c1Sym(Sy, At, F) andBool hookOf(At, F) ==String "RANGEMAP.choice"
+  rule rmChGuardBy(_, decItems(L)) => noWhy requires rmKeyCount(L) >Int 0
+  rule rmChGuardBy(W, _) => W [owise]   // .RangeMap (no value), or M not shown
   rule rmShown(W, facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => rmShownBy(W, facts(Fu, Di, In, At, Sy), collRole(collRMap, hookOf(At, G)), Ps)
     requires c1Sym(Sy, At, G)
@@ -12346,9 +12495,13 @@ module KORE-NATIVE
   //     map binding one key, under the decided default choice-key (parameter rangemap-choice-key-or-range),
   //     that key, written as the range's lower bound term ([t469-choice-key]); at a map binding two or
   //     more keys, kk:t716-rangemap-choice-which-key's decided default rest (parameter
-  //     rangemap-choice-which-key): each interpretation gives one bound key, a defined residual over the
-  //     keys M binds, which is not built (a key inside a range has no written term), so
-  //     KK-WAVE0-S2-RANGE-REST ([t716-choice-rest]).
+  //     rangemap-choice-which-key): in each interpretation choice(M) is one of the keys M binds, the same
+  //     at every occurrence and writing of M (t716 (2), (3), (7)), so the text states that exactly one
+  //     value exists and names none: the unnamed application ch(M) itself, which denotes that key in
+  //     every model (../SCHEMA.md 2.3, "A value the text names none of"; marker evRangeUnnamed, as at
+  //     t566's keys_list above, and as SET.choice and MAP.choice give at two or more members, section
+  //     12b's t451-choice-unnamed-member) ([t716-choice-rest]). Where a rule inspects the value, the
+  //     matcher reads that it is one of M's keys (lane CHOICEKEYS, rmChMatch below).
   syntax EvRes ::= rmListBy(String, Ctx, KoreSort, Dec)                 [function, total, symbol(rmListBy)]
                  | rmRangesOut(Ctx, CollSort, KoreSort, MaybeSym, List) [function, total, symbol(rmRangesOut)]
                  | rmRangeOne(Ctx, MaybeSym, RItem)                     [function, total, symbol(rmRangeOne)]
@@ -12372,7 +12525,7 @@ module KORE-NATIVE
   rule rmValuesOut(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // sameAll's verdicts: none reaches it
   rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => vals(.List)
   rule [t469-choice-key]: rmChoiceBy(_, decItems(ListItem(X:RItem))) => vals(ListItem(rLow(X))) requires rmKeyCount(ListItem(X)) ==Int 1
-  rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evStop(unsupported(ticketRangeRest())) requires rmKeyCount(L) >Int 1
+  rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evRangeUnnamed requires rmKeyCount(L) >Int 1
   rule rmChoiceBy(_, D) => rmDecEnd(D) [owise]   // decNone or decStop: a read entry holds a key, so the three above take every decItems
   // A range as a KItem: inj{S, SortKItem{}}(G(A', B')), S the constructor's result sort.
   syntax KorePattern ::= rmInjRange(Ctx, KoreSymbolId, RItem) [function, total, symbol(rmInjRange)]
@@ -12403,6 +12556,115 @@ module KORE-NATIVE
   rule rmLeast(ri(A, AP:KorePattern, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ListItem(ri(C, CP:KorePattern, D, DP:KorePattern, W:KorePattern, H:KoreSymbolId)) L)
     => #if C <Int A #then rmLeast(ri(C, CP, D, DP, W, H), L) #else rmLeast(ri(A, AP, B, BP, V, G), L) #fi
   rule rmLeast(X:RItem, ListItem(_) L) => rmLeast(X, L) [owise]
+  // Lane CHOICEKEYS: what the matcher (section 4, rule [t716-choice-keys-match]) reads of ch(M), the
+  // unnamed application [t716-choice-rest] leaves at a range map M binding two or more keys. By
+  // kk:t716-rangemap-choice-which-key (2) and (7), under its decided default rest (parameter
+  // rangemap-choice-which-key) and t469's decided choice-key: in each interpretation ch(M) is one key
+  // M binds, the same at every occurrence and writing of M, and the text holds of it only what holds
+  // under every choice. Each of its other readings (value-order, least-first) gives a key M binds too.
+  //   - Against a key k, an Int under an injection (rmKey, as in_keys reads one): where no range of M
+  //     holds k, ch(M) is k in no interpretation, so apart ([t716-choice-unbound-key-apart]); where one
+  //     does, k is ch(M) in some interpretations and not in others (M binds a second key), so the
+  //     verdict rests on which key is chosen ([t716-choice-bound-key-open]: undecided, silentAnswer, as
+  //     at an unnamed value; section 5b writes the end conditioned on it). Against a value that is no
+  //     Int (rmKey's rkNonInt, kk:t806's test) it is apart ([t716-choice-non-int-apart]).
+  //   - Against ch(M2), M2 a second such map (t716's readings part here, at how the choices at two
+  //     maps relate): where no key is bound by both, apart under every reading
+  //     ([t716-choice-maps-apart]); where M1 and M2 are one range map (each binds every key the other
+  //     binds, to the same value: rmDiff, t737's difference, empty both ways), one element, t716 (3)
+  //     ([t716-choice-same-map]). Otherwise rest leaves the two choices unrelated: "no guarantee is
+  //     given that two different range maps will return the same element" (domains.md:678-679, t716
+  //     (2)), so in some interpretations they are one key and in others two, also where M1 and M2 bind
+  //     the same keys to different values ([t716-choice-same-keys-rest]) and where they share some keys
+  //     only ([t716-choice-maps-open]). value-order (t716 (5)) differs exactly at the first: one total
+  //     order ranks every key, so two maps binding the same keys give the same least key, one element
+  //     (its mutant t716-value-order-taken); where they share some keys only, an order may put a shared
+  //     key first or a key of one alone, so it too leaves it open. Where a value comparison of rmDiff
+  //     is undecided, its answer.
+  // ch is a symbol hooked RANGEMAP.choice at the library's signature (rmChGuarded, c1Sym), and M is
+  // read from its argument as the range map's guarded fact reads one (rmShown: unit, element and
+  // concatenation by their hooks at c1Sym, the range by rmRange, each bound by rmKey), with the facts
+  // alone, the matcher having no evaluation context; the argument is a value the evaluation wrote
+  // (rmStand; a hook a sentence applies answers its ticket before any such term stands), so it is not
+  // evaluated again. The key side is read by rmKey with the same facts (rmFactsCx).
+  syntax RmChSide ::= rmChApp(List) [symbol(rmChApp)]   // ch(M) at M of these entries, two or more keys
+                    | rmChKey(RKey) [symbol(rmChKey)]   // a key: rk(I), or rkNonInt
+                    | "rmChOther"   [symbol(rmChOther)]
+  syntax RmChSame ::= "rmChSame" [symbol(rmChSame)] | "rmChDiffer" [symbol(rmChDiffer)] | rmChUnknown(Answer) [symbol(rmChUnknown)]
+  syntax RmChHit ::= rmChUpTo(Int) [symbol(rmChUpTo)] | "rmChNoHit" [symbol(rmChNoHit)]
+  syntax Bool ::= rmChPair(Facts, KorePattern, KorePattern)            [function, total, symbol(rmChPair)]
+                | rmChBoth(Bool, Facts, KorePattern, KorePattern)      [function, total, symbol(rmChBoth)]
+                | rmChPairOf(RmChSide, RmChSide)                       [function, total, symbol(rmChPairOf)]
+                | rmChHead(Facts, KorePattern)                         [function, total, symbol(rmChHead)]
+                | rmChHolds(List, Int)                                 [function, total, symbol(rmChHolds)]
+                | rmChSameKeys(List, List)                             [function, total, symbol(rmChSameKeys)]
+                | rmChCoversAll(List, List)                            [function, total, symbol(rmChCoversAll)]
+                | rmChCovers(Int, Int, List)                           [function, total, symbol(rmChCovers)]
+                | rmChCoversFrom(RmChHit, Int, List)                   [function, total, symbol(rmChCoversFrom)]
+  syntax RmChSide ::= rmChSide(Facts, KorePattern)                     [function, total, symbol(rmChSide)]
+                    | rmChSideBy(Bool, Facts, KorePattern)             [function, total, symbol(rmChSideBy)]
+                    | rmChAppOf(Dec)                                   [function, total, symbol(rmChAppOf)]
+                    | rmChKeyOf(RKey)                                  [function, total, symbol(rmChKeyOf)]
+  syntax Match ::= rmChMatch(Facts, RmChSide, RmChSide)                [function, total, symbol(rmChMatch)]
+                 | rmChMaps(Bool, Bool, RmChSame)                      [function, total, symbol(rmChMaps)]
+  syntax RmChSame ::= rmChSameMap(Facts, List, List)                   [function, total, symbol(rmChSameMap)]
+                    | rmChDiffSide(Dec)                                [function, total, symbol(rmChDiffSide)]
+                    | rmChSameAnd(RmChSame, RmChSame)                  [function, total, symbol(rmChSameAnd)]
+  syntax RmChHit ::= rmChHolder(Int, List)                             [function, total, symbol(rmChHolder)]
+  rule rmChHead(Fa, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns))) => rmChGuarded(Fa, F)
+  rule rmChHead(_, _) => false [owise]
+  rule rmChPair(Fa, P:KorePattern, T:KorePattern) => rmChBoth(rmChHead(Fa, P) orBool rmChHead(Fa, T), Fa, P, T)
+  rule rmChBoth(false, _, _, _) => false
+  rule rmChBoth(true, Fa, P:KorePattern, T:KorePattern) => rmChPairOf(rmChSide(Fa, P), rmChSide(Fa, T))
+  rule rmChPairOf(rmChApp(_), rmChKey(_)) => true
+  rule rmChPairOf(rmChKey(_), rmChApp(_)) => true
+  rule rmChPairOf(rmChApp(_), rmChApp(_)) => true
+  rule rmChPairOf(_, _) => false [owise]
+  rule rmChSide(Fa, P:KorePattern) => rmChSideBy(rmChHead(Fa, P), Fa, P)
+  rule rmChSideBy(true, Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(M:KorePattern, .KorePatterns))) => rmChAppOf(rmShown(noWhy, Fa, M))
+  rule rmChSideBy(false, Fa, P:KorePattern) => rmChKeyOf(rmKey(rmFactsCx(Fa), P))
+  rule rmChSideBy(_, _, _) => rmChOther [owise]   // rmChHead holds of a one-argument application only: none reaches it
+  rule rmChAppOf(decItems(L)) => rmChApp(L) requires rmKeyCount(L) >Int 1
+  rule rmChAppOf(_) => rmChOther [owise]
+  rule rmChKeyOf(rk(I)) => rmChKey(rk(I))
+  rule rmChKeyOf(rkNonInt) => rmChKey(rkNonInt)
+  rule rmChKeyOf(_) => rmChOther [owise]
+  rule rmChMatch(Fa, rmChKey(K:RKey), rmChApp(L)) => rmChMatch(Fa, rmChApp(L), rmChKey(K))
+  rule [t716-choice-unbound-key-apart]: rmChMatch(_, rmChApp(L), rmChKey(rk(I))) => apart requires notBool rmChHolds(L, I)
+  rule [t716-choice-bound-key-open]: rmChMatch(_, rmChApp(L), rmChKey(rk(I))) => undecided(silentAnswer()) requires rmChHolds(L, I)
+  rule [t716-choice-non-int-apart]: rmChMatch(_, rmChApp(_), rmChKey(rkNonInt)) => apart
+  rule rmChMatch(Fa, rmChApp(L1), rmChApp(L2)) => rmChMaps(rmMeetAny(L1, L2), rmChSameKeys(L1, L2), rmChSameMap(Fa, L1, L2))
+  rule rmChMatch(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // rmChPair admits the three pairs above: none reaches it
+  rule [t716-choice-maps-apart]: rmChMaps(false, _, _) => apart
+  rule [t716-choice-same-map]: rmChMaps(true, _, rmChSame) => matched(.Map)
+  rule [t716-choice-same-keys-rest]: rmChMaps(true, true, rmChDiffer) => undecided(silentAnswer())
+  rule [t716-choice-maps-open]: rmChMaps(true, false, rmChDiffer) => undecided(silentAnswer())
+  rule rmChMaps(true, _, rmChUnknown(A:Answer)) => undecided(A)
+  rule rmChMaps(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // rmChSameMap's three forms: none reaches it
+  rule rmChSameMap(Fa, L1, L2) => rmChSameAnd(rmChDiffSide(rmDiff(Fa, L1, L2)), rmChDiffSide(rmDiff(Fa, L2, L1)))
+  rule rmChDiffSide(decItems(L)) => #if L ==K .List #then rmChSame #else rmChDiffer #fi
+  rule rmChDiffSide(decStop(evStop(A:Answer))) => rmChUnknown(A)
+  rule rmChDiffSide(_) => rmChUnknown(unsupported(ticketUnbuilt())) [owise]   // rmDiff gives items or an answer: none reaches it
+  rule rmChSameAnd(rmChDiffer, _) => rmChDiffer
+  rule rmChSameAnd(rmChSame, S:RmChSame) => S
+  rule rmChSameAnd(rmChUnknown(_), rmChDiffer) => rmChDiffer
+  rule rmChSameAnd(rmChUnknown(A:Answer), rmChSame) => rmChUnknown(A)
+  rule rmChSameAnd(rmChUnknown(A:Answer), rmChUnknown(_)) => rmChUnknown(A)
+  rule rmChSameAnd(_, _) => rmChUnknown(unsupported(ticketUnbuilt())) [owise]   // rmChDiffSide's three forms: none reaches it
+  // The keys: k is bound where some entry's range holds it; two maps bind the same keys where each
+  // range of either is covered by the other's ranges, read from its lower bound up.
+  rule rmChHolder(_, .List) => rmChNoHit
+  rule rmChHolder(I, ListItem(ri(A, _, B, _, _, _)) L) => #if A <=Int I andBool I <Int B #then rmChUpTo(B) #else rmChHolder(I, L) #fi
+  rule rmChHolder(I, ListItem(_) L) => rmChHolder(I, L) [owise]
+  rule rmChHolds(L, I) => rmChHolder(I, L) =/=K rmChNoHit
+  rule rmChSameKeys(L1, L2) => rmChCoversAll(L1, L2) andBool rmChCoversAll(L2, L1)
+  rule rmChCoversAll(.List, _) => true
+  rule rmChCoversAll(ListItem(ri(A, _, B, _, _, _)) L, L2) => rmChCovers(A, B, L2) andBool rmChCoversAll(L, L2)
+  rule rmChCoversAll(ListItem(_) L, L2) => rmChCoversAll(L, L2) [owise]
+  rule rmChCovers(A, B, _) => true requires B <=Int A
+  rule rmChCovers(A, B, L) => rmChCoversFrom(rmChHolder(A, L), B, L) requires A <Int B
+  rule rmChCoversFrom(rmChUpTo(D), B, L) => rmChCovers(D, B, L)
+  rule rmChCoversFrom(rmChNoHit, _, _) => false
 
   // ================================================================ 12 (e). BUFFER (lane BUFFER)
   //
