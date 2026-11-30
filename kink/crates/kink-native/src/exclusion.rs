@@ -98,15 +98,17 @@
 //!   evaluates with no run-level record of the value it chooses: [`UNDOCUMENTED_EVALUATED_HOOKS`],
 //!   and until definition-exclusion v11 the `String2Bytes`/`Bytes2String` pair. Since v11 it does
 //!   not read the pair: the definition's text names no map between a byte and a character, but
-//!   KCore's open-point registry decides one (`kcore/open-points.toml`, row
-//!   `bytes-string-char-map`, `status = "decided"`, default `latin1`: each byte is the character
-//!   whose code point is its value, and each character of code point at most 255 is the byte of
-//!   its value), and k-rust evaluates exactly that map (k-rust-backend `builtin/bytes.rs`). Above
-//!   code point 255 the map names no byte sequence and k-rust gives `String2Bytes` no value: it
-//!   leaves the application unevaluated and lists it on the run's `unsupportedHooks`, which
-//!   excludes a run that meets it ([`Exclusion::UnsupportedHook`]). So a run that evaluates the
-//!   pair reads the decided value or none, and nothing k-rust picks; a kill through it holds under
-//!   the decided readings, as every verdict does (kink's `trust.md`, "The readings of K's open
+//!   KCore settles one, latin1: each byte is the character whose code point is its value, and
+//!   each character of code point at most 255 is the byte of its value. At v11 KCore's open-point
+//!   registry decided it (`kcore/open-points.toml`, row `bytes-string-char-map`,
+//!   `status = "decided"`, default `latin1`); since KCore's T461ROWS its text settles it
+//!   (kk:t461-bytes-string-char-map) and the row is dropped. k-rust evaluates exactly that map
+//!   (k-rust-backend `builtin/bytes.rs`). Above code point 255 the map names no byte sequence
+//!   and k-rust gives `String2Bytes` no value: it leaves the application unevaluated and lists it
+//!   on the run's `unsupportedHooks`, which excludes a run that meets it
+//!   ([`Exclusion::UnsupportedHook`]). So a run that evaluates the pair reads the settled value or
+//!   none, and nothing k-rust picks; a kill through it holds under KCore's text, beside the
+//!   decided readings every verdict holds under (kink's `trust.md`, "The readings of K's open
 //!   points a verdict holds under"). k-rust takes the map as a fixed function, not as a reading
 //!   at a point, so no leaf records it: it is a standing premise of every verdict, as the Float
 //!   premises are. At v11 no hook is left that the census reads (every other open hook is a
@@ -431,12 +433,13 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// Not on the list since definition-exclusion v11, though domains.md names no map for it
 /// (2089-2095, "You can convert between a `Bytes` and a `String`"): the pair
 /// `String2Bytes`/`Bytes2String` (both were here, `BYTES.string2bytes` since re-pin R0b, finding
-/// E-11). KCore's registry decides its map (row
-/// `bytes-string-char-map`, default `latin1`: each byte the character of its value, each
-/// character of code point at most 255 the byte of its value), k-rust evaluates exactly that map,
-/// and above 255, where the map names no byte sequence, k-rust gives `String2Bytes` no value and
-/// lists the application on the run's `unsupportedHooks`. So no value of the pair is one k-rust
-/// picks, and a run is judged by its own lists (see the module documentation).
+/// E-11). KCore's text settles its map (kk:t461-bytes-string-char-map, latin1; a registry row
+/// `bytes-string-char-map`, default `latin1`, until T461ROWS: each byte the character of its
+/// value, each character of code point at most 255 the byte of its value), k-rust evaluates
+/// exactly that map, and above 255, where the map names no byte sequence, k-rust gives
+/// `String2Bytes` no value and lists the application on the run's `unsupportedHooks`. So no
+/// value of the pair is one k-rust picks, and a run is judged by its own lists (see the module
+/// documentation).
 ///
 /// `RangeMap`'s `choice`, which domains.md calls "arbitrarily chosen" (676-679), was off the list
 /// from the RANGEMAP sweep (definition-exclusion v12) until k-rust rel25, while k-rust took no value
@@ -914,7 +917,8 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// and a census entry only duplicated that list. The census keeps the hooks k-rust evaluates
 /// without a record: the hooks no builtin file and no k-rust contract documents
 /// ([`UNDOCUMENTED_EVALUATED_HOOKS`], empty since rtb2 RTB2-1), and until definition-exclusion
-/// v11 the `String2Bytes`/`Bytes2String` pair, whose map KCore's registry decides since.
+/// v11 the `String2Bytes`/`Bytes2String` pair, whose map KCore's registry decided since and
+/// KCore's text settles since T461ROWS (kk:t461-bytes-string-char-map).
 ///
 /// The premise is k-rust's contract, `docs/compatibility.md` ("Backend scope", the console
 /// paragraph), which the kink-native test

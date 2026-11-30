@@ -1155,10 +1155,16 @@ mod kink_tier {
     /// they still list nothing and are not excluded, their ends holding under that decided
     /// reading (kink `trust.md`, "What every verdict holds under"). `enc(255)` and the seed of
     /// "Ā" read no reading, as before: no reading names a byte sequence above 255.
+    ///
+    /// Re-pin for KCore's T461ROWS (k-rust krust-t461-rows): the map is settled by
+    /// `kk:t461-bytes-string-char-map`'s text, latin1, and the registry row
+    /// `bytes-string-char-map` is dropped. A settled point leaves no reading for a run to take, so
+    /// `enc(232)`, `dec(232)` and the seed of "é" record no reading on their leaf; their values
+    /// are the same (`done(233)`, `done(233)`, `done(1)`), they list nothing and are not excluded,
+    /// their ends holding under the text. `enc(255)` and the seed of "Ā" are unchanged.
     #[test]
     #[ignore = "kink"]
     fn the_decided_bytes_string_map_is_judged_per_run() {
-        const LATIN1: &str = "kk:t461-bytes-string-char-map#latin1";
         const STRING2BYTES: &str =
             "LblString2Bytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'String";
         on_a_big_stack(|| {
@@ -1183,7 +1189,7 @@ mod kink_tier {
                 };
                 assert!(holds_value(leaf, "233"), "{program:?}: {leaf:?}");
                 assert!(!holds(leaf, STRING2BYTES), "{program:?}");
-                assert_eq!(leaf.readings, [LATIN1], "{program:?}: {leaf:?}");
+                assert!(leaf.readings.is_empty(), "{program:?}: {leaf:?}");
                 assert_eq!(exclusions.run_exclusion(&execution), None, "{program:?}");
             }
             let wide = run(&side, &module, call("enc", 255));
@@ -1234,7 +1240,7 @@ mod kink_tier {
                 panic!("done(lengthBytes(String2Bytes(\"é\"))): {seeded:?}")
             };
             assert!(holds_value(leaf, "1"), "{leaf:?}");
-            assert_eq!(leaf.readings, [LATIN1], "{leaf:?}");
+            assert!(leaf.readings.is_empty(), "{leaf:?}");
             assert!(seeded.facts().unsupported_hooks.is_empty(), "{seeded:?}");
             assert_eq!(exclusions.run_exclusion(&seeded), None);
             let seeded = run(&side, &module, program("Ā"));

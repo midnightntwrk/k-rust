@@ -1,7 +1,8 @@
 // The String2Bytes/Bytes2String pair off decision 1's census (definition-exclusion v11). KCore's
-// registry decides the map between a byte and a character (`kcore/open-points.toml`, row
-// `bytes-string-char-map`, default `latin1`): each byte is the character whose code point is its
-// value, and each character of code point at most 255 is the byte of its value. k-rust evaluates
+// text settles the map between a byte and a character (kk:t461-bytes-string-char-map, latin1; a
+// registry row `bytes-string-char-map`, default `latin1`, until T461ROWS): each byte is the
+// character whose code point is its value, and each character of code point at most 255 is the
+// byte of its value. A settled point has no reading, so no leaf records one. k-rust evaluates
 // exactly that map (k-rust-backend `builtin/bytes.rs`), so a run that evaluates the pair reads a
 // determined value, and nothing is excluded for the hooks themselves.
 // - enc(I): String2Bytes of the one-character string of code point I + 1, read back as an
