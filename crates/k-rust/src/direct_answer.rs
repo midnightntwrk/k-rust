@@ -83,11 +83,12 @@ use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::open_point::{NamedReadings, OpenPoint, ParameterReading};
 use k_rust_backend::rule::ClassifiedAxiom;
 use k_rust_backend::session::BackendSession;
-use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
+use k_rust_domain::{KoreKFloatRefusal, kore_k_float_text};
+use k_rust_kore::kore::ast::{Definition, Pattern, Sentence, Sort};
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::end_form::{end_shape_violation, normalize_end};
 use k_rust_kore::kore::parser::parse_definition;
-use k_rust_kore::kore::query::applied_symbols;
+use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
     Outside, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, unit_law_fragment, unit_law_no_model,
 };
@@ -660,15 +661,18 @@ fn indeterminacy_reason<K>(reason: &ConditionIndeterminacyOutput<K>) -> Reason {
 /// documentation's "The end"), in three stages, in this order:
 /// 1. each final is read against the module (`validity::read_pattern`): it must be a valid
 ///    pattern there, at `sort`, since a final is a state the start's sort holds;
-/// 2. the end's normal form is taken (`end_form::normalize_end` at `sort`, of `start`, under the
-///    text's collection laws), which may drop an operand, so the sort check is taken before it on
-///    the finals as the search wrote them; the free variables of `start` keep their names in every
-///    final, and a final's free variable that is not the start's is refused, an unbound name;
+/// 2. each Float `\dv` is written in kore.k's one spelling of its value ([`kore_k_float_spelling`]),
+///    then the end's normal form is taken (`end_form::normalize_end` at `sort`, of `start`, under
+///    the text's collection laws), which may drop an operand, so the sort check is taken before it
+///    on the finals as the search wrote them; the respelling comes before the normal form, whose
+///    order of Set and Map elements reads the `\dv`'s text; the free variables of `start` keep
+///    their names in every final, and a final's free variable that is not the start's is refused,
+///    an unbound name;
 /// 3. each normal final must have the shape of a final (`end_form::end_shape_violation`).
 ///
 /// # Errors
-/// [`DirectFailure`] where a final fails stage 1, 2 or 3: an end the search may not report, a
-/// defect of krust.
+/// [`DirectFailure`] where a final fails stage 1, 2 or 3, or holds a Float `\dv` that has no
+/// reading as a literal: an end the search may not report, a defect of krust.
 pub fn normal_end(
     definition: &Definition,
     module: &str,
@@ -705,8 +709,9 @@ pub fn normal_end(
             }
         }
     }
+    let finals = kore_k_float_spelling(definition, finals)?;
     let normal =
-        normalize_end(sort, finals, start, &CollectionLaws::of(definition)).map_err(|unbound| {
+        normalize_end(sort, &finals, start, &CollectionLaws::of(definition)).map_err(|unbound| {
             DirectFailure(format!(
                 "the search reports an end of no normal form: {unbound}"
             ))
@@ -717,6 +722,105 @@ pub fn normal_end(
         )));
     }
     Ok(normal)
+}
+
+/// `finals` with each `\dv` at a sort `definition` declares with `hook{}("FLOAT.Float")` (of no
+/// parameter) written in kore.k's one spelling of its value (`k_rust_domain::kore_k_float_text`):
+/// the value's exact decimal expansion and the suffix `pNxM`, `16777216.0p24x8` for what krust
+/// holds as `1.67772160e+07p24x8`. Every other `\dv` is kept as written.
+///
+/// Why. A final is answered in the vocabulary of the native flow's answers, which compares ends
+/// as terms; SCHEMA.md 2.3 ("What stays out") leaves a spelling disagreement to the writing
+/// convention or to the executor, never to the comparator. krust's own text of a binary32 or
+/// binary64 value (`canonical_f32`, `canonical_f64`) is its term identity, a decimal rounded to 9
+/// or 17 digits that reads back as the value only by rounding (`3.40282347e+38p24x8` is not the
+/// number `(2^24 - 1) * 2^104`). kore.k writes the value's own number, the dyadic rational's
+/// finite decimal expansion, which every reading of kk:t90-float-literal-forms (2) reads as that
+/// datum with no rounding (the controls c326 and c932 argue their ends in it), and the Haskell
+/// and LLVM legs write their ends so. The respelling names the same datum, so the end's meaning
+/// is unchanged; only its spelling is the one the other writers use.
+///
+/// A literal above range is written in kore.k's spelling of its own rational
+/// (`kore_k_float_text`; k-rust-a8's ruling of 2026-11-30): the exact decimal of the rational,
+/// unrounded, and `pNxM`, `1` and 39 zeros then `.0p24x8` for what krust holds as `1.e39p24x8`.
+/// Every reading of kk:t90-float-literal-forms's `out-of-range-literal` is a function of the
+/// literal's rational and format, which both texts carry, so the end's meaning is unchanged
+/// under each reading.
+///
+/// Kept as krust writes them, since kore.k's spelling has no text for them
+/// ([`KoreKFloatRefusal`]): a NaN and an infinity.
+///
+/// # Errors
+/// [`DirectFailure`] at a Float `\dv` whose text is not UTF-8 or names no literal: krust writes
+/// none such, so it is a defect.
+fn kore_k_float_spelling(
+    definition: &Definition,
+    finals: &[Pattern],
+) -> Result<Vec<Pattern>, DirectFailure> {
+    let float_sorts: std::collections::BTreeSet<&str> = definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| {
+            let Sentence::SortDeclaration {
+                name,
+                parameters,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return None;
+            };
+            (parameters.is_empty()
+                && attribute_string(attributes, "hook") == Some("FLOAT.Float"))
+            .then_some(name.as_str())
+        })
+        .collect();
+    let mut failure = None;
+    let respelled = finals
+        .iter()
+        .map(|final_| {
+            rebuild(final_, |node, children: Vec<Pattern>| {
+                let Pattern::DomainValue {
+                    sort: sort @ Sort::Application { name, arguments },
+                    value,
+                } = node
+                else {
+                    return clone_node(node, children);
+                };
+                if !arguments.is_empty() || !float_sorts.contains(name.as_str()) {
+                    return node.clone();
+                }
+                let spelled = value
+                    .as_utf8()
+                    .map_err(|_| "its text is not UTF-8".to_owned())
+                    .and_then(|written| match kore_k_float_text(written) {
+                        Ok(text) => Ok(Some(text)),
+                        Err(KoreKFloatRefusal::NaN | KoreKFloatRefusal::Infinity) => Ok(None),
+                        Err(refusal @ KoreKFloatRefusal::Unreadable(_)) => {
+                            Err(refusal.to_string())
+                        }
+                    });
+                match spelled {
+                    Ok(Some(text)) => Pattern::DomainValue {
+                        sort: sort.clone(),
+                        value: text.into(),
+                    },
+                    Ok(None) => node.clone(),
+                    Err(reason) => {
+                        failure.get_or_insert_with(|| {
+                            DirectFailure(format!(
+                                "the end holds the Float domain value {node}, which names no \
+                                 literal: {reason}"
+                            ))
+                        });
+                        node.clone()
+                    }
+                }
+            })
+        })
+        .collect();
+    failure.map_or(Ok(respelled), Err)
 }
 
 /// Combines the reasons of one case into its answer, whatever their order:

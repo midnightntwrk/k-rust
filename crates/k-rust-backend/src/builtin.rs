@@ -45,6 +45,7 @@ pub(crate) use string::stated_no_value_entry;
 pub(crate) use collection_item::{Operand as CollectionOperand, read as read_collection_item};
 pub use declaration_facts::DeclarationFacts;
 
+pub use float::MIXED_FORMAT_HOOKS;
 pub(crate) use float::{evident_format, evident_mixed_formats};
 pub use hook_signature::{CollectionShape, SortFacts, misfit as collection_hook_misfit};
 pub(crate) use hook_signature::{LoadedSorts, render as render_sort};
@@ -521,7 +522,8 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 /// whether the text says that the backend decides or says nothing; k-rust states no reading of
 /// an under-specified contract. Not open, because a text fixes them: the one NaN of each format
 /// (`Float2String` round-trips every `Float` through a syntax with one `NaN` lexeme per format),
-/// the one-format arithmetic hooks (their `smt-hook`s name `roundNearestTiesToEven`), `minFloat`
+/// the one-format arithmetic hooks at an exact result, a datum of the format (an inexact one is
+/// the open point float-inexact-arithmetic-rounding, `float::inexact_arithmetic`), `minFloat`
 /// and `maxFloat` with one NaN operand (`fp.min` gives the other operand), the raw digests and
 /// the digest bytes (named standard hash functions), the hex digests in lowercase (AM-2 of
 /// `docs/amendments.md`), `ECDSARecover` and `ECDSAPubKey` on their documented inputs (a key's
@@ -815,9 +817,11 @@ pub enum HookOutcome<'a> {
 ///   kk:t206-collection-order-choice (3) and (5)): an execution answers them before this
 ///   classification ([`evaluate_composed`], `member_order`) and notes no mark for them; outside
 ///   an execution the class leaves the application unevaluated as defined.
-/// - `FloatDestination`: `+Float`, `-Float`, `*Float`, `/Float`, `minFloat` and `maxFloat` over a
-///   binary32 and a binary64 operand are the exact result rounded to some destination format,
-///   which no text names (`float::mixed_destination`, the reading the evaluator widens).
+/// - `FloatDestination`: `minFloat` and `maxFloat` (the Float-valued binary hooks but those of
+///   [`MIXED_FORMAT_HOOKS`]) over a binary32 and a binary64 operand are the exact result
+///   rounded to some destination format, which no text names (`float::mixed_destination`, the
+///   reading the evaluator widens). (A hook of [`MIXED_FORMAT_HOOKS`] at two formats is no
+///   class: it is the open point float-arith-mixed-formats, a registry reading.)
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
 ///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`). (A
 ///   zero result of `+Float` or `-Float` is no class: it is the point zero-result-sign of
@@ -1903,6 +1907,13 @@ fn misread_by_name(argument: &Term, facts: &dyn DeclarationFacts<Sort = Sort>) -
 /// injection into a supersort). Anywhere else the builtin's value is outside the declared result
 /// sort and the application has no value there; the result-sort checks after the placement
 /// decide it (`of_their_sorts_kinds_but`, `member_of_result`).
+///
+/// The placed value writes the same code points as the built one, stored in the encoding of
+/// the declared sort's name (`LiteralEncoding::of_domain_value`), as a load stores a literal of
+/// that sort: a `Bytes` result built at `SortBytes` holds one byte per code point, and at a sort
+/// of another name hooked `BYTES.Bytes` the UTF-8 of those code points. Each sort so has one
+/// payload per value, and the placed result is the term its literal loads as. Every other
+/// kind's payload is UTF-8 at every name, so it is unchanged.
 fn at_declared_domain(
     value: &Term,
     result_sort: &Sort,
@@ -1915,8 +1926,29 @@ fn at_declared_domain(
         return None;
     }
     let kind = DomainKind::named(sort)?;
-    (facts.domain_kind(result_sort) == Some(kind))
-        .then(|| Term::domain_value_of_canonical(kind, *result_sort, text.clone()))
+    if facts.domain_kind(result_sort) != Some(kind) {
+        return None;
+    }
+    let (built, declared) = (payload_encoding(sort), payload_encoding(result_sort));
+    let text = if built == declared {
+        text.clone()
+    } else {
+        declared.store(&built.code_points(text))?
+    };
+    Some(Term::domain_value_of_canonical(kind, *result_sort, text))
+}
+
+/// The encoding a domain value of `sort` stores its code points in, chosen by the sort's name as
+/// every KORE reader and writer chooses it (`kore::string::LiteralEncoding::of_domain_value`):
+/// one byte per code point at `SortBytes`, their UTF-8 at every other name, a sort hooked
+/// `BYTES.Bytes` under another name included.
+fn payload_encoding(sort: &Sort) -> k_rust_kore::kore::string::LiteralEncoding {
+    use k_rust_kore::kore::string::LiteralEncoding;
+    if sort.is_builtin(BuiltinSort::Bytes) {
+        LiteralEncoding::Bytes
+    } else {
+        LiteralEncoding::Utf8
+    }
 }
 
 /// The sort of `term`, borrowed where the term holds it.
@@ -2414,7 +2446,8 @@ fn io_write(
     let TermKind::DomainValue { sort, value } = arguments[1].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    if !sort.is_builtin(BuiltinSort::String) {
+    // A sort hooked `STRING.String` is the Strings whatever its name (kk:t405-hook-attribute D).
+    if !reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
         return Ok(BuiltinResult::NotApplicable);
     }
     // Each character is written as one byte, its code point, as `IO.putc` writes one; a code
@@ -2512,7 +2545,8 @@ fn io_log_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let TermKind::DomainValue { sort, value } = arguments[0].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    if !sort.is_builtin(BuiltinSort::String) {
+    // A sort hooked `STRING.String` is the Strings whatever its name (kk:t405-hook-attribute D).
+    if !reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
         return Ok(BuiltinResult::NotApplicable);
     }
     let Ok(value) = value.as_utf8() else {
@@ -2951,7 +2985,8 @@ thread_local! {
 }
 
 /// The sorts of the definition a hook application is evaluated in, for as long as the value
-/// lives, so that the domain readers ([`read_int`], [`read_small_int`], [`read_bool`]) take a
+/// lives, so that the domain readers ([`read_int`], [`read_small_int`], [`read_bool`], and the
+/// `FLOAT` hooks' `float::float_text`) take a
 /// domain value for the builtin value it denotes at every sort the definition gives that
 /// builtin's kind by its hook, and not only at the sort of the builtin's KORE name
 /// ([`reads_as_builtin`]). [`evaluate_composed`] enters one around every hook evaluation, with
@@ -3539,6 +3574,14 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::COLLECTION_MEMBER_ORDER,
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
+        OpenPoint::FLOAT_INEXACT_CONVERSION,
+        OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
+        OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
+        OpenPoint::FLOAT_REM_ZERO_DIVISOR,
+        OpenPoint::FLOAT_REM_INFINITE_DIVIDEND,
+        OpenPoint::FLOAT_REM_INFINITE_DIVISOR,
+        OpenPoint::FLOAT_REM_NAN_OPERAND,
+        OpenPoint::FLOAT_ARITH_MIXED_FORMATS,
         OpenPoint::FLOAT_TO_INT_NON_FINITE,
         OpenPoint::BYTES_TO_INT_EMPTY,
         OpenPoint::REPLACEAT_END_BOUND,
@@ -6634,6 +6677,40 @@ mod tests {
         Term::raw_domain_value(Sort::simple("SortFloat"), value)
     }
 
+    /// `hook` (`FLOAT.round` or `FLOAT.int2float`) at `arguments`, an inexact conversion: its
+    /// input is no datum of the target format, so its value is the open point
+    /// float-inexact-conversion (kk:t142-float-inexact-rounding). A default-mode run takes
+    /// `nearest-even`, records it and gives `expected`, the input rounded to nearest, ties to
+    /// even; a strict run stops at the point.
+    fn assert_converts_to_nearest_even(hook: &str, arguments: &[Term], expected: &str) {
+        use crate::open_point::{
+            NEAREST_EVEN, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+        };
+        const POINT: OpenPoint = OpenPoint::FLOAT_INEXACT_CONVERSION;
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(
+                evaluate_hook(hook, arguments),
+                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
+                "{hook}{arguments:?}"
+            );
+            assert_eq!(
+                scope.readings(),
+                [ParameterReading::of(POINT, NEAREST_EVEN)],
+                "{hook}{arguments:?}"
+            );
+        }
+        let _scope = ReadingScope::enter(ReadingMode::Strict);
+        let result = evaluate_hook(hook, arguments);
+        assert!(
+            matches!(
+                result,
+                Ok(Err(BuiltinError::OpenPoint { point, .. })) if point == POINT
+            ),
+            "{hook}{arguments:?} strict: {result:?}"
+        );
+    }
+
     /// `hook` at `arguments`, whose value rests on which zero a zero token among them names
     /// (float-zero-literal-sign, kk:t290-float-literal-neg-zero): a default-mode run takes
     /// `written-sign`, records it and gives `expected`, and work in no scope leaves the
@@ -6849,12 +6926,33 @@ mod tests {
             }
         }
         // An operand of a format the backend does not read is never read as binary64, whichever
-        // operand it is; a comparison with one is the same gap.
+        // operand it is (`minFloat`, the class float-destination); a comparison with one is the
+        // same gap.
         for (left, right) in [("1.0", "0.1p11x5"), ("0.1p11x5", "1.0")] {
             assert_uncomputed_format(
-                evaluate_hook("FLOAT.div", &[float_term(left), float_term(right)]),
-                &["FLOAT.div", "p11x5"],
-                &format!("div({left}, {right})"),
+                evaluate_hook("FLOAT.min", &[float_term(left), float_term(right)]),
+                &["FLOAT.min", "p11x5"],
+                &format!("min({left}, {right})"),
+            );
+        }
+        // A hook of `MIXED_FORMAT_HOOKS` at two formats, computed or not, is the open point
+        // float-arith-mixed-formats (kk:t145-float-arith-two-formats), which reads no operand's
+        // value (moved from the uncomputed-format refusals below).
+        for (hook, left, right) in [
+            ("FLOAT.div", "1.0", "0.1p11x5"),
+            ("FLOAT.div", "1.0p113x15", "1.0"),
+            ("FLOAT.add", "1.0p113x15", "1.0p24x200"),
+        ] {
+            let outcome = evaluate_hook(hook, &[float_term(left), float_term(right)]);
+            assert!(
+                matches!(
+                    &outcome,
+                    Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(point),
+                        ..
+                    }))) if *point == crate::open_point::OpenPoint::FLOAT_ARITH_MIXED_FORMATS
+                ),
+                "{hook}({left}, {right}): {outcome:?}"
             );
         }
         // A comparison has a value over any two formats, computed exactly as real numbers.
@@ -6867,28 +6965,23 @@ mod tests {
                 );
             }
         }
-        // The decided mixed rule rounds to the operand format that contains the other: for
-        // p113x15 and binary64 that is p113x15, which the backend does not compute; for p113x15
-        // and p24x200 no operand format contains the other.
+        // k-rust's pick for `minFloat` at two formats takes the operand format that contains the
+        // other: for p113x15 and binary64 that is p113x15, which the backend does not compute;
+        // for p113x15 and p24x200 no operand format contains the other.
         for (left, right) in [("1.0p113x15", "1.0"), ("1.0", "1.0p113x15")] {
             assert_uncomputed_format(
-                evaluate_hook("FLOAT.div", &[float_term(left), float_term(right)]),
-                &["FLOAT.div", "p113x15"],
-                &format!("div({left}, {right})"),
+                evaluate_hook("FLOAT.min", &[float_term(left), float_term(right)]),
+                &["FLOAT.min", "p113x15"],
+                &format!("min({left}, {right})"),
             );
         }
         assert_uncomputed_format(
             evaluate_hook(
-                "FLOAT.add",
+                "FLOAT.min",
                 &[float_term("1.0p113x15"), float_term("1.0p24x200")],
             ),
-            &[
-                "FLOAT.add",
-                "p113x15",
-                "p24x200",
-                "krust-float-arbitrary-format-arithmetic",
-            ],
-            "add(1.0p113x15, 1.0p24x200)",
+            &["FLOAT.min", "p113x15", "p24x200"],
+            "min(1.0p113x15, 1.0p24x200)",
         );
         // A field of 0 names no format.
         for token in ["1.0p0x8", "1.0p24x0", "NaNp00x11"] {
@@ -6981,14 +7074,29 @@ mod tests {
         }
     }
 
+    /// The one-format arithmetic hooks give IEEE 754's results. An inexact result
+    /// (`0.1 +Float 0.2`, a tie) is float-inexact-arithmetic-rounding's default `nearest-even`,
+    /// which a default-mode run takes; the exact ones hold in no scope. Moved: `0.1 +Float 0.2`
+    /// was evaluated in no scope, which now withholds it (cause: the hooks rounded an inexact
+    /// result without asking the row).
     #[test]
     fn float_arithmetic_hooks_match_native_ieee_results() {
+        {
+            let _run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            assert_eq!(
+                evaluate_hook("FLOAT.add", &[float_term("0.1"), float_term("0.2")]),
+                Ok(Ok(BuiltinResult::Value(float_term(
+                    "3.0000000000000004e-01p53x11"
+                )))),
+                "FLOAT.add(0.1, 0.2) in a default-mode run"
+            );
+        }
         let cases = [
             ("FLOAT.add", "1.5f", "2.25f", "3.75000000e+00p24x8"),
             ("FLOAT.sub", "1.5f", "2.25f", "-7.50000000e-01p24x8"),
             ("FLOAT.mul", "1.5f", "2.25f", "3.37500000e+00p24x8"),
             ("FLOAT.div", "1.5f", "2.0f", "7.50000000e-01p24x8"),
-            ("FLOAT.add", "0.1", "0.2", "3.0000000000000004e-01p53x11"),
             (
                 "FLOAT.add",
                 "1.40129846e-45p24x8",
@@ -7156,21 +7264,16 @@ mod tests {
         }
     }
 
-    /// Over a binary32 and a binary64 operand the arithmetic hooks and min/max round the exact
-    /// result once to binary64, the operand format that contains the other, whichever operand is
-    /// the binary32 one. The evaluator computes this value in every mode; only the root
-    /// evaluation outside an execution withholds it (`implementation_chosen`).
+    /// Over a binary32 and a binary64 operand min/max round the exact result once to binary64,
+    /// the operand format that contains the other, whichever operand is the binary32 one. The
+    /// evaluator computes this value in every mode; only the root evaluation outside an execution
+    /// withholds it (`implementation_chosen`). A hook of `MIXED_FORMAT_HOOKS` (the arithmetic
+    /// hooks, kk:t145-float-arith-two-formats) there is the registry's point
+    /// float-arith-mixed-formats instead (`float::mixed_formats`; its cases moved from this
+    /// binary64 value, which no text names: the registry decides `some-value`).
     #[test]
     fn float_arithmetic_over_two_formats_rounds_to_the_wider_format() {
         let cases = [
-            ("FLOAT.add", "0.1f", "0.2", "3.0000000149011613e-01p53x11"),
-            ("FLOAT.add", "0.2", "0.1f", "3.0000000149011613e-01p53x11"),
-            ("FLOAT.sub", "0.1f", "0.2", "-9.9999998509883892e-02p53x11"),
-            ("FLOAT.sub", "0.2", "0.1f", "9.9999998509883892e-02p53x11"),
-            ("FLOAT.mul", "0.1f", "0.2", "2.0000000298023225e-02p53x11"),
-            ("FLOAT.mul", "0.2", "0.1f", "2.0000000298023225e-02p53x11"),
-            ("FLOAT.div", "0.1f", "2.0", "5.0000000745058060e-02p53x11"),
-            ("FLOAT.div", "2.0", "0.1f", "1.9999999701976780e+01p53x11"),
             ("FLOAT.max", "0.5f", "0.5", "5.0000000000000000e-01p53x11"),
             ("FLOAT.max", "0.5", "0.5f", "5.0000000000000000e-01p53x11"),
             ("FLOAT.max", "0.1f", "2.0", "2.0000000000000000e+00p53x11"),
@@ -7178,7 +7281,6 @@ mod tests {
             ("FLOAT.min", "0.1f", "2.0", "1.0000000149011612e-01p53x11"),
             ("FLOAT.min", "2.0", "0.1f", "1.0000000149011612e-01p53x11"),
             ("FLOAT.max", "NaNf", "2.0", "2.0000000000000000e+00p53x11"),
-            ("FLOAT.add", "Infinityf", "1.0", "Infinityp53x11"),
         ];
         for (hook, left, right, expected) in cases {
             assert_eq!(
@@ -7187,12 +7289,10 @@ mod tests {
                 "{hook}({left}, {right})"
             );
         }
-        // Results that rest on which zero a zero token names: the minimum of the two zeros, and
-        // 1 over a zero.
+        // Results that rest on which zero a zero token names: the minimum of the two zeros.
         for (hook, left, right, expected) in [
             ("FLOAT.min", "-0.0f", "0.0", "-0e+00p53x11"),
             ("FLOAT.min", "0.0", "-0.0f", "-0e+00p53x11"),
-            ("FLOAT.div", "1.0p24x8", "0.0p53x11", "Infinityp53x11"),
         ] {
             assert_written_sign(
                 hook,
@@ -7219,19 +7319,25 @@ mod tests {
 
     #[test]
     fn float_round_uses_ieee_ties_to_even_and_target_format() {
+        // 1 + 2^-24 and 1 + 3 * 2^-24 are ties in binary32, no datum of it: an inexact conversion,
+        // whose value a default-mode run takes as `nearest-even`'s, the even neighbour (1 and
+        // 1 + 2^-22).
+        for (value, expected) in [
+            ("1.000000059604644775390625p53x11", "1.00000000e+00p24x8"),
+            ("1.000000178813934326171875p53x11", "1.00000024e+00p24x8"),
+        ] {
+            assert_converts_to_nearest_even(
+                "FLOAT.round",
+                &[
+                    float_term(value),
+                    int_term(BigInt::from(24)),
+                    int_term(BigInt::from(8)),
+                ],
+                expected,
+            );
+        }
+        // A datum of the target format converts to itself under every reading.
         let cases = [
-            (
-                "1.000000059604644775390625p53x11",
-                24,
-                8,
-                "1.00000000e+00p24x8",
-            ),
-            (
-                "1.000000178813934326171875p53x11",
-                24,
-                8,
-                "1.00000024e+00p24x8",
-            ),
             ("0.1f", 53, 11, "1.0000000149011612e-01p53x11"),
             ("Infinity", 24, 8, "Infinityp24x8"),
             ("NaN", 24, 8, "NaNp24x8"),
@@ -7301,12 +7407,25 @@ mod tests {
                 vec![float_term("1.0p113x15"), int(53), int(11)],
                 "1.0000000000000000e+00p53x11",
             ),
+            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "1e0p11x5"),
+        ];
+        for (hook, arguments, expected) in computed {
+            assert_eq!(
+                evaluate_hook(hook, &arguments),
+                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
+                "{}",
+                case(hook, &arguments)
+            );
+        }
+        // A computed format whose input is no datum of it is an inexact conversion (0.1; 70000,
+        // beyond p11x5's largest finite 65504; -2049, a tie): a default-mode run takes
+        // `nearest-even` of float-inexact-conversion and gives its value there.
+        let inexact = [
             (
                 "FLOAT.round",
                 vec![float_term("0.1"), int(11), int(5)],
                 "999755859375e-13p11x5",
             ),
-            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "1e0p11x5"),
             (
                 "FLOAT.int2float",
                 vec![int(70_000), int(11), int(5)],
@@ -7318,13 +7437,8 @@ mod tests {
                 "-2048e0p11x5",
             ),
         ];
-        for (hook, arguments, expected) in computed {
-            assert_eq!(
-                evaluate_hook(hook, &arguments),
-                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
-                "{}",
-                case(hook, &arguments)
-            );
+        for (hook, arguments, expected) in inexact {
+            assert_converts_to_nearest_even(hook, &arguments, expected);
         }
         for hook in ["FLOAT.maxValue", "FLOAT.minValue"] {
             assert!(matches!(
@@ -7489,18 +7603,18 @@ mod tests {
                 "Infinityp53x11",
             ),
         ];
+        // Each integer is no datum of its format (2^24 + 1 and 2^53 + 1 are ties, 10^363 is
+        // beyond binary64's range): an inexact conversion, whose value a default-mode run takes
+        // as `nearest-even`'s.
         for (integer, precision, exponent_bits, expected) in int_to_float_cases {
-            assert_eq!(
-                evaluate_hook(
-                    "FLOAT.int2float",
-                    &[
-                        int_term(integer),
-                        int_term(BigInt::from(precision)),
-                        int_term(BigInt::from(exponent_bits)),
-                    ],
-                ),
-                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
-                "int2float(_, {precision}, {exponent_bits})"
+            assert_converts_to_nearest_even(
+                "FLOAT.int2float",
+                &[
+                    int_term(integer),
+                    int_term(BigInt::from(precision)),
+                    int_term(BigInt::from(exponent_bits)),
+                ],
+                expected,
             );
         }
 
@@ -8366,9 +8480,10 @@ mod tests {
     #[test]
     fn every_value_class_is_withheld_in_proofs() {
         let mixed = [float_term("0.1f"), float_term("2.0")];
-        let mixed_value = evaluator_value("FLOAT.div", &mixed);
+        // `minFloat` at two formats: `/Float` there is the point float-arith-mixed-formats.
+        let mixed_value = evaluator_value("FLOAT.min", &mixed);
         let destination =
-            chosen_value("FLOAT.div", &mixed, HookOutcome::Value(&mixed_value), false).unwrap();
+            chosen_value("FLOAT.min", &mixed, HookOutcome::Value(&mixed_value), false).unwrap();
         assert_eq!(destination.class, ChosenClass::FloatDestination);
         assert!(destination.withheld_in_proof);
         // `signFloat` of a NaN is no class: its sign is the decided registry point
