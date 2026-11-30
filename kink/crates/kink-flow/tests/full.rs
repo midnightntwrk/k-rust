@@ -1418,16 +1418,55 @@ mod kink_tier {
         expected.push(format!(
             "kink-flow: run: bubble parses while resolving: {bubbles}"
         ));
+        // Each live call's slices, then the row's line and the run's rate; the rates and
+        // estimates read the clock, so those lines are compared up to them, and a heartbeat
+        // (after a minute of one slice, on a loaded host) is left out.
+        let clocked = |line: &str| -> String {
+            match line.split_once(" live this slice, ") {
+                Some((head, _)) => format!("{head} live this slice, <rate>"),
+                None => match line.split_once(" mutations, ") {
+                    Some((head, _)) => format!("{head} mutations, <rate>"),
+                    None => line.to_owned(),
+                },
+            }
+        };
         for (index, row) in rows.iter().enumerate() {
-            expected.push(format!(
-                "kink-flow: run: mutation {} of {}, `{}`: {}",
+            let prefix = format!(
+                "kink-flow: run: mutation {} of {}, `{}`",
                 index + 1,
                 rows.len(),
-                row["id"].as_str().unwrap(),
-                row["status"].as_str().unwrap()
+                row["id"].as_str().unwrap()
+            );
+            // One slice per call that ran programs live (a mutant refused as a whole runs
+            // none, and prints no slice line): calc's full calls are one slice each.
+            let programs = row["executed"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|entry| entry["cached"] == false)
+                .count();
+            if programs > 0 {
+                expected.push(format!(
+                    "{prefix}: slice 1 of 1 ({programs} of {programs} programs), {programs} live \
+                     this slice, <rate>"
+                ));
+            }
+            expected.push(format!("{prefix}: {}", row["status"].as_str().unwrap()));
+            expected.push(format!(
+                "kink-flow: run: {} of {} mutations, <rate>",
+                index + 1,
+                rows.len()
             ));
         }
-        assert_eq!(stderr.lines().collect::<Vec<_>>(), expected, "{stderr}");
+        assert_eq!(
+            stderr
+                .lines()
+                .filter(|line| !line.ends_with(" running"))
+                .map(clocked)
+                .collect::<Vec<_>>(),
+            expected,
+            "{stderr}"
+        );
         let (quiet, stderr) = run("progress-quiet", false);
         assert_eq!(stderr, "");
         // The same cold run of another copy of the fixture gives the same rows.

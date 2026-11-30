@@ -3487,6 +3487,16 @@ module KORE-NATIVE
   // t764-representations-taken (the condition disabled, so the same-head rule takes them apart); maps
   // has no model in every text importing ARRAY, not at the pair, and is no edit of this rule.
   rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]
+  // RANGEMAP.choice at a range map binding two or more keys, compared with a term (lane CHOICEKEYS;
+  // kk:t716-rangemap-choice-which-key, under its decided default rest and t469's choice-key; section
+  // 12 (d), rmChMatch): the unnamed application ch(M) denotes, in each interpretation, one of the keys
+  // M binds (t716 (2), (7)), so it is apart from every term that is no key M binds, and two of them,
+  // at maps M1 and M2, are apart where no key is bound by both, and one element where M1 and M2 are
+  // one range map (t716 (3)). Where neither holds the verdict rests on which key the interpretation
+  // chooses (undecided, silentAnswer, as at any unnamed value). Taken before the rules above it reads
+  // the map from ch(M)'s own argument, a range map term the evaluation wrote (rmShown), and the other
+  // side as an Int key (rmKey); any other pair is left to them.
+  rule [t716-choice-keys-match]: match(Fa, P:KorePattern, T:KorePattern) => rmChMatch(Fa, rmChSide(Fa, P), rmChSide(Fa, T)) requires rmChPair(Fa, P, T) [priority(42)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
@@ -4009,7 +4019,17 @@ module KORE-NATIVE
   syntax KItem ::= ioResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ioResultBy)]
   rule <k> ioResultBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(t770ClashEntry()) </answer>
-  rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => hookTextBy(hbFalseText(Cx), Cx, S, P) </k>
+  // Then a BOOL hook's own sentence that hbKeep (section 9, "a BOOL hook's own sentences") decides
+  // false of the hooks' values: the text states two values of one application, and has no model
+  // (kk:t340-hook-eq-values, settled, form no-model), whatever the run applies, so the answer is
+  // nomodel before the start is read, as under the unit law (k-rust-a8, 2026-11-30, KDEQOFF: no
+  // model is a property of the text, not of the symbol applied). The decision is the context's
+  // (hbKeep's hookEqFalse lists), and it reads no rule.
+  syntax KItem ::= hookTextBy(Bool, Ctx, KoreSort, KorePattern) [symbol(hookTextBy)]
+  rule <k> hookTextBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(hookEqValues()) </answer>
+  rule <k> hookTextBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
@@ -5234,9 +5254,31 @@ module KORE-NATIVE
   // operand of the \equals:
   //   \equals{S, R}(f(T1..Tn), Q) or \equals{S, R}(Q, f(T1..Tn)), bare: f(T1..Tn) and Q have one
   //     value set at every valuation (introduction-to-matching-logic.tex:880-885);
-  //   \implies{R}(P, \equals{S, R}(Q, f(T1..Tn))), the mirrored form under a premise: so where P
-  //     holds. An \implies whose \equals has f's application first is f's equation axiom, and an
-  //     equality of its other operand where that is an application of a function symbol g.
+  //   \implies{R}(P, \equals{S, R}(Q, f(T1..Tn))), Q no application of a function symbol, the
+  //     mirrored form under a premise: so where P holds.
+  // An \implies whose \equals has a function symbol's application first, \implies(P, \equals(
+  // f(T1..Tn), Q)), is f's equation axiom (eqsOf). Where f carries no hook (eqDefines), it is an
+  // equality of no symbol, whatever symbol Q applies (k-rust-a8's ruling of 2026-11-30, KDEQOFF):
+  // it is a sentence about f's value, the one the equation defines: f's value at the arguments its
+  // patterns and premise admit, under f's restriction (its rank and an owise, t12), is Q's value
+  // there, which Q's own symbols give as anywhere a term is evaluated. Read also as an equality of
+  // Q's head g, g(..) = f(T1..Tn) under P, it would state of g what the axiom does not: an equality
+  // has no number, so f's restriction would be dropped; and g's values are stated by g's own
+  // sentences (at a hook, by the hook, kk:t405-hook-attribute (A)), of which this is none. What f's
+  // equations and g's sentences state together, two values meeting at an application of f, is a
+  // fact of f's equations, and kore.k judges it at f's application (two equations' values met, an
+  // equality against the equations: no model, section 7).
+  // Where f carries a hook, the axiom defines no value: f's are the hook's (kk:t405-hook-attribute
+  // (A)), and the sentence is true or false of them and of Q's (kk:t340-hook-eq-values). It stays
+  // also an equality of Q's head g where Q applies a function symbol, as before KDEQOFF, so that at
+  // a hook g kore.k does not answer g's value where the sentence may leave the text no model: g's
+  // application answers its hook's ticket, or nomodel where hbKeep (section 9) decides the sentence
+  // false, the axiom read there under f's number as f's equation is (hbRankOf, KDRANKBOOL). Where hbKeep decides it false the text has no model whatever the run applies, and the
+  // run answers nomodel(kk:t340-hook-eq-values) before it starts (hbFalseText, rule
+  // t340-hook-eq-false-text). Left: such a sentence over hooks hbKeep does not decide (a variable
+  // of a sort other than Bool's, Int's among them) is judged at no place but the applications of f
+  // and g, each answering its ticket; a run that applies neither gives its end as if the sentence
+  // held (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ).
   // Each is held as an eqn too, P \and{R}() (which holds) where bare: what it states at an
   // application is read as an equation's premise and right side are, and it has no number. No
   // simplification axiom is one.
@@ -5251,7 +5293,7 @@ module KORE-NATIVE
     => equalitiesOf(L, I +Int 1, Sy, At, bareEquality(ovlFnAxiom(Sy, At, \equals { S , R } ( A , B ), As), At, I, A, B, As, R, E))
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equalitiesOf(ListItem(stated(_, \implies { R:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), As)) L, I, Sy, At, E)
-    => equalitiesOf(L, I +Int 1, Sy, At, addEquality(E, At, I, P, B, A, As, R))
+    => equalitiesOf(L, I +Int 1, Sy, At, #if eqDefines(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equalitiesOf(ListItem(_) L, I, Sy, At, E) => equalitiesOf(L, I +Int 1, Sy, At, E) [owise]
   // A bare \equals(A, B): where it is such an overload axiom, A = Q(T1..Tn), under overload-equal
@@ -5291,6 +5333,12 @@ module KORE-NATIVE
   rule readAxiom(P:KorePattern, _) => factOf(noFacts(), P) =/=K noFacts() [owise]
   rule fnApp(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At) => symHasNamed(At, F, #token("function", "KoreId"))
   rule fnApp(_, _) => false [owise]
+  // An application of a function symbol that carries no hook: an equation axiom of it defines its
+  // value (section 6, equalitiesOf).
+  syntax Bool ::= eqDefines(KorePattern, Map) [function, total, symbol(eqDefines)]
+  rule eqDefines(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At)
+    => symHasNamed(At, F, #token("function", "KoreId")) andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
+  rule eqDefines(_, _) => false [owise]
   syntax Facts ::= noFacts() [function, total, symbol(noFacts)]
   rule noFacts() => facts(.Set, .Set, .Set, .Map, .Map)
   rule symsIn(`kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => SetItem(F) |Set symsInAll(patList(Ps))
@@ -5328,8 +5376,12 @@ module KORE-NATIVE
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
   // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
-  rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))
+  // hbKeep reads each sentence under its equation axiom's number (KDRANKBOOL), so both lists are
+  // read beside the equation axioms (ctxBy).
+  syntax Ctx ::= ctxBy(List, Map, Map, Map) [function, total, symbol(ctxBy)]   // stated, attributes, symbols, the equation axioms
+  rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map))
+  rule ctxBy(St, At, Sy, Ex)
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -6669,17 +6721,24 @@ module KORE-NATIVE
   // \and(T, \top) T's value (hbTerm); of the premise, \top holds, an \and holds where every conjunct
   // does and fails where one fails, and \in(X, T) and \equals(A, B) hold exactly where the two values
   // are one (hbPred). Where the premise holds, the sentence is true there exactly where the value of
-  // F(T1..Tn) is its right side's.
+  // F(T1..Tn) is its right side's. An equation axiom is read under its number (KDRANKBOOL;
+  // kk:t12-eq-priority-owise [ruling.kore], the priority restriction of equations): where the
+  // written sentence is false or open at a valuation and an equation axiom of the same f of a
+  // smaller number applies there, the sentence states nothing there (hbRanked, rule
+  // t12-hook-eq-ranked); so does the same axiom held as an equality of its right side's head.
   //   - True at every valuation: the sentence states nothing the hook does not, and is dropped from
   //     F's list (rule t193-hook-eq-true-adds-nothing); where every one is, the hook gives F's value
   //     (hookApp), as at a hook no sentence applies.
   //   - False at one: the text states two values of one application there, and has no model
   //     (kk:t340-hook-eq-values, settled, form no-model; kk:t237-hook-eq-owed (4)). One such sentence
   //     is enough, whatever F's others state (t340 (5)): F's list becomes ListItem(hookEqFalse)
-  //     (rule t340-hook-eq-false), and where the run applies F, hookApp answers
-  //     nomodel(kk:t340-hook-eq-values) (rule t340-hook-eq-false-no-model).
+  //     (rule t340-hook-eq-false). The text then has no model whatever the run applies: since
+  //     KDEQOFF the run answers nomodel(kk:t340-hook-eq-values) before the start is read (rule
+  //     t340-hook-eq-false-text, hookTextBy); hookApp's own answer there (rule
+  //     t340-hook-eq-false-no-model) is no longer reached by a run.
   //   - Otherwise (a variable of another sort, Int's among them, or a form the hooks do not read,
-  //     such as an owise premise's \not or a right side's ensures): kept, and hookApp answers F's
+  //     such as an owise premise's \not or a right side's ensures, at a valuation no equation of a
+  //     smaller number covers; or a number t12 leaves open): kept, and hookApp answers F's
   //     eqTicket as before; deciding it needs a symbolic check.
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // F's whole list, where a BOOL hook's own sentence is false of the hook
@@ -6689,22 +6748,24 @@ module KORE-NATIVE
   syntax HbSift ::= hbSifted(List, Bool) [symbol(hbSifted)]   // the sentences kept, one false
   syntax HbVals ::= hbVals(List)  [symbol(hbVals)]
                   | "hbNoVals"    [symbol(hbNoVals)]
-  syntax Map ::= hbKeep(Map, Map, Map)                       [function, total, symbol(hbKeep)]   // f |-> its eqn List, attributes, symbols
-               | hbKeepKeys(Map, Map, Map, List)             [function, total, symbol(hbKeepKeys)]
-               | hbKeepAt(Bool, Map, Map, Map, KoreSymbolId) [function, total, symbol(hbKeepAt)]
-               | hbSet(Map, KoreSymbolId, HbSift)            [function, total, symbol(hbSet)]
+  syntax Map ::= hbKeep(Map, Map, Map, Map)                       [function, total, symbol(hbKeep)]   // f |-> its eqn List, the equation axioms, attributes, symbols
+               | hbKeepKeys(Map, Map, Map, Map, List)             [function, total, symbol(hbKeepKeys)]
+               | hbKeepAt(Bool, Map, Map, Map, Map, KoreSymbolId) [function, total, symbol(hbKeepAt)]
+               | hbSet(Map, KoreSymbolId, HbSift)                 [function, total, symbol(hbSet)]
   syntax Bool ::= boolHookSym(Map, Map, KoreSymbolId) [function, total, symbol(boolHookSym)]   // symbols, attributes
                 | boolHook(String)                    [function, total, symbol(boolHook)]
                 | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
                 | hbVarsOk(Map, List)                 [function, total, symbol(hbVarsOk)]
-  syntax HbSift ::= hbSiftOf(Map, Map, List, List, Bool)              [function, total, symbol(hbSiftOf)]   // attributes, symbols, to read, kept, one false
-                  | hbSiftBy(HbEq, EqAx, Map, Map, List, List, Bool)  [function, total, symbol(hbSiftBy)]
-  syntax HbEq ::= hbEqn(Map, Map, EqAx)                                                          [function, total, symbol(hbEqn)]
-                | hbEqnVs(Map, Map, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List)       [function, total, symbol(hbEqnVs)]   // its variables
-                | hbEqnBy(Bool, Map, Map, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [function, total, symbol(hbEqnBy)]
-                | hbAll(Map, Map, List, KoreSymbolId, KorePatterns, KorePattern, KorePattern, HbEq)   [function, total, symbol(hbAll)]    // the valuations left
-                | hbAt(Map, Map, Map, KoreSymbolId, KorePatterns, KorePattern, KorePattern)           [function, total, symbol(hbAt)]     // one valuation
+  syntax HbSift ::= hbSiftOf(Map, Map, Map, List, List, Bool)              [function, total, symbol(hbSiftOf)]   // attributes, symbols, the equation axioms, to read, kept, one false
+                  | hbSiftBy(HbEq, EqAx, Map, Map, Map, List, List, Bool)  [function, total, symbol(hbSiftBy)]
+  syntax HbEq ::= hbEqn(Map, Map, HbRk, EqAx)                                                          [function, total, symbol(hbEqn)]
+                | hbEqnVs(Map, Map, HbRk, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List)       [function, total, symbol(hbEqnVs)]   // its variables
+                | hbEqnBy(Bool, Map, Map, HbRk, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [function, total, symbol(hbEqnBy)]
+                | hbAll(Map, Map, HbRk, List, KoreSymbolId, KorePatterns, KorePattern, KorePattern, HbEq)   [function, total, symbol(hbAll)]    // the valuations left
+                | hbAt(Map, Map, Map, HbRk, KoreSymbolId, KorePatterns, KorePattern, KorePattern)           [function, total, symbol(hbAt)]     // one valuation
                 | hbAtBy(HVal, HVal, HVal) [function, total, symbol(hbAtBy)]   // the premise, F(T1..Tn), the right side
+                | hbRanked(HbEq, Map, Map, Map, HbRk) [function, total, symbol(hbRanked)]   // the written sentence's verdict at one valuation, attributes, symbols, the valuation
+                | hbBelowBy(HbEq, HVal)              [function, total, symbol(hbBelowBy)]   // the written verdict, whether an equation of a smaller number applies there
                 | hbSame(Bool)             [function, total, symbol(hbSame)]
                 | hbJoin(HbEq, HbEq)       [function, total, symbol(hbJoin)]
   syntax List ::= hbRhos(List)          [function, total, symbol(hbRhos)]   // the variables: every valuation of them at true and false
@@ -6728,27 +6789,28 @@ module KORE-NATIVE
        orBool H ==String "BOOL.xor" orBool H ==String "BOOL.or" orBool H ==String "BOOL.orElse"
        orBool H ==String "BOOL.implies" orBool H ==String "BOOL.eq" orBool H ==String "BOOL.ne"
   rule boolHookSym(Sy, At, F:KoreSymbolId) => boolHook(hookOf(At, F)) andBool h1Sym(Sy, At, F)
-  rule hbKeep(E, At, Sy) => hbKeepKeys(E, At, Sy, keys_list(E))
-  rule hbKeepKeys(E, _, _, .List) => E
-  rule hbKeepKeys(E, At, Sy, ListItem(F:KoreSymbolId) Ks) => hbKeepKeys(hbKeepAt(boolHookSym(Sy, At, F), E, At, Sy, F), At, Sy, Ks)
-  rule hbKeepKeys(E, At, Sy, ListItem(_) Ks) => hbKeepKeys(E, At, Sy, Ks) [owise]
-  rule hbKeepAt(false, E, _, _, _) => E
-  rule [t193-hook-eq-sifted]: hbKeepAt(true, E, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, eqsAt(E, F), .List, false))
+  rule hbKeep(E, Ex, At, Sy) => hbKeepKeys(E, Ex, At, Sy, keys_list(E))
+  rule hbKeepKeys(E, _, _, _, .List) => E
+  rule hbKeepKeys(E, Ex, At, Sy, ListItem(F:KoreSymbolId) Ks) => hbKeepKeys(hbKeepAt(boolHookSym(Sy, At, F), E, Ex, At, Sy, F), Ex, At, Sy, Ks)
+  rule hbKeepKeys(E, Ex, At, Sy, ListItem(_) Ks) => hbKeepKeys(E, Ex, At, Sy, Ks) [owise]
+  rule hbKeepAt(false, E, _, _, _, _) => E
+  rule [t193-hook-eq-sifted]: hbKeepAt(true, E, Ex, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, Ex, eqsAt(E, F), .List, false))
   rule hbSet(E, F:KoreSymbolId, hbSifted(_, true)) => E:Map [ F <- ListItem(hookEqFalse) ]
   rule hbSet(E, F:KoreSymbolId, hbSifted(.List, false)) => removeAll(E, SetItem(F))
   rule hbSet(E, F:KoreSymbolId, hbSifted(K, false)) => E:Map [ F <- K ] requires K =/=K .List
-  rule hbSiftOf(_, _, .List, K, B) => hbSifted(K, B)
-  rule hbSiftOf(At, Sy, ListItem(Q:EqAx) L, K, B) => hbSiftBy(hbEqn(At, Sy, Q), Q, At, Sy, L, K, B)
-  rule hbSiftOf(At, Sy, ListItem(X) L, K, B) => hbSiftOf(At, Sy, L, K ListItem(X), B) [owise]
-  rule [t193-hook-eq-true-adds-nothing]: hbSiftBy(hbHolds, _, At, Sy, L, K, B) => hbSiftOf(At, Sy, L, K, B)
-  rule hbSiftBy(hbFails, _, At, Sy, L, K, _) => hbSiftOf(At, Sy, L, K, true)
-  rule hbSiftBy(hbOpen, Q:EqAx, At, Sy, L, K, B) => hbSiftOf(At, Sy, L, K ListItem(Q), B)
-  rule hbEqn(At, Sy, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
-    => hbEqnVs(At, Sy, F, Ts, P, Q, hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List))
-  rule hbEqn(_, _, _) => hbOpen [owise]
-  rule hbEqnVs(At, Sy, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbEqnBy(hbVarsOk(At, Vs), At, Sy, F, Ts, P, Q, Vs)
-  rule hbEqnBy(false, _, _, _, _, _, _, _) => hbOpen
-  rule hbEqnBy(true, At, Sy, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbAll(At, Sy, hbRhos(Vs), F, Ts, P, Q, hbHolds)
+  rule hbSiftOf(_, _, _, .List, K, B) => hbSifted(K, B)
+  rule hbSiftOf(At, Sy, Ex, ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L, K, B)
+    => hbSiftBy(hbEqn(At, Sy, hbRankOf(Ex, I), eqn(I, F, Ts, P, Q, As)), eqn(I, F, Ts, P, Q, As), At, Sy, Ex, L, K, B)
+  rule hbSiftOf(At, Sy, Ex, ListItem(X) L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(X), B) [owise]
+  rule [t193-hook-eq-true-adds-nothing]: hbSiftBy(hbHolds, _, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K, B)
+  rule hbSiftBy(hbFails, _, At, Sy, Ex, L, K, _) => hbSiftOf(At, Sy, Ex, L, K, true)
+  rule hbSiftBy(hbOpen, Q:EqAx, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(Q), B)
+  rule hbEqn(At, Sy, Rk, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
+    => hbEqnVs(At, Sy, Rk, F, Ts, P, Q, hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List))
+  rule hbEqn(_, _, _, _) => hbOpen [owise]
+  rule hbEqnVs(At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbEqnBy(hbVarsOk(At, Vs), At, Sy, Rk, F, Ts, P, Q, Vs)
+  rule hbEqnBy(false, _, _, _, _, _, _, _, _) => hbOpen
+  rule hbEqnBy(true, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbAll(At, Sy, Rk, hbRhos(Vs), F, Ts, P, Q, hbHolds)
   // The sentence's variables, each once. A binder is listed itself and ends the walk: no valuation
   // of free variables reads it, and hbVarsOk fails at it, as at a set variable.
   rule hbVarsIn(.List, _, Acc) => Acc
@@ -6766,15 +6828,97 @@ module KORE-NATIVE
   rule hbExtend(_, .List) => .List
   rule hbExtend(V, ListItem(M:Map) L) => ListItem(M [ V <- true ]) ListItem(M [ V <- false ]) hbExtend(V, L)
   rule hbExtend(V, ListItem(_) L) => hbExtend(V, L) [owise]
-  rule hbAll(_, _, .List, _, _, _, _, R) => R
-  rule hbAll(At, Sy, ListItem(Rho:Map) L, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, R)
-    => hbAll(At, Sy, L, F, Ts, P, Q, hbJoin(R, hbAt(At, Sy, Rho, F, Ts, P, Q)))
-  rule hbAll(_, _, ListItem(_) _, _, _, _, _, _) => hbOpen [owise]
-  rule hbAt(At, Sy, Rho, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern)
-    => hbAtBy(hbPred(At, Sy, Rho, P), hbTerm(At, Sy, Rho, `kore'App`(F, .KoreSorts, Ts)), hbTerm(At, Sy, Rho, Q))
+  rule hbAll(_, _, _, .List, _, _, _, _, R) => R
+  rule hbAll(At, Sy, Rk, ListItem(Rho:Map) L, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, R)
+    => hbAll(At, Sy, Rk, L, F, Ts, P, Q, hbJoin(R, hbAt(At, Sy, Rho, Rk, F, Ts, P, Q)))
+  rule hbAll(_, _, _, ListItem(_) _, _, _, _, _, _) => hbOpen [owise]
+  rule hbAt(At, Sy, Rho, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern)
+    => hbRanked(hbAtBy(hbPred(At, Sy, Rho, P), hbTerm(At, Sy, Rho, `kore'App`(F, .KoreSorts, Ts)), hbTerm(At, Sy, Rho, Q)), At, Sy, Rho, Rk)
   rule hbAtBy(hBool(false), _, _) => hbHolds   // the premise fails there: the sentence states nothing
   rule hbAtBy(hBool(true), hBool(A), hBool(B)) => hbSame(A ==Bool B)
   rule hbAtBy(_, _, _) => hbOpen [owise]
+  // The sentence under its number (KDRANKBOOL; kk:t12-eq-priority-owise [ruling.kore], the
+  // priority restriction of equations): an equation axiom of number p enters the theory with the
+  // premise \and(P, \not(A_p)), A_p the disjunction over f's equation axioms of a smaller number of
+  // \exists x'. \and(P', \in(T1, T1'), .., \in(Tn, Tn')). The restricted sentence states less than
+  // the written one: where the written one holds there, so does it, and where the written one fails
+  // or is open, it states nothing exactly where A_p holds (hbBelowAt). kompile writes A_p into an
+  // [owise] axiom's premise alone (t12 [text], frontend_difference; a priority axiom's premise is
+  // its requires and argument patterns, with the number only an attribute), so the restriction is
+  // read here from the numbers, for every axiom alike.
+  rule hbRanked(hbHolds, _, _, _, _) => hbHolds
+  rule [t12-hook-eq-ranked]: hbRanked(R, At, Sy, Rho, Rk) => hbBelowBy(R, hbBelowAt(At, Sy, Rho, Rk)) [owise]
+  rule hbBelowBy(_, hBool(true)) => hbHolds   // an equation of a smaller number applies there: the sentence states nothing
+  rule hbBelowBy(R, hBool(false)) => R
+  rule hbBelowBy(_, _) => hbOpen [owise]
+
+  // The restriction of the sentence held at place I, read from the equation axioms Ex (f |-> its
+  // eqn List, eqsOf, section 6). An equation axiom of f at I is restricted by f's equation axioms of
+  // a smaller number (hbBelow, with f's arguments T1..Tn, which A_p's \in reads); that holds also
+  // where the sentence is held as an equality of its right side's head (equalitiesOf, a hooked f):
+  // it is the one axiom. A sentence at no equation axiom's place (a bare or mirrored equality) is
+  // in no order and restricted by nothing (t12 [ruling.kore], its third bullet): hbBelow with no
+  // sibling. A number t12 leaves open (numOpen, kk:t409-priority-not-numeral's form), the axiom's
+  // or a sibling's, leaves open which siblings are smaller: hbRankOpen. The number is the one the
+  // run gives without a reading (eqDecidedNum, section 6); a non-executable equation is numbered as
+  // any (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder), and under
+  // outside-order neither restricts nor is restricted.
+  syntax HbRk ::= "hbRankOpen"              [symbol(hbRankOpen)]
+                | hbBelow(KorePatterns, List) [symbol(hbBelow)]   // f's arguments, f's equation axioms of a smaller number
+                | hbRankOf(Map, Int)                     [function, total, symbol(hbRankOf)]
+                | hbRankKeys(Map, Int, List)             [function, total, symbol(hbRankKeys)]
+                | hbRankIn(List, Int, List, Map, List)   [function, total, symbol(hbRankIn)]   // to search, the place, f's equation axioms, Ex, the keys left
+                | hbRankBy(EqAx, List)                   [function, total, symbol(hbRankBy)]
+                | hbBelowOf(EqAx, List, List)            [function, total, symbol(hbBelowOf)]  // the axiom, to read, smaller
+  rule hbRankOf(Ex, I) => hbRankKeys(Ex, I, keys_list(Ex))
+  rule hbRankKeys(_, _, .List) => hbBelow(.KorePatterns, .List)
+  rule hbRankKeys(Ex, I, ListItem(F:KoreSymbolId) Ks) => hbRankIn(eqsAt(Ex, F), I, eqsAt(Ex, F), Ex, Ks)
+  rule hbRankKeys(Ex, I, ListItem(_) Ks) => hbRankKeys(Ex, I, Ks) [owise]
+  rule hbRankIn(.List, I, _, Ex, Ks) => hbRankKeys(Ex, I, Ks)
+  rule hbRankIn(ListItem(eqn(J, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) _, I, Es, _, _)
+    => hbRankBy(eqn(J, F, Ts, P, Q, As), Es)
+    requires J ==Int I
+  rule hbRankIn(ListItem(_) L, I, Es, Ex, Ks) => hbRankIn(L, I, Es, Ex, Ks) [owise]
+  rule hbRankBy(E:EqAx, Es)
+    => #if numOpen(E) #then hbRankOpen
+       #else #if isNonExec(E) andBool notBool nonExecInOrder() #then hbBelowOf(E, .List, .List)
+       #else hbBelowOf(E, #if nonExecInOrder() #then Es #else execOnly(Es) #fi, .List) #fi #fi
+  rule hbBelowOf(eqn(_, _, Ts:KorePatterns, _, _, _), .List, Acc) => hbBelow(Ts, Acc)
+  rule hbBelowOf(E:EqAx, ListItem(S:EqAx) L, Acc)
+    => #if numOpen(S) #then hbRankOpen
+       #else hbBelowOf(E, L, #if eqDecidedNum(eqNum(S)) <Int eqDecidedNum(eqNum(E)) #then Acc ListItem(S) #else Acc #fi) #fi
+  rule hbBelowOf(E:EqAx, ListItem(_) L, Acc) => hbBelowOf(E, L, Acc) [owise]
+  rule hbBelowOf(_, _, _) => hbRankOpen [owise]   // not reached: hbRankIn passes an eqn
+  // Whether A_p holds at the valuation Rho: some sibling S of a smaller number applies to the
+  // arguments' values there, at some valuation of its own variables (renamed apart: its own Map),
+  // each of Bool's sort as hbVarsOk requires, under which its written premise holds and its argument
+  // patterns denote those values (t12, A_p's bullets: \exists x' over every valuation, the written
+  // premises). hNone where that is not decided.
+  syntax HVal ::= hbBelowAt(Map, Map, Map, HbRk)                        [function, total, symbol(hbBelowAt)]   // attributes, symbols, the valuation, the rank
+                | hbSibs(Map, Map, HbVals, List)                        [function, total, symbol(hbSibs)]      // the arguments' values, the siblings
+                | hbSibVs(Map, Map, HbVals, KorePatterns, KorePattern, List)   [function, total, symbol(hbSibVs)]   // .., the sibling's arguments, premise, variables
+                | hbSib(Map, Map, HbVals, KorePatterns, KorePattern, List)     [function, total, symbol(hbSib)]     // .., its valuations left
+                | hbArgsEq(HbVals, HbVals) [function, total, symbol(hbArgsEq)]
+                | hbOr(HVal, HVal)         [function, total, symbol(hbOr)]
+  rule hbBelowAt(_, _, _, hbRankOpen) => hNone
+  rule hbBelowAt(_, _, _, hbBelow(_, .List)) => hBool(false)
+  rule hbBelowAt(At, Sy, Rho, hbBelow(Ts:KorePatterns, ListItem(S) L)) => hbSibs(At, Sy, hbTerms(At, Sy, Rho, Ts), ListItem(S) L)
+  rule hbBelowAt(_, _, _, _) => hNone [owise]
+  rule hbSibs(_, _, _, .List) => hBool(false)
+  rule hbSibs(At, Sy, Vs, ListItem(eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _)) L)
+    => hbOr(hbSibVs(At, Sy, Vs, Ts, P, hbVarsIn(ListItem(P) patList(Ts), .Set, .List)), hbSibs(At, Sy, Vs, L))
+  rule hbSibs(_, _, _, ListItem(_) _) => hNone [owise]
+  rule hbSibVs(At, Sy, Vs, Ts:KorePatterns, P:KorePattern, Xs) => #if hbVarsOk(At, Xs) #then hbSib(At, Sy, Vs, Ts, P, hbRhos(Xs)) #else hNone #fi
+  rule hbSib(_, _, _, _, _, .List) => hBool(false)
+  rule hbSib(At, Sy, Vs, Ts:KorePatterns, P:KorePattern, ListItem(R:Map) L)
+    => hbOr(hbAnd(hbPred(At, Sy, R, P), hbArgsEq(Vs, hbTerms(At, Sy, R, Ts))), hbSib(At, Sy, Vs, Ts, P, L))
+  rule hbSib(_, _, _, _, _, ListItem(_) _) => hNone [owise]
+  rule hbArgsEq(hbVals(A), hbVals(B)) => hBool(A ==K B)
+  rule hbArgsEq(_, _) => hNone [owise]
+  rule hbOr(hBool(true), _) => hBool(true)
+  rule hbOr(hBool(false), hBool(B)) => hBool(B)
+  rule hbOr(hNone, hBool(true)) => hBool(true)
+  rule hbOr(_, _) => hNone [owise]
   rule hbSame(true) => hbHolds
   rule [t340-hook-eq-false]: hbSame(false) => hbFails
   rule hbJoin(hbHolds, R) => R
@@ -6811,6 +6955,14 @@ module KORE-NATIVE
   rule hbEqv(hBool(A), hBool(B)) => hBool(A ==Bool B)
   rule hbEqv(_, _) => hNone [owise]
   rule hbFalseIn(L) => L ==K ListItem(hookEqFalse)
+  // Whether some symbol's equation axioms or equalities hold a sentence decided false (the text has
+  // no model; hookTextBy, before the start is read).
+  syntax Bool ::= hbFalseText(Ctx)    [function, total, symbol(hbFalseText)]
+                | hbFalseAny(Map, List) [function, total, symbol(hbFalseAny)]   // f |-> its eqn List, its keys
+  rule [t340-hook-eq-false-text]: hbFalseText(ectx(_, E, Q, _, _)) => hbFalseAny(E, keys_list(E)) orBool hbFalseAny(Q, keys_list(Q))
+  rule hbFalseAny(_, .List) => false
+  rule hbFalseAny(E, ListItem(F:KoreSymbolId) Ks) => hbFalseIn(eqsAt(E, F)) orBool hbFalseAny(E, Ks)
+  rule hbFalseAny(E, ListItem(_) Ks) => hbFalseAny(E, Ks) [owise]
   rule [t340-hook-eq-false-no-model]: hbFalseBy(true, _) => evNoModelAt(hookEqValues())
   rule hbFalseBy(false, E) => E
 
@@ -8062,7 +8214,8 @@ module KORE-NATIVE
   // either zero is the positive zero, abs-zero; andBool at false, orBool at true), and kore.k does not
   // read which unnamed argument it is.
   //   ==K (and =/=K) at two arguments of one value each (valuesIn) whose match the matcher's facts
-  // leave undecided, where an unnamed value is held in either (unnHeld): KEQUAL.eq is a function
+  // leave undecided, where an unnamed value is held in either (unnHeld: an H1 hook's, read by
+  // hookUnnamedAt, or ch(M) at a range map of two or more keys, read by rmChUnnamed): KEQUAL.eq is a function
   // declared total (domains.md:2325), so its application is one element, true or false; the facts
   // decide neither, and the unnamed value's datum, which no sentence names, is what an equality of
   // it would need. The value is the unnamed application of ==K (rule t296-keq-unnamed). It is read
@@ -8098,7 +8251,29 @@ module KORE-NATIVE
   rule unnamedArg(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => hookUnnamedAt(h1Sym(Sy, At, G), facts(Fu, Di, In, At, Sy), G, Ps)
   rule unnamedArg(_, _) => false [owise]
-  rule unnHeld(Fa, P:KorePattern) => unnamedArg(Fa, P) orBool unnHeldIn(Fa, P)
+  rule unnHeld(Fa, P:KorePattern) => unnamedArg(Fa, P) orBool rmChUnnamed(Fa, P) orBool unnHeldIn(Fa, P)
+  //   A second unnamed value unnHeld reads (lane CHOICEEQ2): ch(M), ch hooked RANGEMAP.choice at the
+  // library's signature (rmChHead), where ch's value at M is the unnamed application itself. Under
+  // kk:t469-rangemap-element-choice-writings's decided choice-key and kk:t716-rangemap-choice-which-key's
+  // decided rest, at a range map binding two or more keys ch(M) is one key M binds in each
+  // interpretation, the same at every occurrence of M, and no sentence names which (t716 (2), (7)):
+  // one element the text names none of, the value [t716-choice-rest] gives (marker evRangeUnnamed,
+  // which rmOn turns into unnamedValue). ==K of it against a key M binds is then true in the
+  // interpretations that choose that key and false in the others, and KEQUAL.eq is a function declared
+  // total, so the application is one Bool no sentence names: kk:t296-total-silent-hook's unnamed value,
+  // the unnamed application of ==K (rule t296-keq-unnamed), through keqUnnBy's existing path. The fact
+  // is read from rmChoiceBy's own answer at M (M read as t716-choice-one-value reads it, rmShown, the
+  // facts alone), never from ch's name or a second statement of the key count, so a mutation of that
+  // answer (another key, a range, no value) changes this fact at once, as hookUnnamedAt's fact follows
+  // hookValue's. Where ch(M) is not unnamed (.RangeMap, one key, M not shown) it is false and the
+  // matcher's answer stands (keqBy).
+  syntax Bool ::= rmChUnnamed(Facts, KorePattern)         [function, total, symbol(rmChUnnamed)]
+                | rmChUnnamedBy(Bool, Facts, KorePattern) [function, total, symbol(rmChUnnamedBy)]
+  rule rmChUnnamed(Fa, P:KorePattern) => rmChUnnamedBy(rmChHead(Fa, P), Fa, P)
+  rule rmChUnnamedBy(false, _, _) => false
+  rule [t716-choice-keq-unnamed]: rmChUnnamedBy(true, Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(M:KorePattern, .KorePatterns)))
+    => rmChoiceBy(rmFactsCx(Fa), rmShown(noWhy, Fa, M)) ==K evRangeUnnamed
+  rule rmChUnnamedBy(_, _, _) => false [owise]   // rmChHead holds of a one-argument application only: none reaches it
   rule unnHeldIn(Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => unnHeldAll(Fa, Ps)
   rule unnHeldIn(_, _) => false [owise]
   rule unnHeldAll(_, .KorePatterns) => false
@@ -11045,7 +11220,15 @@ module KORE-NATIVE
     requires W =/=K noWhy
   rule headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
     => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
-    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F)
+    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F) andBool notBool rmChGuarded(facts(Fu, Di, In, At, Sy), F)
+  // RANGEMAP.choice at a range map binding a key (lane CHOICEKEYS): one value, the key the
+  // interpretation chooses (kk:t469-rangemap-element-choice-writings's decided choice-key, "one of the
+  // keys M binds, the same at every occurrence of M"; kk:t716-rangemap-choice-which-key (7) at two or
+  // more), read as the range map's guarded fact below is, M through rmShown; at .RangeMap or a term
+  // rmShown does not read, oneValueWhy's answer stands.
+  rule [t716-choice-one-value]: headGuard(W, false, Fa, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, .KorePatterns))
+    => rmChGuardBy(W, rmShown(W, Fa, M))
+    requires W =/=K noWhy andBool rmChGuarded(Fa, F)
   rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
     => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))
     requires W =/=K noWhy andBool rmGuarded(Fa, F)   // the range map's guarded fact, below
@@ -11096,6 +11279,11 @@ module KORE-NATIVE
     => c1Sym(Sy, At, F) andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool hookOf(At, F) ==String "RANGEMAP.concat")
   rule rmGuardBy(_, decItems(_)) => noWhy
   rule rmGuardBy(W, _) => W [owise]   // no value, or the guard not shown (a decStop)
+  syntax Bool ::= rmChGuarded(Facts, KoreSymbolId) [function, total, symbol(rmChGuarded)]
+  syntax Why  ::= rmChGuardBy(Why, Dec)            [function, total, symbol(rmChGuardBy)]
+  rule rmChGuarded(facts(_, _, _, At, Sy), F:KoreSymbolId) => c1Sym(Sy, At, F) andBool hookOf(At, F) ==String "RANGEMAP.choice"
+  rule rmChGuardBy(_, decItems(L)) => noWhy requires rmKeyCount(L) >Int 0
+  rule rmChGuardBy(W, _) => W [owise]   // .RangeMap (no value), or M not shown
   rule rmShown(W, facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => rmShownBy(W, facts(Fu, Di, In, At, Sy), collRole(collRMap, hookOf(At, G)), Ps)
     requires c1Sym(Sy, At, G)
@@ -12307,9 +12495,13 @@ module KORE-NATIVE
   //     map binding one key, under the decided default choice-key (parameter rangemap-choice-key-or-range),
   //     that key, written as the range's lower bound term ([t469-choice-key]); at a map binding two or
   //     more keys, kk:t716-rangemap-choice-which-key's decided default rest (parameter
-  //     rangemap-choice-which-key): each interpretation gives one bound key, a defined residual over the
-  //     keys M binds, which is not built (a key inside a range has no written term), so
-  //     KK-WAVE0-S2-RANGE-REST ([t716-choice-rest]).
+  //     rangemap-choice-which-key): in each interpretation choice(M) is one of the keys M binds, the same
+  //     at every occurrence and writing of M (t716 (2), (3), (7)), so the text states that exactly one
+  //     value exists and names none: the unnamed application ch(M) itself, which denotes that key in
+  //     every model (../SCHEMA.md 2.3, "A value the text names none of"; marker evRangeUnnamed, as at
+  //     t566's keys_list above, and as SET.choice and MAP.choice give at two or more members, section
+  //     12b's t451-choice-unnamed-member) ([t716-choice-rest]). Where a rule inspects the value, the
+  //     matcher reads that it is one of M's keys (lane CHOICEKEYS, rmChMatch below).
   syntax EvRes ::= rmListBy(String, Ctx, KoreSort, Dec)                 [function, total, symbol(rmListBy)]
                  | rmRangesOut(Ctx, CollSort, KoreSort, MaybeSym, List) [function, total, symbol(rmRangesOut)]
                  | rmRangeOne(Ctx, MaybeSym, RItem)                     [function, total, symbol(rmRangeOne)]
@@ -12333,7 +12525,7 @@ module KORE-NATIVE
   rule rmValuesOut(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // sameAll's verdicts: none reaches it
   rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => vals(.List)
   rule [t469-choice-key]: rmChoiceBy(_, decItems(ListItem(X:RItem))) => vals(ListItem(rLow(X))) requires rmKeyCount(ListItem(X)) ==Int 1
-  rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evStop(unsupported(ticketRangeRest())) requires rmKeyCount(L) >Int 1
+  rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evRangeUnnamed requires rmKeyCount(L) >Int 1
   rule rmChoiceBy(_, D) => rmDecEnd(D) [owise]   // decNone or decStop: a read entry holds a key, so the three above take every decItems
   // A range as a KItem: inj{S, SortKItem{}}(G(A', B')), S the constructor's result sort.
   syntax KorePattern ::= rmInjRange(Ctx, KoreSymbolId, RItem) [function, total, symbol(rmInjRange)]
@@ -12364,6 +12556,115 @@ module KORE-NATIVE
   rule rmLeast(ri(A, AP:KorePattern, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ListItem(ri(C, CP:KorePattern, D, DP:KorePattern, W:KorePattern, H:KoreSymbolId)) L)
     => #if C <Int A #then rmLeast(ri(C, CP, D, DP, W, H), L) #else rmLeast(ri(A, AP, B, BP, V, G), L) #fi
   rule rmLeast(X:RItem, ListItem(_) L) => rmLeast(X, L) [owise]
+  // Lane CHOICEKEYS: what the matcher (section 4, rule [t716-choice-keys-match]) reads of ch(M), the
+  // unnamed application [t716-choice-rest] leaves at a range map M binding two or more keys. By
+  // kk:t716-rangemap-choice-which-key (2) and (7), under its decided default rest (parameter
+  // rangemap-choice-which-key) and t469's decided choice-key: in each interpretation ch(M) is one key
+  // M binds, the same at every occurrence and writing of M, and the text holds of it only what holds
+  // under every choice. Each of its other readings (value-order, least-first) gives a key M binds too.
+  //   - Against a key k, an Int under an injection (rmKey, as in_keys reads one): where no range of M
+  //     holds k, ch(M) is k in no interpretation, so apart ([t716-choice-unbound-key-apart]); where one
+  //     does, k is ch(M) in some interpretations and not in others (M binds a second key), so the
+  //     verdict rests on which key is chosen ([t716-choice-bound-key-open]: undecided, silentAnswer, as
+  //     at an unnamed value; section 5b writes the end conditioned on it). Against a value that is no
+  //     Int (rmKey's rkNonInt, kk:t806's test) it is apart ([t716-choice-non-int-apart]).
+  //   - Against ch(M2), M2 a second such map (t716's readings part here, at how the choices at two
+  //     maps relate): where no key is bound by both, apart under every reading
+  //     ([t716-choice-maps-apart]); where M1 and M2 are one range map (each binds every key the other
+  //     binds, to the same value: rmDiff, t737's difference, empty both ways), one element, t716 (3)
+  //     ([t716-choice-same-map]). Otherwise rest leaves the two choices unrelated: "no guarantee is
+  //     given that two different range maps will return the same element" (domains.md:678-679, t716
+  //     (2)), so in some interpretations they are one key and in others two, also where M1 and M2 bind
+  //     the same keys to different values ([t716-choice-same-keys-rest]) and where they share some keys
+  //     only ([t716-choice-maps-open]). value-order (t716 (5)) differs exactly at the first: one total
+  //     order ranks every key, so two maps binding the same keys give the same least key, one element
+  //     (its mutant t716-value-order-taken); where they share some keys only, an order may put a shared
+  //     key first or a key of one alone, so it too leaves it open. Where a value comparison of rmDiff
+  //     is undecided, its answer.
+  // ch is a symbol hooked RANGEMAP.choice at the library's signature (rmChGuarded, c1Sym), and M is
+  // read from its argument as the range map's guarded fact reads one (rmShown: unit, element and
+  // concatenation by their hooks at c1Sym, the range by rmRange, each bound by rmKey), with the facts
+  // alone, the matcher having no evaluation context; the argument is a value the evaluation wrote
+  // (rmStand; a hook a sentence applies answers its ticket before any such term stands), so it is not
+  // evaluated again. The key side is read by rmKey with the same facts (rmFactsCx).
+  syntax RmChSide ::= rmChApp(List) [symbol(rmChApp)]   // ch(M) at M of these entries, two or more keys
+                    | rmChKey(RKey) [symbol(rmChKey)]   // a key: rk(I), or rkNonInt
+                    | "rmChOther"   [symbol(rmChOther)]
+  syntax RmChSame ::= "rmChSame" [symbol(rmChSame)] | "rmChDiffer" [symbol(rmChDiffer)] | rmChUnknown(Answer) [symbol(rmChUnknown)]
+  syntax RmChHit ::= rmChUpTo(Int) [symbol(rmChUpTo)] | "rmChNoHit" [symbol(rmChNoHit)]
+  syntax Bool ::= rmChPair(Facts, KorePattern, KorePattern)            [function, total, symbol(rmChPair)]
+                | rmChBoth(Bool, Facts, KorePattern, KorePattern)      [function, total, symbol(rmChBoth)]
+                | rmChPairOf(RmChSide, RmChSide)                       [function, total, symbol(rmChPairOf)]
+                | rmChHead(Facts, KorePattern)                         [function, total, symbol(rmChHead)]
+                | rmChHolds(List, Int)                                 [function, total, symbol(rmChHolds)]
+                | rmChSameKeys(List, List)                             [function, total, symbol(rmChSameKeys)]
+                | rmChCoversAll(List, List)                            [function, total, symbol(rmChCoversAll)]
+                | rmChCovers(Int, Int, List)                           [function, total, symbol(rmChCovers)]
+                | rmChCoversFrom(RmChHit, Int, List)                   [function, total, symbol(rmChCoversFrom)]
+  syntax RmChSide ::= rmChSide(Facts, KorePattern)                     [function, total, symbol(rmChSide)]
+                    | rmChSideBy(Bool, Facts, KorePattern)             [function, total, symbol(rmChSideBy)]
+                    | rmChAppOf(Dec)                                   [function, total, symbol(rmChAppOf)]
+                    | rmChKeyOf(RKey)                                  [function, total, symbol(rmChKeyOf)]
+  syntax Match ::= rmChMatch(Facts, RmChSide, RmChSide)                [function, total, symbol(rmChMatch)]
+                 | rmChMaps(Bool, Bool, RmChSame)                      [function, total, symbol(rmChMaps)]
+  syntax RmChSame ::= rmChSameMap(Facts, List, List)                   [function, total, symbol(rmChSameMap)]
+                    | rmChDiffSide(Dec)                                [function, total, symbol(rmChDiffSide)]
+                    | rmChSameAnd(RmChSame, RmChSame)                  [function, total, symbol(rmChSameAnd)]
+  syntax RmChHit ::= rmChHolder(Int, List)                             [function, total, symbol(rmChHolder)]
+  rule rmChHead(Fa, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns))) => rmChGuarded(Fa, F)
+  rule rmChHead(_, _) => false [owise]
+  rule rmChPair(Fa, P:KorePattern, T:KorePattern) => rmChBoth(rmChHead(Fa, P) orBool rmChHead(Fa, T), Fa, P, T)
+  rule rmChBoth(false, _, _, _) => false
+  rule rmChBoth(true, Fa, P:KorePattern, T:KorePattern) => rmChPairOf(rmChSide(Fa, P), rmChSide(Fa, T))
+  rule rmChPairOf(rmChApp(_), rmChKey(_)) => true
+  rule rmChPairOf(rmChKey(_), rmChApp(_)) => true
+  rule rmChPairOf(rmChApp(_), rmChApp(_)) => true
+  rule rmChPairOf(_, _) => false [owise]
+  rule rmChSide(Fa, P:KorePattern) => rmChSideBy(rmChHead(Fa, P), Fa, P)
+  rule rmChSideBy(true, Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(M:KorePattern, .KorePatterns))) => rmChAppOf(rmShown(noWhy, Fa, M))
+  rule rmChSideBy(false, Fa, P:KorePattern) => rmChKeyOf(rmKey(rmFactsCx(Fa), P))
+  rule rmChSideBy(_, _, _) => rmChOther [owise]   // rmChHead holds of a one-argument application only: none reaches it
+  rule rmChAppOf(decItems(L)) => rmChApp(L) requires rmKeyCount(L) >Int 1
+  rule rmChAppOf(_) => rmChOther [owise]
+  rule rmChKeyOf(rk(I)) => rmChKey(rk(I))
+  rule rmChKeyOf(rkNonInt) => rmChKey(rkNonInt)
+  rule rmChKeyOf(_) => rmChOther [owise]
+  rule rmChMatch(Fa, rmChKey(K:RKey), rmChApp(L)) => rmChMatch(Fa, rmChApp(L), rmChKey(K))
+  rule [t716-choice-unbound-key-apart]: rmChMatch(_, rmChApp(L), rmChKey(rk(I))) => apart requires notBool rmChHolds(L, I)
+  rule [t716-choice-bound-key-open]: rmChMatch(_, rmChApp(L), rmChKey(rk(I))) => undecided(silentAnswer()) requires rmChHolds(L, I)
+  rule [t716-choice-non-int-apart]: rmChMatch(_, rmChApp(_), rmChKey(rkNonInt)) => apart
+  rule rmChMatch(Fa, rmChApp(L1), rmChApp(L2)) => rmChMaps(rmMeetAny(L1, L2), rmChSameKeys(L1, L2), rmChSameMap(Fa, L1, L2))
+  rule rmChMatch(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // rmChPair admits the three pairs above: none reaches it
+  rule [t716-choice-maps-apart]: rmChMaps(false, _, _) => apart
+  rule [t716-choice-same-map]: rmChMaps(true, _, rmChSame) => matched(.Map)
+  rule [t716-choice-same-keys-rest]: rmChMaps(true, true, rmChDiffer) => undecided(silentAnswer())
+  rule [t716-choice-maps-open]: rmChMaps(true, false, rmChDiffer) => undecided(silentAnswer())
+  rule rmChMaps(true, _, rmChUnknown(A:Answer)) => undecided(A)
+  rule rmChMaps(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // rmChSameMap's three forms: none reaches it
+  rule rmChSameMap(Fa, L1, L2) => rmChSameAnd(rmChDiffSide(rmDiff(Fa, L1, L2)), rmChDiffSide(rmDiff(Fa, L2, L1)))
+  rule rmChDiffSide(decItems(L)) => #if L ==K .List #then rmChSame #else rmChDiffer #fi
+  rule rmChDiffSide(decStop(evStop(A:Answer))) => rmChUnknown(A)
+  rule rmChDiffSide(_) => rmChUnknown(unsupported(ticketUnbuilt())) [owise]   // rmDiff gives items or an answer: none reaches it
+  rule rmChSameAnd(rmChDiffer, _) => rmChDiffer
+  rule rmChSameAnd(rmChSame, S:RmChSame) => S
+  rule rmChSameAnd(rmChUnknown(_), rmChDiffer) => rmChDiffer
+  rule rmChSameAnd(rmChUnknown(A:Answer), rmChSame) => rmChUnknown(A)
+  rule rmChSameAnd(rmChUnknown(A:Answer), rmChUnknown(_)) => rmChUnknown(A)
+  rule rmChSameAnd(_, _) => rmChUnknown(unsupported(ticketUnbuilt())) [owise]   // rmChDiffSide's three forms: none reaches it
+  // The keys: k is bound where some entry's range holds it; two maps bind the same keys where each
+  // range of either is covered by the other's ranges, read from its lower bound up.
+  rule rmChHolder(_, .List) => rmChNoHit
+  rule rmChHolder(I, ListItem(ri(A, _, B, _, _, _)) L) => #if A <=Int I andBool I <Int B #then rmChUpTo(B) #else rmChHolder(I, L) #fi
+  rule rmChHolder(I, ListItem(_) L) => rmChHolder(I, L) [owise]
+  rule rmChHolds(L, I) => rmChHolder(I, L) =/=K rmChNoHit
+  rule rmChSameKeys(L1, L2) => rmChCoversAll(L1, L2) andBool rmChCoversAll(L2, L1)
+  rule rmChCoversAll(.List, _) => true
+  rule rmChCoversAll(ListItem(ri(A, _, B, _, _, _)) L, L2) => rmChCovers(A, B, L2) andBool rmChCoversAll(L, L2)
+  rule rmChCoversAll(ListItem(_) L, L2) => rmChCoversAll(L, L2) [owise]
+  rule rmChCovers(A, B, _) => true requires B <=Int A
+  rule rmChCovers(A, B, L) => rmChCoversFrom(rmChHolder(A, L), B, L) requires A <Int B
+  rule rmChCoversFrom(rmChUpTo(D), B, L) => rmChCovers(D, B, L)
+  rule rmChCoversFrom(rmChNoHit, _, _) => false
 
   // ================================================================ 12 (e). BUFFER (lane BUFFER)
   //

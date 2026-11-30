@@ -361,6 +361,18 @@ open_points! {
     /// ([`load_reading_withholds_only`]).
     pub const TOTAL_ATTRIBUTE_MEANING: Self = Self::at("total-attribute-meaning");
 
+    /// kk:t396-ctor-attribute-alone: what `constructor{}()` states of a symbol's applications.
+    /// krust takes the default `constructors-unless-equated` (ruling a8, 2026-11-29): a
+    /// constructor that heads the left side of no equation of the theory is a free constructor
+    /// (`term::SymbolAttributes::constructor_equated`). Its no confusion is built in, recorded
+    /// nowhere, at every separating site but one: the deferred definedness of a set literal
+    /// whose elements are apart by it (`deferred::literal_collection`, ruling a8) asks the
+    /// reading ([`rests_on_constructors_unless_equated`]) where the apartness's route rests on
+    /// the attribute alone (`term::head::ConstructorGround::AttributeOnly`): a clash or
+    /// decomposition a written sentence states (ruling a8, 2026-11-30), or one at `kseq` and
+    /// `dotk`, asks nothing.
+    pub const CONSTRUCTOR_ATTRIBUTE_MEANING: Self = Self::at("constructor-attribute-meaning");
+
     /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications
     /// at a symbol written without `function{}()` or with `anywhere{}()` (ruling a8,
     /// 2026-11-28; `term::SymbolAttributes::injective_in_attribute_row_scope`); at a
@@ -1362,6 +1374,16 @@ pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading =
 pub(crate) const INJECTIVITY_UNLESS_EQUATED: ParameterReading = ParameterReading::at(
     OpenPoint::INJECTIVE_ATTRIBUTE_MEANING,
     "injectivity-unless-equated",
+);
+/// kk:t396-ctor-attribute-alone's reading `constructors-unless-equated`, the registry's
+/// decided default of `constructor-attribute-meaning` (ruling a8, 2026-11-29): `constructor{}()`
+/// states the no confusion of its symbol (injectivity, and distinctness from the other
+/// constructors of its sort), except at a symbol that heads the left side of an equation of the
+/// theory. Asked where the deferred definedness of a set literal rests on it
+/// ([`rests_on_constructors_unless_equated`]).
+pub(crate) const CONSTRUCTORS_UNLESS_EQUATED: ParameterReading = ParameterReading::at(
+    OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+    "constructors-unless-equated",
 );
 /// kk:t397-functional-attribute-alone's reading `functional-axiom`, the registry's decided
 /// default: `functional{}()` states the pattern ∀x̄ ∃y. f(x̄) = y, exactly one value at every
@@ -2911,6 +2933,20 @@ pub(crate) fn rests_on_injectivity_unless_equated() -> bool {
     answer(
         OpenPoint::INJECTIVE_ATTRIBUTE_MEANING,
         &[INJECTIVITY_UNLESS_EQUATED],
+    ) == Answer::Read
+}
+
+/// Whether work whose answer rests on the no confusion of free constructors (two elements of a
+/// set literal apart by a constructor clash or decomposition, `deferred::literal_collection`)
+/// takes [`CONSTRUCTORS_UNLESS_EQUATED`], the default of kk:t396-ctor-attribute-alone (ruling
+/// a8). Answered as at any other point ([`answer`]): default mode records it on the path, strict
+/// mode stops there (the `open(constructor-attribute-meaning)` halt), and work no run answers
+/// with withholds. Where the answer is no, the caller leaves its decision open, which holds in
+/// every reading.
+pub(crate) fn rests_on_constructors_unless_equated() -> bool {
+    answer(
+        OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+        &[CONSTRUCTORS_UNLESS_EQUATED],
     ) == Answer::Read
 }
 

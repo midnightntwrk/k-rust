@@ -487,6 +487,26 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "ruling (A): the hook gives size(nil) the empty sequence's number of items, 0, and the text's own equation size(nil) = 0 states that value, so the end is r(nil, k(0), 0); kore.k answers its interim hook-equation ticket at the start's application of size"
 
+# c600-intb2-hook-in-equation (a hook applied in the right side of another function's equation, INTB2's
+# control) had an expectation waiver here (ticket KK-WAVE0-S2-ADD-EQ, KDC600): kore.k held f's equation
+# axiom f(X) = plus(X, 1) also as an equality of plus. Since KDEQOFF (k-rust-a8's ruling of 2026-11-30)
+# an equation axiom of a function that carries no hook is an equality of no symbol (kore.k section 6,
+# equalitiesOf, eqDefines), and c600 reaches its end {c(3, 0)} (krust krun, answer.ts --expect), so the
+# waiver is gone; mutation equation-read-as-right-head-equality restores the equality.
+
+# A sentence equating two hooks over Int, the run applying only one (KDEQOFF): plus(X, Y) = minus(X, Y)
+# is false of INT.add and INT.sub, so the text has no model (kk:t340-hook-eq-values), whatever the run
+# applies. plus carries a hook, so kore.k holds the sentence also as an equality of minus (section 6,
+# eqDefines), and decides no sentence over Int's values against the hooks (hbKeep reads Bool's alone):
+# minus's application answers INT.sub's interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; eqTicket).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1289-kdeqoff-hook-eq-hook-only-g/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t340-hook-eq-values"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "t340 (settled, no-model): plus(0, 1) = 1 and minus(0, 1) = -1 are distinct integers (kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k does not decide a sentence over Int's values against the hooks and answers INT.sub's interim hook-equation ticket at minus(3, 1)"
+
 # KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
 # sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),
 # so the end is ruled, c(1). kore.k reads no sentence a hook's symbol is applied in and answers the
@@ -762,14 +782,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-S
 cites = "kk:t751-string-literal-pattern"
 ticket = "KK-WAVE0-S2-STRING"
 reason = "t751 (3) and (7), refuses = true: an axiom whose pattern is a string literal alone leaves the module no theory, so a run asked of it is refused naming t751; kore.k answers the ticket of a string literal written as a pattern"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1415-range5-t716-choice-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-REST\\\"\",\"String\"))" } }] }
-cites = "kk:t716-rangemap-choice-which-key"
-ticket = "KK-WAVE0-S2-RANGE-REST"
-reason = "t716's decided rest at a map binding two keys: the end is the start's choice application t(ch(M)) (RANGEREV, derived from the entries); kore.k builds no defined residual over the bound keys there and answers the ticket"
 
 [[waiver]]
 check = "expectation"
