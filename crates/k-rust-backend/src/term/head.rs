@@ -1264,9 +1264,10 @@ pub(crate) enum ConstructorGround {
     /// Only `constructor{}()`'s reading `constructors-unless-equated` gives it: a hand-written
     /// text without the sentences, a constructor whose written no confusion is an erratum
     /// (kk:t100-ctor-unit's `unit{}()` without `assoc{}()`), a constructor against a root no
-    /// sentence of the forms can name (a domain value, an injection outside
-    /// kk:t401-inj-ctor-distinct's convention, a collection), or two applications of one
-    /// parametric name with distinct sort arguments.
+    /// sentence of the forms can name (a domain value or a collection), or two applications of
+    /// one parametric name with distinct sort arguments. A constructor against an injection is
+    /// none of these: kk:t401-inj-ctor-distinct and kk:t399 are settled (ruling a8), so that
+    /// leaf reads nothing ([`ApartLeaf::Injection`]).
     AttributeOnly,
 }
 
@@ -1281,6 +1282,55 @@ impl ConstructorGround {
         } else {
             Self::AttributeOnly
         }
+    }
+
+    /// The ground of the separation of two roots that differ, one of them a free constructor's
+    /// application and neither an injection: the clash of two constructors ([`Self::of_clash`]),
+    /// or a constructor against a domain value or a collection, which only the attribute
+    /// separates (ruling a8, call 3).
+    fn of_constructor_clash(left: &Term, right: &Term) -> Self {
+        match (left.kind(), right.kind()) {
+            (
+                TermKind::Application { symbol: left, .. },
+                TermKind::Application { symbol: right, .. },
+            ) => Self::of_clash(left, right),
+            _ => Self::AttributeOnly,
+        }
+    }
+
+    /// The ground of two terms whose roots differ, for a reader that knows only the two terms
+    /// (a matching failure, `FailReason::DifferentSymbols`): `None` where neither root is a free
+    /// constructor's application, or one is an injection ([`ApartLeaf::Injection`]); otherwise
+    /// as [`Apart::of_roots`] grounds the same pair.
+    pub(crate) fn of_differing_roots(left: &Term, right: &Term) -> Option<Self> {
+        let free = |term: &Term| {
+            matches!(term.kind(), TermKind::Application { symbol, .. }
+                if symbol.attributes.head_role() == HeadRole::FreeConstructor)
+        };
+        let injection = |term: &Term| matches!(term.kind(), TermKind::Injection { .. });
+        ((free(left) || free(right)) && !injection(left) && !injection(right))
+            .then(|| Self::of_constructor_clash(left, right))
+    }
+
+    /// The weakest ground of the injectivity of every free constructor applied in `term` at
+    /// one argument or more ([`Self::of_decomposition`]): a bound on every decomposition a
+    /// reader that knows no route (a matching failure) may have gone through. A constant has
+    /// no arguments to decompose (kompile writes it no form F3), so it bounds nothing.
+    pub(crate) fn of_decompositions_within(term: &Term) -> Option<Self> {
+        let mut weakest = None;
+        let mut pending = vec![term];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application {
+                symbol, arguments, ..
+            } = term.kind()
+                && !arguments.is_empty()
+                && symbol.attributes.head_role() == HeadRole::FreeConstructor
+            {
+                weakest = weakest.max(Some(Self::of_decomposition(symbol)));
+            }
+            pending.extend(super::immediate_children(term.kind()));
+        }
+        weakest
     }
 
     /// The ground of the injectivity of the free constructor `symbol`.
@@ -1322,9 +1372,10 @@ pub(crate) enum ApartLeaf {
     ListLengths,
     /// Two symbols a written sentence states apart ([`Apart::of_stated_symbols`]).
     StatedSymbols,
-    /// An application and an injection under kk:t401-inj-ctor-distinct's convention
-    /// ([`Apart::of_convention_injection`]).
-    ConventionInjection,
+    /// An application and an injection: under kk:t401-inj-ctor-distinct's convention
+    /// ([`Apart::of_convention_injection`]), or a free constructor's application against any
+    /// injection. Both rows are settled (ruling a8), so the leaf reads nothing.
+    Injection,
 }
 
 /// Witness that no value of one term is a value of the other, on every valuation: their denotations are disjoint.
@@ -1357,31 +1408,27 @@ impl Apart {
             | ApartLeaf::InjectionSorts
             | ApartLeaf::ListLengths
             | ApartLeaf::StatedSymbols
-            | ApartLeaf::ConventionInjection => None,
+            | ApartLeaf::Injection => None,
         };
         leaf.max(self.lifted)
     }
 
     /// Two fixed roots that differ have disjoint denotations. Where one is a free constructor's
     /// application, by that constructor's no confusion, whose ground the route records
-    /// ([`ConstructorGround`]); an application and an injection within
-    /// kk:t401-inj-ctor-distinct's convention rest on the convention.
+    /// ([`ConstructorGround`]); a free constructor's application against an injection reads
+    /// nothing ([`ApartLeaf::Injection`]).
     pub(crate) fn of_roots(_witness: RootsDiffer<'_>, left: Fixed<'_>, right: Fixed<'_>) -> Self {
         let free = |fixed: Fixed<'_>| matches!(fixed.root, FixedRoot::FreeConstructor);
         if !free(left) && !free(right) {
             return Self::at(ApartLeaf::Roots);
         }
-        let ground = match (left.term.kind(), right.term.kind()) {
-            (
-                TermKind::Application { symbol: left, .. },
-                TermKind::Application { symbol: right, .. },
-            ) => ConstructorGround::of_clash(left, right),
-            _ if Self::of_convention_injection(left.term, right.term).is_some() => {
-                return Self::at(ApartLeaf::ConventionInjection);
-            }
-            _ => ConstructorGround::AttributeOnly,
-        };
-        Self::at(ApartLeaf::Constructors(ground))
+        let injection = |fixed: Fixed<'_>| matches!(fixed.root, FixedRoot::Injection);
+        if injection(left) || injection(right) {
+            return Self::at(ApartLeaf::Injection);
+        }
+        Self::at(ApartLeaf::Constructors(
+            ConstructorGround::of_constructor_clash(left.term, right.term),
+        ))
     }
 
     /// Two domain values (`RootComparison::DomainValues`) with different values, or with sorts
@@ -1519,7 +1566,7 @@ impl Apart {
                 _ => false,
             };
         (selected(left, right) || selected(right, left))
-            .then_some(Self::at(ApartLeaf::ConventionInjection))
+            .then_some(Self::at(ApartLeaf::Injection))
     }
 
     /// R-eq: disjoint denotations are equal exactly when both are empty.
@@ -2180,6 +2227,67 @@ mod tests {
         };
         let pairs = same.pairs().collect::<Vec<_>>();
         assert_eq!(pairs, [(&a, &b), (&var("X"), &c)]);
+    }
+
+    /// The grounds of a constructor step (ruling a8): `kseq` against `dotk`, and either's
+    /// decomposition, rest on no reading (every reading of kk:t396 separates them alike); `kseq`
+    /// against another unstated constructor, and a constructor against a domain value, rest on
+    /// the attribute alone; a constructor against an injection reads nothing, kk:t401 and
+    /// kk:t399 being settled; two roots neither of which is a free constructor's ground nothing.
+    #[test]
+    fn constructor_grounds_part_kseq_injections_and_domain_values() {
+        let kseq = symbol("kseq", 2, |_| {});
+        let dotk = symbol("dotk", 0, |_| {});
+        let other = symbol("d", 1, |_| {});
+        let one = Term::raw_domain_value(sort(), "1");
+        let injection = Term::injection(Sort::simple("SortSub"), sort(), var("X"));
+        let sequence = apply(&kseq, vec![var("X"), var("Y")]);
+        let empty = apply(&dotk, Vec::new());
+        let another = apply(&other, vec![one.clone()]);
+        assert_eq!(
+            ConstructorGround::of_clash(&kseq, &dotk),
+            ConstructorGround::ReadingFree
+        );
+        assert_eq!(
+            ConstructorGround::of_decomposition(&kseq),
+            ConstructorGround::ReadingFree
+        );
+        assert_eq!(
+            ConstructorGround::of_clash(&kseq, &other),
+            ConstructorGround::AttributeOnly
+        );
+        assert_eq!(
+            ConstructorGround::of_differing_roots(&sequence, &empty),
+            Some(ConstructorGround::ReadingFree)
+        );
+        for (left, right) in [(&another, &one), (&one, &another)] {
+            assert_eq!(
+                ConstructorGround::of_differing_roots(left, right),
+                Some(ConstructorGround::AttributeOnly)
+            );
+        }
+        for (left, right) in [(&another, &injection), (&injection, &another)] {
+            assert_eq!(ConstructorGround::of_differing_roots(left, right), None);
+            let RootComparison::Distinct(witness) = compare_roots(value(left), value(right)) else {
+                panic!("a free constructor and an injection differ");
+            };
+            assert_eq!(
+                Apart::of_roots(witness, value(left), value(right)).constructor_ground(),
+                None
+            );
+        }
+        assert_eq!(ConstructorGround::of_differing_roots(&one, &injection), None);
+        // `kseq(X, Y)`'s decomposition reads nothing; `d(1)`'s rests on the attribute; a
+        // constant has no decomposition.
+        assert_eq!(
+            ConstructorGround::of_decompositions_within(&sequence),
+            Some(ConstructorGround::ReadingFree)
+        );
+        assert_eq!(ConstructorGround::of_decompositions_within(&empty), None);
+        assert_eq!(
+            ConstructorGround::of_decompositions_within(&apply(&kseq, vec![another, empty])),
+            Some(ConstructorGround::AttributeOnly)
+        );
     }
 
     /// The remaining rows of `compare_roots`, and the witnesses built from them.

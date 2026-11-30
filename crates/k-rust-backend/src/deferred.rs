@@ -1419,9 +1419,12 @@ fn literal_collection(
 ///   no-confusion sentences, through `kseq` and `dotk`, or by sorts, injections, domain values
 ///   or a reading pair reads nothing of kk:t396. The search reports the first route it finds,
 ///   so a pair it separates through the attribute where another route exists still asks. Two
-///   certified normal forms apart only by failing to match report no route, and ask the reading
-///   wherever a free constructor's application is in the pair: over-asking, never a decision
-///   without the reading.
+///   certified normal forms apart only by failing to match carry the failures' ground
+///   (`definedness::match_failure_ground`): a bound on the matcher's path by the
+///   decompositions of the two terms' free constructors, and the leaf's clash; only a failure
+///   in a collection's contents, whose element comparisons it does not report, asks wherever a
+///   free constructor's application is in the pair: over-asking, never a decision without the
+///   reading.
 /// - Elsewhere it stays open.
 ///
 /// Every point is asked only once the decision is settled (`builtin::asked_once_settled`): a
@@ -1447,19 +1450,13 @@ fn set_items_decision_in_scope(
             return at_most_one_element(left).then_some(DeferredDecision::Refuted);
         }
     }
-    use crate::definedness::ElementsApart;
     use crate::term::head::ConstructorGround;
     let mut on_attribute = false;
     for (index, left) in elements.iter().enumerate() {
         for right in &elements[index + 1..] {
-            on_attribute |= match crate::definedness::elements_apart(definition, left, right)? {
-                ElementsApart::Searched(apart) => {
-                    apart.constructor_ground() == Some(ConstructorGround::AttributeOnly)
-                }
-                ElementsApart::Matching => {
-                    holds_free_constructor(left) || holds_free_constructor(right)
-                }
-            };
+            on_attribute |= crate::definedness::elements_apart(definition, left, right)?
+                .constructor_ground()
+                == Some(ConstructorGround::AttributeOnly);
         }
     }
     if on_attribute && !crate::open_point::rests_on_constructors_unless_equated() {
@@ -1501,21 +1498,6 @@ fn at_most_one_element(term: &Term) -> bool {
         | TermKind::List { .. }
         | TermKind::Set { .. } => false,
     }
-}
-
-/// Whether `term` holds an application of a free constructor (`HeadRole::FreeConstructor`), whose
-/// no confusion an apartness found in it may rest on.
-fn holds_free_constructor(term: &Term) -> bool {
-    let mut pending = vec![term];
-    while let Some(term) = pending.pop() {
-        if let TermKind::Application { symbol, .. } = term.kind()
-            && symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
-        {
-            return true;
-        }
-        pending.extend(crate::term::immediate_children(term.kind()));
-    }
-    false
 }
 
 /// D2: the first unconditional ceil equation of `term`'s root whose instantiated condition

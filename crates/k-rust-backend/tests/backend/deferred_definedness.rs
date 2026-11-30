@@ -936,3 +936,54 @@ fn a_set_of_elements_apart_by_written_no_confusion_sentences_reads_nothing() {
         }
     }
 }
+
+/// A `unit{}()` constructor without `assoc{}()`, `cell(S, S)` with unit `a`, whose written
+/// no confusion against `b` (form F2) is kk:t100-ctor-unit's erratum: the sentence is out of the
+/// theory (`k_rust_kore::kore::errata`) and states nothing, so `b` against `cell(b, b)` rests on
+/// `constructor{}()` alone, and kk:t396's `constructors-unless-equated` is asked: a default-mode
+/// scope records it, a strict one stops there.
+#[test]
+fn a_set_apart_only_by_an_erratum_no_confusion_reads_constructors_unless_equated() {
+    let definition = set_definition_with(
+        r"symbol cell{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(a{}())]
+          axiom{} \not{SortS{}}(\and{SortS{}}(cell{}(X0:SortS{}, X1:SortS{}), b{}())) [constructor{}()]",
+    );
+    let subject = set_of(&["b{}()", "cell{}(b{}(), b{}())"]);
+    assert_eq!(
+        decide_in(&definition, &subject, ReadingMode::Default),
+        (
+            Some(Predicate::True),
+            vec![CONSTRUCTORS_UNLESS_EQUATED],
+            None
+        )
+    );
+    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    assert!(
+        decided.is_none_or(|decided| decided == defined(&definition, &subject)),
+        "strict: {subject}"
+    );
+    assert_eq!(readings, []);
+    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+}
+
+/// A free constructor's application against an injection, `box(1)` against `inj{Key, S}(k)`
+/// under a subsort `Key < S`, outside kk:t401-inj-ctor-distinct's convention (no written
+/// sentence): kk:t401 and kk:t399 are settled (ruling a8), so the pair reads nothing of kk:t396,
+/// in either mode.
+#[test]
+fn a_set_of_a_constructor_beside_an_injection_reads_nothing() {
+    let definition = set_definition_with(
+        r"axiom{R} \exists{R}(Value:SortS{}, \equals{SortS{}, R}(Value:SortS{}, inj{SortKey{}, SortS{}}(From:SortKey{}))) [subsort{SortKey{}, SortS{}}()]",
+    );
+    let subject = set_of(&[
+        r#"box{}(\dv{SortInt{}}("1"))"#,
+        r#"inj{SortKey{}, SortS{}}(\dv{SortKey{}}("k"))"#,
+    ]);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            decide_in(&definition, &subject, mode),
+            (Some(Predicate::True), vec![], None),
+            "{mode:?}"
+        );
+    }
+}

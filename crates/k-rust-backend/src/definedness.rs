@@ -56,7 +56,7 @@ use crate::{
     stop::Stoppable,
     term::{
         InjectionComparison, Term, TermKind, Variable, VariableKind,
-        head::{Apart, certified_ground_normal_form},
+        head::{Apart, ConstructorGround, certified_ground_normal_form},
         rigid_apart_skeleton_hash, same_apart_skeleton,
     },
 };
@@ -1103,7 +1103,7 @@ impl<'a, 't> KeyGroups<'a, 't> {
                     read
                 }),
             };
-        apart || apart_by_matching(definition, left, right)
+        apart || apart_by_matching(definition, left, right).is_some()
     }
 }
 
@@ -1237,9 +1237,20 @@ pub(crate) fn elements_are_apart(
 pub(crate) enum ElementsApart {
     /// The apartness search, with its route ([`Apart::constructor_ground`]).
     Searched(Apart),
-    /// Two certified normal forms that fail to match in both directions, which reports no
-    /// route: the failure may be a free constructor's clash or decomposition.
-    Matching,
+    /// Two certified normal forms that fail to match in both directions, with the weaker of
+    /// the two failures' constructor grounds ([`match_failure_ground`]).
+    Matching(Option<ConstructorGround>),
+}
+
+impl ElementsApart {
+    /// The weakest ground of the no confusion of free constructors the decision rests on;
+    /// `None` where no step rests on it.
+    pub(crate) fn constructor_ground(&self) -> Option<ConstructorGround> {
+        match self {
+            Self::Searched(apart) => apart.constructor_ground(),
+            Self::Matching(ground) => *ground,
+        }
+    }
 }
 
 /// [`elements_are_apart`], saying which disjunct decided, for a reader that records what its
@@ -1254,22 +1265,81 @@ pub(crate) fn elements_apart(
     if let Some(apart) = terms_apart(Some(definition.sort_graph()), left, right) {
         return Some(ElementsApart::Searched(apart));
     }
-    apart_by_matching(definition, left, right).then_some(ElementsApart::Matching)
+    apart_by_matching(definition, left, right).map(ElementsApart::Matching)
 }
 
 /// [`elements_are_apart`]'s second disjunct: two certified normal forms that fail to match in
-/// both directions.
-fn apart_by_matching(definition: &BackendDefinition, left: &Term, right: &Term) -> bool {
-    certified_ground_normal_form(left)
-        && certified_ground_normal_form(right)
-        && matches!(
-            match_terms_in_definition(MatchMode::Rewrite, definition, left, right),
-            MatchResult::Failed(_)
-        )
-        && matches!(
-            match_terms_in_definition(MatchMode::Rewrite, definition, right, left),
-            MatchResult::Failed(_)
-        )
+/// both directions, with the weaker of the two failures' grounds ([`match_failure_ground`]),
+/// since the decision uses both.
+fn apart_by_matching(
+    definition: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> Option<Option<ConstructorGround>> {
+    if !certified_ground_normal_form(left) || !certified_ground_normal_form(right) {
+        return None;
+    }
+    let failure = |pattern: &Term, subject: &Term| match match_terms_in_definition(
+        MatchMode::Rewrite,
+        definition,
+        pattern,
+        subject,
+    ) {
+        MatchResult::Failed(reason) => Some(match_failure_ground(&reason, left, right)),
+        _ => None,
+    };
+    Some(failure(left, right)?.max(failure(right, left)?))
+}
+
+/// The constructor ground of a matching failure between `left` and `right`
+/// ([`ConstructorGround`]). The failure names its leaf, not the path the matcher decomposed to
+/// reach it; every step of that path is a decomposition of one symbol applied at both sides, so
+/// the weakest decomposition ground over the two terms' free constructors bounds it
+/// ([`ConstructorGround::of_decompositions_within`]). The leaf adds:
+/// - at two roots that differ, their clash's ground ([`ConstructorGround::of_differing_roots`]:
+///   none against an injection, the attribute alone against a domain value or a collection);
+/// - at two domain values, two sorts or two argument lists of different lengths, nothing;
+/// - at a collection's contents (an element not found, unpaired items, a key twice), whose
+///   element comparisons the failure does not report, the attribute alone wherever a free
+///   constructor's application is in the pair: over-asking, never a decision without the
+///   reading.
+fn match_failure_ground(
+    reason: &crate::matching::FailReason,
+    left: &Term,
+    right: &Term,
+) -> Option<ConstructorGround> {
+    use crate::matching::FailReason;
+    let leaf = match reason {
+        FailReason::DifferentSymbols(clash) => {
+            ConstructorGround::of_differing_roots(clash.left(), clash.right())
+        }
+        FailReason::DifferentValues(..)
+        | FailReason::DifferentSorts(..)
+        | FailReason::ArgumentLengthsDiffer(..) => None,
+        FailReason::DifferentContents(_)
+        | FailReason::KeyNotFound(_)
+        | FailReason::DuplicateKeys(..)
+        | FailReason::VariableRecursion(_)
+        | FailReason::VariableConflict(..) => (holds_free_constructor(left)
+            || holds_free_constructor(right))
+        .then_some(ConstructorGround::AttributeOnly),
+    };
+    leaf.max(ConstructorGround::of_decompositions_within(left))
+        .max(ConstructorGround::of_decompositions_within(right))
+}
+
+/// Whether `term` holds an application of a free constructor (`HeadRole::FreeConstructor`).
+fn holds_free_constructor(term: &Term) -> bool {
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if let TermKind::Application { symbol, .. } = term.kind()
+            && symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
+        {
+            return true;
+        }
+        pending.extend(crate::term::immediate_children(term.kind()));
+    }
+    false
 }
 
 thread_local! {
