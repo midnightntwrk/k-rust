@@ -45,8 +45,10 @@
 #   unsupported("KK-WAVE0-L3-UNSTATED") (krust krun of main's kore.k at 48fa2b691f, measured). Rule
 #   [t423-condnf-nojunk-apart] sets each aside: it meets nothing of the element closure, which takes no
 #   predicate's sort variable, and it has a base (go, a valued nullary symbol at Cmd; y, valued, at
-#   Cmd, which go grounds), so it bears neither through the fact's sorts nor through no model. The
-#   split is taken and kore.k answers the conditioned list.
+#   Cmd, which go grounds), and no over-count (CONDNFNARROW2, rule [t423-condnf-nojunk-count]: go and
+#   done are the only symbols at Cmd and y the only one at YCell, each a generator of its sort's
+#   sentence, and neither sort is hooked or has a sort below it), so it bears neither through the
+#   fact's sorts nor through no model. The split is taken and kore.k answers the conditioned list.
 
 [inputs]
 DEF = { "$file" = "c3570-condnfnarrow-cell-nojunk-apart-splits.kore" }
