@@ -555,9 +555,11 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                     "anywhere-declaration"
                 } else if error.contains("not the overload equation kompile writes") {
                     "overload-form"
-                } else if error.contains("kompile writes these laws only for functions") {
+                } else if error.contains("equates the symbol's applications with other patterns") {
                     "law-on-constructor"
-                } else if error.contains("whose law axioms kompile writes for a function of one") {
+                } else if error.contains("whose law axioms kompile writes for a function of one")
+                    || error.contains("which kompile writes on a constructor of one")
+                {
                     "law-form"
                 } else if error.contains("it equates applications of") {
                     "equated-constructor"

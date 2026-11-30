@@ -231,6 +231,9 @@ pub(super) struct ProjectionInput<'r, 'e> {
     pub(super) records: &'r [(usize, OutcomeRecord)],
     pub(super) executed: &'r [(usize, Executed<'e>)],
     pub(super) scope_failure: Option<MutantScopeFailure>,
+    /// The row's waived phase, where it ran ([`Search::waived_kill`]): the waived programs'
+    /// cells the projections judge after O's ([`Search::waived_under`]).
+    pub(super) waived: Option<&'r super::waived::WaivedPhase>,
 }
 
 /// What the judgement under each listed projection of a grammar row reads besides the row's own
@@ -795,7 +798,7 @@ impl Search<'_, '_> {
             }
         }
         let ids = search.as_deref().unwrap_or(input.order);
-        let statuses = listed
+        let mut statuses = listed
             .iter()
             .enumerate()
             .map(|(index, (projection, judge))| match judge {
@@ -877,6 +880,23 @@ impl Search<'_, '_> {
                 }
             })
             .collect::<Vec<_>>();
+        // The waived programs, after O's, as the row's own fold reads them (`search::waived`).
+        let mut waived_entries = Vec::new();
+        if !mutation_level
+            && let Some(failure) = self.waived_under(
+                projected,
+                listed,
+                &mut statuses,
+                row,
+                mutation,
+                generation,
+                input,
+                &mut calls,
+                &mut waived_entries,
+            )
+        {
+            error.get_or_insert(failure);
+        }
         row["projections"] = json!(
             statuses
                 .iter()
@@ -912,11 +932,163 @@ impl Search<'_, '_> {
             })
             .collect::<Vec<_>>();
         entries.extend(live.into_iter().map(|(_, entry)| entry));
+        entries.extend(waived_entries);
         if !entries.is_empty() || !calls.is_empty() || error.is_some() {
             row["projection_search"] =
                 self.projection_search_value(&calls, entries, error.as_ref());
         }
         error.is_some()
+    }
+
+    /// Each listed projection's kill by a waived program (`search::waived`), after its O part:
+    /// where that part decides no kill (`survived`, `unknown`, `timeout`, or a domain holding no
+    /// program of O), the projection is `killed` by the first waived program of its domain, in
+    /// `FLOW.toml`'s order, that kills under it, as the row's fold reads the waived programs after
+    /// the counting ones. A waived program kills under a projection by the one decision
+    /// ([`Search::waived_verdict_under`]) under the projection's view: its answer differs under the
+    /// projection (its verdict there is a proved kill), and the ruling does not hold of the
+    /// mutant's ends as the projection sees them, each projected by its cells. A projection that
+    /// reads no cell of the end the ruling's patterns are checked against (a `trace` projection,
+    /// an acceptance, a count, a front end's views) leaves the ruling undecided, so no waived
+    /// program kills under it: there the edit may be the specification's correction for all it
+    /// sees. The waived phase is the row's (`input.waived`), else, for a row it did not run on (a
+    /// counting program killed it), one run here, its records written and its cells listed in
+    /// `entries` and `calls` (the row's `projection_search`). Returns the corpus error its call
+    /// met.
+    #[allow(clippy::too_many_arguments)]
+    fn waived_under(
+        &mut self,
+        projected: &mut Projected<'_>,
+        listed: &[(ProjectionSection, Judge)],
+        statuses: &mut [ProjectionStatus],
+        row: &mut Value,
+        mutation: &Mutation,
+        generation: Option<&CandidateGeneration<'_>>,
+        input: &ProjectionInput<'_, '_>,
+        calls: &mut Calls,
+        entries: &mut Vec<Value>,
+    ) -> Option<CorpusError> {
+        let open = |status: &ProjectionStatus| match status.status.as_str() {
+            "survived" | "unknown" | "timeout" => true,
+            "error" => status.reason.as_deref() == Some("no-comparable-program"),
+            _ => false,
+        };
+        let wanted = listed
+            .iter()
+            .enumerate()
+            .filter(|(index, (projection, judge))| {
+                let reads = match judge {
+                    Judge::Run => projection.domain.is_some(),
+                    Judge::Flow(_) => true,
+                    Judge::Accepts | Judge::Count(_) | Judge::Unobservable(_) => false,
+                };
+                reads && open(&statuses[*index])
+            })
+            .filter_map(|(index, (projection, _))| {
+                let domain = self
+                    .waived_order()
+                    .into_iter()
+                    .filter(|c| {
+                        projection.holds(&self.manifest.programs[self.candidates[*c].index])
+                    })
+                    .collect::<Vec<_>>();
+                (!domain.is_empty()).then_some((index, domain))
+            })
+            .collect::<Vec<_>>();
+        if wanted.is_empty() || self.grammar.is_some() {
+            return None;
+        }
+        let owned;
+        let phase = match input.waived {
+            Some(phase) => phase,
+            None => {
+                // A memo's row reaches here only where the stores decide every waived program
+                // ([`Search::projections_need_a_call`]).
+                if !self.waived_phase()
+                    || (generation.is_none() && !self.waived_cells(input.identity).1.is_empty())
+                {
+                    return None;
+                }
+                owned = match self.waived_kill(generation, input.identity) {
+                    Ok(phase) => phase,
+                    Err(error) => return Some(error),
+                };
+                entries.extend(
+                    owned
+                        .cached
+                        .iter()
+                        .map(|(c, record)| self.cached_entry(*c, record)),
+                );
+                if let Some((order, wall_ms, live)) = &owned.call {
+                    calls.push((
+                        order.clone(),
+                        json!(status_name(live.mutant.report.status)),
+                        *wall_ms,
+                    ));
+                    entries.extend(executed_entries(
+                        live,
+                        self.runner.end_reader(),
+                        &self.slot_names(),
+                        self.manifest.budget,
+                        None,
+                    ));
+                }
+                self.write_records(
+                    input.identity,
+                    mutation,
+                    row.as_object_mut().expect("a row is an object"),
+                    &owned.records,
+                    &owned.ends,
+                    None,
+                );
+                &owned
+            }
+        };
+        let mut sources = phase
+            .cached
+            .iter()
+            .map(|(c, record)| (*c, Executed::Cached(record)))
+            .collect::<Vec<_>>();
+        if let Some((_, _, live)) = &phase.call {
+            sources.extend(self.live_executed(&live.mutant));
+        }
+        for (index, domain) in wanted {
+            let (projection, judge) = &listed[index];
+            let view = match judge {
+                Judge::Run => Some(&self.spec.result),
+                Judge::Flow(flow) if flow.cells && self.manifest.definition.is_none() => self
+                    .spec
+                    .projections
+                    .get(&projection.name)
+                    .and_then(|cells| cells.as_ref().ok()),
+                _ => None,
+            };
+            let killer = domain.into_iter().find(|&c| {
+                let Some((_, source)) = sources.iter().find(|(s, _)| *s == c) else {
+                    return false;
+                };
+                let differs = self.judge(projected, projection, judge, c, source, input.identity)
+                    == Some(Verdict::Killed);
+                let ends = match source {
+                    Executed::Cached(_) => match self.stored_ends(input.identity, c) {
+                        EndsAt::Record(ends) => Some(ends),
+                        EndsAt::Unusable(_) | EndsAt::Missing => None,
+                    },
+                    Executed::Live(run, evidence) => evidence.and_then(|evidence| {
+                        MutantEnds::of_request(self.candidates[c].id, run, evidence)
+                    }),
+                };
+                self.waived_verdict_under(c, differs, ends.as_ref(), view)
+                    == super::waived::WaivedVerdict::Kills
+            });
+            if let Some(killer) = killer {
+                let status = &mut statuses[index];
+                status.status = "killed".to_owned();
+                status.killer = Some(self.candidates[killer].id.to_owned());
+                status.reason = None;
+            }
+        }
+        None
     }
 
     /// The row's `projection_search`: the calls of the projections' search (`calls`,
@@ -1360,9 +1532,20 @@ impl Search<'_, '_> {
             &mut judged,
         );
         self.prejudge(&listed, &domains, &mut judged);
-        let need = !self
-            .projection_round(&projected, &listed, &domains, &judged, search, mutation)
-            .is_empty();
+        // A projection whose O part kills nothing reads the waived programs of its domain
+        // ([`Self::waived_under`]), which run live where the stores do not decide them.
+        let waived = self.grammar.is_none()
+            && self.waived_phase()
+            && listed.iter().any(|(projection, judge)| match judge {
+                Judge::Run => projection.domain.is_some(),
+                Judge::Flow(_) => true,
+                Judge::Accepts | Judge::Count(_) | Judge::Unobservable(_) => false,
+            })
+            && !self.waived_cells(identity).1.is_empty();
+        let need = waived
+            || !self
+                .projection_round(&projected, &listed, &domains, &judged, search, mutation)
+                .is_empty();
         projected.listed = listed;
         self.projected = Some(projected);
         need

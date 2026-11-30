@@ -4,8 +4,9 @@
 //! A text that breaks one is not a valid KORE definition, and is refused naming the catalogue
 //! entry that rules the condition: kk:t414-duplicate-declaration, kk:t415-import-order,
 //! kk:t416-undeclared-in-scope, kk:t417-undeclared-use, kk:t418-variable-binding,
-//! kk:t419-alias-sentence, kk:t412-ill-sorted-application, kk:t492-raw-non-ascii-literal
-//! (below), and kk:t691-assoc-chain (an associative application with no operand, which the reader
+//! kk:t419-alias-sentence, kk:t412-ill-sorted-application, kk:t492-raw-non-ascii-literal and
+//! kk:t807-string-literal-control-character (below), and kk:t691-assoc-chain (an associative
+//! application with no operand, which the reader
 //! parses as the grammar admits it, is no pattern: [`Condition::AssociativeNoOperand`]). Each
 //! condition is one the entry
 //! argues has no meaning, or one under which the text has a definite theory but is no valid
@@ -19,8 +20,10 @@
 //! One condition is the string literal grammar's, not the Validity section's: a literal anywhere
 //! in the text, an attribute's as much as a pattern's, writes a character outside printable ASCII
 //! only as an escape (`kore-syntax.md`:17-29). The reader reads such a character written as
-//! itself as its code point and records it, and the text is reported here
-//! ([`Condition::RawCharacterInLiteral`], entry kk:t492-raw-non-ascii-literal). The condition is
+//! itself as its code point and records it, and the text is reported here: a character at or
+//! above U+0080 as [`Condition::RawCharacterInLiteral`] (entry kk:t492-raw-non-ascii-literal), and
+//! a C0 control character or DEL as [`Condition::ControlCharacterInLiteral`] (entry
+//! kk:t807-string-literal-control-character). The condition is
 //! one of KORE text wherever it is read, not of definitions alone: a pattern read from KORE text
 //! on its own (a start, a target or a predicate a consumer reads from a file, stdin or a string)
 //! breaks it too, since a valid pattern conforms to the grammar of `<pattern>`
@@ -49,8 +52,8 @@ use super::ast::{
     VariableKind,
 };
 
-/// The condition a violation breaks, as kk:t414 to kk:t419, kk:t412, kk:t492 and kk:t691 rule
-/// them.
+/// The condition a violation breaks, as kk:t414 to kk:t419, kk:t412, kk:t492, kk:t807 and kk:t691
+/// rule them.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum Condition {
     /// A module name declared more than once (definition 5).
@@ -119,14 +122,22 @@ pub enum Condition {
     /// An alias whose right side has a free variable its left side does not declare (definition
     /// 4d).
     AliasFreeVariable,
-    /// A string literal, in a pattern or an attribute, that writes a character outside printable
-    /// ASCII as itself rather than as an escape. The string literal grammar admits as itself only
+    /// A string literal, in a pattern or an attribute, that writes a character at or above U+0080
+    /// as itself rather than as an escape. The string literal grammar admits as itself only
     /// U+0020 to U+007E other than `"` and `\` (`kore-syntax.md`:17-29), so the text is no KORE
     /// text, though the reader reads the character as its code point
-    /// ([`super::ast::KoreString::raw_character`]). That reading is the only one the character
+    /// ([`super::ast::KoreString::raw_written`]). That reading is the only one the character
     /// has, and the same code point written as an escape is valid, so the text would have a
     /// definite theory.
     RawCharacterInLiteral,
+    /// A string literal, in a pattern or an attribute, that writes a C0 control character
+    /// (U+0000 to U+001F, tab, line feed and carriage return among them) or DEL (U+007F) as
+    /// itself rather than as an escape. Each is outside U+0020 to U+007E, so the literal is no
+    /// `<string-literal>` and the text no KORE text, as for [`Self::RawCharacterInLiteral`]; a raw
+    /// line break does not end the literal, which ends at its closing quote. The character's one
+    /// reading is its code point, which `\xhh` writes validly, so the text would have a definite
+    /// theory.
+    ControlCharacterInLiteral,
     /// A `\left-assoc` or `\right-assoc` application with no operand. The grammar admits it
     /// (`kore-syntax.md`:168-169, 212-213), but the construct is notation for the fold of a
     /// binary head over its operands (:211-219), and the fold of none has nothing to stand for:
@@ -140,6 +151,13 @@ pub enum Condition {
 /// is invalid. It ranks first in [`ENTRY_RANK`]: the condition is one of the string literal
 /// grammar, which a text fails before any condition of the Validity section is read.
 const RAW_CHARACTER_ENTRY: &str = "kk:t492-raw-non-ascii-literal";
+
+/// The catalogue entry that rules [`Condition::ControlCharacterInLiteral`]: the same production
+/// as [`RAW_CHARACTER_ENTRY`]'s, at a character below the printable range, so the same text and
+/// the same decision. It ranks second in [`ENTRY_RANK`], after kk:t492 and before every condition
+/// of the Validity section: a text holding a raw character of each class fails the production at
+/// both, and the refusal names kk:t492, the entry this one rests on (kk:t807 ruling (5)).
+const CONTROL_CHARACTER_ENTRY: &str = "kk:t807-string-literal-control-character";
 
 /// The statement a pattern read on its own from KORE text is checked against beside the string
 /// literal grammar ([`pattern_from_text`]): a valid pattern conforms to the grammar of
@@ -168,8 +186,9 @@ const ASSOCIATIVE_NO_OPERAND_ENTRY: &str = "kk:t691-assoc-chain";
 /// The entries in the order a text's first violation is chosen by (the family's ruling).
 /// kk:t691-assoc-chain is outside the family, whose ruling does not rank it; it comes last, so
 /// that it decides the first violation only of a text that breaks no condition the family rules.
-const ENTRY_RANK: [&str; 9] = [
+const ENTRY_RANK: [&str; 10] = [
     RAW_CHARACTER_ENTRY,
+    CONTROL_CHARACTER_ENTRY,
     "kk:t414-duplicate-declaration",
     "kk:t418-variable-binding",
     "kk:t415-import-order",
@@ -211,7 +230,9 @@ impl Condition {
             Self::AssociativeNoOperand => {
                 "kore-syntax.md:211-219, \\left-assoc and \\right-assoc as syntactic sugar"
             }
-            Self::RawCharacterInLiteral => "kore-syntax.md:17-29, String literals",
+            Self::RawCharacterInLiteral | Self::ControlCharacterInLiteral => {
+                "kore-syntax.md:17-29, String literals"
+            }
         }
     }
 
@@ -223,7 +244,7 @@ impl Condition {
     #[must_use]
     pub fn citation_at(self, site: Site) -> String {
         match (self, site) {
-            (Self::RawCharacterInLiteral, Site::Pattern) => {
+            (Self::RawCharacterInLiteral | Self::ControlCharacterInLiteral, Site::Pattern) => {
                 format!("{}; {PATTERN_GRAMMAR_CITATION}", self.citation())
             }
             _ => self.citation().to_owned(),
@@ -258,6 +279,7 @@ impl Condition {
             | Self::AliasFreeVariable => "kk:t419-alias-sentence",
             Self::AssociativeNoOperand => ASSOCIATIVE_NO_OPERAND_ENTRY,
             Self::RawCharacterInLiteral => RAW_CHARACTER_ENTRY,
+            Self::ControlCharacterInLiteral => CONTROL_CHARACTER_ENTRY,
         }
     }
 
@@ -274,7 +296,19 @@ impl Condition {
                 | Self::ImportNotEarlier
                 | Self::ImportAfterDeclaration
                 | Self::RawCharacterInLiteral
+                | Self::ControlCharacterInLiteral
         )
+    }
+
+    /// The condition a string literal breaks by writing `character`, outside printable ASCII, as
+    /// itself: a C0 control character or DEL breaks [`Self::ControlCharacterInLiteral`], and a
+    /// character at or above U+0080 [`Self::RawCharacterInLiteral`].
+    fn of_raw(character: char) -> Self {
+        if character <= '\u{1f}' || character == '\u{7f}' {
+            Self::ControlCharacterInLiteral
+        } else {
+            Self::RawCharacterInLiteral
+        }
     }
 
     /// The position of this condition's entry in the order a first violation is chosen by.
@@ -319,8 +353,9 @@ impl Violation {
 }
 
 /// Every violation of `definition`, in the order its first is chosen by: by the rank of the
-/// condition's entry (the string literal entry kk:t492-raw-non-ascii-literal, then kk:t414 >
-/// t418 > t415 > t416 > t417 > t412 > t419), then the conditions without a meaning before those
+/// condition's entry (the string literal entries kk:t492-raw-non-ascii-literal >
+/// kk:t807-string-literal-control-character, then kk:t414 > t418 > t415 > t416 > t417 > t412 >
+/// t419), then the conditions without a meaning before those
 /// with a definite theory, then the order of the text (module, sentence, the pre-order position
 /// of the pattern node).
 #[must_use]
@@ -462,8 +497,9 @@ impl std::error::Error for ReadPatternError {}
 /// those of the earlier modules it imports, transitively): the conditions of `kore-syntax.md`,
 /// "Validity", on patterns (1 to 5), which a sentence's pattern must meet, the pattern read as one
 /// with no sort variables in scope, as an `axiom{}` declares none, and, for a pattern read from
-/// KORE text, the string literal grammar's ([`Condition::RawCharacterInLiteral`], which ranks
-/// first, as in [`violations`]). Only the pattern is checked:
+/// KORE text, the string literal grammar's ([`Condition::RawCharacterInLiteral`] and
+/// [`Condition::ControlCharacterInLiteral`], which rank first, as in [`violations`]). Only the
+/// pattern is checked:
 /// whether the definition itself is valid is [`first_violation`]'s question, which a caller that
 /// relies on its declarations asks first (a name declared twice is read at its first declaration
 /// here, as [`violations`] reads it).
@@ -495,9 +531,9 @@ pub fn read_pattern(
         modules: &scopes[position],
     };
     let mut found = Vec::new();
-    if let Some((character, node)) = first_raw_character(std::iter::once(pattern)) {
+    for (condition, character, node) in first_raw_characters(std::iter::once(pattern)) {
         found.push(violation(
-            Condition::RawCharacterInLiteral,
+            condition,
             target,
             position,
             None,
@@ -636,28 +672,36 @@ fn violation(
 }
 
 /// Each string literal of the text that writes a character outside printable ASCII as itself
-/// ([`Condition::RawCharacterInLiteral`]): the first of the definition's attributes, of each
-/// module's attributes, and of each sentence (its patterns, then its attributes), each reported
-/// at the place that holds it.
+/// ([`Condition::RawCharacterInLiteral`] at or above U+0080,
+/// [`Condition::ControlCharacterInLiteral`] for a C0 control or DEL): for each condition, the
+/// first of the definition's attributes, of each module's attributes, and of each sentence (its
+/// patterns, then its attributes), each reported at the place that holds it. Both are reported
+/// where a place breaks both, so the rank of their entries chooses the text's first.
 fn raw_characters(definition: &Definition, found: &mut Vec<Violation>) {
     let report = |found: &mut Vec<Violation>,
                   module: &str,
                   position: usize,
                   sentence: Option<usize>,
-                  character: char| {
-        found.push(Violation {
-            condition: Condition::RawCharacterInLiteral,
-            module: module.to_owned(),
-            module_position: position,
-            sentence,
-            message: raw_character_message(character),
-            node: 0,
-            site: Site::Definition,
-        });
+                  raw: Vec<(Condition, char, usize)>| {
+        for (condition, character, _) in raw {
+            found.push(Violation {
+                condition,
+                module: module.to_owned(),
+                module_position: position,
+                sentence,
+                message: raw_character_message(character),
+                node: 0,
+                site: Site::Definition,
+            });
+        }
     };
-    if let Some((character, _)) = first_raw_character(&definition.attributes.0) {
-        report(found, "", 0, None, character);
-    }
+    report(
+        found,
+        "",
+        0,
+        None,
+        first_raw_characters(&definition.attributes.0),
+    );
     for (position, module) in definition.modules.iter().enumerate() {
         for (index, sentence) in module.sentences.iter().enumerate() {
             let (patterns, attributes): (Vec<&Pattern>, &Attributes) = match sentence {
@@ -681,15 +725,21 @@ fn raw_characters(definition: &Definition, found: &mut Vec<Violation>) {
                     ..
                 } => (vec![&**pattern], attributes),
             };
-            if let Some((character, _)) =
-                first_raw_character(patterns).or_else(|| first_raw_character(&attributes.0))
-            {
-                report(found, &module.name, position, Some(index), character);
-            }
+            report(
+                found,
+                &module.name,
+                position,
+                Some(index),
+                first_raw_characters(patterns.into_iter().chain(&attributes.0)),
+            );
         }
-        if let Some((character, _)) = first_raw_character(&module.attributes.0) {
-            report(found, &module.name, position, None, character);
-        }
+        report(
+            found,
+            &module.name,
+            position,
+            None,
+            first_raw_characters(&module.attributes.0),
+        );
     }
 }
 
@@ -700,32 +750,41 @@ fn raw_character_message(character: char) -> String {
     )
 }
 
-/// The first character outside printable ASCII that a string literal of `patterns` writes as
-/// itself, in the order of the text, with the pre-order position of the literal's node among the
-/// nodes of `patterns` (counted as [`children`] orders them, from 1).
-fn first_raw_character<'a>(
+/// For each string literal condition ([`Condition::of_raw`]), the first character outside
+/// printable ASCII of its class that a string literal of `patterns` writes as itself, in the order
+/// of the text, with the pre-order position of the literal's node among the nodes of `patterns`
+/// (counted as [`children`] orders them, from 1); in the order they were met, at most one per
+/// condition.
+fn first_raw_characters<'a>(
     patterns: impl IntoIterator<Item = &'a Pattern>,
-) -> Option<(char, usize)> {
+) -> Vec<(Condition, char, usize)> {
     let mut work: Vec<&Pattern> = patterns.into_iter().collect();
     work.reverse();
     let mut counter = 0;
+    let mut found: Vec<(Condition, char, usize)> = Vec::new();
     while let Some(pattern) = work.pop() {
         counter += 1;
-        let raw = match pattern {
-            Pattern::String(value) | Pattern::DomainValue { value, .. } => value.raw_character(),
-            _ => None,
-        };
-        if let Some(character) = raw {
-            return Some((character, counter));
+        if let Pattern::String(value) | Pattern::DomainValue { value, .. } = pattern {
+            for (_, character) in value.raw_written() {
+                let condition = Condition::of_raw(*character);
+                if found.iter().all(|(met, _, _)| *met != condition) {
+                    found.push((condition, *character, counter));
+                }
+            }
+            if found.len() == 2 {
+                break;
+            }
         }
         work.extend(children(pattern).into_iter().rev());
     }
-    None
+    found
 }
 
 /// The violation of KORE text that `pattern`, read on its own from KORE text, commits, where it
-/// commits one: a string literal that writes a character outside printable ASCII as itself
-/// ([`Condition::RawCharacterInLiteral`]), at the first such literal in the order of the text.
+/// commits one: a string literal that writes a character outside printable ASCII as itself, at the
+/// first such literal in the order of the text, a character at or above U+0080
+/// ([`Condition::RawCharacterInLiteral`]) chosen over a control character
+/// ([`Condition::ControlCharacterInLiteral`]) by the rank of their entries, as in [`violations`].
 /// `node` is the literal's pre-order position in `pattern`, from 1 at the root; `module` is empty
 /// and `sentence` `None`, as the pattern is read against no module and is no sentence. The string
 /// literal grammar is the only condition of KORE text a pattern can break once it parses; the
@@ -733,15 +792,18 @@ fn first_raw_character<'a>(
 /// JSON or binary KORE, or built, records no spelling and has none.
 #[must_use]
 pub fn pattern_text_violation(pattern: &Pattern) -> Option<Violation> {
-    first_raw_character(std::iter::once(pattern)).map(|(character, node)| Violation {
-        condition: Condition::RawCharacterInLiteral,
-        module: String::new(),
-        module_position: 0,
-        sentence: None,
-        message: raw_character_message(character),
-        node,
-        site: Site::Pattern,
-    })
+    first_raw_characters(std::iter::once(pattern))
+        .into_iter()
+        .min_by_key(|(condition, _, _)| condition.rank())
+        .map(|(condition, character, node)| Violation {
+            condition,
+            module: String::new(),
+            module_position: 0,
+            sentence: None,
+            message: raw_character_message(character),
+            node,
+            site: Site::Pattern,
+        })
 }
 
 /// Why KORE text read as one pattern is refused ([`pattern_from_text`]).

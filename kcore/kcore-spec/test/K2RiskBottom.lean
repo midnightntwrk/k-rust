@@ -85,7 +85,7 @@ theorem bottom_reader_tie_refused : readAndCheck modified = false := by
   | error => simp only [readAndCheck, Parse.parse, hv]
   | ok u =>
     cases u
-    by_cases hp : modified.modules.dropLast = preludeModules
+    by_cases hp : Parse.SamePrelude modified.modules.dropLast preludeModules
     · cases h : (Parse.scan m.sentences).refused with
       | nil => rw [h] at refuse; contradiction
       | cons =>
