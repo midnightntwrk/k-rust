@@ -952,6 +952,12 @@ impl SymbolAttributes {
         self.algebraic
     }
 
+    /// Whether the symbol is declared with the KORE `function{}()` attribute.
+    #[must_use]
+    pub(crate) fn declared_function(&self) -> bool {
+        self.declared_function
+    }
+
     /// These attributes with the KORE `function` attribute set to `declared`.
     #[must_use]
     pub fn with_declared_function(mut self, declared: bool) -> Self {

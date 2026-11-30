@@ -1342,7 +1342,24 @@ fn literal_collection(
             elements,
             rest: None,
             ..
-        } => elements.iter().collect(),
+        } => {
+            let elements: Vec<&Term> = elements.iter().collect();
+            let mut folded = Vec::with_capacity(elements.len());
+            for element in &elements {
+                match fold_hooks(definition, element)? {
+                    Folded::Term(element) => folded.push(element),
+                    // An undefined element is stated by the element's own atom.
+                    Folded::Bottom(_) => return Ok(None),
+                }
+            }
+            if !folded
+                .iter()
+                .all(|element| matches!(element.kind(), TermKind::DomainValue { .. }))
+            {
+                return Ok(set_items_decision(definition, &folded));
+            }
+            elements
+        }
         _ => return Ok(None),
     };
     let mut folded = Vec::with_capacity(keys.len());
@@ -1381,6 +1398,113 @@ fn literal_collection(
         return Ok(None);
     }
     Ok(Some(DeferredDecision::Established))
+}
+
+/// D3 at a set without a rest whose elements, folded by hooks, are not all domain values: its
+/// own condition, that no two elements share an element (set concatenation is defined exactly
+/// where its operands are disjoint), decided pair by pair (ruling a8).
+///
+/// - Two elements that are one ground term each denoting at most one element share it, so
+///   the set is `\bottom` ([`at_most_one_element`]: a hooked domain value needs no reading, a
+///   hookless literal reads kk:t440-hookless-token-dv's sentence (b), a constructor no
+///   sentence gives one value reads kk:t400-ctor-functional's `one-value`).
+/// - Otherwise the condition holds where every pair is apart
+///   (`definedness::elements_are_apart`, which reads sentence (a) of kk:t440 where a pair is
+///   apart only at two hookless literals). Where a pair's apartness may rest on a free
+///   constructor's clash or decomposition, the no confusion `constructor{}()` states unless an
+///   equation of the theory heads the symbol, it reads kk:t396-ctor-attribute-alone's
+///   `constructors-unless-equated` (`open_point::rests_on_constructors_unless_equated`).
+///   Which part of the search separated the pair is not reported (`head::Apart` carries no
+///   route), so the reading is asked wherever a free constructor's application is in the pair,
+///   which may ask it of a pair a sort injection or a domain value separates: over-asking,
+///   never a decision without the reading.
+/// - Elsewhere it stays open.
+///
+/// Every point is asked only once the decision is settled (`builtin::asked_once_settled`): a
+/// pair left undecided after others took a reading records nothing and stops no strict run,
+/// and where the scope does not take them all the work runs again in it, so a strict run stops
+/// at the first, and work that must hold in every reading withholds and leaves the atom open.
+fn set_items_decision(
+    definition: &BackendDefinition,
+    elements: &[Term],
+) -> Option<DeferredDecision> {
+    crate::builtin::asked_once_settled(Option::is_some, || {
+        set_items_decision_in_scope(definition, elements)
+    })
+}
+
+/// [`set_items_decision`]'s work, asking each point as it meets it.
+fn set_items_decision_in_scope(
+    definition: &BackendDefinition,
+    elements: &[Term],
+) -> Option<DeferredDecision> {
+    for (index, left) in elements.iter().enumerate() {
+        if elements[index + 1..].contains(left) {
+            return at_most_one_element(left).then_some(DeferredDecision::Refuted);
+        }
+    }
+    let mut on_constructors = false;
+    for (index, left) in elements.iter().enumerate() {
+        for right in &elements[index + 1..] {
+            if !crate::definedness::elements_are_apart(definition, left, right) {
+                return None;
+            }
+            on_constructors |= holds_free_constructor(left) || holds_free_constructor(right);
+        }
+    }
+    if on_constructors && !crate::open_point::rests_on_constructors_unless_equated() {
+        return None;
+    }
+    Some(DeferredDecision::Established)
+}
+
+/// Whether `term` is ground and denotes at most one element, asking the readings that state it
+/// where it rests on them: a domain value of a hooked sort needs none; a hookless literal reads
+/// kk:t440-hookless-token-dv's sentence (b) (`hookless::decides`); a sort injection of such a
+/// term is one; an application of a symbol that is not `function{}()` at such arguments is one
+/// where the symbol's attributes give it at most one value (`SymbolAttributes::has_one_value`,
+/// which reads kk:t400-ctor-functional's `one-value` at a constructor no sentence gives one
+/// value, and kk:t397's `functional-axiom` where the attribute alone states it). A `function{}()`
+/// application is left out (ruling a8 for this step: its at most one value, the bound of
+/// kk:t244-eq-many-valued-no-functional, refutes nothing here), and so are a variable, a
+/// collection and a conjunction. `false` where any part is not so: the caller leaves its
+/// decision open.
+fn at_most_one_element(term: &Term) -> bool {
+    match term.kind() {
+        TermKind::DomainValue { .. } => {
+            !term.holds_hookless_literal() || crate::hookless::decides().is_some()
+        }
+        TermKind::Injection { term, .. } => at_most_one_element(term),
+        TermKind::Application {
+            symbol, arguments, ..
+        } => {
+            !symbol.attributes.declared_function()
+                && arguments.iter().all(at_most_one_element)
+                && symbol
+                    .attributes
+                    .has_one_value(crate::term::OneValue::AtMost)
+        }
+        TermKind::Variable(_)
+        | TermKind::And(..)
+        | TermKind::Map { .. }
+        | TermKind::List { .. }
+        | TermKind::Set { .. } => false,
+    }
+}
+
+/// Whether `term` holds an application of a free constructor (`HeadRole::FreeConstructor`), whose
+/// no confusion an apartness found in it may rest on.
+fn holds_free_constructor(term: &Term) -> bool {
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if let TermKind::Application { symbol, .. } = term.kind()
+            && symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
+        {
+            return true;
+        }
+        pending.extend(crate::term::immediate_children(term.kind()));
+    }
+    false
 }
 
 /// D2: the first unconditional ceil equation of `term`'s root whose instantiated condition
