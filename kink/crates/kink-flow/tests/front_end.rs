@@ -340,9 +340,10 @@ fn a_refused_mutation_runs_nothing_and_writes_nothing() {
     assert_eq!(refused["killer"], Value::Null);
     assert_eq!(refused["rules"], Value::Null);
     assert_eq!(document["counts"]["invalid-mutation"], 1, "{document:#}");
-    // No outcome record: the only mutation selected was refused. Every other mutation of
-    // the list is resolved (for `untargeted_rules`), so its resolution memo is written; the
-    // refused one's is not.
+    // No outcome record: the only mutation selected was refused. `--only` resolves only its
+    // selection, and a refused selection needs no resolution (its row is its refusal's), so no
+    // mutation is resolved and no resolution memo is written. (This moved: every mutation of the
+    // list was resolved for `untargeted_rules` before `--only` narrowed the resolution.)
     let cache = dir.join(".kink-flow");
     let written = files(&cache);
     assert!(
@@ -355,21 +356,101 @@ fn a_refused_mutation_runs_nothing_and_writes_nothing() {
     let list = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
     for mutation in &list.mutations {
         let memo = resolution_path(&cache, spec, mutation);
+        assert!(!memo.is_file(), "{}: {written:?}", mutation.id);
+    }
+    // So which rules no mutation targets is not known: null and not checked, never a list. That
+    // a refused mutation still targets the rule its edit resolves to is a full run's
+    // (`a_refused_mutation_resolved_on_the_jobs_writes_nothing`).
+    assert_eq!(document["untargeted_rules"], Value::Null, "{document:#}");
+    assert!(
+        document["not_checked"]["untargeted_rules"].is_string(),
+        "{document:#}"
+    );
+}
+
+/// `run --only` resolves only the mutations it selects, since each resolution loads the edited
+/// specification: one selected mutation of calc's five is resolved (one `run: resolved` line, one
+/// resolution memo written), `untargeted_rules` is null with a `not_checked` entry, and the
+/// selected row is the row a full run of a fresh copy gives it, wall times aside.
+#[test]
+fn only_resolves_only_its_selection() {
+    let list = MutationList::read(&flow("calc").join("MUTATIONS.toml")).unwrap();
+    // The full run exits 1: calc's `add-swaps-operands` is an unaccounted survivor.
+    let run = |name: &str, options: &[&str], exit: u8| {
+        let dir = calc(name);
+        let lines = std::sync::Mutex::new(Vec::<String>::new());
+        let progress = |line: &str| lines.lock().unwrap().push(line.to_owned());
+        let front = FrontEnd {
+            progress: Some(&progress),
+            ..FrontEnd::default()
+        };
+        let (document, status) = command(&dir, "run", mutations(&dir), options, front);
+        assert_eq!(status, exit, "{document:#}");
+        let lines = lines.lock().unwrap().clone();
+        (dir, document, lines)
+    };
+    let (dir, only, lines) = run("only-resolves", &["--only", "no-mul"], EXIT_YES);
+    assert!(
+        lines.contains(&format!(
+            "run: resolving 1 of the list's {} mutations (--only)",
+            list.mutations.len()
+        )),
+        "{lines:?}"
+    );
+    let resolved = lines
+        .iter()
+        .filter(|line| line.starts_with("run: resolved "))
+        .collect::<Vec<_>>();
+    assert_eq!(resolved, ["run: resolved 1 of 1"], "{lines:?}");
+    let cache = dir.join(".kink-flow");
+    let spec = Sha256Digest::parse(only["spec"]["digest"].as_str().unwrap()).unwrap();
+    for mutation in &list.mutations {
         assert_eq!(
-            memo.is_file(),
-            mutation.id != "sub-off-by-one",
-            "{}: {written:?}",
+            resolution_path(&cache, spec, mutation).is_file(),
+            mutation.id == "no-mul",
+            "{}",
             mutation.id
         );
     }
-    // The refused mutation still targets the rule its edit resolves to (the unlabelled `-` rule,
-    // which no other mutation of the list targets): no front end's refusal changes
-    // `untargeted_rules`.
-    let untargeted = document["untargeted_rules"].as_array().unwrap();
+    assert_eq!(only["mutations"].as_array().unwrap().len(), 1);
+    assert_eq!(only["untargeted_rules"], Value::Null, "{only:#}");
     assert!(
-        !untargeted.iter().any(|rule| rule["start_line"] == 23),
-        "{untargeted:#?}"
+        only["not_checked"]["untargeted_rules"].is_string(),
+        "{only:#}"
     );
+    // The stored report says the same from its first write on.
+    let stored: Value =
+        serde_json::from_slice(&fs::read(cache.join("report.json")).unwrap()).unwrap();
+    assert_eq!(stored["untargeted_rules"], Value::Null);
+    assert_eq!(stored["not_checked"], only["not_checked"]);
+
+    let (_, full, lines) = run("only-full", &[], 1);
+    assert!(
+        lines.contains(&format!(
+            "run: resolving the list's {} mutations",
+            list.mutations.len()
+        )),
+        "{lines:?}"
+    );
+    assert!(full["untargeted_rules"].is_array(), "{full:#}");
+    assert!(full.get("not_checked").is_none(), "{full:#}");
+    assert_eq!(untimed(row(&only, "no-mul")), untimed(row(&full, "no-mul")));
+}
+
+/// `value` without its wall times, the only members that differ between equal runs.
+fn untimed(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .filter(|(key, _)| {
+                    !matches!(key.as_str(), "call_wall_ms" | "wall_ms" | "baseline_ms")
+                })
+                .map(|(key, value)| (key.clone(), untimed(value)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(untimed).collect()),
+        other => other.clone(),
+    }
 }
 
 /// RESOLVE: under `run --jobs 4` a refused mutation is resolved on the command's jobs beside
