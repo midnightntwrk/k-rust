@@ -1,0 +1,7 @@
+[]
+module DVLIT
+  // "1" is neither true nor false
+  hooked-sort SortBool{} [hasDomainValues{}(), hook{}("BOOL.Bool")]
+  symbol Lbla{}() : SortBool{} [function{}(), total{}()]
+  axiom{R} \equals{SortBool{}, R}(Lbla{}(), \dv{SortBool{}}("1")) []
+endmodule []
