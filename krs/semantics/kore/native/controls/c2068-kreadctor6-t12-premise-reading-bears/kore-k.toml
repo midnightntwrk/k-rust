@@ -59,8 +59,8 @@
 #   --expect give the marker here, and at native/controls/c2066-kreadctor6-t12-premise-unevaluated-decides
 #   and native/controls/c2067-kreadctor6-t12-premise-ticket-decides, whose premises stop otherwise on the
 #   same symbols, the two-final list holding k(b), which answer.ts --expect finds equal to this control's
-#   [default_end]: where the gate passes, the term standing gives the list below. The probe was not
-#   committed. kore.k's stand takes the request as it takes a stop, so kore.k does not fork on it here.
+#   [default_end] (their outputs checked against this control's expectation; this control's own run
+#   under the probe ends at the marker, so its own list is not measured). The probe was not committed. kore.k's stand takes the request as it takes a stop, so kore.k does not fork on it here.
 #   The mutation t12-ctor-equation-undecided-stops-taken answers unsupported("KK-WAVE0-L3-UNSTATED")
 #   here as kore.k does, and so also on this text without its rewrite axiom, where no split is reached and
 #   kore.k ends {k(b)} (krust krun of both kcompiles and answer.ts, READCTOR6); that it forks on the
