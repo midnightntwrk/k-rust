@@ -738,7 +738,7 @@ ticket = "KK-WAVE0-S2-BYTES-END"
 family = "KK-WAVE0-S2"
 construct = "a Bytes value in an end"
 function = "ticketBytesEnd (canonP)"
-prose = "An end whose final holds a Bytes value is not written. Until 2026-11-30 K's text stated no value of a Bytes literal; since a8's re-read of kk:t405-hook-attribute (12) a \\dv of a Bytes sort denotes the bytes of its decoded code points, one byte per code point (none above 0xFF), so a written form exists, but kore.k neither reads nor writes it yet (HOOK-PLAN.md 6.2 (a), gap G10). Between steps kore.k carries the value as a \\dv spelled as strDv spells the string of its bytes; canonP stops at such a \\dv where the end is written. Answered when G10 gives the written form. Control c301-bytesslice-g10-bytes-end."
+prose = "An end whose final holds a Bytes value is not written. Until 2026-11-30 K's text stated no value of a Bytes literal; since a8's re-read of kk:t405-hook-attribute (12) a \\dv of a Bytes sort denotes the bytes of its decoded code points, one byte per code point (none above 0xFF), which kore.k neither reads nor writes yet. Whether that \\dv is the written form of a Bytes value in an end stays G10's question (HOOK-PLAN.md 6.2 (a), a design item of D1's kind). Between steps kore.k carries the value as a \\dv spelled as strDv spells the string of its bytes; canonP stops at such a \\dv where the end is written. Answered when G10 gives the written form. Control c301-bytesslice-g10-bytes-end."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-BYTES-ENUM"

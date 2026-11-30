@@ -9382,7 +9382,7 @@ module KORE-NATIVE
   // (KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX), and at one holding a letter digit is one String
   // no sentence names (KK-WAVE0-S2-STR-UNNAMED). padLeft and padRight (no value at a negative
   // length or a value off 0..255, t181's settled part; elsewhere t181's decided fewest, the host's)
-  // and bytes2string and string2bytes (t461's decided latin1, the host's at code points at most
+  // and bytes2string and string2bytes (t461's settled latin1, the host's at code points at most
   // 255) are host calls inside kore.k's own guards. The six MInt variants that take an MInt
   // argument (getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt, padRightMInt) are read
   // below (KDBYTES5): each MInt argument by the integer kk:t538-bytes-mint-signedness's decided
