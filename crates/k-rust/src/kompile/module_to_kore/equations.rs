@@ -246,6 +246,12 @@ pub(super) fn emit_rule_or_claim(
     if claim && attributes.has(AttributeKey::ClaimUnmentionedCounter) {
         readings.push(k_rust_backend::open_point::CLAIM_COUNTER_ANY);
     }
+    // A claim whose parse took a literal row's reading lexing a token of it states what its K
+    // text states under that reading only (`inner::parse_readings`): another reading may lex
+    // another token there, and the text another claim.
+    if claim {
+        readings.extend(crate::inner::listed_parse_readings(attributes));
+    }
     if let Some(mode) = written_reachability.or(*default_reachability) {
         right = Pattern::Application {
             symbol: Symbol {

@@ -201,6 +201,29 @@ test('validity names the first condition a text breaks, and a valid text breaks 
   assert.equal(t413.validity(), null)
 })
 
+// t807's text (copied at d01223d304) writes a raw tab in a literal: no lexical fault, so the
+// reader reads it, and validity names the cause. The print keeps the tab raw, so the printed text
+// is the same invalid text, and reads back to the same verdict.
+test('a raw control character in a literal reads, and validity names kk:t807', () => {
+  const t807 = KoreDefinition.parse(
+    fixture(
+      'k-rust-napi/test/fixtures/catalogue/texts/t807-string-literal-control-character/t807-string-literal-control-character.kore',
+    ),
+  )
+  const violation = t807.validity()
+  assert.ok(violation !== null)
+  assert.equal(violation.entry, 'kk:t807-string-literal-control-character')
+  assert.equal(violation.condition, 'ControlCharacterInLiteral')
+  assert.equal(violation.definite, true)
+  assert.equal(violation.sentence, 2)
+  assert.deepEqual(violation.span, { startLine: 6, endLine: 6 })
+  assert.match(violation.message, /U\+0009/)
+  const printed = t807.print()
+  const reread = KoreDefinition.parse(printed)
+  assert.equal(reread.print(), printed)
+  assert.equal(reread.validity()?.entry, 'kk:t807-string-literal-control-character')
+})
+
 test('a sentence prints without the attribute keys named, and with its generated variables renumbered', () => {
   const sentences = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/canonical-generated.kore'))
     .sentences()

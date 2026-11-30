@@ -2,8 +2,9 @@
 //! "The normal form of a conditioned end", k-rust-a8's CONDNF). Each law has a case it rewrites
 //! and a case it leaves alone; every pattern a test normalises is also checked to be a fixed
 //! point of the form (nf ∘ nf = nf), and so is a generated set. A written end is checked to be
-//! in normal form up to the names of its variables (`is_normal_end`: nf(written) is alpha(written),
-//! each final renamed on its own and no law), never to be literally its normal form.
+//! in normal form up to the names of its bound variables (`is_normal_end`: nf(written) is
+//! alpha(written), each final's binders renamed, its free variables the start's and kept, and no
+//! law), never to be literally its normal form.
 //!
 //! Patterns are KORE text written here and read with the crate's own parser; the collection laws
 //! are those of `fixtures/canonical-collections.kore`.
@@ -378,10 +379,20 @@ const T423_SECOND: &str =
     r"\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))";
 const C13: &str = r"\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()))";
 
-/// Whether the written end `texts` at `SortS` is in normal form up to the names of its variables.
+/// A start whose free variables are those of `finals`, so that each final's free variable is a
+/// start variable (an end's finals have no other free variable): their conjunction at `SortS`.
+fn start_holding(finals: &[Pattern]) -> Pattern {
+    Pattern::And {
+        sort: sort("SortS"),
+        arguments: finals.to_vec(),
+    }
+}
+
+/// Whether the written end `texts` at `SortS`, of a start holding its free variables, is in
+/// normal form up to the names of its bound variables.
 fn normal_end(texts: &[&str]) -> bool {
     let finals: Vec<Pattern> = texts.iter().map(|text| parsed(text)).collect();
-    is_normal_end(&sort("SortS"), &finals, &no_laws())
+    is_normal_end(&sort("SortS"), &finals, &start_holding(&finals), &no_laws()).unwrap()
 }
 
 #[test]
@@ -402,10 +413,14 @@ fn a_w1_end_written_with_x_is_a_fixed_point_up_to_names() {
     // Its normal form names the bound variable `VarAlpha0`, so it is not literally its own
     // normal form; it is up to the names of its variables, with no law to apply.
     let finals = [parsed(W1_X)];
-    assert_ne!(normalize_end(&sort("SortS"), &finals, &no_laws()), finals);
+    assert_ne!(
+        normalize_end(&sort("SortS"), &finals, &start_holding(&finals), &no_laws()).unwrap(),
+        finals
+    );
     assert!(normal_end(&[W1_X]));
     assert!(normal_end(&[W1_Y]));
-    // So is a final with a free variable, and two finals each with its own `X`.
+    // So is a final with a free variable of the start, and two finals that both say the start's
+    // `X`.
     assert!(normal_end(&["Lblp{}(X:SortS{})", "Lblq{}(X:SortS{})"]));
 }
 
@@ -418,7 +433,12 @@ fn a_written_end_a_law_or_the_list_rewrites_is_no_fixed_point() {
     assert!(!normal_end(&["Lblp{}()", r"\bottom{SortS{}}()"]));
     // A final written twice: the list merges it, also up to names.
     assert!(!normal_end(&["Lblp{}()", "Lblp{}()"]));
-    assert!(!normal_end(&["Lblp{}(X:SortS{})", "Lblp{}(Y:SortS{})"]));
+    assert!(!normal_end(&[
+        r"\exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{}))",
+        r"\exists{SortS{}}(Y:SortS{}, Lblp{}(Y:SortS{}))"
+    ]));
+    // Two start variables `X` and `Y` are two finals, which nothing merges.
+    assert!(normal_end(&["Lblp{}(X:SortS{})", "Lblp{}(Y:SortS{})"]));
     // A law left unapplied: A2's `\top` operand, and A4's order with a variable in it.
     assert!(!normal_end(&[r"\and{SortS{}}(Lblp{}(), \top{SortS{}}())"]));
     assert!(!normal_end(&[
@@ -524,14 +544,15 @@ fn a_one_operand_associative_application_is_its_operand() {
 
 fn end(texts: &[&str]) -> Vec<Pattern> {
     let finals: Vec<Pattern> = texts.iter().map(|text| parsed(text)).collect();
-    let normal = normalize_end(&sort("SortS"), &finals, &no_laws());
+    let start = start_holding(&finals);
+    let normal = normalize_end(&sort("SortS"), &finals, &start, &no_laws()).unwrap();
     assert_eq!(
-        normalize_end(&sort("SortS"), &normal, &no_laws()),
+        normalize_end(&sort("SortS"), &normal, &start, &no_laws()).unwrap(),
         normal,
         "the normal form of {texts:?} is no fixed point"
     );
     assert!(
-        is_normal_end(&sort("SortS"), &normal, &no_laws()),
+        is_normal_end(&sort("SortS"), &normal, &start, &no_laws()).unwrap(),
         "the normal form of {texts:?} is no normal end"
     );
     normal
@@ -678,20 +699,30 @@ fn a_bound_name_reused_across_conditions_stays_apart() {
 
 #[test]
 fn the_renaming_reads_each_final_on_its_own() {
-    // Free variables are renamed per final, so two finals that differ by a renaming are one,
-    // and two finals that share a free variable read as two that do not.
+    // A free variable is the start's, one variable across every final (a8, 2026-11-30): it keeps
+    // its name, so two finals over two start variables stay two, and a start variable shared by
+    // two finals is not read as two.
     assert_eq!(
         end(&["Lblp{}(X:SortS{})", "Lblp{}(Y:SortS{})"]),
-        end(&["Lblp{}(X:SortS{})"])
+        vec![parsed("Lblp{}(X:SortS{})"), parsed("Lblp{}(Y:SortS{})")]
     );
-    assert_eq!(
+    assert_ne!(
         end(&["Lblp{}(X:SortS{})", "Lblq{}(X:SortS{})"]),
         end(&["Lblp{}(X:SortS{})", "Lblq{}(Y:SortS{})"])
     );
-    // A disjunct of a split `\or` is renamed as a final of its own.
+    // A bound variable is local to its final and renamed there alone, so two finals that differ
+    // by a renaming of their binders are one.
+    assert_eq!(
+        end(&[
+            r"\exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{}))",
+            r"\exists{SortS{}}(Y:SortS{}, Lblp{}(Y:SortS{}))"
+        ]),
+        end(&[r"\exists{SortS{}}(Z:SortS{}, Lblp{}(Z:SortS{}))"])
+    );
+    // A disjunct of a split `\or` is a final of its own.
     assert_eq!(
         end(&[r"\or{SortS{}}(Lblp{}(X:SortS{}), Lblq{}(Y:SortS{}))"]),
-        end(&["Lblp{}(Y:SortS{})", "Lblq{}(X:SortS{})"])
+        end(&["Lblp{}(X:SortS{})", "Lblq{}(Y:SortS{})"])
     );
 }
 
@@ -882,8 +913,12 @@ fn the_normal_form_is_a_fixed_point_of_generated_patterns() {
         finals.push(pattern);
     }
     for chunk in finals.chunks(5) {
-        let normal = normalize_end(&sort("SortS"), chunk, &laws);
-        assert_eq!(normalize_end(&sort("SortS"), &normal, &laws), normal);
-        assert!(is_normal_end(&sort("SortS"), &normal, &laws));
+        let start = start_holding(chunk);
+        let normal = normalize_end(&sort("SortS"), chunk, &start, &laws).unwrap();
+        assert_eq!(
+            normalize_end(&sort("SortS"), &normal, &start, &laws).unwrap(),
+            normal
+        );
+        assert!(is_normal_end(&sort("SortS"), &normal, &start, &laws).unwrap());
     }
 }

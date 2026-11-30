@@ -999,6 +999,13 @@ impl Generator<'_, '_> {
                 vec![]
             },
         );
+        // The initializer states the cell's content as the declaration's parse read it, so it
+        // rests on the readings of registry rows that parse took (`AttributeKey::ParseReadings`).
+        let mut initializer_attributes =
+            Attributes::from_pairs([(AttributeKey::Initializer, json!(""))]);
+        if let Some(readings) = self.attributes.value(AttributeKey::ParseReadings) {
+            initializer_attributes.set(AttributeKey::ParseReadings, readings.clone());
+        }
         self.push(Sentence::Rule {
             body: Term::Rewrite {
                 left: Box::new(lhs),
@@ -1006,7 +1013,7 @@ impl Generator<'_, '_> {
             },
             requires: truth(),
             ensures: ensures.cloned().unwrap_or_else(truth),
-            attributes: Attributes::from_pairs([(AttributeKey::Initializer, json!(""))]),
+            attributes: initializer_attributes,
         });
 
         if !children.leaf {

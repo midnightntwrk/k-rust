@@ -2248,7 +2248,8 @@ pub fn check_pending(mutations: &mut [Value], markers: &[crate::PendingMarker]) 
 
 /// One line per mutation row of a run document whose expectation does not hold, is inconclusive
 /// or has a lapsed waiver (`mutation ID: DETAIL`), in row order, then one per row whose `pending`
-/// marker has lapsed ([`pending_lapsed`]), in row order, and one per obligation of a
+/// marker has lapsed ([`pending_lapsed`]), in row order, then one per candidate fix of the
+/// document's `waiver_fixes` ([`waiver_fixes`]), and one per obligation of a
 /// query document whose pattern's expectation is (`pattern ID: DETAIL`), which both front ends
 /// print on stderr whatever the output format: a command that fails on an expectation says
 /// which.
@@ -2292,8 +2293,41 @@ pub fn expectation_lines(document: &Value) -> Vec<String> {
             .collect::<Vec<_>>()
     };
     let mut all = lines("mutations", "mutation");
+    // A candidate fix is said loudly: the edit may lift the waiver it names.
+    all.extend(
+        waiver_fixes(document["mutations"].as_array().map_or(&[][..], Vec::as_slice))
+            .and_then(|fixes| fixes.as_array().cloned())
+            .into_iter()
+            .flatten()
+            .map(|fix| {
+                format!(
+                    "mutation {}: a candidate fix of {}: its ends differ from the baseline's and                      meet the expectation the flow waives, so it kills nothing there; if the edit                      is right, apply it and lift the waiver",
+                    fix["mutation"].as_str().unwrap_or("?"),
+                    fix["program"].as_str().unwrap_or("?"),
+                )
+            }),
+    );
     all.extend(lines("obligations", "pattern"));
     all
+}
+
+/// The run document's `waiver_fixes`: each `(mutation, program)` of a row's `waiver_fixes`
+/// (`search::waived`), a waived program on which the mutant's ends differ from the baseline's
+/// and meet the expectation the flow waives, `[{mutation, program}]` in row order; `None` where
+/// no row names one.
+#[must_use]
+pub fn waiver_fixes(mutations: &[Value]) -> Option<Value> {
+    let fixes = mutations
+        .iter()
+        .flat_map(|row| {
+            row["waiver_fixes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|program| json!({"mutation": row["id"], "program": program}))
+        })
+        .collect::<Vec<_>>();
+    (!fixes.is_empty()).then(|| json!(fixes))
 }
 
 /// The ids of the survivors among the document's mutation rows, in run order.
@@ -2446,20 +2480,26 @@ fn entries<'r>(row: &'r Value, member: &str) -> &'r [Value] {
 /// The kill matrix of a full run (`run --full`), from its program rows (the `coverage` rows, in
 /// corpus order) and its mutation rows: `{programs: [{id, kills, sole_killer_of, undecided}]}`,
 /// one entry per program that can kill (`comparable` or `comparable-prefix`), in corpus order (a list, since a JSON
-/// object would order the ids by name). `kills` are the mutations (in row order) whose
-/// `killed_by` holds the program, `sole_killer_of` those whose `killed_by` is exactly the
-/// program, and `undecided` those whose `executed` has an entry of the program with an outcome
-/// other than `agree` and `distinguish` (a timeout, an unknown, an incomparable, an error or a
-/// failed run), or, for a grammar mutation, whose `grammar` case of the program is `unknown` (its
-/// reparse, which runs nothing, left it undecided): the cells where the program might kill and
-/// the run could not tell. A row with no cell (a mutation that does not resolve, an `unkillable`
-/// one, a corpus error, a mutant that failed as a whole) is in no list. Nothing reads it back.
+/// object would order the ids by name): each program that counts ([`crate::results::counts`]),
+/// and each waived program that kills outside O ([`crate::results::kills_waived`]), whose entry
+/// says `waived: true`, so that every program a row's `killed_by` names has its entry. `kills`
+/// are the mutations (in row order) whose `killed_by` holds the program, `sole_killer_of` those
+/// whose `killed_by` is exactly the program (a kill a waived program shares is no counting
+/// program's alone), and `undecided` those whose `executed` has an entry of the program with an
+/// outcome other than `agree` and `distinguish` (a timeout, an unknown, an incomparable, an error
+/// or a failed run), or, for a grammar mutation, whose `grammar` case of the program is `unknown`
+/// (its reparse, which runs nothing, left it undecided), or, for a waived program, whose
+/// `waiver_undecided` names it (a difference the ruling cannot judge): the cells where the
+/// program might kill and the run could not tell. A row with no cell (a mutation that does not
+/// resolve, an `unkillable` one, a corpus error, a mutant that failed as a whole) is in no list.
+/// Nothing reads it back.
 pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
     let comparable = programs
         .iter()
-        .filter(|row| crate::results::counts(row))
+        .filter(|row| crate::results::counts(row) || crate::results::kills_waived(row))
         .map(|row| {
             let id = &row["id"];
+            let waived = !crate::results::counts(row);
             let ids = |keep: &dyn Fn(&Value) -> bool| {
                 mutations
                     .iter()
@@ -2474,7 +2514,7 @@ pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
                     .unwrap_or_default()
                     .to_vec()
             };
-            json!({
+            let mut entry = json!({
                 "id": id,
                 "kills": ids(&|mutation| killed_by(mutation).contains(id)),
                 "sole_killer_of": ids(&|mutation| killed_by(mutation) == [id.clone()]),
@@ -2485,9 +2525,18 @@ pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
                             && entry["outcome"] != "distinguish"
                     }) || mutation["grammar"].as_array().into_iter().flatten().any(|case| {
                         case["program"] == *id && case["verdict"] == "unknown"
-                    })
+                    }) || (waived
+                        && mutation["waiver_undecided"]
+                            .as_array()
+                            .is_some_and(|programs| programs.contains(id)))
                 }),
-            })
+            });
+            // Absent on a counting program's entry, so a flow with no waived program's matrix is
+            // the one it was.
+            if waived {
+                entry["waived"] = json!(true);
+            }
+            entry
         })
         .collect::<Vec<_>>();
     json!({"programs": comparable})
@@ -2500,8 +2549,9 @@ pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
 /// - A row that a program can kill (`killed`, or a survivor: `survived`, `timeout`, `unknown`)
 ///   is an obligation. Its dischargers are `killed_by`, every program whose cell is a proved
 ///   difference; its unknown cells are the programs whose executed entry is neither `agree` nor
-///   `distinguish` (a timeout, an unknown, an incomparable, an error or a failed run), as the
-///   kill matrix's `undecided` lists them ([`matrix`]). A killed row whose `killed_by` is null
+///   `distinguish` (a timeout, an unknown, an incomparable, an error or a failed run) and the
+///   waived programs its `waiver_undecided` names, as the kill matrix's `undecided` lists them
+///   ([`matrix`]). A killed row whose `killed_by` is null
 ///   (no full fold decided it) names its `killer` alone.
 /// - A killed row of a mutation that expects to survive ([`expects_survival`]) is no obligation:
 ///   its killers refute the expectation, a finding each of them is evidence of.
@@ -2560,6 +2610,18 @@ fn row_kill_cells(row: &Value, survive: bool) -> crate::prune::Reading {
             && let Some(program) = entry["program"].as_str()
             && !unknown.iter().any(|known| known == program)
         {
+            unknown.push(program.to_owned());
+        }
+    }
+    // A waived program's difference the ruling cannot judge (`waiver_undecided`) is no kill
+    // and no agreement: an unknown cell, as the kill matrix lists it ([`matrix`]).
+    for program in row["waiver_undecided"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        if !unknown.iter().any(|known| known == program) {
             unknown.push(program.to_owned());
         }
     }

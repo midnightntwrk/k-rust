@@ -2753,6 +2753,16 @@ pub fn counts(row: &Value) -> bool {
     ResultClass::can_kill(&row["class"]) && !crate::expect::refutes(&row["expectation"])
 }
 
+/// Whether the program of `row`, a document's program row, kills outside O
+/// ([`crate::expect::waived_at_reaches`], `search::waived`): its class can kill and the flow's
+/// waiver of its refuted expectation holds at the waiver's `reaches`. Such a program counts
+/// towards no obligation ([`counts`] is false), yet `run` judges its kills, so the kill matrix
+/// has its row ([`crate::report::matrix`]).
+#[must_use]
+pub fn kills_waived(row: &Value) -> bool {
+    ResultClass::can_kill(&row["class"]) && crate::expect::waived_at_reaches(&row["expectation"])
+}
+
 /// The result cache brought up to date for one admitted specification: one row per manifest
 /// program, in manifest order.
 pub struct ResultsUpdate {

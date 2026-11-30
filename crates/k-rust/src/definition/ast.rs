@@ -465,7 +465,8 @@ impl Attributes {
             | K::GeneratedRuleSyntax
             | K::BisonParsingOnlySubsort
             | K::LambdaRefutation
-            | K::ClaimUnmentionedCounter => self.entry(key),
+            | K::ClaimUnmentionedCounter
+            | K::ParseReadings => self.entry(key),
         }
     }
 

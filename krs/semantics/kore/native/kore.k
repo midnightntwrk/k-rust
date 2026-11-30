@@ -2934,8 +2934,8 @@ module KORE-NATIVE
                | equatedHeads(KorePatterns)   [function, total, symbol(equatedHeads)]
                | unitEquated(Map, Map, List)  [function, total, symbol(unitEquated)]   // symbols, attributes, symbols to visit
   syntax Bool ::= unitEquates(UnitLaw)        [function, total, symbol(unitEquates)]
-  rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, keys_list(Sy))
-  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set equatedOf(L, Sy, At)
+  rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, keys_list(Sy)) |Set unitPaired(Sy, At, keys_list(Sy))
+  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set pairedBy(At, P) |Set equatedOf(L, Sy, At)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equatedOf(ListItem(_) L, Sy, At) => equatedOf(L, Sy, At) [owise]
   rule [t493-unless-equated-equation]: equatedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ))
@@ -2957,6 +2957,49 @@ module KORE-NATIVE
   rule unitEquates(unitLaw(_)) => true
   rule unitEquates(unitOther) => true
   rule unitEquates(_) => false [owise]
+  // The criterion's pairs, for kk:t396-ctor-attribute-alone's reading stated-laws-only (mutation
+  // t396-stated-laws-only-taken; no rule of the decided defaults reads them, so they move no
+  // answer). That reading's test is pairwise (t396 reason (4), "What 'a sentence equates
+  // constructor terms' means"): a no-claim sentence that equates two patterns of one sort, each
+  // headed by a symbol that carries constructor{}() or a variable of the sort. An F-term equated
+  // with a G-term speaks of F and G apart (of F's injectivity where G is F); one equated with a
+  // variable speaks of F against every constructor of the sort, F itself included. So for the
+  // sentences equatedBy reads (the same forms: an \equals at the axiom's top or under an \implies
+  // premise, through a top-level \forall prefix and a side's \and) pairedBy gives, for each side
+  // headed by F (\equals is symmetric, so both sides are read), equatedPair(F, G) where the other
+  // side is headed by a G that carries constructor{}() (symHas over the attribute table), and
+  // equatedVar(F) where it is a variable; a side headed by a symbol without constructor{}() (a
+  // function symbol among them), a \dv or a connective pairs nothing. The unit law
+  // kk:t100-ctor-unit's convention adds, c(K, e()) = K, has a variable side, and so does a
+  // declaration of another shape whose sentence is not read (unitEquates, as unitEquated reads it):
+  // equatedVar(c) (unitPaired).
+  syntax EqItem ::= equatedPair(KoreSymbolId, KoreSymbolId)  [symbol(equatedPair)]
+                  | equatedVar(KoreSymbolId)                 [symbol(equatedVar)]
+  syntax Set ::= pairedBy(Map, KorePattern)                  [function, total, symbol(pairedBy)]      // attributes, a stated axiom's body
+               | pairedHead(Map, KorePattern, KorePattern)   [function, total, symbol(pairedHead)]    // attributes, a side, the other side
+               | pairedHeads(Map, KorePatterns, KorePattern) [function, total, symbol(pairedHeads)]
+               | pairedSide(Map, KoreSymbolId, KorePattern)  [function, total, symbol(pairedSide)]    // attributes, the side's head, the other side
+               | unitPaired(Map, Map, List)                  [function, total, symbol(unitPaired)]    // symbols, attributes, symbols to visit
+  rule pairedBy(At, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => pairedHead(At, A, B) |Set pairedHead(At, B, A)
+  rule pairedBy(At, \implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
+    => pairedHead(At, A, B) |Set pairedHead(At, B, A)
+  rule pairedBy(At, \forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => pairedBy(At, P)
+  rule pairedBy(_, _) => .Set [owise]
+  rule pairedHead(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), B:KorePattern) => pairedSide(At, F, B)
+  rule pairedHead(At, \and { _:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => pairedHeads(At, Ps, B)
+  rule pairedHead(_, _, _) => .Set [owise]
+  rule pairedHeads(_, .KorePatterns, _) => .Set
+  rule pairedHeads(At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B:KorePattern) => pairedHead(At, P, B) |Set pairedHeads(At, Ps, B)
+  rule pairedSide(_, F:KoreSymbolId, _:KoreElemVar) => SetItem(equatedVar(F))
+  rule pairedSide(_, F:KoreSymbolId, _:KoreSetVar) => SetItem(equatedVar(F))
+  rule pairedSide(At, F:KoreSymbolId, `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => #if symHas(At, G, #token("constructor", "KoreId")) #then SetItem(equatedPair(F, G)) #else .Set #fi
+  rule pairedSide(_, _, _) => .Set [owise]
+  rule unitPaired(_, _, .List) => .Set
+  rule unitPaired(Sy, At, ListItem(F:KoreSymbolId) L)
+    => #if unitEquates(unitOf(Sy, At, F)) #then SetItem(equatedVar(F)) #else .Set #fi |Set unitPaired(Sy, At, L)
+  rule unitPaired(Sy, At, ListItem(_) L) => unitPaired(Sy, At, L) [owise]
   // kk:t801-injective-function-symbol, parameter injective-function-symbol-meaning, default
   // injectivity-unless-equated (KCore rel53, k-rust-a8's ruling of 2026-11-29; the ticket
   // KK-T801-INJECTIVE-FUNCTION, which stood while the point had no registry row, is answered). The
@@ -3062,10 +3105,14 @@ module KORE-NATIVE
   //   - constructors-for-sort (mutation t396-constructors-for-sort-taken, the default until rel53):
   //     both facts at every symbol that carries the attribute, whatever sentences stand; the edit
   //     drops the criterion's operand from both rules.
-  //   - stated-laws-only (the pairwise criterion, t396 (4)): withholds the facts only where a
-  //     sentence equates c's terms with a constructor or variable side; it parts from the default
-  //     only at an equation whose other side is headed by a function symbol, which the facts'
-  //     equatedSym items, heads alone, do not tell apart, so it has no mutation (READINGS-BASELINE).
+  //   - stated-laws-only (the pairwise criterion, t396 (4); mutation t396-stated-laws-only-taken):
+  //     withholds c's one-way fact only where a sentence equates two c-terms or a c-term with a
+  //     variable, and c apart from d only where one equates a c-term with a d-term or either's with
+  //     a variable (the facts' equatedPair and equatedVar items, pairedBy, above); the edit reads
+  //     those items in both rules in place of equatedSym. It parts from the default where c heads an
+  //     equation whose other side is headed by a symbol without constructor{}() (a function symbol,
+  //     native/controls/c1753-kdt396-t396-function-side), and where c's equation speaks of one pair
+  //     only.
   //   - no-confusion states what the default states but no junk, which no rule here reads, so it
   //     changes no rule and has no mutation (native/UNMUTATED.toml).
   syntax Bool ::= ctorOneWay(Set, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // the facts' first Set, attributes
