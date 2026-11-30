@@ -132,6 +132,9 @@ t715-abs-64-bit-wrap-taken = ["hooks"]
 t715-min-max-64-bit-taken = ["hooks"]
 t721-sign-from-first-byte-taken = ["hooks"]
 hook-in-equation-unread = ["hooks"]
+equation-read-as-right-head-equality = ["hooks"]
+equation-of-hook-read-as-definition = ["hooks"]
+hook-eq-false-at-application-only = ["hooks"]
 h2-tdiv-read-as-floor = ["hooks"]
 h2-zero-divisor-guard-dropped = ["hooks"]
 h2-emod-read-as-tmod = ["hooks"]
@@ -530,6 +533,7 @@ t736-rest-taken = ["defaults"]
 t469-choice-key-or-range-choice-range-taken = ["defaults"]
 t469-choice-empty-empty-some-value-taken = ["defaults"]
 t716-least-first-taken = ["defaults"]
+t716-value-order-taken = ["defaults"]
 t476-kvar-position-variable-first-taken = ["defaults"]
 t476-kvar-position-position-rest-taken = ["defaults"]
 t476-uncovered-argument-uncovered-rest-taken = ["defaults"]
@@ -623,6 +627,10 @@ t538-signed-taken-length = ["defaults"]
 # variables (kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-bool-unchecked = ["hooks"]
 hook-eq-bool-ticket-kept = ["hooks"]
+# KDRANKBOOL: those sentences read under their equation axiom's number (kk:t12-eq-priority-owise
+# [ruling.kore], the priority restriction of equations).
+hook-eq-false-rank-blind = ["hooks"]
+hook-eq-equality-rank-blind = ["hooks"]
 # HOOKEQC: a collection concatenation's own order sentences, decided against the hook by their form
 # (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-coll-order-ticket-kept = ["hooks"]

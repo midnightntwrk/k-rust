@@ -78,6 +78,15 @@ status = "decided"
 lean = "ReadingId.functionalAttr"
 
 [[parameter]]
+name = "function-attribute-with-arguments"
+entry = "kk:t811-function-attribute-arguments"
+default = "by-name"
+reason = '''A KORE attribute is a pattern whose head names the hint and whose arguments parameterize it: hook{}("INT.add") is the hook attribute with its operation, and priority{}("50") the priority attribute with its number. KORE leaves what each attribute means to the implementation (kore-syntax.md:223-228), and K gives function one meaning with no parameter: "at most one return value" (manual:540-544). So an argument or sort parameter written to function parameterizes nothing, and what the writer stated by the head function is still that the symbol is a partial function. by-name keeps that statement: f and g have at most one value at every argument, as h has (kk:t811-function-attribute-arguments (3)). exact-pattern would drop the whole statement over a decoration that means nothing, leaving f with unbounded values although its writer declared it a function. The convention that gives function{}() its meaning (kk:t244-eq-many-valued-no-functional) names the attribute as K's frontend means it, by its name. kompile writes only function{}(), so the point arises only in KORE written by hand or by another generator, where the head is the writer's evident intent. The booster and LLVM read the attribute by its name, as evidence only.'''
+status = "decided"
+lean = "KCore follows the default: KoreAML.Parse.hasAttr tests the head's name alone (Kore/Read.lean:26), and Parse reads function through it (Parse.lean:6727), so f and g are read as h is."
+differs = "Haskell's kore engine refuses a definition that writes function{}(\"x\") or function{SortA{}}(): it parses function as a Boolean attribute, requiring zero sort parameters and arguments (kk:t811-function-attribute-arguments [[note]] haskell; source read, not measured). The text is valid, so the refusal is an implementation alternative, not a reading (kk:t811-function-attribute-arguments (4)). The same backend's booster reads the attribute by name."
+
+[[parameter]]
 name = "constructor-term-value-count"
 entry = "kk:t400-ctor-functional"
 default = "one-value"
