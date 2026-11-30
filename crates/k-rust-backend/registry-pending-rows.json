@@ -4,10 +4,6 @@
     "point": "decodeBytes of a byte sequence its encoding does not decode"
   },
   {
-    "name": "string-to-bytes-wide-char",
-    "point": "String2Bytes of a string holding a code point above 255"
-  },
-  {
     "name": "int-to-bytes-negative-length",
     "point": "Int2Bytes at a negative length"
   },

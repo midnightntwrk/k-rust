@@ -1171,9 +1171,9 @@ pub fn open_applications(
 /// (kk:t461-bytes-string-char-map), which decides only which string it is, gives it one; this
 /// states that definedness at a symbol that is not declared `total`. `String2Bytes` is not
 /// listed: it is declared `total` too, but the text says code points beyond the first 256 are
-/// not fully supported, and no reading names a value of a string holding one (the pending row
-/// string-to-bytes-wide-char), so at a partial symbol its definedness on a symbolic string is
-/// unknown.
+/// not fully supported, and no reading names a value of a string holding one (its value there
+/// is one `Bytes` no sentence names, kk:t461-bytes-string-char-map (3)), so at a partial symbol
+/// its definedness on a symbolic string is unknown.
 ///
 /// The simplifier reads this where an application's `\ceil` is left opaque by its ceil theory,
 /// and where a parent's expansion would state that `\ceil` beside the parent's again

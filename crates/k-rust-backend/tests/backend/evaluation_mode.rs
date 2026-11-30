@@ -670,8 +670,9 @@ endmodule []"#;
 /// sequence (`domains.md` declares it `total`, and every reading of the open point
 /// bytes-string-char-map gives it a value; which value is the reading's). `String2Bytes` at a
 /// partial symbol stays undecided: no reading names a value of a string holding a code point
-/// above 255 (the pending row string-to-bytes-wide-char). A `total` symbol is defined by its
-/// declaration. Undecided too: a
+/// above 255 (one `Bytes` no sentence names, kk:t461-bytes-string-char-map (3); moved: the
+/// cause was the pending row string-to-bytes-wide-char, now dropped). A `total` symbol is
+/// defined by its declaration. Undecided too: a
 /// digest declared over a `String`, which no text describes, and the BN128 sum, described on
 /// points only (`builtin::defined_on_every_argument`). Before the A1 fix round `isValidPoint` and
 /// the byte conversions had lost the `defined` flag of their former classes, and before K9 the

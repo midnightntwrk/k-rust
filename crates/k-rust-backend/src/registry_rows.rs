@@ -27,8 +27,6 @@ pub struct PendingRow {
 pub const STRING_TO_TOKEN_NO_ELEMENT: &str = "string-to-token-no-element";
 /// `BYTES.decodeBytes` of a byte sequence its encoding does not decode.
 pub const DECODE_BYTES_UNDECODABLE: &str = "decode-bytes-undecodable";
-/// `BYTES.string2bytes` of a string holding a code point above 255.
-pub const STRING_TO_BYTES_WIDE_CHAR: &str = "string-to-bytes-wide-char";
 /// `BYTES.int2bytes` at a negative length.
 pub const INT_TO_BYTES_NEGATIVE_LENGTH: &str = "int-to-bytes-negative-length";
 /// `FLOAT.root` at a degree of 0 or below, or an even degree of a negative value or `-0.0`.
@@ -92,10 +90,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: DECODE_BYTES_UNDECODABLE,
         point: "decodeBytes of a byte sequence its encoding does not decode",
-    },
-    PendingRow {
-        name: STRING_TO_BYTES_WIDE_CHAR,
-        point: "String2Bytes of a string holding a code point above 255",
     },
     PendingRow {
         name: INT_TO_BYTES_NEGATIVE_LENGTH,

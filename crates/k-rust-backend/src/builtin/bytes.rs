@@ -218,10 +218,14 @@ fn char_map(at: &Term, latin1: impl FnOnce() -> Term) -> HookResult<BuiltinResul
 
 /// `String2Bytes` of a string whose code points are each at most 255 is the open point
 /// bytes-string-char-map ([`char_map`]): under its default `latin1` each code point `b` maps to
-/// the byte `b`. On a string holding a code point above 255 no reading names a value
-/// (kk:t461-bytes-string-char-map (3)); the hook is `total`, so the application is left
-/// unevaluated on every route, taking no reading (the registry's pending row
-/// string-to-bytes-wide-char).
+/// the byte `b`. On a string holding a code point above 255 its value is one `Bytes` that no
+/// sentence names, under every reading of the row: under `latin1` no byte equals such a code
+/// point, so the copy sentence names none, and `String2Bytes` being `total` it is one unnamed
+/// `Bytes` (kk:t461-bytes-string-char-map (3), with kk:t296-total-silent-hook's settled
+/// totality); under `rest` no value is named at any argument. So the application is the residual
+/// on every route, which holds under every reading: it takes no reading, and a strict run does
+/// not stop there. (The registry's pending row string-to-bytes-wide-char is dropped: its point is
+/// this decided answer.)
 fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.string2bytes", arguments, 1)?;
     let Some(value) = super::string::read_string(&arguments[0]) else {
@@ -236,7 +240,9 @@ fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
             UnsupportedHookReason::Unspecified {
                 defined: false,
                 defined_at_defined_arguments: false,
-                detail: "String2Bytes of a string holding a code point above 255".into(),
+                detail: "String2Bytes of a string holding a code point above 255 is one Bytes \
+                         no sentence names (kk:t461-bytes-string-char-map (3))"
+                    .into(),
                 point: None,
             },
         ));
@@ -2395,11 +2401,14 @@ mod tests {
         }
     }
 
-    /// A string with a code point above 255 has no byte sequence `latin1` names (the pending row
-    /// string-to-bytes-wide-char): `String2Bytes` of it is left unevaluated in every mode, taking
-    /// no reading.
+    /// A string with a code point above 255 has no byte sequence `latin1` names: `String2Bytes`
+    /// of it is one `Bytes` no sentence names (kk:t461-bytes-string-char-map (3)), and `rest`
+    /// names none either, so the residual holds under every reading. It is left unevaluated in
+    /// every mode, taking no reading, and its cause cites t461 (3). Moved: the cause was the
+    /// pending row string-to-bytes-wide-char, dropped since t461 (3) decides the point; the
+    /// behaviour is the same (the test was `string_to_bytes_above_255_is_unspecified`).
     #[test]
-    fn string_to_bytes_above_255_is_unspecified() {
+    fn string_to_bytes_above_255_is_an_unnamed_bytes_in_every_reading() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::ReadingMode;
         for text in ["\u{100}", "a🦀"] {
@@ -2410,10 +2419,12 @@ mod tests {
                         Ok((
                             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                                 point: None,
+                                ref detail,
                                 ..
                             }),
-                            readings
+                            ref readings
                         )) if readings.is_empty()
+                            && detail.contains("kk:t461-bytes-string-char-map (3)")
                     ),
                     "String2Bytes({text:?}) {mode:?}"
                 );
