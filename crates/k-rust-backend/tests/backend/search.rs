@@ -174,14 +174,13 @@ fn path_search_attributes_a_diagnostic_to_the_witness_that_emitted_it_only() {
 /// A caller collecting around a search, as a same-thread adapter does, receives every
 /// diagnostic in emission order under the collection's rules, although the search now collects
 /// per unit of work inside. The expected lists are the ones these collections returned before
-/// search collected per state (8377a862), plus the t400 count's work: for the growing branches,
-/// one exhaustion for each simplification of the `g` state (the normalization the step does to
-/// settle its successor's count, `step::with_successor_count`; the state's own term
-/// simplification; its externalisation as a result). The first is real work, but search does
-/// not take that normalization as the state's own as execution does, so it simplifies the state
-/// again: once search reuses it, the list goes back to two. The reading itself is a path fact,
-/// not an emitted diagnostic, so a collector does not receive it. For the pattern searches, `norm-c`'s exhaustion on the path to `c`, then the
-/// match conditions' `check-ok` (or `stall-ok`) exhaustion, recorded once per rule and limit.
+/// search collected per state (8377a862): for the growing branches, one exhaustion for each
+/// simplification of the `g` state (its normalization, which the step that produced it does to
+/// settle its successor's count, `step::with_successor_count`, and the state takes as its own
+/// instead of simplifying itself again; its externalisation as a result). The t400 reading is a
+/// path fact, not an emitted diagnostic, so a collector does not receive it. For the pattern
+/// searches, `norm-c`'s exhaustion on the path to `c`, then the match conditions' `check-ok` (or
+/// `stall-ok`) exhaustion, recorded once per rule and limit.
 #[test]
 fn a_collector_around_search_sees_every_diagnostic_of_every_path() {
     let definition = growing_definition(true);
@@ -193,7 +192,7 @@ fn a_collector_around_search_sees_every_diagnostic_of_every_path() {
         search_paths(&definition, start(&definition), options(SearchType::Final))
     });
 
-    let growing = [term_exhausted(3), term_exhausted(3), term_exhausted(3)];
+    let growing = [term_exhausted(3), term_exhausted(3)];
     assert_eq!(collected_states, growing);
     assert_eq!(collected_paths, growing);
     assert_eq!(
