@@ -681,8 +681,9 @@ const SHAPE_RULE_CONJUNCTIONS: [&str; 5] = [
     r"\and{SortKItem{}}(inj{SortS1{}, SortKItem{}}(h1{}()), inj{SortVal{}, SortKItem{}}(appv{}(v{}(), v{}())))",
 ];
 
-fn shape_definition() -> BackendDefinition {
-    let rule = |label: String, contents: String| {
+/// The text of [`shape_definition`], parsed.
+fn shape_syntax() -> k_rust_kore::kore::ast::Definition {
+    let rule =|label: String, contents: String| {
         format!(
             r#"axiom{{}} \rewrites{{SortGeneratedTopCell{{}}}}(
                 \and{{SortGeneratedTopCell{{}}}}(
@@ -804,7 +805,12 @@ fn shape_definition() -> BackendDefinition {
             + "endmodule []"),
     )
     .expect("shape definition should parse");
-    BackendDefinition::internalize(&syntax, "MAIN").expect("shape definition should internalize")
+    syntax
+}
+
+fn shape_definition() -> BackendDefinition {
+    BackendDefinition::internalize(&shape_syntax(), "MAIN")
+        .expect("shape definition should internalize")
 }
 
 /// Every rule the index drops for a subject fails to match it, over every pair of item shapes
@@ -853,14 +859,23 @@ fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
 /// which the index takes in no mode. The matcher answers the point: a strict scope stops there
 /// and the match is undecided, a default-mode scope reads `distinct-elements`, records it, and
 /// the match fails. The contrast is the hooked `SortHInt` pair, `head-21` (`2`) against `1`: the
-/// index drops it, and the matcher refutes it in both modes with no reading.
+/// index drops it, and the matcher refutes it in both modes with no reading. The definition
+/// holds kompile's injectivity sentences for `top` and `<k>`, which the match decomposes above
+/// the literals, so the refutation rests on the literals alone and reads nothing of
+/// kk:t396-ctor-attribute-alone.
 #[test]
 fn the_index_keeps_a_rule_apart_from_the_subject_only_at_hookless_literals() {
     use k_rust_backend::{
         matching::UndecidedReason,
         open_point::{OpenPoint, ReadingMode, ReadingScope},
     };
-    let definition = shape_definition();
+    let definition = BackendDefinition::internalize(
+        &super::support::with_constructor_axioms_of(shape_syntax(), |name| {
+            matches!(name, "top" | "Lbl'-LT-'k'-GT-'")
+        }),
+        "MAIN",
+    )
+    .expect("shape definition should internalize");
     let subject_at = |item: &str| {
         internal_term(
             &definition,

@@ -23,7 +23,9 @@ use k_rust_kore::{
 };
 use std::sync::Arc;
 
-use crate::support::{internal_term, unstopped::simplify_predicate_with_solver};
+use crate::support::{
+    internal_term, unstopped::simplify_predicate_with_solver, with_constructor_axioms,
+};
 
 /// `loopi() = loopi() +Int 1`, `f(X) = X +Int 1`, `two(X) = once(X)`, `once(X) = X`,
 /// `up(X) = up(X +Int 1)` and `fan(X) = fan(X +Int 1) +Int fan(X +Int 2)`; the
@@ -157,7 +159,10 @@ fn definition() -> BackendDefinition {
             r#"label{}("p-owise"), owise{}()"#
         ),
     );
-    let syntax = parse_definition(&source).expect("the definition parses");
+    // kompile's no-confusion and injectivity sentences for `z`, `s` and `hold`: `p(z) = z` fails
+    // on `p(s(z))` by the written `z` against `s` (outside a run, a refutation on
+    // `constructor{}()` alone withholds, kk:t396-ctor-attribute-alone).
+    let syntax = with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
 }
 
