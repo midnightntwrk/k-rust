@@ -1,0 +1,18 @@
+[]
+module C2523-FLOATZERO-T143-ROUND-ZERO
+  sort SortS{} []
+  // N is Int's domain and F Float's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rf is FLOAT.round, by its hook: function, not total, as K's text declares roundFloat (domains.md:1609)
+  hooked-symbol Lblrf{}(SortF{}, SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.round")]
+  // go steps to c of roundFloat at binary64's negative zero into binary32, and at binary32's positive zero into binary64
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrf{}(\dv{SortF{}}("-0.0"), \dv{SortN{}}("24"), \dv{SortN{}}("8")), Lblrf{}(\dv{SortF{}}("0.0f"), \dv{SortN{}}("53"), \dv{SortN{}}("11")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

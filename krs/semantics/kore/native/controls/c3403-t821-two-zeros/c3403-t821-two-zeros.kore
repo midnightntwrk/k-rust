@@ -1,0 +1,18 @@
+[]
+module C3403-T821-TWO-ZEROS
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // maxFloat and minFloat, by their hook attributes, functions not total, as K's text declares them (domains.md:1622-1623)
+  hooked-symbol Lblmax{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.max")]
+  hooked-symbol Lblmin{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.min")]
+  // go steps to c of max and min at a zero of binary64 and a zero of binary32, of one sign and of two
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblmax{}(\dv{SortF{}}("0.0"), \dv{SortF{}}("0.0f")), Lblmin{}(\dv{SortF{}}("-0.0f"), \dv{SortF{}}("0.0")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
