@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c1337-float-maxvalue-t525-p1x1 (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1337-FLOAT-MAXVALUE-T525-P1X1"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps. KSHAPE3: the
+added axioms are go's, d's and c's (apart, one-to-one, no junk); mx, not total, gains no one-value
+axiom, so they state nothing of mx(1, 1).
+Why this control. c1333's twin at FLOAT.maxValue. kk:t525-float-bounds-no-positive-datum (5) states
+maxValueFloat(1, 1)'s value and names no datum; kore.k reads it by the rule
+t525-p1x1-max-zero-unnamed (FLOATMIN11), where fField's format ticket answered before. This is its
+first program, so a mutant restoring the ticket there is killed.
+The text: as c1333's, with mx declared with hook{}("FLOAT.maxValue") at (N, N) : F, function{}() and
+no total{}(), as K's text declares maxValueFloat (domains.md:1625); constants go and d, and c of one
+argument at F; the one-value axioms of go, d and every c-term; the apart axioms; and two rewrite
+axioms, neither with a priority attribute, so of one priority: (1) go => c(mx(1, 1)) and
+(2) go => d. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): N is Int's domain and
+F Float's by their sort hooks, and mx passes t405 (2)'s test at the sorts K's text states
+FLOAT.maxValue at, (Int, Int) : Float.
+The value of mx(1, 1). The fields are positive, so kk:t442-float-nonpositive-format-field's point does
+not arise: they specify p1x1 (t525 (2); kk:t141-float-thin-formats), whose finite data on IEEE 754's
+binary encoding are its two zeros (t525 (3)). "The largest finite value expressible" in it
+(domains.md:1601-1602) exists and is 0, and both zeros meet it; maxValueFloat is a function
+(domains.md:1625), so mx(1, 1) is exactly one datum, a zero of p1x1, and no sentence names which
+(t525 (5), settled: no point open there; kk:t523-float-max-min (5) on the two zeros).
+The end. (1) gives go the successor c(mx(1, 1)): mx(1, 1) denotes one element, so c of it does
+(the one-value axiom of c-terms), and c(mx(1, 1)) is final, the unnamed application standing as
+itself, as at c1121 and c996 (kk:t14-total-no-equation's shape: one value stated, none named). (2)
+gives go the successor d, final too (kk:t02-step-successors, kk:t06-final-configuration). (1) and (2)
+are of one priority, so kk:t03-applied-rule-blocks's question does not arise. The end is
+{c(mx(1, 1)), d}, settled: no unsettled entry bears.
+What this control tells. A kore.k that answers fField's format ticket at p1x1 (the mutant restoring
+it) gives unsupported("KK-WAVE0-S2-FLOAT-FORMAT"), not this end. Its reference legs record what the
+Haskell and LLVM backends give at maxValueFloat(1, 1); a backend that names a zero names a datum the
+text leaves unnamed, a value within (5)'s, and one that gives no value departs from (5).
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblmx{}(\dv{SortN{}}("1"), \dv{SortN{}}("1")))', 'Lbld{}()']

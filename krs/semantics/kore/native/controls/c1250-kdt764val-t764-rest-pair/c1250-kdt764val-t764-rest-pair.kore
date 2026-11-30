@@ -1,0 +1,44 @@
+[]
+module C1250-KDT764VAL-T764-REST-PAIR
+  sort SortS{} []
+  // K and KItem, by the names t405 [ruling.kore] (2) gives them; Array by the whole name kk:t764-array-sort rules
+  sort SortK{} []
+  sort SortKItem{} []
+  sort SortArray{} []
+  // B, N and L are Bool's, Int's and List's domains by their sort hooks; their names say nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortL{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblnil{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // c, a pair of Bools; kseq and dotk, a K sequence and the empty one
+  symbol Lblc{}(SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  // arr, the constructor of Array at (List, Int, KItem), as ARRAY-IN-K declares it (domains.md:166); its name says nothing
+  symbol Lblarr{}(SortL{}, SortN{}, SortKItem{}) : SortArray{} [constructor{}(), functional{}(), injective{}()]
+  // cat, el and nil are LIST.concat, LIST.element and LIST.unit by their hooks
+  hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  // eqk is KEQUAL.eq by its hook, at (K, K) : B, as K's text declares ==K (domains.md:2325)
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), functional{}(), hook{}("KEQUAL.eq"), total{}()]
+  // N < KItem and Array < KItem
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortArray{}, SortKItem{}} (From:SortArray{}))) [subsort{SortArray{}, SortKItem{}}()]
+  // c: one value, no confusion
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}, X1:SortB{}), Lblc{}(Y0:SortB{}, Y1:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}), \and{SortB{}}(X1:SortB{}, Y1:SortB{}))) [constructor{}()]
+  // every kseq-term and dotk denote one element; kseq is one way
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{} \implies{SortK{}} (\and{SortK{}} (kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}} (X1:SortK{}, Y1:SortK{}))) []
+  // arr's constructor axioms, as kompile writes them at every constructor: one value, no confusion, no junk
+  axiom{R} \exists{R}(Val:SortArray{}, \equals{SortArray{}, R}(Val:SortArray{}, Lblarr{}(K0:SortL{}, K1:SortN{}, K2:SortKItem{}))) [functional{}()]
+  axiom{} \implies{SortArray{}}(\and{SortArray{}}(Lblarr{}(X0:SortL{}, X1:SortN{}, X2:SortKItem{}), Lblarr{}(Y0:SortL{}, Y1:SortN{}, Y2:SortKItem{})), Lblarr{}(\and{SortL{}}(X0:SortL{}, Y0:SortL{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}), \and{SortKItem{}}(X2:SortKItem{}, Y2:SortKItem{}))) [constructor{}()]
+  axiom{} \or{SortArray{}}(\exists{SortArray{}}(X0:SortL{}, \exists{SortArray{}}(X1:SortN{}, \exists{SortArray{}}(X2:SortKItem{}, Lblarr{}(X0:SortL{}, X1:SortN{}, X2:SortKItem{})))), \bottom{SortArray{}}()) [constructor{}()]
+  // cat, el, nil and eqk: one value each
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblcat{}(K0:SortL{}, K1:SortL{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblnil{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbleqk{}(K0:SortK{}, K1:SortK{}))) [functional{}()]
+endmodule []
