@@ -23,7 +23,28 @@ configuration in every model (NORTH-STAR, the silent point; ../SCHEMA.md 2.3).
 kk:t14-total-no-equation is settled: which element f(c) is, is a fact the theory does not decide,
 no open point. Under each value hypothesis (each value of f(c)) the end is this one list, the
 theory's own, so it is no open end (../SCHEMA.md 2.3, `open`).
+t400's point (T400SWEEP, k-rust-a8's open-set test of 2026-11-30). a, b, c, d and g carry no
+attribute and are declared by symbol sentences at S, so kk:t400-ctor-functional's reader's test
+selects each ([ruling.kore] (3)); f carries function{}() and is left out, its written one-value
+axiom a sentence all the same. Under its default one-value (parameter constructor-term-value-count)
+each constant and each g-term is one element, as the written axioms state, and the end is g(f(c)).
+Under at-least-one the at-most part of each of their one-value axioms is an erratum ((1), (4)), so c
+may be two elements, and f(c), and g(f(c)), two elements though f has one value at each. Two models
+with the same carrier {0, ..., 9} and the same symbols, d = {0}, c = {1, 2}, a = {3}, b = {4},
+f(1) = {5}, f(2) = {6} and f(x) = {4} at every other x, g(5) = {7}, g(6) = {8} and g(x) = {9} at
+every other x: in one 0 steps to 7 alone, in the other to 8 alone, and nothing else steps. Each
+satisfies every kept sentence: the at-least parts, the constants pairwise apart, f's one-value
+axiom, e (f(3) is b), no g-term d's element, the rewrite axiom (0 has a successor in g(f(c))) and
+the closure. The finals are {7} in one and {8} in the other, while every pattern without \next or
+\rewrites denotes the same set in both; g(f(c)) denotes {7, 8} in both. So under at-least-one
+kk:t423-unstated-fact-conditional-end (7)'s limit is met and no end of its (5)'s kind exists. Two
+assignments differing only at t400 give different ends, so t400's point bears (t14's does not), and
+the strict end is open on t400. In default mode the end is g(f(c)), the [default_end] below.
 '''
 
 [[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
 finals = ['''Lblg{}(Lblf{}(Lblc{}()))''']
+defaults = { constructor-term-value-count = "one-value" }
