@@ -689,6 +689,38 @@ reason = "t537 (settled) makes Rat2Float the one float of the format nearest the
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c1310-float-rat2float-tie/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
+cites = "kk:t537-rat2float-nearest"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point) rounds Rat2Float to nearest, ties to even: two binary32 ties to the even significand: the end is c(16777216.0f, 16777220.0f); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1311-float-rat2float-overflow/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
+cites = "kk:t537-rat2float-nearest"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t537 (4) (a8 2026-11-30) rounds Rat2Float to nearest: MAX plus a quarter ulp to MAX at binary32 under every reading, and 2^128 and -2^128 to the infinities of their signs under the decided default of its open point above-range (row rat2float-above-range); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1312-float-rat2float-underflow/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
+cites = "kk:t537-rat2float-nearest"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point) rounds Rat2Float to nearest, ties to even: -2^-151 to -0.0f and the tie 2^-150 to 0.0f at binary32; kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1313-float-rat2float-zero/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
+cites = "kk:t537-rat2float-nearest"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point) rounds Rat2Float to nearest, ties to even: the rational 0 to the positive zero at binary64 and binary32; kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c1040-gram-iff-forall-floor/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
 cites = "kk:t746-definedness-equality-membership"
