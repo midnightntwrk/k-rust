@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1919-kdt691k2-assoc-one-operand-alias-side.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: sorts S, T and R, constructors p(S, S) : S, a : S, b : T, go : R, r(T) : R and
+#   done : R, with kompile's one-value, injectivity, no-confusion and no-junk axioms; an alias
+#   al(T) : T where al(X:T) := \left-assoc{}(p(X:T)). Two rewrite axioms: go => r(al(b)) and
+#   r(b) => done.
+#   The alias's right side. \left-assoc{}(p(P1)), p a symbol declared binary, stands for its operand P1,
+#   of P1's sort, which need not be one of p's sorts (kk:t691-assoc-chain (1)(e)). So the right side
+#   stands for X:T and is of sort T.
+#   Validity. The left side al(X:T) is one variable, of the declared argument sort T (conditions 4a,
+#   4b); the right side is of sort T, the declared result sort (4c); its one free variable X:T is the left
+#   side's (4d) (kk:t419-alias-sentence). The chain of one operand has no application, so no condition on
+#   p's arguments arises (t691 (1)(e), (2)). go, r(al(b)) and done are well sorted, al applied at its one
+#   argument of sort T; the text is valid.
+#   The theory. An application of an alias denotes its right side with the arguments in place of the left
+#   side's variables (kore-syntax.md:270-271, 310-314; kk:t480-alias-sort-instance): al(b) stands for
+#   \left-assoc{}(p(b)), which stands for b. The two axioms are go => r(b) and r(b) => done.
+#   The run. go's rule has no condition and applies at go (kk:t01-rule-applies); its right side r(b) is one
+#   element, every symbol in it a constructor with one value, so go has the one successor r(b)
+#   (kk:t02-step-successors). The second rule's left side is r(b), which r(b) matches, so r(b) has the one
+#   successor done; no point of kk:t03-applied-rule-blocks is met. No left side holds done, so done is
+#   final (kk:t06-final-configuration). The end is {done}.
+#   What this control tells. Leaving the right side's sort unread leaves condition 4c undecided and answers
+#   KK-VALIDITY-UNDECIDED-4C; reading the chain as the application p(X) with one argument, or as a
+#   pattern of p's sort S, refuses the text (kk:t412-ill-sorted-application, X being of sort T); and a
+#   theory that kept the chain in place of b would not give r(b) as go's successor in the form the second
+#   rule's left side matches.
+
+[inputs]
+DEF = { "$file" = "c1919-kdt691k2-assoc-one-operand-alias-side.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1919-KDT691K2-ASSOC-ONE-OPERAND-ALIAS-SIDE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -283,7 +283,47 @@ misunderstanding = "an alias sentence's left side and right side are not checked
   find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
   replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), false)"
 
-# --- the theory of a valid text (t413) -------------------------------------------------------
+[[mutation]]
+id = "t691-zero-operand-accepted-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(f) is not taken: a \\left-assoc or \\right-assoc of no operand is read as a valid pattern (some unit of the head, \\bottom, or a construct left unread), so the text is not refused at check 2b and goes on to the reader, whose sortOf answers the construct ticket KK-WAVE0-S2-ASSOC (against t691 (1)(f): a fold of no operand has no value and no sort, so the text is no valid KORE text and is refused naming kk:t691-assoc-chain). The edit is rule [t691-no-operand-invalid], which no longer finds the form. c1914-kdt691-assoc-no-operand kills it (go => r(\\left-assoc{}(p()), a): refused against the ticket)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-no-operand-invalid]: patNoOperand(P:KorePattern) => chainOfNone(P) orBool patsNoOperand(subPatterns(P))'''
+  replace = '''rule [t691-no-operand-invalid]: patNoOperand(P:KorePattern) => patsNoOperand(subPatterns(P))'''
+
+[[mutation]]
+id = "t691-one-operand-written-application-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is not taken: \\left-assoc{}(foo(P1)) and \\right-assoc{}(foo(P1)) at a symbol foo declared binary are read as the written application foo(P1), whose one argument fails condition 1b's number, so the text is refused naming kk:t412-ill-sorted-application (against t691 (1)(e) and (2): the construct stands for its chain, the chain of one operand is P1 and has no application, so no condition on foo's arguments arises). The edit is rule [t691-one-operand-sort], which answers ill. c1915-kdt691k-assoc-one-operand kills it (go => r(\\left-assoc{}(p(b))), r(\\right-assoc{}(p(b))) => done: {done} against the refusal)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => sortOf(Ns, P)'''
+  replace = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => unsorted(ill &&C checkAny(Ns, P))'''
+
+[[mutation]]
+id = "t691-one-operand-head-sorts-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken only in part: a one-operand chain at a symbol foo declared binary stands for P1, but at foo's result sort, P1 checked against it, so a P1 of another sort is ill sorted and the text is refused naming kk:t412-ill-sorted-application (against t691 (1)(e): its sort is P1's, and P1 need not have foo's sorts). The edit is rule [t691-one-operand-sort], which gives foo's result sort and checks P1 at it. c1915-kdt691k-assoc-one-operand kills it (b of sort T under p(S, S) : S: {done} against the refusal)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => sortOf(Ns, P)'''
+  replace = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, R:KoreSort), P:KorePattern) => sorted(R, checkAt(Ns, P, R))'''
+
+[[mutation]]
+id = "t691-one-operand-kept-as-written-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken for validity only: a one-operand chain at a symbol declared binary has its operand's sort, but the theory and the start keep \\left-assoc{}(foo(P1)) as written instead of P1, so the step meets a construct it does not read (against t691 (1)(e) and (1)(a)-(b): the construct is a notation, and the pattern it stands for is P1 itself). The edit is rule [t691-one-operand-read], which returns the chain unchanged. c1915-kdt691k-assoc-one-operand kills it (the rule r(\\right-assoc{}(p(b))) => done kept as written: the mutant answers KK-WAVE0-S2-SIDE against {done})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-read]: oneHead(Ns, binHead(_, _, _), _, P:KorePattern) => oneReadAt(Ns, P)'''
+  replace = '''rule [t691-one-operand-read]: oneHead(_, binHead(_, _, _), Q:KorePattern, _) => Q'''
+
+[[mutation]]
+id = "t691-one-operand-unmatched-head-ticket-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken only where the head matches a declaration: a one-operand chain whose head has no declaration, or is a symbol declared binary written with sort arguments of another number than its parameters or naming an undeclared sort, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (KDT691K's own choice; against (1)(e) as k-rust-a8's ruling (b) on KDT691K reads it: the chain is its operand, so the head as written is judged as the bare application F{Ss}(P1) is, whose fault refuses the text). The edit is rule [t691-one-operand-bare], which answers the ticket. c1916-kdt691k2-assoc-one-operand-param-count (p{S}(b), p with no sort parameter: refused naming kk:t412-ill-sorted-application), c1917-kdt691k2-assoc-one-operand-undeclared-symbol (q undeclared) and c1918-kdt691k2-assoc-one-operand-undeclared-sort (cat{U}(b), U undeclared: each refused naming kk:t417-undeclared-use) kill it: the refusal against the ticket"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(F:KoreSymbolId, Ss:KoreSorts), P:KorePattern) => sortOf(Ns, `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)))'''
+  replace = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(_, _), P:KorePattern) => unsorted(partial(ticketAssoc()) &&C checkAny(Ns, P))'''
+
+# --- the theory of a valid text (t413)-------------------------------------------------------
 
 [[mutation]]
 id = "inj-subsort-required"
