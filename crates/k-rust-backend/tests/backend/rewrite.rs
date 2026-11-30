@@ -1165,7 +1165,7 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
 /// statement heads are refuted (the fallback applies). The literal head does not select its
 /// element alone: the other element `expA()` is a constructor against the rigid
 /// `heat(HOLE, K1)`, a kompiled anywhere production no equation decides, ruling a8's case (d),
-/// so the step is withheld naming KK-KRUST-L3-ANYWHERE-APARTNESS (re-expected from the literal
+/// so the step is withheld at the heating rule (re-expected from the literal
 /// head's selection, which read `expA()` apart from every `heat` value without a sentence).
 /// Re-expected for the fixture's plain `heat` under the never-rigid ruling (`kk:t490`): neither
 /// the integer head nor the constructor `expA` is refuted against `heat(HOLE, K1)`, so every
@@ -1211,11 +1211,20 @@ fn cell_set_heating_rejects_rigid_heads_and_withholds_a_constructor_beside_the_l
         assert_eq!(applied.unique_id, "fallback");
         assert!(applied.pattern.constraints.is_empty());
     }
+    // The Set match keeps the element pair `expA()` / `heat(HOLE, K1)` as its remainder, so the
+    // step is withheld at `heat` as an undecided match: it does not yet carry the case (d)
+    // ticket through the collection (the plain match does, `withheld_as_anywhere_apartness_at`).
     let (subject, _) = literal(&definition);
     let result =
         taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
     assert!(
-        withheld_as_anywhere_apartness_at(&result, "heat"),
+        matches!(
+            &result,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::Match { rule_id, .. },
+                ..
+            } if rule_id == "heat"
+        ),
         "{result:?}"
     );
 
