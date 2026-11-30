@@ -1487,7 +1487,7 @@ misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is t
        andBool notBool equatedSym(F) in Fu andBool notBool equatedSym(G) in Fu'''
   replace = '''rule [t396-apart]: ctorApart(Fu, At, F:KoreSymbolId, G:KoreSymbolId)
     => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
-       andBool notBool equatedVar(F) in Fu andBool notBool equatedVar(G) in Fu andBool notBool equatedPair(F, G) in Fu'''
+       andBool notBool equatedVar(F) in Fu andBool notBool equatedVar(G) in Fu andBool notBool equatedPair(F, G) in Fu andBool notBool equatedPair(G, F) in Fu'''
 
 [[mutation]]
 id = "t801-injective-word-taken"
