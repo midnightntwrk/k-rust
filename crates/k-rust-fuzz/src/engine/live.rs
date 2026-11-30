@@ -130,6 +130,26 @@ fn check_stop(
     stop.check(&catalog, side)
 }
 
+/// A hole's resolution error as `role`'s side reports it: a hole sort the mutant does not know
+/// is one missing on the mutant's side.
+fn hole_error_on_side(role: DefinitionRole, error: CampaignError) -> CampaignError {
+    match (role, error) {
+        (
+            DefinitionRole::Mutant,
+            CampaignError::RefusedHoleSort {
+                hole,
+                sort,
+                reason: SortRefusal::Unknown,
+            },
+        ) => CampaignError::RefusedHoleSort {
+            hole,
+            sort,
+            reason: SortRefusal::MissingOnSide { side: "mutant" },
+        },
+        (_, error) => error,
+    }
+}
+
 impl Side {
     fn build(
         spec: &CampaignSpec,
@@ -197,21 +217,7 @@ impl Side {
             .with_solver(None, |backend, _| {
                 holes::resolve(&spec.holes, &spec.program, definition, backend)
             })
-            .map_err(|error| match (role, error) {
-                (
-                    DefinitionRole::Mutant,
-                    CampaignError::RefusedHoleSort {
-                        hole,
-                        sort,
-                        reason: SortRefusal::Unknown,
-                    },
-                ) => CampaignError::RefusedHoleSort {
-                    hole,
-                    sort,
-                    reason: SortRefusal::MissingOnSide { side: "mutant" },
-                },
-                (_, error) => error,
-            })?;
+            .map_err(|error| hole_error_on_side(role, error))?;
         let round_trip = Arc::new(RoundTripCheck::new(
             &assembly,
             definition,

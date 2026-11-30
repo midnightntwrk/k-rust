@@ -3745,6 +3745,21 @@ fn simplify_and_decide_predicate(
 /// Flatten eligible nested applications before re-simplifying the leaf conjunction once.
 /// A defined image has defined arguments on that same side; unary decomposition alone
 /// does not establish definedness, so a nested n-ary pair still needs its own witness.
+///
+/// Two written ground lists of a library List sort and of one length
+/// ([`crate::term::head::WrittenLists`]) decompose the same way, item by item: by
+/// kk:t34-collection-values [ruling.kore] (2)(c) an element of both is one exactly where the
+/// items at each position are equal, so with one side defined the lists are equal exactly when
+/// their item patterns are, and a list of one item is `ListItem`'s image, total and one way.
+/// Two such lists of different lengths are apart, which `terms_apart` decides before this.
+/// The pairs [`decompose_free_application`] splits an equality into: the arguments of two
+/// applications of one symbol, or the items of two written lists of one length.
+#[derive(Clone, Copy)]
+enum SamePairs<'t> {
+    Arguments(crate::term::head::SameApplication<'t>),
+    Items(crate::term::head::WrittenLists<'t>),
+}
+
 fn decompose_free_application(
     left: &Term,
     right: &Term,
@@ -3754,7 +3769,7 @@ fn decompose_free_application(
     let mut equalities = Vec::new();
     let mut decomposed = false;
     while let Some((left, right, left_defined, right_defined)) = pending.pop() {
-        if let (Head::Fixed(left_head), Head::Fixed(right_head)) = (
+        let pairs = if let (Head::Fixed(left_head), Head::Fixed(right_head)) = (
             classify_value(left, &mut CertifiedOnly),
             classify_value(right, &mut CertifiedOnly),
         ) && let RootComparison::SameApplication(same) = compare_roots(left_head, right_head)
@@ -3763,17 +3778,32 @@ fn decompose_free_application(
             // family's reading decides.
             && crate::open_point::separates_overloaded(left, right)
         {
-            let unary = same.pairs().count() == 1;
+            Some(SamePairs::Arguments(same))
+        } else {
+            crate::term::head::WrittenLists::of(left, right)
+                .filter(|lists| lists.same_length())
+                .map(SamePairs::Items)
+        };
+        if let Some(pairs) = pairs {
+            let unary = match pairs {
+                SamePairs::Arguments(same) => same.pairs().count() == 1,
+                SamePairs::Items(lists) => lists.get(0).is_some() && lists.get(1).is_none(),
+            };
             let left_defined = left_defined || (!unary && !right_defined && defined(left));
             let right_defined = right_defined || (!unary && !left_defined && defined(right));
             if unary || left_defined || right_defined {
                 decomposed = true;
                 let start = pending.len();
-                pending.extend(
-                    same.pairs()
-                        .filter(|(left, right)| left != right)
-                        .map(|(left, right)| (left, right, left_defined, right_defined)),
-                );
+                let differing = |(left, right): &(&Term, &Term)| left != right;
+                let marked = |(left, right)| (left, right, left_defined, right_defined);
+                match pairs {
+                    SamePairs::Arguments(same) => {
+                        pending.extend(same.pairs().filter(differing).map(marked));
+                    }
+                    SamePairs::Items(lists) => {
+                        pending.extend(lists.pairs().filter(differing).map(marked));
+                    }
+                }
                 // Visit arguments in their original order with the LIFO work list.
                 pending[start..].reverse();
                 continue;
@@ -14876,6 +14906,186 @@ mod tests {
                 crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
                 crate::open_point::HOOK_CARRIES,
             )]
+        );
+    }
+
+    /// A definition with the library's List and Set shapes (elements at `SortKItem{}`, so both
+    /// pass kk:t405-hook-attribute [ruling.kore] (2)'s test), constructors `pA`, `pB`, `kNot`,
+    /// `kCeil` and `wrap` of `SortP`, a plain symbol `g` whose values nothing states, and the
+    /// hookless token sort `SortId`.
+    fn library_lists_definition() -> BackendDefinition {
+        let source = r#"[]
+            module MAIN
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                sort SortKItem{} []
+                sort SortP{} []
+                sort SortId{} [hasDomainValues{}()]
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Val:SortKItem{},
+                    \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortP{}, SortKItem{}}(From:SortP{})))
+                    [subsort{SortP{}, SortKItem{}}()]
+                hooked-sort SortList{}
+                    [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()),
+                     concat{}(listConcat{}())]
+                hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+                hooked-symbol listItem{}(SortKItem{}) : SortList{}
+                    [function{}(), total{}(), hook{}("LIST.element")]
+                hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{}
+                    [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
+                hooked-sort SortSet{}
+                    [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()),
+                     concat{}(setConcat{}())]
+                hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+                hooked-symbol setItem{}(SortKItem{}) : SortSet{}
+                    [function{}(), total{}(), hook{}("SET.element")]
+                hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
+                    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}()]
+                hooked-symbol inSet{}(SortKItem{}, SortSet{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("SET.in")]
+                symbol pA{}() : SortP{} [constructor{}(), functional{}()]
+                symbol pB{}() : SortP{} [constructor{}(), functional{}()]
+                symbol kNot{}(SortP{}) : SortP{} [constructor{}(), functional{}()]
+                symbol kCeil{}(SortP{}) : SortP{} [constructor{}(), functional{}()]
+                symbol wrap{}(SortId{}, SortList{}) : SortP{} [constructor{}(), functional{}()]
+                symbol g{}(SortP{}) : SortP{} []
+            endmodule []"#;
+        BackendDefinition::internalize(
+            &parse_definition(source).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize")
+    }
+
+    /// The list of the `SortP` items `items`, each injected into `SortKItem{}`, in KORE.
+    fn written_list(items: &[&str]) -> String {
+        items
+            .iter()
+            .map(|item| format!("listItem{{}}(inj{{SortP{{}}, SortKItem{{}}}}({item}))"))
+            .reduce(|list, item| format!("listConcat{{}}({list}, {item})"))
+            .unwrap_or_else(|| "listUnit{}()".to_owned())
+    }
+
+    /// Two written ground lists of the library's List sort are one list exactly when they have
+    /// one length and the items at each position are equal (kk:t34-collection-values
+    /// [ruling.kore] (2)(c)): `ListItem(\not a)` and `ListItem(\ceil a)` differ as their items do,
+    /// `.List` and `ListItem(a)` by length, and so do lists of two and one items; the order
+    /// counts. An item pair nothing decides leaves the equation of those items.
+    #[test]
+    fn written_ground_lists_are_equal_exactly_when_their_items_are_in_order() {
+        let definition = library_lists_definition();
+        let equality = |left: &[&str], right: &[&str]| {
+            unstopped(simplify_predicates_with_solver(
+                &definition,
+                &[Predicate::Equals(
+                    term(&definition, &written_list(left)),
+                    term(&definition, &written_list(right)),
+                )],
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver,
+            ))
+            .expect("the equality should simplify")
+            .into_iter()
+            .map(oriented)
+            .collect::<Vec<_>>()
+        };
+        let refuted = vec![Predicate::False];
+        assert_eq!(equality(&["kNot{}(pA{}())"], &["kCeil{}(pA{}())"]), refuted);
+        assert_eq!(equality(&[], &["pA{}()"]), refuted);
+        assert_eq!(equality(&["pA{}()", "pB{}()"], &["pA{}()"]), refuted);
+        assert_eq!(
+            equality(&["pA{}()", "pB{}()"], &["pB{}()", "pA{}()"]),
+            refuted
+        );
+        assert_eq!(
+            equality(&["kNot{}(pA{}())", "pB{}()"], &["kNot{}(pA{}())", "pB{}()"]),
+            Vec::<Predicate>::new()
+        );
+        assert_eq!(
+            equality(&["g{}(pA{}())"], &["g{}(pB{}())"]),
+            vec![oriented(Predicate::Equals(
+                term(&definition, "g{}(pA{}())"),
+                term(&definition, "g{}(pB{}())"),
+            ))]
+        );
+    }
+
+    /// `Set:in(e, S)` where `e` holds a hookless literal and so does every element of `S`
+    /// (`wrap(x, L)`, `x` a `SortId` token): every element is a candidate
+    /// (`set_membership_equations`), and the equations of `e` with them are decided by the lists
+    /// they hold, which differ in length or in an item. So `e` is in no element of `S` it
+    /// differs from by a list, and is in `S` once `S` holds it.
+    #[test]
+    fn membership_reads_the_lists_its_elements_hold() {
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        let definition = library_lists_definition();
+        let wrapped = |items: &[&str]| {
+            format!(
+                r#"inj{{SortP{{}}, SortKItem{{}}}}(wrap{{}}(\dv{{SortId{{}}}}("x"), {}))"#,
+                written_list(items)
+            )
+        };
+        let set = |elements: &[String]| {
+            elements
+                .iter()
+                .map(|element| format!("setItem{{}}({element})"))
+                .reduce(|set, element| format!("setConcat{{}}({set}, {element})"))
+                .expect("a set of at least one element")
+        };
+        let membership = |element: &str, set: &str, value: bool| {
+            let value = Term::raw_domain_value(
+                Sort::builtin(BuiltinSort::Bool),
+                if value { "true" } else { "false" },
+            );
+            unstopped(simplify_predicates_with_solver(
+                &definition,
+                &[Predicate::Equals(
+                    value,
+                    term(&definition, &format!("inSet{{}}({element}, {set})")),
+                )],
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver,
+            ))
+            .expect("the membership should simplify")
+        };
+        let element = wrapped(&["kNot{}(pA{}())"]);
+        let others = [
+            wrapped(&["kCeil{}(pA{}())"]),
+            wrapped(&[]),
+            wrapped(&["kNot{}(pA{}())", "pB{}()"]),
+        ];
+        // The element is constructor-like, lists and all, yet holds a hookless literal, as every
+        // element of the set does: every element is a candidate, and the equations with them
+        // are what decides. Each holds only where two lists of different lengths or items are
+        // one, so the disjunction is refuted.
+        let element_term = term(&definition, &element);
+        assert!(element_term.attributes().constructor_like);
+        assert!(element_term.holds_reading_pair_value());
+        assert_eq!(
+            set_membership_equations(
+                &definition,
+                &element_term,
+                &term(&definition, &set(&others)),
+                true,
+                &|_| false,
+            ),
+            Some(Predicate::False)
+        );
+        assert_eq!(
+            membership(&element, &set(&others), true),
+            vec![Predicate::False]
+        );
+        assert_eq!(
+            membership(&element, &set(&others), false),
+            Vec::<Predicate>::new()
+        );
+        let mut holding = others.to_vec();
+        holding.push(element.clone());
+        assert_eq!(
+            membership(&element, &set(&holding), true),
+            Vec::<Predicate>::new()
         );
     }
 

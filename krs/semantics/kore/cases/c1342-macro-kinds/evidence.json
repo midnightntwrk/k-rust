@@ -1,5 +1,18 @@
 {
- "implementations": {},
+ "implementations": {
+  "haskell": {
+   "finals": [
+    "inj{SortInt,SortKItem}(30)"
+   ],
+   "version": "K v7.1.337: kompile --backend haskell; krun --search (kore-exec 0.1.155)"
+  },
+  "llvm": {
+   "finals": [
+    "inj{SortInt,SortKItem}(30)"
+   ],
+   "version": "K v7.1.337: kompile --backend llvm --enable-search; krun --search (llvm backend 0.1.140)"
+  }
+ },
  "inputs": {
   "answer": "e0cc03a04d2d819851f96b074ba890b7736caa21e1cd70c3e16636d52dc136a0",
   "def.k": "e1426382fe63389faf0e80815733d6b25a17c60c8ade354b6f6998ccf3f5cd29",

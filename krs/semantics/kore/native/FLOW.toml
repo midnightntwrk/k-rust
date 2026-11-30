@@ -230,7 +230,11 @@ reason = "at an odd n t332's decided default terms-only gives done(1): every ele
 # final (end.toml's argument); kore.k reads no one-way fact at a hooked function symbol (rule
 # t801-unless-equated-one-way) and answers KK-WAVE0-L3-UNSTATED (krust krun of this branch's kore.k
 # plus answer.ts). While waived the control kills nothing: the injective-word mutant it was written for
-# reaches the expectation itself, and rests on the mutation waiver below.
+# reaches the expectation itself, and rests on the mutation waiver below. From CONDEND2 to SPLITGATE
+# kore.k split on \exists X. g(X, X) there and answered a conditioned list; since SPLITGATE a split
+# whose verdict rests on a fact kore.k does not read (here the hooked elem's one-way fact) keeps the
+# ticket (kore.k rule t423-condnf-read), so the answer is `reaches` again, and the mutant that takes
+# the split there rests on the second mutation waiver below.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1784-kdfollowc-t469-rangemap-nonlinear/kore-k.toml"
@@ -246,6 +250,14 @@ while_waived = ["native/controls/c1784-kdfollowc-t469-rangemap-nonlinear/kore-k.
 cites = "kk:t469-rangemap-element-choice-writings"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "depends on c1784's waived expectation: taken, r|-> is one way by its attribute and the run reaches c1784's end, {g([0, 1) r|-> 1, [0, 1) r|-> 2)}, against kore.k's KK-WAVE0-L3-UNSTATED; once kore.k reads r|->'s one-way fact at proper ranges and the expectation waiver goes, the two answer alike and this mutation has no killer at Int keys, the readings of injective-attribute giving one end at every text whose values are stated there. A text at non-Int bounds no longer separates them: under kk:t806-rangemap-non-int-arguments a pair with a non-Int bound has no value, so such a start has none under both readings. The remaining routes (a junk Range element, kk:t761 (4)/(5) leaving r|->'s value there unstated; a signature kk:t405-hook-attribute (2) does not cover) give one end under both readings wherever r|->'s values are stated, except where injective-word leaves no model (t469 (3)); the equivalence argument is on the owner's list (lane T806, 2026-11-30)"
+
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-unread-split-taken"
+while_waived = ["native/controls/c1784-kdfollowc-t469-rangemap-nonlinear/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c1784's waived expectation: taken, the split is made where the verdict rests on r|->'s one-way fact, which the hook convention states and kore.k does not read, and c1784 answers a conditioned list against kore.k's KK-WAVE0-L3-UNSTATED (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE); wherever the rule t423-condnf-read keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart; once kore.k reads the fact (r|->'s one way at proper ranges) the verdict at c1784 is apart under both and the mutant needs another unread source to be told apart (a hooked symbol whose fact kore.k still does not read, or a sentence no reader takes)"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
@@ -916,14 +928,23 @@ identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", 
 answers = "answers-llvm/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
-# KCore reports acceptance under its own reading IDs. Run the configured oracle
-# for each request since its build and mode can vary between hosts.
+# KCore (../tools/kcore.mts, KCORE the oracle binary) answers under its own reading IDs: a refusal
+# as `rejected`, and an accepting run as `final` with its finals (the oracle's N) written as kore.k's
+# answer cell by adapters/finals-answer.mts, through KORE_K_BINDING and KORE_K_KRUST_DEFINITION,
+# which only an accepting run reads (where they are not set up it is `unavailable`). Run the
+# configured oracle for each request since its build and mode can vary between hosts: no identity,
+# so no answer is cached. Both views are required. Under `answer` a refusal is judged by acceptance
+# and its refused end, as under `kore-text`; an unsupported refusal is incomplete there as under
+# `kore-text`; and a could-not-apply is status 1 under both: so `answer` decides no status the
+# required `kore-text` does not already decide on any program KCore refuses or does not apply, and
+# where KCore accepts, a difference of the finals is a finding, which is what measuring KCore
+# against kore.k asks.
 [[implementation]]
 name = "kcore"
 command = ["bun", "../tools/kcore.mts"]
 given = "inputs"
 time_ms = 60000
-views = [{ projection = "kore-text", required = true }]
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # L2 against L1 (kink-flow's README, "Checks between subjects"): reference K run directly on a case's
 # text and reference K running kore.k on it give one answer cell. A leg that gives no value of the
