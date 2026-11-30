@@ -664,3 +664,6 @@ t806-or-default-non-int-key-no-value-taken = ["collections"]
 # T764VAL: kk:t764-array-sort's representations taken at its pair, against the decided default rest
 # (registry row array-value-identity).
 t764-representations-taken = ["defaults"]
+# NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
+# decided default rest (registry row array-value-identity).
+t764-maps-taken = ["defaults"]

@@ -23,16 +23,27 @@
 #   arguments that share no element, share none, and the rule does not apply. Under injective-gloss the
 #   attribute adds nothing to function{}(), and under unique-output it states k's one value and no
 #   injectivity: under each, no sentence says whether k(a) and k(b) are one element, and a model may have
-#   either. Under rest each interpretation takes one of these. So the strict end is open on t801, and on
-#   t397, whose stated-laws-only leaves k's one value unstated.
+#   either. Under rest each interpretation takes one of these. So the strict end is open on t801.
+#   It is not open on t397. Under its stated-laws-only functional{}() adds nothing, and k may have no
+#   value or several at a and at b. At each of t801's readings the end is the same as under
+#   functional-axiom. Under injective-word and injectivity-unless-equated, k(a) \and k(b) is
+#   k(a \and b), the no confusion of k with itself, and a \and b is empty, so whatever k(a) and k(b)
+#   denote they share no element, no element of g(k(a), k(b)) is a g(X, X), and the rule applies at
+#   none. Under injective-gloss, unique-output and rest, the end is the meeting of g(k(a), k(b)) with
+#   \exists X. g(X, X) and its cut, whatever k(a) and k(b) denote.
 #   The end under the decisions. Under injectivity-unless-equated (t801's registry default since KCore's
 #   rel53, parameter injective-function-symbol-meaning) the attribute states k's no confusion except where
 #   a sentence of the theory heads an equation with k. None does: no written axiom is an equation with k
 #   on its left side (the one-value axioms of a and b and k's functional axiom, \exists y. y = k(x), give
 #   no value, the reading's statement), and no convention adds one (k carries no hook and no unit). So k is
 #   one way, k(a) and k(b) are apart, the rule does not apply, and no other rule exists: the start is final
-#   (kk:t06-final-configuration), the finals {g(k(a), k(b))}, the [default_end] below. Both t801's and
-#   t397's defaults bear (under t397's stated-laws-only k(b)'s one value is unstated).
+#   (kk:t06-final-configuration), the finals {g(k(a), k(b))}, the [default_end] below. Only t801's
+#   default bears: by the paragraph above, the end is the same under t397's stated-laws-only, since the
+#   apartness of k(a) and k(b) comes from k's no confusion and a's and b's apartness, never from k's
+#   one value. Measured (lane STRUCT2, 2026-11-30): krust krun of t397-stated-laws-only-taken's own
+#   kcompile and answer.ts gives {g(k(a), k(b))}, the default end; so do
+#   t397-functional-instance-unread and t397-functional-instance-off-relation-inj-unread, whose edits
+#   reach only a symbol applied at sort arguments, which k is not.
 #   What this control kills. t801-injective-gloss-taken and t801-unique-output-taken (MUTATIONS.toml) each
 #   make rule t801-unless-equated-one-way give k no one-way fact, and the matcher's comparison of k(a) and
 #   k(b), the two values of X, is undecided on it, not apart: the end is t423's conditioned list of two
