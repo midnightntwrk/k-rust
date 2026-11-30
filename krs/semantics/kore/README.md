@@ -223,7 +223,7 @@ python3 tools/check.py --no-run    # the records only, without kore.k; needs not
 It kompiles `kore.k` once with `krust kcompile` (cached in its build directory by the SHA-256 of `kore.k` and of `krust`), runs each case's `kore.pgm` with `krust krun --sort Pgm`, and decodes the result with the case's `symbols.json`: `kore.k`'s result is one more implementation beside the recorded ones.
 An entry passes when its record is consistent with itself (`SCHEMA.md`, section 5), and fails for one of three causes:
 
-- a schema fault: `entry.toml` does not parse or does not have the form of `SCHEMA.md` (among others, a reason that names an implementation, a settled entry resting on an unsettled one, an unsettled case without the reading `kore.k` computes);
+- a schema fault: `entry.toml` does not parse or does not have the form of `SCHEMA.md` (among others, a settled entry resting on an unsettled one, an unsettled case without the reading `kore.k` computes);
 - stale evidence: a hash `evidence.json` records is not the present one (the answer fields of `entry.toml`, the K text, `kore.txt`), or there is no `evidence.json`;
 - an unrecorded or outlived difference: an implementation's result, `kore.k`'s included, is not the settled ruling (at an unsettled case, no reading's finals) and no `[[disposition]]` names it; or a disposition names an implementation whose result is the ruling, or another than it says.
 
