@@ -3,7 +3,9 @@
 # cannot speak to them (tools/check.py, "the readings coverage"). Membership is by this index: every
 # reading id of an entry a row names is a frontend id, counted on check.py's own line and out of
 # kore.k's counts and of native/UNMUTATED.toml; check.py faults an entry whose kompile evidence
-# (evidence.json, kompile.exit) records an accepted text. A row records no decision.
+# (evidence.json, kompile.exit) records an accepted text, unless its rows are start-builder rows
+# (below), whose point the start builder, not kompile's rejection, puts out of kore.k's reach. A row
+# records no decision.
 #
 # [[family]] (a8, FRONTCOV-4, 2026-11-28): `reading`, a reading whose open choice is one of its
 # `members`', its behaviours exactly theirs, each member one behaviour; `argument`, why; `test`,
@@ -17,7 +19,7 @@
 # `<path from the checkout's root>.rs::<test name>`, a test that shows an input whose outcome under
 # the hypothesis is no other hypothesis's, and asserts krs's outcomes there, the readings krs
 # records, and KCore's registry's rows for the entry (none, or the decided row the test states).
-# Its status is distinguishing-control: it covers nothing. A reading is covered only where the
+# Without `subject` its status is distinguishing-control: it covers nothing. A reading is covered only where the
 # registry decides it and a test asserts that krs computes its outcome on the control. Every point
 # here is decided (rel51), and krs computes all five: kk:t430-literal-two-prec at per-production,
 # asserted by t430_per_production; kk:t431-literal-keyword-and-token at per-production-token (the

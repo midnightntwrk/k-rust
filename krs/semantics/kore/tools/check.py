@@ -179,7 +179,10 @@ report; no record or behind-ticket row is of an alias.
              behind a ticket counts as no recorded one at a default. A behind-ticket row of another
              form, or naming no reading id, fails the run.
   frontend   a row of FRONTEND-TESTS.toml of the wrong form, naming no reading it may name, or of
-             an entry whose text kompile accepted, fails the run; the frontend ids are counted on a
+             an entry whose text kompile accepted (a start-builder entry excepted), fails the run;
+             so does a start-builder row at a point the registry does not decide by a default that
+             DEFAULTS-EXEMPT.toml classes frontend, naming the default, or beside a row of another
+             kind at its entry; the frontend ids are counted on a
              line of their own, `N frontend ids: C covered, D with a distinguishing control, U
              with no control; F families of M members, R of them a reading; V evidence mutants`,
              and out of the readings line's counts; an [[evidence]] row's exit that is not
