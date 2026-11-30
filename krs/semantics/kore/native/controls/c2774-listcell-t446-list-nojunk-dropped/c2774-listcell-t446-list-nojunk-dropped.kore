@@ -33,10 +33,8 @@ module C2774-LISTCELL-T446-LIST-NOJUNK-DROPPED
   // go and done are apart; q is apart from every ys-term; no sentence names z against w
   axiom{} \not{SortCmd{}} (\and{SortCmd{}} (Lblgo{}(), Lbldone{}())) [constructor{}()]
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblys{}(X0:SortYL{}), Lblq{}())) []
-  // the no-junk sentences kompile writes at Cmd, YCell and YL (t813-list-cell-collection/kore.txt:212,
-  // 226, 228); the last is kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)'s form at YL
-  axiom{} \or{SortCmd{}} (Lbldone{}(), Lblgo{}(), \bottom{SortCmd{}}()) [constructor{}()]
-  axiom{} \or{SortYCell{}} (\exists{SortYCell{}} (X0:SortCmd{}, Lbly{}(X0:SortCmd{})), \bottom{SortYCell{}}()) [constructor{}()]
+  // the no-junk sentence kompile writes at YL (t813-list-cell-collection/kore.txt:228),
+  // kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)'s form at YL
   axiom{} \or{SortYL{}} (\exists{SortYL{}} (Val:SortYCell{}, inj{SortYCell{}, SortYL{}} (Val:SortYCell{})), \bottom{SortYL{}}()) [constructor{}()]
   // ys(w) steps to q; the start is ys(z)
   axiom{} \rewrites{SortS{}} (Lblys{}(Lblw{}()), Lblq{}()) []
