@@ -15671,6 +15671,7 @@ module KORE-NATIVE
                 | hPosZero(Int, Int) [symbol(hPosZero)]    // the positive zero of a format, written by kore.k
                 | "hUnnamed"         [symbol(hUnnamed)]    // one value the text states, of a datum it does not name (hookApp writes the application)
                 | hInf(Bool, Int, Int) [symbol(hInf)]      // the token Infinity of a format, negative, written by kore.k (t143's decided neg-infinity, abs-infinity)
+                | hNaNLit(Int, Int)  [symbol(hNaNLit)]     // the NaN literal's element of a format, written by kore.k (t470 (2) with t90 (3); FLOATNAN)
   syntax DvLit ::= dvLitFloat(FDat) [symbol(dvLitFloat)]
   rule litArg(dvLitFloat(D), hargs(L)) => hargs(ListItem(hFl(fArg(D))) L)
   // A hook's argument: a past-range literal (fOvf) is read there as the infinity of its format and
@@ -15829,6 +15830,9 @@ module KORE-NATIVE
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
   rule encodeH(R:KoreSort, hInf(Neg, N, M)) => vals(ListItem(fTextDv(R, #if Neg #then "-Infinity" #else "Infinity" #fi +String fSuf(N, M))))
+  // The NaN literal's element of the format N, M (FLOATNAN): written as the NaN literal with that
+  // format's suffix, which names it whatever the spelling (kk:t90-float-literal-forms (3)).
+  rule encodeH(R:KoreSort, hNaNLit(N, M)) => vals(ListItem(fTextDv(R, "NaN" +String fSuf(N, M))))
   // A Float \dv as a value: a number and a past-range literal in their one spelling; any other held as written (a token,
   // its spellings of one sign and format matched as one element by t90-infinity-token-spellings-one;
   // a NaN literal, its spellings of one format matched as one element by t90-nan-literal-spellings-one;
@@ -16797,11 +16801,18 @@ module KORE-NATIVE
   // rules). A subnormal datum, a NaN and the infinities are not ruled (t728 (6)): a NaN literal and a
   // token keep their own tickets, a subnormal datum ticketFloatPointUnread, a past-range literal its
   // ticket as at every hook but the four t296 rules name.
+  //   FLOATNAN: at a NaN literal, under the decided reading exponent, the value is the e of (+ or -)
+  // 1.f x 2^e, and a NaN, no number, has none (t728 (6): "under exponent no exponent"), whichever NaN
+  // it is; exponentFloat is declared total, so its value is one integer the text does not name
+  // (t728 (3); kk:t296-total-silent-hook): the unnamed application, as at a zero (rule
+  // t728-exponent-nan-unnamed). t728 (6) and kk:t825-float-exponent-subnormal (6) list a NaN as not
+  // ruled; the step from (3) and the decided reading is FLOATNAN's, for a8. Alternative: field, the
+  // encoding's all-ones field 2^M - 1 (t728 (6)'s parenthetical; t728-exponent-nan-field-taken).
   syntax HVal ::= fExpo(FDat)              [function, total, symbol(fExpo)]
                 | fExpoBy(Bool, Float)     [function, total, symbol(fExpoBy)]    // zero
                 | fExpoAt(Bool, Int, Int)  [function, total, symbol(fExpoAt)]    // normal, e, M
   rule fExpo(fVal(F)) => fExpoBy(F ==Float 0.0, F)
-  rule fExpo(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule [t728-exponent-nan-unnamed]: fExpo(fNaN(_, _)) => hUnnamed
   rule fExpo(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
   rule fExpo(fSome(T)) => hTicket(T)
   rule fExpo(fMaybe(T)) => hTicket(T)
@@ -16950,7 +16961,22 @@ module KORE-NATIVE
     => Int2String(M /Int (10 ^Int P)) +String "." +String fPad(Int2String(M %Int (10 ^Int P)), P)
        +String #if Up #then "E" #else "e" #fi +String #if X <Int 0 #then "-" #else "+" #fi +String fFmtExpDigits(absInt(X))
   rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => fPad(Int2String(X), 2)
-  rule fFmtStr(fNaN(_, _), _) => hTicket(ticketFloatNaN())
+  // At a NaN literal and a format of one conversion, %R and its letter with no flag, width, precision
+  // or rounding letter (FLOATNAN): kk:t472-floatformat-mpfr-precision (4)(d), settled for the version
+  // read, writes nan at a, b, e, f and g and NAN at A, E, F and G, with - before it at a NaN whose sign
+  // is negative, and (5)(a) adds no padding with no width. The NaN literal's sign is
+  // kk:t90-float-literal-forms's point nan-literal-sign, decided one-positive-nan (registry
+  // float-nan-literal-identity), read where signFloat reads it (fSign, rule
+  // t90-nan-literal-sign-positive), so the string is nan or NAN (rule t472-floatformat-nan-sign).
+  // Alternatives, at fSign: negative-nan, -nan and -NAN (t90-nan-literal-identity-negative-nan-taken);
+  // rest, one of the two per interpretation, the unnamed application (t90-nan-literal-sign-rest-taken).
+  // Any other format at a NaN literal: not read yet (ticketFloatPointUnread), as at a number.
+  syntax HVal ::= fFmtNaN(HVal, String) [function, total, symbol(fFmtNaN)]   // signFloat at the NaN, the format
+  rule [t472-floatformat-nan-sign]: fFmtStr(fNaN(N, M), S) => fFmtNaN(fSign(fNaN(N, M)), S)
+    requires fFmtInfLow(S) orBool fFmtInfUp(S)
+  rule fFmtStr(fNaN(_, _), S) => hTicket(ticketFloatPointUnread()) requires notBool (fFmtInfLow(S) orBool fFmtInfUp(S))
+  rule fFmtNaN(hBool(Neg), S) => hStr(#if Neg #then "-" #else "" #fi +String #if fFmtInfUp(S) #then "NAN" #else "nan" #fi)
+  rule fFmtNaN(V, _) => V [owise]
   // At a token Infinity or -Infinity and a format of one conversion, %R and its letter with no flag,
   // width, precision or rounding letter: kk:t472-floatformat-mpfr-precision (4)(d), settled for the
   // version read, writes a value that is not real as inf at a, b, e, f and g and INF at A, E, F and G,
@@ -17135,7 +17161,14 @@ module KORE-NATIVE
   rule [t470-string2float-literal-value]: fS2fDat(fVal(F)) => hFloat(F)
   rule [t470-string2float-above-range-infinity]: fS2fDat(fOvf(Neg, N, M, _, _)) => hInf(Neg, N, M)
   rule fS2fDat(fInf(Neg, N, M)) => hInf(Neg, N, M)
-  rule fS2fDat(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  // A NaN literal (FLOATNAN): String2Float of a literal is the Float it denotes (t470 (2)), and the
+  // NaN literal of a format denotes one element of the format, whatever its spelling
+  // (kk:t90-float-literal-forms (3), since KCore's rel65; t90-nan-literal-one-element): so
+  // String2Float("NaN") is that element itself, written as the NaN literal of its format (hNaNLit;
+  // rule t470-string2float-nan-literal), its sign whatever t90's nan-literal-sign gives the literal.
+  // Alternative: a NaN of the format no sentence names (hNaNAny), t470 (2) read before rel65
+  // (t470-string2float-nan-some-nan-taken).
+  rule [t470-string2float-nan-literal]: fS2fDat(fNaN(N, M)) => hNaNLit(N, M)
   rule fS2fDat(fSome(T)) => hTicket(T)
   rule fS2fDat(fMaybe(T)) => hTicket(T)
 
@@ -17179,8 +17212,16 @@ module KORE-NATIVE
   // Alternatives: nan-and-negative-zero, a NaN, which the writer does not carry (its ticket, as at a
   // host NaN; t143-floor-infinity-nan-and-negative-zero-taken), and rest, one value no sentence names,
   // the unnamed application (t143-floor-infinity-rest-taken). The point speaks of floorFloat alone:
-  // ceilFloat and truncFloat at a token keep the token's ticket. A NaN literal and a literal kore.k does
-  // not compute keep theirs.
+  // ceilFloat and truncFloat at a token keep the token's ticket. A literal kore.k does not compute
+  // keeps its own.
+  //   A NaN literal (FLOATNAN): the three sentences (1583-1588) name an integer next to the operand's
+  // value, and a NaN is no number (1541), so they have no referent there, and no other sentence states a
+  // value (t247 rules integral values; t143's floor-infinity speaks of an infinity only). The three are
+  // declared total (1610-1612), with the functional axiom kompile writes, so the application has
+  // exactly one value, a Float the text does not name, nor states to be a NaN
+  // (kk:t296-total-silent-hook): the unnamed application (rule t296-round-integral-nan-unnamed).
+  // Alternative, a probe: a NaN of the operand's format, IEEE 754's propagation, which naming IEEE 754
+  // does not state (kk:t140-float-ieee-references) (t296-round-integral-nan-of-format-taken).
   syntax FRnd ::= "fFloor" [symbol(fFloor)] | "fCeil" [symbol(fCeil)] | "fTrunc" [symbol(fTrunc)]
   syntax HVal ::= fRnd(FRnd, FDat)                [function, total, symbol(fRnd)]
                 | fRndAt(Float, Float)            [function, total, symbol(fRndAt)]   // the host's value, the operand
@@ -17196,7 +17237,7 @@ module KORE-NATIVE
   rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)
   rule fRnd(fCeil, fInf(_, _, _))  => hTicket(ticketFloatInfinity())
   rule fRnd(fTrunc, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
-  rule fRnd(_, fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule [t296-round-integral-nan-unnamed]: fRnd(_, fNaN(_, _)) => hUnnamed
   rule fRnd(_, fSome(T))   => hTicket(T)
   rule fRnd(_, fMaybe(T))  => hTicket(T)
   // maxFloat and minFloat, not total (1622-1623), by kk:t523-float-max-min (settled): at two finite

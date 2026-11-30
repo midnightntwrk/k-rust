@@ -745,3 +745,8 @@ t764-maps-taken = ["defaults"]
 t143-unnamed-nan-class-unread = ["hooks"]
 t143-unnamed-zero-class-unread = ["hooks"]
 t423-unnamed-inspected-apart-taken = ["silent"]
+# FLOATNAN: exponentFloat at a NaN under t728's field; floorFloat at a NaN taken as a NaN (a probe);
+# String2Float at a NaN literal's string taken as some NaN, not the literal's element (a probe).
+t728-exponent-nan-field-taken = ["defaults"]
+t296-round-integral-nan-of-format-taken = ["silent"]
+t470-string2float-nan-some-nan-taken = ["hooks"]

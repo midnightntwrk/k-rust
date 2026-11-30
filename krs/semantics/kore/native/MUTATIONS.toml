@@ -4977,3 +4977,27 @@ misunderstanding = "An unnamed value whose class leaves a match against a litera
   file = "kore.k"
   find = '''rule [t423-unnamed-inspected-which]: unnWhich(true) => undecided(silentAnswer())'''
   replace = '''rule [t423-unnamed-inspected-which]: unnWhich(true) => apart'''
+
+[[mutation]]
+id = "t728-exponent-nan-field-taken"
+misunderstanding = "kk:t728-float-exponent's reading field is taken at a NaN: exponentFloat gives the integer the exponent bits of the datum's representation spell, at a NaN the encoding's all-ones field 2^M - 1 (t728 (6)'s parenthetical; 2047 at binary64), against the registry's decided exponent (parameter float-exponent-value), under which a NaN has no e and exponentFloat, declared total, is one integer the text does not name (t728 (3); kk:t296-total-silent-hook). The edit is at the rule t728-exponent-nan-unnamed (kore.k, FLOATNAN, fExpo). native/controls/c3489-floatnan-exponent-nan kills it: {c(expo(NaN))} under the default; taken, {c(2047)} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t728-exponent-nan-unnamed]: fExpo(fNaN(_, _)) => hUnnamed'''
+  replace = '''rule [t728-exponent-nan-unnamed]: fExpo(fNaN(_, M)) => hInt(2 ^Int M -Int 1)'''
+
+[[mutation]]
+id = "t296-round-integral-nan-of-format-taken"
+misunderstanding = "A probe, no reading: floorFloat, ceilFloat and truncFloat at a NaN literal give a NaN of the operand's format (IEEE 754's propagation, which naming IEEE 754 does not state, kk:t140-float-ieee-references), against kk:t296-total-silent-hook: the three are declared total (domains.md:1610-1612), their sentences (1583-1588) have no referent at a NaN and no sentence states their value there, so each is exactly one Float the text does not name, nor states to be a NaN (the unnamed application). The edit is at the rule t296-round-integral-nan-unnamed (kore.k, FLOATNAN, fRnd). native/controls/c3488-floatnan-floor-nan kills it: the conditioned list of c(floor(NaN)) cut by c(1.0) and e under their meet under kore.k (whether floor(NaN) is 1.0 no sentence says); taken, {c(floor(NaN))}, a NaN apart from 1.0 (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-round-integral-nan-unnamed]: fRnd(_, fNaN(_, _)) => hUnnamed'''
+  replace = '''rule [t296-round-integral-nan-unnamed]: fRnd(_, fNaN(N, M)) => hNaNAny(N, M)'''
+
+[[mutation]]
+id = "t470-string2float-nan-some-nan-taken"
+misunderstanding = "A probe, no reading: String2Float at a NaN literal's string is a NaN of the literal's format no sentence names (hNaNAny), kk:t470-string2float-off-syntax (2) read as before KCore's rel65 (\"a NaN of binary64, which NaN being kk:t90-float-literal-forms (3)'s point\"), against t90 (3) as it stands: the NaN literal of a format denotes one element whatever its spelling, so String2Float of the literal, the Float it denotes (t470 (2)), is that element. The edit is at the rule t470-string2float-nan-literal (kore.k, FLOATNAN, fS2fDat). native/controls/c3681-floatnan-string2float-nan kills it: {e} under kore.k (d(NaN) meets d of the literal's element); taken, the conditioned list of d(s2f(\"NaNd\")) cut by d(NaN) and e under their meet (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t470-string2float-nan-literal]: fS2fDat(fNaN(N, M)) => hNaNLit(N, M)'''
+  replace = '''rule [t470-string2float-nan-literal]: fS2fDat(fNaN(N, M)) => hNaNAny(N, M)'''
