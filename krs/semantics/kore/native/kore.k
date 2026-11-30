@@ -12231,26 +12231,34 @@ module KORE-NATIVE
   //   - no member: kk:t206-collection-order-choice (4), the registry's decided default empty-no-value
   //     (parameter collection-order-and-choice; native/DEFAULTS.toml): no value, rule
   //     [t206-choice-empty-no-value];
-  //   - two or more: kk:t451-collection-member-order (2), the registry's decided default value-order
-  //     (parameter collection-member-order; native/DEFAULTS.toml): choice gives the least member (key)
-  //     under one total order on KItem, which the reading takes and names none of. Its interpretations
-  //     are the total orders, and dec has decided the members pairwise apart, so at two members e and
-  //     d one order gives e and another d: no member is the one every interpretation gives. The run
-  //     is refused naming the entry, rule [t451-choice-order-refused] (../SCHEMA.md 2.3, the refused
-  //     row's last case; k-rust-a8's ruling, 2026-11-29, option (a)), as the listings below are.
-  //     Whether a member is a named value plays no part: the refusal orders nothing.
-  // Before that ruling (lanes NDHOOKS, KDCOLL4, KDCOLLQ2) kore.k gave the least member under
-  // ../SCHEMA.md 2.3's order of patterns on named values (patOrder), an order kore.k named and KCore
-  // did not decide, and answered KK-NDHOOKS-CHOICE-UNNAMED at a member that is no named value; both
-  // are gone (the ticket retired, native/TICKETS.toml; its function stays, total, for that row), and
-  // with them the test of a named value (nvIs, nvInj), which only that order needed.
+  //   - two or more: kk:t451-collection-member-order (2). Every reading of t451 states that choice of
+  //     such a collection is exactly one member (key) of it, the same at every occurrence: value-order,
+  //     the registry's decided default, the least under one total order on KItem it names none of;
+  //     rest, "one of its members, the same at every occurrence"; least-first and greatest-first, the
+  //     least or greatest integer where they speak, and as rest elsewhere. So the text states that
+  //     exactly one value exists and names none, and the value is the unnamed application itself, rule
+  //     [t451-choice-unnamed-member] (../SCHEMA.md 2.3, "A value the text names none of"; k-rust-a8's
+  //     re-ruling of 2026-11-30, which reverses its KKCOLLQ2b ruling of 2026-11-29): ch(C), C the
+  //     collection's standing term (standTerm, section 12: the collection as it stands in a
+  //     configuration, each element's arguments evaluated). ch(C) denotes the chosen member in every
+  //     model, so where no rule inspects it the end holds it and is the same under every reading and
+  //     every interpretation of each. Where a rule's left side or a requires inspects it, SCHEMA 2.3
+  //     conditions the end on it (kk:t423-unstated-fact-conditional-end): the application is a value
+  //     like any other unnamed one, and the matcher and section 5b read it as they read those (no
+  //     control measures that case yet). No order is read here, and whether a member is a named value
+  //     plays no part.
+  // Before (lanes NDHOOKS, KDCOLL4, KDCOLLQ2) kore.k gave the least member under ../SCHEMA.md 2.3's
+  // order of patterns on named values (patOrder), an order kore.k named and KCore did not decide, and
+  // answered KK-NDHOOKS-CHOICE-UNNAMED at a member that is no named value; from lane KKCOLLQ2b
+  // (2026-11-29) to the re-ruling it refused naming kk:t451-collection-member-order, an argument that
+  // two apart members admit no list of patterns and forgot ch(C) itself, a pattern of the text that
+  // denotes the member in every model. The ticket is retired (native/TICKETS.toml; its function
+  // stays, total, for that row).
   // A sentence of the text that applies the symbol is KK-WAVE0-S2-HOOK-EQ's, as at section 12's hooks.
   //
-  // Where the readings agree, nothing is chosen: a collection of one, as above. A choice read only for
-  // its membership in the collection it was chosen from is a member under every interpretation, but
-  // the refusal is made at the choice, whatever reads it next, so such a run is refused too (the known
-  // limitation, native/TICKETS.toml KK-NDHOOKS-ORDER-FREE). Set2List, keys_list and values (t451's
-  // order and values' multiplicity) are read below since lane KDCOLLQ2.
+  // Where the readings agree on a named member, it is given: a collection of one, as above.
+  // Set2List, keys_list and values (t451's order and values' multiplicity) are read below since lane
+  // KDCOLLQ2.
 
   syntax String ::= ticketChoiceUnnamed() [function, total, symbol(ticketChoiceUnnamed)]   // choice at two or more members, one no named value
   rule ticketChoiceUnnamed() => "KK-NDHOOKS-CHOICE-UNNAMED"
@@ -12260,18 +12268,20 @@ module KORE-NATIVE
   syntax CollSort ::= choiceKind(String) [function, total, symbol(choiceKind)]
   rule choiceKind("MAP.choice") => collMap
   rule choiceKind(H) => collSet requires H =/=String "MAP.choice"
-  // choiceAt carries the symbol F, and choiceDec, choiceBy and choiceIn the application F(C) as written
-  // (C the collection's argument pattern, not its value), so that the answer at no member can be the
-  // application itself (unnamedValue's shape): kore.k's own answers do not read it; the mutant
-  // t206-empty-some-value-taken does (MUTATIONS.toml). choiceIn answers at no member and passes one
-  // member or more to choiceOf.
+  // choiceAt carries the symbol F, and choiceDec, choiceBy, choiceIn and choiceOf the application
+  // F(C'), C' the standing term of the collection's argument C (standTerm, section 12), so that the
+  // answer at two or more members is that application, the unnamed member (rule
+  // t451-choice-unnamed-member). standTerm reads its term as dec read it to items, and the application
+  // is read only where dec gave items (choiceBy). At no member it is F applied to the standing term of
+  // the empty collection, which the mutant t206-empty-some-value-taken (MUTATIONS.toml) answers there.
+  // choiceIn answers at no member and passes one member or more to choiceOf.
   syntax EvRes ::= choiceAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(choiceAt)]
                  | choiceBy(Ctx, KorePattern, CollSort, Dec)                               [function, total, symbol(choiceBy)]
                  | choiceIn(Ctx, KorePattern, List)                                        [function, total, symbol(choiceIn)]
-                 | choiceOf(Ctx, List)                                                     [function, total, symbol(choiceOf)]
+                 | choiceOf(Ctx, KorePattern, List)                                        [function, total, symbol(choiceOf)]
   rule choiceAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
   rule choiceAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(C:KorePattern, .KorePatterns))
-    => choiceDec(Sg, Cx, `kore'App`(F, .KoreSorts, `kore'Patterns`(C, .KorePatterns)), choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
+    => choiceDec(Sg, Cx, `kore'App`(F, .KoreSorts, `kore'Patterns`(standTerm(choiceKind(H), Cx, Sg, Stk, Th, C), .KorePatterns)), choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
   rule choiceAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
   // The chosen member, where it holds each residual of unknown definedness the collection holds
   // (keptOf, section 12): a key the choice drops carries the collection's definedness with it.
@@ -12281,10 +12291,10 @@ module KORE-NATIVE
   rule choiceBy(_, _, _, decStop(E)) => E
   rule choiceBy(Cx, A, K, decItems(L)) => choiceIn(Cx, A, keysOf(K, L))
   rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => vals(.List)
-  rule choiceIn(Cx, _, ListItem(M) Ms) => choiceOf(Cx, ListItem(M) Ms)
-  rule choiceOf(_, ListItem(M:KorePattern)) => vals(ListItem(M))
-  rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))
-  rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns, and choiceIn passes one or more: none reaches it
+  rule choiceIn(Cx, A, ListItem(M) Ms) => choiceOf(Cx, A, ListItem(M) Ms)
+  rule choiceOf(_, _, ListItem(M:KorePattern)) => vals(ListItem(M))
+  rule [t451-choice-unnamed-member]: choiceOf(_, A:KorePattern, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => vals(ListItem(A))
+  rule choiceOf(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns, and choiceIn passes one or more: none reaches it
 
   // Lane KDCOLLQ2: SET.set2list, MAP.keys_list and MAP.values, by their own hook attribute (hookOf) at
   // t405 [ruling.kore] (2)'s signature, (Set) : List and (Map) : List (cSigOf, section 12; domains.md:
