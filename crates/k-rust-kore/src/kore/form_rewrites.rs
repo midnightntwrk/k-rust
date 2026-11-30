@@ -1036,9 +1036,10 @@ const ASSOC: &str = "assoc";
 /// naming an anywhere symbol that is not kompile's overload equation for the pair, a symbol not
 /// marked function carrying `idem`, or carrying `unit` and not marked constructor (its law,
 /// `f(K, K) = K` or `f(K, u) = K`, equates applications of a symbol that would be shaped a free
-/// constructor, which its injectivity and no-confusion axioms deny; kompile writes `idem` only on
-/// functions, the hooked concatenations of collections, and `unit` only on functions and on
-/// symbols marked constructor), a constructor carrying `unit` beside another mark of
+/// constructor, which its injectivity and no-confusion axioms deny; no kompiled text here shows
+/// `idem` on another symbol than a function, the hooked concatenations of collections, or `unit`
+/// on a symbol marked neither function nor constructor, so kompile's shape for it is not
+/// established), a constructor carrying `unit` beside another mark of
 /// [`EVALUATED_MARKS`], a function marked with a law, or a constructor marked `unit`, that is not
 /// of one sort `S × S → S` with no sort parameter, or whose unit is not a constant the module
 /// declares at `S`, a symbol carrying an attribute the classification does not know, a constructor with
@@ -1146,7 +1147,6 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         // kore.txt:8, 16-32). Its `unit` mark is kept on the declaration and states no axiom here.
         let unit_constructor = matches!(class, SymbolClass::Constructor { marked: true })
             && !anywhere
-            && !*hooked
             && attribute(attributes, UNIT).is_some()
             && attribute(attributes, IDEM).is_none();
         if unit_constructor && function_laws(module, index, sentence).is_err() {
@@ -1170,14 +1170,14 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                     UNIT,
                     "f(K, u) = K and f(u, K) = K",
                     "kompile writes unit on a function, with its law axioms, and on a symbol \
-                     marked constructor, with a constructor's axioms and no law axiom, and on \
-                     no symbol marked neither",
+                     marked constructor, with a constructor's axioms and no law axiom, and no \
+                     kompiled text here shows it on a symbol marked neither",
                 ),
                 (
                     IDEM,
                     "f(K, K) = K",
-                    "kompile writes idem and its law axiom only on functions, the hooked \
-                     concatenations of collections",
+                    "no kompiled text here shows idem on another symbol than a function, the \
+                     hooked concatenations of collections",
                 ),
             ]
             .into_iter()
@@ -1191,7 +1191,7 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                     "symbol {} is not marked function and carries {law}, whose law ({stated}) \
                      equates the symbol's applications with other patterns, which the \
                      injectivity and no-confusion axioms kompile writes for a free constructor \
-                     deny; {written}, so the axioms kompile writes for it are not determined",
+                     deny; {written}, so kompile's shape for it is not established",
                     symbol.name
                 ),
             });
@@ -5014,12 +5014,12 @@ endmodule []
         );
     }
 
-    /// The marks kompile does not write: c97's shape (`plus` with `unit` and no function or
+    /// The marks no kompiled text here shows: c97's shape (`plus` with `unit` and no function or
     /// constructor mark), c447's (`c` with `idem` alone), `idem` on a constructor, alone or beside
-    /// `unit`, `unit` on a constructor beside `assoc`, and a unit constructor not of kompile's
-    /// shape (another argument sort, a unit not a declared constant of its sort).
+    /// `unit`, `unit` on a constructor beside `assoc`, and a unit constructor not of t100's shape
+    /// (another argument sort, a unit not a declared constant of its sort).
     #[test]
-    fn a_unit_or_idem_mark_kompile_does_not_write_is_refused_naming_the_mark() {
+    fn a_unit_or_idem_mark_no_kompiled_text_shows_is_refused_naming_the_mark() {
         for (marks, law) in [
             (
                 "unit{}(e{}())",
@@ -5099,7 +5099,10 @@ endmodule []
             "{:?}",
             result.contradictions
         );
-        let kompiled = module(&format!("{T100_DECLARATIONS}{T100_AXIOMS}"));
+        // c2155's text: kompile's sentences and the rewrite axiom x => .E.
+        let kompiled = module(&format!(
+            "{T100_DECLARATIONS}{T100_AXIOMS}  axiom{{}} \\rewrites{{SortExp{{}}}} (Lblx{{}}(), Lbl'Stop'E{{}}()) []\n"
+        ));
         let again = shaped(&kompiled);
         assert_eq!(again.text, kompiled);
         assert!(again.applied.is_empty(), "{:?}", again.applied);
