@@ -872,6 +872,16 @@ pub enum ExecError {
         /// `lang::step`), with its package's K namespace, ordered by namespace.
         matches: Vec<(String, String)>,
     },
+    /// A labelled claim whose KORE writes no modality alias (`weakAlwaysFinally`,
+    /// `weakExistsFinally`), the only place its KORE states its claim type: it states no
+    /// reachability, and calling it all-path or one-path would take a reading of the registry row
+    /// `claim-without-path-attribute` (kk:t230-claim-reading) that nothing records. krs's own
+    /// compile writes the alias on every claim, taking and listing the decided reading
+    /// `claim-all-path` where the claim's text marks no path.
+    ClaimWithoutModality {
+        /// The claim's label, as `kprove --claims` spells it.
+        label: String,
+    },
     /// `prove` on a definition without claims.
     NoClaims,
     /// `--spec-module` named an author spec module without claims (KF-041).
@@ -1159,6 +1169,15 @@ impl fmt::Display for ExecError {
                     ))
                     .collect::<Vec<_>>()
                     .join(" and ")
+            ),
+            Self::ClaimWithoutModality { label } => write!(
+                formatter,
+                "claim `{label}` writes no modality alias in its KORE, so it states no claim type; \
+                 its claim type is the registry row `{}` (kk:t230-claim-reading), and krs takes \
+                 that row's reading `{}` only where the compile wrote the all-path alias and \
+                 listed the reading on the claim",
+                k_rust::k_rust_backend::open_point::CLAIM_ALL_PATH.parameter,
+                k_rust::k_rust_backend::open_point::CLAIM_ALL_PATH.reading,
             ),
             Self::NoClaims => formatter.write_str("this definition has no claims"),
             Self::NoSpecClaims(module) => write!(
