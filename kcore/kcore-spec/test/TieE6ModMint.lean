@@ -536,7 +536,13 @@ theorem declsE_0 : (((declItems).drop 0).take 25).all inSigItems = true := by de
 theorem declsE_25 : (((declItems).drop 25).take 25).all inSigItems = true := by decide +kernel
 theorem declsE_50 : (((declItems).drop 50).take 25).all inSigItems = true := by decide +kernel
 theorem declsE_75 : (((declItems).drop 75).take 25).all inSigItems = true := by decide +kernel
-theorem declsE_100 : (((declItems).drop 100).take 25).all inSigItems = true := by decide +kernel
+private theorem declsE_100_front : ((declItems.drop 100).take 12).all inSigItems = true := by decide +kernel
+private theorem declsE_100_back : ((declItems.drop 112).take 13).all inSigItems = true := by decide +kernel
+
+theorem declsE_100 : (((declItems).drop 100).take 25).all inSigItems = true := by
+  change ((declItems.drop 100).take (12 + 13)).all inSigItems = true
+  rw [List.take_add, List.all_append, List.drop_drop, declsE_100_front, declsE_100_back]
+  rfl
 theorem declsE_125 : ((declItems).drop 125).all inSigItems = true := by decide +kernel
 
 theorem decls_in_sig : declItems.all inSigItems = true :=
