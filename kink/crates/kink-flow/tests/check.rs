@@ -19,8 +19,8 @@ use std::{
 };
 
 fn flow(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 
@@ -75,7 +75,9 @@ fn ok(ids: &[&str]) -> Vec<(String, Option<(String, String)>)> {
     ids.iter().map(|id| ((*id).to_owned(), None)).collect()
 }
 
-const CALC_K: &str = include_str!("../../../testdata/flow/calc/calc.k");
+fn calc_k() -> &'static str {
+    kink_patch::repo::repo_text("kink/testdata/flow/calc/calc.k")
+}
 
 #[test]
 fn calc_is_admitted_with_every_program_ok_and_the_document_is_exact() {
@@ -153,7 +155,7 @@ fn calc_is_admitted_with_every_program_ok_and_the_document_is_exact() {
     );
     assert_eq!(
         document["spec"]["files"],
-        serde_json::json!([{"name": "calc.k", "sha256": sha256(CALC_K.as_bytes()).to_string()}])
+        serde_json::json!([{"name": "calc.k", "sha256": sha256(calc_k().as_bytes()).to_string()}])
     );
     let programs = document["programs"].as_array().unwrap();
     assert_eq!(
@@ -292,7 +294,7 @@ fn load_and_program_file_errors_name_the_file_relatively() {
     assert!(detail.contains("missing.k"), "{detail}");
     assert!(!detail.contains(dir.to_str().unwrap()), "{detail}");
 
-    write(&dir.join("calc.k"), CALC_K);
+    write(&dir.join("calc.k"), calc_k());
     write(&dir.join("programs/one.calc"), "1 + 1\n");
     write(&dir.join("outside.calc"), "2 + 2\n");
     std::os::unix::fs::symlink(dir.join("outside.calc"), dir.join("programs/link.calc")).unwrap();
@@ -359,7 +361,7 @@ fn start_sorts_and_configuration_variables_reach_input_assembly() {
         &dir.join("vars.k"),
         "module VARS\n  imports BOOL\n  imports INT\n  imports BASIC-K\n  configuration <k> $PGM:K </k> <n> $N:Int </n>\n  rule true => false\nendmodule\n",
     );
-    write(&dir.join("calc.k"), CALC_K);
+    write(&dir.join("calc.k"), calc_k());
     write(
         &dir.join("FLOW.toml"),
         r#"[spec]
@@ -434,7 +436,7 @@ start_sort = "Int"
 fn below_floor_paths_are_refused_for_the_entry_and_every_loaded_file() {
     // The entry lies inside a below-floor conformance case directory.
     let dir = scratch("excluded").join("k-distribution/tests/regression-new/let-test/flow");
-    write(&dir.join("calc.k"), CALC_K);
+    write(&dir.join("calc.k"), calc_k());
     write(
         &dir.join("FLOW.toml"),
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n",
@@ -735,7 +737,7 @@ fn the_help_flag_answers_on_stdout() {
 /// A copy of calc whose corpus is the one program `1 + 2` (it applies `add`, never `mul`).
 fn calc_copy(name: &str) -> PathBuf {
     let dir = scratch(name);
-    write(&dir.join("calc.k"), CALC_K);
+    write(&dir.join("calc.k"), calc_k());
     write(
         &dir.join("FLOW.toml"),
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
@@ -1168,7 +1170,7 @@ fn run_parses_each_case_again_under_a_grammar_mutant() {
 fn a_grammar_mutant_that_parses_a_case_differently_is_killed_by_its_run() {
     use serde_json::json;
     let dir = scratch("run-grammar-differently");
-    write(&dir.join("calc.k"), CALC_K);
+    write(&dir.join("calc.k"), calc_k());
     write(
         &dir.join("FLOW.toml"),
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
@@ -1410,7 +1412,7 @@ fn a_rule_mutation_of_a_macro_rule_is_judged_on_its_own_expansion() {
 fn a_grammar_mutant_that_rejects_an_accepted_case_is_killed() {
     use serde_json::json;
     let dir = scratch("run-grammar-stop");
-    write(&dir.join("calc.k"), CALC_K);
+    write(&dir.join("calc.k"), calc_k());
     write(
         &dir.join("FLOW.toml"),
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
@@ -1603,7 +1605,7 @@ fn a_grammar_mutant_that_rejects_an_accepted_case_is_killed() {
 fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
     use serde_json::json;
     let digit = |literal: &str| {
-        CALC_K.replacen(
+        calc_k().replacen(
             "  syntax Exp ::= Int\n",
             &format!(
                 "  syntax Mark ::= \"(\" [token, prec(-1)]\n  syntax Digit ::= {literal}\n  syntax Exp ::= Int\n               | Digit\n"
@@ -1773,7 +1775,7 @@ fn grammar_fixtures() -> Vec<GrammarFixture> {
     let spec =
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n";
     let stop = "[stop]\nbefore = [\"CALC.add\"]\n\n";
-    let calc = ("calc.k", CALC_K);
+    let calc = ("calc.k", calc_k());
     let plus_literal = one_edit(
         "plus-literal",
         "  production = \"add\"\n  find = \"\\\"+\\\"\"\n  replace = \"\\\"plus\\\"\"",
@@ -2001,7 +2003,7 @@ fn a_projection_that_leaves_out_the_cell_a_parse_change_affects_lets_the_mutant_
     let dir = scratch("r3-steps");
     write(
         &dir.join("steps.k"),
-        include_str!("../../../testdata/flow/steps/steps.k"),
+        kink_patch::repo::repo_text("kink/testdata/flow/steps/steps.k"),
     );
     write(
         &dir.join("FLOW.toml"),
@@ -2087,7 +2089,9 @@ fn a_projection_that_leaves_out_the_cell_a_parse_change_affects_lets_the_mutant_
     );
 }
 
-const GRAMMAR_K: &str = include_str!("../../../testdata/k/grammar.k");
+fn grammar_k() -> &'static str {
+    kink_patch::repo::repo_text("kink/testdata/k/grammar.k")
+}
 
 const GRAMMAR_SET: &str = "[[mutation]]\nid = \"grammar\"\ngrammar = \"default\"\n";
 
@@ -2118,7 +2122,7 @@ fn a_generated_grammar_set_expands_into_rows_whose_ids_survive_an_edit_elsewhere
     let dir = scratch("grammar-set-check");
     // A production in a module the syntax module imports gives rows; one in the main module,
     // which the syntax module does not import, gives none.
-    let definition = GRAMMAR_K
+    let definition = grammar_k()
         .replace(
             "  rule [run]:",
             "  syntax Val ::= \"nil\" \"!\" [symbol(nil)]\n  rule [run]:",
@@ -2335,7 +2339,7 @@ fn a_grammar_set_form_with_no_row_says_why() {
 #[test]
 fn a_generated_token_narrowing_is_killed_by_the_case_it_no_longer_parses() {
     let dir = scratch("grammar-set-narrow");
-    write(&dir.join("grammar.k"), GRAMMAR_K);
+    write(&dir.join("grammar.k"), grammar_k());
     let manifest = dir.join("FLOW.toml");
     write(
         &manifest,
@@ -2419,7 +2423,7 @@ fn run_only(manifest: &Path, mutations: &Path, only: &[&str]) -> Value {
 fn a_macro_alternative_is_killed_by_an_executed_malformed_case_where_acceptance_is_decided() {
     use serde_json::json;
     let dir = scratch("grammar-set-macro");
-    write(&dir.join("grammar.k"), GRAMMAR_K);
+    write(&dir.join("grammar.k"), grammar_k());
     let manifest = dir.join("FLOW.toml");
     let flow = |stop: &str| {
         format!(
@@ -2481,7 +2485,7 @@ fn a_macro_alternative_is_killed_by_an_executed_malformed_case_where_acceptance_
 fn a_set_names_its_forms_and_their_ids_are_kept_by_an_edit_elsewhere() {
     use serde_json::json;
     let dir = scratch("grammar-set-forms");
-    write(&dir.join("grammar.k"), GRAMMAR_K);
+    write(&dir.join("grammar.k"), grammar_k());
     let manifest = dir.join("FLOW.toml");
     write(
         &manifest,
@@ -2583,7 +2587,7 @@ fn a_set_names_its_forms_and_their_ids_are_kept_by_an_edit_elsewhere() {
     // with a literal of Stmt, which kink-patch's choice index of `change-terminal` counts.
     write(
         &dir.join("grammar.k"),
-        &GRAMMAR_K.replace(
+        &grammar_k().replace(
             "module GRAMMAR-SYNTAX\n",
             "module GRAMMAR-SYNTAX\n  syntax Stmt ::= \"skip\" \"!\" [symbol(skip)]\n",
         ),
@@ -2759,7 +2763,7 @@ fn a_stale_mutation_names_the_current_text_and_the_near_labels() {
     let manifest = dir.join("FLOW.toml");
     write(
         &dir.join("calc.k"),
-        &CALC_K
+        &calc_k()
             .replace(
                 "rule [add]: I1:Int + I2:Int => I1 +Int I2",
                 "rule [add]: X1:Int + X2:Int => X1 +Int X2",
@@ -2815,11 +2819,13 @@ fn a_stale_mutation_names_the_current_text_and_the_near_labels() {
 // CF-02: definition exclusions at admission, their cause chains, and `check`'s rule that it
 // fails when a program cannot be judged on the baseline.
 
-const SCFETCH_K: &str = include_str!("../../../testdata/k/r0c/scfetch.k");
+fn scfetch_k() -> &'static str {
+    kink_patch::repo::repo_text("kink/testdata/k/r0c/scfetch.k")
+}
 
 /// The 1-based line of `scfetch.k` that holds `text`.
 fn scfetch_line(text: &str) -> u64 {
-    SCFETCH_K
+    scfetch_k()
         .lines()
         .position(|line| line.contains(text))
         .map(|index| index as u64 + 1)
@@ -2831,7 +2837,7 @@ fn scfetch_line(text: &str) -> u64 {
 /// condition skips a `bitRangeInt` operand below `andThenBool` under `notBool`. Two programs.
 fn scfetch_flow(name: &str) -> PathBuf {
     let dir = scratch(name);
-    write(&dir.join("scfetch.k"), SCFETCH_K);
+    write(&dir.join("scfetch.k"), scfetch_k());
     write(
         &dir.join("FLOW.toml"),
         "[spec]\nentry = \"scfetch.k\"\nmain_module = \"SCFETCH\"\nsyntax_module = \
@@ -4832,7 +4838,7 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
     fn a_grammar_mutant_that_accepts_a_rejected_case_is_killed_by_its_run_alone() {
         use serde_json::json;
         let dir = scratch("run-grammar-accepts");
-        write(&dir.join("calc.k"), CALC_K);
+        write(&dir.join("calc.k"), calc_k());
         let flow = |stop: &str, programs: &str| {
             format!(
                 "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
@@ -4990,7 +4996,7 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
     fn joint_grammar_and_rule_mutants_are_judged_by_the_one_judgement() {
         use serde_json::json;
         let dir = scratch("run-joint");
-        write(&dir.join("calc.k"), CALC_K);
+        write(&dir.join("calc.k"), calc_k());
         write(
             &dir.join("FLOW.toml"),
             "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
@@ -5283,7 +5289,7 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
     fn a_strictness_edit_on_imp_is_killed_by_a_run_difference() {
         use serde_json::json;
         let dir = scratch("imp-strictness");
-        write(&dir.join("imp.k"), IMP_K);
+        write(&dir.join("imp.k"), imp_k());
         write(
             &dir.join("FLOW.toml"),
             "[spec]\nentry = \"imp.k\"\nmain_module = \"IMP\"\nsyntax_module = \"IMP-SYNTAX\"\n\n\
@@ -5709,4 +5715,6 @@ fn accept_reads_its_projection_from_the_command_line() {
     }
 }
 
-const IMP_K: &str = include_str!("../../../examples/imp/imp.k");
+fn imp_k() -> &'static str {
+    kink_patch::repo::repo_text("kink/examples/imp/imp.k")
+}

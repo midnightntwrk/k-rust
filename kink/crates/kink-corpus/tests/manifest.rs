@@ -6,8 +6,8 @@ use kink_patch::{canonical_json, payload_digest};
 use serde_json::{Value, json};
 
 fn clean() -> Value {
-    serde_json::from_str(include_str!(
-        "../../../testdata/corpus/admission-v1/clean.json"
+    serde_json::from_str(kink_patch::repo::repo_text(
+        "kink/testdata/corpus/admission-v1/clean.json",
     ))
     .unwrap()
 }
@@ -35,7 +35,7 @@ fn exact_keys_canonical_bytes_and_profile() {
     let m = read(&v).unwrap();
     assert_eq!(
         m.text(),
-        include_str!("../../../testdata/corpus/admission-v1/clean.json")
+        kink_patch::repo::repo_text("kink/testdata/corpus/admission-v1/clean.json")
     );
     assert_eq!(m.value(), v);
     assert_eq!(
@@ -270,8 +270,8 @@ fn mandatory_bounds_classifier_and_refused_cases() {
         ("pattern-no-observation.json", ManifestError::PatternOracle),
     ] {
         let text = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../testdata/corpus/admission-v1")
+            kink_patch::repo::kink_root()
+                .join("testdata/corpus/admission-v1")
                 .join(file),
         )
         .unwrap();

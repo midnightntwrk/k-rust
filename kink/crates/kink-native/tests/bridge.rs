@@ -770,10 +770,7 @@ mod kink_tier {
         // unguarded `X #Or 0` at compile now, so the fixture guards both alternatives with
         // predicates that both hold at 2; the failure, the leaves and the rows below are unchanged.
         let validator = NativeValidator::bind(
-            support::load_path(
-                &std::path::Path::new(support::DIR).join("r0c/rcfdisj.k"),
-                "RCFDISJ",
-            ),
+            support::load_path(&support::dir().join("r0c/rcfdisj.k"), "RCFDISJ"),
             CompileOptions::default(),
         );
         let side = validator.compile_baseline().expect("rcfdisj.k compiles");

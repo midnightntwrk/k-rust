@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2092-nonground-start-steps.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts T and P, symbols z of T, wrap(T) and done of P, none with an attribute, each stated by
+#   a written sentence to have one value at every argument, a written sentence that no element is both a
+#   wrap-term and done, and one rewrite axiom r, wrap(X) => done.
+#   The start is wrap(Y), Y an element variable of T. At each valuation Y denotes one element y
+#   (kk:t750-element-variable (2)), and the start the one element wrap(y) (wrap's one-value sentence).
+#   The end. r's left side wrap(X) holds wrap(y) at the valuation X := y, whatever y is, so r applies at
+#   every valuation, and its right side done is one element (its one-value sentence): every element the
+#   start denotes steps to done alone (kk:t02-step-successors). done is apart from every wrap-term (the
+#   written sentence), so r's left side holds no element of it, and it is final
+#   (kk:t06-final-configuration). The run and its end are the same at every valuation and in every model,
+#   and the end holds no variable, so it states one set of states in each model: {done}. No open point is
+#   met (t02, t06 and t750 are settled).
+#   What this control tells. A start with a variable whose step does not depend on the variable's value.
+#   Before NONGROUND kore.k answered KK-WAVE0-S2-NONGROUND at the gate; a reader that read the variable as
+#   a ground constant of no sentence would also end at {done}, and one that took no step from it would
+#   end at {wrap(Y)}.
+
+[inputs]
+DEF = { "$file" = "c2092-nonground-start-steps.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2092-NONGROUND-START-STEPS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -713,15 +713,20 @@ fn string_to_base(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(base) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Scoped (GAP K2), both sites: "This radix can be anywhere between 2 and 36" bounds the
-    // inputs the conversion is described for, and the text describes the `String` it reads by
-    // the digits of the radix; a radix outside the bounds, or a text off that syntax, is an
-    // input the description does not cover, and nothing there excludes a value.
+    // No value, both sites, in every model (`Stated`). "This radix can be anywhere between 2
+    // and 36" (domains.md:1826) states the radix domain, and a radix outside it falls outside
+    // (kk:t173-string2base-sign, settled). The digits that "will be used" at each radix
+    // (:1826-1828) state the strings' domain: a string holding a character that is no digit of
+    // the radix falls outside it (kk:t466-string-int-conversions-off-syntax (8)(a), point
+    // string2base-off-digits). On the premise that the parenthetical of :1820-1822 reaches the
+    // radix conversions, which t173 takes for the optional sign, its "nonempty" places `""`
+    // outside too (t466 (8)(b), string2base-empty). Off a domain a function that is not total is
+    // "not defined" (:14-15): no value. Leading zeros are no point (t466 (9)): they are digits.
     let Some(base) = read_base(&base) else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
     Ok(parse_integer(value, base).map(int_term).map_or(
-        BuiltinResult::Bottom(Undefinedness::Undescribed),
+        BuiltinResult::Bottom(Undefinedness::Stated),
         BuiltinResult::Value,
     ))
 }
@@ -752,10 +757,14 @@ fn base_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(base) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Scoped (GAP K2): "This radix can be anywhere between 2 and 36" bounds the inputs the
-    // conversion is described for; outside them the text says nothing.
+    // No value in every model (`Stated`): "This radix can be anywhere between 2 and 36"
+    // (domains.md:1826) states the radix domain, and off it a function that is not total is "not
+    // defined" (:14-15) (kk:t466-string-int-conversions-off-syntax (6), point
+    // base2string-radix-off-range). A negative integer is inside the domain, and on the reach
+    // premise of :1820-1823 it is written with its sign (t466 (7), base2string-negative):
+    // `Base2String(-5, 2)` is "-101".
     let Some(base) = read_base(&base) else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
     let text = value.to_str_radix(base);
     if !text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
@@ -778,11 +787,14 @@ fn string_to_int(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(value) = read_string(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Scoped (GAP K2): "The String will be represented in the syntax of the `INT` module"
-    // describes the strings the conversion reads; a text off that syntax is an input the
-    // description does not cover, and nothing there excludes a value.
+    // No value in every model (`Stated`): "The String will be represented in the syntax of the
+    // `INT` module (i.e., a nonempty sequence of digits optionally prefixed by a sign)"
+    // (domains.md:1820-1822) states the strings of the conversion, a domain, and off it a
+    // function that is not total is "not defined" (:14-15)
+    // (kk:t466-string-int-conversions-off-syntax (5), point string2int-off-syntax). Leading
+    // zeros are digits of that syntax: "+007" is 7 (t466 (2), (9)).
     Ok(parse_integer(value, 10).map(int_term).map_or(
-        BuiltinResult::Bottom(Undefinedness::Undescribed),
+        BuiltinResult::Bottom(Undefinedness::Stated),
         BuiltinResult::Value,
     ))
 }
@@ -796,38 +808,45 @@ fn int_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
 }
 
 /// `chrChar` at a number that is no code point, or `ordChar` at a string that is not one code
-/// point (`at`): the open point chr-ord-off-range (kk:t174-chr-off-range). Neither is `total`
-/// in K's text, and there the text states neither a value nor that there is none; the reading
-/// `no-value` gives none, which a default-mode run takes and records
-/// (`super::absent_at_open_point`). At a symbol a definition declares `total` the declaration
-/// excludes `no-value`, and the application is a defined value left unevaluated, taking no
-/// reading (`super::at_open_point`).
-fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
-    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39); no
-    // reading states nothing here.
-    super::absent_at_open_point(
-        crate::open_point::OpenPoint::CHR_ORD_OFF_RANGE,
-        crate::open_point::NO_VALUE,
-        &[],
-        at,
-    )
+/// point: no value, settled (kk:t174-chr-off-range). The one sentence describing the two
+/// functions (domains.md:1738-1739) pairs a character, "a string containing a single code
+/// point", with the number of that code point, and the code points are the integers 0 to
+/// 0x10FFFF. So the integers `chrChar` converts are the numbers of characters, and the strings
+/// `ordChar` converts are the characters: an argument outside is off the function's domain,
+/// where the prelude says a function that is not total is "not defined" (domains.md:14-15), no
+/// value in every model (`Undefinedness::Stated`). No reading is taken or recorded, and no run
+/// stops at a hook here, in either mode. At a symbol a definition declares `total` the
+/// declaration contradicts the text there, and the application is `\bottom` as at every
+/// `\bottom` the text states.
+fn off_the_characters() -> HookResult<BuiltinResult> {
+    Ok(BuiltinResult::Bottom(Undefinedness::Stated))
 }
 
+/// The reading of string-surrogate-code-points (kk:t802-string-surrogate-characters) under
+/// which `chrChar` at a surrogate's number has no value, checked against the registry when
+/// the build evaluates it.
+const SCALAR_VALUES_ONLY: crate::open_point::ParameterReading = crate::open_point::ParameterReading::at(
+    crate::open_point::OpenPoint::STRING_SURROGATE_CODE_POINTS,
+    crate::open_point::SCALAR_VALUES_ONLY,
+);
+
 /// `chrChar(N)` is the string of the one code point N. A number outside the code points
-/// `[0, 0x10FFFF]` is no character: the open point [`off_the_characters`].
+/// `[0, 0x10FFFF]` is no character: no value, [`off_the_characters`].
 ///
-/// A surrogate's number (U+D800 to U+DFFF) is the open point chrchar-surrogate-number
-/// (kk:t712-chrchar-surrogate), default `no-value`: chrChar(N) is the character whose number is
-/// N, and under string-surrogate-code-points' default `scalar-values-only` no character has a
-/// surrogate's number, so the case is [`off_the_characters`]'s, a number that is no character's,
-/// and is answered as it is. `STRING.chr` is not `total`, so no value is excluded there: a
-/// default-mode run takes `no-value`, records it and gives `\bottom`, which every model of that
-/// reading gives (`Undefinedness::Stated`, as at [`off_the_characters`]); a strict run stops
-/// there, and work that must hold in every reading leaves the application unevaluated
-/// (`super::absent_at_open_point`). At a symbol a definition declares `total` the declaration
-/// excludes `no-value`, and every reading it leaves gives the application a value: it is left
-/// unevaluated, defined, nothing rests on the point, and no reading is taken or recorded and no
-/// run stops, in either mode (`super::at_open_points`'s total rule), as at chr-ord-off-range.
+/// A surrogate's number (U+D800 to U+DFFF) is a code point's, and whether a String holds that
+/// code point is the open point string-surrogate-code-points (kk:t802-string-surrogate-characters;
+/// kk:t712-chrchar-surrogate's readings are its readings, same_as). chrChar(N) is the character
+/// whose number is N. Under the default `scalar-values-only` no String holds a surrogate, so no
+/// character has the number and the application has no value, which every model of that
+/// reading gives (`Undefinedness::Stated`); under `surrogates-are-characters` it is the String of
+/// the one code point, which KORE cannot write and krust does not compute. `STRING.chr` is not
+/// `total`, so no value is excluded there: a default-mode run takes `scalar-values-only`, records
+/// it and gives `\bottom`; a strict run stops there, and work that must hold in every reading
+/// leaves the application unevaluated (`super::absent_at_open_point`). At a symbol a definition
+/// declares `total` the declaration excludes `scalar-values-only`'s no value there, and the
+/// reading it leaves gives the application a value: it is left unevaluated, defined, nothing
+/// rests on the point, and no reading is taken or recorded and no run stops, in either mode
+/// (`super::at_open_points`'s total rule).
 fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.chr", arguments, 1)?;
     // A symbolic code point may be valid on some instances and invalid on others.
@@ -835,25 +854,25 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::NotApplicable);
     };
     let Some(value) = value.to_u32().filter(|value| *value <= 0x10ffff) else {
-        return off_the_characters(&arguments[0]);
+        return off_the_characters();
     };
     if let Some(character) = char::from_u32(value) {
         // One code point, a character above U+00FF as one below it
         // (kk:t713-string-code-point-above-255, settled).
         return Ok(BuiltinResult::Value(string_term(character.to_string())));
     }
-    // `surrogate-string` states a value KORE cannot write, which krust does not compute: the
-    // application left unevaluated is its answer. No reading states nothing here.
+    // `surrogates-are-characters` states a value KORE cannot write, which krust does not
+    // compute: the application left unevaluated is its answer. No reading states nothing here.
     super::absent_at_open_point(
-        crate::open_point::OpenPoint::CHRCHAR_SURROGATE_NUMBER,
-        crate::open_point::NO_VALUE,
+        crate::open_point::OpenPoint::STRING_SURROGATE_CODE_POINTS,
+        SCALAR_VALUES_ONLY.reading,
         &[],
         &arguments[0],
     )
 }
 
-/// `ordChar(S)` is the number of the one code point of S. A string of any other length is the
-/// open point [`off_the_characters`].
+/// `ordChar(S)` is the number of the one code point of S. A string of any other length is no
+/// character: no value, [`off_the_characters`].
 fn ord(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.ord", arguments, 1)?;
     let Some(value) = read_string(&arguments[0]) else {
@@ -861,7 +880,7 @@ fn ord(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     let mut characters = value.chars();
     let (Some(character), None) = (characters.next(), characters.next()) else {
-        return off_the_characters(&arguments[0]);
+        return off_the_characters();
     };
     // The number of the one code point, above U+00FF as below it
     // (kk:t713-string-code-point-above-255, settled).
@@ -1054,6 +1073,37 @@ fn described_text(text: &str) -> String {
 /// range there is no conversion the definition describes, and the application is undefined.
 fn read_base(base: &BigInt) -> Option<u32> {
     base.to_u32().filter(|base| (2..=36).contains(base))
+}
+
+/// The kk entry that settles the no value a `STRING` hook states at `arguments`
+/// (`Undefinedness::Stated`), the one each producing site above cites: kk:t174-chr-off-range
+/// for `chrChar` off the code points and `ordChar` off one code point
+/// ([`off_the_characters`]); kk:t466-string-int-conversions-off-syntax for `String2Int` off
+/// INT's syntax, `String2Base` off its radix's digits and `Base2String` at a radix outside
+/// `2..36` (its points string2int-off-syntax, string2base-off-digits, string2base-empty and
+/// base2string-radix-off-range); kk:t173-string2base-sign for `String2Base` at a radix outside
+/// `2..36` (its point string2base-radix-off-range). `None` for any other hook. Only read where
+/// the hook stated no value at those arguments (a `total` symbol's contradicted claim,
+/// `simplify::ContradictedTotal::hook_entry`).
+pub(crate) fn stated_no_value_entry(hook: &str, arguments: &[Term]) -> Option<&'static str> {
+    match hook {
+        "STRING.chr" | "STRING.ord" => Some("kk:t174-chr-off-range"),
+        "STRING.string2int" | "STRING.base2string" => {
+            Some("kk:t466-string-int-conversions-off-syntax")
+        }
+        "STRING.string2base" => {
+            let radix_off_range = arguments
+                .get(1)
+                .and_then(read_int)
+                .is_some_and(|base| read_base(&base).is_none());
+            Some(if radix_off_range {
+                "kk:t173-string2base-sign"
+            } else {
+                "kk:t466-string-int-conversions-off-syntax"
+            })
+        }
+        _ => None,
+    }
 }
 
 fn saturating_i64(value: &BigInt) -> i64 {
@@ -1403,8 +1453,137 @@ mod tests {
         }
         assert_eq!(
             evaluate("STRING.string2int", vec![string_term("4x")]),
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
+            BuiltinResult::Bottom(Undefinedness::Stated)
         );
+    }
+
+    /// kk:t466-string-int-conversions-off-syntax and kk:t173-string2base-sign, the settled points
+    /// of `String2Int`, `String2Base` and `Base2String`: off the domain a sentence states, no
+    /// value in every model (`Stated`, so no `outside-domain` class), and inside it the value the
+    /// text gives, in either reading mode with no reading taken. String2Int off INT's syntax
+    /// (t466 (5)), Base2String at a radix outside 2 to 36 (6), String2Base off the radix's digits
+    /// (8)(a), of the empty string (8)(b) and at a radix outside 2 to 36 (t173); Base2String of a
+    /// negative integer is the signed numeral (t466 (7)); a leading 0 is a digit (t466 (2), (9)).
+    ///
+    /// Moved: each no-value case was `Undescribed`, one model's `\bottom` of class
+    /// `outside-domain`, at the pending rows string-to-int-off-syntax and
+    /// radix-conversion-off-domain (cause: the catalogue settles their points, so no row comes).
+    #[test]
+    fn the_settled_integer_conversion_points_give_the_texts_answer_and_no_class() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::builtin::{HookOutcome, chosen_value};
+        use crate::open_point::ReadingMode;
+        let no_value = [
+            ("STRING.string2int", vec![string_term("abc")]),
+            ("STRING.string2int", vec![string_term("")]),
+            ("STRING.string2int", vec![string_term(" 7")]),
+            ("STRING.string2int", vec![string_term("7.0")]),
+            (
+                "STRING.base2string",
+                vec![int_term(5.into()), int_term(1.into())],
+            ),
+            (
+                "STRING.base2string",
+                vec![int_term(5.into()), int_term(37.into())],
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("12"), int_term(2.into())],
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("g"), int_term(16.into())],
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term(""), int_term(10.into())],
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("1"), int_term(1.into())],
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("1"), int_term(37.into())],
+            ),
+        ];
+        let values = [
+            (
+                "STRING.base2string",
+                vec![int_term((-5).into()), int_term(2.into())],
+                string_term("-101"),
+            ),
+            (
+                "STRING.base2string",
+                vec![int_term(5.into()), int_term(2.into())],
+                string_term("101"),
+            ),
+            (
+                "STRING.string2int",
+                vec![string_term("7")],
+                int_term(7.into()),
+            ),
+            (
+                "STRING.string2int",
+                vec![string_term("+007")],
+                int_term(7.into()),
+            ),
+            (
+                "STRING.string2int",
+                vec![string_term("-0")],
+                int_term(0.into()),
+            ),
+            (
+                "STRING.string2int",
+                vec![string_term("-12")],
+                int_term((-12).into()),
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("-10"), int_term(2.into())],
+                int_term((-2).into()),
+            ),
+            (
+                "STRING.string2base",
+                vec![string_term("0101"), int_term(2.into())],
+                int_term(5.into()),
+            ),
+        ];
+        let cases =
+            no_value
+                .into_iter()
+                .map(|(hook, arguments)| {
+                    (
+                        hook,
+                        arguments,
+                        BuiltinResult::Bottom(Undefinedness::Stated),
+                    )
+                })
+                .chain(values.into_iter().map(|(hook, arguments, value)| {
+                    (hook, arguments, BuiltinResult::Value(value))
+                }));
+        for (hook, arguments, expected) in cases {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let (result, readings) =
+                    in_mode(mode, || super::evaluate(hook, &arguments, declared(None)))
+                        .unwrap_or_else(|point| {
+                            panic!("{hook} {arguments:?} {mode:?}: stopped at {point:?}")
+                        });
+                assert_eq!(result, expected, "{hook} {arguments:?} {mode:?}");
+                assert!(readings.is_empty(), "{hook} {arguments:?} {mode:?}");
+            }
+            let outcome = match &expected {
+                BuiltinResult::Value(value) => HookOutcome::Value(value),
+                _ => HookOutcome::Bottom(Undefinedness::Stated),
+            };
+            for total in [false, true] {
+                assert_eq!(
+                    chosen_value(hook, &arguments, outcome, total),
+                    None,
+                    "{hook} {arguments:?} total={total}"
+                );
+            }
+        }
     }
 
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: a result of
@@ -1605,52 +1784,70 @@ mod tests {
         }
     }
 
-    /// kk:t174-chr-off-range: `ordChar` of a string that is not one code point (`"ab"`, `""`) and
-    /// `chrChar` of a number that is no code point (-1, 0x110000) are the open point
-    /// chr-ord-off-range: a strict run stops there, and a default-mode run takes `no-value`,
-    /// records it, and gives no value. At a symbol declared `total` it is no point. `chrChar` of
-    /// a surrogate's number (kk:t712-chrchar-surrogate, default `no-value`) is answered the same
-    /// way at its own point, chrchar-surrogate-number. Moved: at a `total` symbol a strict run
-    /// stopped at chrchar-surrogate-number (cause: ruling a8, that the case is answered exactly
-    /// as chr-ord-off-range is, so nothing rests on the point where `total` excludes `no-value`).
+    /// kk:t174-chr-off-range, settled: `ordChar` of a string that is not one code point (`"ab"`,
+    /// `""`) and `chrChar` of a number that is no code point (-1, 0x110000) have no value, in
+    /// both modes and outside a run's scope, with no reading and no stop; at a symbol declared
+    /// `total` too, the declaration contradicting the text there. `chrChar` of a surrogate's
+    /// number is the point string-surrogate-code-points (kk:t802-string-surrogate-characters,
+    /// kk:t712-chrchar-surrogate its alias): a strict run stops there, and a default-mode run
+    /// takes `scalar-values-only`, records it, and gives no value; at a `total` symbol it is no
+    /// point. Moved: off the code points was the registry row of kk:t174, where a strict run
+    /// stopped and a default-mode run recorded `no-value`, and at a `total` symbol the
+    /// application was left unevaluated, defined (cause: CHRROWS, kk:t174 settled). Moved: a
+    /// surrogate's number was kk:t712's own row, default `no-value` (cause: CHRROWS, t712's
+    /// readings t802's).
     #[test]
-    fn a_conversion_off_the_characters_is_the_point_chr_ord_off_range() {
+    fn a_conversion_off_the_characters_has_no_value() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
-        use crate::open_point::{NO_VALUE, OpenPoint, ReadingMode};
-        let point = OpenPoint::CHR_ORD_OFF_RANGE;
+        use crate::open_point::{OpenPoint, ReadingMode};
         let stated = BuiltinResult::Bottom(Undefinedness::Stated);
-        for text in ["ab", ""] {
-            assert_reads(point, NO_VALUE, &stated, || {
-                super::evaluate("STRING.ord", &[string_term(text)], declared(None))
-            });
-        }
-        for number in [-1, 0x110000] {
-            assert_reads(point, NO_VALUE, &stated, || {
-                super::evaluate("STRING.chr", &[int_term(number.into())], declared(None))
-            });
-        }
-        // A surrogate's number, the point chrchar-surrogate-number, is answered alike.
-        for number in [0xd800, 0xdfff] {
-            assert_reads(
-                OpenPoint::CHRCHAR_SURROGATE_NUMBER,
-                NO_VALUE,
-                &stated,
-                || super::evaluate("STRING.chr", &[int_term(number.into())], declared(None)),
-            );
-        }
-        // At a symbol declared `total` (the application's scope, `crate::builtin::Application`)
-        // the declaration excludes `no-value`, and every reading it leaves gives an unnamed
-        // value: defined, unevaluated, in both modes, with no reading.
         let total = Declaration {
             result_sort: None,
             facts: None,
             total: true,
         };
-        for (hook, argument) in [
+        let off: Vec<(&str, Term)> = vec![
             ("STRING.ord", string_term("ab")),
+            ("STRING.ord", string_term("")),
             ("STRING.chr", int_term((-1).into())),
-            ("STRING.chr", int_term(0xd800.into())),
-        ] {
+            ("STRING.chr", int_term(0x110000.into())),
+        ];
+        for (hook, argument) in &off {
+            let arguments = std::slice::from_ref(argument);
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || super::evaluate(hook, arguments, declared(None))),
+                    Ok((stated.clone(), vec![])),
+                    "{hook} {argument:?} {mode:?}"
+                );
+                assert_eq!(
+                    in_mode(mode, || {
+                        let _application = crate::builtin::Application::enter(true, arguments);
+                        super::evaluate(hook, arguments, total)
+                    }),
+                    Ok((stated.clone(), vec![])),
+                    "total {hook} {argument:?} {mode:?}"
+                );
+            }
+            assert_eq!(
+                super::evaluate(hook, arguments, declared(None)).ok(),
+                Some(stated.clone()),
+                "{hook} {argument:?} outside a run"
+            );
+        }
+        // A surrogate's number, the point string-surrogate-code-points.
+        for number in [0xd800, 0xdfff] {
+            assert_reads(
+                OpenPoint::STRING_SURROGATE_CODE_POINTS,
+                crate::open_point::SCALAR_VALUES_ONLY,
+                &stated,
+                || super::evaluate("STRING.chr", &[int_term(number.into())], declared(None)),
+            );
+        }
+        // At a symbol declared `total` (the application's scope, `crate::builtin::Application`)
+        // the declaration excludes `scalar-values-only`'s no value, and the reading it leaves
+        // gives an unnamed value: defined, unevaluated, in both modes, with no reading.
+        for (hook, argument) in [("STRING.chr", int_term(0xd800.into()))] {
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 assert!(
                     matches!(
@@ -2207,14 +2404,13 @@ mod tests {
         }
     }
 
-    /// A number outside the code points is no character: outside a run's scope, `chrChar` of one
-    /// is withheld as `Unspecified`, the open point chr-ord-off-range taking no reading
-    /// (`a_conversion_off_the_characters_is_the_point_chr_ord_off_range`). A surrogate's number
-    /// is the open point chrchar-surrogate-number, so outside a run's scope `chrChar` of one
+    /// A number outside the code points is no character: `chrChar` of one has no value, outside a
+    /// run's scope as in it (`a_conversion_off_the_characters_has_no_value`). A surrogate's number
+    /// is the open point string-surrogate-code-points, so outside a run's scope `chrChar` of one
     /// stays unevaluated as `Unspecified`, taking no reading.
     /// `ordChar(chrChar(N)) == N` wherever `chrChar(N)` is computed.
     #[test]
-    fn chr_of_a_surrogate_or_a_non_code_point_is_unspecified() {
+    fn chr_of_a_surrogate_is_unspecified_and_of_a_non_code_point_has_no_value() {
         for code_point in [0xd800, 0xdbff, 0xdc00, 0xdfff] {
             assert!(
                 matches!(
@@ -2237,16 +2433,12 @@ mod tests {
                 "ordChar(chrChar({code_point}))"
             );
         }
-        // Moved by chr-ord-off-range (kk:t174-chr-off-range): no longer a silent `\bottom`.
+        // Moved: withheld as `Unspecified` while kk:t174 was a registry row; no value since it
+        // is settled (cause: CHRROWS).
         for code_point in [-1, 0x110000] {
-            assert!(
-                matches!(
-                    evaluate("STRING.chr", vec![int_term(code_point.into())]),
-                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                        defined: false,
-                        ..
-                    })
-                ),
+            assert_eq!(
+                evaluate("STRING.chr", vec![int_term(code_point.into())]),
+                BuiltinResult::Bottom(Undefinedness::Stated),
                 "chrChar({code_point})"
             );
         }
@@ -2257,8 +2449,8 @@ mod tests {
     }
 
     /// The code point a `\xNN` escape writes is U+00NN, whose number is the escape's; a string
-    /// of more or fewer than one code point is the open point chr-ord-off-range, withheld outside
-    /// a run's scope.
+    /// of more or fewer than one code point is no character, and `ordChar` of it has no value
+    /// (kk:t174-chr-off-range, settled).
     #[test]
     fn ord_of_an_escaped_code_point_is_its_value() {
         for (literal, expected) in [(r#""\xe9""#, 233), (r#""\x80""#, 128), (r#""\xff""#, 255)] {
@@ -2273,17 +2465,13 @@ mod tests {
             evaluate("STRING.ord", vec![string_term("é")]),
             BuiltinResult::Value(int_term(BigInt::from(233)))
         );
-        // Moved by chr-ord-off-range (kk:t174-chr-off-range): no longer an `outside-domain`
-        // `\bottom`.
+        // Moved: withheld as `Unspecified` while kk:t174 was a registry row, and an
+        // `outside-domain` `\bottom` before that; a stated no value since it is settled (cause:
+        // CHRROWS).
         for text in ["\u{ff}\u{fe}", "\u{ff}a", ""] {
-            assert!(
-                matches!(
-                    evaluate("STRING.ord", vec![string_term(text)]),
-                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                        defined: false,
-                        ..
-                    })
-                ),
+            assert_eq!(
+                evaluate("STRING.ord", vec![string_term(text)]),
+                BuiltinResult::Bottom(Undefinedness::Stated),
                 "ordChar({text:?})"
             );
         }
@@ -2504,8 +2692,10 @@ mod tests {
     }
 
     /// The radix "can be anywhere between 2 and 36" (`domains.md`), and both hooks are partial:
-    /// outside that range the description covers no conversion, in either direction, and the
-    /// evaluator's answer is `\bottom`, one model's (`Undescribed`; GAP K2).
+    /// that sentence states the radix domain, and outside it, in either direction, the
+    /// application has no value in every model (`Stated`; kk:t173-string2base-sign,
+    /// kk:t466-string-int-conversions-off-syntax (6)). Moved: it was `Undescribed`, one model's
+    /// `\bottom` (GAP K2), before the catalogue settled the points.
     #[test]
     fn bases_outside_two_through_thirty_six_are_undefined() {
         for (hook, value) in [
@@ -2515,7 +2705,7 @@ mod tests {
             for base in [-2_i64, 0, 1, 37, 1 << 40] {
                 assert_eq!(
                     evaluate(hook, vec![value.clone(), int_term(base.into())]),
-                    BuiltinResult::Bottom(Undefinedness::Undescribed),
+                    BuiltinResult::Bottom(Undefinedness::Stated),
                     "{hook} base {base}"
                 );
             }
@@ -2532,7 +2722,9 @@ mod tests {
     }
 
     /// `String2Int` reads an optional sign and decimal digits, and `String2Base` the digits of
-    /// its base in either case; a `_` separator is neither, so such strings are undefined.
+    /// its base in either case; a `_` separator is neither, so such strings have no value in
+    /// every model (`Stated`; kk:t466-string-int-conversions-off-syntax (5), (8)). Moved: they
+    /// were `Undescribed` before the catalogue settled the points.
     #[test]
     fn integer_conversions_accept_only_signed_digits() {
         let to_int = |text: &str| evaluate("STRING.string2int", vec![string_term(text)]);
@@ -2551,17 +2743,17 @@ mod tests {
         for text in ["1_0", "1_", "_1", "-_1", "", "+", "-", "+-1", " 1", "1e3"] {
             assert_eq!(
                 to_int(text),
-                BuiltinResult::Bottom(Undefinedness::Undescribed),
+                BuiltinResult::Bottom(Undefinedness::Stated),
                 "{text:?}"
             );
         }
         assert_eq!(
             to_base("f_f", 16),
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
+            BuiltinResult::Bottom(Undefinedness::Stated)
         );
         assert_eq!(
             to_base("12", 2),
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
+            BuiltinResult::Bottom(Undefinedness::Stated)
         );
         // A radix numeral carries the sign of `String2Int`'s syntax, so that `String2Base` reads
         // back every `Base2String`, negative ones included.
@@ -2576,7 +2768,7 @@ mod tests {
         for text in ["+", "-", "+-1", "--1", "1-"] {
             assert_eq!(
                 to_base(text, 16),
-                BuiltinResult::Bottom(Undefinedness::Undescribed),
+                BuiltinResult::Bottom(Undefinedness::Stated),
                 "{text:?}"
             );
         }

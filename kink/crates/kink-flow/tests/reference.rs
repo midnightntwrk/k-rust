@@ -157,7 +157,7 @@ fn every_renamed_key_is_refused_with_its_row() {
 
 /// The key lists of every `known_keys(table, prefix, &[..])` call in the readers' source.
 fn source_key_lists() -> Vec<Vec<String>> {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let src = kink_patch::repo::kink_crate("kink-flow").join("src");
     let mut lists = Vec::new();
     let mut files = vec![src];
     while let Some(path) = files.pop() {

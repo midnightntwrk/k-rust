@@ -1407,13 +1407,16 @@ mod tests {
     /// relayed by a8 2026-11-28) is no registry decision: it is not decided, so a proof resting
     /// on it is not saved and a run that takes it warns of it. The row's own `rest` is decided.
     ///
-    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, chrchar-surrogate-number
+    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, kk:t712's former row
     /// and replace-empty-needle gave `rest` with krust's pick; the value krust computed there is
     /// now each row's default, decided and no pick, and find-negative-index is no row (cause:
     /// KCore's rel51). Moved: replaceat-empty-off-range gave `rest` with krust's picks `letter`
     /// and `unspecified`; it is decided `description`, and `letter` is no decision (cause:
     /// KCore's rel44a). Moved: string-count-overlapping-occurrences gave `rest` with krust's pick
     /// `left-to-right`, now the row's default, decided and no pick (cause: KCore's rel64).
+    /// Moved: kk:t712's row is gone, its readings t802's, and krust's no value at `chrChar` of
+    /// a surrogate's number is string-surrogate-code-points' default `scalar-values-only`,
+    /// decided and no pick (cause: CHRROWS).
     #[test]
     fn krust_picks_at_rest_rows_are_not_decided() {
         for (parameter, pick) in [
@@ -1444,7 +1447,7 @@ mod tests {
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),
             ("count-empty-needle", "description"),
-            ("chrchar-surrogate-number", "no-value"),
+            ("string-surrogate-code-points", "scalar-values-only"),
             ("replace-empty-needle", "description"),
             ("string-count-overlapping-occurrences", "left-to-right"),
         ] {

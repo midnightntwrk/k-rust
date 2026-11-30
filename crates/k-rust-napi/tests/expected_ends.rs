@@ -259,6 +259,51 @@ fn malformed_unwritable_end_is_refused() {
     );
 }
 
+/// An `undetermined` end gives its entry as its one id and no `sort`; a control block of that end
+/// gives the same.
+#[test]
+fn undetermined_end_gives_its_entry() {
+    assert_eq!(
+        ends("[ruling.kore.end]\nundetermined = { entry = \"kk:t423-models-disagree\" }\n"),
+        json!([strict("undetermined", &["kk:t423-models-disagree"], &[])])
+    );
+    let control_text = "[[end]]\nundetermined = { entry = \"kk:t423-models-disagree\" }\n";
+    assert_eq!(
+        control(control_text, &[]),
+        json!({
+            "hypotheses": null,
+            "kind": "undetermined",
+            "ids": ["kk:t423-models-disagree"],
+            "finals": 0,
+        })
+    );
+    assert_eq!(
+        control_entry_ends(control_text),
+        json!([strict("undetermined", &["kk:t423-models-disagree"], &[])])
+    );
+}
+
+/// An `undetermined` end is a table of exactly `entry`, a string.
+#[test]
+fn malformed_undetermined_end_is_refused() {
+    assert_error(
+        "[ruling.kore.end]\nundetermined = \"kk:t423-models-disagree\"\n",
+        &["undetermined is a string", "not a table of entry"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nundetermined = {}\n",
+        &["undetermined has no entry"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nundetermined = { entry = \"kk:t1-a\", sort = \"SortMap{}\" }\n",
+        &["undetermined has the unknown key \"sort\""],
+    );
+    assert_error(
+        "[ruling.kore.end]\nundetermined = { entry = 7 }\n",
+        &["undetermined.entry", "not a string"],
+    );
+}
+
 #[test]
 fn default_end_is_a_second_record_under_its_readings() {
     let text = r#"

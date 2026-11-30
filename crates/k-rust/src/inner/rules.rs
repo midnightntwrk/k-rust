@@ -53,7 +53,8 @@ use super::config::{
 };
 use super::location::{locate_ambiguity_places, span_location};
 use super::parser::{
-    Grammar, ParseError, checked_sort_inference_requested, field_projection_productions,
+    Grammar, ParseError, RefusedAmbiguity, checked_sort_inference_requested,
+    collect_refused_ambiguities, field_projection_productions, z3_required_listing_requested,
 };
 use super::sort_universe::{
     CastTarget, GrammarSort, RULE_BRACKET_SEED_ORDER, RULE_CAST_SEED_ORDER, RULE_GRAMMAR,
@@ -80,6 +81,9 @@ pub enum RuleError {
         source: Option<String>,
         location: Option<Location>,
     },
+    /// Under `KRUST_TYPE_INFERENCE_MODE=list`: every rule-like sentence of the definition whose
+    /// parse needs Z3 sort inference, in definition order.
+    Z3InferenceRequired(Vec<Z3RequiredSentence>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -89,6 +93,100 @@ pub struct RuleParseError {
     pub source: Option<String>,
     pub location: Option<Location>,
     pub error: ParseError,
+}
+
+/// A rule-like sentence whose parse needs Z3 sort inference, as
+/// `KRUST_TYPE_INFERENCE_MODE=list` lists it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Z3RequiredSentence {
+    pub module: String,
+    pub sentence_type: String,
+    pub source: Option<String>,
+    pub location: Option<Location>,
+    pub label: Option<String>,
+    /// The ambiguous nodes of each forest the portable decision refused while parsing it.
+    pub ambiguities: Vec<Z3RequiredAmbiguity>,
+    /// The refusal that failed the parse, in a build without Z3 inference, when no refused
+    /// ambiguity explains it (a parse with parametric sorts the portable inference refuses).
+    pub refusal: Option<String>,
+}
+
+/// An ambiguous node the portable sort inference does not decide.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Z3RequiredAmbiguity {
+    pub location: Option<Location>,
+    /// The root of each alternative: its result sort, and its label when it has one.
+    pub alternatives: Vec<String>,
+    pub z3_pick: Z3Pick,
+}
+
+/// What Z3 sort inference keeps at a [`Z3RequiredAmbiguity`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Z3Pick {
+    /// The build has no Z3 inference.
+    Unavailable,
+    /// The alternatives Z3 keeps at the node; empty when the node has no span of its own to
+    /// find them by.
+    Kept(Vec<String>),
+    /// Z3 rejected the forest, with this diagnostic.
+    Rejected(String),
+}
+
+impl fmt::Display for Z3RequiredSentence {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_place(formatter, self.source.as_deref(), self.location)?;
+        write!(formatter, "{}", self.sentence_type)?;
+        if let Some(label) = &self.label {
+            write!(formatter, " [{label}]")?;
+        }
+        write!(formatter, " in module {:?}", self.module)?;
+        if let Some(refusal) = &self.refusal
+            && self.ambiguities.is_empty()
+        {
+            write!(formatter, ": {refusal}")?;
+        }
+        for ambiguity in &self.ambiguities {
+            formatter.write_str("\n    ambiguous node at ")?;
+            write_place(formatter, self.source.as_deref(), ambiguity.location)?;
+            write!(
+                formatter,
+                "alternatives {}; ",
+                ambiguity.alternatives.join(" | ")
+            )?;
+            match &ambiguity.z3_pick {
+                Z3Pick::Unavailable => {
+                    formatter.write_str("Z3 pick unknown: this build has no Z3 inference")
+                }
+                Z3Pick::Kept(kept) if kept.is_empty() => {
+                    formatter.write_str("Z3 pick not located at this node")
+                }
+                Z3Pick::Kept(kept) => write!(formatter, "Z3 picks {}", kept.join(" | ")),
+                Z3Pick::Rejected(rejection) => write!(formatter, "Z3 rejects it: {rejection}"),
+            }?;
+        }
+        Ok(())
+    }
+}
+
+fn write_place(
+    formatter: &mut fmt::Formatter<'_>,
+    source: Option<&str>,
+    location: Option<Location>,
+) -> fmt::Result {
+    match (source, location) {
+        (Some(source), Some(location)) => write!(
+            formatter,
+            "{source}:{}:{}: ",
+            location.start_line, location.start_column
+        ),
+        (Some(source), None) => write!(formatter, "{source}: "),
+        (None, Some(location)) => write!(
+            formatter,
+            "{}:{}: ",
+            location.start_line, location.start_column
+        ),
+        (None, None) => Ok(()),
+    }
 }
 
 impl fmt::Display for RuleError {
@@ -132,6 +230,18 @@ impl fmt::Display for RuleError {
                 formatter,
                 "{sentence_type} in module {module:?} cannot contain an ensures clause"
             ),
+            Self::Z3InferenceRequired(sentences) => {
+                write!(
+                    formatter,
+                    "{} rule-like sentence(s) need Z3 sort inference \
+                     (KRUST_TYPE_INFERENCE_MODE=list):",
+                    sentences.len()
+                )?;
+                for sentence in sentences {
+                    write!(formatter, "\n  {sentence}")?;
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -183,10 +293,13 @@ pub(crate) fn resolve_rule_bubbles_with_resolved(
     let mut parse_seconds = 0.0;
     let mut transformed = definition.clone();
     let main = resolved.main_module_id();
+    // A listing load records what each parse refuses, and a cached parse records nothing.
+    let listing = z3_required_listing_requested();
+    let mut z3_required = Vec::new();
     // A checked load compares the portable and the Z3 inference on every parse, so it never
     // takes a parse from the cache.
     let cache = bubble_cache::current_cache().filter(|cache| {
-        let checked = checked_sort_inference_requested();
+        let checked = checked_sort_inference_requested() || listing;
         if checked {
             cache.note_bypassed();
         }
@@ -243,16 +356,50 @@ pub(crate) fn resolve_rule_bubbles_with_resolved(
                 .as_deref()
                 .zip(grammar_key)
                 .map(|(cache, grammar)| (cache, grammar, &mut load_state));
-            let parsed = parse_rule_like_sentence_cached(
-                &grammar,
-                &module.name,
-                sentence_type,
-                contents,
-                attributes.clone(),
-                cached,
-            );
+            let parse = || {
+                parse_rule_like_sentence_cached(
+                    &grammar,
+                    &module.name,
+                    sentence_type,
+                    contents,
+                    attributes.clone(),
+                    cached,
+                )
+            };
+            let (parsed, refused) = if listing {
+                collect_refused_ambiguities(parse)
+            } else {
+                (parse(), Vec::new())
+            };
             if let Some(started) = parse_started {
                 parse_seconds += started.elapsed().as_secs_f64();
+            }
+            if listing {
+                // A sentence that needs Z3 is listed, and when its parse failed (the refusal
+                // itself, or Z3's rejection of a refused forest) it is left a bubble: the load
+                // fails with the list after its last sentence.
+                let skip = parsed.is_err() && !refused.is_empty();
+                let refusal = match &parsed {
+                    Err(RuleError::Parse(error))
+                        if matches!(error.error, ParseError::Z3InferenceRequired { .. }) =>
+                    {
+                        Some(error.error.to_string())
+                    }
+                    _ => None,
+                };
+                if refusal.is_some() || !refused.is_empty() {
+                    z3_required.push(z3_required_sentence(
+                        &module.name,
+                        sentence_type,
+                        contents,
+                        attributes,
+                        refused,
+                        refusal.clone(),
+                    ));
+                }
+                if skip || refusal.is_some() {
+                    continue;
+                }
             }
             *crate::definition::sentence_mut(sentence) = parsed?;
         }
@@ -270,11 +417,52 @@ pub(crate) fn resolve_rule_bubbles_with_resolved(
             depth: 1,
         });
     }
+    if !z3_required.is_empty() {
+        return Err(RuleError::Z3InferenceRequired(z3_required));
+    }
 
     let resolved = resolved
         .update(definition, &transformed)
         .map_err(RuleError::Definition)?;
     Ok((transformed, resolved))
+}
+
+/// The listing entry of a rule-like sentence whose parse refused the forests `refused`, or,
+/// with `refusal`, failed for want of Z3 inference.
+fn z3_required_sentence(
+    module: &str,
+    sentence_type: &str,
+    contents: &str,
+    attributes: &Attributes,
+    refused: Vec<RefusedAmbiguity>,
+    refusal: Option<String>,
+) -> Z3RequiredSentence {
+    let mut ambiguities: Vec<Z3RequiredAmbiguity> = Vec::new();
+    for ambiguity in refused {
+        let ambiguity = Z3RequiredAmbiguity {
+            location: ambiguity
+                .span
+                .and_then(|span| span_location(attributes, contents, span)),
+            alternatives: ambiguity.alternatives,
+            z3_pick: ambiguity.z3_pick,
+        };
+        // A sentence parsed more than once (`Grammar::infer_without_structural_preference`)
+        // can refuse one node twice.
+        if !ambiguities.contains(&ambiguity) {
+            ambiguities.push(ambiguity);
+        }
+    }
+    Z3RequiredSentence {
+        module: module.to_owned(),
+        sentence_type: sentence_type.to_owned(),
+        source: attributes.source().map(str::to_owned),
+        location: attributes.location(),
+        label: attributes
+            .label(AttributeKey::Label)
+            .map(|label| label.to_string()),
+        ambiguities,
+        refusal,
+    }
 }
 
 /// The grammar that parses the rule-like sentences of `module`.

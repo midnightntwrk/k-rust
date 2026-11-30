@@ -13,7 +13,6 @@
 #[path = "../../../testdata/k/support.rs"]
 mod support;
 
-use std::path::Path;
 use std::time::Duration;
 
 use k_rust::backend::{Backend, BackendOptions};
@@ -33,10 +32,7 @@ use kink_pattern::{CollectionStop, ExecutionTerminalKind, PathStop, SymbolSorts}
 /// The fixture `testdata/k/<dir>/<name>.k`, compiled, and its encoded main module.
 fn fixture(dir: &str, name: &str) -> (ValidatedDefinition, String) {
     let module = name.to_ascii_uppercase();
-    let loaded = support::load_path(
-        &Path::new(support::DIR).join(format!("{dir}/{name}.k")),
-        &module,
-    );
+    let loaded = support::load_path(&support::dir().join(format!("{dir}/{name}.k")), &module);
     let side = NativeValidator::bind(loaded, CompileOptions::default())
         .compile_baseline()
         .unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -165,8 +161,8 @@ fn an_undefined_step_after_converging_diamonds_is_one_leaf_of_a_complete_state_s
     on_a_big_stack(|| {
         let compile = |path: &str| {
             let loaded = support::load_path(
-                &Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../testdata/flow/diamonds")
+                &kink_patch::repo::kink_root()
+                    .join("testdata/flow/diamonds")
                     .join(path),
                 "DIAMONDS",
             );
@@ -257,8 +253,7 @@ fn every_run_collects_coverage_and_carries_no_trace() {
         }
         let rules = TestCoverage::of_execution("count", &run, &authors);
         assert!(rules.complete);
-        let baseline =
-            support::load_path(&Path::new(support::DIR).join("l1/workloop.k"), "WORKLOOP");
+        let baseline = support::load_path(&support::dir().join("l1/workloop.k"), "WORKLOOP");
         assert_eq!(
             rules.sentences,
             ["WORKLOOP.step", "WORKLOOP.stop"]

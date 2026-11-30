@@ -11,7 +11,7 @@ mod support;
 mod passage;
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use k_rust::kast::{Label, Sort, Term};
 use k_rust::kompile::CompileOptions;
@@ -25,7 +25,7 @@ use kink_native::{NativeValidator, ValidatedDefinition};
 use kink_patch::{ClaimSupport, Edit, Patch, SentenceOrigin, SourceEffect, TermRef};
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    kink_patch::repo::kink_root()
 }
 
 fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
@@ -1393,10 +1393,8 @@ fn an_inserted_constructor_is_admitted_on_its_source_reading() {
     use kink_patch::InsertPosition;
 
     on_a_big_stack(|| {
-        let baseline = support::load_path(
-            &Path::new(support::DIR).join("insertion/insertion.k"),
-            "INSERTION",
-        );
+        let baseline =
+            support::load_path(&support::dir().join("insertion/insertion.k"), "INSERTION");
         let validator = NativeValidator::bind(baseline, CompileOptions::default());
         let compiled = validator.compile_baseline().unwrap();
         let baseline = validator.baseline();
