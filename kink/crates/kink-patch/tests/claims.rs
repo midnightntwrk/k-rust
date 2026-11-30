@@ -806,12 +806,17 @@ const TRUSTED_CLAIM_PASSAGES: [passage::Passage; 18] = [
         lines: 1,
         digest: "cb62c2f07d19806a29e137c7821fdc2113eabdb6404dfd53215e3d51fb0b9bcb",
     },
+    // Re-pinned for NOMODEL-3 (a8's rulings 2026-11-30): the passage now gives an observed
+    // contradiction of a trusted `total` its answers (ground: no model, KK-KRUST-L3-NO-MODEL; not
+    // ground: possibly no model; a ceil lemma: its own). What `total`/`functional`'s removal rests
+    // on is unchanged: k-rust still takes the attribute as an axiom (no definedness obligation
+    // through a total application), so a mutant that may falsify it must not carry it.
     passage::Passage {
         file: "docs/compatibility.md",
         anchor: "## A contradicted `total` attribute is named, not repaired",
         opening: "## A contradicted `total` attribute is named, not repaired",
         lines: 11,
-        digest: "1c61218ca52c52d4e182fd7c3b475ebd3129ff57d44c41bb280f022eff21fb32",
+        digest: "768e9faffbfc29b1f3ffaef056c71a79eb60a7a844aec63d26bbd45e683dfe01",
     },
     passage::Passage {
         file: "docs/compatibility.md",
