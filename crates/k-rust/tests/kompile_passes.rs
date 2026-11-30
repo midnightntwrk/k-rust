@@ -4757,13 +4757,21 @@ module MAIN
 /// applications A2 folded, now replaced by determined neighbours reading the same literals. So
 /// too kk:t144-float-comparisons: a comparison at an infinity token reads which value the token
 /// names, and the two A2 folded are replaced by products of the same literals.
+///
+/// kk:t804-float-inexact-arithmetic: an inexact one-format `+Float`, `-Float`, `*Float` or
+/// `/Float` is the decided row float-inexact-arithmetic-rounding, which only a run reads, so the
+/// fold leaves it as written: the overflow `1.0e308 *Float 10.0`, the tie `0.1 +Float 0.2` and
+/// `1.0 /Float 3.0`. Moved: `1.0e308 *Float 10.0` and `signFloat` of it folded (to `Infinity`
+/// and `false`), and the infinities the t143 and t144 points below read were that overflow;
+/// they are now `Infinity *Float 2.0` and `Infinity *Float -2.0`, exact products, so each point
+/// is still the one its comment names (cause: the hooks rounded an inexact result silently).
 #[test]
 fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
     let open = ["m2s(256p8)"];
     let determined = [
         "m2s(255p8)",
-        "1.0e308 *Float 10.0",
-        "signFloat(1.0e308 *Float 10.0)",
+        "Infinity *Float 2.0",
+        "signFloat(Infinity *Float -2.0)",
         "Infinity *Float 0.5",
         "1.0e308 *Float 1.5",
         "--Float 0.0",
@@ -4771,10 +4779,15 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
     // Every row of kk:t143-float-special-operands is decided, and a run records its reading;
     // the fold takes no reading, so it leaves each point as written.
     let t143_points = [
+        // t804 float-inexact-arithmetic-rounding: an overflow, a tie, an inexact quotient.
+        "1.0e308 *Float 10.0",
+        "signFloat(1.0e308 *Float 10.0)",
+        "0.1 +Float 0.2",
+        "1.0 /Float 3.0",
         // t143 float-neg-infinity.
-        "--Float (1.0e308 *Float 10.0)",
+        "--Float (Infinity *Float 2.0)",
         // t143 float-abs-infinity.
-        "absFloat(-1.0e308 *Float 10.0)",
+        "absFloat(Infinity *Float -2.0)",
         // t143 float-abs-zero.
         "absFloat(-0.0)",
         // t290 float-zero-literal-sign: an expected loss. AM-8 determines -1.0e-400 as the
@@ -4797,7 +4810,7 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "floorFloat(Infinity)",
         // t144 float-infinity-token-order: decided, recorded only in a default-mode run, so the
         // fold leaves the comparisons at an infinity token as written.
-        "(-1.0e308 *Float 10.0) <Float 0.0",
+        "(Infinity *Float -2.0) <Float 0.0",
         "Infinity <Float 1.0",
         // float-literal-above-range: decided rest. Only a default-mode run takes krust's pick
         // there (the infinity of the sign); the fold takes no reading, so every hook withholds

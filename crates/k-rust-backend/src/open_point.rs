@@ -485,6 +485,16 @@ open_points! {
     /// operands of one format krust computes (`builtin::float`).
     pub const FLOAT_ZERO_DIVISOR: Self = Self::at("float-zero-divisor");
 
+    /// kk:t804-float-inexact-arithmetic: `+Float`, `-Float`, `*Float` and `/Float` at two finite
+    /// operands of one format krust computes whose exact sum, difference, product or quotient is
+    /// nonzero and no datum of that format, so that the operation changes the number (a tie, any
+    /// other inexact value, an overflow, a nonzero result that rounds to a zero)
+    /// (`builtin::float`). The registry decides the row's default [`NEAREST_EVEN`]. An exact
+    /// result is that datum under every reading and reads nothing; an exact zero result's sign
+    /// is [`Self::FLOAT_ZERO_RESULT_SIGN`]'s, and a zero divisor [`Self::FLOAT_ZERO_DIVISOR`]'s.
+    pub const FLOAT_INEXACT_ARITHMETIC_ROUNDING: Self =
+        Self::at("float-inexact-arithmetic-rounding");
+
     /// kk:t143-float-special-operands, point floor-infinity: `floorFloat` of `Infinity` or
     /// `-Infinity`, of either format krust computes (`builtin::float`).
     pub const FLOAT_FLOOR_INFINITY: Self = Self::at("float-floor-infinity");
@@ -1241,10 +1251,14 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
 /// text, reads it so and records the reading. The row was decided `rest` before, when this was
 /// krust's own pick; it is no pick now ([`Parameter::krust_pick`]).
 pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
-/// kk:t142-float-inexact-rounding's reading `nearest-even`, the registry's default at
-/// float-inexact-conversion: an inexact `Int2Float` or `roundFloat` is the input rounded to
-/// nearest, ties to even, in the target format, IEEE 754's roundTiesToEven with an overflow to
-/// the infinity and an underflow to the zero of the input's sign.
+/// The reading `nearest-even`, the registry's default at two rows:
+/// - float-inexact-conversion (kk:t142-float-inexact-rounding): an inexact `Int2Float` or
+///   `roundFloat` is the input rounded to nearest, ties to even, in the target format, IEEE
+///   754's roundTiesToEven with an overflow to the infinity and an underflow to the zero of the
+///   input's sign;
+/// - float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic): an inexact `+Float`,
+///   `-Float`, `*Float` or `/Float` of two operands of one format is the exact result rounded the
+///   same way in that format, the overflow and underflow taking the exact result's sign.
 pub(crate) const NEAREST_EVEN: &str = "nearest-even";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.

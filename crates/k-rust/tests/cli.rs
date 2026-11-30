@@ -4124,6 +4124,69 @@ fn krun_runs_a_function_rule_marked_owise_and_priority_as_its_premise_states() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic, default `nearest-even`),
+/// end to end through `krust krun`: `0.1 +Float 0.2`, whose exact sum is midway between two
+/// binary64 data, and the overflow `1.0e308 *Float 10.0` are inexact, so a default run takes the
+/// default, reports it and reaches `res` of the rounded values (the even neighbour, the
+/// infinity); a strict run (granted only the start's reading) stops naming the row and reports
+/// it not; granted `nearest-even` too it runs through and reports it. `1.5 +Float 2.25` is exact
+/// and reports nothing in either mode. Moved: both runs reached the rounded values and reported
+/// nothing (cause: the hooks rounded an inexact result without asking the row).
+#[test]
+fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        "module MAIN\n  imports DOMAINS\n  imports FLOAT\n  syntax Pgm ::= \"tie\" [symbol(tie)] | \"over\" [symbol(over)] | \"exact\" [symbol(exact)] | res(Float) [symbol(res)]\n  configuration <k> $PGM:Pgm </k>\n  rule <k> tie => res(0.1 +Float 0.2) </k>\n  rule <k> over => res(1.0e308 *Float 10.0) </k>\n  rule <k> exact => res(1.5 +Float 2.25) </k>\nendmodule\n",
+    )
+    .unwrap();
+    let run = |program: &str, strict: bool, granted: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command.args([
+            "krun",
+            definition.to_str().unwrap(),
+            "-m",
+            "MAIN",
+            "-s",
+            "Pgm",
+            "-e",
+            program,
+        ]);
+        if strict {
+            command.arg("--strict-readings").args(START_COUNTER_GRANT);
+        }
+        if granted {
+            command.args(["--reading", "kk:t804-float-inexact-arithmetic#nearest-even"]);
+        }
+        let (output, readings) = output_with_readings(command.stdin(Stdio::null()));
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        let text = format!("{stdout}\n{}", String::from_utf8_lossy(&output.stderr));
+        (output.status.success(), stdout, text, readings)
+    };
+    let nearest_even = "float-inexact-arithmetic-rounding=nearest-even".to_owned();
+    for program in ["tie", "over"] {
+        let (success, stdout, text, readings) = run(program, false, false);
+        assert!(success, "{program}: {text}");
+        assert!(readings.contains(&nearest_even), "{program}: {readings:?}\n{text}");
+        assert!(stdout.contains("Lblres{}(\\dv{SortFloat{}}"), "{program}: {text}");
+        let (_, _, text, readings) = run(program, true, false);
+        assert!(!readings.contains(&nearest_even), "{program}: {readings:?}\n{text}");
+        assert!(text.contains("float-inexact-arithmetic-rounding"), "{program}: {text}");
+        let (success, stdout, text, readings) = run(program, true, true);
+        assert!(success, "{program} granted: {text}");
+        assert!(readings.contains(&nearest_even), "{program} granted: {readings:?}");
+        assert!(stdout.contains("Lblres{}(\\dv{SortFloat{}}"), "{program} granted: {text}");
+    }
+    let (_, over, _, _) = run("over", false, false);
+    assert!(over.contains("Infinity"), "{over}");
+    for strict in [false, true] {
+        let (success, _, text, readings) = run("exact", strict, false);
+        assert!(success, "exact strict {strict}: {text}");
+        assert!(!readings.contains(&nearest_even), "exact strict {strict}: {readings:?}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// hookless-token-beyond-regex (kk:t443-hookless-token-beyond-regex, default `element`), end to
 /// end through `krust krun`: `Key` is a hookless token sort whose one regex reads no `"x y"`, so
 /// `take`, whose left side holds `#token("x y", "Key")`, and `feed`, whose right side builds it,
