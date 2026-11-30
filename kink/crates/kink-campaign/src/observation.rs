@@ -2444,6 +2444,28 @@ pub(crate) struct ObservationProbe<'a> {
     /// ending at ([`Self::with_ending_latches`]), and how many it has latched so far.
     ending_latches: usize,
     ending_latched: usize,
+    /// On a probe that keeps them ([`Self::keeping_ending_traces`]), the trace as [`Self::finish`]
+    /// would give it right after each mark of [`Self::ending_marks`], in order: what a request
+    /// the clock stopped there keeps of its channels. `None` for every other probe.
+    ending_traces: Option<Vec<Trace>>,
+    /// Whether the answer being given made a mark of [`Self::ending_marks`], whose trace
+    /// [`Self::ending_traces`] takes once the answer's path is back among the live ones.
+    ending_due: bool,
+}
+
+/// What [`ObservationProbe::finish`] reads of a probe: its paths and marks
+/// ([`ObservationProbe::assemble`]).
+struct FinishParts {
+    several: bool,
+    ended: Vec<(Trace, LeafEnd)>,
+    live: BTreeMap<ProbePath, Trace>,
+    vanished: Option<Trace>,
+    ended_paths: BTreeSet<ProbePath>,
+    parents: BTreeMap<ProbePath, ProbePath>,
+    asked: BTreeSet<ProbePath>,
+    latched: Vec<(usize, Latched, Option<Box<Element>>)>,
+    pass_marks: BTreeSet<usize>,
+    ending_marks: BTreeSet<usize>,
 }
 
 static NO_SOLVER: NoSolver = NoSolver;
@@ -2511,6 +2533,8 @@ impl<'a> ObservationProbe<'a> {
             ending_marks: BTreeSet::new(),
             ending_latches: 0,
             ending_latched: 0,
+            ending_traces: None,
+            ending_due: false,
         }
     }
 
@@ -2538,6 +2562,23 @@ impl<'a> ObservationProbe<'a> {
                 .get_or_insert_with(|| vec![true; self.resolved.channels.len()]);
         }
         self
+    }
+
+    /// The probe of a mutant's request that also keeps its trace right after each mark at a
+    /// difference of its stop set ([`Self::take_ending_traces`]): a scout's (the runner's
+    /// `Runtime::scout`), which may be taken, the clock having stopped it, as the request the
+    /// clock stopped at one of those marks.
+    pub(crate) fn keeping_ending_traces(mut self) -> Self {
+        self.ending_traces = Some(Vec::new());
+        self
+    }
+
+    /// The trace as [`Self::finish`] would give it right after each mark of the request at a
+    /// difference of its stop set ([`Trace::ending_marks`]), in order: the `j`-th is what the
+    /// request the clock stopped right after its `j`-th such mark keeps of its channels. Empty
+    /// for a probe that keeps none ([`Self::keeping_ending_traces`]).
+    pub(crate) fn take_ending_traces(&mut self) -> Vec<Trace> {
+        self.ending_traces.take().unwrap_or_default()
     }
 
     /// Whether `channel` ends the request at a decided difference: every channel without a stop
@@ -2764,41 +2805,82 @@ impl<'a> ObservationProbe<'a> {
     /// The channels as the run left them: the one path's trace where the run never split, and
     /// otherwise every path's ([`Paths`]), each ended path with how it ended and each path the
     /// run left unexplored open there.
-    pub(crate) fn finish(mut self) -> Trace {
-        let latched = std::mem::take(&mut self.latched);
-        let pass_marks = std::mem::take(&mut self.pass_marks);
-        let ending_marks = std::mem::take(&mut self.ending_marks);
-        if !self.several {
+    pub(crate) fn finish(self) -> Trace {
+        Self::assemble(FinishParts {
+            several: self.several,
+            ended: self.ended,
+            live: self.live,
+            vanished: self.vanished,
+            ended_paths: self.ended_paths,
+            parents: self.parents,
+            asked: self.asked,
+            latched: self.latched,
+            pass_marks: self.pass_marks,
+            ending_marks: self.ending_marks,
+        })
+    }
+
+    /// [`Self::finish`] as the probe stands, the probe kept: the trace of the request the clock
+    /// stopped here, every path's trace being among the live or ended ones (no answer is being
+    /// given).
+    fn snapshot(&self) -> Trace {
+        Self::assemble(FinishParts {
+            several: self.several,
+            ended: self.ended.clone(),
+            live: self.live.clone(),
+            vanished: self.vanished.clone(),
+            ended_paths: self.ended_paths.clone(),
+            parents: self.parents.clone(),
+            asked: self.asked.clone(),
+            latched: self.latched.clone(),
+            pass_marks: self.pass_marks.clone(),
+            ending_marks: self.ending_marks.clone(),
+        })
+    }
+
+    /// The trace [`Self::finish`] gives of a probe's `parts`.
+    fn assemble(parts: FinishParts) -> Trace {
+        let FinishParts {
+            several,
+            mut ended,
+            live,
+            vanished,
+            ended_paths,
+            parents,
+            asked,
+            latched,
+            pass_marks,
+            ending_marks,
+        } = parts;
+        if !several {
             // One path, possibly renamed: the trace of the path that ended, or is still live,
             // or else the one the run left with no path on.
-            let mut trace = self
-                .ended
+            let mut trace = ended
                 .pop()
                 .map(|(trace, _)| trace)
-                .or_else(|| self.live.into_values().next())
-                .or(self.vanished)
+                .or_else(|| live.into_values().next())
+                .or(vanished)
                 .unwrap_or_default();
             trace.latched = latched;
             trace.pass_marks = pass_marks;
             trace.ending_marks = ending_marks;
             return trace;
         }
-        let mut paths = std::mem::take(&mut self.ended);
+        let mut paths = ended;
         // Every path on the way to a leaf of the run: the paths the probe was told ended, those
         // its own answer ended (the answer's leaf), and every path each was forked from.
         let mut toward_a_leaf = BTreeSet::new();
-        let answered = self
-            .live
+        let answered = live
             .iter()
             .filter(|(_, trace)| trace.answer.is_some())
             .map(|(path, _)| *path);
-        for leaf in self.ended_paths.iter().copied().chain(answered) {
+        for leaf in ended_paths.iter().copied().chain(answered) {
             let mut at = Some(leaf);
             while let Some(path) = at.filter(|path| toward_a_leaf.insert(*path)) {
-                at = self.parents.get(&path).copied();
+                at = parents.get(&path).copied();
             }
         }
-        for (path, trace) in self.live {
+        for (path, trace) in live {
             let stopped = || {
                 LeafEnd::Open(Opened::new(
                     Opening::Bound,
@@ -2816,9 +2898,8 @@ impl<'a> ObservationProbe<'a> {
                 // run dropped. Its facts are known up to its fork where nothing was asked of it
                 // since and the path it was forked from leads to a leaf, whose facts the slot
                 // reads; otherwise no leaf shows them.
-                None if !self.asked.contains(&path)
-                    && self
-                        .parents
+                None if !asked.contains(&path)
+                    && parents
                         .get(&path)
                         .is_some_and(|parent| toward_a_leaf.contains(parent)) =>
                 {
@@ -3182,6 +3263,7 @@ impl<'a> ObservationProbe<'a> {
             if ending && latch {
                 self.ending_latched += 1;
                 self.ending_marks.insert(self.latches);
+                self.ending_due = self.ending_traces.is_some();
             }
             let mark = latch.then_some(self.latches);
             let latched = |index: usize| Latched {
@@ -3649,7 +3731,16 @@ fn record_element(
 
 impl Probe for ObservationProbe<'_> {
     fn observe(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
-        self.on(point.path(), |probe| probe.observe_here(point))
+        let decision = self.on(point.path(), |probe| probe.observe_here(point));
+        // A mark at a difference of the stop set: the trace the request the clock stopped right
+        // after it keeps, taken with the path's trace back among the live ones.
+        if std::mem::take(&mut self.ending_due) {
+            let trace = self.snapshot();
+            if let Some(traces) = &mut self.ending_traces {
+                traces.push(trace);
+            }
+        }
+        decision
     }
 
     fn branched(&mut self, depth: u64) {

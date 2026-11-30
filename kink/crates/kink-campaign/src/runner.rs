@@ -6348,8 +6348,9 @@ impl Runtime {
     /// latching `j`. Where there is none, the scout is the chain's last request: it latches
     /// exactly the differences the request latching all of them would, and goes on as that one
     /// does. Where the clock stopped the scout after such a mark, the scout stopped there is the
-    /// chain's last request where one of its marks up to it kills; otherwise the last request
-    /// has no time left: the clock stopped the chain behind it ([`ChainStep::behind`]). `None` where the
+    /// chain's last request where one of its marks up to it kills, cut at that mark (its marks up
+    /// to it, its trace right after it, the clock's execution); otherwise the last request has no
+    /// time left: the clock stopped the chain behind it ([`ChainStep::behind`]). `None` where the
     /// scout tells nothing of the chain: it failed, or it completed with no mark at the end of the
     /// request latching `latches`. `requests` counts the requests made.
     #[allow(clippy::too_many_arguments)]
@@ -6365,7 +6366,8 @@ impl Runtime {
     ) -> Option<ChainStep> {
         *requests += 1;
         let request = Instant::now();
-        let scout = self.execute_against(campaign, test, budget(), bounds, against, usize::MAX);
+        let (scout, mut ending_traces) =
+            self.execute_keeping(campaign, test, budget(), bounds, against, usize::MAX, true);
         let took = request.elapsed();
         #[cfg(test)]
         let fault = tests::SCOUT_FAULT.with(std::cell::Cell::take);
@@ -6404,13 +6406,46 @@ impl Runtime {
             // kill, [`Comparison::first_kill`], is the chain's), the scout stopped by the clock
             // is the chain's last request, killed there. Otherwise the last request, which
             // would end at that point, has no time left: the clock stopped the chain behind it.
+            //
+            // The scout taken as that request is the request the clock stopped right after the
+            // mark at that end (`at`): its evidence is what it knew there, and nothing past the
+            // point is read. Its marks are those up to `at`, each judged on its own execution
+            // (the facts known at its point); its trace is the one its probe had right after
+            // `at` (`ObservationProbe::take_ending_traces`), which holds no element, latch or
+            // end the scout met past the point; and its execution is the clock's, with no leaf
+            // or fact of its own. The facts a kill rests on are its mark's, so a kill up to `at`
+            // holds as it does in the request the chain made one latch at a time ends with, and
+            // a channel no kill reads is judged as that request stopped there would leave it.
+            // Where the trace at `at` was not kept (no probe), nothing locates the scout's
+            // channels at the point, and the chain falls back to its previous request.
             Some(end) if timed_out => {
-                let killed = scout.observed.as_ref().is_some_and(|(trace, _)| {
-                    (0..=ending[end]).any(|mark| {
+                let at = ending[end];
+                let at_end = (end < ending_traces.len())
+                    .then(|| ending_traces.swap_remove(end))
+                    .filter(|_| scout.observed.is_some());
+                let killed = at_end.as_ref().is_some_and(|trace| {
+                    (0..=at).any(|mark| {
                         marks.get(mark).is_some_and(|mark| mark.marked.kills())
                             && !trace.pass_mark(mark)
                     })
                 });
+                let (mut scout, mut marks) = (scout, marks);
+                #[cfg(test)]
+                let at_end =
+                    at_end.filter(|_| !tests::KEEP_SCOUT_PAST_END.with(std::cell::Cell::get));
+                if let Some(trace) = at_end.filter(|_| killed) {
+                    let modality = scout
+                        .execution
+                        .as_ref()
+                        .map_or(self.modality, AdaptedExecution::modality);
+                    scout.execution = Ok(AdaptedExecution::stopped_by_clock(modality));
+                    scout.cache.polls = None;
+                    scout.undecided = None;
+                    scout.values = None;
+                    scout.observed = Some((trace, true));
+                    scout.marks.truncate(at + 1);
+                    marks.truncate(at + 1);
+                }
                 Some(ChainStep {
                     made: scout,
                     marks,
@@ -6492,6 +6527,33 @@ impl Runtime {
         against: Option<&BaselineRecord>,
         ending_latches: usize,
     ) -> Executed {
+        self.execute_keeping(
+            campaign,
+            test,
+            budget,
+            bounds,
+            against,
+            ending_latches,
+            false,
+        )
+        .0
+    }
+
+    /// [`Self::execute_against`], also returning, where `keep_ending` and the run has a mutant's
+    /// probe, the trace right after each of its marks at a difference of its stop set
+    /// (`ObservationProbe::take_ending_traces`): what the request the clock stopped there keeps
+    /// of its channels. Empty otherwise.
+    #[allow(clippy::too_many_arguments)]
+    fn execute_keeping(
+        &mut self,
+        campaign: &Campaign<'_>,
+        test: &TestCase,
+        budget: ExecutionBudget,
+        bounds: RunBounds,
+        against: Option<&BaselineRecord>,
+        ending_latches: usize,
+        keep_ending: bool,
+    ) -> (Executed, Vec<Trace>) {
         stage_log::note(campaign, stage_log::Stage::Execute);
         let mut cache = RunCache {
             max_polls: bounds.max_polls,
@@ -6506,6 +6568,7 @@ impl Runtime {
         let mut observed = None;
         let mut values = None;
         let mut marks = Vec::new();
+        let mut ending_traces = Vec::new();
         let execution = if has_pattern {
             match self
                 .adapter
@@ -6585,6 +6648,11 @@ impl Runtime {
                         )
                         .with_stops(stops)
                         .with_ending_latches(ending_latches);
+                        let probe = if keep_ending && against.is_some() {
+                            probe.keeping_ending_traces()
+                        } else {
+                            probe
+                        };
                         match capture {
                             Some(channels) => probe.with_values(channels),
                             None => probe,
@@ -6606,8 +6674,19 @@ impl Runtime {
                         None,
                     );
                     let kept = probe.as_mut().and_then(ObservationProbe::take_values);
-                    (marked, asked, probe.map(ObservationProbe::finish), kept)
+                    let ending = probe
+                        .as_mut()
+                        .map(ObservationProbe::take_ending_traces)
+                        .unwrap_or_default();
+                    (
+                        marked,
+                        asked,
+                        probe.map(ObservationProbe::finish),
+                        (kept, ending),
+                    )
                 });
+            let (kept, ending) = kept;
+            ending_traces = ending;
             observed = trace.map(|trace| (trace, against.is_some()));
             values = kept;
             undecided = asked;
@@ -6623,15 +6702,18 @@ impl Runtime {
             .ok()
             .filter(|execution| !execution.timed_out())
             .map(AdaptedExecution::polls);
-        Executed {
-            execution,
-            pattern_failure,
-            cache,
-            undecided,
-            observed,
-            values,
-            marks,
-        }
+        (
+            Executed {
+                execution,
+                pattern_failure,
+                cache,
+                undecided,
+                observed,
+                values,
+                marks,
+            },
+            ending_traces,
+        )
     }
 
     /// The evidence of one executed test: its execution bridged with the campaign's classifier
@@ -7990,6 +8072,11 @@ mod tests {
         /// What the next scout made on this thread meets ([`Runtime::scout`], [`faulted`]).
         pub(super) static SCOUT_FAULT: std::cell::Cell<Option<ScoutFault>> =
             const { std::cell::Cell::new(None) };
+        /// Whether a scout the clock stopped, taken as the chain's last request on this thread,
+        /// keeps what it met past that request's end ([`Runtime::scout`]), as a scout not cut
+        /// there would.
+        pub(super) static KEEP_SCOUT_PAST_END: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
     }
 
     /// What a scout meets in a test ([`SCOUT_FAULT`]).
@@ -10330,6 +10417,8 @@ mod tests {
             restart: bool,
             /// [`SCOUT_FAULT`].
             fault: Option<ScoutFault>,
+            /// [`KEEP_SCOUT_PAST_END`].
+            keep_past_end: bool,
         }
 
         /// The one test of `file` (main module `module`): `<k> program </k>`, then `cells`, each
@@ -10469,6 +10558,7 @@ mod tests {
                     NO_CLOCK_FALLBACK.with(|at| at.set(switches.no_clock_fallback));
                     RESTART_CHAIN.with(|at| at.set(switches.restart));
                     SCOUT_FAULT.with(|at| at.set(switches.fault));
+                    KEEP_SCOUT_PAST_END.with(|at| at.set(switches.keep_past_end));
                     let started = Instant::now();
                     let run = run_campaign_multi_with(
                         &campaign,
@@ -10481,6 +10571,7 @@ mod tests {
                     NO_CLOCK_FALLBACK.with(|at| at.set(false));
                     RESTART_CHAIN.with(|at| at.set(false));
                     SCOUT_FAULT.with(|at| at.set(None));
+                    KEEP_SCOUT_PAST_END.with(|at| at.set(false));
                     let run = run.unwrap();
                     let recording = session
                         .last_call()
@@ -11024,6 +11115,108 @@ mod tests {
             );
             assert_eq!(killed_at(&scouted), Some(("q".to_owned(), 0)));
             assert_eq!(killed_at(&scouted), killed_at(&restarted));
+            let own = scouted.mutants[0].evidence[0]
+                .notes
+                .outcome
+                .as_deref()
+                .and_then(|outcome| outcome.evidence.as_ref())
+                .expect("the request's own evidence");
+            assert_eq!(own.run, SideRun::Failed(ExecutionFailureKind::TimeLimit));
+        }
+
+        /// A scout the clock stopped, taken as the chain's last request, is that request stopped
+        /// by the clock right after the mark at its end: nothing the scout met past the point is
+        /// read ([`Runtime::scout`]). scout.k with `bump` and the lemma deleted, its classes `p1`
+        /// and `p2` reading `<c1>` and `<c2>` after `one` and `two` on the left path (undecided
+        /// differences), `s` reading `<m>` after `skip`, which only the mutant takes, on the right
+        /// path, and `q` reading `<m>` after `ready` there (decided differences), under the stop
+        /// set `p1`, `p2` and `s`: the chain's last request ends at `s` (three requests
+        /// restarting), and the scout, the clock stopping it at its end, is killed at `s` 0 by its
+        /// mark 2, in two requests. Past that mark the scout latched `q`'s difference (mark 3), on
+        /// a channel the kill does not read. Kept, it judges `q` alone a difference decided at
+        /// that mark; cut, the scout keeps marks 0 to 2 and `q` differs nowhere, as in the
+        /// restarted chain's last request, which ends at `s`.
+        #[test]
+        #[ignore = "kink"]
+        fn a_scout_the_clock_stops_keeps_nothing_past_its_end() {
+            const CLASSES: &[(&str, &[&str], &str)] = &[
+                ("p1", &["SCOUT.one"], "c1"),
+                ("p2", &["SCOUT.two"], "c2"),
+                ("s", &["SCOUT.skip"], "m"),
+                ("q", &["SCOUT.ready"], "m"),
+            ];
+            let chain = |switches| {
+                let (run, recording, _) = chained(
+                    "scout.k",
+                    "SCOUT",
+                    "Lblbegin",
+                    &["m", "c1", "c2", "c3", "c4", "n", "junk"],
+                    &["SCOUT.bump", "SCOUT.fceil"],
+                    CLASSES,
+                    Some(&["p1", "p2", "s"]),
+                    std::time::Duration::from_secs(600),
+                    switches,
+                );
+                (run, recording)
+            };
+            let clock = ChainSwitches {
+                fault: Some(ScoutFault::ClockAtEnd),
+                ..ChainSwitches::default()
+            };
+            let (scouted, by_scout) = chain(clock);
+            let (kept, by_kept) = chain(ChainSwitches {
+                keep_past_end: true,
+                ..clock
+            });
+            let (restarted, by_restart) = chain(ChainSwitches {
+                restart: true,
+                ..ChainSwitches::default()
+            });
+            assert_eq!(by_restart.requests, 3, "{by_restart:?}");
+            assert_eq!(by_scout.requests, 2, "{by_scout:?}");
+            assert_eq!(by_kept.requests, 2, "{by_kept:?}");
+            for run in [&scouted, &kept, &restarted] {
+                assert_eq!(
+                    run.mutants[0].report.status,
+                    MutantStatus::Killed,
+                    "{:?}",
+                    run.mutants[0]
+                );
+                assert_eq!(killed_at(run), Some(("s".to_owned(), 0)));
+            }
+            let marks = |run: &CampaignRun| match &run.mutants[0].evidence[0].notes.observation {
+                Some(Observation::Compared(comparison)) => comparison.marks.len(),
+                other => panic!("no comparison: {other:?}"),
+            };
+            let channel = |run: &CampaignRun, name: &str| {
+                run.mutants[0].evidence[0]
+                    .notes
+                    .outcome
+                    .as_deref()
+                    .and_then(|outcome| {
+                        outcome
+                            .channels
+                            .iter()
+                            .find(|channel| channel.name == name)
+                            .cloned()
+                    })
+                    .unwrap_or_else(|| panic!("no channel `{name}`: {:?}", run.mutants[0]))
+            };
+            // Kept, the scout's mark past its end judges `q`.
+            assert_eq!(marks(&kept), 4);
+            let q = channel(&kept, "q");
+            assert_eq!(q.difference.and_then(|at| at.mark), Some(3), "{q:?}");
+            assert_eq!(q.verdict.outcome, OracleOutcome::Distinguish, "{q:?}");
+            // Cut, nothing past `s`'s mark is read: `q` differs nowhere, as in the restarted
+            // chain's last request.
+            assert_eq!(marks(&scouted), 3);
+            let q = channel(&scouted, "q");
+            assert_eq!(q.difference, None, "{q:?}");
+            assert_ne!(q.verdict.outcome, OracleOutcome::Distinguish, "{q:?}");
+            assert_eq!(channel(&restarted, "q").difference, None);
+            let s = channel(&scouted, "s");
+            assert_eq!(s.difference.and_then(|at| at.mark), Some(2), "{s:?}");
+            assert_eq!(s.verdict.outcome, OracleOutcome::Distinguish, "{s:?}");
             let own = scouted.mutants[0].evidence[0]
                 .notes
                 .outcome
