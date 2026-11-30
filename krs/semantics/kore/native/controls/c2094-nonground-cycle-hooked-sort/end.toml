@@ -8,7 +8,8 @@ The text: c2090-nonground-t710-occurs's, except that T is declared by a hooked-s
 hook{}("INT.Int"): z and s(T) of T and check(T, T), found and other of P all carry constructor{}() and
 are stated by written sentences to have one value at every argument; r1 check(X, X) => found of
 priority 40, r2 check(X, Z) => other of priority 50. No sentence is an equation. The start is
-check(Y, s(Y)), Y an element variable of T.
+check(Y, s(Y)), Y an element variable of T: at each valuation one element where s(y) is one
+(kk:t750-element-variable (2)).
 The point. r2 matches the start at every valuation; r1 holds the start's element at a valuation
 exactly where y = s(y) for y the variable's value (check one way under kk:t396-ctor-attribute-alone's
 constructors property). Whether some y is s(y) is what the end turns on.
@@ -26,21 +27,28 @@ In both s's and z's no confusion hold (s one to one, z no s-value), no junk hold
 domain value), and every element is a finite term of the generators (a domain value is a leaf), so
 kk:t710-ctor-terms-finite's generated holds as well as its one-step; P is interpreted by its
 constructor terms. So both are models under every reading of t396 and t710 (and of
-kk:t711-ctor-cycle-through-inj: no injection here), and those readings do not part the end. Before
-FINFOLLOW2 this control was open on t396 and t710 with the [default_end] {other}, read from
-generated's acyclicity taken at a hooked sort as at any other; the ruling withdraws that step there.
-The end. At a valuation the start's element steps to found where y is s(y) and to other where it is
-not (kk:t02-step-successors), other and found apart from check's terms (t396's default) and final
-(kk:t06-final-configuration). So the end varies with the model (the first: other at every valuation;
-the second: found at y >= 1, other elsewhere) and with the valuation. The ruled end is the list
-conditioned on Y (../SCHEMA.md 2.3, the finals row, k-rust-a8's per-valuation ruling of 2026-11-30):
-found where the start meets r1's left side, other where it does not, W2's predicate and W1's cut
-carried past r2's step, Y free in both, as at native/controls/c2093-nonground-verdict-varies.
-kore.k does not build that end yet (native/kore.k section 4b), so it answers the ticket of the
-non-ground start, KK-WAVE0-S2-NONGROUND, the interim answer, not the ruled end; rule
-t710-generated-acyclic reads no sort with a sort hook (cycUnhooked). Under
-kk:t400-ctor-functional's at-least-one the at-most part of s's written axiom is an erratum and s(y)
-may be several elements; this interim end does not argue that reading's list.
+kk:t711-ctor-cycle-through-inj: no injection here). check is one way, and found and other are apart
+from check's terms, under every reading of t396 (each states a constructor's no confusion where no
+sentence heads an equation with it), so those readings do not part the end either.
+The end under one value (kk:t400-ctor-functional's one-value: s(y) one element). At a valuation the
+start is one element; it steps to found where it meets r1's left side and to other where it does not
+(kk:t02-step-successors (1), r1 tried first), and found and other are final (no left side holds them,
+kk:t06-final-configuration). The end is read at each valuation of the start's free variable
+(../SCHEMA.md 2.3, the finals row, k-rust-a8's per-valuation ruling of 2026-11-30): the list of two
+finals, found under W2's predicate that the start meets \exists X. check(X, X), and other under W1's
+cut carried past r2's step, the \not of that same predicate; Y keeps its name in both, the rule's X is
+bound. That list is the same in every model of the text and at every valuation; only what it denotes
+varies (the shift: found's condition holds at no y, the end {other} everywhere; the second model:
+{found} at y >= 1, {other} elsewhere). So no reading of t396, t710 or t711 parts it.
+kk:t400-ctor-functional parts it (the single-point test, ../SCHEMA.md 2.3, "Where a point bears").
+Under at-least-one the at-most part of s's written one-value axiom is an erratum and s(y) may be several
+elements: s(1) = {1, -1}, s(n) = n for n >= 2, s(0) = -2 and s(-k) = -(k + 2) for k >= 1 keep the
+images apart, z = 0 no s-value and every element a domain value, a model of the text under that reading
+and the defaults of t396 and t710. At y = 1 the start is the two elements check(1, 1) and check(1, -1):
+the first steps to found, the second to other, so the finals there are {found, other}, while the list
+above denotes {found} (its predicate holds, so the cut's \not denotes nothing). The list is not the end
+under at-least-one, so the strict end is open on t400 (as at native/controls/c1990-cutvar-var-cut-steps),
+and the [default_end] is the list, under t400's decided default one-value.
 What this control tells. A reader that refutes y = s(y) at a hooked sort by t710's acyclicity (kore.k
 at ea56b28f88 and at ca09a1800c, measured) gives {other}, an end the second model denies; one that
 takes y and s(y) for one element gives {found}, which the first denies. native/controls/c2252 is the
@@ -48,4 +56,11 @@ same text without z, where s the identity is a model.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-NONGROUND"
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = [
+  '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))''',
+  '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))''',
+]
