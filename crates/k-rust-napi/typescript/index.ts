@@ -527,7 +527,7 @@ export interface BackendCapabilities {
   stopCount: boolean
   /** `execute`, every search and `prove` take `readingMode` and report `readings`. */
   readingModes: boolean
-  /** `execute`, `search` and `searchPaths` take `startReadings`, the readings their start state rests on. */
+  /** `execute` and every search take `startReadings`, the readings their start state rests on. */
   startReadings: boolean
   /** The SHA-256 (64 lowercase hex digits) of the UTF-8 bytes of krust's canonical open-parameter registry text, compiled into the build (one `name=...` line per parameter, each ending in a newline); not the bytes of KCore's `kcore/open-points.toml`. With the reading mode, the identity a stored result resting on readings is keyed on. */
   registrySha256: string
@@ -1579,13 +1579,14 @@ export interface SearchOptions {
    * `kk:<entry>/<point>#<reading>`: at a point they name the search takes their reading, in
    * either mode, and every state's `readings` lists them; elsewhere it reads as `readingMode`
    * says. A malformed list, or a reading krust has no path for (or one the definition's load
-   * contradicts), is refused before the search runs. Only `search` and `searchPaths` read it.
+   * contradicts), is refused before the search runs. Every search reads it, a pattern search
+   * included.
    */
   readings?: string[]
   /**
    * The readings the start state's own content rests on, as `ExecuteOptions.startReadings`
    * states them: a state from `KoreDefinition.kompiledStart` passes that start's `readings`.
-   * Only `search` and `searchPaths` read it.
+   * Every search reads it, a pattern search included.
    */
   startReadings?: ParameterReading[]
   schemaVersion?: number
@@ -3357,7 +3358,8 @@ export interface KompiledStart {
   start: string
   /**
    * The registry readings the start takes, in the order of their positions. A run of `start`
-   * passes them as its `startReadings` (`ExecuteOptions`, `SearchOptions`) unchanged.
+   * passes them as its `startReadings` (`ExecuteOptions`, `SearchOptions`,
+   * `SearchPatternOptions`) unchanged.
    */
   readings: KompiledStartReading[]
 }

@@ -13,8 +13,8 @@
 
 use k_rust::{
     backend::{
-        Backend, BackendError, BackendErrorKind, BackendOptions, ExecuteRequest, SearchRequest,
-        deserialize_request,
+        Backend, BackendError, BackendErrorKind, BackendOptions, ExecuteRequest,
+        SearchPatternRequest, SearchRequest, deserialize_request,
     },
     kompile::{ContentReading, ProgramStartError, program_start},
     kore::{
@@ -459,6 +459,18 @@ fn search(backend: &mut Backend, request: &Value) -> Result<Value, BackendError>
     Ok(serde_json::from_str(&backend.search_json(request)?).unwrap())
 }
 
+fn search_pattern(backend: &mut Backend, request: &Value) -> Result<Value, BackendError> {
+    let request: SearchPatternRequest =
+        deserialize_request(&request.to_string()).expect("the request parses");
+    Ok(serde_json::from_str(&backend.search_pattern_json(request)?).unwrap())
+}
+
+fn search_pattern_paths(backend: &mut Backend, request: &Value) -> Result<Value, BackendError> {
+    let request: SearchPatternRequest =
+        deserialize_request(&request.to_string()).expect("the request parses");
+    Ok(serde_json::from_str(&backend.search_pattern_paths_json(request)?).unwrap())
+}
+
 /// The pairs `startReadings` refuses before a run, each with the name its refusal names: a
 /// parameter that is no registry row, and a reading that is no reading of its row.
 fn bad_pairs() -> [(Value, &'static str); 2] {
@@ -603,6 +615,96 @@ fn a_search_passed_its_starts_readings_records_start_counter() {
     for (pair, named) in bad_pairs() {
         let bad = with(own.clone(), "startReadings", json!([pair]));
         assert_refused(search(&mut backend, &bad), named);
+    }
+}
+
+/// `request`, a run of c131's start, as a pattern search of every state reached within two
+/// steps (`all`) against a variable of the top sort, so the start itself matches unless it
+/// stops: what is found is what the start's readings allow.
+fn pattern_request(request: Value) -> Value {
+    let target = k_rust::kore::json::to_value(&pattern("Top:SortGeneratedTopCell{}")).unwrap();
+    with(
+        with(with(request, "pattern", target), "searchType", "all".into()),
+        "maxDepth",
+        2.into(),
+    )
+}
+
+/// A pattern search, by its state-set and path forms, of c131's start takes the readings its
+/// request passes as a search does. Passing the start's readings (`startReadings`): in default
+/// mode the search's `readings` and every match's reported path (`state` or `witness`) name
+/// start-counter; in strict mode the start is an `indeterminate` entry at `open(start-counter)`
+/// and matches nothing, though it would match the target, unless the request grants the reading
+/// by name (`readings`), when the start is taken under the grant and matches with it recorded.
+/// Without the field the state is the caller's own and nothing names start-counter. A bad pair,
+/// and a named reading that names no reading, is refused before the search.
+#[test]
+fn a_pattern_search_passed_its_starts_readings_records_start_counter() {
+    type Route = fn(&mut Backend, &Value) -> Result<Value, BackendError>;
+    let routes: [(Route, &str); 2] = [(search_pattern, "state"), (search_pattern_paths, "witness")];
+    for (route, path) in routes {
+        let (mut backend, passed) = start_request(true);
+        let passed = pattern_request(passed);
+        let default = route(&mut backend, &passed).unwrap();
+        assert!(names_start_counter(&default["readings"]), "{default}");
+        let matches = default["matches"].as_array().expect("matches");
+        assert!(!matches.is_empty(), "{default}");
+        for found in matches {
+            assert!(names_start_counter(&found[path]["readings"]), "{found}");
+        }
+
+        let strict = with(passed, "readingMode", "strict".into());
+        let stopped = route(&mut backend, &strict).unwrap();
+        assert!(
+            stopped["matches"].as_array().is_none_or(Vec::is_empty),
+            "{stopped}"
+        );
+        let incomplete = stopped["incomplete"].as_array().expect("incomplete");
+        assert!(
+            incomplete
+                .iter()
+                .any(|entry| entry["reason"]["parameter"] == START_COUNTER.0),
+            "{stopped}"
+        );
+
+        let granted = with(
+            strict,
+            "readings",
+            json!(["kk:t439-kompiled-start#initializer-value"]),
+        );
+        let granted = route(&mut backend, &granted).unwrap();
+        let matches = granted["matches"].as_array().expect("matches");
+        assert!(!matches.is_empty(), "{granted}");
+        for found in matches {
+            assert!(names_start_counter(&found[path]["readings"]), "{found}");
+        }
+
+        let (mut backend, own) = start_request(false);
+        let own = pattern_request(own);
+        let unpassed = route(&mut backend, &own).unwrap();
+        assert!(!names_start_counter(&unpassed["readings"]), "{unpassed}");
+        let matches = unpassed["matches"].as_array().expect("matches");
+        assert!(!matches.is_empty(), "{unpassed}");
+        for found in matches {
+            assert!(!names_start_counter(&found[path]["readings"]), "{found}");
+        }
+
+        for (pair, named) in bad_pairs() {
+            let bad = with(own.clone(), "startReadings", json!([pair]));
+            assert_refused(route(&mut backend, &bad), named);
+        }
+        let unnamed = with(
+            own.clone(),
+            "readings",
+            json!(["kk:no-such-entry#no-reading"]),
+        );
+        assert_refused(route(&mut backend, &unnamed), "no-such-entry");
+        let malformed = with(
+            own,
+            "startReadings",
+            json!([{"parameter": "start-counter", "reading": "initializer-value", "at": [1, 0]}]),
+        );
+        assert!(deserialize_request::<SearchPatternRequest>(&malformed.to_string()).is_err());
     }
 }
 
