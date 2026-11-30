@@ -2972,14 +2972,11 @@ endmodule
                 assert_eq!(record["class"], "comparable", "{build:?}");
             }
         }
-        // Two real builds share the cache.
+        // Two real builds share the cache: this test binary and the `kink-flow` binary, each
+        // keying its records on its own evaluation identity. The binary's identity is not
+        // computable here (it declares its own front end, and its crates' features and graph
+        // witness are its build's, not this harness's), so it is read from the records it writes.
         let binary = Path::new(env!("CARGO_BIN_EXE_kink-flow"));
-        let binary_build = kink_patch::payload_digest(
-            kink_flow::evaluation::EVALUATION_DOMAIN,
-            kink_flow::evaluation::DESCRIPTION.as_bytes(),
-        )
-        .to_string();
-        assert_ne!(binary_build, this_build);
         let results_by_binary = || {
             let output = Command::new(binary)
                 .arg("coverage")
@@ -2997,6 +2994,16 @@ endmodule
         };
         let by_binary = results_by_binary();
         assert_eq!(rows(&by_binary), all(false));
+        let binary_build =
+            read_json(&record_path(&manifest, &first, programs[0]))["key"]["evaluation"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+        assert!(
+            binary_build.len() == 64 && binary_build.bytes().all(|b| b.is_ascii_hexdigit()),
+            "{binary_build}"
+        );
+        assert_ne!(binary_build, this_build);
         for id in programs {
             assert_eq!(
                 read_json(&record_path(&manifest, &first, id))["key"]["evaluation"],
