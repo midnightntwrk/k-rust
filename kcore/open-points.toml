@@ -571,18 +571,55 @@ lean = "KCore follows the default: the tokens are the format's infinities (Parse
 name = "float-arith-mixed-formats"
 entry = "kk:t145-float-arith-two-formats"
 default = "some-value"
-reason = '''+Float computes "the sum of two floats" (domains.md:1559), and Float is one sort: a format belongs to a value, not to a sort, so the declaration (1569) takes every pair of Floats, as the comparisons relate values of two formats (kk:t144-float-comparisons (1)). So 1.0f +Float 1.0 has a sum to compute, and neither a sentence nor what addition is for sets that pair aside; what the text leaves open is only the format of the result (kk:t145-float-arith-two-formats), which some-value keeps unnamed. A K user who adds a binary32 and a binary64 value expects a number, as C, which converts both to a common format, gives one.'''
+reason = '''Each of the seven computes a Float from "two floats": the sum and difference (domains.md:1559), the product, quotient and remainder (1556-1558), the exponentiation (1555) and the arctangent atan2Float (1597). Float is one sort: a format belongs to a value, not to a sort, so each declaration takes every pair of Floats, as the comparisons relate values of two formats (kk:t144-float-comparisons (1)). So 1.0f +Float 1.0, 1.0f %Float 2.0 and atan2Float(1.0f, 1.0) each have a result to compute, and neither a sentence nor what the operation is for sets such a pair aside. What the text leaves open is only the format of the result (kk:t145-float-arith-two-formats), which some-value keeps unnamed. A K user who combines a binary32 and a binary64 value expects a number from any of these operations, as C gives one by converting both to a common format.'''
 status = "decided"
-lean = '''Agrees for admitted interpretations. Semantics.mixedFloatValue requires a value for all five operations on differently formatted Floats and leaves the result datum and format to the interpretation.'''
+lean = '''Agrees for admitted interpretations at +Float, -Float, *Float, /Float and %Float: Semantics.mixedFloatValue (LibAdmitted.lean:193-195, over mixedFloatKeys at :65) requires a value at two formats and leaves the result datum and format to the interpretation. Weaker than the default at ^Float and atan2Float: both are library parameters outside mixedFloatKeys, so an admitted interpretation may give no value at two formats. Fix: add both to mixedFloatKeys.'''
 differs = "LLVM gives the first operand's format; another implementation may choose another or refuse."
 
 [[parameter]]
-name = "float-rem-quotient-tie"
-entry = "kk:t146-float-rem-tie"
-default = "quotient-2"
-reason = '''The sentence's remainder, x - y * n with n the integer nearest x / y (domains.md:1556-1558), is the remainder operation of IEEE 754 and of C's remainder, and its smt-hook names fp.rem (1567): that operation takes the even integer at a tie, which is what a K user implementing a language's remainder expects. Ties to even is also how the library rounds to nearest everywhere else (rows float-inexact-conversion and float-inexact-arithmetic-rounding), so "nearest" means one thing throughout FLOAT. So 5.0 %Float 2.0 takes the quotient 2 and is 1.0 (kk:t146-float-rem-tie). LLVM's %Float is mpfr_remainder, whose quotient rounds ties to even (MPFR 4.2.2 manual, mpfr_remainder), as evidence only.'''
+name = "float-rem-zero-result-sign"
+entry = "kk:t809-float-rem-special-operands"
+point = "zero-result-sign"
+default = "dividend-sign"
+reason = '''A remainder is on the dividend's side: rounding the quotient to the nearest integer (domains.md:1556-1558) is symmetric about 0, so negating the dividend negates every nonzero remainder, as 7.0 %Float 3.0 is 1.0 and -7.0 %Float 3.0 is -1.0. dividend-sign keeps that law at a zero result too, so --Float (X %Float Y) is (--Float X) %Float Y at every X: -6.0 %Float 3.0 is -0.0, the negation of 6.0 %Float 3.0. At --Float 0.0 %Float 3.0 the nearest integer is 0 and the remainder is the dividend itself, -0.0, as every dividend smaller than half the divisor is its own remainder (kk:t809-float-rem-special-operands (3)). positive-zero would break both. It reads the remainder as a sum of equal values of opposite sign, the rule row float-zero-result-sign applies to +Float and -Float. But %Float is no sum: its sign follows the dividend, and a sum's sign follows neither operand. A K user implementing a language's remainder (C's fmod and remainder, Java's and JavaScript's %) expects that sign. LLVM's mpfr_remainder gives it (MPFR 4.2.2 manual, mpfr_remainder: "If R is zero, it has the sign of X"), as evidence only.'''
 status = "decided"
-lean = '''Agrees. Both same-format paths use KFloat.remainderBy, which chooses the even quotient at a tie.'''
+lean = '''Weaker than the default: KFloat.remainderBy gives no value at a zero result (nearest? holds no zero, FloatDomain.lean:187-195, 311-319) or at a zero dividend, and silentTable marks FLOAT.rem silent (Hooks.lean:996), so the zero's sign is the interpretation's (⊥ under HookParams.none).'''
+
+[[parameter]]
+name = "float-rem-zero-divisor"
+entry = "kk:t809-float-rem-special-operands"
+point = "zero-divisor"
+default = "zero-divisor-nan"
+reason = '''FLOAT writes no #False at a zero divisor, where INT does at /Int (domains.md:1233-1234), and it keeps a NaN among its Floats for results that no number gives (1541). A remainder by zero is such a result. At a nonzero dividend x, no number r of magnitude at most half the divisor, 0, makes x = n*0 + r. At 0.0 %Float 0.0 every integer n fits, so none is the one nearest the quotient. Computed by the sentence's own steps (1557-1558) under row float-zero-divisor, the quotient x /Float 0.0 is an infinity or a NaN, so no integer is nearest to it, and no number is the remainder. A NaN is the Float of that, as it is at 0.0 /Float 0.0 under row float-zero-divisor and at a NaN operand under row float-rem-nan-operand. zero-divisor-no-value would make a rule whose right side holds X %Float 0.0 stop, where /Float by zero goes on with a value that isNaN or isInfinite can test. A K user implementing a language's % on floats (C's fmod, Java, JavaScript) expects a NaN there. LLVM's mpfr_remainder gives a NaN (MPFR 4.2.2 manual: "If X is infinite or Y is zero, R is NaN"), as evidence only.'''
+status = "decided"
+lean = '''Weaker than the default: KFloat.remainderBy gives no value at a zero divisor (FloatDomain.lean:311-319), and silentTable marks FLOAT.rem silent (Hooks.lean:996), so the value is the interpretation's (⊥ under HookParams.none).'''
+
+[[parameter]]
+name = "float-rem-infinite-dividend"
+entry = "kk:t809-float-rem-special-operands"
+point = "infinite-dividend"
+default = "infinite-dividend-nan"
+reason = '''Under row float-infinity-token-order, Infinity is the end beyond every finite value. No integer n makes Infinity - n*3.0 a number, so no remainder exists, and the sentence's quotient (domains.md:1557-1558), an infinity, has no nearest integer. As at row float-rem-zero-divisor, FLOAT keeps a NaN for results no number gives (1541), and %Float has no #False written (kk:t809-float-rem-special-operands (5)). So Infinity %Float 3.0, -Infinity %Float 3.0 and Infinity %Float -Infinity are a NaN, which datum not named, and isNaN can test the result. The default holds under kk:t144-float-comparisons's reading ends; under its rest the point does not arise as stated. This is the remainder of C, Java and JavaScript at an infinite dividend, which a K user implementing a language's % expects. LLVM gives a NaN (MPFR 4.2.2 manual, mpfr_remainder), as evidence only.'''
+status = "decided"
+lean = '''Weaker than the default: KFloat.remainderBy gives no value at an infinite operand (FloatDomain.lean:311-319), and silentTable marks FLOAT.rem silent (Hooks.lean:996), so the value is the interpretation's (⊥ under HookParams.none).'''
+
+[[parameter]]
+name = "float-rem-infinite-divisor"
+entry = "kk:t809-float-rem-special-operands"
+point = "infinite-divisor"
+default = "infinite-divisor-dividend"
+reason = '''The sentence's remainder of a finite dividend f (domains.md:1556-1558) is f itself at every finite divisor of magnitude more than twice f's, since the quotient is then nearer 0 than any other integer: 5.0 %Float 100.0 and 5.0 %Float 1e300 are both 5.0. Infinity is the end beyond every finite value (row float-infinity-token-order), so 5.0 %Float Infinity is 5.0 and -5.0 %Float -Infinity is -5.0, what every divisor near that end gives. That is the limit reasoning row float-zero-divisor applies to /Float at a zero divisor (kk:t809-float-rem-special-operands (6)). infinite-divisor-no-value would stop a run at an argument whose answer every nearby argument agrees on, and a NaN would be a value no divisor near Infinity gives. A K user implementing a language's % expects the dividend back, as C, Java and JavaScript give. LLVM gives the dividend (MPFR 4.2.2 manual: "If Y is infinite and X is finite, R is X"), as evidence only.'''
+status = "decided"
+lean = '''Weaker than the default: KFloat.remainderBy gives no value at an infinite operand (FloatDomain.lean:311-319), and silentTable marks FLOAT.rem silent (Hooks.lean:996), so the value is the interpretation's (⊥ under HookParams.none).'''
+
+[[parameter]]
+name = "float-rem-nan-operand"
+entry = "kk:t809-float-rem-special-operands"
+point = "nan-operand"
+default = "nan-operand-nan"
+reason = '''A NaN is Not-a-Number (domains.md:1541) and compares unequal to every value (1636-1638), so with a NaN operand there is no number to divide or to divide by, and no remainder to compute. As the registry decides at absFloat, --Float and /Float (rows float-abs-nan, float-neg-nan, float-zero-divisor), the result is a NaN of the operands' format, which datum not named, so a computation that met a NaN carries it on where isNaN can test it. nan-operand-no-value would make %Float the one arithmetic operation that stops at a NaN where its neighbours propagate it. A K user implementing a language's % expects that propagation. LLVM gives a NaN (MPFR's general rule for NaN operands), as evidence only.'''
+status = "decided"
+lean = '''Weaker than the default: KFloat.remainderBy gives no value at a NaN operand (FloatDomain.lean:311-319), and silentTable marks FLOAT.rem silent (Hooks.lean:996), so the value is the interpretation's (⊥ under HookParams.none).'''
 
 [[parameter]]
 name = "float-isinfinite-at-infinity-tokens"
