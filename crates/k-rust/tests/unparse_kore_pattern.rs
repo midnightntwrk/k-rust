@@ -6,7 +6,7 @@
 //! the productions are those of its syntax module, `KORE-NATIVE-SYNTAX`, the module a program
 //! is read with.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use k_rust::{
@@ -26,8 +26,11 @@ struct Kore {
     parser: ProgramParser,
 }
 
+#[path = "support/kore_root.rs"]
+mod kore_root;
+
 fn native() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/native")
+    kore_root::kore_root().join("native")
 }
 
 /// kore.k loaded once per test binary, with the prelude, as `krust kcompile` loads it.

@@ -9784,12 +9784,46 @@ def classRefusal (off : Nat) (m : Kore.Module) : Refusal :=
     | _ => none
   ((m.sentences.zipIdx).findSome? refusedAt).getD ⟨none, m.name.ident.name, .axiomShape, ""⟩
 
-/-- Where the modules before the last differ from K's prelude: the first sentence that differs. -/
-def preludeRefusal (k : Kore.Definition) : Refusal :=
-  let ss := (k.modules.dropLast.map (·.sentences)).flatten
-  let ps := (preludeModules.map (·.sentences)).flatten
-  let i := ((ss.zip ps).findIdx? fun (a, b) => !decide (a = b)).getD (min ss.length ps.length)
-  ⟨some i, (ss[i]?.map headOf).getD "", .preludeDiffers, ""⟩
+/-- Each module keeps its identity, attributes and written sentences, including imports and
+whole axiom bodies. Repeating a sentence adds no premise. -/
+def SamePrelude (ms ps : List Kore.Module) : Prop :=
+  ms.length = ps.length ∧ ∀ pair ∈ ms.zip ps,
+    pair.1.name = pair.2.name ∧ pair.1.attributes = pair.2.attributes ∧
+    pair.1.sentences ⊆ pair.2.sentences ∧ pair.2.sentences ⊆ pair.1.sentences
+
+instance (ms ps : List Kore.Module) : Decidable (SamePrelude ms ps) := by
+  unfold SamePrelude
+  infer_instance
+
+theorem samePrelude_refl (ms : List Kore.Module) : SamePrelude ms ms := by
+  refine ⟨rfl, fun pair h => ?_⟩
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem h
+  simp [List.getElem_zip]
+
+/-- A module states the conjunction of its sentences. In any fixed interpretation of a
+sentence, each matched text module and pinned module impose the same obligations. This
+also applies to the axioms alone, by taking all other sentence forms to hold. -/
+theorem SamePrelude.satisfies_iff {ms ps : List Kore.Module} (h : SamePrelude ms ps)
+    {m p : Kore.Module} (atModule : (m, p) ∈ ms.zip ps) (holds : Kore.Sentence → Prop) :
+    (∀ s ∈ m.sentences, holds s) ↔ (∀ s ∈ p.sentences, holds s) := by
+  obtain ⟨_, _, mp, pm⟩ := h.2 _ atModule
+  exact ⟨fun hm s hs => hm s (pm hs), fun hp s hs => hp s (mp hs)⟩
+
+/-- Report a difference within its module, using a physical sentence index only when
+the unexpected sentence actually occurs in the input. -/
+def preludeRefusal (k : Kore.Definition) : Refusal := Id.run do
+  let ms := k.modules.dropLast
+  let mut off := 0
+  for (m, p) in ms.zip preludeModules do
+    let name := m.name.ident.name
+    if m.name ≠ p.name ∨ m.attributes ≠ p.attributes then
+      return ⟨none, name, .preludeDiffers, s!"expected module {p.name.ident.name} with its pinned attributes"⟩
+    if let some (s, i) := m.sentences.zipIdx.find? (fun (s, _) => !(p.sentences.any fun t => decide (t = s))) then
+      return ⟨some (off + i), headOf s, .preludeDiffers, s!"{name}: unexpected {Kore.Printer.sentence s}"⟩
+    if let some s := p.sentences.find? (fun s => !(m.sentences.any fun t => decide (t = s))) then
+      return ⟨none, name, .preludeDiffers, s!"missing {Kore.Printer.sentence s}"⟩
+    off := off + m.sentences.length
+  return ⟨none, "", .preludeDiffers, s!"expected {preludeModules.length} prelude modules, found {ms.length}"⟩
 
 /-- The number of sentences in the modules before the user module. -/
 def preludeLength (k : Kore.Definition) : Nat := (k.modules.dropLast.map (·.sentences.length)).sum
@@ -9944,9 +9978,13 @@ private def localSortProblem (name : String) (params : List Kore.SortVar) (attrs
     (hooked : Bool) : Option Problem :=
   if !params.isEmpty then some (.parametricSort, name)
   else if hooked || hasAttr attrs "hook" then
-    if attrs.filter (·.head.ident.name == "hook") = [KoreAML.attrStr "hook" "INT.Int"] then
-      declarationAttrProblem .sort .sortAttribute (attrs.filter (·.head.ident.name != "hook"))
-    else some (.userHookedSort, s!"{name}: expected one INT.Int sort hook")
+    let hooks := attrs.filter (·.head.ident.name == "hook")
+    match hooks, Spec.hookAttr? hooks with
+    | [_], some h =>
+      if (carrierOf? h).isSome || libSortHookOwnTok h then
+        declarationAttrProblem .sort .sortAttribute (attrs.filter (·.head.ident.name != "hook"))
+      else some (.userHookedSort, s!"{name}: unknown library sort hook {h}")
+    | _, _ => some (.userHookedSort, s!"{name}: expected one library sort hook")
   else declarationAttrProblem .sort .sortAttribute attrs
 
 private def localSymbolProblem (text : Kore.Definition) (n : DeclarationNames) (d : Spec.SymDecl) :
@@ -9974,7 +10012,7 @@ private def localAxioms (text : Kore.Definition) : List Kore.Axiom :=
   (Spec.keptAxioms text).map (·.ax) ++ settled.map (·.ad.ax)
 
 private def localAxiomProblem (accepted : List Kore.Axiom) (a : Kore.Axiom) : Option Problem :=
-  if a.attributes.isEmpty then
+  if a.attributes.isEmpty || (placesReadable a.attributes && (functionalSym? (.axiom a)).isSome) then
     match a.pattern with
     | .equals .. | .exist .. | .not .. | .rewrites .. =>
       if accepted.any (fun ax => decide (ax = a)) then none else some (.axiomShape, "no settled sentence for this axiom")
@@ -10041,7 +10079,7 @@ def parse (k : Kore.Definition) : Except Refusal Definition :=
   match k.modules.getLast? with
   | none => .error ⟨none, "", .noModule, ""⟩
   | some m =>
-    if k.modules.dropLast = preludeModules then
+    if SamePrelude k.modules.dropLast preludeModules then
       if !prefixInScope k then .error (prefixScopeRefusal k) else
       let S := scan m.sentences
       match S.refused with
@@ -10051,14 +10089,23 @@ def parse (k : Kore.Definition) : Except Refusal Definition :=
 
 /-- `parse` from its configured stages: the reachable prelude, the scan of the user module's sentences (none refused),
 and `finish`. -/
-theorem parse_of_scan {k : Kore.Definition} {m : Kore.Module} {S : Scan} {d : Definition}
+theorem parse_of_scan_samePrelude {k : Kore.Definition} {m : Kore.Module} {S : Scan} {d : Definition}
     (hw : Kore.valid k = .ok ())
-    (h₁ : k.modules.getLast? = some m) (h₀ : k.modules.dropLast = preludeModules)
+    (h₁ : k.modules.getLast? = some m) (h₀ : SamePrelude k.modules.dropLast preludeModules)
     (scope : prefixInScope k = true)
     (h₂ : scan m.sentences = S) (hr : S.refused = []) (h₃ : finish m S = .ok d) :
     parse k = .ok d := by
   simp only [parse, hw, h₁, h₀, ite_true, scope, Bool.not_true, Bool.false_eq_true, ite_false, h₂, hr, h₃]
   rfl
+
+/-- Specialization for certificates containing the pinned prelude verbatim. -/
+theorem parse_of_scan {k : Kore.Definition} {m : Kore.Module} {S : Scan} {d : Definition}
+    (hw : Kore.valid k = .ok ())
+    (h₁ : k.modules.getLast? = some m) (h₀ : k.modules.dropLast = preludeModules)
+    (scope : prefixInScope k = true)
+    (h₂ : scan m.sentences = S) (hr : S.refused = []) (h₃ : finish m S = .ok d) :
+    parse k = .ok d :=
+  parse_of_scan_samePrelude hw h₁ (h₀ ▸ samePrelude_refl _) scope h₂ hr h₃
 
 /-- A text `parse` reads is valid KORE: it meets every condition of kore-syntax.md's Validity, each
 pattern against its module's scope (`Kore.valid_iff`); in particular every application and
