@@ -14,30 +14,30 @@ kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k are constructors, so k(
 k(9) are four elements, pairwise apart (t405 [ruling] (D); kk:t396-ctor-attribute-alone's decided
 default). merge joins two maps with no key in common (kk:t36-map-concat not reached). The start is
 r(kl(merge(bind(k(2), k(0)), bind(k(1), k(9))))).
-The point. keys_list lists each of the two keys once (kk:t451-collection-member-order (3)), and (2)
-names no order: the text admits ListItem(k(1)) ListItem(k(2)) and ListItem(k(2)) ListItem(k(1)).
-The strict end. Under rest each interpretation gives its own listing, so no one end follows from the
-text: open on kk:t451-collection-member-order.
-The end under the registry's decided default value-order (parameter collection-member-order,
-kcore/open-points.toml): one total order on KItem, fixed once per interpretation for every
-collection, keys_list listing the keys in increasing order. The reading takes an order and names
-none, so its interpretations are the total orders on KItem: one puts k(1) before k(2), and the end is
-{r(ListItem(k(1)) ListItem(k(2)))}; another puts k(2) first, and the end is {r(ListItem(k(2))
-ListItem(k(1)))}. The two finals are two elements (r and the List constructors are one way, k(1) and
-k(2) apart), so no list of patterns denotes the finals in every model of the default: the request has
-no end under it, and the default-mode end is refused, naming the entry (../SCHEMA.md 2.3, the refused
-row's last case; k-rust-a8's ruling, 2026-11-29, option (a), as at kk:t409-priority-not-numeral,
-c185-t409-rule-orders-differ). Listing by an order kore.k names (../SCHEMA.md 2.3's order of patterns,
-k(1) before k(2)) would give one interpretation's end as the default's.
-It kills the mutants that list where the default refuses: t451-rest-taken-lists
-(unsupported(KK-WAVE0-S2-HOOK)), t451-lists-in-kore-order (r(ListItem(k(1)) ListItem(k(2)))), and
-t451-least-first-taken-lists and t451-greatest-first-taken-lists (keys_list as rest leaves it,
-unsupported(KK-WAVE0-S2-HOOK)).
+The point. keys_list lists each of the two keys once (kk:t451-collection-member-order (3)), one list
+of the map, the same for the same map (t34), and (2) names no order: the text admits
+ListItem(k(1)) ListItem(k(2)) and ListItem(k(2)) ListItem(k(1)). Re-argued in lane LISTRES
+(k-rust-a8's re-ruling of 2026-11-30, reversing its KKCOLLQ2b ruling of 2026-11-29 for the listings as
+CHOICERES did for choice; ../SCHEMA.md 2.3, "A value the text names none of").
+Every reading of t451 states that kl of the map is exactly one of the two lists: value-order, the
+registry's decided default, the increasing listing under one total order on KItem it names none of;
+rest one of the two; least-first and greatest-first, k(1) and k(2) being no integers, as rest. So the
+text states that one value exists and names none, and the end holds the unnamed application itself,
+r(kl(..)) (SCHEMA 2.3), which denotes that one list in every model. No rule inspects it (r is a
+constructor and the text has no axiom over it), so the state is final (kk:t06-final-configuration),
+the one pattern denotes the finals in every model under every reading, and the end is settled,
+strict and default alike. It is written in the normal form, the map's bindings ordered (k(1)'s
+before k(2)'s), which changes no meaning.
+The refusal before (KKCOLLQ2b) argued that the two listings are two elements, so no list of patterns
+denotes the finals under every total order; it forgot the patterns that apply kl itself. Listing by
+an order kore.k names (../SCHEMA.md 2.3's order of patterns, k(1) before k(2)) gives one
+interpretation's listing as the text's.
+It kills the mutants that name a listing or none: t451-rest-taken-lists
+(unsupported(KK-WAVE0-S2-HOOK)), t451-lists-in-kore-order (r(ListItem(k(1)) ListItem(k(2)))) and the
+probe t451-lists-refused-at-two (refused(kk:t451-collection-member-order)). t451-least-first-taken-lists
+and t451-greatest-first-taken-lists answer the application here, as rest leaves keys_list at keys
+that are no integers, so this control does not part them from the default (c1131 does).
 '''
 
 [[end]]
-open = "kk:t451-collection-member-order"
-
-[default_end]
-refused = "kk:t451-collection-member-order"
-defaults = { collection-member-order = "value-order" }
+finals = ['''Lblr{}(Lblkl{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0"))))))''']

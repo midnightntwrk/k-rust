@@ -1,0 +1,141 @@
+id = "t813-list-cell-collection"
+kind = "text"
+family = "collections"
+subject = "A cell <y> of multiplicity * and type List under <ys>, whose content sort Cmd has the two values go and done, and four rules after the manual's introduction and elimination rules for a List collection, each with the collection in its left side: front and back add an instance at the front and at the back, pop and popback take the instance at the front and at the back. What K's text states of the collection and of the rules, and what the written text states of them."
+rests_on = ["kk:t207-hook-result-sort", "kk:t405-hook-attribute", "kk:t446-cell-collection-nojunk-erratum", "kk:t261-cell-nojunk-finite", "kk:t38-collection-patterns"]
+
+[text]
+files = ["t813-list-cell-collection.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "kompile 7.1.337 writes the rule back, whose instance stands after `...`, with the same right side as front, the instance before the rest (kore.txt:236-243 against 245-252), and the rule popback, whose instance stands after `...`, with the same left side as pop, the instance before the rest (kore.txt:263-270 against 254-261). K's text adds and takes those instances at the back ([ruling])."
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''K's text admits a cell collection of type List and states what it is: a finite sequence of instances of the cell, in order, of any length, an instance possibly more than once; .Bag is the sequence of no instance; a cell written where the collection stands is the sequence of that one instance; cells and collections written side by side in the collection are their instances in the written order. A rule that writes an instance before `...` in the collection adds or takes it at the front, and one that writes it after `...` adds or takes it at the back. So in this text front(C) puts <y> C </y> before the instances, back(C) after them, pop moves the first instance's content to <k> and removes the instance, and popback does so with the last instance. From an empty <ys>, front(go) ~> back(done) gives the collection go, done; pop after it gives <k> holding go and <ys> holding done; popback after it gives <k> holding done and <ys> holding go. What the written KORE text states is [ruling.kore], which turns on kk:t207-hook-result-sort (6).'''
+reason = '''
+(1) The manual admits the type and states it. type "can take on values `Set`, `List`, and `Map`" (user_manual.md:1045), with a List collection among its examples (1051). A cell of multiplicity="*" "may appear any number of times" (1036-1038), and .Bag is the empty cell collection "in all cases" (1091-1092). Of type="List": new instances "can be added at the front or back", elements "can be accessed from the front or back", and "the order of the cells will be maintained" (1064-1066).
+(2) The rules state the positions. The manual's introduction and elimination rules for a List collection write the instance before `...` to add it at the start, and after `...` to add it at the end (introduce-list-start and introduce-list-end, 1076-1080), and likewise to take it from the start or the end (1082-1086); "For the `type=List` cell, we can add/eliminate cells from the from or back of the `<lists>` cell" (1090-1091). This text's four rules are those four, at the cell <y>: front, back, pop and popback.
+(3) What a collection is. Order maintained, front and back named, any number of instances, and the empty one: a collection is a finite sequence of instances. Nothing de-duplicates it: the manual's de-duplication is said of type="Set" (1061-1062), and of type="List" it says the order is kept. A cell written where the collection stands is the collection of that one instance, as the rules write one instance beside the rest (1077, 1080); written beside the rest, before or after `...`, the instances stand in the written order, the order "maintained". So (.Bag => <y> C </y>) before `...` makes C's instance first and the rest after it, and after `...` the rest first and C's instance last; (<y> C </y> => .Bag) before `...` matches a collection exactly where its first instance is <y> C </y>, and after `...` where its last is, the rest being the other instances in order. A left side denotes a configuration exactly at the valuations under which its pattern denotes it (kk:t38-collection-patterns reason (2), at a List there (4)), so each of pop and popback has one match at a collection of one or more instances, and none at the empty one.
+(4) The run in the statement. From the empty collection, front(go) gives go; back(done) then gives go, done. pop matches the first instance, go: <k> holds go and the collection done. popback matches the last, done: <k> holds done and the collection go.
+(5) The other side, weighed. The tutorial's lesson says "All cell collections are required to have the `type` attribute set to either `Set` or `Map`" (1_basic/17_cell_multiplicity/README.md:87-88). Read as a rule of which texts are K texts, it would leave this text with no meaning, against the manual's section on collection cells, which names List among the type's values, says what a List collection is and writes its rules. kk:t405-hook-attribute reason (9) already reads the lesson as loose against the manual on this point. The lesson states nothing of a List collection, so it gives it no other meaning, and the manual's sentences, which do, govern. This is not two sentences stating two values at one point (kk:t297-prose-against-sentence (4)): the lesson states no value of a List collection at all.
+(6) What this ruling does not use. It does not say that the collection's operations are the List sort's: no sentence names the List sort at a List collection (kk:t207-hook-result-sort (6)), and the meaning above is the manual's own description, which needs no hook. Whether the hook attributes of the written text carry it to the written symbols is kk:t207-hook-result-sort's point (6), at the written text in [ruling.kore].
+(7) No sentence of K's text says that where an instance stands against `...` in a List collection makes no difference; the manual's rules name the two places to say that they differ (2). So a written text that adds or takes the instance at the front for a rule that writes it after `...` does not state what K's text states ([text].frontend_difference).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1045 (K 7.1.337)"
+quote = "`type` can take on values `Set`, `List`, and `Map`. For example, here we declare"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1036-1038 (K 7.1.337)"
+quote = '''`multiplicity` can take on values `*` and `?`. Declaring `multiplicity="*"` indicates that the cell may appear any number of times in a runtime configuration.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1064-1066 (K 7.1.337)"
+quote = '''Similarly, declaring `type="List"` means that new instances of the cell can be
+added at the front or back, and elements can be accessed from the front or back,
+and the order of the cells will be maintained.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1076-1086 (K 7.1.337)"
+quote = '''rule <k> introduce-list-start(I:Int) => . ... </k>
+     <lists> (.Bag => <list> I </list>) ... </lists>
+
+rule <k> introduce-list-end(I:Int) => . ... </k>
+     <lists> ... (.Bag => <list> I </list>) </lists>
+
+rule <k> eliminate-list-start => I ... </k>
+     <lists> (<list> I </list> => .Bag) ... </lists>
+
+rule <k> eliminate-list-end => I ... </k>
+     <lists> ... (<list> I </list> => .Bag) </lists>'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1090-1092 (K 7.1.337)"
+quote = '''For the `type=List` cell, we can add/eliminate cells from the from or
+back of the `<lists>` cell. Also note that we use `.Bag` to indicate the empty
+cell collection in all cases.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1061-1062 (K 7.1.337)"
+quote = '''Declaring `type="Set"` indicates that duplicate occurrences of the cell should
+be de-duplicated'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/17_cell_multiplicity/README.md:87-88 (K 7.1.337)"
+quote = '''All cell collections are required to have the `type` attribute set to either
+`Set` or `Map`.'''
+
+[ruling.kore]
+statement = '''(1) What the written text holds. YCellList is a hooked sort with hook{}("LIST.List") and the attributes concat, element and unit (kore.txt:4); its unit, element and concatenation are declared with function{}() and the hooks LIST.unit, LIST.element and LIST.concat (20, 36, 38); the cell <ys> takes YCellList (32), and the element is declared at YCell, the result sort of the cell <y> (36, 30). So YCellList passes kk:t405-hook-attribute [ruling.kore] (5)'s tests (a) and (b) with the instance sort alone: it is the sort of kk:t207-hook-result-sort [ruling] (6) and [ruling.kore] (2), a LIST hook at a List cell collection's sort, which kk:t405-hook-attribute's test tells and whose hooks it does not rule. The text writes the concatenation associative with the unit as left and right unit (150, 152, 154), and no commutativity or idempotency sentence. It writes front's and back's right sides alike, _YCellList_(YCellListItem(<y>(C)), REST) (242, 251), and pop's and popback's left sides alike, with the same pattern (257, 266). It writes the subsort YCell < YCellList (112), YCell's no-junk sentence over <y> (226), and at YCellList the no-junk sentence \or{YCellList}(\exists{YCellList}(Val:YCell, inj{YCell, YCellList}(Val)), \bottom) (228).
+(2) Under kk:t207-hook-result-sort's hook-carries (and dedup, which is hook-carries' at its (6)), the LIST symbols at YCellList have the List operations' graph at the declared sorts (its [ruling.kore] (2)): the unit the sequence of no instance, the element at an instance the sequence of it alone, the concatenation that of sequences; the written associativity and unit sentences hold of them. Then pop's and popback's left side, at a collection of one or more instances, denotes it exactly where C is the first instance's content and REST the others (kk:t38-collection-patterns [ruling] reason (4), at this sort), so both take the first instance, and front's and back's right sides both put the instance first. kk:t207-hook-result-sort [ruling.kore] (2) adds the graph only. That every element of YCellList is such a sequence (kk:t34-collection-values's values at the sort, as kk:t405-hook-attribute [ruling.kore] (5) states them at a Set or Map collection) is hook-carries' K-level statement, "the List sort's sequences at its own sort", and no sentence of either entry's [ruling.kore]; without it a frame that is no sequence is not excluded. Under rest the hooks state nothing at YCellList, and the written associativity and unit sentences are all that is stated of the concatenation.
+(3) The no-junk sentence at YCellList (228). K's text does not state it: a List collection holds the collection of no instance and collections of any length ([ruling] reasons (1) and (3)), and no sentence of K's text names the injection of a cell among a collection's generators, the ground of kk:t446-cell-collection-nojunk-erratum reasons (1)-(4), here at a List collection. It is that entry's erratum: YCellList is declared with hook{}("LIST.List") and is a cell collection's sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test, with C = YCell (1), so the sentence is of kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)'s form, and it is dropped by that entry's id. Were it kept, under hook-carries the text as written would have no model: Cmd has at most the two elements go and done, and YCell at most <y>(go) and <y>(done) (kk:t261-cell-nojunk-finite reasons (2)-(3), here at YCell), while the sequence of no instance, that of <y>(go) and that of <y>(done) are three distinct elements of YCellList; the subsort sentence makes inj{YCell, YCellList} a function and the no-junk sentence makes it onto, and no function from at most two elements is onto three, whatever the injection is (kk:t261-cell-nojunk-finite reason (5)). Under rest nothing states the three apart, and the sentence could hold. Neither is a ground of the erratum, which is that K's text does not state the sentence. What the subsort sentence states at a List collection (kk:t260-cell-collection-subsort's question, asked there at a Set collection) is not ruled here.
+(4) So the written text's meaning turns on kk:t207-hook-result-sort (6): under hook-carries, (3)'s sentence excluded, it is (2)'s, whose back and popback are front and pop, not K's text's ([text].frontend_difference); under rest the written sentences state no position of an instance.'''
+open = ["kk:t207-hook-result-sort"]
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:4 (K 7.1.337)"
+quote = '''hooked-sort SortYCellList{} [concat{}(Lbl'Unds'YCellList'Unds'{}()), element{}(LblYCellListItem{}()), hook{}("LIST.List"), unit{}(Lbl'Stop'YCellList{}())]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:38 (K 7.1.337)"
+quote = '''hooked-symbol Lbl'Unds'YCellList'Unds'{}(SortYCellList{}, SortYCellList{}) : SortYCellList{} [element{}(LblYCellListItem{}()), function{}(), hook{}("LIST.concat"), unit{}(Lbl'Stop'YCellList{}())]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:36 (K 7.1.337)"
+quote = '''hooked-symbol LblYCellListItem{}(SortYCell{}) : SortYCellList{} [function{}(), hook{}("LIST.element")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:228 (K 7.1.337)"
+quote = '''axiom{} \or{SortYCellList{}} (\exists{SortYCellList{}} (Val:SortYCell{}, inj{SortYCell{}, SortYCellList{}} (Val:SortYCell{})), \bottom{SortYCellList{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:112 (K 7.1.337)"
+quote = '''axiom{R} \exists{R} (Val:SortYCellList{}, \equals{SortYCellList{}, R} (Val:SortYCellList{}, inj{SortYCell{}, SortYCellList{}} (From:SortYCell{}))) [subsort{SortYCell{}, SortYCellList{}}()] // subsort'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:242 (K 7.1.337)"
+quote = '''Lbl'-LT-'ys'-GT-'{}(Lbl'Unds'YCellList'Unds'{}(LblYCellListItem{}(Lbl'-LT-'y'-GT-'{}(VarC:SortCmd{})),Var'Unds'DotVar3:SortYCellList{}))'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:266 (K 7.1.337)"
+quote = '''kseq{}(Lblpopback{}(),Var'Unds'DotVar2:SortK{})),Lbl'-LT-'ys'-GT-'{}(Lbl'Unds'YCellList'Unds'{}(LblYCellListItem{}(Lbl'-LT-'y'-GT-'{}(VarC:SortCmd{})),Var'Unds'DotVar3:SortYCellList{}))'''
+
+[[note]]
+implementation = "haskell"
+text = "kompile --backend haskell (K 7.1.337) accepts the text (kompile.txt). krun --search from the configuration <t><k> front(go) ~> back(done) ~> pop </k><ys> .Bag </ys></t> (written as a KORE term, --term --parser cat) ends with <k> done </k> and one instance <y> go </y>; the same with popback in place of pop ends the same way. The pop run differs from [ruling]'s end (<k> go </k>, <y> done </y>): back(done) put done first. The popback end equals [ruling]'s, but by taking the first instance of done, go, as the pop run shows the written left side does. Both are the written text's ends under kk:t207-hook-result-sort's hook-carries with the no-junk sentence of [ruling.kore] (3) left out."
+
+[[note]]
+implementation = "llvm"
+text = "kompile --backend llvm --enable-search (K 7.1.337) accepts the text. krun --search from the two configurations of the haskell note gives the same two ends: <k> done </k> with <y> go </y> after pop, and after popback."
+
+[[observe]]
+file = "kore.txt"
+contains = '''hook{}("LIST.List")'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''inj{SortYCell{}, SortYCellList{}} (Val:SortYCell{})), \bottom{SortYCellList{}}()) [constructor{}()] // no junk'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''// rule `<generatedTop>`(`<t>`(`<k>`(back(C)~>_DotVar2),`<ys>`(_DotVar3)),_DotVar0)=>`<generatedTop>`(`<t>`(`<k>`(_DotVar2),`<ys>`(`_YCellList_`(`YCellListItem`(`<y>`(C)),_DotVar3))),_DotVar0)'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''// rule `<generatedTop>`(`<t>`(`<k>`(popback(.KList)~>_DotVar2),`<ys>`(`_YCellList_`(`YCellListItem`(`<y>`(C)),_DotVar3))),_DotVar0)'''

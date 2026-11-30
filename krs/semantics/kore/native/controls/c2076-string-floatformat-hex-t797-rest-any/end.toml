@@ -1,0 +1,59 @@
+# The end the native kore.k must give the control c2076-string-floatformat-hex-t797-rest-any (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2076-STRING-FLOATFORMAT-HEX-T797-REST-ANY"
+argument = '''
+Why this control. kk:t797-floatformat-hex-binary's open point, the leading hexadecimal digit under the
+conversions a and A, had its one program at a power of two (c2001, 16.0), where the value is exact at
+every precision of the mpfr_t. This is the first at numbers that are no power of two, 1.5 under "%Ra"
+and -0.75 under "%RA", where the mpfr_t's precision, kk:t472-floatformat-mpfr-precision's point (6),
+is what t797 (3) and (9) set aside.
+The text: sorts F and T declared with hook{}("FLOAT.Float") and hook{}("STRING.String"); ff at
+(F, T) : T declared with hook{}("STRING.floatFormat"), function and not total, as K's text declares
+Float2String(Float, format) (domains.md:1814); constructors go and c of two arguments, K-shaped; and
+the one rewrite axiom go => c(ff(1.5, "%Ra"), ff(-0.75, "%RA")), each literal a \dv of its sort. No
+name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+1.5 is exactly 3 * 2^-1 and -0.75 exactly -3 * 2^-2 in binary64 (kk:t90-float-literal-forms (2);
+domains.md:1484-1490), neither a power of two, each with two significant bits. Each format is one
+conversion of type R, a or A, with no flag, width, precision or rounding field (t797 (3)).
+The precision of the mpfr_t. t472 (6)'s point is decided own-precision (registry
+floatformat-input-precision; t472's reading: the mpfr_t that carries a Float F to mpfr_printf has F's
+precision N), and an mpfr_t of 53 bits holds both values exactly, so no rounding mode bears either;
+under t472's rest each interpretation's mpfr_t has some precision, and each string is still one string
+per interpretation. Either way the value is the string of an exact representation at the value
+carried.
+The value of each application. With the conversion a or A of type R the manual gives each Float a
+string, so each application has exactly one value (t797 (2), which names the existence claim as its
+step most open to reversal). C's style [-]0xh.hhhhp±d writes it with as many hexadecimal digits after
+the point as an exact representation with no trailing zeros takes (t797 (4)), a minus sign first at
+-0.75 (a negative value with a negative sign, under both editions' sign sentences), the letters X and
+P under A. The leading digit h is t797's open point (5), stated at every nonzero real value: under
+digit-1 the strings are "0x1.8p+0" and "-0X1.8P-1", under digit-2 "0x3p-1" and "-0X3P-2", under
+digit-4 "0x6p-2" and "-0X6P-3", under digit-8 "0xcp-3" and "-0XCP-4" (own-precision held); under rest
+each interpretation gives one of the four at each value, so each application is one string which no
+sentence names.
+The strict end. Under digit-N go's one successor is c of that reading's two strings, final (c is a
+constructor, go's rule has no requires and c-terms are no left side; kk:t02-step-successors,
+kk:t06-final-configuration); under rest each application is the unnamed one, written as itself, and
+the end is {c(ff(1.5, "%Ra"), ff(-0.75, "%RA"))}. The readings part the end, so the strict end is open
+on kk:t797-floatformat-hex-binary.
+In default mode the registry decides rest (parameter floatformat-hex-leading-digit, t797's [default]),
+and the end is {c(ff(1.5, "%Ra"), ff(-0.75, "%RA"))}, the [default_end] below, each Float written in
+its one spelling with its format's suffix, as a Float operand of a kept application is written
+(c2001-string-floatformat-hex-t797-rest, c1007-string-floatformat-binary). kore.k's rule
+t797-floatformat-hex-leading-digit-rest (native/kore.k, FLOATREST, fFmtHexAt, T797REST, widened by
+KDFLOATFMT) gives it. t472's own-precision carries t797's reading from a power of two to these values,
+and the end is the same under t472's rest, so its row is not among the defaults.
+What this control tells. A kore.k that reads a and A only at a power of two (T797REST before
+KDFLOATFMT) answers KK-WAVE0-S2-FLOAT-POINT-UNREAD at both applications. A digit-N reading carried to
+these values writes its two strings above; the mutants t797-digit-N-taken write their strings only at a
+power of two and agree with rest here, so c2001 kills them, not this control.
+'''
+
+[[end]]
+open = "kk:t797-floatformat-hex-binary"
+
+[default_end]
+finals = ['Lblc{}(Lblff{}(\dv{SortF{}}("1.5p53x11"), \dv{SortT{}}("%Ra")), Lblff{}(\dv{SortF{}}("-0.75p53x11"), \dv{SortT{}}("%RA")))']
+defaults = { floatformat-hex-leading-digit = "rest" }

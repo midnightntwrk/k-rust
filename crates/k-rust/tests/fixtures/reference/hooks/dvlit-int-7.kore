@@ -1,0 +1,7 @@
+[]
+module DVLIT
+  // control: "7" is a literal of Int's token syntax
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  symbol Lbla{}() : SortInt{} [function{}(), total{}()]
+  axiom{R} \equals{SortInt{}, R}(Lbla{}(), \dv{SortInt{}}("7")) []
+endmodule []
