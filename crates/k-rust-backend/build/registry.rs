@@ -1,5 +1,5 @@
-//! The text of `open_point::PARAMETERS`, generated from `KCore`'s registry, and the files it
-//! is generated from.
+//! The text of `open_point::PARAMETERS` and `open_point::FRONTEND_PARAMETERS`, generated from
+//! `KCore`'s registry, and the files it is generated from.
 //!
 //! k-rust-backend's build script includes this file and writes the text to
 //! `$OUT_DIR/registry_parameters.rs`, which `open_point` includes; so does k-rust's
@@ -7,8 +7,9 @@
 //! compiler reads it as one of the backend's sources.
 //!
 //! The registry (`kcore/open-points.toml`) is `KCore`'s, and krust carries no copy of it: each of
-//! its rows but the frontend rows (`src/registry_frontend_rows.rs`, which the backend does not
-//! read) becomes one `Parameter`, in the registry's order, with the row's `name`, `entry`,
+//! its rows becomes one `Parameter`, in the registry's order, of `PARAMETERS`, or, for a frontend
+//! row (`src/registry_frontend_rows.rs`, which no backend step reads), of `FRONTEND_PARAMETERS`,
+//! with the row's `name`, `entry`,
 //! `point` and choice (`default`, or `policy` and `picks`, or undecided), the readings of its
 //! entry at its point (the names of the entry's `[[reading]]` tables,
 //! `krs/semantics/kore/texts/<dir>/entry.toml`, at an entry of several points those whose
@@ -39,7 +40,8 @@ pub const CATALOGUE: &str = "krs/semantics/kore/texts/";
 
 /// `PARAMETERS`' value and the files it is generated from.
 pub struct Generated {
-    /// The text of `PARAMETERS`' value, an expression `&[Parameter { .. }, ..]`; or the one-line
+    /// The text of the two tables, an expression `(&[Parameter { .. }, ..], &[..])`, the backend
+    /// rows (`PARAMETERS`) and the frontend rows (`FRONTEND_PARAMETERS`); or the one-line
     /// error of the first file that could not be read as expected.
     pub text: Result<String>,
     /// The files read for it, up to that one: the registry, then each entry file a row names, in
@@ -150,13 +152,15 @@ pub fn parameters(repository: &Path) -> Generated {
 fn generate(repository: &Path, inputs: &mut Vec<PathBuf>) -> Result<String> {
     let registry = read_toml(repository, REGISTRY, REGISTRY, inputs)?;
     let frontend: Vec<&str> = frontend::FRONTEND_ROWS.iter().map(|row| row.name).collect();
-    let mut text = String::from("&[\n");
+    let (mut backend_rows, mut frontend_rows) = (String::new(), String::new());
     for row in tables(&registry, "parameter", REGISTRY)? {
         let name = string(row, "name", REGISTRY)?
             .ok_or_else(|| format!("{REGISTRY}: a [[parameter]] row has no name"))?;
-        if frontend.contains(&name) {
-            continue;
-        }
+        let text = if frontend.contains(&name) {
+            &mut frontend_rows
+        } else {
+            &mut backend_rows
+        };
         let at_row = format!("registry row {name} ({REGISTRY})");
         let entry = string(row, "entry", &at_row)?.ok_or_else(|| format!("{at_row}: no entry"))?;
         let point = string(row, "point", &at_row)?;
@@ -216,6 +220,5 @@ fn generate(repository: &Path, inputs: &mut Vec<PathBuf>) -> Result<String> {
             list(&readings)
         );
     }
-    text.push(']');
-    Ok(text)
+    Ok(format!("(&[\n{backend_rows}], &[\n{frontend_rows}])"))
 }

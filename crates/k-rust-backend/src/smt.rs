@@ -3737,7 +3737,7 @@ fn lemma_assertions(
                     // that takes none of them is served the prelude without it.
                     if let Some(first) = rule.attributes.frontend_readings.first()
                         && !crate::open_point::takes_readings(
-                            crate::open_point::OpenPoint::at(first.parameter),
+                            crate::open_point::OpenPoint::listed(first),
                             &rule.attributes.frontend_readings,
                         )
                     {

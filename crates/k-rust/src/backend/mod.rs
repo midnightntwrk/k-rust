@@ -3197,8 +3197,10 @@ pub fn request_start_readings(
                     ),
                 )
             };
+            // A frontend row's reading is one a start may rest on too: the configuration's
+            // parse took it (`Parameter::listed`).
             let row =
-                k_rust_backend::open_point::Parameter::named(&pair.parameter).ok_or_else(|| {
+                k_rust_backend::open_point::Parameter::listed(&pair.parameter).ok_or_else(|| {
                     refused(format!("{:?} is no parameter krust runs", pair.parameter))
                 })?;
             if !row.choice_known() {

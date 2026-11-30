@@ -613,10 +613,26 @@ impl OpenPoint {
     ///
     /// The `expect` is unreachable by construction: the name is private, and every point is made
     /// by [`OpenPoint::at`] (no literal is written, in this module either), which returns a point
-    /// only for a row of [`PARAMETERS`]: in a constant a missing row fails the build, and called at
-    /// run time (the point of a [`ParameterReading`]'s name) it panics itself.
+    /// only for a row of [`PARAMETERS`] (in a constant a missing row fails the build, and called at
+    /// run time it panics itself), or by [`OpenPoint::listed`], for a row of either table.
     pub fn parameter(self) -> &'static Parameter {
-        Parameter::named(self.parameter).expect("an open point names a registry parameter")
+        Parameter::listed(self.parameter).expect("an open point names a registry parameter")
+    }
+
+    /// The point of a reading a KORE list carries (`kRustAxiomReadings`, `kRustClaimReadings`, a
+    /// start's readings), asked where the listing axiom applies, the listing claim's proof
+    /// starts or the listing start is taken: a row of [`PARAMETERS`] or of
+    /// [`FRONTEND_PARAMETERS`] ([`Parameter::listed`]). It is the one constructor of a frontend
+    /// row's point, and such a point is only answered ([`answer`]): no step compares it with a
+    /// point constant, since none names a frontend row. Panics where `reading` names no row,
+    /// which the lists' readers refuse before (`rule::axiom_readings`,
+    /// `claim::frontend_readings`, k-rust's `request_start_readings`).
+    pub(crate) fn listed(reading: &ParameterReading) -> Self {
+        let parameter = Parameter::listed(reading.parameter)
+            .unwrap_or_else(|| panic!("{} is no registry row", reading.parameter));
+        Self {
+            parameter: parameter.name,
+        }
     }
 
     /// The registry name of the parameter this point names ([`Parameter::name`]).
@@ -1011,6 +1027,15 @@ impl Parameter {
             }
             slot = (slot + 1) & (NAME_SLOTS - 1);
         }
+    }
+
+    /// The row named `name` that a KORE list of readings may carry: a parameter of
+    /// [`PARAMETERS`] ([`Self::named`]), or a frontend row of [`FRONTEND_PARAMETERS`], whose
+    /// reading only the frontend's parse takes and only such a list carries. Read by the lists'
+    /// readers, the grants ([`NamedReadings::from_ids`]) and the answer and record of a listed
+    /// reading; a step resolves a point by [`Self::named`], which finds no frontend row.
+    pub fn listed(name: &str) -> Option<&'static Self> {
+        Self::named(name).or_else(|| FRONTEND_PARAMETERS.iter().find(|row| row.name == name))
     }
 
     /// Whether this build knows the rule of this row's choice: a default, no choice, or a
@@ -1517,7 +1542,7 @@ pub(crate) fn is_krust_pick(point: OpenPoint, reading: Option<&'static str>) -> 
 /// (`no-value` at int-pow-negative) is never one. A strict scope records no pick.
 pub fn is_recorded_krust_pick(mode: ReadingMode, parameter: &str, reading: &str) -> bool {
     mode == ReadingMode::Default
-        && Parameter::named(parameter).is_some_and(|parameter| parameter.krust_pick(reading))
+        && Parameter::listed(parameter).is_some_and(|parameter| parameter.krust_pick(reading))
 }
 
 /// The reading a step at `point` reads where the instance's case names `pick` under a `per-case`
@@ -1537,7 +1562,22 @@ pub(crate) fn per_case_reading(point: OpenPoint, pick: &'static str) -> Option<&
 /// from the registry and the catalogue (the crate's `build.rs`), so krust carries no copy of
 /// either. Each row is the registry row's name, entry, point and choice, the readings of its
 /// entry at its point, and a departure's column mutant ids.
-pub const PARAMETERS: &[Parameter] = include!(concat!(env!("OUT_DIR"), "/registry_parameters.rs"));
+pub const PARAMETERS: &[Parameter] = REGISTRY_TABLES.0;
+
+/// The frontend rows of KCore's registry (`registry_rows::FRONTEND_ROWS`), each as
+/// [`PARAMETERS`] states a row, generated with it. A frontend row's point is met in krust's K
+/// frontend alone, at the kompile-time parse of a rule, context, claim or configuration, whose
+/// emitted KORE lists the reading it took (`kRustAxiomReadings`, `kRustClaimReadings`, a start's
+/// readings). A row here is a reading such a list may carry ([`Parameter::listed`]) and nothing
+/// else: no point constant names one ([`OpenPoint::at`] and `parameter_reading!` take a row of
+/// [`PARAMETERS`] only), so no step resolves or branches on it. A run asks, records, stops at and
+/// grants a listed reading of one as it does any listed reading ([`OpenPoint::listed`]), where
+/// the listing axiom applies, the listing claim's proof starts or the listing start is taken.
+pub const FRONTEND_PARAMETERS: &[Parameter] = REGISTRY_TABLES.1;
+
+/// [`PARAMETERS`] and [`FRONTEND_PARAMETERS`], as the build script writes them.
+const REGISTRY_TABLES: (&[Parameter], &[Parameter]) =
+    include!(concat!(env!("OUT_DIR"), "/registry_parameters.rs"));
 
 /// How a run reads the parameters it meets (module documentation).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -1626,7 +1666,7 @@ impl ParameterReading {
     /// parameter this registry does not hold.
     #[must_use]
     pub fn is_decided(&self) -> bool {
-        Parameter::named(self.parameter)
+        Parameter::listed(self.parameter)
             .is_some_and(|parameter| parameter.choice.admits(self.reading))
     }
 }
@@ -1653,8 +1693,8 @@ pub struct NamedReadings(std::sync::Arc<[ParameterReading]>);
 pub enum NamedReadingError {
     /// The id is not `kk:<dir>[/<point>]#<reading>`.
     Malformed { id: String },
-    /// No parameter of the registry is the id's entry (and point): an unknown entry, a frontend
-    /// row (which no run reads), or a point the entry's rows do not carry.
+    /// No row of the registry, a parameter or a frontend row ([`Parameter::listed`]), is the
+    /// id's entry (and point): an unknown entry, or a point the entry's rows do not carry.
     UnknownPoint { id: String },
     /// The id names an entry of several points without its point: each of `ids` is one of its
     /// points' spelling of the reading.
@@ -1690,7 +1730,7 @@ impl std::fmt::Display for NamedReadingError {
             Self::UnknownPoint { id } => write!(
                 formatter,
                 "the reading id {id} names no open point of krust's registry \
-                 (kcore/open-points.toml; frontend rows are read by no run)"
+                 (kcore/open-points.toml)"
             ),
             Self::AmbiguousPoint { id, points } => write!(
                 formatter,
@@ -1870,8 +1910,11 @@ fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), Na
     {
         return Err(malformed());
     }
+    // A frontend row's reading is granted as any listed reading is: a run takes it where a list
+    // carries it ([`FRONTEND_PARAMETERS`]).
     let rows: Vec<&'static Parameter> = PARAMETERS
         .iter()
+        .chain(FRONTEND_PARAMETERS)
         .filter(|parameter| parameter.entry == entry)
         .collect();
     let parameter = match (point, rows.as_slice()) {
@@ -1999,7 +2042,7 @@ fn named_reading(point: OpenPoint) -> Option<&'static str> {
 pub(crate) fn names_readings(readings: &[ParameterReading]) -> bool {
     readings
         .iter()
-        .all(|reading| named_reading(OpenPoint::at(reading.parameter)) == Some(reading.reading))
+        .all(|reading| named_reading(OpenPoint::listed(reading)) == Some(reading.reading))
 }
 
 /// An open reading mode: steps on this thread read their parameters in its mode until it is
@@ -2493,10 +2536,7 @@ pub(crate) fn takes_prelude_readings(readings: &[ParameterReading]) -> bool {
         return false;
     }
     for reading in readings {
-        let taken = answer(
-            OpenPoint::at(reading.parameter),
-            std::slice::from_ref(reading),
-        );
+        let taken = answer(OpenPoint::listed(reading), std::slice::from_ref(reading));
         debug_assert_eq!(
             taken,
             Answer::Read,
@@ -2608,7 +2648,7 @@ pub(crate) fn note_load_readings(readings: &[ParameterReading]) {
 /// `open(<parameter>)`.
 pub(crate) fn unread_start_reading(readings: &[ParameterReading]) -> Option<OpenPoint> {
     readings.iter().find_map(|reading| {
-        let point = OpenPoint::at(reading.parameter);
+        let point = OpenPoint::listed(reading);
         (!takes_readings(point, &[*reading])).then_some(point)
     })
 }
@@ -3109,9 +3149,9 @@ pub(crate) enum Answer {
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
     let decided = (point.parameter().choice != Choice::Undecided || named_reading(point).is_some())
         && readings.iter().all(|reading| {
-            Parameter::named(reading.parameter).is_some_and(|parameter| {
+            Parameter::listed(reading.parameter).is_some_and(|parameter| {
                 parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
-            }) || named_reading(OpenPoint::at(reading.parameter)) == Some(reading.reading)
+            }) || named_reading(OpenPoint::listed(reading)) == Some(reading.reading)
         });
     answer_decided(point, decided, readings)
 }
@@ -3144,7 +3184,7 @@ fn named_stand(
             // takes it under the registry's `rest` ([`chosen_or_picked`]).
             Some(REST)
                 if mode == ReadingMode::Default
-                    && Parameter::named(reading.parameter)
+                    && Parameter::listed(reading.parameter)
                         .is_some_and(|parameter| parameter.krust_pick(reading.reading)) =>
             {
                 some = true;
