@@ -88,7 +88,11 @@ pub(crate) struct Recorded {
 /// given, called once the document is final, before it is returned, with the document, whether
 /// the run found no corpus or infrastructure error, and the command's search, still open, to ask
 /// further cells of its kill matrix through ([`KillCells`]). `then` is not called when the
-/// specification is refused (no search was made).
+/// specification is refused, nor under [`RunMode::BaselinesOnly`] (no search was made).
+///
+/// Under [`RunMode::BaselinesOnly`] `list` is not read: the run is the baseline phase alone
+/// ([`baselines_only_document`]), and it stores no report, so the cache's last run report stays
+/// that of the last run of a list, which `report` prints and `fuzz --kill` reads.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_session(
     manifest: &FlowManifest,
@@ -100,6 +104,15 @@ pub(crate) fn run_session(
     recorded: Option<Recorded>,
     then: Option<&mut RunThen<'_>>,
 ) -> (Value, bool) {
+    let baselines_only = mode == RunMode::BaselinesOnly;
+    // A baselines-only run reads no list and judges no mutation, so it stores no report: the
+    // last run report stays the last list's.
+    let empty = MutationList::default();
+    let (list, store_report) = if baselines_only {
+        (&empty, false)
+    } else {
+        (list, store_report)
+    };
     // `--jobs` above one ([`crate::jobs`]); `None`: the serial run.
     let jobs = crate::jobs::Jobs::of(
         options.jobs,
@@ -120,6 +133,16 @@ pub(crate) fn run_session(
         }
         document
     };
+    // A baselines-only run says so in every document it gives, and names what it did not check.
+    let annotated = |mut document: Value| {
+        if baselines_only {
+            baselines_only_document(&mut document, manifest, options.lock.is_some());
+        }
+        annotated(document)
+    };
+    if baselines_only && let Some(conflict) = baselines_only_conflict(options) {
+        return (annotated(baselines_only_refused(conflict)), false);
+    }
     // A selection of programs (`--program`, `--programs-from`) is read before anything runs: a
     // summary that does not read, or an id that names no program of the corpus, refuses the run.
     let selection = match program_selection(manifest, options, mode) {
@@ -199,11 +222,18 @@ pub(crate) fn run_session(
         .filter(|mutation| options.only.is_empty() || options.only.contains(&mutation.id))
         .count();
     if let Some(progress) = front.progress {
-        progress(&format!(
-            "run: {} on {}, after the baseline results",
-            plural(selected_count, "mutation"),
-            plural(manifest.programs.len(), "program"),
-        ));
+        progress(&if baselines_only {
+            format!(
+                "run: the baseline results alone, on {}; no mutation list is judged",
+                plural(manifest.programs.len(), "program"),
+            )
+        } else {
+            format!(
+                "run: {} on {}, after the baseline results",
+                plural(selected_count, "mutation"),
+                plural(manifest.programs.len(), "program"),
+            )
+        });
     }
     let cache = cache_directory(manifest, options.cache.as_deref());
     let store = Store::new(&cache);
@@ -333,6 +363,45 @@ pub(crate) fn run_session(
         update.rows.iter().map(|row| row.row.clone()).collect(),
         &spec.data,
     );
+    // `--baselines-only`: the baseline phase above is the whole run. Nothing below it (the
+    // tier-1 store, the candidates, the stop sets, the resolution of a list, the kill search)
+    // is made, and the document holds the program rows, each with its expectation verdict, as
+    // the run of a list gives them.
+    if baselines_only {
+        let mut document = document(
+            &record,
+            Some(update.spec_digest),
+            &program_rows,
+            Vec::new(),
+            None,
+            Accounting {
+                mismatches: &census_mismatch,
+                baseline_runs: runner.baseline_runs(),
+                data: spec.data.value(),
+                exclusion,
+                result: spec.result.value(),
+                cycle_cells: spec
+                    .cycle_cells
+                    .as_ref()
+                    .map(crate::report::cycle_cells_value),
+                execution: update.execution.value(),
+                stop: manifest.stop.as_ref().map(|_| manifest),
+                observe: manifest.observe_value(),
+                projections: manifest.projections_value(),
+                programs: &manifest.programs,
+                ..Accounting::NONE
+            },
+        );
+        // The lock's expectation rows are compared under `--locked`, and nothing else of it; it
+        // is never written, since no mutation list was judged.
+        document["lock"] = match &lock {
+            None => Value::Null,
+            Some(lock) if options.locked => lock.check_expectations(&document),
+            Some(lock) => lock.not_written(BASELINES_ONLY),
+        };
+        let ok = ok && census_mismatch.is_empty();
+        return (annotated(document), ok);
+    }
     // The stop sets come from the listed projections in `run` and `run --verify` alike, so that
     // `--verify` re-proves the requests `run` makes (R2-1).
     let finished = Finished::new(front.implementations, manifest);
