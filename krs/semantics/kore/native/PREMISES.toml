@@ -186,8 +186,8 @@ t493-criterion-forall-unread = ["defaults"]
 t396-constructors-for-sort-taken = ["defaults"]
 t396-stated-laws-only-taken = ["defaults"]
 t801-injective-word-taken = ["defaults"]
-# kk:t396-ctor-attribute-alone's no-confusion has no mutation and so no entry: no in-place edit of
-# kore.k expresses it (native/UNMUTATED.toml). Its stated-laws-only (the pairwise criterion), with
+# kk:t396-ctor-attribute-alone's no-confusion has no mutation and so no entry: its in-place edit is
+# t710-one-step-taken's two edits, a duplicate of that mutant (native/UNMUTATED.toml, FINFOLLOW). Its stated-laws-only (the pairwise criterion), with
 # no mutation from KCore's rel53 while equatedOf's items named heads alone, is
 # t396-stated-laws-only-taken since KDT396READ, over the facts' equatedPair and equatedVar items.
 t397-stated-laws-only-taken = ["defaults"]

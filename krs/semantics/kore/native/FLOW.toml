@@ -217,6 +217,32 @@ cites = "kk:t332-ovl-fun-lhs-int"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "at an even n t332's text settles done(0): the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) makes run(dblExp(inj(2))) denote run(inj(4)) (end.toml's argument); kore.k's matcher cannot invert dblInt to find V, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(4))"
 
+# FINFOLLOW (2026-11-30): c2194's text, s(T) : T the one constructor of a sort hooked BOOL.Bool, has a
+# model under every reading once the domain values are generators (kk:t396-ctor-attribute-alone (13)):
+# s the identity or the swap, so the end is go's finals. kore.k decides no constructor with an argument
+# at a finite hooked carrier beyond its no-model checks (finOpen), and answers the ticket. `reaches` by
+# krust krun of this branch's kore.k plus answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2194-fincount-no-base-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NOMODEL-FINITE-CARRIER\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-NOMODEL-FINITE-CARRIER"
+reason = "true and false are generators of T beside s (t396 (13)), so T has a base and s a permutation of the carrier is a model under every reading; kore.k does not decide which permutations meet its facts and answers KK-NOMODEL-FINITE-CARRIER at a constructor with an argument at a finite hooked carrier"
+
+# FINFOLLOW (2026-11-30, k-rust-a8's ruling (c)): five valued constants apart around a cycle at a sort
+# hooked BOOL.Bool, an odd cycle no assignment of true and false meets, so no model
+# (kk:t405-hook-attribute D). kore.k decides no graph of written apart pairs at a finite hooked
+# carrier and answers its ticket (finApartOpen). `reaches` by krust krun of this branch's kore.k plus
+# answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2200-finfollow-apart-cycle-bool/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NOMODEL-FINITE-APART\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-NOMODEL-FINITE-APART"
+reason = "the five written apart pairs form an odd cycle among one-element constants at Bool's two elements, so the theory has no model; kore.k's count reads only pairwise apart constructor heads and answers KK-NOMODEL-FINITE-APART at a written apart pair at a finite hooked carrier, never a value"
+
 # The odd n of the same text (KDV2, 2026-11-30): run(inj(3)), where t332's readings part. Its default
 # end is {done(1)} under the registry's overloading-constructor-in-left-side = terms-only (rel51: under
 # constructor-terms-finite's generated every element of Exp is an injected integer, none taken by
