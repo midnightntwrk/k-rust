@@ -3882,7 +3882,7 @@ pub fn bounded_analysis<R>(work: impl FnOnce() -> R) -> R {
     let finish = Finish(clock);
     let (value, record) = token.scope(|| {
         with_poll_budget(
-            ANALYSIS_POLLS,
+            analysis_polls(),
             StepTimeoutMode::Manual(Duration::ZERO),
             || {
                 #[cfg(test)]
@@ -3916,6 +3916,24 @@ pub fn bounded_analysis<R>(work: impl FnOnce() -> R) -> R {
 #[cfg(test)]
 thread_local! {
     static SPIN_ANALYSES: Cell<bool> = const { Cell::new(false) };
+    static WORK_BOUND: Cell<u64> = const { Cell::new(ANALYSIS_POLLS) };
+}
+
+/// The work bound of an analysis on this thread: [`ANALYSIS_POLLS`], which a test may lift
+/// ([`lift_work_bound`]).
+fn analysis_polls() -> u64 {
+    #[cfg(test)]
+    return WORK_BOUND.with(Cell::get);
+    #[cfg(not(test))]
+    ANALYSIS_POLLS
+}
+
+/// A test's switch: while on, the analyses of this thread have no work bound, so that only a
+/// deadline cuts them. Without it, a spin on a fast host can spend [`ANALYSIS_POLLS`] polls
+/// before a short deadline passes, and which bound cuts it would be a race.
+#[cfg(test)]
+pub(crate) fn lift_work_bound(on: bool) {
+    WORK_BOUND.with(|bound| bound.set(if on { u64::MAX } else { ANALYSIS_POLLS }));
 }
 
 /// A test's switch: while on, every analysis [`bounded_analysis`] bounds on this thread first
@@ -4552,6 +4570,9 @@ mod tests {
         let scope = AnalysisScope::begin(started + deadline);
         let spin = Spin;
         spin_analyses(true);
+        // The deadline alone may cut this one: a fast host spends the work bound in less than
+        // the deadline (0.17 s, measured), and the cut would then be the work bound's.
+        lift_work_bound(true);
         assert_eq!(bounded_analysis(|| 7), 7);
         let elapsed = started.elapsed();
         assert_eq!(scope.cut(), Some(AnalysisCut::Clock));
@@ -4566,6 +4587,7 @@ mod tests {
         bounded_analysis(|| ());
         assert!(again.elapsed() < deadline * 20, "{:?}", again.elapsed());
         assert_eq!(scope.finish(), Some(AnalysisCut::Clock));
+        lift_work_bound(false);
 
         let scope = AnalysisScope::begin(Instant::now() + Duration::from_secs(3600));
         bounded_analysis(|| ());
