@@ -7,7 +7,7 @@ use k_rust::{
     inner::{ParseError, ProgramParseError},
     kast::{Sort, Term},
     kompile::{
-        CompileOptions,
+        CompileOptions, KompiledStart,
         initial_configuration::{
             ConfigurationAssembler, ConfigurationError, ProgramGrammar, program_start_position,
         },
@@ -157,11 +157,29 @@ pub fn assemble_input(loaded: &LoadedSource, spec: &TestInputSpec) -> Result<Pat
 /// since an execute request performs no console operation and lists every one a run needs on its
 /// `unsupportedHooks`, which excludes the run. A stream-free definition that declares its own
 /// `$IO` variable may bind it.
+///
+/// The configuration is given only where it rests on no reading ([`InputAssembler::assemble`]);
+/// [`assemble_input_start_with`] gives it with the readings it rests on.
 pub fn assemble_input_with(
     loaded: &LoadedSource,
     compiled: Option<&ValidatedDefinition>,
     spec: &TestInputSpec,
 ) -> Result<Pattern, InputError> {
+    assemble_input_start_with(loaded, compiled, spec).and_then(unrecorded)
+}
+
+/// [`assemble_input_with`]'s start with the readings it rests on (k-rust
+/// `KompiledStart::content_readings`, [`InputAssembler::assemble_start`]), which a test carries
+/// (kink-campaign `TestCase::start_readings`).
+///
+/// # Errors
+///
+/// As [`assemble_input_with`], but for a start that rests on a reading.
+pub fn assemble_input_start_with(
+    loaded: &LoadedSource,
+    compiled: Option<&ValidatedDefinition>,
+    spec: &TestInputSpec,
+) -> Result<KompiledStart, InputError> {
     let text = match &spec.program {
         None => None,
         Some(ProgramSource::Text(text)) => Some(text.clone()),
@@ -172,7 +190,7 @@ pub fn assemble_input_with(
         }
     };
     let grammar = InputGrammar::prepare(loaded, compiled)?;
-    InputAssembler::new(&grammar).assemble(
+    InputAssembler::new(&grammar).assemble_start(
         text.as_deref()
             .map(|text| (text, spec.start_sort.as_deref())),
         &spec.variables,
@@ -344,11 +362,32 @@ impl<'g> InputAssembler<'g> {
     /// sends: each run admits it against its own side's definition in its own reading mode
     /// (kink-native `execution::admitted_start`, k-rust `KompiledStart::admit`), since the
     /// unfolding reads that definition's equations.
+    ///
+    /// The configuration is the configuration its texts denote only under the readings their
+    /// parses took and those of the macro rules their expansion instantiated (k-rust
+    /// `KompiledStart::content_readings`). A pattern carries no list of readings, so one that
+    /// rests on a reading is refused ([`InputError::Assemble`], naming it) rather than given
+    /// under it unrecorded; [`Self::assemble_start`] gives it with them.
     pub fn assemble(
         &mut self,
         program: Option<(&str, Option<&str>)>,
         variables: &[(String, VariableInput)],
     ) -> Result<Pattern, InputError> {
+        self.assemble_start(program, variables).and_then(unrecorded)
+    }
+
+    /// [`Self::assemble`]'s configuration with the readings it rests on, at its root (k-rust
+    /// `KompiledStart::content_readings`), which a run takes at its start (kink-native
+    /// `RunStart`, kink-campaign `TestCase::start_readings`).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::assemble`], but for a configuration that rests on a reading.
+    pub fn assemble_start(
+        &mut self,
+        program: Option<(&str, Option<&str>)>,
+        variables: &[(String, VariableInput)],
+    ) -> Result<KompiledStart, InputError> {
         let assembler = &mut self.assembler;
         assembler.clear();
         if let Some((text, start_sort)) = program {
@@ -388,10 +427,21 @@ impl<'g> InputAssembler<'g> {
         assembler
             .bind_stream_defaults::<ConfigurationError>(false, false, || Ok(Vec::new()))
             .map_err(input_error)?;
-        assembler
-            .finish()
-            .map(|start| start.pattern)
-            .map_err(input_error)
+        assembler.finish().map_err(input_error)
+    }
+}
+
+/// `start`'s pattern where it rests on no reading; one that does is refused, naming the reading,
+/// since the pattern alone would give it under the reading unrecorded.
+fn unrecorded(start: KompiledStart) -> Result<Pattern, InputError> {
+    match start.content_readings.first() {
+        None => Ok(start.pattern),
+        Some(reading) => Err(InputError::Assemble(format!(
+            "the configuration is the one its texts denote only under the reading {}={} their \
+             parse or a macro rule's took, and this caller records no reading: it is refused \
+             rather than given under that reading unrecorded",
+            reading.parameter, reading.reading
+        ))),
     }
 }
 

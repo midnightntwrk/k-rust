@@ -66,6 +66,7 @@ fn r0c_validator(name: &str) -> NativeValidator {
 
 fn test(id: &str, program: Pattern) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state: support::initial_state(program, "SortProg"),
         oracles: oracles(),
@@ -1114,6 +1115,7 @@ mod kink_tier {
                 )
                 .collect();
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "mk(3)".into(),
                 initial_state: support::app(
                     "Lbl'-LT-'generatedTop'-GT-'",
@@ -1252,6 +1254,7 @@ mod kink_tier {
                 assert_eq!(mutant.report.status, MutantStatus::Survived, "{schedule:?}");
             }
             let counter = [TestCase {
+                start_readings: Vec::new(),
                 oracles: vec![
                     OracleDeclaration::new(
                         CrashPolicy::Reject,

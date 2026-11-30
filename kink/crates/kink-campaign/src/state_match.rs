@@ -90,7 +90,8 @@ use kink_native::exclusion::{DefinitionExclusions, Exclusion, allowance_refusal}
 use kink_native::execution::{
     AdaptedExecution, ChainCompletion, ChainPartOutput, ChainRequest, DefinitionTables,
     ExecutionAdapter, ExecutionAdapterFailure, ExecutionBudget, HaltClass, MatchedState,
-    ReadingOutput, ResultRun, StateMatchRequest, UndecidedMatchReasonOutput, undecided_reading,
+    ReadingOutput, ResultRun, RunStart, StateMatchRequest, UndecidedMatchReasonOutput,
+    undecided_reading,
 };
 
 use crate::runner::Stop;
@@ -305,7 +306,7 @@ impl Stop {
         backend: &mut Backend,
         tables: &mut DefinitionTables,
         test_id: &str,
-        initial: &Pattern,
+        initial: impl Into<RunStart<'_>>,
         budget: ExecutionBudget,
         run: ResultRun,
         target: &StateMatchRequest,
@@ -316,7 +317,7 @@ impl Stop {
             backend,
             tables,
             test_id,
-            initial,
+            initial.into(),
             budget,
             run,
             None,
@@ -353,7 +354,7 @@ impl Stop {
         backend: &mut Backend,
         tables: &mut DefinitionTables,
         test_id: &str,
-        initial: &Pattern,
+        initial: impl Into<RunStart<'_>>,
         budget: ExecutionBudget,
         run: ResultRun,
         chain: ChainRequest,
@@ -375,7 +376,7 @@ impl Stop {
             backend,
             tables,
             test_id,
-            initial,
+            initial.into(),
             budget,
             run,
             None,

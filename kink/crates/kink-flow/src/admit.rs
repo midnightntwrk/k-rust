@@ -121,7 +121,7 @@ use kink_native::{
     },
     execution::{
         AdaptedExecution, ExecutionAdapter, ExecutionAdapterFailure, ExecutionBudget, HaltClass,
-        READING_MODE, ReadingModeArg, SolverProfile,
+        READING_MODE, ReadingModeArg, RunStart, SolverProfile,
     },
 };
 use kink_patch::SemanticInput;
@@ -1132,7 +1132,7 @@ impl<'a> InputSession<'a> {
     /// The adapter's failure of the run.
     pub fn initial_run(
         &mut self,
-        initial: &k_rust::kore::ast::Pattern,
+        initial: impl Into<RunStart<'_>>,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
         let budget = ExecutionBudget {
             time: self.time,
@@ -1355,8 +1355,8 @@ impl<'a> InputSession<'a> {
         let assembler = self
             .assembler
             .get_or_insert_with(|| InputAssembler::new(grammar));
-        let initial_state = assembler
-            .assemble(
+        let start = assembler
+            .assemble_start(
                 inputs
                     .text
                     .as_deref()
@@ -1368,19 +1368,18 @@ impl<'a> InputSession<'a> {
                     .then_some(RejectedStage::Parse),
                 refusal: input_refusal(error),
             })?;
-        check_initial_state(self.backend, &initial_state)?;
-        let exclusion = match self.exclusion(&initial_state) {
-            Some(exclusion) => Some(exclusion),
-            None => self.check_initial_value(program, inputs, &initial_state)?,
+        let test = TestCase {
+            id: program.id.clone(),
+            initial_state: start.pattern,
+            start_readings: start.content_readings,
+            oracles: Vec::new(),
         };
-        Ok((
-            TestCase {
-                id: program.id.clone(),
-                initial_state,
-                oracles: Vec::new(),
-            },
-            exclusion,
-        ))
+        check_initial_state(self.backend, &test.initial_state)?;
+        let exclusion = match self.exclusion(&test.initial_state) {
+            Some(exclusion) => Some(exclusion),
+            None => self.check_initial_value(program, inputs, test.start())?,
+        };
+        Ok((test, exclusion))
     }
 
     /// The definition's start for an admitted program (`compare`'s `given = "start"`): the one
@@ -1391,7 +1390,7 @@ impl<'a> InputSession<'a> {
     /// another number of states than one.
     pub fn start(&mut self, test: &TestCase) -> Result<Option<k_rust::kore::ast::Pattern>, String> {
         let run = self
-            .initial_run(&test.initial_state)
+            .initial_run(test.start())
             .map_err(|error| format!("the depth-0 run failed: {error:?}"))?;
         if run.timed_out() {
             return Ok(None);
@@ -1451,6 +1450,13 @@ pub(crate) enum Reassembly {
 /// assembles it before its checks: a parse refusal is one only where the program's `start_sort`
 /// is declared by a module of `definition` (a start sort no module declares fails whatever the
 /// text). No check after assembly runs: they read the specification's backend.
+///
+/// A mutant's start is a pattern alone (kink-campaign `MutantStarts`, the reparse's `Case::start`),
+/// which carries no list of readings, so a configuration that rests on a reading (one its parse
+/// or a macro rule's took, k-rust `KompiledStart::content_readings`) is refused here
+/// (kink-corpus `InputAssembler::assemble`), as [`Reassembly::Refused`]: the case is unknown,
+/// never run under the reading unrecorded nor compared with the baseline's start as if it rested
+/// on none.
 pub(crate) fn reassemble(
     assembler: &mut InputAssembler<'_>,
     definition: &k_rust::definition::Definition,
@@ -1636,7 +1642,7 @@ impl InputSession<'_> {
         &mut self,
         program: &Program,
         inputs: &CaseInputs,
-        initial: &k_rust::kore::ast::Pattern,
+        initial: RunStart<'_>,
     ) -> Result<Option<ProgramExclusion>, AdmissionRefusal> {
         let Ok(run) = self.initial_run(initial) else {
             return Ok(None);
@@ -1652,7 +1658,7 @@ impl InputSession<'_> {
             .and_then(|definition| {
                 exclusions.state_exclusion_memoized(
                     &definition,
-                    initial,
+                    initial.state,
                     run.facts(),
                     &mut self.ceil_memo,
                 )

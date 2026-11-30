@@ -1481,8 +1481,8 @@ pub fn check_assembly(
     instantiated: &CaseInputs,
     case: &WitnessCase,
 ) -> AssemblyCheck {
-    let kink = match inputs.test_case(program, instantiated) {
-        Ok(test) => test.initial_state,
+    let (kink, readings) = match inputs.test_case(program, instantiated) {
+        Ok(test) => (test.initial_state, test.start_readings),
         Err(refusal) => {
             return AssemblyCheck::Refused {
                 reason: refusal.reason,
@@ -1496,7 +1496,19 @@ pub fn check_assembly(
     for side in &case.sides {
         let role = role_name(side.role);
         match parse_pattern(&side.initial_configuration) {
-            Ok(pattern) if pattern == kink => {}
+            // kink's start is its configuration only under the readings its assembly took
+            // (kink-campaign `TestCase::start_readings`), which a side's configuration, a
+            // pattern alone, does not carry: the campaign judged it under none recorded.
+            Ok(pattern) if pattern == kink => {
+                if let Some(reading) = readings.first() {
+                    sides.push(role.to_owned());
+                    details.push(format!(
+                        "kink's assembly of the program rests on the reading {}={}, which the \
+                         {role}'s initial configuration does not record",
+                        reading.parameter, reading.reading
+                    ));
+                }
+            }
             Ok(_) => {
                 sides.push(role.to_owned());
                 details.push(format!(
@@ -3018,6 +3030,14 @@ pub fn fuzz_front(
         .map(|test| digest_hex(test.initial_state.to_string().as_bytes()));
     document["assembly"] = json!({
         "kink_template": match &kink_template {
+            // The template's start rests on its readings as well as on its pattern, which the
+            // digest names; a start resting on none lists none.
+            Ok(test) if !test.start_readings.is_empty() => json!({
+                "sha256": kink_digest,
+                "start_readings": test.start_readings.iter().map(|reading| {
+                    json!({"parameter": reading.parameter, "reading": reading.reading})
+                }).collect::<Vec<_>>(),
+            }),
             Ok(_) => json!({"sha256": kink_digest}),
             Err(refusal) => json!({
                 "refused": {"stage": refusal.stage, "reason": refusal.reason, "detail": refusal.detail},

@@ -310,6 +310,7 @@ mod kink_tier {
             let spec = admission.spec.as_ref().unwrap();
             let test = admission.programs[0].outcome.clone().unwrap();
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 oracles: kink_flow::results::fixed_oracles(),
                 ..test
             }];

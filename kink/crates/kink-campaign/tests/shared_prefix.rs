@@ -172,11 +172,13 @@ fn increment_child(baseline: &Baseline) -> CandidateGeneration<'_> {
 fn tests(vocabulary: &EventVocabulary) -> Vec<TestCase> {
     vec![
         TestCase {
+            start_readings: Vec::new(),
             id: "t1".to_owned(),
             initial_state: counter_state(),
             oracles: vec![whole_term(), occurs(vocabulary, "increment")],
         },
         TestCase {
+            start_readings: Vec::new(),
             id: "t2".to_owned(),
             initial_state: choose_state(),
             oracles: vec![whole_term()],
@@ -449,11 +451,13 @@ mod kink_tier {
             let vocabulary = StepObservation::vocabulary_of(&specs).expect("vocabulary");
             let generation = increment_child(validator.baseline());
             let edited = TestCase {
+                start_readings: Vec::new(),
                 id: "empty-arm".to_owned(),
                 initial_state: counter_state(),
                 oracles: vec![empty_arm_plan(&vocabulary)],
             };
             let plain = TestCase {
+                start_readings: Vec::new(),
                 id: "plain".to_owned(),
                 initial_state: counter_state(),
                 oracles: vec![occurs(&vocabulary, "increment")],
@@ -525,6 +529,7 @@ mod kink_tier {
             let vocabulary = StepObservation::vocabulary_of(&specs).expect("vocabulary");
             let generation = branch_false(validator.baseline());
             let test = TestCase {
+                start_readings: Vec::new(),
                 id: "partials".to_owned(),
                 initial_state: counter_of(30),
                 oracles: vec![partial_heavy(&vocabulary)],
