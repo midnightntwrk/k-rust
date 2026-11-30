@@ -1156,6 +1156,14 @@ reason = '''user_manual.md:610-612 says a token sort will be inhabited by domain
 lean = "The theory's hooklessTokenSentences supply the token singleton and apartness premises and no carrier-coverage premise (KcoreSpec/Spec.lean:973-987), which agrees with the default. The ground model also satisfies the stronger only-dvs: token literals pass dvOK and genWf excludes constructors, incoming injections and raw generators there (KcoreSpec/Value.lean:166-170, FaithOK.lean:47-54,126-134)."
 
 [[parameter]]
+name = "string-to-token-no-element"
+entry = "kk:t529-string2token-hooked-sort"
+default = "unnamed-element"
+reason = '''StringToInt(String) is declared function and total with result sort Int, so it has exactly one value of Int at every string (user_manual.md:546-551), and the hook on Int makes the sort the integers, the values its literals write (kk:t405-hook-attribute D). The manual's "Thus, we can create arbitary tokens of any sort" follows from "does *NOT* do any sort of parsing or validation" (user_manual.md:634-635), so it says what the conversion does not check: at a sort with no hook, as its Bar, the token of any text is an element, since no sentence bounds such a sort by its syntax (kk:t443-hookless-token-beyond-regex), while at a sort with a hook the hook names the domain, and no sentence adds to it a token whose text none of its literals writes. So at a string that is no literal of the sort, as "abc", the application is one element of the sort that no sentence names, and no rule may assume which, while StringToInt("07") stays 7; at K's own KVar the same holds of String2KVar("1x") and of freshKVar(-1), which is String2KVar("_-1"): each is one KVar the text does not name (kk:t742-kvar-sort (3), (7)).'''
+status = "decided"
+lean = "KCore follows the default off the literals and is weaker at them. STRING.string2token is a parameter no registry hook implements (test/OwnProbe.lean:1074-1079), so an application's value is the interpretation's (Semantics.paramVal); over the interpretations total on it (ParamsTotal) it is one element of the result sort at every string, none named (test/ParamE6KVar.lean, string2KVar_undetermined). That holds at a literal string too, where the text states the literal's value (StringToInt(\"07\") is 7) and KCore does not entail it."
+
+[[parameter]]
 name = "io-result-sort-membership"
 entry = "kk:t770-io-result-error-sorts"
 default = "inclusive"

@@ -103,10 +103,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
         point: "String2Base and Base2String at a radix outside 2..36, or digits off the radix's syntax",
     },
     PendingRow {
-        name: STRING_TO_TOKEN_NO_ELEMENT,
-        point: "String2Token of a text that names no element of the sort",
-    },
-    PendingRow {
         name: DECODE_BYTES_UNDECODABLE,
         point: "decodeBytes of a byte sequence its encoding does not decode",
     },
