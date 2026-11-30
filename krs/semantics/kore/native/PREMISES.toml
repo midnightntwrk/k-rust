@@ -740,3 +740,14 @@ t562-round-same-width-identity-taken = ["hooks"]
 # NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
 # decided default rest (registry row array-value-identity).
 t764-maps-taken = ["defaults"]
+# KDFLOATZERO: t814's three cases of maxFloat and minFloat at a zero (settled), t143 (a)'s Int2Float(0)
+# (stated), t143's zero-product-sign and round-zero (decided operand-signs, round-keeps-zero), and t90
+# (3)'s midway zero, whose sign is t290's decided written-sign.
+t814-zero-beside-number-unnamed-taken = ["hooks"]
+t814-zero-sign-by-value-taken = ["hooks"]
+t814-one-zero-twice-unnamed-taken = ["hooks"]
+t814-two-zeros-ordered-taken = ["hooks"]
+t143-int2float-zero-unnamed-taken = ["hooks"]
+t143-zero-product-sign-exact-value-sign-taken = ["defaults"]
+t143-round-zero-exact-value-sign-taken = ["defaults"]
+t90-midway-zero-sign-dropped = ["defaults"]
