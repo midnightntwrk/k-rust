@@ -1569,8 +1569,8 @@ module KORE-NATIVE
                | attrNames(List)  [function, total, symbol(attrNames)]
   rule putAttrs(At, N:KoreSymbolId, L)
     => At:Map [ N <- L ]
-             [ attrIdx(bareIdx) <- idxIn(At, bareIdx) [ N <- bareNames(L) ] ]
-             [ attrIdx(namedIdx) <- idxIn(At, namedIdx) [ N <- attrNames(L) ] ]
+             [ attrIdx(bareIdx) <- idxIn(At, bareIdx) [ N:KoreSymbolId <- bareNames(L) ] ]
+             [ attrIdx(namedIdx) <- idxIn(At, namedIdx) [ N:KoreSymbolId <- attrNames(L) ] ]
              [ attrIdx(hookIdx) <- hookPut(idxIn(At, hookIdx), N, L, hookCand(L)) ]
   rule idxIn(At, X) => {At:Map [ attrIdx(X) ] orDefault .Map}:>Map
   rule hookPut(Hs, N:KoreSymbolId, L, H) => #if hooksAre(L, H, false) #then Hs:Map [ N <- H ] #else removeAll(Hs, SetItem(N)) #fi
@@ -2112,7 +2112,8 @@ module KORE-NATIVE
   // sides denote the same set, tex:880-885; a variable P does not bind would range over its whole
   // sort, and the requires would be another sentence, kk:t122-rule-lhs-exists's kind). Since KDDEFGAPS
   // it also reads \equals(E, true) with E a predicate at Bool (reqAtBool), t307's point, judged by
-  // the registry's decided default (section 5, rule t307-req-predicate-default).
+  // the registry's decided default (section 5, rule t307-req-predicate-default). Since SIDE1 it also
+  // reads \ceil of such a term (rule t234-lhs-ceil-read).
   syntax Req ::= "noReq"          [symbol(noReq)]
                | req(KorePattern) [symbol(req)]
   syntax KorePattern ::= lhsTerm(KorePattern) [function, total, symbol(lhsTerm)]
@@ -2133,6 +2134,15 @@ module KORE-NATIVE
   rule reqRead(_, _, req(\top { _:KoreSort } ( )), _) => true   // \top holds at every valuation (a left side \and(\top, P), read as before KDREQ)
   rule reqRead(Sy, At, req(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )), P:KorePattern)
     => eqReqRead(reqAtBool(At, \equals { S1 , S2 } ( A , B )), Sy, At, \equals { S1 , S2 } ( A , B ), P)
+  // A \ceil conjunct (SIDE1): \ceil{S1, S2}(A), A a term a right side may hold whose variables the term
+  // part binds, the form kk:t234-lhs-and-pred [ruling.kore] writes for #Ceil(go(X)). It denotes the
+  // whole carrier where A denotes something and nothing where A denotes nothing
+  // (kk:t746-definedness-equality-membership [ruling] (1)), so the left side denotes what the term part
+  // denotes where A is defined and nothing elsewhere (t234 [ruling] (1)): a requires, judged at the
+  // match's valuation (section 5, rule t234-lhs-ceil-judged). A variable the term part lacks would
+  // range over its whole sort, as at \equals above.
+  rule [t234-lhs-ceil-read]: reqRead(Sy, At, req(\ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )), P:KorePattern)
+    => fnTerm(Sy, At, A, true) andBool freeVars(\ceil { S1 , S2 } ( A ), .Set) <=Set freeVars(P, .Set)
   rule reqRead(_, _, _, _) => false [owise]
   rule eqReqRead(false, Sy, At, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ), P:KorePattern)
     => fnTerm(Sy, At, A, true) andBool fnTerm(Sy, At, B, true)
@@ -4498,6 +4508,10 @@ module KORE-NATIVE
   syntax Jd ::= reqJdg(Bool, Ctx, Map, Map, KorePattern) [function, total, symbol(reqJdg)]
   // requires-predicate-at-bool: kk:t307-req-predicate-at-bool#can-evaluate-to-true.
   rule [t307-req-predicate-default]: reqJdg(true, Cx, Sg, Th, \equals { _:KoreSort , _:KoreSort } ( E:KorePattern , _:KorePattern )) => jdg(Cx, Sg, .List, Th, E)
+  // A left side's \ceil conjunct (section 2, rule t234-lhs-ceil-read): judged as written, holding where
+  // its operand, evaluated at the match's valuation, denotes something and failing where it denotes
+  // nothing (kk:t746-definedness-equality-membership [ruling] (1); kk:t234-lhs-and-pred [ruling] (1)).
+  rule [t234-lhs-ceil-judged]: reqJdg(false, Cx, Sg, Th, \ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )) => jdg(Cx, Sg, .List, Th, \ceil { S1 , S2 } ( A ))
   rule reqJdg(_, Cx, Sg, Th, Q:KorePattern) => jdg(Cx, Sg, .List, Th, Q) [owise]
   // A verdict below N that applies or leaves the answer open.
   syntax Bool ::= settledBelow(List, Int) [function, total, symbol(settledBelow)]
@@ -5498,7 +5512,7 @@ module KORE-NATIVE
   rule factSortsAll(_, .List) => .Set
   rule factSortsAll(Sy, ListItem(P:KorePattern) L) => factSorts(Sy, P) |Set factSortsAll(Sy, L)
   rule factSortsAll(Sy, ListItem(_) L) => factSortsAll(Sy, L) [owise]
-  rule declSorts(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => declSortsOf({Sy [ F ]}:>SymDecl)
+  rule declSorts(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => declSortsOf({Sy:Map [ F ]}:>SymDecl)
     requires F in_keys(Sy)
   rule declSorts(_, _) => .Set [owise]
   syntax Set ::= declSortsOf(SymDecl) [function, total, symbol(declSortsOf)]
@@ -5558,7 +5572,7 @@ module KORE-NATIVE
   // start's sort, section 5).
   syntax CondSort ::= stateSort(Map, KorePattern) [function, total, symbol(stateSort)]
                     | condDeclSort(SymDecl)       [function, total, symbol(condDeclSort)]
-  rule stateSort(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => condDeclSort({Sy [ F ]}:>SymDecl)
+  rule stateSort(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => condDeclSort({Sy:Map [ F ]}:>SymDecl)
     requires F in_keys(Sy)
   rule stateSort(_, _) => noCondSort [owise]
   rule condDeclSort(sym(.KoreSortVars, _, R:KoreSort, _)) => condSortOf(R)
@@ -5717,7 +5731,7 @@ module KORE-NATIVE
   rule condAlpha(Xs, P:KorePattern) => alphaApply(alphaNames(alphaBound(P, .List), 0, .Map, Xs), .Map, P)
   rule alphaNames(.List, _, M, _) => M
   rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M, Xs)
-    => alphaNames(Vs, N +Int 1, M [ `kore'ElemVar`(X, V) <- `kore'ElemVar`(koreIdOf("VarAlpha" +String Int2String(N)), V) ], Xs)
+    => alphaNames(Vs, N +Int 1, M:Map [ `kore'ElemVar`(X, V) <-`kore'ElemVar`(koreIdOf("VarAlpha" +String Int2String(N)), V) ], Xs)
     requires notBool koreIdOf("VarAlpha" +String Int2String(N)) in Xs
   rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M, Xs)
     => alphaNames(ListItem(`kore'ElemVar`(X, V)) Vs, N +Int 1, M, Xs)
@@ -5746,7 +5760,7 @@ module KORE-NATIVE
   rule alphaApply(G, M, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern )) => \equals { S1 , S2 } ( alphaApply(G, M, P) , alphaApply(G, M, Q) )
   rule alphaApply(G, M, \exists { S:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ))
     => \exists { S } ( `kore'ElemVar`(alphaId(G [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V) ,
-                       alphaApply(G, M [ `kore'ElemVar`(X, V) <- G [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V) ], P) )
+                       alphaApply(G, M:Map [ `kore'ElemVar`(X, V) <- G [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V) ], P) )
   rule alphaApply(_, _, P:KorePattern) => P [owise]
   rule alphaApplyAll(_, _, .KorePatterns) => .KorePatterns
   rule alphaApplyAll(G, M, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(alphaApply(G, M, P), alphaApplyAll(G, M, Ps))
@@ -6784,7 +6798,13 @@ module KORE-NATIVE
   rule evFnUnit(unitLaw(_), _, _, _, _, _) => evStop(unsupported(ticketUnitFn()))
   rule evFnUnit(unitOther, _, _, _, _, _) => evStop(unsupported(ticketUnitShape()))
   rule evFnUnit(unitUndeclared, _, _, _, _, _) => evStop(unsupported(ticketUnitUndeclared()))
-  rule evApp(otherKind, _, _, _, _, _) => evStop(unsupported(ticketEqS1()))
+  // A symbol ev does not read (no constructor, no function, no hook h1Sym passes: a hook kore.k
+  // reads nowhere, or one at a signature its table does not pass, kk:t207-hook-result-sort's
+  // point): the construct the gate names at a rule's right side or the start (appGate, section
+  // 10), wherever it stands. One construct answers one ticket wherever it stands (k-rust-a8's
+  // ruling, 2026-11-30: a ticket names what is missing, not where it was met); before KDONETICKET,
+  // KK-EQ-S1 in an equation's premise or right side.
+  rule [one-ticket-app]: evApp(otherKind, Cx, _, _, F:KoreSymbolId, _) => evStop(unsupported(gateTicket(appGate(cxSy(Cx), cxAt(Cx), F))))
   syntax EvRes ::= evCtor(KoreSymbolId, EvArgs)                    [function, total, symbol(evCtor)]
                  | evApply(Ctx, Map, List, KoreSymbolId, EvArgs)   [function, total, symbol(evApply)]
   rule evCtor(F:KoreSymbolId, argVals(Vs)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
@@ -7145,7 +7165,14 @@ module KORE-NATIVE
   rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
     => argsJd(Cx, Sg, Stk, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))
     requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
-  rule jdgEq(_, _, _, _, _) => eqStop(evStop(unsupported(ticketEqS1()))) [owise]
+  // An argument pattern ctorTerms does not read: the construct the gate names in a rule's left side
+  // (lhsGates, the walk of ctorTerm's forms), wherever it stands (k-rust-a8's ruling, 2026-11-30):
+  // a function symbol KK-WAVE0-S2-FN-LHS, a hooked one -HOOK-LHS, a \dv of no domain read -DV-LHS,
+  // a sort-parametric one -PARAM, a connective -SIDE. Before KDONETICKET, KK-EQ-S1.
+  rule [one-ticket-arg]: jdgEq(Cx, _, _, eqn(_, _, Ts:KorePatterns, _, _, _), _)
+    => eqStop(evStop(unsupported(gateTicket(lhsGates(cxSy(Cx), cxAt(Cx), Ts)))))
+    requires notBool ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
+  rule jdgEq(_, _, _, _, _) => eqStop(evStop(unsupported(ticketEqS1()))) [owise]   // an EqAx other than eqn (hookEqFalse)
   rule argsJd(_, _, _, _, acc(_, B, C, _)) => eqFails requires B orBool C
   rule argsJd(_, _, _, _, acc(_, false, false, why(A:Answer))) => eqStop(evStop(A))
   rule argsJd(Cx, Sg, Stk, P:KorePattern, acc(Th, false, false, noWhy)) => eqOf(conj(Cx, Sg, Stk, Th, conjOf(P)))
@@ -7913,7 +7940,7 @@ module KORE-NATIVE
   rule hbRhos(.List) => ListItem(.Map)
   rule hbRhos(ListItem(V) L) => hbExtend(V, hbRhos(L))
   rule hbExtend(_, .List) => .List
-  rule hbExtend(V, ListItem(M:Map) L) => ListItem(M [ V <- true ]) ListItem(M [ V <- false ]) hbExtend(V, L)
+  rule hbExtend(V, ListItem(M:Map) L) => ListItem(M:Map [ V <- true ]) ListItem(M:Map [ V <- false ]) hbExtend(V, L)
   rule hbExtend(V, ListItem(_) L) => hbExtend(V, L) [owise]
   rule hbAll(_, _, _, .List, _, _, _, _, R) => R
   rule hbAll(At, Sy, Rk, ListItem(Rho:Map) L, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, R)
@@ -8280,6 +8307,9 @@ module KORE-NATIVE
   rule reqGate(_, _, req(\top { _:KoreSort } ( )), _) => formed
   rule reqGate(Sy, At, req(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )), P:KorePattern)
     => eqReqGate(reqAtBool(At, \equals { S1 , S2 } ( A , B )), Sy, At, \equals { S1 , S2 } ( A , B ), P)
+  // A \ceil conjunct, as reqRead reads it (rule t234-lhs-ceil-read): its operand walked as a right side's.
+  rule reqGate(Sy, At, req(\ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )), P:KorePattern)
+    => rhsGate(Sy, At, A, true) &&G reqVarsGate(freeVars(\ceil { S1 , S2 } ( A ), .Set) <=Set freeVars(P, .Set))
   rule reqGate(_, _, _, _) => notRead(ticketSide()) [owise]
   // As eqReqRead: \equals of two terms, or a predicate at Bool (reqAtBool) whose variables P binds.
   syntax Gate ::= eqReqGate(Bool, Map, Map, KorePattern, KorePattern) [function, total, symbol(eqReqGate)]
@@ -8324,8 +8354,13 @@ module KORE-NATIVE
   rule rhsAppGate(true, _, _, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)   // an H1 hook at a passing signature
   rule rhsAppGate(false, true, _, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)
   rule rhsAppGate(false, false, true, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)
-  rule rhsAppGate(false, false, false, Sy, At, F:KoreSymbolId, _, _)
-    => addGate(hookIs(At, F, "INT.add"), Sy, At, F)
+  rule rhsAppGate(false, false, false, Sy, At, F:KoreSymbolId, _, _) => appGate(Sy, At, F)
+  // A symbol a right side's walk does not read (no H1 hook at a passing signature, no constructor,
+  // no function): its construct, by appGate, the one classification the gate and ev's evApp at
+  // otherKind (section 7, rule one-ticket-app) both call, so the symbol answers one ticket in a
+  // rule's right side, the start, and an equation's premise or right side.
+  syntax Gate ::= appGate(Map, Map, KoreSymbolId) [function, total, symbol(appGate)]
+  rule appGate(Sy, At, F:KoreSymbolId) => addGate(hookIs(At, F, "INT.add"), Sy, At, F)
   // INT.add by its attribute and no H1 hook: its signature fails t405 (2)'s test, H0's answer kept.
   // Another symbol, an H1 hook at a failing signature among them, is named by its declaration
   // (symGate). (H0's argument not written as a \dv, ticketAddArg here, is evaluated since H1.)
@@ -8552,6 +8587,12 @@ module KORE-NATIVE
   syntax EvRes ::= evOther(Ctx, Bool, KorePattern)     [function, total, symbol(evOther)]
                  | dvValue(DvLit, KoreSort, KoreString) [function, total, symbol(dvValue)]
   rule evOther(Cx, true, \dv { S:KoreSort } ( L:KoreString )) => dvValue(litOf(cxAt(Cx), S, L), S, L)
+  // An application with sort arguments that no evParam rule reads (section 16): the construct the
+  // gate names at a rule's right side or the start (rhsParamGate, whose reading rules have
+  // evParam's conditions, so here its [owise]), wherever it stands (k-rust-a8's ruling,
+  // 2026-11-30; before KDONETICKET, KK-EQ-S1 in an equation's premise or right side).
+  rule [one-ticket-param]: evOther(Cx, _, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns))
+    => evStop(unsupported(gateTicket(rhsParamGate(cxSy(Cx), cxAt(Cx), `kore'App`(F, `kore'Sorts`(S, Ss), Ps), true))))
   rule evOther(_, _, _) => evStop(unsupported(ticketEqS1())) [owise]
   rule dvValue(dvLitInt(I), S:KoreSort, _) => vals(ListItem(intDv(S, I)))
   rule dvValue(dvLitBool(B), S:KoreSort, _) => vals(ListItem(boolDv(S, B)))
@@ -11625,41 +11666,48 @@ module KORE-NATIVE
   // kore.k's guards were judged at), so the call and the guards read one integer. At a width
   // kore.k does not write as a sort, ticketMIntHostWidth.
   syntax HVal ::= bMIntCall(String, List) [function, total, symbol(bMIntCall)]   // the MInt hook, the held arguments
-  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(8, I))) => hMInt(8, MInt2Unsigned(B[mi8(I)]))
+  // The argument lists are written in prefix form, `_List_`(..), the term the juxtaposition
+  // ListItem(..) ListItem(..) .. denotes, nested to the left: juxtaposition has more than one parse,
+  // and with the parametric MInt productions of these rules the no-Z3 frontend does not choose (NOZ3).
+  // For the same reason each call of a BYTES hook is written in prefix form by its MInt variant's own
+  // label, the label domains.md's {Width} production (BYTES.getMInt, .updateMInt, .substrMInt,
+  // .replaceAtMInt, .padLeftMInt, .padRightMInt) is given: the Int variant shares its concrete syntax,
+  // so the mixfix call names two productions, while the label names one.
+  rule bMIntCall("BYTES.getMInt", `_List_`(ListItem(hBytes(B)), ListItem(hMInt(8, I)))) => hMInt(8, MInt2Unsigned(`_[_]_BYTES-HOOKED_MInt_Bytes_MInt`(B, mi8(I))))
     requires MInt2Unsigned(mi8(I)) ==Int I
-  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(64, I))) => hMInt(64, MInt2Unsigned(B[mi64(I)]))
+  rule bMIntCall("BYTES.getMInt", `_List_`(ListItem(hBytes(B)), ListItem(hMInt(64, I)))) => hMInt(64, MInt2Unsigned(`_[_]_BYTES-HOOKED_MInt_Bytes_MInt`(B, mi64(I))))
     requires MInt2Unsigned(mi64(I)) ==Int I
-  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(256, I))) => hMInt(256, MInt2Unsigned(B[mi256(I)]))
+  rule bMIntCall("BYTES.getMInt", `_List_`(ListItem(hBytes(B)), ListItem(hMInt(256, I)))) => hMInt(256, MInt2Unsigned(`_[_]_BYTES-HOOKED_MInt_Bytes_MInt`(B, mi256(I))))
     requires MInt2Unsigned(mi256(I)) ==Int I
-  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(8, I)) ListItem(hMInt(8, V))) => hBytes(B[mi8(I) <- mi8(V)])
+  rule bMIntCall("BYTES.updateMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(8, I))), ListItem(hMInt(8, V)))) => hBytes(`_[_<-_]_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi8(I), mi8(V)))
     requires MInt2Unsigned(mi8(I)) ==Int I andBool MInt2Unsigned(mi8(V)) ==Int V
-  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(64, I)) ListItem(hMInt(64, V))) => hBytes(B[mi64(I) <- mi64(V)])
+  rule bMIntCall("BYTES.updateMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(64, I))), ListItem(hMInt(64, V)))) => hBytes(`_[_<-_]_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi64(I), mi64(V)))
     requires MInt2Unsigned(mi64(I)) ==Int I andBool MInt2Unsigned(mi64(V)) ==Int V
-  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(256, I)) ListItem(hMInt(256, V))) => hBytes(B[mi256(I) <- mi256(V)])
+  rule bMIntCall("BYTES.updateMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(256, I))), ListItem(hMInt(256, V)))) => hBytes(`_[_<-_]_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi256(I), mi256(V)))
     requires MInt2Unsigned(mi256(I)) ==Int I andBool MInt2Unsigned(mi256(V)) ==Int V
-  rule bMIntCall("BYTES.substrMInt", ListItem(hBytes(B)) ListItem(hMInt(8, X)) ListItem(hMInt(8, Y))) => hBytes(substrBytes(B, mi8(X), mi8(Y)))
+  rule bMIntCall("BYTES.substrMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(8, X))), ListItem(hMInt(8, Y)))) => hBytes(`substrBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi8(X), mi8(Y)))
     requires MInt2Unsigned(mi8(X)) ==Int X andBool MInt2Unsigned(mi8(Y)) ==Int Y
-  rule bMIntCall("BYTES.substrMInt", ListItem(hBytes(B)) ListItem(hMInt(64, X)) ListItem(hMInt(64, Y))) => hBytes(substrBytes(B, mi64(X), mi64(Y)))
+  rule bMIntCall("BYTES.substrMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(64, X))), ListItem(hMInt(64, Y)))) => hBytes(`substrBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi64(X), mi64(Y)))
     requires MInt2Unsigned(mi64(X)) ==Int X andBool MInt2Unsigned(mi64(Y)) ==Int Y
-  rule bMIntCall("BYTES.substrMInt", ListItem(hBytes(B)) ListItem(hMInt(256, X)) ListItem(hMInt(256, Y))) => hBytes(substrBytes(B, mi256(X), mi256(Y)))
+  rule bMIntCall("BYTES.substrMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(256, X))), ListItem(hMInt(256, Y)))) => hBytes(`substrBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi256(X), mi256(Y)))
     requires MInt2Unsigned(mi256(X)) ==Int X andBool MInt2Unsigned(mi256(Y)) ==Int Y
-  rule bMIntCall("BYTES.replaceAtMInt", ListItem(hBytes(D)) ListItem(hMInt(8, I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, mi8(I), S))
+  rule bMIntCall("BYTES.replaceAtMInt", `_List_`(`_List_`(ListItem(hBytes(D)), ListItem(hMInt(8, I))), ListItem(hBytes(S)))) => hBytes(`replaceAtBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_Bytes`(D, mi8(I), S))
     requires MInt2Unsigned(mi8(I)) ==Int I
-  rule bMIntCall("BYTES.replaceAtMInt", ListItem(hBytes(D)) ListItem(hMInt(64, I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, mi64(I), S))
+  rule bMIntCall("BYTES.replaceAtMInt", `_List_`(`_List_`(ListItem(hBytes(D)), ListItem(hMInt(64, I))), ListItem(hBytes(S)))) => hBytes(`replaceAtBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_Bytes`(D, mi64(I), S))
     requires MInt2Unsigned(mi64(I)) ==Int I
-  rule bMIntCall("BYTES.replaceAtMInt", ListItem(hBytes(D)) ListItem(hMInt(256, I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, mi256(I), S))
+  rule bMIntCall("BYTES.replaceAtMInt", `_List_`(`_List_`(ListItem(hBytes(D)), ListItem(hMInt(256, I))), ListItem(hBytes(S)))) => hBytes(`replaceAtBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_Bytes`(D, mi256(I), S))
     requires MInt2Unsigned(mi256(I)) ==Int I
-  rule bMIntCall("BYTES.padLeftMInt", ListItem(hBytes(B)) ListItem(hMInt(8, N)) ListItem(hMInt(8, V))) => hBytes(padLeftBytes(B, mi8(N), mi8(V)))
+  rule bMIntCall("BYTES.padLeftMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(8, N))), ListItem(hMInt(8, V)))) => hBytes(`padLeftBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi8(N), mi8(V)))
     requires MInt2Unsigned(mi8(N)) ==Int N andBool MInt2Unsigned(mi8(V)) ==Int V
-  rule bMIntCall("BYTES.padLeftMInt", ListItem(hBytes(B)) ListItem(hMInt(64, N)) ListItem(hMInt(64, V))) => hBytes(padLeftBytes(B, mi64(N), mi64(V)))
+  rule bMIntCall("BYTES.padLeftMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(64, N))), ListItem(hMInt(64, V)))) => hBytes(`padLeftBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi64(N), mi64(V)))
     requires MInt2Unsigned(mi64(N)) ==Int N andBool MInt2Unsigned(mi64(V)) ==Int V
-  rule bMIntCall("BYTES.padLeftMInt", ListItem(hBytes(B)) ListItem(hMInt(256, N)) ListItem(hMInt(256, V))) => hBytes(padLeftBytes(B, mi256(N), mi256(V)))
+  rule bMIntCall("BYTES.padLeftMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(256, N))), ListItem(hMInt(256, V)))) => hBytes(`padLeftBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi256(N), mi256(V)))
     requires MInt2Unsigned(mi256(N)) ==Int N andBool MInt2Unsigned(mi256(V)) ==Int V
-  rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(8, N)) ListItem(hMInt(8, V))) => hBytes(padRightBytes(B, mi8(N), mi8(V)))
+  rule bMIntCall("BYTES.padRightMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(8, N))), ListItem(hMInt(8, V)))) => hBytes(`padRightBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi8(N), mi8(V)))
     requires MInt2Unsigned(mi8(N)) ==Int N andBool MInt2Unsigned(mi8(V)) ==Int V
-  rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(64, N)) ListItem(hMInt(64, V))) => hBytes(padRightBytes(B, mi64(N), mi64(V)))
+  rule bMIntCall("BYTES.padRightMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(64, N))), ListItem(hMInt(64, V)))) => hBytes(`padRightBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi64(N), mi64(V)))
     requires MInt2Unsigned(mi64(N)) ==Int N andBool MInt2Unsigned(mi64(V)) ==Int V
-  rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(256, N)) ListItem(hMInt(256, V))) => hBytes(padRightBytes(B, mi256(N), mi256(V)))
+  rule bMIntCall("BYTES.padRightMInt", `_List_`(`_List_`(ListItem(hBytes(B)), ListItem(hMInt(256, N))), ListItem(hMInt(256, V)))) => hBytes(`padRightBytes(_,_,_)_BYTES-HOOKED_Bytes_Bytes_MInt_MInt`(B, mi256(N), mi256(V)))
     requires MInt2Unsigned(mi256(N)) ==Int N andBool MInt2Unsigned(mi256(V)) ==Int V
   rule bMIntCall(_, _) => hTicket(ticketMIntHostWidth()) [owise]
   // lengthBytes at MInt{Width} (BYTES.lengthMInt, domains.md:2201-2206), function and total, read
@@ -11675,7 +11723,7 @@ module KORE-NATIVE
   // MInt2Unsigned, at the widths kore.k writes as sorts; elsewhere ticketMIntHostWidth.
   rule hookSig("BYTES.lengthMInt") => msig(ListItem("BYTES.Bytes"), "MINT.MInt")
   rule hookValue("BYTES.lengthMInt", L) => hAtWidth("BYTES.lengthMInt", L)
-  rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(B))) => bLenMInt(W, lengthBytes(B), B)
+  rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(B))) => bLenMInt(W, lengthBytes(B)::Int, B)
     requires W ==Int 8 orBool W ==Int 64 orBool W ==Int 256
   rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(_))) => hTicket(ticketMIntHostWidth())
     requires notBool (W ==Int 8 orBool W ==Int 64 orBool W ==Int 256)
@@ -11694,9 +11742,11 @@ module KORE-NATIVE
   syntax MInt{8}   ::= ml8(Bytes)   [function, total, symbol(ml8)]
   syntax MInt{64}  ::= ml64(Bytes)  [function, total, symbol(ml64)]
   syntax MInt{256} ::= ml256(Bytes) [function, total, symbol(ml256)]
-  rule ml8(B) => lengthBytes(B)
-  rule ml64(B) => lengthBytes(B)
-  rule ml256(B) => lengthBytes(B)
+  // lengthBytes at MInt{W}, called by its own label (BYTES.lengthMInt's production): the Int variant
+  // shares its concrete syntax, and the no-Z3 frontend does not choose between them (NOZ3).
+  rule ml8(B) => `lengthBytes(_)_BYTES-HOOKED_MInt_Bytes`(B)
+  rule ml64(B) => `lengthBytes(_)_BYTES-HOOKED_MInt_Bytes`(B)
+  rule ml256(B) => `lengthBytes(_)_BYTES-HOOKED_MInt_Bytes`(B)
   rule bLenCall(8, B) => hMInt(8, MInt2Unsigned(ml8(B)))
   rule bLenCall(64, B) => hMInt(64, MInt2Unsigned(ml64(B)))
   rule bLenCall(256, B) => hMInt(256, MInt2Unsigned(ml256(B)))
@@ -13138,7 +13188,7 @@ module KORE-NATIVE
     => evStop(unsupported(ticketHook()))   // a result sort other than the list's
     requires notBool (F in_keys(cxSy(Cx)) andBool sameAsFirst({cxSy(Cx)::Map [ F ]}:>SymDecl))
   rule listVal("LIST.range", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => rangeAt(idxOf(cxAt(Cx), "LIST.range", A), idxOf(cxAt(Cx), "LIST.range", B), size(Es), Cx, resultAt(cxSy(Cx), F), standTerm(collList, Cx, Sg, Stk, Th, L))
+    => rangeAt(idxOf(cxAt(Cx), "LIST.range", A), idxOf(cxAt(Cx), "LIST.range", B), size(Es)::Int, Cx, resultAt(cxSy(Cx), F), standTerm(collList, Cx, Sg, Stk, Th, L))
     requires sameFirstAt(cxSy(Cx), F)
   rule listVal("LIST.range", Cx, _, _, _, F:KoreSymbolId, _, _, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)))
     => evStop(unsupported(ticketHook()))   // a result sort other than the list's, as at LIST.update
@@ -14086,7 +14136,7 @@ module KORE-NATIVE
   // A Set member with a bound that is no Int: removeAll is none of kk:t806-rangemap-non-int-arguments's
   // hooks, so it keeps the argument's ticket.
   rule rmRemOne(_, _, rrNonInt, _, _) => evStop(unsupported(ticketRangeArg()))
-  rule [t736-size]: rmSizeBy(R:KoreSort, decItems(L)) => vals(ListItem(intDv(R, size(L))))
+  rule [t736-size]: rmSizeBy(R:KoreSort, decItems(L)) => vals(ListItem(intDv(R, size(L)::Int)))
   rule rmSizeBy(_, D) => rmDecEnd(D) [owise]
   syntax EvRes ::= rmDecEnd(Dec) [function, total, symbol(rmDecEnd)]
   rule rmDecEnd(decStop(E)) => E
@@ -17962,7 +18012,7 @@ module KORE-NATIVE
   rule substPairs(_, _, .List, _, R) => R [owise]
   rule substPairs(Fa, T, ListItem(pr(K:KorePattern, V:KorePattern)) L, M, R) => substPair(Fa, T, kvarOf(Fa, K), V, L, M, R)
   rule substPairs(_, _, ListItem(_) _, _, _) => sUnread(ticketUnbuilt()) [owise]   // dec gives a Map's pairs
-  rule substPair(Fa, T, kvIs(X:KorePattern), V, L, M, R) => substPairs(Fa, T, L, M [ X <- V ], R)
+  rule substPair(Fa, T, kvIs(X:KorePattern), V, L, M, R) => substPairs(Fa, T, L, M:Map [ X <- V ], R)
   rule substPair(Fa, T, kvNone, _, L, M, R) => substPairs(Fa, T, L, M, sWorse(sUncov, R))
   rule substPair(Fa, T, kvBad(Q), _, L, M, R) => substPairs(Fa, T, L, M, sWorse(sUnread(Q), R))
 
@@ -18059,7 +18109,7 @@ module KORE-NATIVE
     => swBind(Fa, M, Bd, F, \dv { K } ( L ), kvBinding(kvarSort(Fa, K), Fa, K, L), `kore'Patterns`(B1, Bs))
   rule swHead(_, _, _, _, _) => sUnread(ticketSubstUnread()) [owise]   // skOther; a binder of fewer than two arguments or with no \dv first
   // An occurrence of the KVar X at the sort S: replaced where X is a key, else kept.
-  rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ X ]}:>KorePattern) requires X in_keys(M)
+  rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M:Map [ X ]}:>KorePattern) requires X in_keys(M)
   rule swVar(_, M, _, _, kvIs(X:KorePattern), O:KorePattern) => sOk(O) requires notBool X in_keys(M)
   rule swVar(_, _, _, _, kvBad(T), _) => sUnread(T)
   rule swVar(_, _, _, _, kvNone, _) => sUnread(ticketUnbuilt())   // kvKey gives no kvNone
