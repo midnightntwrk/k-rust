@@ -1928,10 +1928,13 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
 /// choice does not admit, so the leaf rests on a reading that is not decided
 /// (`execution::reading_decided`) and is an open-point leaf, never an end a verdict compares.
 /// `find(-1)` reads `findString("abc", "c", -1)`, row `find-negative-index`, krust's pick
-/// `from-start` (2). `chr(55296)` reads `chrChar` of a surrogate, row
-/// `chrchar-surrogate-number`, krust's pick `no-value` (`\bottom`), on the rule `[chr]`, beside
-/// `[zero]`, which reads nothing: under the decision `[chr]`'s application names no value and
-/// rules no successor out, so the run must not look decided with `[zero]`'s leaf alone.
+/// `from-start` (2). `chr(55296)` reads `chrChar` of a surrogate's number on the rule `[chr]`,
+/// beside `[zero]`, which reads nothing: since KCore's CHRROWS that is row
+/// `string-surrogate-code-points`' case (kk:t712 reduces to kk:t802), whose default
+/// `scalar-values-only` gives no character that number, so `[chr]` has no successor and the
+/// run records the decided reading: the control, a decided end beside the pick. Moved: it was
+/// row `chrchar-surrogate-number` (kk:t712), first decided `rest` with krust's pick `no-value`,
+/// then decided `no-value` (KCore's rel51), and CHRROWS drops the row.
 #[test]
 #[ignore = "kink"]
 fn krusts_picks_at_rest_rows_are_not_decided() {
@@ -1944,14 +1947,18 @@ fn krusts_picks_at_rest_rows_are_not_decided() {
         assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
         assert_eq!(leaf.readings, ["kk:t184-find-negative-index#from-start"]);
         assert!(holds_value(leaf, "2"), "{leaf:?}");
-        // The pick's `\bottom` leaves `[chr]` no successor; the leaf that stays (`[zero]`'s)
-        // carries the pick, so the run is not read as decided.
+        // No pick: under `scalar-values-only` chrChar(55296) has no value, so `[chr]` has no
+        // successor, and the leaf that stays (`[zero]`'s) carries that decided reading, a
+        // decided end.
         let chr = run(&side, &module, call("chr", 55296));
         let [leaf] = chr.leaves() else {
             panic!("chr(55296): one leaf: {chr:?}")
         };
-        assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
-        assert_eq!(leaf.readings, ["kk:t712-chrchar-surrogate#no-value"]);
+        assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+        assert_eq!(
+            leaf.readings,
+            ["kk:t802-string-surrogate-characters#scalar-values-only"]
+        );
         assert!(holds_value(leaf, "0"), "{leaf:?}");
         // Control: a number that is no surrogate reads nothing, and both rules end.
         let control = run(&side, &module, call("chr", 65));

@@ -4,9 +4,11 @@
 // - find(I): findString("abc", "c", I). From find(-1) the start is negative: the row
 //   find-negative-index, decided rest, where krust's pick from-start gives 2.
 // - chr(I): two rules compete. [chr] ends in lengthString(chrChar(I)); [zero] ends in done(0).
-//   From chr(55296) the number is a surrogate: the row chrchar-surrogate-number, decided rest,
-//   where krust's pick no-value gives \bottom, so [chr]'s successor has no value under the pick,
-//   while under the decision the application has none named and no successor is ruled out.
+//   From chr(55296) the number is a surrogate's (kk:t712, the same case as kk:t802): under the
+//   row string-surrogate-code-points' default scalar-values-only no character has that number,
+//   so chrChar(55296) has no value and [chr] has no successor. A default-mode run records that
+//   decided reading, so [zero]'s leaf, the one that stays, is a decided end, no pick: the control
+//   beside find(-1).
 module RESTPICKS-SYNTAX
   imports INT-SYNTAX
   syntax Prog ::= find(Int) [symbol(find)]
