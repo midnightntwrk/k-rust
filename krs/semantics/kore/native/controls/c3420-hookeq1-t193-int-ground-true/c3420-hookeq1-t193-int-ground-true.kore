@@ -1,0 +1,20 @@
+[]
+module C3420-HOOKEQ1-T193-INT-GROUND-TRUE
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // plus is INT.add by its hook, at the library's signature (Int, Int) : Int
+  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // a ground sentence of the text's own that applies plus: plus(2, 3) = 5, the 3 spelled +03; true
+  // of the sum
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblplus{}(\dv{SortN{}}("2"), \dv{SortN{}}("+03")), \and{SortN{}} (\dv{SortN{}}("5"), \top{SortN{}}()))) []
+  // go steps to c(plus(2, 3))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblplus{}(\dv{SortN{}}("2"), \dv{SortN{}}("3")))) []
+endmodule []

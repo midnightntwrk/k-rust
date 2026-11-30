@@ -6565,8 +6565,9 @@ module KORE-NATIVE
   // entries only. The entry being settled is not enough: the producer must read no decided default
   // and no fact whose source may be one. kore.k's producers of evNoModelAt, by case:
   //   - kk:t340-hook-eq-values (rule [t340-hook-eq-false-no-model], section 11): a written sentence
-  //     about a BOOL hook at its library signature, false of the hook's values at one valuation of
-  //     its Bool variables. It is decided once where the context is built (hbKeep), from the
+  //     about a BOOL hook or (HOOKEQ1) a total INT hook at its library signature, false of the hook's
+  //     values at one valuation of its Bool variables, Int literals read by t405 [ruling.kore] (3)
+  //     from the written text alone. It is decided once where the context is built (hbKeep), from the
   //     sentence, the hook and sort-hook attributes written on the declarations (h1Sym's signature
   //     test, domainSort) and the hook's values over Bool's two elements (kk:t405-hook-attribute
   //     [ruling.kore] (D)); it reads no fact, no reading Sg and no valuation of the run. On the text
@@ -7812,7 +7813,7 @@ module KORE-NATIVE
   // ---------------------------------------------------------------- a BOOL hook's own sentences (HOOKEQB)
   //
   // An equation axiom or an equality (section 6) of a symbol F that is a BOOL hook at its signature
-  // (boolHookSym: h1Sym, and F's hook one of BOOL's rows of hookValue) is a sentence of the text
+  // (hbHookSym: h1Sym, and F's hook one of BOOL's rows of hookValue) is a sentence of the text
   // about F beside the value the hook gives F at every argument (kk:t405-hook-attribute A). It
   // defines nothing anew: it is true or false of those values (kk:t193-hook-eq-user (3),
   // kk:t237-hook-eq-owed, kk:t341-hook-eq-owise (5)). A variable of a sort hooked BOOL.Bool ranges
@@ -7843,6 +7844,15 @@ module KORE-NATIVE
   //     such as an owise premise's \not or a right side's ensures, at a valuation no equation of a
   //     smaller number covers; or a number t12 leaves open): kept, and hookApp answers F's
   //     eqTicket as before; deciding it needs a symbolic check.
+  // Since HOOKEQ1 the same holds of a total INT hook's own sentence (intTotalHook, hbHookSym: INT.add,
+  // INT.mul, INT.le and the others hookValue gives at every integer; kk:t193-hook-eq-user (3),
+  // kk:t237-hook-eq-owed (4), kk:t341-hook-eq-owise (5) rule exactly these, at INT.add), and an
+  // application of one inside a sentence is read by its hook too: a \dv of a sort hooked INT.Int is
+  // its integer (rule t405-hook-eq-int-literal), and F(T1..Tn) and the right side are one value
+  // where they are one integer (rule t340-hook-eq-int-values). Its variables must still be Bool's,
+  // so in practice the sentence is ground: a variable of Int's sort ranges over every integer, and
+  // no finite set of valuations decides it here (kept, the eqTicket, KK-WAVE0-S2-HOOK-EQ or, at
+  // INT.add, KK-WAVE0-S2-ADD-EQ).
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // F's whole list, where a BOOL hook's own sentence is false of the hook
   syntax HbEq ::= "hbHolds" [symbol(hbHolds)]
@@ -7855,8 +7865,9 @@ module KORE-NATIVE
                | hbKeepKeys(Map, Map, Map, Map, List)             [function, total, symbol(hbKeepKeys)]
                | hbKeepAt(Bool, Map, Map, Map, Map, KoreSymbolId) [function, total, symbol(hbKeepAt)]
                | hbSet(Map, KoreSymbolId, HbSift)                 [function, total, symbol(hbSet)]
-  syntax Bool ::= boolHookSym(Map, Map, KoreSymbolId) [function, total, symbol(boolHookSym)]   // symbols, attributes
+  syntax Bool ::= hbHookSym(Map, Map, KoreSymbolId) [function, total, symbol(hbHookSym)]   // symbols, attributes
                 | boolHook(String)                    [function, total, symbol(boolHook)]
+                | intTotalHook(String)                [function, total, symbol(intTotalHook)]
                 | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
                 | hbVarsOk(Map, List)                 [function, total, symbol(hbVarsOk)]
   syntax HbSift ::= hbSiftOf(Map, Map, Map, List, List, Bool)              [function, total, symbol(hbSiftOf)]   // attributes, symbols, the equation axioms, to read, kept, one false
@@ -7891,10 +7902,19 @@ module KORE-NATIVE
   rule boolHook(H) => H ==String "BOOL.not" orBool H ==String "BOOL.and" orBool H ==String "BOOL.andThen"
        orBool H ==String "BOOL.xor" orBool H ==String "BOOL.or" orBool H ==String "BOOL.orElse"
        orBool H ==String "BOOL.implies" orBool H ==String "BOOL.eq" orBool H ==String "BOOL.ne"
-  rule boolHookSym(Sy, At, F:KoreSymbolId) => boolHook(hookOf(At, F)) andBool h1Sym(Sy, At, F)
+  // The total INT hooks (HOOKEQ1): hookValue's INT rows of section 11, each with a value at every
+  // integer argument (domains.md's prose; kk:t452-int-bitwise-twos-complement for not, and, xor
+  // and or), at hookSig's signatures. INT's partial hooks (h2Value's rows: tdiv, pow, shl, ...) are
+  // not here: a sentence applying one stays on its eqTicket.
+  rule [t405-hook-eq-int-total]: intTotalHook(H) => H ==String "INT.not" orBool H ==String "INT.mul" orBool H ==String "INT.add"
+       orBool H ==String "INT.sub" orBool H ==String "INT.and" orBool H ==String "INT.xor" orBool H ==String "INT.or"
+       orBool H ==String "INT.min" orBool H ==String "INT.max" orBool H ==String "INT.abs" orBool H ==String "INT.le"
+       orBool H ==String "INT.lt" orBool H ==String "INT.ge" orBool H ==String "INT.gt" orBool H ==String "INT.eq"
+       orBool H ==String "INT.ne"
+  rule hbHookSym(Sy, At, F:KoreSymbolId) => (boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F))) andBool h1Sym(Sy, At, F)
   rule hbKeep(E, Ex, At, Sy) => hbKeepKeys(E, Ex, At, Sy, keys_list(E))
   rule hbKeepKeys(E, _, _, _, .List) => E
-  rule hbKeepKeys(E, Ex, At, Sy, ListItem(F:KoreSymbolId) Ks) => hbKeepKeys(hbKeepAt(boolHookSym(Sy, At, F), E, Ex, At, Sy, F), Ex, At, Sy, Ks)
+  rule hbKeepKeys(E, Ex, At, Sy, ListItem(F:KoreSymbolId) Ks) => hbKeepKeys(hbKeepAt(hbHookSym(Sy, At, F), E, Ex, At, Sy, F), Ex, At, Sy, Ks)
   rule hbKeepKeys(E, Ex, At, Sy, ListItem(_) Ks) => hbKeepKeys(E, Ex, At, Sy, Ks) [owise]
   rule hbKeepAt(false, E, _, _, _, _) => E
   rule [t193-hook-eq-sifted]: hbKeepAt(true, E, Ex, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, Ex, eqsAt(E, F), .List, false))
@@ -7939,6 +7959,10 @@ module KORE-NATIVE
     => hbRanked(hbAtBy(hbPred(At, Sy, Rho, P), hbTerm(At, Sy, Rho, `kore'App`(F, .KoreSorts, Ts)), hbTerm(At, Sy, Rho, Q)), At, Sy, Rho, Rk)
   rule hbAtBy(hBool(false), _, _) => hbHolds   // the premise fails there: the sentence states nothing
   rule hbAtBy(hBool(true), hBool(A), hBool(B)) => hbSame(A ==Bool B)
+  // Two integers, F(T1..Tn)'s and the right side's (HOOKEQ1): one value exactly where they are one
+  // integer (kk:t405-hook-attribute (D), [ruling.kore] (3): distinct literals denote distinct
+  // integers); else the text states two values of one application there (kk:t340-hook-eq-values).
+  rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(A), hInt(B)) => hbSame(A ==Int B)
   rule hbAtBy(_, _, _) => hbOpen [owise]
   // The sentence under its number (KDRANKBOOL; kk:t12-eq-priority-owise [ruling.kore], the
   // priority restriction of equations): an equation axiom of number p enters the theory with the
@@ -8031,18 +8055,22 @@ module KORE-NATIVE
   rule hbJoin(hbOpen, hbOpen) => hbOpen
   rule hbTerm(_, _, Rho, `kore'ElemVar`(X:KoreId, S:KoreSort)) => hbVar(Rho, `kore'ElemVar`(X, S))
   rule hbTerm(At, _, _, \dv { S:KoreSort } ( L:KoreString )) => hbLit(litOf(At, S, L))
-  rule hbTerm(At, Sy, Rho, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hbApp(boolHookSym(Sy, At, G), hookOf(At, G), hbTerms(At, Sy, Rho, Ps))
+  rule hbTerm(At, Sy, Rho, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hbApp(hbHookSym(Sy, At, G), hookOf(At, G), hbTerms(At, Sy, Rho, Ps))
   rule hbTerm(At, Sy, Rho, \and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => hbTerm(At, Sy, Rho, T)
   rule hbTerm(_, _, _, _) => hNone [owise]
   rule hbVar(Rho, V:KorePattern) => hBool({Rho:Map [ V ]}:>Bool) requires V in_keys(Rho)
   rule hbVar(Rho, V:KorePattern) => hNone requires notBool V in_keys(Rho)
   rule hbLit(dvLitBool(B)) => hBool(B)
+  // A \dv of a sort hooked INT.Int, its text a literal of Int (litOf, intLit): its integer, one per
+  // value whatever the spelling ("7", "07", "+7"; kk:t405-hook-attribute [ruling.kore] (3)). HOOKEQ1.
+  rule [t405-hook-eq-int-literal]: hbLit(dvLitInt(I)) => hInt(I)
   rule hbLit(_) => hNone [owise]
   rule hbApp(true, H, hbVals(L)) => hookValue(H, L)
   rule hbApp(_, _, _) => hNone [owise]
   rule hbTerms(_, _, _, .KorePatterns) => hbVals(.List)
   rule hbTerms(At, Sy, Rho, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => hbCons(hbTerm(At, Sy, Rho, P), hbTerms(At, Sy, Rho, Ps))
   rule hbCons(hBool(B), hbVals(L)) => hbVals(ListItem(hBool(B)) L)
+  rule hbCons(hInt(I), hbVals(L)) => hbVals(ListItem(hInt(I)) L)
   rule hbCons(_, _) => hbNoVals [owise]
   rule hbPred(_, _, _, \top { _:KoreSort } ( )) => hBool(true)
   rule hbPred(At, Sy, Rho, \and { _:KoreSort } ( Ps:KorePatterns )) => hbConj(At, Sy, Rho, Ps)
@@ -8056,6 +8084,7 @@ module KORE-NATIVE
   rule hbAnd(hNone, hBool(false)) => hBool(false)
   rule hbAnd(_, _) => hNone [owise]
   rule hbEqv(hBool(A), hBool(B)) => hBool(A ==Bool B)
+  rule hbEqv(hInt(A), hInt(B)) => hBool(A ==Int B)
   rule hbEqv(_, _) => hNone [owise]
   rule hbFalseIn(L) => L ==K ListItem(hookEqFalse)
   // Whether some symbol's equation axioms or equalities hold a sentence decided false (the text has

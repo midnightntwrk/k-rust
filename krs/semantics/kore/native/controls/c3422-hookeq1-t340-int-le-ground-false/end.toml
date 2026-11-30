@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c3422-hookeq1-t340-int-le-ground-false (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C3422-HOOKEQ1-T340-INT-LE-GROUND-FALSE"
+argument = '''
+The text: N declared with hook{}("INT.Int") and B with hook{}("BOOL.Bool"); le at (N, N) : B
+declared with hook{}("INT.le"), function, total and functional, as K's text declares _<=Int_;
+constructors go and c of one argument at B, with their one-value and apart axioms written by hand;
+one ground sentence of the text's own, \implies(\top, le(2, 1) = \and(true, \top)); and the
+rewrite axiom go => c(le(1, 2)), each literal a \dv of N or of B. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. K's text states INT.le at (Int, Int) : Bool, and N and B are declared with Int's and
+Bool's sort hooks, so le passes kk:t405-hook-attribute [ruling.kore] (2)'s test: the hook gives le
+the order of integers at every pair, true or false (kk:t405-hook-attribute A; domains.md's _<=Int_
+carries hook(INT.le)). B's elements are true and false, distinct, and no other
+(kk:t405-hook-attribute (D)).
+The sentence. Its premise holds, so it states le(2, 1) = true. le is a hook, so the sentence defines
+no value of le: it is true or false of the hook's value. 2 <= 1 is false, and false and true are
+distinct: the text states two values of one application there, and has no model
+(kk:t340-hook-eq-values, settled, form no-model; kk:t193-hook-eq-user (3)), whatever the run
+applies; the run applies le only at (1, 2), where the hook and the sentence do not disagree, and the
+end does not turn on it (kk:t340-hook-eq-values reason (6)).
+The end: nomodel("kk:t340-hook-eq-values"). No unsettled entry bears.
+What this control kills. hook-eq-bool-unchecked (MUTATIONS.toml) takes a hook's own sentence whose
+two sides are Bool values as true of the hook without asking it: the run ends at the finals c(true),
+a value where the text has no model.
+'''
+
+[[end]]
+nomodel = "kk:t340-hook-eq-values"

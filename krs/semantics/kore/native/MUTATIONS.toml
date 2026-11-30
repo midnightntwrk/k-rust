@@ -4639,6 +4639,22 @@ misunderstanding = "a BOOL hook's own equations and equalities are not decided a
   replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _, _) => E'''
 
 [[mutation]]
+id = "t340-hook-eq-int-unasked-taken"
+misunderstanding = "a total INT hook's own sentence whose two sides are integers is taken as true of the hook without comparing them, so the sentence adds nothing and the hook gives the symbol's value even where the sentence states another integer, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model; kk:t237-hook-eq-owed (4), kk:t193-hook-eq-user (3), which rule it at INT.add). The edit is at the labelled rule t340-hook-eq-int-values (kore.k, section 9, HOOKEQ1). native/controls/c3421-hookeq1-t340-int-ground-false kills it: times(2, 3) = 7 under INT.mul, the end nomodel(kk:t340-hook-eq-values); taken, the finals c(6) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(A), hInt(B)) => hbSame(A ==Int B)'''
+  replace = '''rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(_), hInt(_)) => hbHolds'''
+
+[[mutation]]
+id = "t193-hook-eq-int-sentence-refused-taken"
+misunderstanding = "a total INT hook's own sentence is taken to state a second value beside the hook's whatever integers it states, so any such sentence leaves the text no model (as a refusal of every equation of a hooked symbol would), against kk:t193-hook-eq-user (settled: plus(x, 0) = x beside hook(INT.add) is a premise true of the sum, and the text has the model in which plus is the sum; (3)) and kk:t237-hook-eq-owed (3). The edit is at the labelled rule t340-hook-eq-int-values (kore.k, section 9, HOOKEQ1). native/controls/c3420-hookeq1-t193-int-ground-true kills it: plus(2, +03) = 5 under INT.add, the end the finals c(5); taken, nomodel(kk:t340-hook-eq-values) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(A), hInt(B)) => hbSame(A ==Int B)'''
+  replace = '''rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(_), hInt(_)) => hbFails'''
+
+[[mutation]]
 id = "hook-eq-false-rank-blind"
 misunderstanding = "a BOOL hook's own equation axiom is judged as written, its number dropped, so a lower-ranked equation (unmarked, of number 50, beside a priority-40 one) false of the hook only where an equation of a smaller number applies leaves the text no model (kore.k before KDRANKBOOL; against kk:t12-eq-priority-owise [ruling.kore], the priority restriction of equations: an equation axiom of number p enters the theory with the premise P and not A_p, the written form does not enter; kompile writes A_p into an [owise] axiom's premise alone). The edit is at the labelled rule t12-hook-eq-ranked (kore.k, section 9, hbRanked). native/controls/c1994-kdrankbool-hook-eq-ranked kills it: f(true, Y) = Y [priority 40] and f(X, Y) = false, false of BOOL.and only at (true, true), the run go => c(f(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
   [[mutation.edit]]
