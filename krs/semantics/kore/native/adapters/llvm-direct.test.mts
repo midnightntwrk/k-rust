@@ -13,8 +13,9 @@
 //                         three re-recorded live on their K-shaped texts (lane LLVMFIX, 2026-11-29,
 //                         binding 9bca8260cf, main 632877e974): the backend's replies are as before
 //                         (c320's byte for byte; c7 and c321 now carry the run's guard and stack);
-//   c57, c58              recorded live (LLVM_DIRECT_RECORD, 2026-11-30, lane ADAPTCF-LLVM, binding
-//                         of main 79bed896f5, LLVM backend 0.1.140) on c57-h3-keq-literals-apart and
+//   c57, c58              recorded live (LLVM_DIRECT_RECORD, 2026-11-30, lane ADAPTCF-LLVM, the
+//                         prebuilt binding .node of the main checkout dated 2026-11-29 17:23, LLVM
+//                         backend 0.1.140) on c57-h3-keq-literals-apart and
 //                         c58-h3-keq-ctors-apart: kseq and dotk declared with no attributes, run
 //                         with their own declarations after step 0b's alignment;
 //   c712                  recorded live the same way on c712-req-judged-after-empty: the matching

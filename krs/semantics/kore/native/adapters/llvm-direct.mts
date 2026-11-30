@@ -82,10 +82,11 @@
 //
 // The request (requestRefusal, before step 0): the adapter forms a request of the backend only
 // where MODULE names exactly one module of DEF and PGM is a KORE pattern that reads against it;
-// otherwise it answers could-not-apply, adapter-refused, saying which. It judges nothing else of
-// DEF: a text that is no valid KORE definition by k-rust's checker is handed to the backend as any
-// other, and the answer is what the backend gives (that checker is k-rust's judgement, not the
-// backend's, and an answer resting on it would agree with kore.k by construction).
+// otherwise it answers could-not-apply, adapter-refused, saying which. It refuses no request for
+// DEF's validity by k-rust's checker (k-rust's judgement, not the backend's: an answer resting on
+// it would agree with kore.k by construction); such a DEF goes on to step 0 like any other, where
+// the form steps may refuse it (a text of several modules at 0b), and step 4 reads validity() only
+// to tell an unread final of an invalid text (adapter-refused) from one of a valid text (exit 1).
 //
 // The run:
 //   1. PGM, read by the binding against DEF's MODULE (requestRefusal), and its sort there.
