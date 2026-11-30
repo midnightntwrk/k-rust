@@ -35,6 +35,12 @@
 #   strict end is open on kk:t409-priority-not-numeral, and the refusal is the default end, under the
 #   policy's pick unstated at "-1" (row priority-not-a-numeral, kcore/open-points.toml), as
 #   c1132-kdcollq2b-t451-keys-list-two-keys states t451's.
+#   The counts of b and c (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). Under
+#   kk:t400-ctor-functional's at-least-one, b's and c's written one-value axioms keep their at-least
+#   parts alone. Where r's number is below 50, a steps by r alone to b, and b may denote {b1, b2}: the
+#   step reaches b1 only in one model and both in another (likewise c above 50, by q), so no pattern
+#   list gives the finals in every model, and t400 joins the open set (a's own count parts nothing by
+#   itself). Under one-value, the registry's decided default, the default end stays the refusal above.
 
 [inputs]
 DEF = { "$file" = "c185-t409-rule-orders-differ.kore" }

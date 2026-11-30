@@ -535,7 +535,9 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // the `RANGEMAP.choice` arm (class `item`) added; -> 1bb0c8ce at the decided hook readings, the
     // `letter-case` arm gone; -> 7921469a at the RANGEMAP remainder, the `rangemap-order` arm
     // added; -> 37f1fa04 at the Float conversions, the `float-spelling` arm added; -> c29fd83a at
-    // the JSON conversions, the `JSON.string2json` and `JSON.json2string` arms added; as the doc
+    // the JSON conversions, the `JSON.string2json` and `JSON.json2string` arms added; -> be2cd109
+    // at rel66, `STRING.string2token` gone from the outside-domain arm, its text naming no element
+    // now the decided row string-to-token-no-element (`K_RUST_STRING_TOKEN_ROW_HOOKS`); as the doc
     // above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
@@ -2902,6 +2904,13 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// this list; the ECDSA and BN128 clauses of the row and the crypto clauses of the line are
 /// byte-identical. So the crypto hooks' open values are still exactly class `outside-domain`,
 /// their other values a text's, and the census reads the same.
+///
+/// Re-pin for rel66 (2026-11-30; k-rust krust-rel66-str2token, re-pinned by e1 in `bff958a4e8`;
+/// text only): the `outside-domain` row (911afa44 -> b92e0511) drops "a partial `String2Token`",
+/// a text naming no element now being the decided row string-to-token-no-element
+/// (`implementation_chosen_hooks_are_k_rusts`). The clause names a `STRING` hook, none of this
+/// list; the ECDSA and BN128 clauses of the row are byte-identical. So the crypto hooks' open
+/// values are still exactly class `outside-domain`, and the census reads the same.
 ///
 /// Re-pin for the decided hook readings (2026-11-28; k-rust krust-decided-hook-readings; text
 /// only): the "Not open" line (cd16990f -> 4a67d066) drops its clause "`String2Bytes` and

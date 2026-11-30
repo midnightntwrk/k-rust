@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c90-alias-unused.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: at the one sort SortS{}, constants a and b, the one-value axiom of each, the apart axiom
@@ -18,7 +19,13 @@
 #   element of b alone, which exists (one, stated), so the result restriction keeps the instance
 #   (kk:t02-step-successors [ruling.kore] (2) and (3)). The element of b is not in the left side (a and
 #   b share no element, stated), so it has no successor and is final (kk:t06-final-configuration).
-#   The end is {Lblb{}()}. No unsettled entry bears: the end is the same in every model.
+#   The end is {Lblb{}()}. No unsettled entry bears but kk:t400-ctor-functional: under its default the
+#   end is the same in every model.
+#   The count of b (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under t400's at-least-one, b's
+#   written one-value axiom keeps its at-least part alone, so b may denote {b1, b2}: a's step reaches b1
+#   only in one model and both in another, so no pattern list gives the finals in every model, and the
+#   strict end is open on t400. Under one-value, the registry's decided default, the end is {Lblb{}()},
+#   the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c90-alias-unused.kore" }

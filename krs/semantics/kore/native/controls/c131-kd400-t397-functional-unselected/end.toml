@@ -26,8 +26,21 @@ kore.k answers the missing fact's ticket, unsupported("KK-WAVE0-L3-UNSTATED"), w
 c126's k, which carries functional{}() alone, is a symbol t400's test selects: there t400's
 default gives k(b) its one value under either reading of t397, so this text, not c126's, tells the
 two apart.
+The value count of b. b is a constant kk:t400-ctor-functional's reader's test selects ([ruling.kore]
+(3)), and under t400's at-least-one its written one-value axiom stands for its at-least part alone
+((1), (4)), so the generic at-least-one pair parts the end: one carrier, the natural numbers, and
+the same symbols, a = {0}, b = {1, 2}, k(x) = {x + 2} at every x (one value everywhere, never 0, so
+k(b) = {3, 4}), in one model 0 steps to 3 alone and in the other to 4 alone, so the finals are {3}
+and {4} while every pattern without \next or \rewrites denotes one set in both (the rewrite's right
+side k(b) is not itself selected; its count is free through b's). So the strict end is open on
+kk:t397-functional-attribute-alone and on t400, and the end above, {k(b)}, is the default-mode end
+under both decided defaults (the [default_end] below; until T400REC the strict block carried
+t397's default as its own `defaults`, the earlier shape).
 '''
 
 [[end]]
-defaults = {functional-attribute-meaning = "functional-axiom"}
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
 finals = ["Lblk{}(Lblb{}())"]
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
