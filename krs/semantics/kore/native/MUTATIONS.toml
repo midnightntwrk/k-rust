@@ -3449,6 +3449,22 @@ misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading closure-none is
   replace = '''rule [t792-kreflection-rest]: undRest(undKrefl) => hNoValue'''
 
 [[mutation]]
+id = "t741-closure-none-taken"
+misunderstanding = "kk:t741-kreflection-unparsekore's reading closure-none is taken: #unparseKORE (KREFLECTION.printKORE, function and not total, no string named by K's text at any term) has no value at any term; the registry's decided default is any-member (kcore/open-points.toml unparsekore-results, t741's own row: one String at each term, the same at every occurrence, unnamed). The edit is at the labelled rule t741-unparsekore-any-member (kore.k section 11, PRINTKORE, printValue at a declaration with no one-value fact), which hookUnnamedBy also reads, so one edit gives the value and the head. native/controls/c994-kdundesc-described-unread-ticket kills it: under any-member go's one final is c(pk(a)), the unnamed application; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c2105-kdt741print-dropped too ({d} against {}), and c2106-kdt741print-instance at an instance of a {Sort} declaration (c(pk{K}(a)) against {})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t741-unparsekore-any-member]: printValue(false) => hUnnamed'''
+  replace = '''rule [t741-unparsekore-any-member]: printValue(false) => hNoValue'''
+
+[[mutation]]
+id = "t741-rest-taken"
+misunderstanding = "kk:t741-kreflection-unparsekore's reading rest is taken: #unparseKORE (KREFLECTION.printKORE, function and not total) has, per interpretation, one String or none at each term, so the application is a residual of unknown definedness (hRest), as #sort and getsymbol are under t792's row; the registry's decided default is any-member (kcore/open-points.toml unparsekore-results, t741's own row: one String at each term, unnamed, because the section's sentence says #unparseKORE converts a term, domains.md:2366-2373). The edit is at the labelled rule t741-unparsekore-any-member (kore.k section 11, PRINTKORE), which hookUnnamedBy also reads, so the head is no longer one element either. native/controls/c2105-kdt741print-dropped tells it: go => c(pk(a)), c(X) => d; under any-member pk(a) is one element and the end is {d}; taken, the step to d drops a residual of unknown definedness, whose end by meaning is d conjoined with \\ceil(pk(a)), which kore.k does not write: it answers KK-EQ-SILENT (krust krun of the mutant's own kcompile, kdt741print). That is a ticket answer of the mutant, not a different value (a8's OVERASK), so it is no kill by meaning until kore.k writes the conditioned end (as c1282 waits under t792's rest). c994 and c2106 do not tell it: the residual and the unnamed application are one term in a final"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t741-unparsekore-any-member]: printValue(false) => hUnnamed'''
+  replace = '''rule [t741-unparsekore-any-member]: printValue(false) => hRest'''
+
+[[mutation]]
 id = "t793-closure-none-taken"
 misunderstanding = "kk:t793-string-category-results's reading closure-none is taken: categoryChar and directionalityChar (STRING.category, STRING.directionality, function and not total, no value stated by K's text, kk:t530-string-category-directionality) have no value at any argument; the registry's decided default is rest (kcore/open-points.toml string-category-results, t793's own row, decided as kk:t468-rand-uuid-results's row random-and-uuid-results is). The edit is at the labelled rule t793-string-category-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c991-kdundesc-t793-category-rest kills it: under rest go's one final is c(cat(\"A\")), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]

@@ -6417,7 +6417,7 @@ module KORE-NATIVE
   rule domainSort(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(_:KoreSort, .KoreSorts)), D) => hookIs(At, N, D)   // MINTSLICE: MInt{W}, one parameter
     requires D ==String "MINT.MInt"
   rule domainSort(_, _, _) => false [owise]
-  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F) orBool unitSym(Sy, At, F) orBool jsonSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD); IO.log and IO.traceTerm at K's signatures (section 11, IOUNIT); JSON.json2string at K's (section 11, JSONK)
+  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F) orBool unitSym(Sy, At, F) orBool jsonSym(Sy, At, F) orBool printSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD); IO.log and IO.traceTerm at K's signatures (section 11, IOUNIT); JSON.json2string at K's (section 11, JSONK); KREFLECTION.printKORE, no signature tested (section 11, PRINTKORE)
     requires F in_keys(Sy)
   rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
@@ -7849,12 +7849,13 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => unitArgs(valuesInAll(Fa, Vs)) requires unitHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)   // IOUNIT, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => jsonArgs(Fa, Vs) requires jsonHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)   // JSONK, below
+  rule hookArgs(Fa, H, Vs:KorePatterns) => printArgs(valuesInAll(Fa, Vs)) requires printHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H)   // PRINTKORE, below
   // At two arguments that hold kk:t764-array-sort's pair at one place (t764Held, section 4), the
   // matcher's undecided answer at the pair under rest (rule t764-rest-pair-open) is read as at an
   // unnamed value: ==K's application is one Bool, which no sentence names there, and it stays applied.
@@ -8024,8 +8025,9 @@ module KORE-NATIVE
   // MINT.MInt2bytes, whose format clause describes it at width 256). native/tools/undescribed.ts
   // --check (run by check-documents.sh) compares this set with N1.json's hooksUndescribed by
   // evaluating the compiled kore.k at each of N1's library hooks; a hook string outside N1's
-  // library names is not probed. A hook K's text describes and kore.k does not read keeps its ticket (the
-  // gate's KK-WAVE0-S2-HOOK; control c994), and so does a hook string that names no hook of K's
+  // library names is not probed. A hook K's text describes is not of this set: KREFLECTION.printKORE is
+  // read by PRINTKORE (below; control c994), and one kore.k does not read keeps its ticket (the
+  // gate's KK-WAVE0-S2-HOOK), and so does a hook string that names no hook of K's
   // library, t405 (14)'s other case: kore.k holds no list of the library's hooks to tell it by
   // (KK-HOOK-UNDESCRIBED, native/TICKETS.toml). A declaration with sort parameters (the library's own
   // {Width1, Width2} and {Width} declarations of signExtendMInt and Bytes2MInt) is read at each
@@ -8295,6 +8297,59 @@ module KORE-NATIVE
   syntax HVal ::= unitValue(String) [function, total, symbol(unitValue)]
   rule [t740-log-trace-unit]: unitValue(H) => hDotK requires unitHook(H)
   rule unitValue(H) => hNone requires notBool unitHook(H)   // no hook of the set: hookArgs gives hargsUnit at none
+
+  // ---------------------------------------------------------------- PRINTKORE: KREFLECTION.printKORE, one unnamed String at each term
+  //
+  // kk:t741-kreflection-unparsekore. #unparseKORE (hook KREFLECTION.printKORE, domains.md:2393) is
+  // declared at every sort of its argument, of sort String, function and not total: in each model
+  // #unparseKORE(T) is one String or nothing, the same at every occurrence at one T (t741 (1)). K's text
+  // describes it, "Takes a K term and converts it to a string" (domains.md:2373; t741 (2)), so it is no
+  // hook of HOOK-UNDESCRIBED's undClass; and no sentence names the string at any term, nor says that
+  // two terms give two strings (t741 (3)). So the attribute states nothing beyond the declaration
+  // (kk:t405-hook-attribute A), and no signature is tested: the answer is the same at every sort. Two
+  // cases, by the Bool hookApp gives unnTotal (oneValueWhy: a written one-value fact, as kompile writes
+  // for a symbol declared total):
+  //   one value stated: exactly one String, which no sentence names (kk:t296-total-silent-hook): the
+  //     unnamed application, hUnnamed (rule t296-printkore-unnamed);
+  //   none stated, the symbol a function: at most one String, and whether there is one is
+  //     kk:t468-rand-uuid-results's point at a further hook (t741 (4)), with t468's readings, decided
+  //     by t741's own registry row unparsekore-results, default any-member (kcore/open-points.toml): one
+  //     String at each term, the same at every occurrence, unnamed, so the unnamed application too (rule
+  //     t741-unparsekore-any-member). hookUnnamedBy (section 12) reads the same value as the head's one
+  //     value, so an application a later step inspects is one element. #sort and getsymbol
+  //     (kk:t792-kreflection-sort-getsymbol) and categoryChar (kk:t793-string-category-results), at the
+  //     same point, are rest by their own rows: the section's sentence names #unparseKORE among the
+  //     functions it recommends and says it converts a term (domains.md:2366-2373), and leaves those out.
+  //   The alternatives (MUTATIONS.toml), each one edit of t741-unparsekore-any-member, which both the
+  //     value and hookUnnamedBy read: t741-closure-none-taken (no value at any term, hNoValue) and
+  //     t741-rest-taken (a residual of unknown definedness, hRest).
+  // The value is the same at every term, so the argument is not read as a literal: it must be one
+  // element (valuesIn, as undArgs reads it), else valuesIn's answer stops the run (hargsStop); an
+  // argument with no value leaves none (hookApp at argNone); a sentence of the text that applies the
+  // symbol is eqTicket's (hookBy). The declaration: hook{}("KREFLECTION.printKORE") and function{}(),
+  // with no sort parameter (printSym, read by h1Sym and hookArgs), or K's own {Sort} declaration at each
+  // instance (section 16, KDPARAM, silentParamHook), where the head's one value is read by printHeadAt
+  // (section 16, beside oneValueAt's readers) from the same value. One without function{}() keeps the
+  // gate's ticket. Controls: c994-kdundesc-described-unread-ticket, c2105-kdt741print-dropped,
+  // c2106-kdt741print-instance.
+  syntax Bool ::= printHook(String)                [function, total, symbol(printHook)]
+                | printSym(Map, Map, KoreSymbolId) [function, total, symbol(printSym)]
+  rule printHook(H) => H ==String "KREFLECTION.printKORE"
+  rule printSym(Sy, At, F:KoreSymbolId)
+    => printHook(hookOf(At, F)) andBool undDecl({Sy:Map [ F ]}:>SymDecl) andBool symHas(At, F, #token("function", "KoreId"))
+    requires F in_keys(Sy)
+  rule printSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  syntax HArgs ::= "hargsPrintIn"   [symbol(hargsPrintIn)]               // printKORE's argument, one element
+                 | hargsPrint(Bool) [symbol(hargsPrint)]                 // that, and whether its one value is stated
+                 | printArgs(Why)   [function, total, symbol(printArgs)]
+  rule printArgs(noWhy) => hargsPrintIn
+  rule printArgs(why(A:Answer)) => hargsStop(A)
+  rule unnTotal(B, hargsPrintIn) => hargsPrint(B)
+  rule hookBy(true, _, R:KoreSort, hargsPrint(B)) => encodeH(R, printValue(B))
+  rule hookUnnamedBy(_, hargsPrint(B)) => printValue(B) ==K hUnnamed   // its head's one value (section 12)
+  syntax HVal ::= printValue(Bool) [function, total, symbol(printValue)]
+  rule [t296-printkore-unnamed]: printValue(true) => hUnnamed
+  rule [t741-unparsekore-any-member]: printValue(false) => hUnnamed
 
   // ---------------------------------------------------------------- JSONK: JSON.json2string at the terms of K's JSON sort
   //
@@ -15044,7 +15099,7 @@ module KORE-NATIVE
     => silentParamHook(hookOf(At, F)) andBool silentParamDecl({Sy:Map [ F ]}:>SymDecl, Ss) andBool symHas(At, F, #token("function", "KoreId"))
     requires F in_keys(Sy)
   rule silentParamApp(_, _, _) => false [owise]
-  rule silentParamHook(H) => undescribedHook(H) orBool (worldHook(H) andBool worldClass(H) =/=K wFree)
+  rule silentParamHook(H) => undescribedHook(H) orBool (worldHook(H) andBool worldClass(H) =/=K wFree) orBool printHook(H)   // and PRINTKORE's (section 11)
   rule silentParamDecl(sym(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), _, _, _), Ss:KoreSorts) => silentInst(instOf(`kore'SortVars`(V, Vs), Ss, .Map))
   rule silentParamDecl(_, _) => false [owise]   // no sort parameters (section 11 reads it), or an alias
   rule silentInst(theta(_)) => true
@@ -15285,6 +15340,22 @@ module KORE-NATIVE
   rule headValueAt(Fa, F:KoreSymbolId, Ss:KoreSorts, _) => oneValueAt(Fa, F, Ss) [owise]
   rule someAt(.KoreSorts, T:Bool, Fa, F:KoreSymbolId, Ps:KorePatterns) => someHead(T, Fa, F, Ps)
   rule someAt(Ss:KoreSorts, _, Fa, F:KoreSymbolId, Ps:KorePatterns) => worse(oneValueAt(Fa, F, Ss), someInAll(Fa, Ps)) [owise]
+  // KREFLECTION.printKORE at an instance (section 11, PRINTKORE): where no one-value fact is written at
+  // the instance, its head's one value is the decided value's (hookUnnamedBy at its arguments, as
+  // headGuard reads it at a symbol with no sort arguments), so the unnamed application at an instance
+  // is one element as it is at a declaration without sort parameters. A rule beside each [owise] rule,
+  // apart from the rule at .KoreSorts by Ss.
+  syntax Bool ::= printInst(Facts, KoreSymbolId) [function, total, symbol(printInst)]
+  syntax Why ::= printHeadAt(Facts, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(printHeadAt)]
+  rule printInst(facts(_, _, _, At, Sy), F:KoreSymbolId) => printHook(hookOf(At, F)) andBool symHas(At, F, #token("function", "KoreId")) requires F in_keys(Sy)
+  rule printInst(facts(_, _, _, _, Sy), F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule printHeadAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)
+    => unnamedBy(oneValueAt(facts(Fu, Di, In, At, Sy), F, Ss), hookUnnamedBy(hookOf(At, F),
+         unnTotal(oneValueAt(facts(Fu, Di, In, At, Sy), F, Ss) ==K noWhy, hookArgs(facts(Fu, Di, In, At, Sy), hookOf(At, F), Ps))))
+  rule headValueAt(Fa, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns) => printHeadAt(Fa, F, Ss, Ps)
+    requires Ss =/=K .KoreSorts andBool printInst(Fa, F)
+  rule someAt(Ss:KoreSorts, _, Fa, F:KoreSymbolId, Ps:KorePatterns) => worse(printHeadAt(Fa, F, Ss, Ps), someInAll(Fa, Ps))
+    requires Ss =/=K .KoreSorts andBool printInst(Fa, F)
 
   // The match of two applications of one symbol at different sorts (section 4). inj{A,S}(P)
   // against inj{D,S}(V), D < A and A < S written or of the relation (injLink): the value is the one element

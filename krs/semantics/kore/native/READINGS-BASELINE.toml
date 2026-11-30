@@ -361,9 +361,13 @@ strict = false
 "kk:t736-rangemap-keys-size#as-written" = { status = "uncovered", waits_on = "COLLSLICE" }
 "kk:t736-rangemap-keys-size#merged" = { status = "uncovered", waits_on = "COLLSLICE" }
 "kk:t736-rangemap-keys-size#rest" = { status = "uncovered", waits_on = "COLLSLICE" }
-"kk:t741-kreflection-unparsekore#any-member" = { status = "uncovered", waits_on = "NDHOOKS" }
-"kk:t741-kreflection-unparsekore#closure-none" = { status = "uncovered", waits_on = "NDHOOKS" }
-"kk:t741-kreflection-unparsekore#rest" = { status = "uncovered", waits_on = "NDHOOKS" }
+# kdt741print: kore.k reads KREFLECTION.printKORE (section 11, PRINTKORE), any-member by t741's own row
+# unparsekore-results (rule t741-unparsekore-any-member); t741-closure-none-taken is killed by c994,
+# c2105 and c2106 (krust krun), t741-rest-taken answers KK-EQ-SILENT at c2105 (a ticket, OVERASK: no
+# kill by meaning yet); neither recorded in kink.lock.
+"kk:t741-kreflection-unparsekore#any-member" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t741-kreflection-unparsekore#closure-none" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t741-kreflection-unparsekore#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t764-array-sort#maps" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t764-array-sort#representations" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t764-array-sort#rest" = { status = "uncovered", waits_on = "KDEFAULTS" }
