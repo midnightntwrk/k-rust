@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c309-bytesslice-t477-bytes2hex-letter.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: as c308's, with LE for BE (the symbol attribute of K's LE, domains.md:2044; its KORE id LbllittleEndianBytes, the one
@@ -21,7 +22,15 @@
 #   sequence denote one element. It is written in the one spelling per sequence lane G10 fixes (branch
 #   kdg10bytes, as native/controls/c301-bytesslice-g10-bytes-end's {k(\dv{B}("\x05"))}): a byte that is
 #   no printable ASCII character and has no named escape is \x and two lower-case hexadecimal digits. The
-#   end is {c(bh(\dv{B}("\xab")))}, c of the unnamed application at that value.
+#   end is {c(bh(\dv{B}("\xab")))}, c of the unnamed application at that value, under t400's default
+#   (below).
+#   The count of the c-term (KDHOURS2; a8's t400 parting test 3(a), 2026-11-30, as at
+#   native/controls/c992-kdundesc-t296-total-unnamed). bh is hooked, total and one value, which
+#   kk:t400-ctor-functional's test does not select; c, declared with no attribute, is selected. Under
+#   t400's at-least-one c's written one-value axiom keeps its at-least part alone, so c(bh(0xab)) may
+#   denote {v1, v2}: go's step reaches v1 only in one model and both in another, so no pattern list gives
+#   the finals in every model, and the strict end is open on t400. Under one-value, the registry's
+#   decided default, the end is {c(bh(\dv{B}("\xab")))}, the [default_end] below.
 #   What kore.k answers. Before G10 lands kore.k writes no Bytes value in an end and answers
 #   KK-WAVE0-S2-BYTES-END here, under an expectation waiver (FLOW.toml) that goes when G10 lands
 #   (KDHOURS2; KDHOURS1 had made that ticket the end, and no ticket is an end).
