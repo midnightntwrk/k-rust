@@ -937,14 +937,6 @@ misunderstanding = "kk:c11-fn-no-equation's reading closure-none+undefined-rhs-d
   replace = "rule [t03-applied-blocks-default]: blocksDefault() => false"
 
 [[mutation]]
-id = "c11-any-member-taken"
-misunderstanding = "kk:c11-fn-no-equation's reading any-member is taken: half(3), at which half's one equation states nothing, is one integer the text does not name (kk:t13-fn-no-equation's any-member at c11's text), kept as the unnamed application (against the registry's decided default rest, parameter function-application-without-equation: per interpretation none or one element, the residual). The edit is uncoveredBy's rule [t13-rest], the same edit as t13-any-member-taken (NOMUT-MISC; a digest twin of it, kept as c11's own mutant by the lane's brief). cases/c11-fn-no-equation kills it (measured, krust krun of the mutant's own kcompile and answer.ts): the default's end is the residual final {P}, P = <generatedTop>(<k>(kseq(inj(b(half(3))), dotk)), <generatedCounter>(0)); taken, the successor's half(3) rests on a one-value fact of half, which no sentence writes (half is function{}() alone), KK-WAVE0-L3-UNSTATED. c182-t13-residual-in-successor kills it as it kills t13-any-member-taken"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => residual(F, Vs, resUnknown)"
-  replace = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => unnamedValue(F, Vs)"
-
-[[mutation]]
 id = "match-keeps-first-ticket"
 misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c1935-two-tickets-unsplit (a rule whose verdict needs a missing apart fact, its left side with a variable so not split on, written before one that inspects an unnamed value) kills it; c26-t14-inspected did until KDC26 gave it a conditioned end"
   [[mutation.edit]]
@@ -2229,7 +2221,7 @@ misunderstanding = "kk:t459-memset-empty-off-range's point is read by rest at ev
 
 [[mutation]]
 id = "t181-rest-taken"
-misunderstanding = "kk:t181-pad-at-least's point (how many bytes padLeftBytes and padRightBytes add at a length >= 0 and a value in 0..255) is read by rest, the number one interpretation's, so the run is not run to one end there (KK-WAVE0-S2-PAD-AT-LEAST); at-least leaves the number unnamed too, so it answers the same ticket and is this edit. The registry's decided default is fewest (kcore/open-points.toml bytes-pad-added-length). The edit is at the labelled rule t181-pad-fewest (kore.k BYTESSLICE). native/controls/c544-bytes3-t181-pad-fewest kills it: c(5, 327680, 258, 3) under the default; the ticket under rest"
+misunderstanding = "kk:t181-pad-at-least's point (how many bytes padLeftBytes and padRightBytes add at a length >= 0 and a value in 0..255) is read by rest, the number one interpretation's, so the run is not run to one end there (KK-WAVE0-S2-PAD-AT-LEAST); at-least is its own mutant, t181-at-least-taken (the padding one unnamed Bytes). The registry's decided default is fewest (kcore/open-points.toml bytes-pad-added-length). The edit is at the labelled rule t181-pad-fewest (kore.k BYTESSLICE). native/controls/c544-bytes3-t181-pad-fewest kills it: c(5, 327680, 258, 3) under the default; the ticket under rest"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In'''
@@ -2237,11 +2229,19 @@ misunderstanding = "kk:t181-pad-at-least's point (how many bytes padLeftBytes an
 
 [[mutation]]
 id = "t181-at-least-taken"
-misunderstanding = "kk:t181-pad-at-least's reading at-least is taken: any padding of the input with value that reaches at least the length is a result, so how many bytes padLeftBytes and padRightBytes add at a length >= 0 and a value in 0..255 is not named, and the run is not run to one end there (KK-WAVE0-S2-PAD-AT-LEAST; against the registry's decided default fewest, kcore/open-points.toml bytes-pad-added-length). The edit is at the labelled rule t181-pad-fewest (kore.k BYTESSLICE), the same edit as t181-rest-taken (NOMUT-MISC; a digest twin of it, kept as at-least's own mutant by the lane's brief: at-least and rest leave the same number unnamed). native/controls/c544-bytes3-t181-pad-fewest kills it (measured, krust krun of the mutant's own kcompile and answer.ts --expect): c(5, 327680, 258, 3) under the default; the ticket taken"
+misunderstanding = "kk:t181-pad-at-least's reading at-least is taken, by its own answer: at a length >= 0 and a value in 0..255 padLeftBytes(B, length, value) is B padded with value to at least length bytes, the fewest padding or a longer one, not named (t181's at-least answer); the function bound of function{}() makes it at most one Bytes, and the padding the text describes exists there, so it is exactly one Bytes the text does not name: hookValue answers hUnnamed and hookApp writes the application itself (hookRestBy, unnamedValue), the decided row's one value of section 12, in place of the host's fewest (against the registry's decided default fewest, kcore/open-points.toml bytes-pad-added-length). Three edits, the one point: the h2Value rows of BYTES.padLeft and BYTES.padRight at h2In (rule t181-pad-fewest's domain), and bMIntAt's h2In rule at the two MInt variants padLeftMInt and padRightMInt, whose Int variant's domain is padDom (t538 (3)); no longer t181-rest-taken's edit, whose ticket is rest's interim. native/controls/c544-bytes3-t181-pad-fewest kills it (measured, krust krun of the mutant's own kcompile and answer.ts --expect): c(5, 327680, 258, 3) under the default; taken, at-least's own end there is c(5, X, Y, Z), the first 5 at every padding (leading zero bytes read big endian unsigned) and X, Y, Z the unnamed b2i and len applications, whose values vary with the padding (5 * 256^(k-1) at k >= 3 bytes, 258 or 7 * 65536 + 258 or more, 3 or more), so the end differs from the default's by meaning; kore.k reads neither BYTES.bytes2int nor BYTES.length at an unnamed Bytes (unnamedThrough), and the mutant answers KK-WAVE0-S2-HOOK-ARG there"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In'''
-  replace = '''rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Open(ticketPadAtLeast())'''
+  find = '''rule h2Value(h2In, "BYTES.padLeft", ListItem(hBytes(B)) ListItem(hInt(N)) ListItem(hInt(V))) => hBytes(padLeftBytes(B, N:Int, V:Int))'''
+  replace = '''rule h2Value(h2In, "BYTES.padLeft", ListItem(hBytes(_)) ListItem(hInt(_)) ListItem(hInt(_))) => hUnnamed'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "BYTES.padRight", ListItem(hBytes(B)) ListItem(hInt(N)) ListItem(hInt(V))) => hBytes(padRightBytes(B, N:Int, V:Int))'''
+  replace = '''rule h2Value(h2In, "BYTES.padRight", ListItem(hBytes(_)) ListItem(hInt(_)) ListItem(hInt(_))) => hUnnamed'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule bMIntAt(H, h2In, L) => bMIntCall(H, L)'''
+  replace = '''rule bMIntAt(H, h2In, L) => #if bIntOf(H) ==String "BYTES.padLeft" orBool bIntOf(H) ==String "BYTES.padRight" #then hUnnamed #else bMIntCall(H, L) #fi'''
 
 [[mutation]]
 id = "t461-rest-taken"
