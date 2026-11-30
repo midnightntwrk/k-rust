@@ -284,7 +284,10 @@
 //! `outcome-mismatch:<program id>`; a killer that differs implies such an outcome. A compiled
 //! edit the outcome file keeps that differs from the cold call's is reported in `mismatches`
 //! (`{cached: {witness}, live: {witness}}`) and leaves the row's status alone, since it decides
-//! none. It writes no record and no lock.
+//! none. Where the flow has a waived program at its waiver's `reaches`, it runs the waived phase
+//! where `run` does, every waived program live (`search::waived`), folds its kills into the
+//! status, and re-proves the waived programs' outcome and mutant ends records too. It writes no
+//! record and no lock.
 //!
 //! Memos (re-pin L1-4, [`crate::memo`]): the declaration census of the admission and the facts
 //! of each mutation's resolution are memoised under keys that name every input they depend on,
@@ -321,6 +324,7 @@ mod grammar;
 mod kill;
 mod projections;
 mod session;
+mod waived;
 
 pub(crate) use decisions::*;
 pub use document::*;
@@ -653,7 +657,17 @@ fn candidate<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candi
     if !row.counts() {
         return None;
     }
+    comparable(index, id, row)
+}
+
+/// The candidate of a program whose record's class can kill, whatever its expectation says: a
+/// counting program's ([`candidate`]), or a waived one's whose waiver's deviation holds
+/// (`session::waived_candidates`).
+fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candidate<'r>> {
     let record = row.record.as_ref()?;
+    if !ResultClass::can_kill(&record["class"]) {
+        return None;
+    }
     let sentences = |key: &str| {
         record["coverage"][key]
             .as_array()
@@ -750,6 +764,15 @@ struct Search<'a, 's> {
     runner: &'a BaselineRunner<'a>,
     rows: &'a [ProgramRow],
     candidates: Vec<Candidate<'a>>,
+    /// The first candidate that is a waived program ([`Search::waived_kill`]): the candidates
+    /// before it are the counting programs, the possible killers O; those from it on are
+    /// outside O, which tier 1's decision, the recorded killer and the canonical call leave out;
+    /// the waived phase of `run`, `run --full` and their `--verify` judges them
+    /// (`search::waived`), as do the listed projections (`Search::waived_under`); selections,
+    /// cells and grammar mutations do not yet.
+    /// Equal to the number of
+    /// candidates where there is none.
+    waived_from: usize,
     /// `P_max`, the largest baseline polls of the comparable programs ([`poll_floor`]): the floor
     /// of every mutant's bound of polls (FB45-KINK, [`Search::poll_bound`]).
     floor: u64,
@@ -759,9 +782,10 @@ struct Search<'a, 's> {
     /// The tier-1 store; `None` when kink's build identity cannot be computed.
     tier1: Option<OutcomeStore>,
     /// The mutant ends store ([`crate::mutant_ends`]), on exactly where tier 1 is; written beside
-    /// the tier-1 records, read only by the judgement under projections ([`Search::project_row`])
-    /// and re-derived by `--verify` ([`Search::ends_mismatch`]), both only in a flow that declares
-    /// `[[projection]]`.
+    /// the tier-1 records, read by the judgement under projections ([`Search::project_row`]) and
+    /// re-derived by `--verify` ([`Search::ends_mismatch`]), both only in a flow that declares
+    /// `[[projection]]`, and read by the waived phase for the ruling on a waived program's cached
+    /// difference ([`Search::waived_cells`]), which `--verify` re-derives in any flow.
     ends: Option<MutantEndStore>,
     /// The lock's killer of each mutation, by mutation id (program ids).
     recorded: BTreeMap<String, String>,
@@ -818,6 +842,10 @@ struct Search<'a, 's> {
     /// row's search, while that search runs in a flow that declares `[[projection]]`
     /// ([`Search::search_grammar`], [`GrammarJudge`]); `None` otherwise.
     grammar: Option<GrammarJudge>,
+    /// Whether the search judges a grammar mutation ([`Search::search_grammar`]): its waived
+    /// programs' cases are not parsed again under the mutant's grammar, so no waived phase runs
+    /// ([`Search::waived_phase`]).
+    in_grammar: bool,
     /// Whether the definition declares a `finished` end, which every reading of acceptance takes
     /// (`crate::compare::ends_acceptance_of`): the accepts verdicts, a grammar mutant's reparse
     /// and its runs alone.
