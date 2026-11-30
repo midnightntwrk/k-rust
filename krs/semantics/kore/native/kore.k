@@ -3420,11 +3420,89 @@ module KORE-NATIVE
   rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]
   // Two buffer terms (section 12 (e)): one element where their contents are one string (kk:t474-stringbuffer-modules (3)), read through their contents, not their spelling; tried before the rules above.
   rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]
+  // kk:t764-array-sort's pair under the registry's decided default rest (row array-value-identity;
+  // k-rust-a8's ruling, 2026-11-30): at makeArray(2, 0) and makeArray(2, 0) [ 0 <- 0 ], which are
+  // arr(.List, 2, 0) and arr(ListItem(0), 2, 0) (domains.md:168, 174, 177), K's text does not choose
+  // between its prose, under which they are one map, and arr's constructor sentences, under which
+  // they are two elements (t764 [[reading]] rest). So the instance of arr's no-confusion axiom at that
+  // pair, which the kompiled text writes as at every constructor and which would make them apart, is
+  // held open there, and only there (t764 [ruling.kore] (2), (3)): in each interpretation they are
+  // one element or two. The matcher does not take them apart, and has no sentence that makes them
+  // one: undecided, as at a value no sentence names (silentAnswer). ==K at two arguments holding
+  // them at one place stays applied, the unnamed application of a symbol whose one value is stated (keqArgs,
+  // section 11; t764Held). The class around the pair (one length, one default, one value at every
+  // index below the length) is not read: t764's rest names the pair alone, and the class's
+  // identification, maps, leaves ARRAY's sentences no model (t764 [ruling.kore] (4)).
+  // rest's clause that a sentence of the user's text telling the two apart makes them two is not
+  // read: the pair is held open whatever the user's sentences say of it. Where such a sentence
+  // stands, the answer is undecided and ==K stays applied, which is weaker than two, not wrong.
+  // representations, the no-confusion instance kept at the pair, is mutation
+  // t764-representations-taken (the condition disabled, so the same-head rule takes them apart); maps
+  // has no model in every text importing ARRAY, not at the pair, and is no edit of this rule.
+  rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
     => symHasNamed(At, G, #token("unit", "KoreId")) andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
   rule unitOpen(_, _) => false [owise]
+  // t764's pair, recognised by its terms as the start's evaluation writes them: arr(L, 2, 0), L the
+  // empty list (.List) in one and the list of the one item 0 (ListItem(0)) in the other, either way
+  // round. arr is the constructor of the sort Array, which t764 rules by its whole name SortArray{}
+  // (its [rules]), as kore.k reads SortK{} (kk:t453-k-kitem-sort-hooks); it is declared at
+  // (List, Int, KItem) (domains.md:166): a constructor{}() symbol of result SortArray{}, no sort
+  // parameter, no hook, its arguments of the sorts LIST.List and INT.Int hook and SortKItem{}
+  // (kitemSort). .List and ListItem are LIST.unit and LIST.element by their hooks at the library's
+  // signature (c1Sym), 2 an INT.Int literal of value 2 (litOf), and 0, as a KItem, the literal 0
+  // under the injection into SortKItem{} (the symbol declared with sortInjection{}()). No name of a
+  // symbol is read. Recognition reads the sort's declared name SortArray{} and arr's ARRAY structure
+  // together, as a conjunction. The entry rules about ARRAY's arrays, those of the sort K's ARRAY
+  // module declares, and in the text no hook gives that sort its identity: arr sits over the LIST
+  // and INT hooks, and the sort Array carries none. So the declared name is the text's own statement
+  // of which sort this is. h1-domain-sort-by-name guards a different mistake, reading a domain sort
+  // by its name where a hook is its meaning; here no hook is. Requiring both keeps the rule exact: a
+  // structural twin under another sort name keeps its kompiled no-confusion, which rightly takes the
+  // two apart (false), and a sort merely named SortArray{} without ARRAY's structure does not fire.
+  // t764Held(P, T): P and T are the pair, or have one head at one sort instance and
+  // the pair at some one place of both (the two patterns walked in step), where the matcher meets it.
+  syntax Bool ::= t764Pair(Facts, KorePattern, KorePattern) [function, total, symbol(t764Pair)]
+                | t764Arr(Facts, KorePattern, Bool)          [function, total, symbol(t764Arr)]    // the pair's term; its list .List (true) or ListItem(0) (false)
+                | t764ArrHead(Facts, KoreSymbolId)           [function, total, symbol(t764ArrHead)]
+                | t764ArrDecl(Map, SymDecl)                  [function, total, symbol(t764ArrDecl)]
+                | t764List(Facts, KorePattern, Bool)         [function, total, symbol(t764List)]
+                | t764IntIs(Facts, KorePattern, Int)         [function, total, symbol(t764IntIs)]
+                | t764ZeroItem(Facts, KorePattern)           [function, total, symbol(t764ZeroItem)]
+                | t764Held(Facts, KorePattern, KorePattern)  [function, total, symbol(t764Held)]
+                | t764HeldAll(Facts, KorePatterns, KorePatterns) [function, total, symbol(t764HeldAll)]
+  rule t764Pair(Fa, P:KorePattern, T:KorePattern)
+    => (t764Arr(Fa, P, true) andBool t764Arr(Fa, T, false)) orBool (t764Arr(Fa, P, false) andBool t764Arr(Fa, T, true))
+  rule t764Arr(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(L:KorePattern, `kore'Patterns`(N:KorePattern, `kore'Patterns`(D:KorePattern, .KorePatterns)))), E:Bool)
+    => t764ArrHead(Fa, G) andBool t764List(Fa, L, E) andBool t764IntIs(Fa, N, 2) andBool t764ZeroItem(Fa, D)
+  rule t764Arr(_, _, _) => false [owise]
+  rule t764ArrHead(facts(_, _, _, At, Sy), G:KoreSymbolId)
+    => symHas(At, G, #token("constructor", "KoreId")) andBool t764ArrDecl(At, {Sy:Map [ G ]}:>SymDecl)
+    requires G in_keys(Sy)
+  rule t764ArrHead(_, _) => false [owise]
+  rule t764ArrDecl(At, sym(.KoreSortVars, `kore'Sorts`(SL:KoreSort, `kore'Sorts`(SN:KoreSort, `kore'Sorts`(SK:KoreSort, .KoreSorts))), R:KoreSort, false))
+    => R ==K `kore'Sort'App`(#token("SortArray", "KoreId"), .KoreSorts) andBool domainSort(At, SL, "LIST.List")
+       andBool domainSort(At, SN, "INT.Int") andBool SK ==K kitemSort()
+  rule t764ArrDecl(_, _) => false [owise]
+  rule t764List(facts(_, _, _, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), true)
+    => c1Sym(Sy, At, U) andBool hookOf(At, U) ==String "LIST.unit"
+  rule t764List(facts(Fu, Di, In, At, Sy), `kore'App`(U:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, .KorePatterns)), false)
+    => c1Sym(Sy, At, U) andBool hookOf(At, U) ==String "LIST.element" andBool t764ZeroItem(facts(Fu, Di, In, At, Sy), X)
+  rule t764List(_, _, _) => false [owise]
+  rule t764IntIs(facts(_, _, _, At, _), \dv { S:KoreSort } ( L:KoreString ), I:Int)
+    => domainSort(At, S, "INT.Int") andBool litOf(At, S, L) ==K dvLitInt(I)
+  rule t764IntIs(_, _, _) => false [owise]
+  rule t764ZeroItem(facts(Fu, Di, In, At, Sy), `kore'App`(J:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(K:KoreSort, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => symHasNamed(At, J, #token("sortInjection", "KoreId")) andBool K ==K kitemSort() andBool t764IntIs(facts(Fu, Di, In, At, Sy), V, 0)
+  rule t764ZeroItem(_, _) => false [owise]
+  rule t764Held(Fa, P:KorePattern, T:KorePattern) => true requires t764Pair(Fa, P, T)
+  rule t764Held(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns)) => t764HeldAll(Fa, Ps, Ts)
+    requires notBool t764Pair(Fa, `kore'App`(F, Ss, Ps), `kore'App`(F, Ss, Ts))
+  rule t764Held(_, _, _) => false [owise]
+  rule t764HeldAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(T:KorePattern, Ts:KorePatterns)) => t764Held(Fa, P, T) orBool t764HeldAll(Fa, Ps, Ts)
+  rule t764HeldAll(_, _, _) => false [owise]
   rule headsApart(noWhy) => apart
   rule headsApart(why(A:Answer)) => undecided(A)
   // Whether a head is an unnamed value's: a function symbol the evaluation reads (fnSym), since a
@@ -7777,8 +7855,11 @@ module KORE-NATIVE
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => unitArgs(valuesInAll(Fa, Vs)) requires unitHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)   // IOUNIT, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => jsonArgs(Fa, Vs) requires jsonHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)   // JSONK, below
+  // At two arguments that hold kk:t764-array-sort's pair at one place (t764Held, section 4), the
+  // matcher's undecided answer at the pair under rest (rule t764-rest-pair-open) is read as at an
+  // unnamed value: ==K's application is one Bool, which no sentence names there, and it stays applied.
   rule keqArgs(Fa, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
+    => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B) orBool t764Held(Fa, A, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
   rule keqArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // two arguments, by the signature: none reaches it
   rule keqBy(noWhy, matched(_)) => hargs(ListItem(hEqK(true)))
   rule keqBy(noWhy, apart) => hargs(ListItem(hEqK(false)))
@@ -12698,7 +12779,9 @@ module KORE-NATIVE
   //   kk:t397-functional-attribute-alone (section 3, "the decided defaults": oneValueWhy's rule
   //   t397-functional-attribute-meaning), whose default has no hypothesis kore.k reads;
   //   kk:t481-recursive-alias (section 15, rule t481-undefined: a recursive alias applied is
-  //   refused naming the entry).
+  //   refused naming the entry);
+  //   kk:t764-array-sort (section 4, rule t764-rest-pair-open: rest at its pair), whose default has
+  //   no hypothesis kore.k reads.
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
   // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
   // with these by whole-value String equality; nothing reads inside it. Since KDEFAULTS (k-rust-a8's
