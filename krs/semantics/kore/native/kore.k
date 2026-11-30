@@ -48,6 +48,12 @@ module KORE-NATIVE
                   | nomodel(String)     [symbol(nomodel)]
                   | refused(String)     [symbol(refused)]
                   | unsupported(String) [symbol(unsupported)]
+  // unwritable(S, E): the run reaches a value of sort S that the entry E states, and S's signature
+  // names no symbol to write it (k-rust-a8's ruling of 2026-11-30 on KK-WAVE0-S2-LIST-UNWRITTEN and
+  // -COLL-UNWRITTEN; ../SCHEMA.md 2.3, unwritable). S is the sort's KORE text (sortText), E the
+  // entry's full id. A terminal end by design: the value is stated, so no readings part it (not
+  // open) and the run does end (not a ticket); only its writing in the text's symbols is missing.
+                  | unwritable(String, String) [symbol(unwritable)]
   // Within a run, a named silence is openAt(S), the Set of the ids of the open points met at a
   // point without a fork: a lower bound on the open set only, since no reading was run to its end
   // (section 8, outAnswer). openAt never reaches the answer cell; open(S) there is a set the forks
@@ -92,6 +98,7 @@ module KORE-NATIVE
   rule answerFinished(<kore> <answer> done(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> open(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> nomodel(_) </answer> ... </kore>) => true
+  rule answerFinished(<kore> <answer> unwritable(_, _) </answer> ... </kore>) => true
   rule answerFinished(_) => false [owise]
   rule answerRefused(<kore> <answer> refused(_) </answer> ... </kore>) => true
   rule answerRefused(_) => false [owise]
@@ -5623,6 +5630,12 @@ module KORE-NATIVE
   rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires notBool T2 <String T1
   rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires T2 <String T1
   rule worseEv(evStop(openAt(S1)), evStop(openAt(S2))) => evStop(openAt(S1 |Set S2))
+  // Two unwritable values (rank 1, below every other stop): the lesser by sort, then by entry, so
+  // the result is one whatever the order of the operands.
+  rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S1, E1))
+    requires S1 <String S2 orBool (S1 ==String S2 andBool notBool E2 <String E1)
+  rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S2, E2))
+    requires S2 <String S1 orBool (S1 ==String S2 andBool E2 <String E1)
   rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1) requires notBool T2 <String T1
   rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2) requires T2 <String T1
   rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T)
@@ -11653,7 +11666,7 @@ module KORE-NATIVE
     requires 0 <=Int A andBool 0 <=Int B andBool A +Int B <=Int N
   rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => vals(.List) requires A <Int 0 orBool B <Int 0 orBool N <Int A +Int B
   rule rangeOut(_, _, cutR(slTerm(P:KorePattern), _)) => vals(ListItem(P))
-  rule rangeOut(Cx, S:KoreSort, cutR(slNone, _)) => listUnitOut(listSym(Cx, S, #token("unit", "KoreId"), roleUnit))
+  rule rangeOut(Cx, S:KoreSort, cutR(slNone, _)) => unwrAt("kk:t356-list-off-range", S, listUnitOut(listSym(Cx, S, #token("unit", "KoreId"), roleUnit)))
   rule rangeOut(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // standTerm gave a list term: none reaches it
   rule listUnitOut(elemIs(U:KoreSymbolId)) => vals(ListItem(`kore'App`(U, .KoreSorts, .KorePatterns)))
   rule listUnitOut(_) => evStop(unsupported(ticketListUnwritten())) [owise]
@@ -11703,8 +11716,9 @@ module KORE-NATIVE
   rule pushBy(_, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule pushBy(_, _, _, _, _, _, decItems(_), argStop(E)) => E
   rule pushBy(Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(_), argVals(`kore'Patterns`(V:KorePattern, .KorePatterns)))
-    => pushOut(listSym(Cx, resultAt(cxSy(Cx), F), #token("concat", "KoreId"), roleConcat), listSym(Cx, resultAt(cxSy(Cx), F), #token("element", "KoreId"), roleElem),
-               V, standTerm(collList, Cx, Sg, Stk, Th, L))
+    => unwrAt("kk:t564-list-push", resultAt(cxSy(Cx), F),
+         pushOut(listSym(Cx, resultAt(cxSy(Cx), F), #token("concat", "KoreId"), roleConcat), listSym(Cx, resultAt(cxSy(Cx), F), #token("element", "KoreId"), roleElem),
+                 V, standTerm(collList, Cx, Sg, Stk, Th, L)))
   rule pushBy(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   rule pushOut(elemIs(C:KoreSymbolId), elemIs(E:KoreSymbolId), V:KorePattern, T:KorePattern)
     => vals(ListItem(`kore'App`(C, .KoreSorts, `kore'Patterns`(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), `kore'Patterns`(T, .KorePatterns)))))
@@ -11929,7 +11943,7 @@ module KORE-NATIVE
   rule queryDecs(H, Cx, Sg, F:KoreSymbolId, Ds) => keptOf(decsResids(Sg, Ds), queryBy(H, Cx, F, decsJoin(Ds)))
   rule queryBy(_, _, _, dsNone) => vals(.List)
   rule queryBy(_, _, _, dsStop(E)) => E
-  rule queryBy(H, Cx, F:KoreSymbolId, dsItems(Ls)) => queryVal(H, Cx, cxFa(Cx), resultAt(cxSy(Cx), F), Ls)
+  rule queryBy(H, Cx, F:KoreSymbolId, dsItems(Ls)) => unwrAt(queryEntry(H), resultAt(cxSy(Cx), F), queryVal(H, Cx, cxFa(Cx), resultAt(cxSy(Cx), F), Ls))
   rule [t501-map-keys]: queryVal("MAP.keys", Cx, _, R:KoreSort, ListItem(M:List)) => collOut(Cx, collSet, R, keysOf(collMap, M))
   rule [t501-map-remove-all]: queryVal("MAP.removeAll", Cx, Fa, R:KoreSort, ListItem(M:List) ListItem(S:List))
     => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M, S), .List)
@@ -12047,6 +12061,39 @@ module KORE-NATIVE
   rule elemArgs(_, _) => .KorePatterns [owise]   // dec's items are of the kind's shape: none reaches it
   rule unwrittenTicket(collList) => ticketListUnwritten()
   rule unwrittenTicket(_) => ticketCollUnwritten() [owise]
+  // A value the text states but cannot write (k-rust-a8's ruling of 2026-11-30): where an entry
+  // states the value of a hook's application (kk:t501-map-difference-removeall, kk:t502-map-update-all,
+  // kk:t503-set-difference-intersection, kk:t504-list-membership-list2set for the total MAP and SET
+  // operations; kk:t564-list-push for LIST.push; kk:t356-list-off-range (1) for LIST.range within
+  // the list, its stated part) and the result sort's unit{}(), element{}() or concat{}() attribute
+  // names no symbol to write it (collSym, listSym), the value exists and is the one the entry states
+  // in every model, so no reading parts it and the run ends there: the end unwritable(S, E), S the
+  // result sort, E that entry, never a ticket. unwrAt(E, S, R) turns the writer's unwritten answer
+  // in R into that end. R is the hook's own result, so an unwritten answer there is its writer's at
+  // S: the arguments' answers are taken before (queryBy's dsStop, pushBy's decStop and argStop),
+  // and the matcher's verdicts in R (crossOne, keyBy) write no value. E = "" (a hook no entry
+  // states the value of, queryEntry) keeps R as it is: LIST.make, the RANGEMAP writers and section
+  // 12b's lists keep the ticket until an entry is named for them. No control holds this end yet:
+  // the end readers in crates/ take no unwritable key (native/TICKETS.toml, the two rows).
+  syntax EvRes ::= unwrAt(String, KoreSort, EvRes) [function, total, symbol(unwrAt)]
+  rule [a8-unwritable-terminal]: unwrAt(E, S:KoreSort, evStop(unsupported(T))) => evStop(unwritable(sortText(S), E))
+    requires E =/=String "" andBool (T ==String ticketCollUnwritten() orBool T ==String ticketListUnwritten())
+  rule unwrAt(_, _, R) => R [owise]
+  // The entry that states the value of each of section 12 (c)'s hooks whose value is a collection.
+  syntax String ::= queryEntry(String) [function, total, symbol(queryEntry)]
+  rule queryEntry(H) => "kk:t501-map-difference-removeall" requires H ==String "MAP.keys" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.difference"
+  rule queryEntry(H) => "kk:t502-map-update-all" requires H ==String "MAP.updateAll"
+  rule queryEntry(H) => "kk:t503-set-difference-intersection" requires H ==String "SET.difference" orBool H ==String "SET.intersection"
+  rule queryEntry(H) => "kk:t504-list-membership-list2set" requires H ==String "SET.list2set"
+  rule queryEntry(_) => "" [owise]
+  // A sort's KORE text: a sort variable its name, an application its name and its arguments in braces.
+  syntax String ::= sortText(KoreSort)    [function, total, symbol(sortText)]
+                  | sortsText(KoreSorts)  [function, total, symbol(sortsText)]
+  rule sortText(`kore'Sort'App`(N:KoreId, Ss:KoreSorts)) => idString(N) +String "{" +String sortsText(Ss) +String "}"
+  rule sortText(N:KoreId) => idString(N)
+  rule sortsText(.KoreSorts) => ""
+  rule sortsText(`kore'Sorts`(S:KoreSort, .KoreSorts)) => sortText(S)
+  rule sortsText(`kore'Sorts`(S:KoreSort, `kore'Sorts`(S2:KoreSort, Ss:KoreSorts))) => sortText(S) +String ", " +String sortsText(`kore'Sorts`(S2, Ss))
 
   // ================================================================ 12 (d). RANGEMAP (lane RANGEBUF2)
   //
