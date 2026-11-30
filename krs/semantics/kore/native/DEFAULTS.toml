@@ -1346,12 +1346,15 @@ labels = ["KORE-NATIVE.t764-rest-pair-open"]
 # constructor-terms-finite's generated no element is a proper subterm of itself, and under
 # constructor-cycle-through-injection's injection-inclusion the construction passes through the
 # injection. Alternatives one-step (t710-one-step-taken) and injection-leaf
-# (t711-injection-leaf-taken), each leaving the verdict undecided (c2090, c2091).
+# (t711-injection-leaf-taken), each leaving the verdict undecided (c2090, c2091). Since FINCOUNT
+# section 3's t710-generated-no-base takes generated too: a sort hooked BOOL.Bool or MINT.MInt all of
+# whose constructors take it has no finite term, so no element, and the text no model (c2194);
+# t710-one-step-taken's second edit makes it false (the ticket KK-NOMODEL-FINITE-CARRIER).
 [[default]]
 entry = "kk:t710-ctor-terms-finite"
 parameter = "constructor-terms-finite"
 reading = "kk:t710-ctor-terms-finite#generated"
-labels = ["KORE-NATIVE.t710-generated-acyclic"]
+labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base"]
 
 [[default]]
 entry = "kk:t711-ctor-cycle-through-inj"
