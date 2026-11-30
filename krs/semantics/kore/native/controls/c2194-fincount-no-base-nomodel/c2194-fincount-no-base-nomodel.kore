@@ -1,0 +1,8 @@
+[]
+module C2194-FINCOUNT-NO-BASE-NOMODEL
+  // T is Bool's domain by its sort hook; s is its one constructor, and takes T
+  hooked-sort SortT{} [hook{}("BOOL.Bool")]
+  sort SortP{} []
+  symbol Lbls{}(SortT{}) : SortT{} [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+endmodule []
