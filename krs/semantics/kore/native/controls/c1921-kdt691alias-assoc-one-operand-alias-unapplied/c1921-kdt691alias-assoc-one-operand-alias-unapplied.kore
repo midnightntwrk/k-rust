@@ -1,0 +1,22 @@
+[]
+module C1921-KDT691ALIAS-ASSOC-ONE-OPERAND-ALIAS-UNAPPLIED
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortT{} []
+  // cap{}(X) stands for \exists Y. X; applied to the variable Y, a replacement of X under the
+  // binder would capture Y
+  alias cap{}(SortT{}) : SortT{} where cap{}(X:SortT{}) := \exists{SortT{}} (Y:SortT{}, X:SortT{}) []
+  // rec{}(X, Y) is declared binary and defined by an application of rec itself
+  alias rec{}(SortT{}, SortT{}) : SortT{} where rec{}(X:SortT{}, Y:SortT{}) := rec{}(X:SortT{}, Y:SortT{}) []
+  // each constant of SortS{} denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants of SortS{} denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // a => b at SortS{}
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+  // the chain of rec over the one operand c => cap(Y) at SortT{}: a rule of another sort than SortS{}
+  axiom{} \rewrites{SortT{}} (\left-assoc{} (rec{}(Lblc{}())), cap{}(Y:SortT{})) []
+endmodule []

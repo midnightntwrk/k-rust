@@ -102,8 +102,8 @@ module KORE-NATIVE
 
   // The tickets of an unsupported answer.
   //   KK-WAVE0-S2's tickets: a construct a later slice reads, each its own ticket (section 10,
-  //     native/TICKETS.toml): \mu, \nu, \left-assoc, \right-assoc (but one operand at a symbol
-  //     declared binary, read as its operand: kk:t691-assoc-chain (1)(e); at an undeclared head or
+  //     native/TICKETS.toml): \mu, \nu, \left-assoc, \right-assoc (but one operand at a symbol or
+  //     an alias declared binary, read as its operand: kk:t691-assoc-chain (1)(e); at an undeclared head or
   //     sort arguments that fail, judged as the bare application), a string literal as a pattern,
   //     an alias sentence, a claim sentence; and what the step meets beyond slice 1 ("the step").
   //   KK-WAVE0-L2: the start is not a valid pattern of the theory, which
@@ -890,13 +890,14 @@ module KORE-NATIVE
   // application of its symbol at its own arity, so its 1b is never read of the written application.
   //   None: no valid pattern (t691 (1)(f)), refused before (check 2b); its ticket keeps sortOf total.
   //   One: the construct stands for its operand, at the operand's sort (t691 (1)(e)), where the head
-  //     is a symbol declared binary, read at its written sort arguments (assocHead). Where the head
-  //     has no declaration, or is a symbol declared binary whose written sort arguments are not the
+  //     is a symbol or an alias declared binary, read at its written sort arguments (assocHead; an
+  //     alias since KDT691ALIAS, by (1)(d) and (3)(a), which treat the two heads alike). Where the
+  //     head has no declaration, or is declared binary but its written sort arguments are not the
   //     declaration's number or name a sort that is not declared (at its arity), the chain is still
   //     its operand, and the head as written is judged as the bare application F{Ss}(P1) would be
   //     (bareHead, k-rust-a8's ruling (b) on KDT691K): by conditions 1a, 2 and 3 of that application.
-  //     At an alias head, or a symbol of another arity (t691 (3)(a), unstated), the chain is not read
-  //     and only its operand is checked.
+  //     At a symbol or an alias of another arity (t691 (3)(a), unstated), the chain is not read and
+  //     only its operand is checked.
   //   Two or more: not read; only the operands are checked.
   // The three shapes of the operand list are written apart, so no two rules overlap.
   rule sortOf(_, \left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) ))
@@ -912,11 +913,12 @@ module KORE-NATIVE
   rule sortOf(Ns, \right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
     => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))))
 
-  // The head of a one-operand chain: binHead(A1, A2, R), a symbol declared binary, at the instance
-  // its written sort arguments give; bareHead(F, Ss), a head with no declaration, or a symbol
-  // declared binary whose written sort arguments fail (sortsKnown, instOf); or noBinHead, an alias
-  // or a symbol of another arity, whatever its sort arguments (the head's kind is read first). The
-  // declaration is looked up only where the symbol has one (in_keys), and read by its form.
+  // The head of a one-operand chain: binHead(A1, A2, R), a symbol or an alias declared binary, at
+  // the instance its written sort arguments give; bareHead(F, Ss), a head with no declaration, or a
+  // symbol or an alias declared binary whose written sort arguments fail (sortsKnown, instOf); or
+  // noBinHead, a symbol or an alias of another arity, whatever its sort arguments (the head's arity
+  // is read first). The declaration is looked up only where the head has one (in_keys), and read by
+  // its form.
   syntax AssocHead ::= binHead(KoreSort, KoreSort, KoreSort) [symbol(binHead)]
                      | bareHead(KoreSymbolId, KoreSorts)     [symbol(bareHead)]
                      | "noBinHead"                           [symbol(noBinHead)]
@@ -931,6 +933,13 @@ module KORE-NATIVE
   rule assocHeadAt(F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), R:KoreSort, _), Ss:KoreSorts, pass)
     => assocHeadInst(F, Ss, instOf(Vs, Ss, .Map), A1, A2, R)
   rule assocHeadAt(F:KoreSymbolId, sym(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _, _), Ss:KoreSorts, C:Check)
+    => bareHead(F, Ss)
+    requires C =/=K pass
+  // An alias declared binary is read as a symbol declared binary is (t691 (1)(d), (3)(a)): the
+  // chain of one operand has no application of it, so (1)(e)'s fold does not depend on the head.
+  rule [t691-one-operand-alias-head]: assocHeadAt(F:KoreSymbolId, ali(Vs:KoreSortVars, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), R:KoreSort), Ss:KoreSorts, pass)
+    => assocHeadInst(F, Ss, instOf(Vs, Ss, .Map), A1, A2, R)
+  rule [t691-one-operand-alias-bare]: assocHeadAt(F:KoreSymbolId, ali(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _), Ss:KoreSorts, C:Check)
     => bareHead(F, Ss)
     requires C =/=K pass
   rule assocHeadAt(_, _, _, _) => noBinHead [owise]
@@ -6437,7 +6446,7 @@ module KORE-NATIVE
   syntax String ::= ticketFixpoint()  [function, total, symbol(ticketFixpoint)]   // \mu, \nu
                   | ticketAssoc()     [function, total, symbol(ticketAssoc)]      // \left-assoc, \right-assoc
                   | ticketString()    [function, total, symbol(ticketString)]     // a string literal as a pattern
-                  | ticketAlias()     [function, total, symbol(ticketAlias)]      // an alias at the head of assoc sugar (KK-ALIAS: section 15, with -REC and -CAPTURE)
+                  | ticketAlias()     [function, total, symbol(ticketAlias)]      // an alias at the head of assoc sugar, but one operand at a binary alias (KK-ALIAS: section 15, with -REC and -CAPTURE)
                   | ticketClaim()     [function, total, symbol(ticketClaim)]      // a claim sentence
                   | ticketSortVar()   [function, total, symbol(ticketSortVar)]    // retired by KDCOREA: no rule produces it (section 2, t02-sort-instance)
                   | ticketAttr()      [function, total, symbol(ticketAttr)]       // a rule attribute not read (unreadNum, section 1)
@@ -12576,7 +12585,9 @@ module KORE-NATIVE
   //                                the test is conservative (any binder of such a name, in the
   //                                right side being instantiated);
   //     KK-WAVE0-S2-ALIAS          an alias at the head of \left-assoc or \right-assoc, sugar no
-  //                                reader here expands (ticketAlias, section 10).
+  //                                reader here expands (ticketAlias, section 10); not one operand
+  //                                at an alias declared binary, which stands for the operand and
+  //                                applies no alias (kk:t691-assoc-chain (1)(e), sugarStop).
   //     Where. Every axiom of $MODULE's scope is expanded (axiomsRead, before the axioms are
   //     classified, so that an axiom written through an alias is classified by its meaning), and
   //     the start (startExp, before stepFrom reads it). An axiom whose expansion stops has no known
@@ -12750,20 +12761,28 @@ module KORE-NATIVE
   rule stopsAll(ListItem(_) Z) => stopsAll(Z) [owise]
 
   // Recursion from the right sides alone: an alias reached from P (applied in P, or in the right
-  // side of one reached; at the head of sugar too) that is reached again from its own right side.
+  // side of one reached; at the head of sugar too, but for one operand at a binary alias, which
+  // applies it nowhere, sugarApplied) that is reached again from its own right side.
   // The graph is finite, so the walk ends; an expansion of P is endless exactly where this holds.
   syntax List ::= appliedIn(Map, KorePattern)       [function, total, symbol(appliedIn)]   // KoreSymbolId items
                 | appliedAll(Map, List)             [function, total, symbol(appliedAll)]
                 | aliasHere(Map, KoreSymbolId)      [function, total, symbol(aliasHere)]
+                | sugarApplied(Map, KoreSymbolId, KorePatterns) [function, total, symbol(sugarApplied)]
                 | rightApplied(Map, KoreSymbolId)   [function, total, symbol(rightApplied)]
                 | defApplied(Map, AliasDef)         [function, total, symbol(defApplied)]
                 | reach(Map, List, Set, List)       [function, total, symbol(reach)]       // .., to visit, seen, reached in order
   syntax Bool ::= recReached(Map, KorePattern)      [function, total, symbol(recReached)]
                 | recAmong(Map, List)               [function, total, symbol(recAmong)]
   rule appliedIn(Ad, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => aliasHere(Ad, F) appliedAll(Ad, patList(Ps))
-  rule appliedIn(Ad, \left-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) )) => aliasHere(Ad, F) appliedAll(Ad, patList(Ps))
-  rule appliedIn(Ad, \right-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) )) => aliasHere(Ad, F) appliedAll(Ad, patList(Ps))
+  rule appliedIn(Ad, \left-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) )) => sugarApplied(Ad, F, Ps) appliedAll(Ad, patList(Ps))
+  rule appliedIn(Ad, \right-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) )) => sugarApplied(Ad, F, Ps) appliedAll(Ad, patList(Ps))
   rule appliedIn(Ad, P:KorePattern) => appliedAll(Ad, subPatterns(P)) [owise]
+  // t691 (1)(e): one operand at a binary alias stands for the operand P1, so the alias is applied
+  // nowhere there; P1 itself is still walked (appliedAll above).
+  rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => .List
+    requires oneAtBinAlias(Ad, F, Ps)
+  rule sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => aliasHere(Ad, F)
+    requires notBool oneAtBinAlias(Ad, F, Ps)
   rule appliedAll(_, .List) => .List
   rule appliedAll(Ad, ListItem(P:KorePattern) L) => appliedIn(Ad, P) appliedAll(Ad, L)
   rule appliedAll(Ad, ListItem(_) L) => appliedAll(Ad, L) [owise]
@@ -12838,12 +12857,14 @@ module KORE-NATIVE
   rule expandAt(Ad, Vi, Th, Sb, Fn, notVar, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
     => aliasExp(Ad, Vi, F, substSorts(Th, Ss), expandAll(Ad, Vi, Th, Sb, Fn, patList(Ps)))
     requires F in_keys(Ad)
-  rule expandAt(Ad, _, _, _, _, notVar, \left-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns) ))
+  // Sugar at an alias head stops (sugarStop), but one operand at a binary alias: that chain is
+  // rebuilt with its operand read (the rule after), and the verdict reads it as P1 (oneRead).
+  rule expandAt(Ad, _, _, _, _, notVar, \left-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) ))
     => expStop(ticketAlias())
-    requires F in_keys(Ad)
-  rule expandAt(Ad, _, _, _, _, notVar, \right-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns) ))
+    requires sugarStop(Ad, F, Ps)
+  rule expandAt(Ad, _, _, _, _, notVar, \right-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) ))
     => expStop(ticketAlias())
-    requires F in_keys(Ad)
+    requires sugarStop(Ad, F, Ps)
   rule expandAt(Ad, Vi, Th, Sb, Fn, _, P:KorePattern)
     => rebuild(P, Th, expandAll(Ad, Vi, Th, Sb, Fn, subPatterns(P)))
     [owise]
@@ -12879,6 +12900,22 @@ module KORE-NATIVE
   rule toPats(.List) => .KorePatterns
   rule toPats(ListItem(P:KorePattern) L) => `kore'Patterns`(P, toPats(L))
   rule toPats(ListItem(_) L) => toPats(L) [owise]
+
+  // One operand at a binary alias (kk:t691-assoc-chain (1)(e)): \left-assoc{}(F(P1)) and
+  // \right-assoc{}(F(P1)), F an alias whose left side is two variables, stand for P1, a chain with no
+  // application of F, so F is not applied there and the sugar is no stop. The expansion and the
+  // recursion walk have the definitions alone, so binary is read of the left side (aliasDef); a
+  // valid text's left side is one variable per declared argument sort (kk:t419-alias-sentence 4a,
+  // 4b, refused before any expansion), so this agrees with assocHead's reading of the declaration.
+  syntax Bool ::= oneAtBinAlias(Map, KoreSymbolId, KorePatterns) [function, total, symbol(oneAtBinAlias)]
+                | binAliasDef(AliasDef)                          [function, total, symbol(binAliasDef)]
+                | sugarStop(Map, KoreSymbolId, KorePatterns)     [function, total, symbol(sugarStop)]
+  rule oneAtBinAlias(Ad, F:KoreSymbolId, `kore'Patterns`(_:KorePattern, .KorePatterns)) => binAliasDef({Ad:Map [ F ]}:>AliasDef)
+    requires F in_keys(Ad)
+  rule oneAtBinAlias(_, _, _) => false [owise]
+  rule binAliasDef(aliasDef(_, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)), _)) => true
+  rule binAliasDef(_) => false [owise]
+  rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool oneAtBinAlias(Ad, F, Ps)
 
   // Each form rebuilt from its operands read, its sorts at the instance Th.
   rule rebuild(_, _, expsStop(T)) => expStop(T)
@@ -12925,9 +12962,11 @@ module KORE-NATIVE
   // A one-operand chain read as its operand (kk:t691-assoc-chain (1)(e)). The construct is a
   // notation for its chain ((1)(a), (b)), and the chain of one operand is that operand, so a valid
   // text's theory and its start hold \left-assoc{}(foo(P1)) and \right-assoc{}(foo(P1)), foo a symbol
-  // declared binary (assocHead, as sortOf reads it), as P1. They are read so at the verdict
+  // or an alias declared binary (assocHead, as sortOf reads it), as P1. They are read so at the verdict
   // (verdict(pass, ..)), after every alias is expanded, since an alias's right side may hold one; so
-  // no reader of <rules>, <stated> or <start> meets such a chain. A chain sortOf does not read (any
+  // no reader of <rules>, <stated> or <start> meets such a chain. At an alias head the expansion keeps
+  // the chain with its operand expanded and the alias not applied (sugarStop), so it is read here
+  // as at a symbol head. A chain sortOf does not read (any
   // other head, or another number of operands) is left as written: in an axiom its ticket is the
   // verdict's already, and at the start stepFrom's sortChecked answers it. A chain whose head is
   // judged as the bare application (bareHead) is never in a valid text's axioms, which that

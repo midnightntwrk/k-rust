@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1920-kdt691alias-assoc-one-operand-alias-head.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: sorts S, T and R, constructors p(S, S) : S, a : S, b : T, go : R, r(T) : R and
+#   done : R, with kompile's one-value, injectivity, no-confusion and no-junk axioms; an alias
+#   pal(S, S) : S where pal(X:S, Y:S) := p(X:S, Y:S), declared binary. Two rewrite axioms:
+#   go => r(\left-assoc{}(pal(b))) and r(\right-assoc{}(pal(b))) => done. The start is go.
+#   What the chains stand for. \left-assoc{}(foo(P1)) and \right-assoc{}(foo(P1)) at a binary head foo
+#   each stand for the operand P1, of P1's sort, which need not be one of foo's sorts
+#   (kk:t691-assoc-chain (1)(e)). (1)(d) gives this at every binary head, and (3)(a) records a symbol
+#   and an alias of another arity alike as unstated, so an alias declared binary is such a head; the
+#   fold of one operand has no application of the head, so the alias pal is applied nowhere in either
+#   chain. Each chain stands for b, of sort T.
+#   Validity. Every sort and symbol named is declared; pal's left side is two variables of its declared
+#   argument sorts, its right side p(X:S, Y:S) is of its declared result sort S, with no free variable
+#   but the left side's (kk:t419-alias-sentence); r is applied to one argument of sort T, the chain's
+#   sort; the chains have an operand. The text is valid.
+#   The theory. The two axioms are go => r(b) and r(b) => done.
+#   The run. go's rule has no condition and applies at go (kk:t01-rule-applies); its right side r(b) is one
+#   element, every symbol in it a constructor with one value, so go has the one successor r(b)
+#   (kk:t02-step-successors). The second rule's left side is r(b), which r(b) matches, so r(b) has the one
+#   successor done; no point of kk:t03-applied-rule-blocks is met. No left side holds done, so done is
+#   final (kk:t06-final-configuration). The end is {done}.
+#   What this control tells. Keeping the construct's ticket at an alias head answers KK-WAVE0-S2-ASSOC;
+#   an expansion that stops at the sugar because its head is an alias answers KK-WAVE0-S2-ALIAS (the
+#   rewrite axioms are at the start's sort R, so the stop bears); reading the chain as the application
+#   pal(b) with one argument, or at pal's sort S, refuses the text (kk:t412-ill-sorted-application, b
+#   being of sort T).
+
+[inputs]
+DEF = { "$file" = "c1920-kdt691alias-assoc-one-operand-alias-head.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1920-KDT691ALIAS-ASSOC-ONE-OPERAND-ALIAS-HEAD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
