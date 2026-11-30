@@ -263,6 +263,9 @@ t494-below-zero-bound-at-or-after-taken = ["defaults"]
 t207-dedup-taken = ["defaults"]
 t207-rest-taken = ["defaults"]
 t207-free-off-sort-rest-taken = ["defaults"]
+t207-free-below-kitem-rest-taken = ["defaults"]
+t207-free-not-kitem-rest-taken = ["defaults"]
+t405-free-arity-carries-taken = ["hooks"]
 t207-dedup-taken-cellset = ["defaults"]
 t207-rest-taken-cellset = ["defaults"]
 t356-from-back-update-taken = ["defaults"]
@@ -752,3 +755,7 @@ t562-round-same-width-identity-taken = ["hooks"]
 # NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
 # decided default rest (registry row array-value-identity).
 t764-maps-taken = ["defaults"]
+# KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
+t794-role-by-sort-key-taken = ["collections"]
+# KDSMALL2 (a8's addition): an undeclared unit attribute read as naming a unit at t100 (4)'s erratum condition.
+unit-undeclared-marks-erratum = ["errata"]

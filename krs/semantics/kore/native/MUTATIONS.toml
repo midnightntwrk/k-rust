@@ -2056,6 +2056,34 @@ misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (7), FFI
   replace = '''rule [t207-free-off-sort-no-value]: encodeH(R:KoreSort, hDotK) => evHookRest'''
 
 [[mutation]]
+id = "t207-free-below-kitem-rest-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (7), FFI.free at one argument of a sort N declared below SortKItem{} and the result sort SortK{}: K's text states no value of the hooked symbol at sorts where it does not state the hook, so the application is a residual of unknown definedness where not total (against the registry's decided default hook-carries, parameter hook-at-declared-sort, its reason at FFI.free with e5, 2026-11-30: the library operation's graph at the declared sorts, and where N is below SortKItem an element of N is a KItem, which the operation takes to .K). The edit is at the labelled rule t207-free-below-kitem-unit (kore.k section 11, KKWORLD, freeOne), whose class becomes fsArity, the answers of a hook K's text describes nowhere (the unnamed value where total, else a residual). native/controls/c3579-ffifree-t207-free-below-kitem-unit kills it: go => c(fr(a)) at fr : (N) : K, N below KItem, not total; under the default {c(dotk())}; taken, {c(fr(a))}, the residual. A second edit takes the same reading in a text that declares no dotk{}() : SortK{}, at the labelled rule t207-free-below-kitem-unwritable (freeOne, fsNoDotk becomes fsArity): native/controls/c3661-ffifree-t207-below-kitem-unwritable, c3579's text without dotk, ends unwritable(\"SortK{}\", \"kk:t778-ffi-hooks-ffitype\") under the default; taken, {c(fr(a))}, the residual, which the text's symbols write. Both kills measured 2026-11-30 (krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect, FFIFREE2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-free-below-kitem-unit]: freeOne(true, faBelow, true) => fsUnit'''
+  replace = '''rule [t207-free-below-kitem-unit]: freeOne(true, faBelow, true) => fsArity'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-free-below-kitem-unwritable]: freeOne(true, faBelow, false) => fsNoDotk'''
+  replace = '''rule [t207-free-below-kitem-unwritable]: freeOne(true, faBelow, false) => fsArity'''
+
+[[mutation]]
+id = "t207-free-not-kitem-rest-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (7), FFI.free at one argument of a sort N not below SortKItem{} and the result sort SortK{}: K's text states no value of the hooked symbol there, each interpretation giving an element of K or none, so the application is a residual of unknown definedness where not total (against the registry's decided default hook-carries, parameter hook-at-declared-sort, its reason at FFI.free with e5, 2026-11-30: where the text does not declare N below SortKItem an element of N is no argument of the operation, the graph holds no pair, and the application has no value). The edit is at the labelled rule t207-free-not-kitem-no-value (kore.k section 11, KKWORLD, freeOne), whose class becomes fsArity. native/controls/c3580-ffifree-t207-free-not-kitem-none kills it: go => c(fr(a)) at fr : (N) : K, N not below KItem, not total; under the default fr(a) has no value and go has no final (t03's decided default applied-blocks), {}; taken, {c(fr(a))}, the residual. Measured 2026-11-30 (krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect, FFIFREE2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-free-not-kitem-no-value]: freeOne(true, faNot, _) => fsNone'''
+  replace = '''rule [t207-free-not-kitem-no-value]: freeOne(true, faNot, _) => fsArity'''
+
+[[mutation]]
+id = "t405-free-arity-carries-taken"
+misunderstanding = "FFI.free declared at another number of arguments than one is read as the library operation, its value .K carried to every arity: against the registry row hook-at-declared-sort's reason (with e5, 2026-11-30): at another arity hook-carries carries nothing, since FFI.free is described as an operation of one argument (kk:t778-ffi-hooks-ffitype (2)) and a declaration of two names no operation of K's text; kk:t405-hook-attribute's signature test (2) fails there, the symbol is of t405 B's third kind, and by t405 (14) it has one unnamed value where declared total (kk:t296-total-silent-hook) and otherwise takes kk:t468-rand-uuid-results's point, decided rest. A departure from the settled kk:t405-hook-attribute (14), no reading claimed. The edit is at the labelled rule t405-free-arity-third-kind (kore.k section 11, KKWORLD, freeArgs at fsArity), which then reads the arguments as at K's signature (worldArgs), so the value is .K at the result sort SortK{}. native/controls/c3581-ffifree-t405-free-arity-total-unnamed kills it: go => c(fr(a, a)) at fr : (KItem, KItem) : K, total; {c(fr(a, a))}, the unnamed value; taken, {c(dotk())}. c3582-ffifree-t405-free-arity-rest as well: the residual c(fr(a, a)) under the default; taken, {c(dotk())}. Both kills measured 2026-11-30 (krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect, FFIFREE2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t405-free-arity-third-kind]: freeArgs(Fa, fsArity, Vs:KorePatterns) => freeThirdArgs(valuesInAll(Fa, Vs))'''
+  replace = '''rule [t405-free-arity-third-kind]: freeArgs(Fa, fsArity, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs))'''
+
+[[mutation]]
 id = "t356-from-back-update-taken"
 misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken at (4): L[I <- V] reads a negative index from the end, as L[I] does, so at -size(L) <= I < 0 it replaces the item at size(L) + I (against the registry's decided default no-value, parameter list-off-range: no value there). The edit is at updAt's rule for that index (rule t356-list-update-from-back, kore.k section 12): it gives the list term with that item replaced in place of no value. native/controls/c244-collslice-t356-update-from-back kills it: under the default the start r(upd(cat(el(k(1)), el(k(2))), -1, k(9)), k(0), 0) has no value, done of the empty set; taken, upd's value is k(1), k(9), and the run ends with a final where none is due"
   [[mutation.edit]]
@@ -4960,3 +4988,19 @@ misunderstanding = "kk:t764-array-sort's reading maps is taken: two arrays are o
   file = "kore.k"
   find = '''rule [t764-rest-keeps-models]: t764MapsAt(_:Facts, _:KoreSymbolId) => false'''
   replace = '''rule [t764-rest-keeps-models]: t764MapsAt(Fa:Facts, C:KoreSymbolId) => t764ArrHead(Fa, C) andBool valuedAt(Fa, C)'''
+
+[[mutation]]
+id = "t794-role-by-sort-key-taken"
+misunderstanding = "A collection sort's unit is the symbol its unit{}() key names, so a sort that carries no unit{}() key has no unit to write its empty value with, whatever symbol of the text is hooked with its domain's unit hook, against kk:t794-collection-sort-keys (settled): the keys concat{}(), element{}() and unit{}() of a sort state no sentence, unit{}() is read by no convention, and a text with it removed means what it meant; kk:t34-collection-values [ruling.kore] (2) takes the unit as the symbol at the sort declared with the unit hook. The edit is at rule [t794-role-by-hook] (kore.k section 12, roleSym): at the unit role, a sort whose declaration carries no unit{}() key gets none (noElem), the reading of the sort's keys that KDSMALL2 retired. native/controls/c2508-kdsmall2-t794-unit-by-hook kills it (measured 2026-11-30 by krust 48414cea98 krun of the mutant's own kcompile on mac-worker and answer.ts --expect, SMALL2W): c292's text without T's unit{}() key, nil hooked SET.unit; the end is c292's finals, the empty sets written nil; taken, unwritable(\"SortT{}\", \"kk:t503-set-difference-intersection\") at sdiff({1, 2}, {1, 2}), an end of another kind (no writing in the text's symbols), not a ticket [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, keys_list(Sy), noElem)'''
+  replace = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => #if R ==K roleUnit andBool notBool hasNamed({At:Map [ N ] orDefault .List}:>List, #token("unit", "KoreId")) #then noElem #else roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, keys_list(Sy), noElem) #fi'''
+
+[[mutation]]
+id = "unit-undeclared-marks-erratum"
+misunderstanding = "An attribute unit{}(e{}()) whose e is declared nowhere still marks its symbol as carrying a unit at kk:t100-ctor-unit [ruling.kore] (4)'s erratum condition, so the sentences of (4)(a)'s and (b)'s form at that symbol are left out of the theory as t100's errata (no reading of an entry: a plausible wrong implementation, k-rust-a8 2026-11-30), against k-rust-a8's ruling of 2026-11-30 retiring KK-UNIT-UNDECLARED: an attribute that names nothing states nothing, and the text means exactly the text without it, so those sentences are facts. The edit is rule [a8-unit-undeclared-no-mark] (kore.k, markOf), which gives markNamed. native/controls/c2793-kdsmall2-unit-undeclared-facts kills it (measured 2026-11-30 by krust 48414cea98 krun of the mutant's own kcompile and answer.ts --expect, SMALL2W): c99-kerr-t100-unit-unruled's text with plus's unit naming the undeclared Lbly and without its no-junk axiom, start plus(x, x), rule x => .E; the end is {plus(x, x)}, plus terms apart from x by the fact (4)(a)'s form states; taken, that fact is left out, plus(x, x) is no longer stated apart from x, and the end is c99's conditioned list, plus(x, x) under \\not(x) and .E under \\ceil(\\and(plus(x, x), x)), a value, not a ticket (with the no-junk axiom kept the taken run answers KK-WAVE0-L3-UNSTATED, measured). c104 and c108 do not tell it (both measured at their ends under it) [premise: errata]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [a8-unit-undeclared-no-mark]: markOf(false) => markNone'''
+  replace = '''rule [a8-unit-undeclared-no-mark]: markOf(false) => markNamed'''
