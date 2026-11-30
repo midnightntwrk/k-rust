@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2202-fnargs-bare-beside.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): kompileShape reads h's
+#   function attributes as function{}() and adds h's functional{}() mark and one-value axiom, a reading
+#   of the attribute written with an argument that no entry rules, the point this control is written at.
+#   The text: at the one sort SortS{}, constants a, b, d, each one element and no two sharing one; h of
+#   one argument declared with function{}(), function{}("x") and total{}(), the second function
+#   attribute written with a string argument; k declared with function{}(), with the one equation axiom
+#   k(a) = h(a); the rewrite axiom d => k(a).
+#   What the text means turns on h's attribute function{}("x"), which stands beside function{}(). No
+#   entry rules what a function attribute written with arguments means (k-rust-a8's ruling of
+#   2026-11-30: e5 is judging it), so none rules what it adds beside function{}(): whether, with
+#   total{}(), h is kk:t465-total-with-function's case (exactly one value, which t465 states of a
+#   symbol carrying function{}() and total{}()) or the second attribute states more or other of h. d
+#   steps to k(a), which is h(a), so d's successor rests on that point, and the catalogue gives no end
+#   to compute.
+#   The end, the interim ticket: the point is unruled, so kore.k answers
+#   unsupported("KK-FUNCTION-ATTR-ARGS-UNRULED") at the verdict on the text, before any reader of the
+#   attribute (native/TICKETS.toml), whether or not function{}() stands beside the attribute. It moves
+#   when an entry rules the attribute's meaning.
+#   What this control tells. A gate that reads the attribute by its name and the form function{}()
+#   alone (symHasNamed and not symHas) misses this text, where both hold, and lets h's run read
+#   function{}() alone. Before FNARGS the run ended with no successor where h's attributes were indexed:
+#   the Set of h's attribute names was written as a concatenation holding function twice (attrNames).
+
+[inputs]
+DEF = { "$file" = "c2202-fnargs-bare-beside.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2202-FNARGS-BARE-BESIDE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-FUNCTION-ATTR-ARGS-UNRULED\\\"\",\"String\"))" } }]

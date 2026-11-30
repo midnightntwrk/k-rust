@@ -406,6 +406,8 @@ t90-out-of-range-canonical-spelling-unread = ["hooks"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
+t529-no-model-taken = ["defaults"]
+t529-rest-taken = ["defaults"]
 t766-only-dvs-taken = ["defaults"]
 t206-rest-taken = ["defaults"]
 t206-empty-some-value-taken = ["defaults"]
@@ -415,10 +417,11 @@ nd-choice-first-written = ["collections"]
 nd-choice-refused-at-two = ["silent"]
 t451-least-first-taken = ["defaults"]
 t451-greatest-first-taken = ["defaults"]
-t451-rest-taken-lists = ["defaults"]
+t451-rest-taken-lists = ["silent"]
 t451-least-first-taken-lists = ["defaults"]
 t451-greatest-first-taken-lists = ["defaults"]
-t451-lists-in-kore-order = ["defaults"]
+t451-lists-in-kore-order = ["silent"]
+t451-lists-refused-at-two = ["silent"]
 t451-values-refuses-when-one-value = ["defaults"]
 "t197-distinct-taken" = ["defaults"]
 "t197-as-written-taken" = ["defaults"]
@@ -700,6 +703,13 @@ t806-or-default-non-int-key-no-value-taken = ["collections"]
 # T764VAL: kk:t764-array-sort's representations taken at its pair, against the decided default rest
 # (registry row array-value-identity).
 t764-representations-taken = ["defaults"]
+# T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
+# one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
+# ruling of 2026-11-30, route (a)), dropped at its headGuard case (t244-function-bound-step).
+t244-step-bound-dropped = ["equations"]
+# T260APART: kk:t260-cell-collection-subsort's apart taken at a cell collection's subsort chain into
+# KItem, against the decided default one-cell-collection (registry row cell-below-its-collection).
+t260-apart-taken = ["defaults"]
 # MINTHOST: roundMInt at one width read as the identity, a value kk:t562-mint-round (4) does not name.
 t562-round-same-width-identity-taken = ["hooks"]
 # NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
