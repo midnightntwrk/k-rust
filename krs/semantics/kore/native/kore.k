@@ -3869,7 +3869,17 @@ module KORE-NATIVE
   syntax KItem ::= ioResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ioResultBy)]
   rule <k> ioResultBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(t770ClashEntry()) </answer>
-  rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => hookTextBy(hbFalseText(Cx), Cx, S, P) </k>
+  // Then a BOOL hook's own sentence that hbKeep (section 9, "a BOOL hook's own sentences") decides
+  // false of the hooks' values: the text states two values of one application, and has no model
+  // (kk:t340-hook-eq-values, settled, form no-model), whatever the run applies, so the answer is
+  // nomodel before the start is read, as under the unit law (k-rust-a8, 2026-11-30, KDEQOFF: no
+  // model is a property of the text, not of the symbol applied). The decision is the context's
+  // (hbKeep's hookEqFalse lists), and it reads no rule.
+  syntax KItem ::= hookTextBy(Bool, Ctx, KoreSort, KorePattern) [symbol(hookTextBy)]
+  rule <k> hookTextBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(hookEqValues()) </answer>
+  rule <k> hookTextBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
@@ -4995,16 +5005,28 @@ module KORE-NATIVE
   //   \implies{R}(P, \equals{S, R}(Q, f(T1..Tn))), Q no application of a function symbol, the
   //     mirrored form under a premise: so where P holds.
   // An \implies whose \equals has a function symbol's application first, \implies(P, \equals(
-  // f(T1..Tn), Q)), is f's equation axiom (eqsOf) and an equality of no symbol, whatever symbol Q
-  // applies (k-rust-a8's ruling of 2026-11-30, KDEQOFF). It is a sentence about f's value: f's
-  // value at the arguments its patterns and premise admit, under f's restriction (its rank and an
-  // owise, t12), is Q's value there, which Q's own symbols give as anywhere a term is evaluated.
-  // Read also as an equality of Q's head g, g(..) = f(T1..Tn) under P, it would state of g what the
-  // axiom does not: an equality has no number, so f's restriction would be dropped; and g's values
-  // are stated by g's own sentences (at a hook, by the hook, kk:t405-hook-attribute (A)), of which
-  // this is none. What f's equations and g's sentences state together, two values meeting at an
-  // application of f, is a fact of f's equations, and kore.k judges it at f's application (two
-  // equations' values met, an equality against the equations: no model, section 7).
+  // f(T1..Tn), Q)), is f's equation axiom (eqsOf). Where f carries no hook (eqDefines), it is an
+  // equality of no symbol, whatever symbol Q applies (k-rust-a8's ruling of 2026-11-30, KDEQOFF):
+  // it is a sentence about f's value, the one the equation defines: f's value at the arguments its
+  // patterns and premise admit, under f's restriction (its rank and an owise, t12), is Q's value
+  // there, which Q's own symbols give as anywhere a term is evaluated. Read also as an equality of
+  // Q's head g, g(..) = f(T1..Tn) under P, it would state of g what the axiom does not: an equality
+  // has no number, so f's restriction would be dropped; and g's values are stated by g's own
+  // sentences (at a hook, by the hook, kk:t405-hook-attribute (A)), of which this is none. What f's
+  // equations and g's sentences state together, two values meeting at an application of f, is a
+  // fact of f's equations, and kore.k judges it at f's application (two equations' values met, an
+  // equality against the equations: no model, section 7).
+  // Where f carries a hook, the axiom defines no value: f's are the hook's (kk:t405-hook-attribute
+  // (A)), and the sentence is true or false of them and of Q's (kk:t340-hook-eq-values). It stays
+  // also an equality of Q's head g where Q applies a function symbol, as before KDEQOFF, so that at
+  // a hook g kore.k does not answer g's value where the sentence may leave the text no model: g's
+  // application answers its hook's ticket, or nomodel where hbKeep (section 9) decides the sentence
+  // false. Where hbKeep decides it false the text has no model whatever the run applies, and the
+  // run answers nomodel(kk:t340-hook-eq-values) before it starts (hbFalseText, rule
+  // t340-hook-eq-false-text). Left: such a sentence over hooks hbKeep does not decide (a variable
+  // of a sort other than Bool's, Int's among them) is judged at no place but the applications of f
+  // and g, each answering its ticket; a run that applies neither gives its end as if the sentence
+  // held (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ).
   // Each is held as an eqn too, P \and{R}() (which holds) where bare: what it states at an
   // application is read as an equation's premise and right side are, and it has no number. No
   // simplification axiom is one.
@@ -5019,7 +5041,7 @@ module KORE-NATIVE
     => equalitiesOf(L, I +Int 1, Sy, At, bareEquality(ovlFnAxiom(Sy, At, \equals { S , R } ( A , B ), As), At, I, A, B, As, R, E))
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equalitiesOf(ListItem(stated(_, \implies { R:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), As)) L, I, Sy, At, E)
-    => equalitiesOf(L, I +Int 1, Sy, At, #if fnApp(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)
+    => equalitiesOf(L, I +Int 1, Sy, At, #if eqDefines(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equalitiesOf(ListItem(_) L, I, Sy, At, E) => equalitiesOf(L, I +Int 1, Sy, At, E) [owise]
   // A bare \equals(A, B): where it is such an overload axiom, A = Q(T1..Tn), under overload-equal
@@ -5059,6 +5081,12 @@ module KORE-NATIVE
   rule readAxiom(P:KorePattern, _) => factOf(noFacts(), P) =/=K noFacts() [owise]
   rule fnApp(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At) => symHasNamed(At, F, #token("function", "KoreId"))
   rule fnApp(_, _) => false [owise]
+  // An application of a function symbol that carries no hook: an equation axiom of it defines its
+  // value (section 6, equalitiesOf).
+  syntax Bool ::= eqDefines(KorePattern, Map) [function, total, symbol(eqDefines)]
+  rule eqDefines(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At)
+    => symHasNamed(At, F, #token("function", "KoreId")) andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
+  rule eqDefines(_, _) => false [owise]
   syntax Facts ::= noFacts() [function, total, symbol(noFacts)]
   rule noFacts() => facts(.Set, .Set, .Set, .Map, .Map)
   rule symsIn(`kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => SetItem(F) |Set symsInAll(patList(Ps))
@@ -6444,8 +6472,10 @@ module KORE-NATIVE
   //   - False at one: the text states two values of one application there, and has no model
   //     (kk:t340-hook-eq-values, settled, form no-model; kk:t237-hook-eq-owed (4)). One such sentence
   //     is enough, whatever F's others state (t340 (5)): F's list becomes ListItem(hookEqFalse)
-  //     (rule t340-hook-eq-false), and where the run applies F, hookApp answers
-  //     nomodel(kk:t340-hook-eq-values) (rule t340-hook-eq-false-no-model).
+  //     (rule t340-hook-eq-false). The text then has no model whatever the run applies: since
+  //     KDEQOFF the run answers nomodel(kk:t340-hook-eq-values) before the start is read (rule
+  //     t340-hook-eq-false-text, hookTextBy); hookApp's own answer there (rule
+  //     t340-hook-eq-false-no-model) is no longer reached by a run.
   //   - Otherwise (a variable of another sort, Int's among them, or a form the hooks do not read,
   //     such as an owise premise's \not or a right side's ensures): kept, and hookApp answers F's
   //     eqTicket as before; deciding it needs a symbolic check.
@@ -6579,6 +6609,14 @@ module KORE-NATIVE
   rule hbEqv(hBool(A), hBool(B)) => hBool(A ==Bool B)
   rule hbEqv(_, _) => hNone [owise]
   rule hbFalseIn(L) => L ==K ListItem(hookEqFalse)
+  // Whether some symbol's equation axioms or equalities hold a sentence decided false (the text has
+  // no model; hookTextBy, before the start is read).
+  syntax Bool ::= hbFalseText(Ctx)    [function, total, symbol(hbFalseText)]
+                | hbFalseAny(Map, List) [function, total, symbol(hbFalseAny)]   // f |-> its eqn List, its keys
+  rule [t340-hook-eq-false-text]: hbFalseText(ectx(_, E, Q, _, _)) => hbFalseAny(E, keys_list(E)) orBool hbFalseAny(Q, keys_list(Q))
+  rule hbFalseAny(_, .List) => false
+  rule hbFalseAny(E, ListItem(F:KoreSymbolId) Ks) => hbFalseIn(eqsAt(E, F)) orBool hbFalseAny(E, Ks)
+  rule hbFalseAny(E, ListItem(_) Ks) => hbFalseAny(E, Ks) [owise]
   rule [t340-hook-eq-false-no-model]: hbFalseBy(true, _) => evNoModelAt(hookEqValues())
   rule hbFalseBy(false, E) => E
 

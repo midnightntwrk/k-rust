@@ -1074,11 +1074,27 @@ misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its
 
 [[mutation]]
 id = "equation-read-as-right-head-equality"
-misunderstanding = "an equation axiom \\implies(P, \\equals(f(T1..Tn), Q)) of a function symbol f is also an equality of Q's head g where Q applies a function symbol, g(..) = f(T1..Tn) under P, so a sentence about g (kore.k before KDEQOFF; against k-rust-a8's ruling of 2026-11-30, kore.k section 6: the axiom is a sentence about f's value and an equality of no symbol, its right side a term evaluated by its own symbols, and g's values are g's own sentences' to state, a hook's the hook's, kk:t405-hook-attribute (A)). The one edit, at equalitiesOf's \\implies rule, holds the equality of Q's head again. native/controls/c600-intb2-hook-in-equation kills it: f(X) = plus(X, 1) under gt(X, 0) = true is then an equality of plus, a sentence applying INT.add, and go => c(f(2), f(-1)), whose end is {c(3, 0)}, answers KK-WAVE0-S2-ADD-EQ"
+misunderstanding = "an equation axiom \\implies(P, \\equals(f(T1..Tn), Q)) of a function symbol f that carries no hook is also an equality of Q's head g where Q applies a function symbol, g(..) = f(T1..Tn) under P, so a sentence about g (kore.k before KDEQOFF; against k-rust-a8's ruling of 2026-11-30, kore.k section 6: the axiom is a sentence about f's value and an equality of no symbol, its right side a term evaluated by its own symbols, and g's values are g's own sentences' to state, a hook's the hook's, kk:t405-hook-attribute (A)). The one edit, at equalitiesOf's \\implies rule, holds the equality of Q's head again. native/controls/c600-intb2-hook-in-equation kills it: f(X) = plus(X, 1) under gt(X, 0) = true is then an equality of plus, a sentence applying INT.add, and go => c(f(2), f(-1)), whose end is {c(3, 0)}, answers KK-WAVE0-S2-ADD-EQ"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''=> equalitiesOf(L, I +Int 1, Sy, At, #if fnApp(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)'''
+  find = '''=> equalitiesOf(L, I +Int 1, Sy, At, #if eqDefines(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)'''
   replace = '''=> equalitiesOf(L, I +Int 1, Sy, At, addEquality(E, At, I, P, B, A, As, R))'''
+
+[[mutation]]
+id = "equation-of-hook-read-as-definition"
+misunderstanding = "an equation axiom \\implies(P, \\equals(f(T1..Tn), Q)) of a hooked function symbol f is read as defining f's value, as at a function of the text's own, and so as an equality of no symbol, Q's head g's application then given its own value (bc9a86c704; against kk:t405-hook-attribute (A): a hooked f's values are the hook's, so the sentence defines none and is true or false of the hooks' values, and where it is false the text has no model, kk:t340-hook-eq-values, whatever the run applies; kore.k section 6, eqDefines). The one edit, at equalitiesOf's \\implies rule, takes every function symbol's application for one the equation defines. native/controls/c1289-kdeqoff-hook-eq-hook-only-g kills it: plus(X, Y) = minus(X, Y) is false of INT.add and INT.sub, the end is nomodel(kk:t340-hook-eq-values), kore.k answers INT.sub's KK-WAVE0-S2-HOOK-EQ at minus(3, 1) (FLOW.toml's waiver); taken, the finals c(2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> equalitiesOf(L, I +Int 1, Sy, At, #if eqDefines(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)'''
+  replace = '''=> equalitiesOf(L, I +Int 1, Sy, At, #if fnApp(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)'''
+
+[[mutation]]
+id = "hook-eq-false-at-application-only"
+misunderstanding = "a BOOL hook's own sentence decided false of the hooks' values leaves no model only where the run applies the symbol, so a run that applies none of the sentence's symbols ends as if it held (kore.k before KDEQOFF; against kk:t340-hook-eq-values, settled, form no-model: the text states two values of one application and has no model, a property of the text and not of the symbol applied, k-rust-a8, 2026-11-30). The edit is at hookTextBy's step from ioResultBy (kore.k, rule t340-hook-eq-false-text's reader). native/controls/c1290-kdeqoff-hook-eq-false-unapplied kills it: not(X) = and(X, X) is false at every X, the run go => c(true) applies neither hook, and the end is nomodel(kk:t340-hook-eq-values); taken, the finals c(true)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => hookTextBy(hbFalseText(Cx), Cx, S, P) </k>'''
+  replace = '''rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => hookTextBy(false, Cx, S, P) </k>'''
 
 # --- hooks: the partial INT hooks (H2) ------------------------------------------------------------
 
