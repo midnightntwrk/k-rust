@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2091-nonground-t711-occurs-inj.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: kk:t711-ctor-cycle-through-inj's sorts A and B, with the constructors z and c(B) of A and
+#   the subsort sentence of A < B, its one injection inj{A,B}; a sort P with the constructors check(A, A),
+#   found and other; every symbol carrying constructor{}() stated by a written sentence to have one value
+#   at every argument (the injection's by its subsort sentence); and two rewrite axioms at P: r1
+#   check(X, X) => found of priority 40, and r2 check(X, Z) => other of priority 50, tried only where r1
+#   does not apply (kk:t02-step-successors (1)). No sentence is an equation.
+#   The start is check(Y, c(inj{A,B}(Y))), Y an element variable of A: at each valuation one element
+#   (kk:t750-element-variable (2); the one-value sentences).
+#   The strict end. r2 matches the start at every valuation, its right side other one element, ground. r1
+#   holds the start's element at a valuation exactly where y = c(inj{A,B}(y)) for y the variable's value,
+#   check being one way where its constructors property holds. Whether some element of A is so is
+#   kk:t711-ctor-cycle-through-inj's point, met only under kk:t710-ctor-terms-finite's generated and
+#   kk:t396-ctor-attribute-alone's constructors property (t711 [ruling.kore] (4)): under injection-leaf, or
+#   under any other reading of the two, the text has t711 (3)'s model with an element e = c(inj{A,B}(e)),
+#   where r1 applies. So the strict end is open on the three entries (../SCHEMA.md 2.3).
+#   The default end. The registry decides constructor-cycle-through-injection = injection-inclusion,
+#   constructor-terms-finite = generated and constructor-attribute-meaning = constructors-unless-equated
+#   (kcore/open-points.toml). z, c and check carry constructor{}() and head no equation, so they are
+#   constructors with no confusion and no junk; A < B is a written subsort pair; under generated with
+#   injection-inclusion the finite construction passes through inj{A,B}, and X = c(inj{A,B}(X)) has no
+#   solution in A (t711's consequence). So r1 applies at no valuation, r2 does, and every element of the
+#   start steps to other alone. other is apart from check's terms (t396's default) and final
+#   (kk:t06-final-configuration). The end holds no variable: the [default_end] is {other}.
+#   What this control tells. Beside c2090 (the cycle below constructors alone) it pins the cycle through an
+#   injection: a reader that stops the construction at the injection (injection-leaf) leaves the verdict
+#   undecided, and answers the non-ground start's ticket or a conditioned end; one that takes y and
+#   c(inj(y)) for one element gives {found}. Neither is {other}. Before NONGROUND kore.k answered
+#   KK-WAVE0-S2-NONGROUND at the gate.
+
+[inputs]
+DEF = { "$file" = "c2091-nonground-t711-occurs-inj.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2091-NONGROUND-T711-OCCURS-INJ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

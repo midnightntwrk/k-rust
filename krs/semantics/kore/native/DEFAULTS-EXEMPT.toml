@@ -21,18 +21,12 @@
 # read the point today, but native/HOOK-PLAN.md (kk:t260's point, a8 2026-11-27) plans its labelled
 # rule, a DEFAULTS.toml row and the -taken mutant of apart, so it is kore.k's to take.
 # constructor-terms-finite (kk:t710-ctor-terms-finite) and constructor-cycle-through-injection
-# (kk:t711-ctor-cycle-through-inj) stay owed as well: their readings part only at an element that no
-# finite term of the family denotes. By native/README.md (kore.k's matcher not read, nothing run)
-# kore.k meets such an element only at a non-ground start (KK-WAVE0-S2-NONGROUND) or an inspected
-# unnamed value (KK-EQ-SILENT's interim), so any equal answers today would rest on a ticket
-# answering first, not on the readings agreeing: no EQUIVALENT.toml row is argued for either.
-# unparsekore-results (kk:t741-kreflection-unparsekore, decided any-member by KCore's rel64) is owed
-# too: kore.k reads no hook at KREFLECTION.printKORE, so an application answers the gate's ticket
-# KK-WAVE0-S2-HOOK (native/controls/c994-kdundesc-described-unread-ticket), and no rule computes the
-# default for a DEFAULTS.toml label to cite (k-rust-a8's ruling: a label cites only a rule that
-# computes the default). Its rule (any-member, one unnamed String per argument, a class apart from
-# undClass since K's text describes printKORE) and its mutants (rest, closure-none) wait on kore.k
-# reading the hook (NDHOOKS; READINGS-BASELINE.toml).
+# (kk:t711-ctor-cycle-through-inj) are cited since NONGROUND (native/DEFAULTS.toml: kore.k section
+# 4b's t710-generated-acyclic and t711-injection-inclusion, at a start with free variables, and
+# section 3's t710-generated-no-base since FINCOUNT).
+# unparsekore-results (kk:t741-kreflection-unparsekore, decided any-member by KCore's rel64) is no
+# longer owed (kdt741print): kore.k section 11, PRINTKORE, computes it (rule
+# t741-unparsekore-any-member), and DEFAULTS.toml cites that label.
 # bytes-conversion-added-enum-constructor (kk:t495-bytes-foreign-enum-value, default described):
 # default not computed: KK-WAVE0-S2-BYTES-ENUM. kore.k's unlabelled int2bytes and b2iVal rules
 # (BYTESSLICE) answer that ticket where an Endianness or Signedness value is none of BYTES'

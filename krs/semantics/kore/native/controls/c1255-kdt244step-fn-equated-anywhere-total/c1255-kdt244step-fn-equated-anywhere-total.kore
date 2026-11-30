@@ -1,0 +1,22 @@
+[]
+module C1255-KDT244STEP-FN-EQUATED-ANYWHERE-TOTAL
+  // Written by hand. f is a function (function{}(), no functional axiom); g carries anywhere{}() and
+  // total{}() and no function{}() and no functional axiom; f's one equation f(X) = g(X).
+  sort SortExp{} []
+  sort SortPgm{} []
+  symbol Lbla{}() : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("a")]
+  symbol Lbldone{}(SortExp{}) : SortPgm{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("done")]
+  symbol Lblgo{}() : SortPgm{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("go")]
+  symbol Lblf{}(SortExp{}) : SortExp{} [function{}(), symbol'Kywd'{}("f")]
+  symbol Lblg{}(SortExp{}) : SortExp{} [anywhere{}(), total{}(), symbol'Kywd'{}("g")]
+  // the functional and no-confusion axioms of a, done and go
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortPgm{}, \equals{SortPgm{}, R}(Val:SortPgm{}, Lbldone{}(K0:SortExp{}))) [functional{}()]
+  axiom{} \implies{SortPgm{}}(\and{SortPgm{}}(Lbldone{}(X0:SortExp{}), Lbldone{}(Y0:SortExp{})), Lbldone{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  axiom{} \not{SortPgm{}}(\and{SortPgm{}}(Lbldone{}(X0:SortExp{}), Lblgo{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortPgm{}, \equals{SortPgm{}, R}(Val:SortPgm{}, Lblgo{}())) [functional{}()]
+  // the run's one rule: go steps to done(f(a))
+  axiom{} \rewrites{SortPgm{}}(Lblgo{}(), Lbldone{}(Lblf{}(Lbla{}()))) []
+  // f's one equation, in the form kompile writes a function's rule: f(X) = g(X)
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, VarX:SortExp{}), \top{R}())), \equals{SortExp{}, R}(Lblf{}(X0:SortExp{}), \and{SortExp{}}(Lblg{}(VarX:SortExp{}), \top{SortExp{}}()))) [UNIQUE'Unds'ID{}("c1255f")]
+endmodule []

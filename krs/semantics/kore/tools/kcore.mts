@@ -135,11 +135,12 @@ function finalsCell(record: Record<string, unknown>, ids: string[], texts: Map<s
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
   try {
     const object = binding.parseKoreDefinitionNative(texts.get("DEF")!);
-    const start = JSON.parse(object.patternViolation(module, binding.parseKoreNative(texts.get("PGM")!).json)) as { sort: unknown; violation: unknown };
+    const startJson = binding.parseKoreNative(texts.get("PGM")!).json;
+    const start = JSON.parse(object.patternViolation(module, startJson)) as { sort: unknown; violation: unknown };
     if (start.violation !== null || start.sort === null) {
       throw new NoAnswer(`KCore accepted a start that does not read against module ${module} of DEF: ${JSON.stringify(start.violation)}`);
     }
-    const end = { module, sort: JSON.stringify(start.sort) };
+    const end = { module, sort: JSON.stringify(start.sort), start: startJson };
     return doneAnswer(binding, binding.openRunnableDefinitionNative(definition), object, end, finals.map(text => ({ text }))).text;
   } catch (e) {
     if (e instanceof NoAnswer) throw e;

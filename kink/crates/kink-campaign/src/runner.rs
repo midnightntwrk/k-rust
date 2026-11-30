@@ -4984,8 +4984,10 @@ fn run_tests_sharing(
             &mutant,
             prefix,
             &one_sided,
-            observed,
-            determinacy,
+            LaterSlots {
+                observation: observed,
+                determinacy,
+            },
             diverged(&mutant, prefix),
         );
         complete_outcome(
@@ -5123,17 +5125,26 @@ fn determinacy_outcome(baseline: &TestEvidence, mutant: &TestEvidence) -> Oracle
     }
 }
 
+/// The outcomes of the slots a pair's test run carries after its end slots, each judged by the
+/// caller and `None` where the run has no such slot: the observation slot's (`observation`, under
+/// a declaration), then the determinacy slot's (`determinacy`, under
+/// [`RunOptions::determinacy`], [`determinacy_outcome`]), which follows every other slot.
+#[derive(Clone, Copy, Default)]
+struct LaterSlots {
+    observation: Option<OracleOutcome>,
+    determinacy: Option<OracleOutcome>,
+}
+
 /// The test run of a pair: the end slots of `test` compared on the paired sides `baseline` and
-/// `mutant`, followed by the observation slot's outcome `observation` under a declaration; or the
-/// failure that leaves the test uncompared. An end slot agrees where the baseline is a prefix
-/// program (`prefix`: it has no end to compare within its horizon); a pattern slot is unknown
-/// where the baseline's side is no value; a state slot of a mutant whose run is proven to have no
-/// end (`diverged`) compares the empty set of ends, the projection of no end, with the baseline's
-/// side; and a state slot that compared `Unknown` distinguishes where it does one-sidedly from the
-/// mutant run's kept terminals `one_sided` (re-pin L1-2). Under [`RunOptions::determinacy`] the
-/// determinacy slot's outcome `determinacy` ([`determinacy_outcome`]) follows every other slot,
-/// and a mutant run whose only obstacle is reaching an open value, which gives no side, is
-/// compared on it: its other slots are `Unknown`, and the determinacy slot distinguishes.
+/// `mutant`, followed by the slots after them, `later`; or the failure that leaves the test
+/// uncompared. An end slot agrees where the baseline is a prefix program (`prefix`: it has no end
+/// to compare within its horizon); a pattern slot is unknown where the baseline's side is no
+/// value; a state slot of a mutant whose run is proven to have no end (`diverged`) compares the
+/// empty set of ends, the projection of no end, with the baseline's side; and a state slot that
+/// compared `Unknown` distinguishes where it does one-sidedly from the mutant run's kept
+/// terminals `one_sided` (re-pin L1-2). Under [`RunOptions::determinacy`] a mutant run whose only
+/// obstacle is reaching an open value, which gives no side, is compared on the determinacy slot:
+/// its other slots are `Unknown`, and the determinacy slot distinguishes.
 ///
 /// A proven divergence is a fact of the run, which every instance of its initial state follows
 /// forever (`crate::observation`, "Cycles"): the run has no final configuration, so the set of
@@ -5147,10 +5158,13 @@ fn compared_run(
     mutant: &TestEvidence,
     prefix: bool,
     one_sided: &[ExecutionTerminal],
-    observation: Option<OracleOutcome>,
-    determinacy: Option<OracleOutcome>,
+    later: LaterSlots,
     diverged: bool,
 ) -> TestRun {
+    let LaterSlots {
+        observation,
+        determinacy,
+    } = later;
     match (&baseline.run, &mutant.run) {
         // Admission keeps a baseline run that contradicts a claim: the test is unknown.
         (SideRun::Failed(ExecutionFailureKind::ContradictedClaim), _) => {
@@ -5294,8 +5308,7 @@ fn complete_outcome(
             request,
             prefix,
             &one_sided,
-            None,
-            None,
+            LaterSlots::default(),
             outcome.diverged,
         ) {
             TestRun::Compared(outcomes) => outcomes,

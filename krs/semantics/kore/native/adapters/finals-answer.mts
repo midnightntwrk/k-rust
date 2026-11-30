@@ -19,9 +19,11 @@
 //   `binding.parseKoreDefinitionNative(DEF)`, of which it calls patternViolation and normalizeEnd:
 //   the object definition whose declarations the finals are read against, and whose LIST, SET and
 //   MAP hook attributes say which applications are collections.
-// - `end`: `{ module, sort }`, the module whose theory was run (MODULE) and the end's sort, as a
-//   KORE JSON v1 sort: the start's sort, since a rewrite axiom `\rewrites{S}(L, R)` keeps its sort,
-//   so that every state the start reaches is of it.
+// - `end`: `{ module, sort, start }`, the module whose theory was run (MODULE), the end's sort, as
+//   a KORE JSON v1 sort: the start's sort, since a rewrite axiom `\rewrites{S}(L, R)` keeps its
+//   sort, so that every state the start reaches is of it; and the start, as a KORE JSON v1
+//   document (the program's PGM as the binding reads it): an end is read at each valuation of the
+//   start's free variables (../../SCHEMA.md 2.3, the finals row), so the normal form keeps them.
 // - `finals`: the final configurations, each `{ json }`, a KORE JSON v1 document as the binding
 //   writes one (`{"format":"KORE","version":1,"term":..}`, the form a backend's search response
 //   holds once wrapped), or `{ text }`, a KORE pattern's text.
@@ -36,13 +38,15 @@
 //      (`object.patternViolation`: no violation, and `sortMatches`). It comes before the normal
 //      form, since absorption, E1 and A3 may drop an ill-sorted subpattern, which the check would
 //      then never see. A final that fails is no final of the text, and throws FinalUnread.
-//   2. The normal form of the end, `object.normalizeEnd(end.sort, finals)`
+//   2. The normal form of the end, `object.normalizeEnd(end.sort, finals, end.start)`
 //      (`kore::end_form::normalize_end`): each final's collection laws (C: the unit, associativity
 //      and SET/MAP commutativity laws of kk:t34-collection-values [ruling.kore] (2)(b), keyed on
 //      the object definition's hook attributes per kk:t405-hook-attribute [ruling.kore] (2), (3)
 //      and (5)), then the connective laws, and the list stage: an `\or` at the end's sort split into
-//      finals, `\bottom` at it dropped, each final's variables renamed by first occurrence, and
-//      finals that are one pattern merged, as a Set holds an element once (kore.k's `done`,
+//      finals, `\bottom` at it dropped, each final's bound variables renamed (`VarAlpha<n>`, in
+//      order of first binder) with the start's free variables kept as written (a final with a free
+//      variable the start lacks is an unbound name: the binding throws, and this step throws
+//      FinalUnread), and finals that are one pattern merged, as a Set holds an element once (kore.k's `done`,
 //      "Stability": "a final reached twice is held once"). Two solutions that differ only in the
 //      order of a Set's or a Map's elements, or in the spelling of one condition, denote one
 //      configuration and are one final; every written end is its own normal form
@@ -77,13 +81,15 @@ export interface KoreKDefinition {
 
 export interface ObjectDefinition {
   patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
-  normalizeEnd(sortJson: string, finalsJson: string[]): string[];
+  normalizeEnd(sortJson: string, finalsJson: string[], startJson: string): string[];
 }
 
-// The module whose theory was run, and the end's sort as a KORE JSON v1 sort (the start's).
+// The module whose theory was run, the end's sort as a KORE JSON v1 sort (the start's), and the
+// start itself as a KORE JSON v1 document, the one whose free variables the end is read under.
 export interface EndFrame {
   module: string;
   sort: string;
+  start: string;
 }
 
 export type Final = { json: string } | { text: string };
@@ -131,7 +137,7 @@ export function doneAnswer(
   let normal: string[];
   let shape: string | null;
   try {
-    normal = object.normalizeEnd(end.sort, written);
+    normal = object.normalizeEnd(end.sort, written, end.start);
     shape = binding.endShapeViolationNative(end.sort, normal);
   } catch (e) {
     throw new FinalUnread(`the finals have no normal form: ${message(e)}`);
