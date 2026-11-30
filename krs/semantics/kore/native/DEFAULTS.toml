@@ -1252,13 +1252,16 @@ labels = ["KORE-NATIVE.t330-overload-equal", "KORE-NATIVE.t330-overload-equal-re
 
 # KDNANK: t90's nan-literal-sign (named nan-literal-identity before KCore's rel65 settled the
 # literal's identity in t90 (3), which c931 and c932 control), decided one-positive-nan (control
-# c930), and t143's nan-sign-after-negation, decided rest (control c933).
+# c930), and t143's nan-sign-after-negation, decided rest (control c933). CLOSE3: the same
+# one-positive-nan at Float2String of a NaN literal under one conversion letter (t472 (4)(d)): rule
+# t90-nan-literal-sign-floatformat; alternative t90-nan-literal-sign-floatformat-rest-taken, killed by
+# native/controls/c2346-close3-t90-floatformat-nan.
 [[default]]
 entry = "kk:t90-float-literal-forms"
 parameter = "float-nan-literal-identity"
 point = "nan-literal-sign"
 reading = "kk:t90-float-literal-forms/nan-literal-sign#one-positive-nan"
-labels = ["KORE-NATIVE.t90-nan-literal-one-element", "KORE-NATIVE.t90-nan-literal-spellings-one", "KORE-NATIVE.t90-nan-literal-sign-positive"]
+labels = ["KORE-NATIVE.t90-nan-literal-one-element", "KORE-NATIVE.t90-nan-literal-spellings-one", "KORE-NATIVE.t90-nan-literal-sign-positive", "KORE-NATIVE.t90-nan-literal-sign-floatformat"]
 
 [[default]]
 entry = "kk:t143-float-special-operands"

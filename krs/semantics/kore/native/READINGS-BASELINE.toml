@@ -60,8 +60,8 @@ strict = false
 "kk:t142-float-inexact-rounding#up" = { status = "uncovered", waits_on = "KK-COVER" }
 "kk:t143-float-special-operands/abs-infinity#abs-infinity" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/abs-infinity#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
-"kk:t143-float-special-operands/abs-nan#abs-nan" = { status = "uncovered", waits_on = "FLOATSLICE", behind_ticket = ["KK-WAVE0-S2-FLOAT-NAN"], reason = "KDFLOATM: absFloat at a NaN literal answers KK-WAVE0-S2-FLOAT-NAN (fAbs(fNaN)) under the decided abs-nan (registry parameter float-abs-nan): the reading names no NaN datum to write (KDNANK: the NaN literal is now one element, rule t90-nan-literal-one-element, registry parameter float-nan-literal-identity; the result's identity is not read yet)." }
-"kk:t143-float-special-operands/abs-nan#rest" = { status = "uncovered", waits_on = "FLOATSLICE", behind_ticket = ["KK-WAVE0-S2-FLOAT-NAN"], reason = "KDFLOATM: absFloat at a NaN literal answers KK-WAVE0-S2-FLOAT-NAN (fAbs(fNaN)) under the decided abs-nan (registry parameter float-abs-nan): the reading names no NaN datum to write (KDNANK: the NaN literal is now one element, rule t90-nan-literal-one-element, registry parameter float-nan-literal-identity; the result's identity is not read yet)." }
+"kk:t143-float-special-operands/abs-nan#abs-nan" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t143-float-special-operands/abs-nan#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/abs-zero#abs-positive-zero" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/abs-zero#keeps-zero" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/abs-zero#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }

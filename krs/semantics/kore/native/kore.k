@@ -17036,7 +17036,20 @@ module KORE-NATIVE
     => Int2String(M /Int (10 ^Int P)) +String "." +String fPad(Int2String(M %Int (10 ^Int P)), P)
        +String #if Up #then "E" #else "e" #fi +String #if X <Int 0 #then "-" #else "+" #fi +String fFmtExpDigits(absInt(X))
   rule [t472-floatformat-exponent-two-digit]: fFmtExpDigits(X) => fPad(Int2String(X), 2)
-  rule fFmtStr(fNaN(_, _), _) => hTicket(ticketFloatNaN())
+  // At a NaN literal and a format of one conversion, %R and its letter with no flag, width,
+  // precision or rounding letter (CLOSE3): kk:t472-floatformat-mpfr-precision (4)(d), settled for
+  // the version read, writes a NaN as nan at a, b, e, f and g and NAN at A, E, F and G, with - before
+  // it where that NaN's sign is negative and nothing more with no flag, and (5)(a) adds no padding
+  // with no width; which sign the literal's NaN has, (4)(d) leaves to kk:t90-float-literal-forms (3).
+  // That is t90's point nan-literal-sign, which the registry decides one-positive-nan (parameter
+  // float-nan-literal-identity, decided: the one element of the format's NaN literals is a NaN whose
+  // sign is positive), so the string is nan or NAN, with no sign. Neither the format of the literal
+  // nor its spelling bears: MPFR writes no payload and no format. Alternative: t90's reading rest,
+  // the sign open per interpretation, so Float2String's one value there is nan or -nan, which no
+  // sentence names: the unnamed application (t90-nan-literal-sign-floatformat-rest-taken).
+  rule [t90-nan-literal-sign-floatformat]: fFmtStr(fNaN(_, _), S) => hStr(#if fFmtInfUp(S) #then "NAN" #else "nan" #fi)
+    requires fFmtInfLow(S) orBool fFmtInfUp(S)
+  rule fFmtStr(fNaN(_, _), S) => hTicket(ticketFloatNaN()) requires notBool (fFmtInfLow(S) orBool fFmtInfUp(S))
   // At a token Infinity or -Infinity and a format of one conversion, %R and its letter with no flag,
   // width, precision or rounding letter: kk:t472-floatformat-mpfr-precision (4)(d), settled for the
   // version read, writes a value that is not real as inf at a, b, e, f and g and INF at A, E, F and G,
