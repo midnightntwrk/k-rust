@@ -162,7 +162,13 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         | "frontend_readings: [],"
                         // `SymbolAttributes::t400_selected` and `t400_functional`, added later
                         // (kk:t400's reader's test): their unset lines are left out, so a pin
-                        // whose symbols the test selects none of keeps its digest.
+                        // whose symbols the test selects none of keeps its digest. The pins T1,
+                        // T2, T7 and T15, whose constructors the test selects, were re-taken with
+                        // them set; nothing else moved but the step's t400 reading, kk:t397's
+                        // `functional-axiom` (those constructors are written `functional{}()`),
+                        // on each branch's candidate and on the stopped leaf, whose halt rests on
+                        // how many candidates survive. A remainder records none: its pattern is
+                        // the state's, which no right side wrote.
                         | "t400_selected: false,"
                         | "t400_functional: false,"
                 )
@@ -4290,7 +4296,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
     assert_be08_capture(
         "T1 complete ExecutionResult",
         &result,
-        "ad160ffb90e606cfda18bd9dd2bd9a62cd7d17e32ce280005a63af37689fa40f",
+        "453cb1a60833f7325867abe5a3e5f2b4a95c5ce17c8cf64ad40805dfcf799960",
     );
 }
 
@@ -4331,7 +4337,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
     assert_be08_capture(
         "T2 complete ExecutionResult",
         &result,
-        "b93be8e3cd355016b7408c600374ebb2900e8f6f0cf6858ed70acd952eb6e1d6",
+        "2d1c06f5673ec994c5b604053e5881b0868fd4df668384c2a841d55ff6fd3a11",
     );
 }
 
@@ -4388,7 +4394,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     assert_be08_capture(
         "T7 complete ExecutionResult",
         &result,
-        "e5aeccace7802f6e0da5cf15928a31121269fe5719f2d8983283a70f28e4355f",
+        "c28f3115c72d8aedb85b4353dc425b6b3edb0cd1f57b64d8e6a5df2422335c31",
     );
 }
 
@@ -4449,7 +4455,7 @@ fn any_mode_stopped_branch_uses_the_steps_remainder() {
     assert_be08_capture(
         "T15 complete ExecutionResult",
         &result,
-        "ab9bc0dab239f95a465b1deea80876cdc2e92bcc97423445ba16442f882d2d8b",
+        "3e27c58025f7592221c71907e7dcab6c7b64eed1d4301ff5eb061cc5ac97c786",
     );
 }
 
@@ -6374,6 +6380,17 @@ fn term_budget_exhausted(limit: usize) -> BackendDiagnostic {
     }
 }
 
+/// The reading a default run records on the path of a step whose successor holds a constructor
+/// application its rule writes (t400's count): the constructors of these fixtures are declared
+/// `functional{}()`, so kk:t397's `functional-axiom`, asked first, fixes the count. It is a path
+/// fact, on the leaf's diagnostics, not an emitted diagnostic.
+fn functional_axiom_read() -> BackendDiagnostic {
+    BackendDiagnostic::ParameterReading(k_rust_backend::open_point::ParameterReading {
+        parameter: "functional-attribute-meaning",
+        reading: "functional-axiom",
+    })
+}
+
 fn leaf_ending_in<'a>(result: &'a ExecutionResult, head: &str) -> &'a ExecutionLeaf {
     result
         .leaves
@@ -6389,7 +6406,8 @@ fn leaf_ending_in<'a>(result: &'a ExecutionResult, head: &str) -> &'a ExecutionL
 
 /// The leaf of a path that exhausted the simplification budget carries the diagnostic itself,
 /// with no collector around the call; the path met the exhaustion at every simplification of
-/// `g(a)` and records it once.
+/// `g(a)` and records it once. The step wrote `held(g(a))`, so the path also records
+/// [`functional_axiom_read`], first: it is the step's, before the successor's normalization.
 #[test]
 fn execution_leaf_carries_the_budget_exhaustion_of_its_path_without_a_collector() {
     let definition = growing_equation_definition(false);
@@ -6401,11 +6419,16 @@ fn execution_leaf_carries_the_budget_exhaustion_of_its_path_without_a_collector(
     };
     assert_eq!(leaf.halt_reason, HaltReason::Stuck);
     assert_eq!(leaf.depth, 1);
-    assert_eq!(leaf.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        leaf.diagnostics,
+        [functional_axiom_read(), term_budget_exhausted(3)]
+    );
 }
 
 /// Only the path that reaches the exhausting equation carries its diagnostic: the sibling that
 /// rewrote to a constructor shares the parent state, which emitted nothing, and no later state.
+/// Both steps write a constructor (`held`, `b`), and the parent's one step rests on the count of
+/// both successors, so both paths record [`functional_axiom_read`].
 #[test]
 fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let definition = growing_equation_definition(true);
@@ -6416,9 +6439,12 @@ fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let exhausted = leaf_ending_in(&result, "held");
     let normal = leaf_ending_in(&result, "b");
     assert_eq!(exhausted.halt_reason, HaltReason::Stuck);
-    assert_eq!(exhausted.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        exhausted.diagnostics,
+        [functional_axiom_read(), term_budget_exhausted(3)]
+    );
     assert_eq!(normal.halt_reason, HaltReason::Stuck);
-    assert_eq!(normal.diagnostics, []);
+    assert_eq!(normal.diagnostics, [functional_axiom_read()]);
 }
 
 /// A caller collecting around the whole execution, as a same-thread adapter does, still receives
@@ -6426,6 +6452,8 @@ fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
 /// collects per state inside. The expected list is the one this collection returned before
 /// execution collected per state (d4a50b3f): one exhaustion for each simplification of a `g`
 /// state (the term simplification before the step and the externalisation of the stuck leaf).
+/// The t400 reading both steps record is a path fact, on the leaves, not an emitted diagnostic,
+/// so the collector does not receive it.
 #[test]
 fn a_collector_around_execution_sees_every_diagnostic_of_every_path() {
     let definition = growing_equation_definition(true);
@@ -6435,9 +6463,12 @@ fn a_collector_around_execution_sees_every_diagnostic_of_every_path() {
     assert_eq!(diagnostics, COLLECTED_AROUND_GROWING_BRANCHES);
     assert_eq!(
         leaf_ending_in(&result, "held").diagnostics,
-        [term_budget_exhausted(3)]
+        [functional_axiom_read(), term_budget_exhausted(3)]
     );
-    assert_eq!(leaf_ending_in(&result, "b").diagnostics, []);
+    assert_eq!(
+        leaf_ending_in(&result, "b").diagnostics,
+        [functional_axiom_read()]
+    );
 }
 
 const COLLECTED_AROUND_GROWING_BRANCHES: &[BackendDiagnostic] = &[
@@ -9203,18 +9234,25 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
             leaf.diagnostics.clone(),
         )
     };
+    // Every step here writes a constructor, so both paths record the step's t400 reading
+    // ([`functional_axiom_read`]) once, first; the absorbing leaf holds it once.
+    let counted = |diagnostics: &[BackendDiagnostic]| {
+        std::iter::once(functional_axiom_read())
+            .chain(diagnostics.iter().cloned())
+            .collect::<Vec<_>>()
+    };
     let path_set = run(ResultModality::PathSet);
     assert_eq!(
         path_set.leaves.iter().map(read).collect::<Vec<_>>(),
         [
-            (1, HaltReason::Stuck, Vec::new()),
-            (2, HaltReason::DepthBound, condition.to_vec()),
+            (1, HaltReason::Stuck, counted(&[])),
+            (2, HaltReason::DepthBound, counted(&condition)),
         ]
     );
     let state_set = run(ResultModality::StateSet);
     assert_eq!(
         state_set.leaves.iter().map(read).collect::<Vec<_>>(),
-        [(1, HaltReason::Stuck, condition.to_vec())]
+        [(1, HaltReason::Stuck, counted(&condition))]
     );
 }
 
@@ -9240,7 +9278,15 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
             constraints: Vec::new(),
         };
         let c = internal_term(&definition, "c{}()");
-        let condition = condition_exhausted(&definition, "norm-c", 3);
+        // Both steps write a constructor (`c`, and `a` under `norm`, whose successor `c` the
+        // step introduced), so every path records the step's t400 reading
+        // ([`functional_axiom_read`]) first; the merged leaf holds it once.
+        let counted = |diagnostics: &[BackendDiagnostic]| {
+            std::iter::once(functional_axiom_read())
+                .chain(diagnostics.iter().cloned())
+                .collect::<Vec<_>>()
+        };
+        let condition = counted(&condition_exhausted(&definition, "norm-c", 3));
         let run = |result_modality| {
             execute(
                 &definition,
@@ -9287,8 +9333,8 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
         assert_eq!(
             paths,
             [
-                ("to-c".to_owned(), Vec::new()),
-                ("to-norm".to_owned(), condition.to_vec()),
+                ("to-c".to_owned(), counted(&[])),
+                ("to-norm".to_owned(), condition.clone()),
             ],
             "{rules:?}"
         );
@@ -9992,7 +10038,12 @@ fn a_bottom_cut_point_successor_leaf_observes_the_rule_that_produced_it() {
 }
 
 /// A cut-point candidate owns the work done for it: the diagnostics and the evaluations of its
-/// normalization land on the same candidate, and the parent leaf carries neither.
+/// normalization land on the same candidate, and the parent leaf carries neither. The step's
+/// t400 reading ([`functional_axiom_read`], `held` and `a` being written) is the parent's: which
+/// successors the step has, and so that its one successor stops the run at the cut point, rests
+/// on it. The candidate's path holds it too, before its normalization's exhaustion; that
+/// normalization, done by the step to settle the count and taken by the candidate as its own,
+/// stays the candidate's.
 #[test]
 fn a_cut_point_candidate_owns_both_the_diagnostics_and_the_evaluations_of_its_work() {
     let definition = growing_equation_definition(false);
@@ -10019,10 +10070,13 @@ fn a_cut_point_candidate_owns_both_the_diagnostics_and_the_evaluations_of_its_wo
     let [next] = next_states.as_slice() else {
         panic!("expected one proposed successor");
     };
-    assert!(leaf.diagnostics.is_empty(), "{:?}", leaf.diagnostics);
+    assert_eq!(leaf.diagnostics, [functional_axiom_read()]);
     assert!(leaf.observations.is_empty(), "{:?}", leaf.observations);
     assert!(leaf.branch.is_empty());
-    assert_eq!(next.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        next.diagnostics,
+        [functional_axiom_read(), term_budget_exhausted(3)]
+    );
     let stream = observed_stream(&next.observations);
     assert_eq!(
         stream.first(),
