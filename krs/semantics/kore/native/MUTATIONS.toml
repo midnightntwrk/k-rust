@@ -1653,10 +1653,32 @@ misunderstanding = "kk:t175-replace-negative-count's reading rest is taken: the 
   replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketReplaceNeg())'''
 
 # --- the decided letter case of STRING.base2string (KDSTR5; HOOK-PLAN 6.1 (c)): KCore's row
-# base2string-letter-case, lowercase. On kdhostrev (a8, 2026-11-28, route (c)) the mutant
-# t466-base2string-letter-case-uppercase-taken is removed: kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT
-# at every Base2String inside its guards, so b2sCase, its site, is gone and no case can tell the
-# reading. The branch kdhostdec restores it with the host call (killed there by c770).
+# base2string-letter-case, lowercase, at b2sCase's one labelled rule; and t466's probe at a radix
+# outside 2 to 36, which (6) settles as no value (KDB2SCASE).
+
+[[mutation]]
+id = "t466-base2string-letter-case-uppercase-taken"
+misunderstanding = "kk:t466-string-int-conversions-off-syntax's reading uppercase is taken at its one open point, base2string-letter-case: every letter Base2String writes at a radix above 10 is upper case, at every application, the other of the two cases domains.md:1829-1831 names (against the registry's decided default, row base2string-letter-case, lowercase). The edit is the one rule both of Base2String's value rules read (b2sCase, the host's numeral of I >= 0 in the decided case), which it makes write each of the 26 letters a radix up to 36 uses in upper case, through kore.k's own replaceN, so the case is one choice for every application, as both readings state; one rule sentence, no recursion of its own. native/controls/c770-strslice-t466-base2string-values kills it: b2s(255, 16) and b2s(10, 11) are \"ff\" and \"a\" under the default, {c(\"ff\", \"a\", \"-101\", \"0\", \"-12\", \"0\")}; taken, {c(\"FF\", \"A\", \"-101\", \"0\", \"-12\", \"0\")}, measured by krust krun of the mutant's own kcompile (KDB2SCASE). Int2String is the host's, apart from b2sCase, and is not moved"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t466-base2string-lowercase]: b2sCase(S) => S'''
+  replace = '''rule [t466-base2string-lowercase]: b2sCase(S) => replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(
+      replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(replaceN(S,
+      "a", "A", lengthString(S)), "b", "B", lengthString(S)), "c", "C", lengthString(S)), "d", "D", lengthString(S)),
+      "e", "E", lengthString(S)), "f", "F", lengthString(S)), "g", "G", lengthString(S)), "h", "H", lengthString(S)),
+      "i", "I", lengthString(S)), "j", "J", lengthString(S)), "k", "K", lengthString(S)), "l", "L", lengthString(S)),
+      "m", "M", lengthString(S)), "n", "N", lengthString(S)), "o", "O", lengthString(S)), "p", "P", lengthString(S)),
+      "q", "Q", lengthString(S)), "r", "R", lengthString(S)), "s", "S", lengthString(S)), "t", "T", lengthString(S)),
+      "u", "U", lengthString(S)), "v", "V", lengthString(S)), "w", "W", lengthString(S)), "x", "X", lengthString(S)),
+      "y", "Y", lengthString(S)), "z", "Z", lengthString(S))'''
+
+[[mutation]]
+id = "t466-base2string-radix-some-value-taken"
+misunderstanding = "A probe, no reading (kk:t466-string-int-conversions-off-syntax (10): some value at the point of (6) is no reading): Base2String at a radix outside 2 to 36 is taken to have some value, a string no sentence names, which kore.k does not carry, so it answers KK-WAVE0-S2-STR-UNNAMED there, as t174-some-value-taken does; against (6), which settles the point base2string-radix-off-range in the text column: \"This radix can be anywhere between 2 and 36\" (domains.md:1826) states the radix domain and no sentence names digits elsewhere, so Base2String(5, 1) and Base2String(5, 37) have no value. It stands too for a kore.k that left the point waiting on the host there (a ticket in place of no value). The edit is at the labelled rule t466-base2string-radix-no-value. native/controls/c2031-kdb2scase-t466-base2string-radix-below kills it: b2s(5, 1) has no value, go's rule applies and gives go no successor, {}; taken, KK-WAVE0-S2-STR-UNNAMED (krust krun of the mutant's own kcompile, KDB2SCASE). So do native/controls/c2032-kdb2scase-t466-base2string-radix-negative (b2s(-5, 1)) and native/controls/c773-strslice-t466-base2string-radix (radix 37)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)'''
+  replace = '''rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2Open(ticketStrUnnamed()) requires notBool radixIn(N)'''
 
 # --- the decided points at STRING.substr (KDSTR3; HOOK-PLAN 6.1 (c)): KCore's rows
 # substr-start-after-end (t170, empty-string), substr-empty-range-inside (t171, empty-range),

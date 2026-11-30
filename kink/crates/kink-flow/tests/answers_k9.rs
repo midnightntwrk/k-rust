@@ -25,9 +25,16 @@
 //! keys, equal patterns and kink's match agree), and, for the cases marked `run`, the key against
 //! the answer cell of a run of kore.k on k-rust's backend.
 //!
-//! The goldens are pinned to the kore.k key `kompiled.toml` names `current`. Under
-//! `KINK_K9_RECUT=1` the same test writes them instead of comparing ([`RECUT`]); nothing else
-//! writes them.
+//! The goldens describe the records kink.lock names: the lock's rows name the build identity
+//! `cut.json` states, and `cut.json`'s `kore_k_key` names the `kompiled.toml` kore-k row of the
+//! kore.k they were cut at (a row by key: the rows are history, `current` only one of them). When
+//! that row's files are the committed kore.k and kore-syntax.k, every check runs. When kore.k has
+//! moved since, the goldens are stale until the next record and recut: the test says so on stderr
+//! and checks only what does not read kore.k (the cut, the lock's build and the records it names,
+//! the fixture directory, the protocol cases), never the records against the tree's kore.k. Under
+//! `KINK_K9_RECUT=1` the same test writes the goldens instead of comparing ([`RECUT`]), at the key
+//! of the committed kore.k, and refuses unless the lock's records are the committed build's;
+//! nothing else writes them.
 
 mod kink_tier {
     use k_rust::canonical_term::TermCanonicalizer;
@@ -58,10 +65,11 @@ mod kink_tier {
     use krs_unparse::{Mode, Options, Unparser};
     use serde_json::{Value, json};
     use std::collections::{BTreeMap, BTreeSet, HashMap};
+    use std::io::Write as _;
     use std::path::{Path, PathBuf};
     use std::time::Instant;
 
-    /// The one command that cuts the goldens again, from whatever kore.k is current.
+    /// The one command that cuts the goldens again, at the committed kore.k, from its records.
     const RECUT: &str = "KINK_K9_RECUT=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo test \
                          -p kink-flow --test answers_k9 -- --ignored";
     const RECUT_VAR: &str = "KINK_K9_RECUT";
@@ -190,41 +198,97 @@ mod kink_tier {
         }
     }
 
-    /// The kore.k key `kompiled.toml` names `current`, after checking the premise that names it:
-    /// its kore-k row's `file_sha256` are the digests of the committed files it lists, so the key
-    /// identifies the kore.k the records and the lock were made from.
-    fn current_key(kompiled: &Path) -> String {
+    /// A kore-k row of `kompiled.toml`: its key, and each of its files with the digest the row
+    /// states and the digest of the committed file of that name.
+    struct KoreKRow {
+        key: String,
+        stated: Vec<(String, String)>,
+        committed: Vec<(String, String)>,
+    }
+
+    impl KoreKRow {
+        /// The row describes the committed files: its key is the key of the tree's kore.k.
+        fn of_tree(&self) -> bool {
+            self.stated == self.committed
+        }
+    }
+
+    fn digests(files: &[(String, String)]) -> String {
+        files
+            .iter()
+            .map(|(file, digest)| format!("{file} {digest}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    /// The `id = "kore-k"` rows of `kompiled.toml` (its parser rows state the same files and are
+    /// left out). The rows are history: one per kore.k text a consumer pins, `current` among them.
+    fn kore_k_rows(kompiled: &Path) -> Vec<KoreKRow> {
         let table = read_toml(kompiled);
-        let current = string(&table, "current", "kompiled.toml").to_owned();
-        let row = table
+        let dir = kompiled.parent().expect("kompiled.toml has a directory");
+        table
             .get("entry")
             .and_then(toml::Value::as_array)
             .into_iter()
             .flatten()
             .filter_map(toml::Value::as_table)
-            .find(|row| {
-                row.get("id").and_then(toml::Value::as_str) == Some("kore-k")
-                    && row.get("key").and_then(toml::Value::as_str) == Some(current.as_str())
+            .filter(|row| row.get("id").and_then(toml::Value::as_str) == Some("kore-k"))
+            .map(|row| {
+                let key = string(row, "key", "kompiled.toml").to_owned();
+                let files = row["files"].as_array().expect("a row lists its files");
+                let digests = row["file_sha256"]
+                    .as_array()
+                    .expect("a row lists its files' digests");
+                assert_eq!(files.len(), digests.len(), "kompiled.toml row {key}");
+                let mut stated = Vec::new();
+                let mut committed = Vec::new();
+                for (file, digest) in files.iter().zip(digests) {
+                    let file = file.as_str().expect("a file name").to_owned();
+                    let bytes = std::fs::read(dir.join(&file))
+                        .unwrap_or_else(|error| panic!("cannot read {file}: {error}"));
+                    stated.push((file.clone(), digest.as_str().expect("a digest").to_owned()));
+                    committed.push((file, kink_patch::sha256(&bytes).to_string()));
+                }
+                KoreKRow {
+                    key,
+                    stated,
+                    committed,
+                }
             })
-            .unwrap_or_else(|| panic!("kompiled.toml has no kore-k row of key {current}"));
-        let files = row["files"].as_array().expect("a row lists its files");
-        let digests = row["file_sha256"]
-            .as_array()
-            .expect("a row lists its files' digests");
-        assert_eq!(files.len(), digests.len(), "kompiled.toml row {current}");
-        let dir = kompiled.parent().expect("kompiled.toml has a directory");
-        for (file, digest) in files.iter().zip(digests) {
-            let file = file.as_str().expect("a file name");
-            let bytes = std::fs::read(dir.join(file))
-                .unwrap_or_else(|error| panic!("cannot read {file}: {error}"));
-            assert_eq!(
-                kink_patch::sha256(&bytes).to_string(),
-                digest.as_str().expect("a digest"),
-                "kompiled.toml's current row {current} does not describe the committed {file}: \
-                 the key names no kore.k on this tree (KRS updates kompiled.toml)"
-            );
+            .collect()
+    }
+
+    /// The kore-k row of `key`, which a cut names: a key no row has names no known build.
+    fn row_of(kompiled: &Path, key: &str) -> KoreKRow {
+        kore_k_rows(kompiled)
+            .into_iter()
+            .find(|row| row.key == key)
+            .unwrap_or_else(|| {
+                panic!(
+                    "cut.json names kore.k key {key}, but kompiled.toml has no kore-k row of it: \
+                     the goldens name no known build of kore.k"
+                )
+            })
+    }
+
+    /// The key of the committed kore.k: the one kore-k row whose digests are the committed
+    /// files'. None, or two, and there is no key to cut at.
+    fn tree_key(kompiled: &Path) -> String {
+        let rows = kore_k_rows(kompiled);
+        let committed = rows.first().map(|row| digests(&row.committed));
+        let mut of_tree = rows.into_iter().filter(KoreKRow::of_tree);
+        match (of_tree.next(), of_tree.next()) {
+            (Some(row), None) => row.key,
+            (None, _) => panic!(
+                "no kore-k row of kompiled.toml describes the committed {}: kore.k has no build \
+                 to cut at; record it first (KRS adds the row), then recut",
+                committed.unwrap_or_default()
+            ),
+            (Some(one), Some(other)) => panic!(
+                "the kore-k rows {} and {} both describe the committed kore.k",
+                one.key, other.key
+            ),
         }
-        current
     }
 
     /// The `answer` row of `program` in kink.lock: its request, the build's identity and its
@@ -633,6 +697,44 @@ mod kink_tier {
             .unwrap_or_else(|| panic!("FLOW.toml declares no implementation `{name}`"))
     }
 
+    /// The bytes a golden is written as.
+    fn golden_bytes(value: &Value) -> String {
+        format!(
+            "{}\n",
+            serde_json::to_string_pretty(value).expect("a golden is JSON")
+        )
+    }
+
+    /// The goldens of the protocol cases: what the protocol reader makes of each stated answer,
+    /// which reads no record and no kore.k.
+    fn protocol_goldens(cases: &Cases, asked: Asked) -> BTreeMap<String, Value> {
+        cases
+            .protocol_cases
+            .iter()
+            .map(|(name, answer)| {
+                let bytes = serde_json::to_vec(answer).expect("JSON");
+                let failure = read_answer(&bytes, asked)
+                    .expect_err("a protocol case is no answer to compare");
+                assert_eq!(failure.kind, EXHAUSTED, "{name}");
+                assert_eq!(
+                    failure.status(),
+                    kink_flow::cli::EXIT_UNANSWERED,
+                    "{name}: an exhausted run is unanswered"
+                );
+                let golden = json!({
+                    "format": FORMAT,
+                    "protocol": kink_flow::compare::PROTOCOL,
+                    "case": name,
+                    "end": answer["end"],
+                    "failure": {"kind": failure.kind, "detail": failure.detail},
+                    "status": "unanswered",
+                    "answer": null,
+                });
+                (name.clone(), golden)
+            })
+            .collect()
+    }
+
     #[test]
     #[ignore = "kink"]
     fn k9_fixtures_are_kinks_reading_of_the_committed_answers() {
@@ -641,7 +743,9 @@ mod kink_tier {
         let dir = fixtures();
         let writing = recut();
         // Fail, never skip: a test of no case, of no answer outside the records, or of no run
-        // would pass on nothing.
+        // would pass on nothing. The stale branch below is no skip to green of the readers'
+        // check: it is the state between a kore.k edit and the next record, which it states, and
+        // it still fails on everything that does not depend on kore.k.
         assert!(!cases.cases.is_empty(), "cases.toml names no [[case]]");
         assert!(
             !cases.protocol_cases.is_empty(),
@@ -655,8 +759,6 @@ mod kink_tier {
             cases.cases.iter().any(|case| case.name == PERMUTED),
             "cases.toml has no case `{PERMUTED}`, whose Set the key is checked on"
         );
-        // The key first: a moved kore.k fails here, before any admission.
-        let key = current_key(&cases.kompiled);
         let cut_path = dir.join("cut.json");
         let pinned: Option<Value> = (!writing).then(|| {
             serde_json::from_slice(&std::fs::read(&cut_path).unwrap_or_else(|error| {
@@ -667,14 +769,36 @@ mod kink_tier {
             }))
             .expect("cut.json is JSON")
         });
+        // The key first. Compared, the goldens describe the kore.k of the key cut.json names
+        // (kompiled.toml's rows are history, so the row is found by that key, not `current`). When
+        // that row's files are the committed ones, the readers' check below runs in full. When
+        // kore.k has moved since, the goldens and the records describe an earlier kore.k than the
+        // tree's: that is the honest state between a kore.k edit and the next record and recut,
+        // since kink.lock's records only move with a record run. Reading those records with the
+        // tree's kore.k, or running it, would compare two kore.k texts, so the test then states
+        // the staleness and keeps only what does not depend on kore.k (the cut, the lock and the
+        // records it names, the fixture directory, the protocol cases); a re-recorded lock that
+        // was not recut still fails. Recut, the key is the one row of the committed kore.k, and
+        // the records must be that build's (checked below through the build's identity).
+        let (key, stale) = match &pinned {
+            Some(pinned) => {
+                let key = pinned["kore_k_key"]
+                    .as_str()
+                    .expect("cut.json names the kore.k key it was cut at");
+                let row = row_of(&cases.kompiled, key);
+                let stale = (!row.of_tree()).then(|| {
+                    format!(
+                        "K9 goldens describe {}, the tree has {}: stale until the next \
+                         record and recut (`{RECUT}`)",
+                        digests(&row.stated),
+                        digests(&row.committed)
+                    )
+                });
+                (key.to_owned(), stale)
+            }
+            None => (tree_key(&cases.kompiled), None),
+        };
         if let Some(pinned) = &pinned {
-            assert_eq!(
-                pinned["kore_k_key"].as_str(),
-                Some(key.as_str()),
-                "the K9 fixtures were cut at kore.k key {} but kompiled.toml's current key is \
-                 {key}: recut them with `{RECUT}` and review the goldens' diff",
-                pinned["kore_k_key"]
-            );
             // cut.json and cases.toml name one set of record cases, and the directory holds
             // exactly the goldens of cases.toml's cases.
             let pinned_cases = pinned["records"]
@@ -755,13 +879,56 @@ mod kink_tier {
                 );
             }
         }
+        let manifest = FlowManifest::read(&cases.flow).expect("FLOW.toml reads");
+        let implementation = admitted_implementation(&manifest, &cases.implementation);
+        if writing {
+            // A recut cuts at the tree's kore.k, so the records must be its build's: the
+            // implementation's identity digests its committed files (kore.k and kore-syntax.k
+            // among them), and the lock's rows name the identity of the build that made them.
+            let root = std::fs::canonicalize(&manifest.directory)
+                .expect("the manifest's directory is available");
+            let tree = kink_flow::compare::identity_of(&root, implementation)
+                .unwrap_or_else(|detail| panic!("{detail}"))
+                .unwrap_or_else(|| panic!("`{}` declares no identity", cases.implementation));
+            assert_eq!(
+                identity, tree,
+                "the recut refuses: kink.lock's records are of build {identity}, the committed \
+                 files of `{}` are build {tree}, so the records are of another kore.k (or \
+                 adapter or pin) than the tree; record them first, then recut",
+                cases.implementation
+            );
+        }
+        let asked = Asked {
+            observe: false,
+            end_view: true,
+        };
+        if let Some(stale) = stale {
+            // The protocol cases read no record and no kore.k: their goldens are compared still.
+            let protocol = protocol_goldens(&cases, asked);
+            let differ = protocol
+                .iter()
+                .filter(|(name, golden)| {
+                    std::fs::read_to_string(dir.join(format!("{name}.json")))
+                        .ok()
+                        .as_deref()
+                        != Some(golden_bytes(golden).as_str())
+                })
+                .map(|(name, _)| name.as_str())
+                .collect::<Vec<_>>();
+            assert!(
+                differ.is_empty(),
+                "the protocol goldens {differ:?} differ from kink's protocol reader"
+            );
+            // Written to the process's stderr, past libtest's capture, so a passing stale run
+            // still says it is stale.
+            writeln!(std::io::stderr(), "{stale}").expect("stderr is writable");
+            return;
+        }
 
         // Admission, as `compare` admits the flow.
-        let manifest = FlowManifest::read(&cases.flow).expect("FLOW.toml reads");
         let (admission, admitted) = admit_spec(&manifest);
         let (spec, mut inputs) =
             admitted.unwrap_or_else(|| panic!("FLOW.toml's spec is refused: {admission:?}"));
-        let implementation = admitted_implementation(&manifest, &cases.implementation);
         let own = OwnVocabulary::new(&manifest);
         own.admitted(&spec);
         let kends: &KEnds = spec.ends.as_deref().expect("FLOW.toml declares ends");
@@ -822,10 +989,6 @@ mod kink_tier {
         };
         let admitted_at = started.elapsed();
 
-        let asked = Asked {
-            observe: false,
-            end_view: true,
-        };
         let mut read = BTreeMap::<String, Read>::new();
         for case in &cases.cases {
             let what = case.name.as_str();
@@ -1195,29 +1358,7 @@ mod kink_tier {
             .into_iter()
             .map(|(name, read)| (name, read.golden))
             .collect::<BTreeMap<_, _>>();
-        for (name, answer) in &cases.protocol_cases {
-            let bytes = serde_json::to_vec(answer).expect("JSON");
-            let failure =
-                read_answer(&bytes, asked).expect_err("a protocol case is no answer to compare");
-            assert_eq!(failure.kind, EXHAUSTED, "{name}");
-            assert_eq!(
-                failure.status(),
-                kink_flow::cli::EXIT_UNANSWERED,
-                "{name}: an exhausted run is unanswered"
-            );
-            goldens.insert(
-                name.clone(),
-                json!({
-                    "format": FORMAT,
-                    "protocol": kink_flow::compare::PROTOCOL,
-                    "case": name,
-                    "end": answer["end"],
-                    "failure": {"kind": failure.kind, "detail": failure.detail},
-                    "status": "unanswered",
-                    "answer": null,
-                }),
-            );
-        }
+        goldens.extend(protocol_goldens(&cases, asked));
 
         // The goldens: written under the recut, else compared byte for byte.
         let cut = json!({
@@ -1236,10 +1377,7 @@ mod kink_tier {
             .chain([("cut.json".to_owned(), &cut)]);
         let mut stale = Vec::new();
         for (file, value) in files {
-            let bytes = format!(
-                "{}\n",
-                serde_json::to_string_pretty(value).expect("a golden is JSON")
-            );
+            let bytes = golden_bytes(value);
             let path = dir.join(&file);
             if writing {
                 std::fs::write(&path, bytes)
