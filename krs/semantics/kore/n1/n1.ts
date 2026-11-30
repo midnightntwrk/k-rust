@@ -55,6 +55,7 @@
 // reads inside it. A residue holding sentences under more than one Source string not in the
 // builtin set is "not separated" and listed. A hand-written KORE text's sentences are all of its
 // sentences, and its definition and modules count too.
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -858,7 +859,8 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     // program's `expectation.verdict`: holds, does-not-hold, waived, inconclusive), not in the lock,
     // so it is read from the `kink-flow run` document N1_RUN_DOC names (its JSON output, or the
     // cache's report.json), its structured fields only (`programs[].id`, `programs[].expectation.verdict`).
-    // A program the document does not hold has no verdict here: unmeasured.
+    // A program the document does not hold has no verdict here: unmeasured. The run's commit, where
+    // N1_RUN_REV names it, marks the programs whose end moved since (below).
     type Expectation = 'holds' | 'does-not-hold' | 'waived' | 'inconclusive'
     const EXPECTATIONS: Expectation[] = ['holds', 'does-not-hold', 'waived', 'inconclusive']
     const expectationOf = new Map<string, Expectation>()
@@ -874,6 +876,27 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       }
       runSource = { sha256: sha256(text), programs: (doc.programs ?? []).length, verdicts: expectationOf.size }
     }
+    // N1_RUN_REV: the commit the run document's corpus was read at. A program whose expected end
+    // changed since (its kore-k.toml, or the end.toml beside it, differs between that commit and this
+    // tree, or is new) is `moved`: its verdict judged an end the corpus no longer states. Which files
+    // differ is git's answer (their paths only); no file's content is read for it.
+    const movedFiles = new Set<string>()
+    const runRev = process.env.N1_RUN_REV
+    if (runRev !== undefined && runRev !== '') {
+      if (runSource === null) throw new Error('N1_RUN_REV: no N1_RUN_DOC to date')
+      const git = (...args: string[]): string => {
+        const r = spawnSync('git', ['-C', PACKAGE, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 })
+        if (r.status !== 0) throw new Error(`N1_RUN_REV: git ${args.join(' ')}: ${r.stderr}`)
+        return r.stdout
+      }
+      const commit = git('rev-parse', '--verify', `${runRev}^{commit}`).trim()
+      for (const out of [git('diff', '--name-only', '--relative', '-z', commit, '--', '.'), git('ls-files', '--others', '--exclude-standard', '-z', '--', '.')]) {
+        for (const f of out.split('\0')) if (f !== '') movedFiles.add(f)
+      }
+      runSource.rev = commit
+    }
+    const movedOf = (path: string): boolean => runSource?.rev !== undefined
+      && (movedFiles.has(path) || movedFiles.has(join(dirname(path), 'end.toml')))
     const waived = new Set(flows.flatMap(([, f]) => f.waiver ?? []).filter(w => w.check === 'expectation').map(w => w.program))
     const answerOf = (p: Program): 'ticket' | 'open' | 'no-record' | 'decided' | 'differs' =>
       p.end.key === 'unsupported' || waived.has(p.path) || verdictOf.get(p.path) === 'agree-incomplete' ? 'ticket'
@@ -948,9 +971,11 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
         },
         implementationChecks: Object.fromEntries(CHECK_LEGS.map(k => [k, withLeg(k)])),
         expectation: (() => {
-          const out: Record<string, number | string[]> = { holds: 0, 'does-not-hold': 0, waived: 0, inconclusive: 0, unmeasured: 0, doesNotHold: [] }
+          const out: Record<string, number | string[] | Record<string, string>> = { holds: 0, 'does-not-hold': 0, waived: 0, inconclusive: 0, unmeasured: 0, doesNotHold: [], moved: [], programs: {} }
           for (const p of cases) {
             const v = expectationOf.get(p.path)
+            ;(out.programs as Record<string, string>)[p.path] = v ?? 'unmeasured'
+            if (movedOf(p.path)) (out.moved as string[]).push(p.path)
             if (v === undefined) { (out.unmeasured as number)++; continue }
             ;(out[v] as number)++
             if (v === 'does-not-hold') (out.doesNotHold as string[]).push(p.path)
@@ -1069,8 +1094,13 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
           rowsSomeWaived: col(d => ((d.expectation as Obj).waived as number) > 0),
           rowsSomeInconclusive: col(d => ((d.expectation as Obj).inconclusive as number) > 0),
           rowsSomeUnmeasured: col(d => ((d.expectation as Obj).unmeasured as number) > 0),
+          rowsSomeMoved: col(d => ((d.expectation as Obj).moved as string[]).length > 0),
           programs: Object.fromEntries(EXPECTATIONS.map(v => [v, [...expectationOf.values()].filter(x => x === v).length])),
+          programsMoved: programs.filter(p => movedOf(p.path)).length,
         },
+        // Every program of the corpus: its verdict (`unmeasured` where the document holds none) and,
+        // with N1_RUN_REV, whether its end moved since the run.
+        programs: Object.fromEntries(programs.map(p => [p.path, { verdict: expectationOf.get(p.path) ?? 'unmeasured', ...(runSource!.rev === undefined ? {} : { moved: movedOf(p.path) }) }])),
       } as unknown as Json,
       implementationChecks: { note: 'krust-direct and kcore, implementations under decision: a check of each against kore.k, no evidence of K\'s meaning; counted toward no ruling and not toward complete', counts: Object.fromEntries(CHECK_LEGS.map(k => [k, checkCounts(k)])) } as unknown as Json,
       counts: { columns, programs: { programs: programCounts.programs, citing: programCounts.citing, citingNothing: programCounts.citingNothing.length, unparsed: programCounts.unparsed.length, answers: programCounts.answers }, claimsHeldNowhere: claimsHeldNowhere.length, casePlan: casePlan === null ? null : casePlan.counts as Json },
