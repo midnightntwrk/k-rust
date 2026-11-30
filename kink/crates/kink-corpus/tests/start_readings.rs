@@ -119,7 +119,22 @@ fn a_program_a_macro_expands_carries_the_macro_rules_reading_into_its_runs() {
     // Default mode: every leaf of the program's run records the reading; the control's none.
     let default = leaves(&loaded, &compiled, &lit, ReadingModeArg::Default);
     assert!(!default.is_empty());
-    assert!(default.iter().all(names_reading), "{default:#?}");
+    // The reading is decided (its row's default), so the run takes it and goes on: its leaves
+    // record it beside the start counter's, and none is an open point.
+    assert!(
+        default
+            .iter()
+            .all(|leaf| leaf.halt != HaltClass::Indeterminate
+                && leaf
+                    .readings
+                    .iter()
+                    .any(|reading| reading.contains("t435-literal-rule-view"))
+                && leaf
+                    .readings
+                    .iter()
+                    .any(|reading| reading.contains("t439-kompiled-start"))),
+        "{default:#?}"
+    );
     let control = leaves(&loaded, &compiled, &plain, ReadingModeArg::Default);
     assert!(!control.is_empty());
     assert!(!control.iter().any(names_reading), "{control:#?}");
