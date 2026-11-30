@@ -241,8 +241,10 @@ impl std::error::Error for KoreKFloatRefusal {}
 pub fn kore_k_float_text(token: &str) -> Result<String, KoreKFloatRefusal> {
     use KoreKFloatRefusal as Refused;
     let unreadable = Refused::Unreadable;
-    // An above-range literal's own rational, written in full. No size bound: K's text bounds no
-    // literal's exponent, so a huge one meets the run's memory or time bound, not a refusal.
+    // An above-range literal's own rational, written in full. The writing adds no size bound: K's
+    // text bounds no literal's exponent, so a huge one meets the run's memory or time bound, not a
+    // refusal. (The reading before it, `Other::plan` and `Other::remote`, still declines digits
+    // beyond MAX_FLOAT_CANONICAL_BITS and a decimal exponent of more than 20 digits.)
     let above_range = |other: &Other<'_>| {
         let Magnitude::Finite { digits, exponent } = &other.magnitude else {
             unreachable!("an above-range literal is finite")

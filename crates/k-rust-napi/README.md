@@ -468,7 +468,9 @@ a Float literal names (`k_rust_domain::kore_k_float_text`: its exact decimal exp
 suffix `pNxM`, `1.5e3` giving `1500.0p53x11`) as `{ text }`, or `{ refused, reason }` with
 `refused` one of `nan`, `infinity` and `unreadable`; it never throws. An above-range literal is a
 `text` too: its own rational's exact decimal, unrounded, and `pNxM` (`1.0e39f` gives `1` and 39
-zeros, then `.0p24x8`), with no size bound, so a huge exponent meets the process's memory bound.
+zeros, then `.0p24x8`); writing it adds no size bound, so a huge exponent meets the process's
+memory bound (the reading still declines a literal beyond `MAX_FLOAT_CANONICAL_BITS`, or with a
+decimal exponent of more than 20 digits, as `unreadable`).
 
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher

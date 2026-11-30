@@ -9,8 +9,10 @@ use serde_json::json;
 
 /// [`k_rust_domain::kore_k_float_text`] of `literal` (a Float `\dv`'s string, suffix included) as
 /// JSON: `{"text": T}` with kore.k's spelling `T` of the value the literal names (for a literal
-/// above its format's range, its own rational's exact decimal, unrounded, and `pNxM`; that text
-/// has no size bound, so a huge exponent meets the process's memory bound), or
+/// above its format's range, its own rational's exact decimal, unrounded, and `pNxM`; writing it
+/// adds no size bound, so a huge exponent meets the process's memory bound, though the reading
+/// still declines a literal beyond `MAX_FLOAT_CANONICAL_BITS` or with a decimal exponent of more
+/// than 20 digits as `"unreadable"`), or
 /// `{"refused": K, "reason": R}` when it writes none, `K` one of
 /// - `"nan"`: a NaN, left raw, since one text would erase a computed NaN's sign (the open point
 ///   `float-nan-sign-after-negation`, decided `rest`);
