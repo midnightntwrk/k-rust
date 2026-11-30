@@ -13,6 +13,11 @@
 //                         three re-recorded live on their K-shaped texts (lane LLVMFIX, 2026-11-29,
 //                         binding 9bca8260cf, main 632877e974): the backend's replies are as before
 //                         (c320's byte for byte; c7 and c321 now carry the run's guard and stack);
+//   c57, c58              recorded live (LLVM_DIRECT_RECORD, 2026-11-30, lane ADAPTCF-LLVM, the
+//                         prebuilt binding .node of the main checkout dated 2026-11-29 17:23, LLVM
+//                         backend 0.1.140) on c57-h3-keq-literals-apart and
+//                         c58-h3-keq-ctors-apart: kseq and dotk declared with no attributes, run
+//                         with their own declarations after step 0b's alignment;
 //   c712                  recorded live the same way on c712-req-judged-after-empty: the matching
 //                         step exits 0 and llvm-kompile dies by SIGSEGV (exit 139);
 //   codegen-aborted       hand-written from kink's bisection log on c320's text with its facts left
@@ -36,7 +41,7 @@ import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
-  HYPOTHESIS, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, ReplayBackend, runCrashed, runLeg, runSignalled,
+  HYPOTHESIS, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
   RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
   type Answer, type Binding, type BuildReply, type Form, type RunReply, type ShapeQueries, type Transcript,
 } from "./llvm-direct.mts";
@@ -56,8 +61,9 @@ const transcript = (name: string) => JSON.parse(fs.readFileSync(path.join(fixtur
 
 const control = (id: string) => {
   const dir = path.join(native, "controls", id);
-  const end = Bun.TOML.parse(fs.readFileSync(path.join(dir, "end.toml"), "utf8")) as { module: string; end: { finals: string[] }[] };
-  return { def: fs.readFileSync(path.join(dir, `${id}.kore`), "utf8"), pgm: fs.readFileSync(path.join(dir, "start.kore"), "utf8"), module: end.module, finals: end.end[0].finals };
+  // An open end (c321 since 75efc311cf) states its finals under the decided defaults, `default_end`.
+  const end = Bun.TOML.parse(fs.readFileSync(path.join(dir, "end.toml"), "utf8")) as { module: string; end: { finals?: string[] }[]; default_end?: { finals?: string[] } };
+  return { def: fs.readFileSync(path.join(dir, `${id}.kore`), "utf8"), pgm: fs.readFileSync(path.join(dir, "start.kore"), "utf8"), module: end.module, finals: (end.end[0].finals ?? end.default_end?.finals)! };
 };
 const c320 = control("c320-floatslice-values");
 const c7 = control("c7-t425-disjoint");
@@ -122,6 +128,15 @@ describe("a final answer", () => {
     expect(sameCell(cell(answer), written(c321))).toBe(true);
   });
 
+  test("c57, c58: texts declaring kseq and dotk with no attributes run with their own declarations and give the written end", async () => {
+    for (const [id, name] of [["c57-h3-keq-literals-apart", "c57"], ["c58-h3-keq-ctors-apart", "c58"]]) {
+      const c = control(id);
+      const answer = await replay(c, transcript(name));
+      expect(sameCell(cell(answer), written(c))).toBe(true);
+      if (answer.end === "final") expect(answer.metrics?.["llvm-prelude-attributes-aligned"]).toBe(2);
+    }
+  });
+
   test("acceptance is never the matching step's exit status: codegen built the interpreter", async () => {
     const t = transcript("c320");
     (t[0].reply as BuildReply).matching = { exit: 1, log: "a matching failure" };
@@ -174,6 +189,49 @@ describe("step 0: the text's form", () => {
     if (answer.end === "could-not-apply") expect(answer.reason).toContain("already declares SortKItem");
   });
 
+  test("step 0b: a case's kseq and dotk with attributes LLVM does not read get the prelude's list and are reused (c57, c930, t224)", () => {
+    for (const [dir, keys] of [["controls/c57-h3-keq-literals-apart", [[], []]], ["controls/c930-kdnank-nan-spelling-keq", [[], []]], ["../texts/t224-all-path-alias", [["constructor", "functional"]]]] as const) {
+      const id = path.basename(dir);
+      const def = fs.readFileSync(path.join(native, dir, `${id}.kore`), "utf8");
+      const form = formRewrites(binding, def, []) as Form;
+      expect("end" in form).toBe(false);
+      expect(form.aligned.map((a) => a.attributes)).toEqual(keys);
+      expect(formMetrics(form)["llvm-prelude-attributes-aligned"]).toBe(keys.length);
+      // The binding reused each aligned declaration: its signature is the prelude's.
+      for (const a of form.aligned) expect(form.prelude.some((s) => s.kind === "reused" && s.name === a.name)).toBe(true);
+      // The text run declares kseq with the prelude's three keys, in its order.
+      const run = JSON.parse(binding.parseKoreDefinitionNative(form.text).toJson()).definition.modules[0].sentences as { tag: string; name?: string; attributes: { name?: string }[] }[];
+      expect(run.find((s) => s.tag === "Symbol" && s.name === "kseq")!.attributes.map((a) => a.name)).toEqual(["constructor", "functional", "injective"]);
+    }
+  });
+
+  test("step 0b: a kseq that LLVM would read otherwise (a function) is not aligned, and the binding's refusal stands", () => {
+    const c57 = control("c57-h3-keq-literals-apart");
+    const json = JSON.parse(binding.parseKoreDefinitionNative(c57.def).toJson()).definition.modules[0];
+    const index = (json.sentences as { tag: string; name?: string }[]).findIndex((s) => s.tag === "Symbol" && s.name === "kseq");
+    const fn = binding.replaceKoreAttributesNative(c57.def, [{ module: json.name, index, attributes: JSON.stringify([{ tag: "App", name: "function", sorts: [], args: [] }]) }]);
+    const answer = formRewrites(binding, fn, []) as Answer;
+    expect(answer.end).toBe("could-not-apply");
+    if (answer.end === "could-not-apply") expect(answer.reason).toContain("already declares kseq");
+  });
+
+  test("step 0b: SortKItem or SortK declared with a key LLVM reads as its category stays refused, the reason naming it (c110, c111, c360, c625)", () => {
+    for (const [id, says] of [
+      ["c110-guard-set-concat-overlap", 'SortKItem (sentence 1 of module C110-GUARD-SET-CONCAT-OVERLAP) carries hook "INT.Int"'],
+      ["c111-guard-hookless-items", "SortKItem (sentence 1 of module C111-GUARD-HOOKLESS-ITEMS) carries hasDomainValues"],
+      ["c360-tokslice-hookless-value", "SortK (sentence 1 of module C360-TOKSLICE-HOOKLESS-VALUE) carries hasDomainValues"],
+      ["c625-keq-k-sort-hook", 'SortK (sentence 1 of module C625-KEQ-K-SORT-HOOK) carries hook "K.K"'],
+    ]) {
+      const c = control(id);
+      const answer = formRewrites(binding, c.def, [c.pgm]) as Answer;
+      expect(answer.end).toBe("could-not-apply");
+      if (answer.end !== "could-not-apply") continue;
+      expect(answer.class).toBe("adapter-refused");
+      expect(answer.reason).toContain(says);
+      expect(answer.reason).toContain("which LLVM reads as that sort's category");
+    }
+  });
+
   test("step 0i: the named identities apply where a8 admitted them, each listed by name at its DEF position, and nowhere on c320 or c7", () => {
     for (const c of [c320, c7]) {
       const form = formRewrites(binding, c.def, [c.pgm]) as Form;
@@ -199,6 +257,56 @@ describe("step 0: the text's form", () => {
     const c95 = control("c95-alias-validity-undecided");
     const kept = formRewrites(binding, c95.def, ["fix{}(Lbla{}())"]) as Form;
     expect(kept.identities).toEqual([]);
+  });
+});
+
+describe("the request: what the adapter cannot ask the backend is adapter-refused, never rejected", () => {
+  // Each case's DEF, PGM and MODULE as its kore-k.toml names them (TOML structure only).
+  const request = (dir: string) => {
+    const at = path.join(native, dir);
+    const doc = Bun.TOML.parse(fs.readFileSync(path.join(at, "kore-k.toml"), "utf8")) as { inputs: { DEF: { $file: string }; PGM: { $file: string }; MODULE: string } };
+    return { def: fs.readFileSync(path.join(at, doc.inputs.DEF.$file), "utf8"), pgm: fs.readFileSync(path.join(at, doc.inputs.PGM.$file), "utf8"), module: doc.inputs.MODULE };
+  };
+  const refusalOf = (dir: string) => {
+    const r = request(dir);
+    return requestRefusal(binding, binding.parseKoreDefinitionNative(r.def), r.module, r.pgm);
+  };
+  test("c82 (MODULE names no module), n23-dup-module (MODULE declared twice) and t463 (PGM does not read) are adapter-refused, saying which", () => {
+    for (const [dir, says] of [
+      ["controls/c82-mainmod-t462-module-absent", "names none of DEF's modules"],
+      ["../malformed/n23-dup-module", "names 2 of DEF's modules"],
+      ["../texts/t463-start-not-valid-pattern", "PGM does not read against module T463-START-NOT-VALID-PATTERN"],
+    ]) {
+      const answer = refusalOf(dir);
+      expect(answer?.end).toBe("could-not-apply");
+      if (answer?.end !== "could-not-apply") continue;
+      expect(answer.class).toBe("adapter-refused");
+      expect(answer.reason.startsWith(`${ADAPTER_REFUSED} no request can be formed: `)).toBe(true);
+      expect(answer.reason).toContain(says);
+    }
+  });
+
+  test("an invalid DEF is no reason of the adapter's: t412 and n22 form a request (the backend is asked)", () => {
+    for (const dir of ["../texts/t412-ill-sorted-application", "../malformed/n22-ill-unimported"]) {
+      expect(binding.parseKoreDefinitionNative(request(dir).def).validity()).not.toBeNull();
+      expect(refusalOf(dir)).toBeNull();
+    }
+  });
+
+  test("a text of two modules is refused at step 0b with the reason that no text the adapter writes keeps MODULE's meaning (n22)", () => {
+    const answer = formRewrites(binding, request("../malformed/n22-ill-unimported").def, []) as Answer;
+    expect(answer.end).toBe("could-not-apply");
+    if (answer.end === "could-not-apply") {
+      expect(answer.class).toBe("adapter-refused");
+      expect(answer.reason).toContain("DEF has 2 modules");
+      expect(answer.reason).toContain("kore_definition::add_module");
+    }
+  });
+
+  test("a PGM that is no KORE pattern is adapter-refused; a valid request is not", () => {
+    const object = binding.parseKoreDefinitionNative(c320.def);
+    expect(requestRefusal(binding, object, c320.module, "(")?.end).toBe("could-not-apply");
+    expect(requestRefusal(binding, object, c320.module, c320.pgm)).toBeNull();
   });
 });
 
@@ -346,12 +454,13 @@ describe("codegen's refusal and no answer", () => {
     const t412 = { def: fs.readFileSync(path.join(t412Dir, "t412-ill-sorted-application.kore"), "utf8"), module: "T412-ILL-SORTED-APPLICATION" };
     const invalid = binding.parseKoreDefinitionNative(t412.def);
     expect(invalid.validity()).not.toBeNull();
-    // c320's run, with PGM read as written and every final given t412's violation (FinalUnread);
-    // DEF's validity is t412's (invalid) or c320's own (valid).
+    // c320's run, with PGM read as written (the request's check and step 1) and every final given
+    // t412's violation (FinalUnread); DEF's validity is t412's (invalid) or c320's own (valid).
     const valid = binding.parseKoreDefinitionNative(c320.def);
     let calls = 0;
     const stub = (validity: () => string | null) => ({
-      patternViolation: (m: string, j: string, s?: string) => (calls++ === 0 ? valid.patternViolation(m, j, s) : JSON.stringify({ sort: null, violation: { condition: "ArgumentSort" } })),
+      moduleNames: () => valid.moduleNames(),
+      patternViolation: (m: string, j: string, s?: string) => (calls++ < 2 ? valid.patternViolation(m, j, s) : JSON.stringify({ sort: null, violation: { condition: "ArgumentSort" } })),
       normalizeEnd: (s: string, f: string[]) => valid.normalizeEnd(s, f),
       toJson: (p?: boolean) => valid.toJson(p),
       validity,
