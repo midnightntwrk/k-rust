@@ -87,14 +87,32 @@ What this control kills. t396-constructors-for-sort-taken (MUTATIONS.toml) state
 whatever sentences stand, and with it the no-model check (kore.k section 3, case (c)) gives
 nomodel("kk:t100-ctor-unit"), not this end. c's apart fact against another symbol is never asked
 here, c being the one symbol of S that carries constructor{}().
+t400's point under the decided t396 reading (T400SWEEP, k-rust-a8's open-set test of 2026-11-30).
+Above, the conditioned list rests on c and x one element each, which under t400's default one-value
+the written axioms state and the reading states as well. Under at-least-one, t396 held at
+constructors-unless-equated, the at-most part of each written one-value axiom is an erratum (t400
+[ruling.kore] (1), (4)): the unit law still makes e() one element (c(u1, u2) is u1 and u2 for u1,
+u2 of e(), as above), but x and the c-terms at elements other than e()'s may be several, and x is
+the rule's result. Two models with the same carrier {0, 1, 2, 3} and the same symbols, e = {0},
+r = {2}, x = {1, 3}, c(u, 0) = c(0, u) = {u} at every u (the law) and c(y, z) = {2} at every y and z
+of {1, 2, 3}: the start c(x, x) is {2}, which is c(r, x)'s element; in one 2 steps to 1 alone, in the
+other to 3 alone, and nothing else steps. Each satisfies every kept sentence: the at-least parts, r
+apart from x, the unit law, the rewrite axiom (2 has a successor in x) and the closure; no sentence
+states c's injectivity under the reading. Neither 1 nor 3 is c(r, x)'s, so the finals are {1} in
+one and {3} in the other, while every pattern without \next or \rewrites denotes the same set in
+both; the list above denotes {1, 3} in both (its first final nothing, its second x). So under
+at-least-one t423 (7)'s limit is met and no end of t423 (5)'s kind exists; two assignments differing
+only at t400 give different ends, so t400's point bears beside t396's, and the default end is taken
+under one-value too. Under constructors-for-sort and no-confusion the end is nomodel under both
+readings of t400 (above), so that t400 bears is shown at the decided t396 reading alone.
 '''
 
 [[end]]
-open = "kk:t396-ctor-attribute-alone"
+open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = [
   '''\and{SortS{}}(Lblc{}(Lblx{}(), Lblx{}()), \not{SortS{}}(Lblc{}(Lblr{}(), Lblx{}())))''',
   '''\and{SortS{}}(Lblx{}(), \not{SortS{}}(Lblc{}(Lblr{}(), Lblx{}())), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(Lblr{}(), Lblx{}()), Lblc{}(Lblx{}(), Lblx{}()))))''',
 ]
-defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
