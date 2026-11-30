@@ -30,7 +30,7 @@ use std::{
 
 /// The root of k-rust's repository, which holds `docs/fuzzing.md` and `kink/`.
 fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    kink_patch::repo::repo_root().to_path_buf()
 }
 
 fn guide() -> String {

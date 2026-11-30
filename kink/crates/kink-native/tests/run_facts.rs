@@ -12,7 +12,7 @@ mod support;
 #[path = "../../../testdata/k/passage.rs"]
 mod passage;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use k_rust::backend::{
@@ -39,7 +39,7 @@ type Record = (
 );
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    kink_patch::repo::kink_root()
 }
 
 fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
@@ -55,10 +55,7 @@ fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
 /// name).
 fn fixture(name: &str) -> (ValidatedDefinition, String) {
     let module = name.to_ascii_uppercase();
-    let loaded = support::load_path(
-        &Path::new(support::DIR).join(format!("a1/{name}.k")),
-        &module,
-    );
+    let loaded = support::load_path(&support::dir().join(format!("a1/{name}.k")), &module);
     let side = NativeValidator::bind(loaded, CompileOptions::default())
         .compile_baseline()
         .unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -679,7 +676,7 @@ fn the_run_facts_carry_the_short_circuit_readings_as_recorded() {
     use k_rust::backend::{ReadingOutcomeOutput, ResultModalityOutput, ShortCircuitReadingOutput};
     use kink_native::execution::RecordedRun;
     on_a_big_stack(|| {
-        let loaded = support::load_path(&Path::new(support::DIR).join("r0c/scrhs.k"), "SCRHS");
+        let loaded = support::load_path(&support::dir().join("r0c/scrhs.k"), "SCRHS");
         let side = NativeValidator::bind(loaded, CompileOptions::default())
             .compile_baseline()
             .unwrap();

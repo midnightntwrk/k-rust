@@ -160,7 +160,7 @@ const REPRESENTATION: &[(&str, &str)] = &[
 ];
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    kink_patch::repo::kink_root()
 }
 
 /// The census rows pinned for a fixture: its findings as (class, symbol), empty for Natural;

@@ -633,6 +633,28 @@ KRUST_GATE_Z3=system with-z3-static-5.3.3 kink/scripts/kink-tier.py inputs --cha
 It reads `git diff --name-only REV...HEAD` (or takes paths: `inputs PATH...`), prints the sets those paths trigger, and runs the union of their terms in one nextest run of the fixed packages kink-native, kink-patch, kink-flow and kink-campaign (a smaller set unifies other features and rebuilds), with `--run-ignored all` when a kink-tier term is among them; `--dry-run` prints the command alone and `inputs --list` prints the sets.
 `kink-tier.py lint` fails on a trigger that matches no tracked file and on a term that matches no test, so a renamed or moved test cannot silently leave its set.
 
+### Sharing one build across checkouts: `KINK_REPO_ROOT`
+
+kink's tests read every repository file (the corpus, fixtures, K texts, documents) at run time from one root, `kink_patch::repo::repo_root()`: `KINK_REPO_ROOT` when it is set, else the checkout the test binary was built in.
+The first read of a process prints `kink root: <path> (from KINK_REPO_ROOT|manifest)` to stderr.
+So one build of the kink test binaries can serve several landing worktrees whose differences are only files the tests read: build once, then run the binaries with `KINK_REPO_ROOT` set to each worktree's root.
+
+A shared build is keyed by its source digest, which kink-patch's build script records when the build sets `KINK_BUILD_SOURCE_DIGEST=1` (`kink/crates/kink-patch/build/source_digest.rs`): a 128-bit FNV-1a over every crate directory of `crates/`, `kink/crates/` and the path dependencies kink has elsewhere (`krs/crates/krs-unparse`), except their `tests`, `examples` and `benches` and their README and license files; the `.rs` files of the kink crates' `tests` and of `kink/testdata`; the workspace `Cargo.toml`, `Cargo.lock` and `.cargo/config.toml`; and the registry's inputs (`kcore/open-points.toml` and every `entry.toml` of `krs/semantics/kore/texts`).
+A test binary accepts `KINK_REPO_ROOT` only when that checkout's digest, computed once per process, equals the recorded one, and panics with both digests otherwise; a build without `KINK_BUILD_SOURCE_DIGEST=1` records none and refuses every `KINK_REPO_ROOT`.
+The variable is opt-in because with it every hashed file is a rerun trigger of kink-patch's build script, so any edit there (a kink test included) rebuilds every kink crate.
+A test embeds a repository file with `include_str!` or `include_bytes!` only when the digest covers it (a crate's own sources and `reference` data); everything else goes through `repo_text`, `repo_bytes`, `kink_root` or `kink_crate` of `kink_patch::repo`, never `CARGO_MANIFEST_DIR`.
+
+Cargo itself rebuilds in another checkout (its fingerprints hold absolute paths), so the binaries travel as a nextest archive:
+
+```sh
+# once, in the checkout that builds:
+KINK_BUILD_SOURCE_DIGEST=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo nextest archive \
+  --locked -p kink-native -p kink-patch -p kink-flow -p kink-campaign --archive-file kink.tar.zst
+# in each landing worktree (from its root), against its own files:
+KINK_REPO_ROOT="$PWD" cargo nextest run --archive-file kink.tar.zst --workspace-remap "$PWD" \
+  --profile kink TERMS...
+```
+
 ## Retired tooling
 
 The earlier official-K "G-track",

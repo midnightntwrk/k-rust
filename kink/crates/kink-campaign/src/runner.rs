@@ -7794,7 +7794,7 @@ mod tests {
                 use kink_native::feasibility::LeafFeasibility;
                 let validator = NativeValidator::bind(
                     input_test_support::load_path(
-                        &std::path::Path::new(input_test_support::DIR).join("counter.k"),
+                        &input_test_support::dir().join("counter.k"),
                         "COUNTER",
                     ),
                     k_rust::kompile::CompileOptions::default(),
@@ -8085,7 +8085,7 @@ mod tests {
                 use kink_native::feasibility::LeafFeasibility;
                 let validator = NativeValidator::bind(
                     input_test_support::load_path(
-                        &std::path::Path::new(input_test_support::DIR).join("counter.k"),
+                        &input_test_support::dir().join("counter.k"),
                         "COUNTER",
                     ),
                     k_rust::kompile::CompileOptions::default(),
@@ -8692,10 +8692,7 @@ mod tests {
             .stack_size(16 * 1024 * 1024)
             .spawn(move || {
                 let validator = NativeValidator::bind(
-                    input_test_support::load_path(
-                        &std::path::Path::new(input_test_support::DIR).join(file),
-                        module,
-                    ),
+                    input_test_support::load_path(&input_test_support::dir().join(file), module),
                     k_rust::kompile::CompileOptions::default(),
                 );
                 let compiled = validator.compile_baseline().unwrap();
@@ -8749,7 +8746,7 @@ mod tests {
             .stack_size(64 * 1024 * 1024)
             .spawn(|| {
                 use input_test_support as support;
-                let dir = std::path::Path::new(support::DIR).join("r0c");
+                let dir = support::dir().join("r0c");
                 let compile = |file: &str| {
                     NativeValidator::bind(
                         support::load_path(&dir.join(file), "A12"),
@@ -8921,7 +8918,7 @@ mod tests {
         use kink_patch::{Edit, SelectionPolicy, SiteSelector, TermRef, derive_sites, select};
         let validator = NativeValidator::bind(
             input_test_support::load_path(
-                &std::path::Path::new(input_test_support::DIR).join("partialreq.k"),
+                &input_test_support::dir().join("partialreq.k"),
                 "TV01UNSAT",
             ),
             k_rust::kompile::CompileOptions::default(),
@@ -9182,8 +9179,7 @@ mod tests {
 
                 let plainq = NativeValidator::bind(
                     input_test_support::load_path(
-                        &std::path::Path::new(input_test_support::DIR)
-                            .join("../flow/findings/r3-plainq/spec.k"),
+                        &input_test_support::dir().join("../flow/findings/r3-plainq/spec.k"),
                         "PQ",
                     ),
                     k_rust::kompile::CompileOptions::default(),
@@ -9219,7 +9215,7 @@ mod tests {
         std::thread::Builder::new()
             .stack_size(64 * 1024 * 1024)
             .spawn(|| {
-                let dir = std::path::Path::new(input_test_support::DIR).join("overload");
+                let dir = input_test_support::dir().join("overload");
                 let validator = |file: &str| {
                     NativeValidator::bind(
                         input_test_support::load_path(&dir.join(file), "AW"),
@@ -9542,7 +9538,7 @@ mod tests {
             .stack_size(64 * 1024 * 1024)
             .spawn(|| {
                 use input_test_support as support;
-                let dir = std::path::Path::new(support::DIR).join("overload");
+                let dir = support::dir().join("overload");
                 let validator = |file: &str| {
                     NativeValidator::bind(
                         support::load_path(&dir.join(file), "TICK"),
@@ -9752,8 +9748,7 @@ mod tests {
                     use kink_patch::{Edit, TermRef};
                     let validator = NativeValidator::bind(
                         input_test_support::load_path(
-                            &std::path::Path::new(input_test_support::DIR)
-                                .join("symbolic-claim-survivor.k"),
+                            &input_test_support::dir().join("symbolic-claim-survivor.k"),
                             "SYMPARTIAL",
                         ),
                         k_rust::kompile::CompileOptions::default(),
@@ -10521,7 +10516,7 @@ mod tests {
                 .spawn(|| {
                     let validator = NativeValidator::bind(
                         input_test_support::load_path(
-                            &std::path::Path::new(input_test_support::DIR).join("counter.k"),
+                            &input_test_support::dir().join("counter.k"),
                             "COUNTER",
                         ),
                         k_rust::kompile::CompileOptions::default(),

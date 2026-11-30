@@ -23,7 +23,7 @@ use std::{
 
 /// A private copy of `testdata/k/overload` for one test.
 fn fixture(test: &str) -> PathBuf {
-    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/overload");
+    let from = kink_patch::repo::kink_root().join("testdata/k/overload");
     let to = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("kink-flow-cross-cause-{}", std::process::id()))
         .join(test);

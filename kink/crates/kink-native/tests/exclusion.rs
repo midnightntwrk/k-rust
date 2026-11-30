@@ -9,7 +9,7 @@ mod support;
 mod passage;
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use k_rust::backend::{Backend, BackendOptions};
@@ -36,7 +36,7 @@ use kink_native::step_events::ObservationDecider;
 use kink_native::{NativeValidator, ValidatedDefinition};
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    kink_patch::repo::kink_root()
 }
 
 fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
@@ -58,10 +58,7 @@ fn r0b(name: &str) -> (ValidatedDefinition, String) {
 /// upper-cased name).
 fn fixture(dir: &str, name: &str) -> (ValidatedDefinition, String) {
     let module = name.to_ascii_uppercase();
-    let loaded = support::load_path(
-        &Path::new(support::DIR).join(format!("{dir}/{name}.k")),
-        &module,
-    );
+    let loaded = support::load_path(&support::dir().join(format!("{dir}/{name}.k")), &module);
     let side = NativeValidator::bind(loaded, CompileOptions::default())
         .compile_baseline()
         .unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -2009,7 +2006,7 @@ fn toy_table() -> k_rust_hooks::HookTable {
 /// and its encoded main module.
 fn provided_fixture() -> (ValidatedDefinition, String) {
     let module = "PROVIDED".to_owned();
-    let loaded = support::load_path(&Path::new(support::DIR).join("hm/provided.k"), &module);
+    let loaded = support::load_path(&support::dir().join("hm/provided.k"), &module);
     let options = CompileOptions {
         hook_namespaces: Some(
             k_rust::kompile::CompilationBackend::Rust.admitted_hook_namespaces(["TOY"]),
@@ -4046,8 +4043,7 @@ fn chain(cause: &ShortCircuitCause) -> Vec<(String, String)> {
 
 /// The 1-based line of `fixture` (`testdata/k/<dir>/<name>.k`) that holds `text`.
 fn line_of(dir: &str, name: &str, text: &str) -> u32 {
-    let source =
-        std::fs::read_to_string(Path::new(support::DIR).join(format!("{dir}/{name}.k"))).unwrap();
+    let source = std::fs::read_to_string(support::dir().join(format!("{dir}/{name}.k"))).unwrap();
     let index = source
         .lines()
         .position(|line| line.contains(text))
@@ -5494,7 +5490,7 @@ mod kink_tier {
                 assert_eq!(exclusion, None, "{name}");
             }
             let loaded = support::load_path(
-                &Path::new(support::DIR).join("runlist/simple-untyped.md"),
+                &support::dir().join("runlist/simple-untyped.md"),
                 "SIMPLE-UNTYPED",
             );
             let side = NativeValidator::bind(loaded, CompileOptions::default())
@@ -5529,10 +5525,7 @@ fn a_refuted_remainder_below_a_merged_state_is_read_on_the_state_set() {
     use kink_native::execution::{ResultModality, ResultRun};
     on_a_big_stack(|| {
         for (module, record) in [("REMAINDER", false), ("REMAINDER-RECORD", true)] {
-            let loaded = support::load_path(
-                &Path::new(support::DIR).join("stateset/remainder.k"),
-                module,
-            );
+            let loaded = support::load_path(&support::dir().join("stateset/remainder.k"), module);
             let side = NativeValidator::bind(loaded, CompileOptions::default())
                 .compile_baseline()
                 .unwrap_or_else(|e| panic!("{module}: {e}"));
@@ -5725,10 +5718,7 @@ fn a_state_set_with_converging_undefined_leaves_is_excluded_as_its_path_set() {
 fn a_vacuous_remainder_below_a_merged_state_excludes_neither_run() {
     use kink_native::execution::{ResultModality, ResultRun};
     on_a_big_stack(|| {
-        let loaded = support::load_path(
-            &Path::new(support::DIR).join("stateset/remainder.k"),
-            "REMAINDER",
-        );
+        let loaded = support::load_path(&support::dir().join("stateset/remainder.k"), "REMAINDER");
         let side = NativeValidator::bind(loaded, CompileOptions::default())
             .compile_baseline()
             .unwrap();
@@ -5834,8 +5824,7 @@ fn known_gap_a_pd_claim_false_at_a_narrowed_symbolic_instance_is_not_excluded() 
                 Some(Exclusion::ContradictedClaim),
             ),
         ] {
-            let loaded =
-                support::load_path(&Path::new(support::DIR).join("stateset/rpd.k"), module);
+            let loaded = support::load_path(&support::dir().join("stateset/rpd.k"), module);
             let side = NativeValidator::bind(loaded, CompileOptions::default())
                 .compile_baseline()
                 .unwrap_or_else(|e| panic!("{module}: {e}"));

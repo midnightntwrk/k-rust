@@ -3720,7 +3720,7 @@ fn jobs_flow(
     implementations: &str,
     scripts: &[(&str, String)],
 ) -> PathBuf {
-    let flow = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/unobservable");
+    let flow = kink_patch::repo::kink_root().join("testdata/flow/unobservable");
     let dir = std::env::temp_dir().join(format!(
         "kink-flow-compare-jobs-{}-{name}",
         std::process::id()

@@ -80,7 +80,7 @@ mod kink_tier {
     const PERMUTED: &str = "open-two";
 
     fn fixtures() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/answers-k9")
+        kink_patch::repo::kink_root().join("testdata/answers-k9")
     }
 
     fn recut() -> bool {
