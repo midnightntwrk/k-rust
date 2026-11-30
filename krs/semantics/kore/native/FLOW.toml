@@ -205,6 +205,9 @@ reason = "the ruling refuses a start that is no valid pattern in the module's sc
 # T332READ: kore.k's matcher inverts dblInt at an injected integer (kore.k section 3b, ovlInvRecord; section 4,
 # rules t332-overload-preimage and t332-terms-only) and both controls reach their ends, {done(0)} and
 # c1940's default {done(1)}, measured by krust krun of the branch's kore.k and answer.ts --expect (2026-11-30).
+# Nor do T332FIX's c2136-t332fix-q-at-unnamed-int (a Q-pattern against inj(g()), section 5b's
+# conditioned end, strict) and c2137-t332fix-odd-rest-splits (c1940 without Pgm's no-junk sentence,
+# {done(1)}, t332-rest-taken's killer): both reach their ends, measured the same way (2026-11-30).
 
 # A sentence no reader takes beside the split (SPLITGATE2, k-rust-a8's ruling (B) of 2026-11-30):
 # since rule t423-condnf-unread kore.k keeps the ticket where a stated sentence it does not read

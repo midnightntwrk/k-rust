@@ -2786,7 +2786,12 @@ module KORE-NATIVE
   // Under t332's rest the no-junk sentence is read and taken to state nothing of the element at
   // issue, which is that reading; nothing is left unread by it. Not covered: a Q-pattern against a
   // term other than an injected literal (ovlCaseBy's invOff), whose verdict is the match's general
-  // rule's, where both sentences could still bear.
+  // rule's, where both sentences could still bear. There section 5b may split on the general rule's
+  // ticket, the sentences counted read. At an argument whose value the text leaves unnamed, as
+  // inj(g()) of a total g no equation names (control c2136-t332fix-q-at-unnamed-int), the sentences
+  // bear without deciding the fact (they make it g()'s evenness) and the split is right. A term whose
+  // value they decide and that is no literal, as inj(2 *Int g()), was not seen to reach the match:
+  // INT.mul at a non-literal operand answers KK-WAVE0-S2-HOOK-ARG first (T332FIX, 2026-11-30).
   syntax Set ::= ovlInvSens(List, List, Facts, Map, Map) [function, total, symbol(ovlInvSens)]   // to read, the stated sentences, the recorded facts, equations, equalities
   syntax Bool ::= ovlInvRead(Facts, List, Map, Map, KorePattern, List) [function, total, symbol(ovlInvRead)]   // the recorded facts, the stated sentences, equations, equalities, the sentence, its attributes
                 | ovlGenRead(Facts, KorePattern, KorePattern)          [function, total, symbol(ovlGenRead)]   // the recorded facts, a disjunct, the sentence

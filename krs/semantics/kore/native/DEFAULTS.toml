@@ -1132,7 +1132,8 @@ labels = ["KORE-NATIVE.t330-overload-equal", "KORE-NATIVE.t330-overload-equal-re
 # is matched by inverting the function's equation (narrow case: P(X) = c *Int X, c a non-zero literal);
 # where no injected integer is taken to the term, terms-only (every element of the sort an injected
 # integer, read from its no-junk sentence naming the constructor and the injection alone) makes it
-# apart. Alternative: rest, t332-rest-taken (c1940-kdv2-t332-odd-terms-only). Control of no reading:
+# apart. Alternative: rest, t332-rest-taken (c2137-t332fix-odd-rest-splits; at c1940 it answers a
+# ticket, Pgm's unread no-junk sentence keeping it unsplit). Control of no reading:
 # c1881 (run(inj(4)), {done(0)} under both); the departing column owise-at-every-integer is
 # t332-owise-at-every-integer-taken (c1881).
 [[default]]
