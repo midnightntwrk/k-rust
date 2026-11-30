@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c440-param-inj-step.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts SortS{} and SortT{}, the injection inj{From, To}(From) : To with sortInjection{}(),
@@ -16,6 +17,13 @@
 #   restriction keeps the instance. inj(b) is not in r's left side: a and b share no element (stated)
 #   and the injection is one-to-one, so inj(a) and inj(b) share none. It has no successor and is final
 #   (kk:t06-final-configuration). The end is {inj{SortS{}, SortT{}}(Lblb{}())}.
+#   The count of b (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). inj carries sortInjection{}(),
+#   so kk:t400-ctor-functional's test does not select it, and its subsort sentences bound it at each
+#   element, not b's count; b is selected. Under t400's at-least-one b's written one-value axiom keeps its
+#   at-least part alone, so b may denote {b1, b2} and inj(b) {inj(b1), inj(b2)}: the step reaches
+#   inj(b1) only in one model and both in another, so no pattern list gives the finals in every model,
+#   and the strict end is open on t400. Under one-value, the registry's decided default, the end is
+#   {inj(b)}, the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c440-param-inj-step.kore" }

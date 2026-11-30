@@ -38,6 +38,12 @@
 #   or a plus term (t100 (5)), so the end stays the list.
 #   Read as facts, the errata would make x and plus(x, x) apart (:28), and the end would be
 #   {plus(x, x)}: this control tells the errata left out from the errata read.
+#   Why kk:t400-ctor-functional does not part this end (a8, T400REGEN, 2026-11-30). Under its
+#   at-least-one reading .E's written one-value axiom keeps its at-least part alone, so .E's count is
+#   not bounded by that axiom; the unit laws bound it. With .E = {e1, e2}, the left unit law at X = e2
+#   gives plus(e1, e2) within {e2}, and the right unit law at X = e1 gives plus(e1, e2) within {e1}.
+#   So plus(e1, e2) is empty, which at-least-one's (2) forbids. So the theory forces .E to one element
+#   under either reading, and the second final's successor .E is that one element in every model.
 
 [inputs]
 DEF = { "$file" = "c99-kerr-t100-unit-unruled.kore" }

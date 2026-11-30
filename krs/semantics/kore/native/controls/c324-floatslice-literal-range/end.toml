@@ -33,11 +33,17 @@ What this control tells. The reading rest at t90 (mutation t90-out-of-range-lite
 gives the unnamed application c(abs(1.0e39f)); rest at abs-infinity (t143-abs-infinity-rest-taken)
 an unnamed application of abs in place of the token; a hook that does not read the literal as the
 infinity it names keeps the literal's ticket, KK-WAVE0-S2-FLOAT-RANGE.
+The count of the c-term (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). Under every
+reading of t90 and t143 abs(1.0e39f) is one datum v and go steps to c(v); under
+kk:t400-ctor-functional's at-least-one c's written one-value axiom keeps its at-least part alone, so
+c(v) may denote {e1, e2}: go's step reaches e1 only in one model and both in another, so no pattern
+list gives the finals in every model, and t400 joins the open set. Under one-value, the registry's
+decided default, the default end is the one above.
 '''
 
 [[end]]
-open = ["kk:t143-float-special-operands", "kk:t90-float-literal-forms"]
+open = ["kk:t143-float-special-operands", "kk:t90-float-literal-forms", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("Infinityp24x8"))']
-defaults = { float-literal-above-range = "overflow-to-infinity", float-abs-infinity = "abs-infinity" }
+defaults = { float-literal-above-range = "overflow-to-infinity", float-abs-infinity = "abs-infinity", constructor-term-value-count = "one-value" }
