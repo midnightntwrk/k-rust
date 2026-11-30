@@ -366,6 +366,7 @@ strict = false
 "kk:t741-kreflection-unparsekore#rest" = { status = "uncovered", waits_on = "NDHOOKS" }
 "kk:t764-array-sort#maps" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t764-array-sort#representations" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t764-array-sort#rest" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t775-kreflection-world#any-member" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t775-kreflection-world#closure-none" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t775-kreflection-world#rest" = { status = "uncovered", waits_on = "MUTCOV" }
