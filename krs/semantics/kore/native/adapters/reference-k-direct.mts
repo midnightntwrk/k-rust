@@ -18,16 +18,26 @@
 //           the init application; a native text's start as written; README.md, "Readings").
 //   MODULE  the module whose theory runs (CASE, or the native text's module).
 //
-// Rejected inputs. Before anything is rewritten or run, the request is read as an input, through
-// the binding: DEF must be a valid KORE definition (its validity(), kore-syntax.md's conditions),
-// MODULE must be declared exactly once in it (its moduleNames()), and PGM must read against MODULE
-// (patternViolation). A request that fails one states no program of the text: n21, n22, n26, n31
-// and n23-dup-module are no valid definitions, c82-mainmod-t462-module-absent names no module of
-// DEF, t463-start-not-valid-pattern's PGM is ill-sorted. That is the adapter's own observation of
-// the request, made before any backend runs, so the answer is `rejected` (definitionRefusal and programRefusal, below),
-// never a could-not-apply, which would say this leg cannot apply a program the text has. A DEF
-// the binding does not parse at all stays could-not-apply (adapter-refused): the parser's refusal
-// may be of a form it does not read, which is no observation that the text is invalid.
+// A text k-rust finds invalid. This leg reports what the reference backend observes, so k-rust's
+// own judgement of a text (the binding's validity(), kore-syntax.md's conditions) decides no answer
+// here, and the adapter never consults it: an answer read from it would be k-rust's verdict
+// recorded as the reference's, so that this leg agreed with krust and kore.k, which read the same
+// judgement, by construction, which is no evidence of either; and the backend is lenient on some
+// texts k-rust finds invalid (n24, n26). A text the binding parses is given to the backend as any
+// text is, and the backend's own load is its first verdict: a refusal is could-not-apply
+// backend-refused with its words, an acceptance runs on (n21, n22, n26, n31). Where step 0's
+// rewrites, which the backend needs to run the text as it is meant (below), stop on a text, the
+// server is still given DEF after the rewrites made before the refused one (each keeps DEF's
+// meaning, and 0c's hypothesis is never among them), only to load it: a refusal is
+// backend-refused, its words first, then the text it was given and step 0's reason; a load is
+// could-not-apply adapter-refused with the binding's reason, saying the server loads DEF, so that
+// the rewrite of the adapter's own, not the backend, stops the run. The adapter answers by itself
+// only where it can form no request at all, and then says so, adapter-refused, never as a verdict
+// of the backend: a DEF the binding does not parse (no MODULE, PGM or rewrite can be read on it);
+// a MODULE DEF does not declare exactly once (its moduleNames(): c82-mainmod-t462-module-absent
+// declares none, n23-dup-module twice), before any tool runs, since the server loads the theory
+// MODULE names; and, once the server has loaded DEF, a PGM that does not read against MODULE
+// (patternViolation: t463-start-not-valid-pattern), which is no state to give its simplify.
 //
 // The run (L2-DESIGN, "Rulings (a8, 2026-11-26)" and "Hold check"):
 //   0. DEF's form (a8, 2026-11-29, "Haskell answers on hand-written cases"). The server and
@@ -43,7 +53,9 @@
 //      requires-moved-first; one already so, requires-first), the same set since `\and` denotes
 //      intersection, which is commutative. Neither is a hypothesis about a backend: the text run
 //      means what DEF means. A rewrite the binding refuses (a `\rewrites` off an axiom's spine) or a text it
-//      cannot rewrite is could-not-apply with the binding's reason, resting on no start. The
+//      cannot rewrite stops step 0: the server is given DEF after the rewrites before it, only to
+//      load it, and the answer is its refusal or, where it loads, could-not-apply adapter-refused
+//      with the binding's reason (A text k-rust finds invalid, above), resting on no start. The
 //      reading of PGM, of the start and of each final against MODULE stays on DEF as given (both
 //      rewrites keep its symbols, sorts and meaning, so a pattern reads against one as against the
 //      other), and the request's DEF is what the evidence's `definition_sha256` names.
@@ -59,13 +71,15 @@
 //      anywhere, idem), are the evidence line's `left` and the metric form-free-constructors-left;
 //      those controls are KK-KSHAPE's (TICKETS.toml). A text it refuses (an unmarked symbol
 //      with an attribute it does not know, or a symbol to be marked that an axiom's \equals
-//      equates: c113-t407-not-meet-closed) is could-not-apply, adapter-refused, with the
-//      binding's reason, which names the sentence.
+//      equates: c113-t407-not-meet-closed) stops step 0 as above: the server is given DEF after
+//      0a and 0b, and where it loads, the answer is adapter-refused with the binding's reason,
+//      which names the sentence.
 //      The answer records the rewrites: a final's `metrics` counts them (formMetrics, reported by
 //      kink and compared by no view here), the reason of every other answer given after them ends
 //      with the same counts, and the evidence line (below) holds the lists in full.
-//   1. PGM is read by the binding (parseKoreNative) and against DEF's MODULE (patternViolation);
-//      one that does not read is rejected (Rejected inputs, above), as it is before step 0.
+//   1. PGM is read by the binding (parseKoreNative) and against DEF's MODULE (patternViolation),
+//      once the server has loaded DEF; one that does not read is could-not-apply adapter-refused
+//      (A text k-rust finds invalid, above).
 //   2. The start: the reference RPC server, the plain Haskell backend's kore-rpc over DEF (as
 //      step 0 rewrote it) and MODULE, `simplify` on PGM; its result is the start. The server is kore-rpc and not
 //      kore-rpc-booster because the booster's loader takes only definitions whose every symbol is
@@ -165,7 +179,8 @@
 //   could-not-apply      {"end": "could-not-apply", "reason": ..}, the reason starting with exactly
 //                        one prefix of REASON_PREFIXES, chosen by the phase that stopped the run,
 //                        never by reading a message: `backend-refused:` the server refused to load
-//                        DEF (it exited before it listened, with no memory bound reached) or an
+//                        DEF (it exited before it listened, with no memory bound reached; DEF as
+//                        step 0 rewrote it, or after the rewrites before one step 0 refused) or an
 //                        RPC error on PGM's simplify; `backend-internal-error:` kore-exec's report
 //                        of an internal error, the server's refusal of a solution of its own
 //                        backend's search as input (step 4), or the backend's two replies
@@ -173,22 +188,15 @@
 //                        `adapter-cannot-hold-constrained-final:` a
 //                        solution whose predicate is at another sort than the end's, which the
 //                        adapter has no means to write at it (step 3), described without KORE text;
-//                        `adapter-refused:` a DEF the binding does not parse, a form rewrite the
-//                        binding refuses (step 0), or a start that does not read against MODULE.
+//                        `adapter-refused:` where the adapter forms no request or its own rewrite
+//                        stops the run: a DEF the binding does not parse, a MODULE DEF does not
+//                        declare exactly once, a form rewrite the binding refuses (step 0) on a
+//                        DEF the server loads, a PGM or a start that does not read against MODULE.
 //                        After the prefix the backend's own message is kept raw: never read for
 //                        meaning, because only reading it could tell a refusal of an invalid text
 //                        from one of a form the backend does not take, and that would be a reading
 //                        of this adapter's own. The prefix's word, without its colon, is also the
 //                        answer's `class` member. could-not-apply splits nothing (landing 7);
-//   rejected             {"end": "rejected", "readings": [], "message": .., "refused": {"end":
-//                        "answerRefused"}}: a request that is no valid input (Rejected inputs,
-//                        above). `refused.end` is the flow's declared refused end of an invalid
-//                        text or of a request a valid text cannot answer (INPUT_REFUSED_END); no
-//                        `reason`, since this leg observes no reason of its own (the binding's
-//                        classification of the violation is k-rust's, not the backend's), and kink
-//                        compares a refusal's reason only where both sides state one. `message`
-//                        holds the binding's words, which kink never compares. No `assumes`: the
-//                        rejection is of the request as given, before any hypothesis is taken;
 //   exhausted            {"end": "exhausted", "reason": ..}: a solution with a successor (the
 //                        search's DEPTH cut it), or the GHC heap bound (below): only bounds the
 //                        definition and the adapter's fixed limits decide, so the answer is a
@@ -198,8 +206,9 @@
 // top cell's initializer with the counter at 0, which is that reading of t439 (an input-level
 // hypothesis, kink-flow README "readings"). That is each answer given once the start is built:
 // final, exhausted, and could-not-apply of a start that does not read. An answer given before
-// there is a start (a rejected input, a DEF that does not parse, a load refusal, the server's heap bound while
-// loading, a simplify of PGM the backend refuses) rests on no start and lists `[]`.
+// there is a start (a DEF that does not parse, a MODULE that names no one theory, a load refusal,
+// a step 0 refusal, a PGM that does not read, the server's heap bound while loading, a simplify
+// of PGM the backend refuses) rests on no start and lists `[]`.
 // The backend is given no reading of an open parameter.
 //
 // A run that gives no answer exits 1 with its reason on stderr, which kink reports as a failed run:
@@ -276,7 +285,6 @@ const repository = path.resolve(native, "../../../..");
 
 export interface ObjectDefinition {
   patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
-  validity(): string | null;
   moduleNames(): string[];
   normalizeEnd(sortJson: string, finalsJson: string[]): string[];
   normalizeEndKoreSpelling(sortJson: string, finalsJson: string[]): string;
@@ -335,20 +343,30 @@ export function formMetrics(form: Form): Record<string, number> {
   };
 }
 
+// Step 0 stopped where the binding refused a rewrite: `reason` is the adapter's own could-not-apply
+// reason, adapter-refused with the binding's words (no start is built: readings []), given
+// only once the backend has loaded `text` (header, "A text k-rust finds invalid"); `text` is DEF
+// after the rewrites made before the refused one, each keeping DEF's meaning (0c, the hypothesis,
+// is never in it, since it is the last), and `after` names them.
+export type FormRefusal = { reason: string; text: string; after: string };
+
 // DEF after addHasDomainValues, then wrapRewriteSides, then markFreeConstructors, or the
-// could-not-apply answer where the binding refuses one (no start is built yet: readings []).
-export function formRewrites(binding: Binding, defText: string): Form | Answer {
+// FormRefusal where the binding refuses one.
+export function formRewrites(binding: Binding, defText: string): Form | FormRefusal {
+  const refused = (what: string, e: unknown, text: string, after: string): FormRefusal => ({
+    reason: `${ADAPTER_REFUSED} DEF's form: ${what}: ${e instanceof Error ? e.message : e}`, text, after,
+  });
   let added: { text: string; applied: DomainValuesAdded[] };
   try {
     added = JSON.parse(binding.addHasDomainValuesNative(defText));
   } catch (e) {
-    return couldNotApply(`${ADAPTER_REFUSED} DEF's form: hasDomainValues at its hooked sorts could not be added: ${e instanceof Error ? e.message : e}`);
+    return refused("hasDomainValues at its hooked sorts could not be added", e, defText, "as given");
   }
   let wrapped: { text: string; applied: SideWrap[] };
   try {
     wrapped = JSON.parse(binding.wrapRewriteSidesNative(added.text));
   } catch (e) {
-    return couldNotApply(`${ADAPTER_REFUSED} DEF's form: its rewrite sides could not be written \\and{S}(\\top{S}(), _): ${e instanceof Error ? e.message : e}`);
+    return refused("its rewrite sides could not be written \\and{S}(\\top{S}(), _)", e, added.text, "after step 0a (hasDomainValues)");
   }
   let marked: { text: string } & Marks;
   try {
@@ -356,7 +374,7 @@ export function formRewrites(binding: Binding, defText: string): Form | Answer {
   } catch (e) {
     // The binding's reason names the sentence (an unknown attribute on an unmarked symbol, or a
     // to-be-marked symbol an axiom's \equals equates: c113-t407-not-meet-closed).
-    return couldNotApply(`${ADAPTER_REFUSED} DEF's form: its unmarked symbols could not be marked free constructors: ${e instanceof Error ? e.message : e}`);
+    return refused("its unmarked symbols could not be marked free constructors", e, wrapped.text, "after steps 0a and 0b (hasDomainValues, the side wraps)");
   }
   return {
     text: marked.text, domainValues: added.applied, sides: wrapped.applied,
@@ -368,9 +386,7 @@ export function formRewrites(binding: Binding, defText: string): Form | Answer {
 // end of another answer's reason, and `assumes` where step 0c marked a symbol. `unavailable` is a
 // fact of the host, given on no text.
 function recordForm(a: Answer, form: Form | undefined): Answer {
-  // A rejection is of the request as given (header, "Rejected inputs"), before any rewrite or
-  // hypothesis, and has no `reason` to extend.
-  if (!form || a.end === "unavailable" || a.end === "rejected") return a;
+  if (!form || a.end === "unavailable") return a;
   const counts = formMetrics(form);
   const assumes = form.marks.hypothesis !== null ? { assumes: [FREE_CONSTRUCTORS] } : {};
   if (a.end === "final") return { ...a, ...assumes, metrics: { ...a.metrics, ...counts } };
@@ -440,7 +456,6 @@ export function fail(code: number, message: string): never {
 
 export type Answer =
   | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number>; assumes?: string[] }
-  | { end: "rejected"; readings: string[]; message: string; refused: { end: string } }
   | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[]; assumes?: string[]; class?: string };
 
 // The prefix of every could-not-apply reason, one per answer, saying whose limit it is; the rest of
@@ -454,11 +469,12 @@ export type Answer =
 //                           search gave, or its two replies disagree on the end (UNDECIDED);
 //   adapter-cannot-hold-constrained-final: a solution's predicate at another sort than the end's,
 //                           which this adapter cannot write at the end's sort (step 3);
-//   adapter-refused:        the adapter's own reading or rewriting of the request stops it before
-//                           any verdict of the backend on it: a DEF the binding does not parse, a
-//                           form rewrite the binding refuses, a start that does not read against
-//                           MODULE. (A request that is no valid input is no could-not-apply: it is
-//                           rejected, header "Rejected inputs".)
+//   adapter-refused:        the adapter's own reading or rewriting of the request stops it where
+//                           the backend has given no verdict against it: a DEF the binding does
+//                           not parse, a MODULE DEF does not declare exactly once, a PGM that does
+//                           not read against MODULE (the server having loaded DEF), a form rewrite
+//                           the binding refuses (the server having loaded DEF without it), a start
+//                           that does not read against MODULE.
 export const BACKEND_REFUSED = "backend-refused:";
 export const BACKEND_INTERNAL_ERROR = "backend-internal-error:";
 export const ADAPTER_CONSTRAINED_FINAL = "adapter-cannot-hold-constrained-final:";
@@ -498,6 +514,9 @@ export interface Run {
   backend: Backend;
   premise?: (p: Premise) => void;
   form?: Form; // step 0's rewrites of DEF, which the backend was given; recorded on the answer
+  // Step 0 refused instead: the backend was given the refusal's `text`, only to see whether it loads
+  // it (header, "A text k-rust finds invalid").
+  formRefused?: FormRefusal;
   spelling?: (s: Spelling) => void; // step 5's Float respelling, for the evidence line
 }
 
@@ -516,7 +535,6 @@ function koreSpelled(r: Run, finals: { json: string }[]): ObjectDefinition {
   const raw = finals.map((f) => r.binding.printKoreNative(f.json));
   return {
     patternViolation: (module, json, sort) => r.object.patternViolation(module, json, sort),
-    validity: () => r.object.validity(),
     moduleNames: () => r.object.moduleNames(),
     normalizeEnd: (sortJson, finalsJson) => {
       try {
@@ -532,41 +550,19 @@ function koreSpelled(r: Run, finals: { json: string }[]): ObjectDefinition {
   };
 }
 
-// The request as an input (header, "Rejected inputs"): DEF a valid KORE definition, MODULE one of
-// its modules, PGM a pattern that reads against MODULE. Each is a fact of the request alone, which
-// the adapter observes through the binding before any rewrite of DEF and before any backend runs:
-// a request that fails one is no program of the text, so the answer is `rejected`, never a
-// could-not-apply, which would say the program is one this leg cannot apply. `refused.end` names
-// the flow's declared refused end of an input that is not valid or that a valid text cannot
-// answer (INPUT_REFUSED_END); no `reason` is stated, since the only reasons at hand would be the
-// binding's classification of the violation, which is no observation of this leg's backend, and
-// kink compares a reason only where both sides state one. The binding's own words are the
-// `message`, a diagnostic kink never compares.
-export const INPUT_REFUSED_END = "answerRefused";
-const rejected = (message: string): Answer => ({ end: "rejected", readings: [], message, refused: { end: INPUT_REFUSED_END } });
-
-// DEF breaks a condition of kore-syntax.md's validity (the binding's validity(), its first
-// violation): n21, n22, n26, n31, n23-dup-module.
-export function definitionRefusal(object: ObjectDefinition): Answer | null {
-  const violation = object.validity();
-  return violation === null ? null : rejected(`DEF is no valid KORE definition: ${violation}`);
-}
-
-// MODULE is not declared exactly once (c82-mainmod-t462-module-absent), or PGM does not read
-// against it (t463-start-not-valid-pattern). The count is taken from the module names, never from
-// a message.
-export function programRefusal(object: ObjectDefinition, module: string, pgmJson: string): Answer | null {
+// MODULE names the theory the server loads and against which every pattern is read; a MODULE DEF
+// does not declare exactly once names no one theory, so the adapter can form no request of the
+// backend (header, "A text k-rust finds invalid"): could-not-apply adapter-refused, the adapter's
+// reason, never a verdict of the backend. The count is taken from the binding's module names,
+// never from a message (c82-mainmod-t462-module-absent declares none, n23-dup-module twice).
+export function moduleRefusal(object: ObjectDefinition, module: string): Answer | null {
   const declared = object.moduleNames().filter((name) => name === module).length;
-  if (declared === 0) return rejected(`DEF declares no module ${module}`);
-  if (declared > 1) return rejected(`DEF declares the module ${module} ${declared} times`);
-  let reading: { violation: unknown };
-  try {
-    reading = JSON.parse(object.patternViolation(module, pgmJson));
-  } catch (e) {
-    return couldNotApply(`${ADAPTER_REFUSED} PGM cannot be read against module ${module} of DEF: ${e instanceof Error ? e.message : e}`);
-  }
-  if (reading.violation !== null) return rejected(`PGM does not read against module ${module} of DEF: ${JSON.stringify(reading.violation)}`);
-  return null;
+  if (declared === 1) return null;
+  return couldNotApply(
+    declared === 0
+      ? `${ADAPTER_REFUSED} DEF declares no module ${module}, so the adapter forms no request of the backend`
+      : `${ADAPTER_REFUSED} DEF declares the module ${module} ${declared} times, so MODULE names no one theory and the adapter forms no request of the backend`,
+  );
 }
 
 // PGM, read by the binding; a text that is no KORE pattern is no request of this protocol (exit 2).
@@ -578,13 +574,14 @@ export function readPgm(binding: Binding, pgm: string): { text: string; json: st
   }
 }
 
-// PGM, read by the binding and against MODULE.
+// PGM, read by the binding and against MODULE: one that does not read is no state the adapter can
+// give the server's simplify (t463-start-not-valid-pattern), could-not-apply adapter-refused.
 type Init = { json: string; text: string };
 
 function readInit(r: Run): Init | Answer {
   const init = readPgm(r.binding, r.pgm);
-  const refusal = programRefusal(r.object, r.module, init.json);
-  if (refusal) return refusal;
+  const reading = readAgainst(r, init.json, "PGM");
+  if (reading.answer) return reading.answer;
   return { json: init.json, text: init.text };
 }
 
@@ -638,15 +635,28 @@ export const INVALID_PARAMS = -32602;
 const onStart = (a: Answer): Answer => (a.end === "unavailable" ? a : { ...a, readings: [START_READING] });
 
 export async function runLeg(r: Run): Promise<Answer> {
+  // A MODULE that names no one theory of DEF: no request is formed, so no text was given to the
+  // backend, and the answer records no rewrite and takes no hypothesis (respond() answers it so too,
+  // before step 0).
+  const noModule = moduleRefusal(r.object, r.module);
+  if (noModule) return noModule;
   return recordForm(await runLegOnForm(r), r.form);
 }
 
+// The order is the header's ("A text k-rust finds invalid"): what the adapter needs to form any
+// request (MODULE, runLeg), then the backend's load of DEF, its first verdict on the text, and only then
+// what blocks the adapter's own run (step 0's refusal, a PGM that does not read), so that wherever
+// the backend can be asked, its verdict is the answer.
 async function runLegOnForm(r: Run): Promise<Answer> {
+  const given = r.formRefused ? ` (the server was given DEF ${r.formRefused.after}, step 0 having stopped at the adapter's own rewrite, ${r.formRefused.reason.slice(ADAPTER_REFUSED.length + 1)})` : "";
+  const opened = await r.backend.open();
+  if (isHalt(opened)) return haltAnswer(opened, `the reference server, loading DEF${given}`);
+  if ("refused" in opened) return couldNotApply(`${BACKEND_REFUSED} ${opened.refused}${given}`);
+  if (r.formRefused) {
+    return couldNotApply(`${r.formRefused.reason} (the server loads DEF ${r.formRefused.after}: it is the adapter's rewrite that stops the run, not the backend)`);
+  }
   const init = readInit(r);
   if ("end" in init) return init;
-  const opened = await r.backend.open();
-  if (isHalt(opened)) return haltAnswer(opened, "the reference server, loading DEF");
-  if ("refused" in opened) return couldNotApply(`${BACKEND_REFUSED} ${opened.refused}`);
   const begun = await start(r, init);
   if ("end" in begun) return begun;
   return onStart(await fromStart(r, init, begun));
@@ -1015,7 +1025,8 @@ async function respond(stdin: string): Promise<Answer> {
   let object: ObjectDefinition;
   let binding: Binding;
   let found: Tools;
-  let form: Form;
+  let form: Form | undefined;
+  let formRefused: FormRefusal | undefined;
   try {
     const bindingPath = process.env.KORE_K_BINDING;
     const krust = process.env.KORE_K_KRUST_DEFINITION;
@@ -1030,15 +1041,14 @@ async function respond(stdin: string): Promise<Answer> {
     } catch (e) {
       return couldNotApply(`${ADAPTER_REFUSED} DEF does not read as a KORE definition: ${e instanceof Error ? e.message : e}`);
     }
-    for (const f of ["validity", "moduleNames"] as const) {
-      if (typeof object[f] !== "function") throw new Unavailable(`the binding ${bindingPath}'s definitions have no ${f}`);
-    }
-    // The request as an input, before DEF's form is rewritten (header, "Rejected inputs").
-    const refusal = definitionRefusal(object) ?? programRefusal(object, inputs.get("MODULE")!, readPgm(binding, inputs.get("PGM")!).json);
-    if (refusal) return refusal;
+    if (typeof object.moduleNames !== "function") throw new Unavailable(`the binding ${bindingPath}'s definitions have no moduleNames`);
+    // A MODULE that names no one theory of DEF: no request of the backend can be formed, so the
+    // answer needs no reference tool (runLeg makes the same check first).
+    const noModule = moduleRefusal(object, inputs.get("MODULE")!);
+    if (noModule) return noModule;
     const rewritten = formRewrites(binding, defText);
-    if ("end" in rewritten) return rewritten;
-    form = rewritten;
+    if ("reason" in rewritten) formRefused = rewritten;
+    else form = rewritten;
     found = tools();
   } catch (e) {
     if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
@@ -1046,8 +1056,10 @@ async function respond(stdin: string): Promise<Answer> {
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-direct-"));
   const definition = path.join(dir, "definition.kore");
-  // The server and kore-exec read DEF as step 0 rewrote it.
-  fs.writeFileSync(definition, form.text);
+  // The server and kore-exec read DEF as step 0 rewrote it; where step 0 stopped, the server is
+  // given DEF after the rewrites before the refused one, only to load it (runLeg).
+  const runText = form?.text ?? formRefused!.text;
+  fs.writeFileSync(definition, runText);
   const live = new LiveBackend(found, dir, definition, inputs.get("MODULE")!);
   const backend = process.env.REFERENCE_K_DIRECT_RECORD ? new RecordingBackend(live) : live;
   let premise: Premise | undefined;
@@ -1057,7 +1069,7 @@ async function respond(stdin: string): Promise<Answer> {
     answer = await runLeg({
       binding, object, module: inputs.get("MODULE")!, pgm: inputs.get("PGM")!, backend,
       koreK: () => binding.openRunnableDefinitionNative(process.env.KORE_K_KRUST_DEFINITION!),
-      premise: (p) => (premise = p), form, spelling: (s) => (spelling = s),
+      premise: (p) => (premise = p), form, formRefused, spelling: (s) => (spelling = s),
     });
     return answer;
   } finally {
@@ -1067,8 +1079,9 @@ async function respond(stdin: string): Promise<Answer> {
     if (evidence) {
       const line = {
         definition_sha256: sha256(defBytes), module: inputs.get("MODULE"), ...premise,
-        run_definition_sha256: sha256(Buffer.from(form.text, "utf8")),
-        form: { domain_values: form.domainValues, sides: form.sides, free_constructors: form.marks },
+        run_definition_sha256: sha256(Buffer.from(runText, "utf8")),
+        form: form ? { domain_values: form.domainValues, sides: form.sides, free_constructors: form.marks } : null,
+        form_refused: formRefused ? { after: formRefused.after, reason: formRefused.reason } : null,
         raw_finals: spelling?.raw ?? null, floats: spelling?.floats ?? null, float_spelling_refused: spelling?.refused ?? null,
         guard: guardKind, end: answer?.end ?? "failed",
       };
