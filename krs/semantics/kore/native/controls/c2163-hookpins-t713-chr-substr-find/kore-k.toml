@@ -1,0 +1,63 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2163-hookpins-t713-chr-substr-find.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and the one
+#   value of sub, which the stated values are; chr and fnd, not total, gain no one-value axiom, so they
+#   state nothing of chr or fnd here.
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); chr
+#   declared with hook{}("STRING.chr") at (N) : T, a function and not total (domains.md:1742); sub with
+#   hook{}("STRING.substr") at (T, N, N) : T, function and total (1758); fnd with hook{}("STRING.find")
+#   at (T, T, N) : N, a function and not total (1768); constants go and c of seven arguments (four at T,
+#   three at N); the one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, ..,
+#   X6))); and the rewrite axiom go => c(chr(97), chr(256), sub("abc", 1, 2), sub("abc", 0, 3), fnd(h,
+#   "b", 0), fnd("abc", "c", 0), fnd("abc", "d", 0)), each argument a \dv, h the \dv{T} whose literal is
+#   "a", the eight-digit escape of 00000100, then "b". No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The signatures. K's text states the three hooks at these sorts (domains.md:1742, 1758, 1768), each
+#   declared with the sort hooks STRING.String and INT.Int, so each passes kk:t405-hook-attribute
+#   [ruling.kore] (2)'s test, and the theory holds the hook's value wherever K's text states one (t405
+#   [ruling.kore] (2)).
+#   The strings. A \dv of a String sort holds its literal decoded by KORE's escapes (kk:t405-hook-attribute
+#   (12)), so h holds the three code points "a", U+0100, "b" (kk:t713-string-code-point-above-255
+#   [ruling.kore] (1), which names the eight-digit spelling beside the four-digit one).
+#   chr, by kk:t713-string-code-point-above-255, settled: its point chrChar(256) is the string of the one
+#   code point U+0100, and its reason (4) states chrChar(97) = "a" below U+0100, the one correspondence of
+#   a code point and its number read both ways. 97 and 256 are numbers of code points and no surrogates,
+#   so neither kk:t174-chr-off-range's point nor kk:t712-chrchar-surrogate's is met (t713 (4), (7)).
+#   fnd, by kk:t713-string-code-point-above-255, settled: its point findString of h, "b" from 0, is 2 (its
+#   reason (5): h is u "b" v with u = "a" and U+0100, of length 2). And by kk:t184-find-negative-index,
+#   settled: its statement findString(S, T, I) = findString(S, T, 0) at I < 0 with its points
+#   findString("abc", "c", -1) = 2 and findString("abc", "d", -1) = -1 gives findString("abc", "c", 0) = 2
+#   and findString("abc", "d", 0) = -1; directly, "abc" is "ab" "c" with "ab" of length 2, "c" occurring at
+#   no other index (kk:t185-find-empty-needle (2)), and "d" occurs in "abc" nowhere, -1 (domains.md:1765).
+#   Each index is 0, inside the haystack, and no needle is empty, so none of kk:t172-find-out-of-range's,
+#   t184's, t185's or kk:t245-rfind-direction's points is met.
+#   sub, derived by hand (H). The one in-domain point a hook-value entry states for STRING.substr,
+#   substrString("", 0, 0) (kk:t786-replacefirst-empty-empty), is an empty range, outside the described
+#   domain startIndex < endIndex <= the length (domains.md:1753-1755); no entry states a point inside it.
+#   The prose states the value there: the range is [startIndex..endIndex), including the character at
+#   startIndex and excluding the one at endIndex (1751-1752). So substrString("abc", 1, 2) = "b", the one
+#   character at index 1, and substrString("abc", 0, 3) = "abc", its three characters. Both pairs are valid
+#   indices (1 < 2 <= 3, 0 < 3 <= 3), so no point of kk:t170-substr-invalid-indices,
+#   kk:t171-substr-empty-range, kk:t182-substr-past-length or kk:t183-substr-negative-start is met.
+#   The step. Every argument of c has its one stated value, so go steps to c("a", U+0100's string, "b",
+#   "abc", 2, 2, -1), one element by c's one-value axiom, and to no other (kk:t02-step-successors
+#   [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so it is final
+#   (kk:t06-final-configuration).
+#   The end: that finals pattern, each Int value in Int2String's spelling (domains.md:1822-1823) and each
+#   string in the end writer's one spelling (kore.k's strDv: a printable ASCII character as itself, U+0100
+#   as its four-digit escape in lower-case hexadecimal). No unsettled entry bears: every point is inside
+#   its hook's described domain, the same in every model, and no ticket is answered.
+
+[inputs]
+DEF = { "$file" = "c2163-hookpins-t713-chr-substr-find.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2163-HOOKPINS-T713-CHR-SUBSTR-FIND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"a\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\u0100\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"b\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"abc\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))))))" } }]
