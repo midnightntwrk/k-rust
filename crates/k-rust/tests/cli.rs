@@ -16821,6 +16821,7 @@ fn kprove_names_the_open_values_a_not_proven_leaf_holds() {
 module NAMED
   imports DOMAINS
   imports FLOAT
+  imports BYTES
   syntax Pgm ::= f2i(Float) | two(Float, Float) | fnd(String, Int) | rfnd(String, Int) | g(Float)
                | dec(Bytes) | r(KItem)
   configuration <k> $PGM:Pgm </k>
