@@ -905,6 +905,33 @@ impl RpcService {
                     },
                     solver,
                 );
+                // A contradicted claim on the run's path withholds its finals
+                // (`execution::NoModel`): a ground `total` record leaves the definition no model,
+                // a ceil-equation record shows a lemma the run's work may rest on false, and a
+                // non-ground `total` record may leave the path no model, undecided. Either way
+                // the request has no answer of the protocol's to give. Every `reason` names a
+                // state the run stands at (`vacuous` asserts that state denotes nothing in a
+                // model), which is no answer here, so the response is the runtime error an
+                // answer the backend cannot give has, as an unsupported hook's is, its `error`
+                // naming the answer's ticket and each claim of its kind and its `term` the first
+                // of those claims' applications.
+                if let Some(no_model) =
+                    k_rust::backend::execution::NoModel::of(&result.contradicted_claims)
+                {
+                    let application = result
+                        .contradicted_claims
+                        .iter()
+                        .find(|claim| {
+                            k_rust::backend::execution::claim_answer(claim) == Some(no_model.answer)
+                        })
+                        .and_then(|claim| {
+                            claim
+                                .total()
+                                .map(|total| &total.application)
+                                .or_else(|| claim.ceil_equation().map(|ceil| &ceil.application))
+                        });
+                    return Err(RpcFault::runtime(no_model.to_string(), application));
+                }
                 // Stopping at branches follows one path. The only other leaves are pushed when a
                 // step on that path is taken, so the path's own leaf is the last one: the
                 // `Trivial` leaves of instances the step left without a defined successor, which
@@ -3480,10 +3507,13 @@ mod tests {
         sync::{Arc, Mutex, mpsc},
     };
 
+    use k_rust::builtin::embedded;
+    use k_rust::kompile::{CompilationBackend, CompileOptions, compile_loaded_definition};
     use k_rust::kore::{
         ast::Symbol,
         parser::{parse_definition, parse_pattern},
     };
+    use k_rust::outer::{LoadOptions, ResolvedSource, load_with_options};
     use k_rust_backend::term::Term;
 
     use super::*;
@@ -3872,6 +3902,133 @@ endmodule
         let response = request(&mut service, 1, "execute", json!({ "state": state }));
         assert_eq!(response["result"]["reason"], "vacuous", "{response}");
         assert_eq!(response["result"]["depth"], 0, "{response}");
+    }
+
+    /// `go(I)` steps to `yes` where `tDiv(I) >Int 0` and to `no` otherwise; `tDiv` is declared
+    /// `total`, and its equation reduces `tDiv(0)` to `10 /Int 0`, `\bottom`: at that
+    /// application the declaration and the equation are two axioms no model holds together.
+    fn no_model_service() -> RpcService {
+        const SOURCE: &str = r#"module NM-SYNTAX
+  imports INT-SYNTAX
+  syntax Prog ::= go(Int) [symbol(go)] | "yes" [symbol(yes)] | "no" [symbol(no)]
+  syntax Prog ::= gb(Int) [symbol(gb)]
+endmodule
+
+module NM
+  imports NM-SYNTAX
+  imports BASIC-K
+  imports INT
+  configuration <k> $PGM:Prog </k>
+  syntax Int ::= tDiv(Int) [function, total]
+  rule [tdiv-eq]: tDiv(I) => 10 /Int I
+  rule [go-yes]: <k> go(I) => yes </k> requires tDiv(I) >Int 0
+  rule [go-no]: <k> go(_) => no </k> [owise]
+  syntax Bool ::= pb(Int) [function, total, symbol(pb)]
+  syntax Int ::= tb(Int) [function, total, symbol(tb)]
+  rule [tb-eq]: tb(I) => 10 /Int 0 requires pb(I)
+  rule [gb-yes]: <k> gb(I) => yes </k> requires tb(I) >Int 0
+  rule [gb-no]: <k> gb(_) => no </k> [owise]
+endmodule
+"#;
+        let mut resolver = |_: &str, required: &str| {
+            embedded(required).ok_or_else(|| format!("unexpected require {required}"))
+        };
+        let loaded = load_with_options(
+            ResolvedSource::new("nm.k", SOURCE),
+            "NM",
+            &mut resolver,
+            &LoadOptions {
+                implicit_sources: vec![embedded("prelude.md").unwrap()],
+                excluded_module_attributes: vec![
+                    CompilationBackend::Rust.excluded_module_attribute().into(),
+                ],
+                ..LoadOptions::default()
+            },
+        )
+        .unwrap();
+        let compiled = compile_loaded_definition(&loaded, CompileOptions::default()).unwrap();
+        RpcService::with_backend(
+            Backend::new(&compiled.definition_kore, "NM", BackendOptions::DEFAULT).unwrap(),
+        )
+    }
+
+    /// `go(0)` decides `go-yes`'s `requires` through `tDiv(0)`, so the run's path rests on a
+    /// contradicted `total` declaration and no model reaches the `no` the `owise` rule gives:
+    /// `execute` answers no model, as the runtime error an answer the backend cannot give has
+    /// (no `reason`, since each names a state the run stands at, and `vacuous` would say that
+    /// state denotes nothing in a model). Its `error` names the ticket, the symbol and the
+    /// equation, and its `term` the application. The control `go(5)` contradicts nothing and
+    /// answers `stuck` at `yes`.
+    #[test]
+    fn execute_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
+        let mut service = no_model_service();
+        let state = |argument: &str| {
+            encode_kore(
+                &parse_pattern(&format!(
+                    "Lbl'-LT-'generatedTop'-GT-'{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}(inj{{SortProg{{}}, SortKItem{{}}}}(Lblgo{{}}(\\dv{{SortInt{{}}}}(\"{argument}\"))), dotk{{}}())), Lbl'-LT-'generatedCounter'-GT-'{{}}(\\dv{{SortInt{{}}}}(\"0\")))"
+                ))
+                .unwrap(),
+            )
+            .unwrap()
+        };
+        let response = request(&mut service, 1, "execute", json!({ "state": state("0") }));
+        assert!(response.get("result").is_none(), "{response:#}");
+        assert_eq!(response["error"]["code"], -32002, "{response:#}");
+        let error = response["error"]["data"]["error"].as_str().unwrap();
+        assert!(
+            error.starts_with("no model: ")
+                && error.contains(k_rust::direct_answer::tickets::NO_MODEL)
+                && error.contains("the `total` attribute of tDiv")
+                && error.contains("NM.tdiv-eq"),
+            "{error}"
+        );
+        let term = kore_json::from_str(&response["error"]["data"]["term"].to_string()).unwrap();
+        let term = k_rust::kore::printer::Printer::compact().print_pattern(&term);
+        assert!(
+            term.starts_with("LbltDiv") && term.ends_with(r#"(\dv{SortInt{}}("0"))"#),
+            "{term}"
+        );
+        let control = request(&mut service, 2, "execute", json!({ "state": state("5") }));
+        assert_eq!(control["result"]["reason"], "stuck", "{control:#}");
+        assert!(
+            control["result"]["state"].to_string().contains("Lblyes"),
+            "{control:#}"
+        );
+    }
+
+    /// a8's case: a contradiction that rests on a path condition not established satisfiable.
+    /// The start is `gb(X)` under the condition `pb(X)`, where `pb` is declared `total` and has
+    /// no equation, so the theory leaves it open: in a model where `pb` is false everywhere,
+    /// `tb-eq` never applies and every axiom holds, so the theory has a model. On this path
+    /// `gb-yes`'s `requires` evaluates `tb(X)`, whose equation applies by the condition and
+    /// reduces it to `10 /Int 0`, `\bottom`: a contradicted `total` record, not ground (the
+    /// application has a variable and the work assumed the condition). The condition is never
+    /// checked for an instance (an execution asks no solver whether its path condition is
+    /// satisfiable, and no fact on the record says so), so the contradiction is only possible:
+    /// `execute` answers "possibly no model" with its own ticket, never "no model".
+    #[test]
+    fn execute_answers_possibly_no_model_where_the_contradiction_rests_on_an_unestablished_condition()
+     {
+        let mut service = no_model_service();
+        let state = encode_kore(
+            &parse_pattern(
+                r#"\and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortProg{}, SortKItem{}}(Lblgb{}(VarX:SortInt{})), dotk{}())), Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))), \equals{SortBool{}, SortGeneratedTopCell{}}(\dv{SortBool{}}("true"), Lblpb{}(VarX:SortInt{})))"#,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let response = request(&mut service, 1, "execute", json!({ "state": state }));
+        assert!(response.get("result").is_none(), "{response:#}");
+        assert_eq!(response["error"]["code"], -32002, "{response:#}");
+        let error = response["error"]["data"]["error"].as_str().unwrap();
+        assert!(
+            error.starts_with("possibly no model: ")
+                && error.contains(k_rust::direct_answer::tickets::POSSIBLY_NO_MODEL)
+                && !error.contains(&format!("({})", k_rust::direct_answer::tickets::NO_MODEL))
+                && error.contains("the `total` attribute of tb")
+                && error.contains("NM.tb-eq"),
+            "{error}"
+        );
     }
 
     #[test]

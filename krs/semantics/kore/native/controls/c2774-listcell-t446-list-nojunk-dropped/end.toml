@@ -1,0 +1,67 @@
+# The end the native kore.k must give the control c2774-listcell-t446-list-nojunk-dropped (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane LISTCELL); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. kk:t813-list-cell-collection's List cell collection in small,
+# with the one-step no-junk sentence kompile writes at the collection's sort.
+module = "C2774-LISTCELL-T446-LIST-NOJUNK-DROPPED"
+argument = '''
+The text. Sorts S, Cmd, YCell and YL; YL hooked LIST.List with the attributes concat, element and
+unit, its element yel declared at (YCell); the cells y : Cmd -> YCell and ys : YL -> S, declared
+with cell{}() alone; yunit, yel and ycat declared with function{}() and the hooks LIST.unit,
+LIST.element and LIST.concat, as kompile writes a List cell collection's
+(kk:t813-list-cell-collection [ruling.kore] (1)); constants go and done of Cmd, z and w of YL and q
+of S; the one-value axioms of go, done, z, w, q and of every y- and ys-term; the apart axioms
+\not(\and(go, done)) and \not(\and(ys(X0), q)); the no-junk sentence kompile writes at YL,
+\or{YL}(\exists{YL}(Val:YCell, inj{YCell, YL}(Val)), \bottom{YL}()) (t813 kore.txt:228); and the
+rewrite axiom ys(w) => q. The start is ys(z). Unlike t813's text, no no-junk sentence is written at
+Cmd or YCell, so the instance sort is not finite here (see the end of this argument).
+The erratum. YL is declared with hook{}("LIST.List"); it is the argument sort of ys, declared with
+cell{}() (kk:t405-hook-attribute [ruling.kore] (5)'s reader's test, (a)), and yel is declared at
+(YCell), YCell the result sort of y, declared with cell{}() ((b), for LIST.List as for SET.Set). So
+YL is a List cell collection's sort with instance sort YCell, and the axiom at YL is of
+kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)'s form: it is dropped by that entry's id
+(t813 [ruling.kore] (3)); its ground is t446 reason (4), whether or not the instance sort is finite.
+Dropped, no sentence left relates YL's elements to YCell's, and no LIST symbol is applied in the run,
+so no reading of kk:t207-hook-result-sort bears on the step below.
+The step at ys(z). ys(z) is one element (ys's and z's one-value axioms). Whether ys(w)'s rule applies
+at that element is whether it is ys(w)'s (kk:t02-step-successors [ruling.kore] (1) and (2)). No
+sentence states it: ys carries no constructor{}() or injective{}(), so no reading of
+kk:t396-ctor-attribute-alone or kk:t493-injective-attribute-alone states ys one way, and no sentence
+names z against w. In the model where ys maps every element of YL to one element and z, w are two
+elements, ys(z) is ys(w)'s and steps to q; in the model where ys is one to one, it is not, and ys(z)
+is final. q is final in every model: q is apart from every ys-term (written), the one rule's left
+side. So whether ys(z) is ys(w)'s element is a fact the theory does not state
+(kk:t423-unstated-fact-conditional-end (6)(ii)), the facts beside it written (ys(z), ys(w) and q one
+element each, q apart from ys(w); t423 (7)), and under kk:t400-ctor-functional's default one-value
+the end is one conditioned list (../SCHEMA.md 2.3, CONDNF): ys(z) cut by ys(w); and q under the
+predicate \ceil(\and(ys(w), ys(z))).
+t400's point: z, w, q, ys and y carry no attribute its reader's test excludes ([ruling.kore] (3)), so
+it selects them. Under at-least-one the at-most part of each written one-value axiom is an erratum
+((1), (4)), t423 (7)'s limit is met, and no end of t423 (5)'s kind is stated, so the strict end is
+open on t400, as at native/controls/c1754-kdt396-t493-forall-equated. In default mode the end is the
+conditioned list, the [default_end] below.
+What this control kills. Before the erratum reached a List collection's sort (LISTCELL), kore.k kept
+the sentence at YL, which it reads with no reader, and rule [t423-condnf-unread] keeps the ticket
+KK-WAVE0-L3-UNSTATED where such a sentence may bear: it is written at YL, the sort of ys's argument.
+The mutation t446-list-collection-taken-back (MUTATIONS.toml) is that kore.k, and answers that
+ticket: told apart from the end by a ticket only (a8's OVERASK: no kill by meaning).
+Why the instance sort is not finite here. With Cmd and YCell finite (t813's no-junk sentences at
+Cmd and YCell written), the kept sentence would leave the text no model under kk:t207's decided
+hook-carries (t446 reason (5), t813 [ruling.kore] (3)), the case where the erratum moves the meaning.
+But those two sentences, which kore.k also reads with no reader, block the split beside it as well
+(rule t423-condnf-unread over-approximates bearing; a variant of this text with them and without the
+sentence at YL answers KK-WAVE0-L3-UNSTATED, krust krun on the LISTCELL branch), so that text's end
+under kore.k is the ticket whether the erratum applies or not. Without them, YCell's elements are
+not bounded, the kept sentence decides nothing of whether z is w, and the end is this list whether
+or not the sentence is in the theory: the erratum moves kore.k's answer from the ticket to the end.
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(Lblys{}(Lblz{}()), \not{SortS{}}(Lblys{}(Lblw{}())))''',
+  '''\and{SortS{}}(Lblq{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblys{}(Lblw{}()), Lblys{}(Lblz{}()))))''',
+]
+defaults = { constructor-term-value-count = "one-value" }
