@@ -48,6 +48,13 @@ axiom applies, so the run ends at the start's value (kk:t06-final-configuration)
 What this control tells. A reader that keeps arr's no-confusion at the pair (mutation
 t764-representations-taken) gives c(false, false). A reader that holds open a class wider than the
 pair, A against C among them, leaves eqk([A], [C]) applied too, where every reading gives false.
+The mutation t764-maps-taken, kore.k's whole-text check of maps (rule t764-rest-keeps-models), reads
+arr's declaration at SortArray{} as the text's import of ARRAY and gives nomodel, naming the reading
+it takes, nomodel("kk:t764-array-sort#maps") (native/README.md, "The step (L3)"; measured by krust
+krun of the mutant's own kcompile and answer.ts, lanes NOMUT-STRUCT and STRUCT3). That answer is the
+mutation's, not this text's end under maps, which holds none of ARRAY's equations (above): the check
+does not read whether they are written (MUTATIONS.toml, "Not modelled"). It differs from the
+[default_end], so this control kills the mutation.
 '''
 
 [[end]]

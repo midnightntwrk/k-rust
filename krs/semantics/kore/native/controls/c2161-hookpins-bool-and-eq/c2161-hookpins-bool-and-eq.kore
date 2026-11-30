@@ -1,0 +1,25 @@
+[]
+module C2161-HOOKPINS-BOOL-AND-EQ
+  sort SortS{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // conj is BOOL.and and same is BOOL.eq, by their hooks, at (B, B) : B; function and total, as K's
+  // text declares them (domains.md:1121, 1128)
+  hooked-symbol Lblconj{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.and"), functional{}()]
+  hooked-symbol Lblsame{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.eq"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}, K2:SortB{}, K3:SortB{}, K4:SortB{}, K5:SortB{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortB{}, X3:SortB{}, X4:SortB{}, X5:SortB{}))) []
+  // go steps to c of conj at the four pairs of Bool values, then same(true, false) and
+  // same(false, false), the points of kk:t33-string-bool-compare
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblconj{}(\dv{SortB{}}("true"), \dv{SortB{}}("true")), Lblconj{}(\dv{SortB{}}("true"), \dv{SortB{}}("false")), Lblconj{}(\dv{SortB{}}("false"), \dv{SortB{}}("true")), Lblconj{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")), Lblsame{}(\dv{SortB{}}("true"), \dv{SortB{}}("false")), Lblsame{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortB{}, Y1:SortB{}, Y2:SortB{}, Y3:SortB{}, Y4:SortB{}, Y5:SortB{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortB{}, X3:SortB{}, X4:SortB{}, X5:SortB{}), Lblc{}(Y0:SortB{}, Y1:SortB{}, Y2:SortB{}, Y3:SortB{}, Y4:SortB{}, Y5:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}), \and{SortB{}}(X1:SortB{}, Y1:SortB{}), \and{SortB{}}(X2:SortB{}, Y2:SortB{}), \and{SortB{}}(X3:SortB{}, Y3:SortB{}), \and{SortB{}}(X4:SortB{}, Y4:SortB{}), \and{SortB{}}(X5:SortB{}, Y5:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblconj{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblsame{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortB{}, \exists{SortS{}}(X1:SortB{}, \exists{SortS{}}(X2:SortB{}, \exists{SortS{}}(X3:SortB{}, \exists{SortS{}}(X4:SortB{}, \exists{SortS{}}(X5:SortB{}, Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortB{}, X3:SortB{}, X4:SortB{}, X5:SortB{}))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

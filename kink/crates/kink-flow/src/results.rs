@@ -760,6 +760,10 @@ pub struct BaselineRunner<'a> {
     session: RefCell<BaselineSession<'a>>,
     /// Diagnostic runs this command made (a refused baseline that did not stop on time).
     diagnostic: Cell<usize>,
+    /// The live and reused baseline requests `baseline_runs` leaves out: those of a first-kill
+    /// row's later slices, whose programs its first slice already asked for
+    /// ([`Self::uncount_since`]).
+    uncounted: Cell<(usize, usize)>,
     /// The compiled ids of each authored rule a run can observe, for causes; computed on
     /// first use.
     observable: OnceCell<Vec<BTreeSet<String>>>,
@@ -826,6 +830,7 @@ impl<'a> BaselineRunner<'a> {
                     .with_depth(depth),
             ),
             diagnostic: Cell::new(0),
+            uncounted: Cell::new((0, 0)),
             observable: OnceCell::new(),
             ends: OnceCell::new(),
             renderer: manifest.end_renderer.clone(),
@@ -1267,11 +1272,36 @@ impl<'a> BaselineRunner<'a> {
     /// for refused baselines that did not stop on time (outside every digest and key).
     pub fn baseline_runs(&self) -> Value {
         let session = self.session.borrow();
+        let (live, reused) = self.uncounted.get();
         json!({
-            "live": session.live_runs(),
-            "reused": session.reused_runs(),
+            "live": session.live_runs() - live,
+            "reused": session.reused_runs() - reused,
             "diagnostic": self.diagnostic.get(),
         })
+    }
+
+    /// The session's live and reused baseline requests so far, for [`Self::uncount_since`].
+    pub(crate) fn baseline_counts(&self) -> (usize, usize) {
+        let session = self.session.borrow();
+        (session.live_runs(), session.reused_runs())
+    }
+
+    /// Leaves out of `baseline_runs` the requests made since `before` ([`Self::baseline_counts`]):
+    /// a first-kill row's later slice asks again for baseline runs its first slice asked for, a
+    /// request the unsliced call does not make.
+    pub(crate) fn uncount_since(&self, before: (usize, usize)) {
+        let (live, reused) = self.baseline_counts();
+        let (held_live, held_reused) = self.uncounted.get();
+        self.uncounted.set((
+            held_live + (live - before.0),
+            held_reused + (reused - before.1),
+        ));
+    }
+
+    /// Runs at most `limit` tests of each mutant of the calls made from now (kink-campaign
+    /// `BaselineSession::set_mutant_test_limit`), or every test with `None`.
+    pub(crate) fn set_mutant_test_limit(&self, limit: Option<usize>) {
+        self.session.borrow_mut().set_mutant_test_limit(limit);
     }
 
     /// Run one admitted program (its oracles are replaced by the specification's,
