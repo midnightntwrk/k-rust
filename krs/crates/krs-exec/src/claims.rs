@@ -14,6 +14,9 @@ use crate::{
     report::{ClaimInfo, Modality},
 };
 
+#[cfg(test)]
+mod tests;
+
 /// The generated spec module that holds a definition's loose claims in emitted `spec.k`.
 pub(crate) fn spec_module(main_module: &str) -> String {
     format!("{main_module}-SPEC")
@@ -123,6 +126,12 @@ fn string_attribute<'a>(attributes: &'a Attributes, name: &str) -> Option<&'a st
     })
 }
 
+/// The modality the claim's KORE writes, by the name of its modality alias.
+///
+/// The route writes that alias on every claim (`krs_k_rust`'s compile, where a claim whose text
+/// marks no path takes, and lists, the decided reading `claim-all-path` of
+/// `claim-without-path-attribute`), so the `AllPath` after the loop answers only a KORE claim
+/// with no alias, which this route does not write.
 fn modality(pattern: &Pattern) -> Modality {
     let mut stack = vec![pattern];
     while let Some(pattern) = stack.pop() {
