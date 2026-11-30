@@ -103,10 +103,13 @@ endmodule
 /// rounding, and the values and `\bottom`s of hooks outside their described domains, each probe
 /// beside a control on which the value is determined; and the values the amendments AM-1, AM-2
 /// and AM-3 of `docs/amendments.md` determine, as controls. A `\bottom` probe reaches the pick as
-/// a step's result (`upd`, `dec`, `add`), and as an operand a decided `#if` discards, whose
-/// definedness alone is read (`skip`, a `suspend`ed evaluation). `upd` and `skip` read
+/// a step's result (`dec`, `add`), and as an operand a decided `#if` discards, whose
+/// definedness alone is read (`skipd`, a `suspend`ed evaluation). `upd` and `skip` read
 /// `Base2String` in a radix outside `2..36`: a `LIST` update off its range is no class but the
-/// parameter list-off-range (kk:t356-list-off-range), a reading no seed changes. Moved:
+/// parameter list-off-range (kk:t356-list-off-range), a reading no seed changes. Moved: `upd(1)`
+/// and `skip(1)` were `outside-domain` probes; `Base2String` at radix 1 has no value in every
+/// model (kk:t466-string-int-conversions-off-syntax (6), settled), so they are controls, and
+/// `skipd` reads `decodeBytes` off its encoding as the discarded operand instead. Moved:
 /// `ordChar` off one code point (`ord`, and `cnd`, the condition whose rule gives way to its
 /// `owise` rule) is the parameter chr-ord-off-range (kk:t174-chr-off-range), and
 /// `replaceAtBytes` (`rpl`) no longer has an `outside-domain` region: at a negative index whose
@@ -132,7 +135,8 @@ module MAIN
   syntax Pgm ::= kec(Bytes) | kraw(Bytes) | s2b(String) | b2s(Bytes) | enc(String) | i2f(Int)
                | rnd(Float) | f2i(Float) | rt(Float, Int) | fl(Float) | flinf(Float) | rec(Int)
                | pub(Bytes) | sub(Int) | fnd(Int) | rpl(Int) | ord(String) | upd(Int)
-               | dec(Bytes) | cnd(String) | skip(Int) | add(Int, Int) | done(KItem)
+               | dec(Bytes) | cnd(String) | skip(Int) | skipd(Bytes) | add(Int, Int)
+               | done(KItem)
   configuration <k> $PGM:Pgm </k>
   rule kec(B) => done(Keccak256(B))
   rule kraw(B) => done(Keccak256raw(B))
@@ -156,6 +160,7 @@ module MAIN
   rule cnd(S) => done(1) requires ordChar(S) ==Int 0
   rule cnd(_) => done(2) [owise]
   rule skip(I) => done(#if true #then 1 #else lengthString(Base2String(1, I)) #fi)
+  rule skipd(B) => done(#if true #then 1 #else lengthString(decodeBytes("UTF-8", B)) #fi)
   rule add(X, Y) => done(BN128Add(g1(0, 0), g1(X, Y)))
 endmodule
 "#;
@@ -240,9 +245,8 @@ const POWER: &[Program] = &[
     program("outside-domain", GAP, r#"pub(b"")"#),
     program("outside-domain", GAP, "rt(-4.0, 2)"),
     program("outside-domain", GAP, "add(1, 3)"),
-    program("outside-domain", GAP, "upd(1)"),
     program("outside-domain", GAP, r#"dec(b"\xff")"#),
-    program("outside-domain", GAP, "skip(1)"),
+    program("outside-domain", GAP, r#"skipd(b"\xff")"#),
 ];
 
 /// Programs whose run reads the open point collection-member-order, labelled by the class the
@@ -335,6 +339,14 @@ const CONTROLS: &[Program] = &[
     program("outside-domain", GAP, "upd(10)"),
     program("outside-domain", GAP, r#"cnd("a")"#),
     program("outside-domain", GAP, "skip(10)"),
+    program("outside-domain", GAP, r#"skipd(b"a")"#),
+    // Moved from the probes, where they were `outside-domain`: `Base2String(1, 1)` has no value
+    // in every model (kk:t466-string-int-conversions-off-syntax (6), point
+    // base2string-radix-off-range, settled), so the step of `upd(1)`, and of `skip(1)`, whose
+    // discarded operand is undefined, has an undefined result in every model, which no seed
+    // changes.
+    program("kk:t466-string-int-conversions-off-syntax", GAP, "upd(1)"),
+    program("kk:t466-string-int-conversions-off-syntax", GAP, "skip(1)"),
 ];
 
 // No program reads a site the chooser exempts, so no exempt-program list is kept: `tok("x")`, the

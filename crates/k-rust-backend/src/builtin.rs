@@ -175,9 +175,12 @@ pub enum BuiltinResult {
 /// the text, so `\bottom` is the application's value in every model ([`Stated`](Self::Stated)).
 /// A reading of an open point that states no value there (`no-value`, `at_open_point`) is also
 /// `Stated`: the application has no value in every model of that reading, which the run
-/// records it took (`crate::open_point`). Where the description covers
-/// only some arguments, it says nothing of the others (`domains.md`:14-17: some functions are
-/// "not defined on all possible input values", without naming them), so `\bottom` and every
+/// records it took (`crate::open_point`). Where a sentence states a domain of a function that is
+/// not total and the arguments fall outside it, the function is "not defined" there
+/// (`domains.md`:14-15), so that is `Stated` too (`String2Int` off INT's syntax, the radix
+/// conversions off their radix or digits: kk:t466-string-int-conversions-off-syntax,
+/// kk:t173-string2base-sign). Where the description covers only some arguments and no sentence
+/// places the others inside or outside its domain, it says nothing of them, so `\bottom` and every
 /// value of the result sort are models, and the evaluator's `\bottom` is one model's choice
 /// ([`Undescribed`](Self::Undescribed)), class `outside-domain` ([`chosen_value`]): an execution
 /// takes it and marks it, every other evaluation leaves the application unevaluated with its
@@ -818,8 +821,11 @@ pub enum HookOutcome<'a> {
 ///   an even degree (`float::root_outside_domain`; `docs/amendments.md`, AM-4 and AM-11, determine
 ///   the rest); and the evaluator's `\bottom` at a site where the description covers only some
 ///   arguments ([`Undefinedness::Undescribed`]): `decodeBytes` of a sequence the encoding does
-///   not decode, `String2Int` and `String2Base` of a text off the radix's syntax, `String2Base`
-///   and `Base2String` in a radix outside `2..36` (the `LIST` operations off their range,
+///   not decode (`String2Int` and `String2Base` of a text off the radix's syntax, and
+///   `String2Base` and `Base2String` in a radix outside `2..36`, are no class: their sentences
+///   state the domains, and off them there is no value in every model,
+///   kk:t466-string-int-conversions-off-syntax and kk:t173-string2base-sign; the `LIST`
+///   operations off their range,
 ///   `ordChar` of a string that is not one code point and `chrChar` of a number that is no code
 ///   point are no class: they are the parameters list-off-range and chr-ord-off-range,
 ///   `list::off_range` and `string::off_the_characters`; `String2Token` of a text that names no
@@ -865,11 +871,14 @@ pub fn chosen_value(
     }
     let fires = |class: ChosenClass, fires: bool| fires.then_some(class);
     let class = match hook {
-        // The scoped sites, each argued at its evaluator: the description covers only some
-        // arguments, so `\bottom` is one model's answer outside them. (`STRING.string2token`
-        // gives no undescribed `\bottom`: a text naming no element of its sort is the open point
-        // string-to-token-no-element, `string::names_no_element`.)
-        "BYTES.decodeBytes" | "STRING.string2int" | "STRING.string2base" | "STRING.base2string"
+        // The scoped site, argued at its evaluator: the description covers only some arguments,
+        // so `\bottom` is one model's answer outside them. (`STRING.string2token` gives no
+        // undescribed `\bottom`: a text naming no element of its sort is the open point
+        // string-to-token-no-element, `string::names_no_element`. `String2Int`, `String2Base` and
+        // `Base2String` give none either: off the domains their sentences state they have no
+        // value in every model, kk:t466-string-int-conversions-off-syntax and
+        // kk:t173-string2base-sign, settled.)
+        "BYTES.decodeBytes"
             if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>
         {
             Some(ChosenClass::OutsideDomain)
@@ -1793,16 +1802,18 @@ fn composed_outcome<'a>(
 /// the evaluator's `\bottom` is one model's answer outside the inputs the description covers
 /// (`Undefinedness::Undescribed`), for the test-only chooser (`crate::choice_sampling`). The
 /// description says nothing there, so every value of the sort is a model's; the one built is
-/// the simplest the arguments give: `0` for an `Int`, `""` for a `String`. (`String2Token` of a
+/// the simplest the arguments give: `""` for `decodeBytes`'s `String`. (`String2Token` of a
 /// text naming no element of its sort gives no such `\bottom`: it is the open point
-/// string-to-token-no-element.) `None` for every hook a hook table serves, whose undescribed outcome states its own alternatives
+/// string-to-token-no-element. Nor do `String2Int`, `String2Base` and `Base2String`: off their
+/// stated domains they have no value in every model, kk:t466-string-int-conversions-off-syntax
+/// and kk:t173-string2base-sign, so no model offers one.) `None` for every hook a hook table
+/// serves, whose undescribed outcome states its own alternatives
 /// ([`k_rust_hooks::Undefinedness::Undescribed`], `crate::hook_table::Provided`), which the
 /// composition samples instead (the default table's BN128 sum and product offer their first
 /// argument, the pairing `false`).
 fn undescribed_value(hook: &str, _arguments: &[Term]) -> Option<Term> {
     match hook {
-        "STRING.string2int" | "STRING.string2base" => Some(int_term(BigInt::ZERO)),
-        "STRING.base2string" | "BYTES.decodeBytes" => Some(Term::string(String::new())),
+        "BYTES.decodeBytes" => Some(Term::string(String::new())),
         _ => None,
     }
 }
@@ -8851,9 +8862,10 @@ mod tests {
         }
     }
 
-    /// GAP K2: an evaluator's `\bottom` at a scoped site is `outside-domain`, of open definedness
-    /// at a partial symbol and defined at a `total` one; a `\bottom` the text determines is no
-    /// class, at those hooks too.
+    /// GAP K2: an evaluator's `\bottom` at a scoped site (`decodeBytes`) is `outside-domain`, of
+    /// open definedness at a partial symbol and defined at a `total` one; a `\bottom` the text
+    /// determines is no class, at that hook too, and at the integer conversions, whose `\bottom`
+    /// off their stated domains is determined.
     #[test]
     fn an_undescribed_bottom_is_outside_domain_and_a_stated_one_is_no_class() {
         let undescribed = HookOutcome::Bottom(Undefinedness::Undescribed);
@@ -8863,29 +8875,50 @@ mod tests {
         // `String2Token` of a text that names no element of its sort is the parameter
         // string-to-token-no-element (kk:t529-string2token-hooked-sort), read at its evaluator
         // (`string::names_no_element`), which gives no undescribed `\bottom`, so no class.
+        // Moved: `String2Int`, `String2Base` and `Base2String` were scoped sites here; off the
+        // domains their sentences state they have no value in every model
+        // (kk:t466-string-int-conversions-off-syntax, kk:t173-string2base-sign, settled), so
+        // their evaluators answer `Stated` and no outcome of theirs is classified, an
+        // undescribed one included (asserted below).
+        let hook = "BYTES.decodeBytes";
+        let chosen = chosen_value(hook, &[], undescribed, false).unwrap();
+        assert_eq!(chosen.class, ChosenClass::OutsideDomain, "{hook}");
+        assert!(!chosen.defined && chosen.withheld_in_proof, "{hook}");
+        assert!(chosen_value(hook, &[], undescribed, true).unwrap().defined);
+        assert_eq!(
+            evaluate_hook(hook, &[Term::string("UTF-8"), bytes::bytes_term(&[0xff])]),
+            Ok(Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))),
+            "{hook}"
+        );
         for hook in [
             "BYTES.decodeBytes",
             "STRING.string2int",
             "STRING.string2base",
             "STRING.base2string",
         ] {
-            let chosen = chosen_value(hook, &[], undescribed, false).unwrap();
-            assert_eq!(chosen.class, ChosenClass::OutsideDomain, "{hook}");
-            assert!(!chosen.defined && chosen.withheld_in_proof, "{hook}");
-            assert!(chosen_value(hook, &[], undescribed, true).unwrap().defined);
             assert_eq!(
                 chosen_value(hook, &[], HookOutcome::Bottom(Undefinedness::Stated), false),
                 None,
                 "{hook}"
             );
         }
+        for hook in [
+            "STRING.string2int",
+            "STRING.string2base",
+            "STRING.base2string",
+        ] {
+            for total in [false, true] {
+                assert_eq!(chosen_value(hook, &[], undescribed, total), None, "{hook}");
+            }
+        }
         for (hook, arguments) in [
             ("STRING.string2int", vec![Term::string("x")]),
+            ("STRING.string2base", vec![Term::string("1"), Term::int(1)]),
             ("STRING.base2string", vec![Term::int(1), Term::int(1)]),
         ] {
             assert_eq!(
                 evaluate_hook(hook, &arguments),
-                Ok(Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))),
+                Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated))),
                 "{hook}"
             );
         }

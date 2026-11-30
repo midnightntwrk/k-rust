@@ -1,13 +1,5 @@
 [
   {
-    "name": "string-to-int-off-syntax",
-    "point": "String2Int of a text off INT's syntax"
-  },
-  {
-    "name": "radix-conversion-off-domain",
-    "point": "String2Base and Base2String at a radix outside 2..36, or digits off the radix's syntax"
-  },
-  {
     "name": "decode-bytes-undecodable",
     "point": "decodeBytes of a byte sequence its encoding does not decode"
   },

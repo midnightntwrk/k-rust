@@ -944,8 +944,9 @@ endmodule []"#,
     );
 }
 
-/// GAP K2: partial and `total` symbols hooked at a scoped site (`String2Int`), at the open point
-/// chr-ord-off-range (`ordChar`, `chrChar`), and `replaceAtBytes`.
+/// GAP K2: partial and `total` symbols hooked at a scoped site (`decodeBytes`), at the settled
+/// point string2int-off-syntax (`String2Int`), at the open point chr-ord-off-range (`ordChar`,
+/// `chrChar`), and `replaceAtBytes`.
 const OUTSIDE_BOTTOMS: &str = r#"[]
 module MAIN
   sort SortK{} []
@@ -960,13 +961,20 @@ module MAIN
   hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
   hooked-symbol rep{}(SortBytes{}, SortInt{}, SortBytes{}) : SortBytes{}
     [function{}(), hook{}("BYTES.replaceAt")]
+  hooked-symbol dec{}(SortString{}, SortBytes{}) : SortString{}
+    [function{}(), hook{}("BYTES.decodeBytes")]
 endmodule []"#;
 
 /// GAP K2: where a partial hook's description covers only some arguments, `\bottom` and every
-/// value are models outside them, so the `\ceil` of `String2Int("x")` is neither true nor false
-/// outside an execution, and false in one, which takes k-rust's `\bottom`. At a `total` symbol
-/// the application is defined on every route: `\bottom` is no model there. Before K2 every route
-/// took the `\bottom`.
+/// value are models outside them, so the `\ceil` of `decodeBytes("UTF-8", "\xff")` is neither
+/// true nor false outside an execution, and false in one, which takes k-rust's `\bottom`. At a
+/// `total` symbol the application is defined on every route: `\bottom` is no model there. Before
+/// K2 every route took the `\bottom`.
+///
+/// Moved: `String2Int("x")` was the scoped site here, its `\ceil` neither true nor false in a
+/// proof; off INT's syntax it has no value in every model
+/// (kk:t466-string-int-conversions-off-syntax, point string2int-off-syntax, settled), so its
+/// `\ceil` is false in both evaluation modes, and `decodeBytes` stands for the scoped site.
 ///
 /// Moved: `ordChar("ab")` and `chrChar(-1)` are the open point chr-ord-off-range
 /// (kk:t174-chr-off-range), and `replaceAtBytes` at the end of its `Bytes` the open point
@@ -1017,7 +1025,18 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
             );
         }
     }
-    let scoped = [format!("s2i{{}}({})", string("x"))];
+    let settled = format!("s2i{{}}({})", string("x"));
+    for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+        assert_eq!(
+            definedness(&definition, &settled, mode),
+            Predicate::False,
+            "{settled} {mode:?}"
+        );
+    }
+    let scoped = [format!(
+        r#"dec{{}}({}, \dv{{SortBytes{{}}}}("\xff"))"#,
+        string("UTF-8")
+    )];
     for source in &scoped {
         let proof = definedness(&definition, source, EvaluationMode::Proof);
         assert!(
