@@ -4343,11 +4343,19 @@ misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken
 
 [[mutation]]
 id = "t456-update-top-bit-no-value"
-misunderstanding = "A probe of the policy's other pick at kk:t456-list-mint-variants-off-range (7)'s point: LIST.updateMInt gives no value at an index whose top bit is 1, though read unsigned it lies in the list (the reading no-value taken where the registry's policy unsigned-index-else-none picks unsigned-index, parameter list-mint-variants-off-range). The edit is at the labelled rule t456-update-unsigned-index (kore.k section 12, mUpdAt). native/controls/c1244-kdlist-t456-update-top-bit kills it: um(k(1), k(2), k(3), 2p2, k(9)) is k(1), k(2), k(9) under the policy (and t427's residue); taken, done of the empty set"
+misunderstanding = "A probe of the policy's other pick at kk:t456-list-mint-variants-off-range (7)'s point: LIST.updateMInt gives no value at an index whose top bit is 1, though read unsigned it lies in the list (the reading no-value taken where the registry's policy unsigned-index-else-none picks unsigned-index, parameter list-mint-variants-off-range). The edit is at the labelled rule t456-update-unsigned-index (kore.k section 12, mUpdAt). native/controls/c1244-kdlist-t456-update-top-bit kills it: um(k(1), k(2), k(3), 2p2, k(9)) is k(1), k(2), k(9) under the policy (and t427's residue); taken, done of the empty set. native/controls/c3596-param2-t456-update-top-bit-instance kills it too, at an instance of updateMInt's {Width} declaration, um{Sort2}: the same end under the policy; taken, done of the empty set (measured 2026-11-30, PARAM2: krust 48414cea98 krun of the mutant's own kcompile; the branch's kore.k gives the default end)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, U, V))))'''
   replace = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, _, _, _) => vals(.List)'''
+
+[[mutation]]
+id = "t456-size-residue-taken"
+misunderstanding = "LIST.sizeMInt at a list longer than the width's unsigned bound (kk:t456-list-mint-variants-off-range (8)'s point) is read as the machine integer whose unsigned value is the size's residue modulo 2^W, truncation carried over from roundMInt's sentence. No reading of t456 names it: (8) finds that no sentence states a residue there, truncation being roundMInt's sentence, of another operation, and the registry's decided policy unsigned-index-else-none (parameter list-mint-variants-off-range) picks no-value. The edit is at the labelled rule t456-size-beyond-bound (kore.k section 12, sizeMIntOut, PARAM3). native/controls/c3599-param3-t456-size-beyond-bound kills it: sz{Sort2} of a list of four is done of the empty set under the policy; taken, q(0p2) (measured 2026-11-30, PARAM3: krust 48414cea98 krun of the mutant's own kcompile; the branch's kore.k gives the default end)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t456-size-beyond-bound]: sizeMIntOut(_, rwN(W), N) => vals(.List) requires 2 ^Int W <=Int N'''
+  replace = '''rule [t456-size-beyond-bound]: sizeMIntOut(R:KoreSort, rwN(W), N) => vals(ListItem(mintDv(R, W, N modInt (2 ^Int W)))) requires 2 ^Int W <=Int N'''
 
 [[mutation]]
 id = "c1-list-in-empty-true"
@@ -4975,7 +4983,7 @@ misunderstanding = "kk:t260-cell-collection-subsort's reading apart is taken: a 
 
 [[mutation]]
 id = "t562-round-same-width-identity-taken"
-misunderstanding = "roundMInt where the result's width is the argument's is read as the identity, the machine integer with the same bits, the value a host gives there, though kk:t562-mint-round (4) states that neither of the text's two sentences (a smaller result, a larger one) speaks at one width: the text states exactly one value of MInt{N} there and names none (kk:t14-total-no-equation's shape), so the value is the unnamed one. The edit is at rule t562-round-same-width-unnamed (kore.k section 11, MINTSLICE, MINTHOST), which then writes the argument's own value. native/controls/c2152-minthost-t562-round kills it: rsame(5p8) at M{Sort8}, the application itself (unnamed) under the ruling; taken, 5p8 (measured by krust krun of the mutant's own kcompile and answer.ts --expect, MINTHOST) [premise: hooks]"
+misunderstanding = "roundMInt where the result's width is the argument's is read as the identity, the machine integer with the same bits, the value a host gives there, though kk:t562-mint-round (4) states that neither of the text's two sentences (a smaller result, a larger one) speaks at one width: the text states exactly one value of MInt{N} there and names none (kk:t14-total-no-equation's shape), so the value is the unnamed one. The edit is at rule t562-round-same-width-unnamed (kore.k section 11, MINTSLICE, MINTHOST), which then writes the argument's own value. native/controls/c2152-minthost-t562-round kills it: rsame(5p8) at M{Sort8}, the application itself (unnamed) under the ruling; taken, 5p8 (measured by krust krun of the mutant's own kcompile and answer.ts --expect, MINTHOST). native/controls/c3440-param1-t454-round-instance kills it too, at an instance of roundMInt's {Width1, Width2} declaration: rr{Sort8, Sort8}(5p8) is the application itself under the ruling; taken, 5p8 at c's fourth place (measured 2026-11-30, PARAM1: krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect differs; the branch's kore.k gives the end) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hUnnamed requires W ==Int N'''

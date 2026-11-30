@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c3596-param2-t456-update-top-bit-instance (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3596-PARAM2-T456-UPDATE-TOP-BIT-INSTANCE"
+argument = '''
+PARAM2: LIST.updateMInt at an instance of its {Width} declaration, at an MInt index whose top bit is 1
+and whose unsigned value lies in the list, kk:t456-list-mint-variants-off-range (7)'s point; c1244's
+point at an instance.
+The text: c1244-kdlist-t456-update-top-bit's, Sort2 declared with nat{}("2") in place of Two, and um{W}
+hooked LIST.updateMInt at (L, M{W}, KItem) : L, function{}() and not total, as the library declares it
+at {Width} (domains.md:979). No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+The instance. um{Sort2} is the symbol a declaration without sort parameters at (L, M{Sort2}, KItem) : L
+is (kk:t454-sort-parametric-hook-signature (1)); its MInt place a sort M{X} of the sort hooked
+MINT.MInt, its other places sorts of the hook's domain, so it passes t405 [ruling.kore] (2)'s test at
+its sorts (t454 [ruling.kore] (2), (4)), and K's text states LIST.updateMInt there. The literal 2p2
+marks 2, the numeral Sort2's name and nat write, so every reading of kk:t800-mint-kore-width's point
+gives one width (its (4)).
+The literal. 2p2 has width 2 and integer 2, with 2^(2-1) <= 2 < 2^2: one of the half-range literals
+kk:t427-mint-literal-width (9) leaves unruled; the registry's row of t427, mint-literal-out-of-range,
+decides residue: the machine integer of 2 bits whose unsigned value is 2, its top bit 1, its signed
+value -2.
+Let L123 be cat(el(k(1)), cat(el(k(2)), el(k(3)))), the sequence k(1), k(2), k(3)
+(kk:t34-collection-values). The start is q(k(0), um{Sort2}(L123, 2p2, k(9))).
+The point. The update's sentence names no reading of an MInt index (domains.md:974-975); at an index
+whose top bit is 1 the unsigned value 2 and the signed value -2 differ, so the point is open (t456
+(7)): unsigned-index sets index 2, the value k(1), k(2), k(9); no-value gives none; rest leaves the
+choice open.
+The strict end. The readings of t456 give different ends, and so does the literal's element, which
+t427 leaves unruled: open on kk:t427-mint-literal-width and kk:t456-list-mint-variants-off-range.
+The end under the registry's decided defaults: residue for the literal, and the policy
+unsigned-index-else-none (parameter list-mint-variants-off-range), whose pick at an update whose
+index, read unsigned, lies in the list is unsigned-index. um{Sort2}'s value is L123 with k(9) at index
+2; q at values is one element, a constructor term. One final, the List value in SCHEMA 2.3's sequence
+normal form; no rewrite axiom, so the run ends at the start's value. It kills
+t456-update-top-bit-no-value at an instance (the policy's other pick, no-value, taken: done of {}).
+Were the instance not read, kore.k would answer KK-WAVE0-S2-PARAM (before PARAM2).
+'''
+
+[[end]]
+open = ["kk:t427-mint-literal-width", "kk:t456-list-mint-variants-off-range"]
+
+[default_end]
+finals = ['Lblq{}(Lblk{}(\dv{SortN{}}("0")), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("2"))), Lblel{}(Lblk{}(\dv{SortN{}}("9"))))))']
+defaults = { mint-literal-out-of-range = "residue", list-mint-variants-off-range = "unsigned-index" }
