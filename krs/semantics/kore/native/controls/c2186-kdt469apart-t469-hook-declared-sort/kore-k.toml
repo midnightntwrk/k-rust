@@ -28,18 +28,21 @@
 #   element X denotes (kk:t17-nonlinear), so the rule does not apply, no other rule exists, and the start
 #   is final (kk:t06-final-configuration): the [default_end] is {g(m1, m2)}, the end c2095's and c2096's
 #   texts give at the covered signature.
-#   The strict end. Under t207's rest, elem's value at this signature is not stated: each interpretation
-#   gives an element of R, or none. The end then turns on what the attribute injective states at elem,
-#   the symbol carrying function{}() and hooked RANGEMAP.elementRng, K's r|->, so read by t469 (its scope
-#   key, (3)). Under t469's default injectivity-unless-equated no sentence heads an equation with elem
-#   there (t405 (2) covers no such signature, and rest carries no hook to it), so the attribute states
-#   elem's no confusion: m1 and m2, where both have values, are two elements, and in each model the end
-#   is {g(m1, m2)}, or {} where the start denotes nothing. Under t469's injective-gloss the attribute adds
-#   nothing, and some model gives m1 and m2 one element, where g(X, X) applies and the end is {b}. So two
-#   assignments that differ only at t207's point (hook-carries and rest, both under injective-gloss) give
-#   different ends, and two that differ only at t469's (injectivity-unless-equated and injective-gloss,
-#   both under t207's rest) do: the strict end is open on both (../SCHEMA.md 2.3). Under hook-carries
-#   every reading of t469 gives the default end.
+#   The strict end. Under t207's rest some interpretations do not carry the hook to this signature; in
+#   those elem is an ordinary function symbol carrying injective{}(), its value not stated (each
+#   application an element of R, or none), and the attribute there is kk:t801-injective-function-symbol's
+#   point (t801 (2); a8, 2026-11-30: where the hook carries t469 reads the attribute, where it does not
+#   t801 does). Under t801's injective-word the attribute states elem's no confusion: m1 and m2, where
+#   both have values, are two elements, and in each such model the end is {g(m1, m2)}, or {} where the
+#   start denotes nothing. Under t801's injective-gloss the attribute adds nothing, and some model gives
+#   m1 and m2 one element, where g(X, X) applies and the end is {b}. So two assignments that differ only
+#   at t207's point (hook-carries and rest, both under t801's injective-gloss) give different ends, and
+#   two that differ only at t801's (injective-word and injective-gloss, both under t207's rest) do: the
+#   strict end is open on t207 and t801 (../SCHEMA.md 2.3). t469 is not: under hook-carries every
+#   reading of t469 gives the default end (above), and in rest's non-carrying interpretations t469 does
+#   not read the attribute, so no two assignments differing only at t469 give different ends. For the
+#   same reason the default end turns on no reading of t469 or t801, and only hook-at-declared-sort is
+#   listed among its defaults.
 #   What kore.k does. It does not carry RANGEMAP.elementRng to a declared signature K's text does not
 #   state, and answers KK-WAVE0-S2-HOOK (krust krun of a fresh kcompile of kore.k at 6e99e2002d, and
 #   answer.ts, T469PSIG). That is the gap TICKETS.toml names KK-HOOK-DECLARED-SORT-UNREAD (NOT BUILT),
