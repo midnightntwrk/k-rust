@@ -3164,7 +3164,14 @@ fn go_requires(condition: &str) -> String {
 /// The leaves of a strict run from `go()` of `go_requires(condition)`.
 fn strict_from_go(condition: &str) -> Vec<Leaf> {
     let definition = definition(&format!("{AND_BOOL}\n{}", go_requires(condition)));
-    leaves(&run(&definition, "go{}()", ReadingMode::Strict))
+    // Unnamed: every caller's rule is refuted or stops at its condition, so no step is taken and
+    // nothing rests on a count.
+    leaves(&run_naming(
+        &definition,
+        "go{}()",
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    ))
 }
 
 /// A rule whose `requires` is false whatever an open point it reads gives does not depend on
@@ -4281,7 +4288,14 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
     ] {
         let application = format!("{hook}{{}}({})", float(operand));
         let definition = special_operand(&application);
-        let result = run(&definition, "go{}()", ReadingMode::Strict);
+        // Unnamed: the successor's normalization stops at the point before anything rests on
+        // the step's count, so nothing is asked of it.
+        let result = run_naming(
+            &definition,
+            "go{}()",
+            ReadingMode::Strict,
+            NamedReadings::default(),
+        );
         let [leaf] = result.leaves.as_slice() else {
             panic!("{application}: strict: {:#?}", result.leaves);
         };
@@ -4311,7 +4325,7 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
                     "{:?}",
                     internal_term(&definition, &format!("doneF{{}}({})", float(value)))
                 ),
-                readings,
+                stepped(&readings),
                 None
             )],
             "{application}: default"
@@ -4329,10 +4343,12 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
             "{:?}",
             internal_term(&definition, &format!("doneF{{}}({})", float(value)))
         );
+        // The step writes `doneF`, whose count it rests on: a default run records `one-value`,
+        // a strict run lists it as named.
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(done.clone(), vec![], None)],
+                [(done.clone(), vec![ONE_VALUE], None)],
                 "{application}: {mode:?}"
             );
         }
@@ -4445,7 +4461,14 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
     ] {
         let application = float_unary(hook, operand);
         let definition = special_operand(&application);
-        let result = run(&definition, "go{}()", ReadingMode::Strict);
+        // Unnamed: the successor's normalization stops at the point before anything rests on
+        // the step's count, so nothing is asked of it.
+        let result = run_naming(
+            &definition,
+            "go{}()",
+            ReadingMode::Strict,
+            NamedReadings::default(),
+        );
         let [leaf] = result.leaves.as_slice() else {
             panic!("{application}: strict: {:#?}", result.leaves);
         };
@@ -4477,14 +4500,14 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
                     "{:?}",
                     internal_term(&definition, &format!("doneF{{}}({})", float(value)))
                 ),
-                readings.clone(),
+                stepped(&readings),
                 None
             )],
             "{application}: default"
         );
         assert_eq!(
             float_marks_and_readings(&application),
-            (vec![], readings),
+            (vec![], stepped(&readings)),
             "{application}: execution"
         );
     }
@@ -4500,10 +4523,12 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
             "{:?}",
             internal_term(&definition, &format!("doneF{{}}({})", float(value)))
         );
+        // The step writes `doneF`, whose count it rests on: a default run records `one-value`,
+        // a strict run lists it as named.
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(done.clone(), vec![], None)],
+                [(done.clone(), vec![ONE_VALUE], None)],
                 "{application}: {mode:?}"
             );
         }
@@ -4695,7 +4720,14 @@ fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
             "{SCALARS}\n{}",
             go("go{}()", "doneI", &application)
         ));
-        let result = run(&definition, "go{}()", ReadingMode::Strict);
+        // Unnamed: the successor's normalization stops at the point before anything rests on
+        // the step's count, so nothing is asked of it.
+        let result = run_naming(
+            &definition,
+            "go{}()",
+            ReadingMode::Strict,
+            NamedReadings::default(),
+        );
         let [leaf] = result.leaves.as_slice() else {
             panic!("{application}: strict: {:#?}", result.leaves);
         };
@@ -4721,7 +4753,7 @@ fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
                     "{:?}",
                     internal_term(&definition, &format!("doneI{{}}({})", int(0)))
                 ),
-                vec![(point.parameter_name(), "zero")],
+                stepped(&[(point.parameter_name(), "zero")]),
                 None
             )],
             "{application}: default"
