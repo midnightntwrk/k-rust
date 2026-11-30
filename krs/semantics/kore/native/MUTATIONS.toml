@@ -4236,8 +4236,26 @@ id = "hook-eq-bool-ticket-kept"
 misunderstanding = "a BOOL hook's own equations and equalities are not decided against the hook, kore.k before HOOKEQB: every application of the symbol answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though each such sentence of Bool variables is decided by its valuations at true and false (kk:t405-hook-attribute (D)) and is true of the hook (adding no value, kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)) or false of it (no model, kk:t340-hook-eq-values). The edit is at the labelled rule t193-hook-eq-sifted (kore.k, section 9, HOOKEQB). native/controls/c1841-hookeqb-t193-bool-eq-true kills it: the finals c(true, true) against the ticket; native/controls/c1840-hookeqb-t340-bool-eq-false too: nomodel(kk:t340-hook-eq-values) against the ticket [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, eqsAt(E, F), .List, false))'''
-  replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _) => E'''
+  find = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, Ex, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, Ex, eqsAt(E, F), .List, false))'''
+  replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _, _) => E'''
+
+[[mutation]]
+id = "hook-eq-false-rank-blind"
+misunderstanding = "a BOOL hook's own equation axiom is judged as written, its number dropped, so a lower-ranked equation (unmarked, of number 50, beside a priority-40 one) false of the hook only where an equation of a smaller number applies leaves the text no model (kore.k before KDRANKBOOL; against kk:t12-eq-priority-owise [ruling.kore], the priority restriction of equations: an equation axiom of number p enters the theory with the premise P and not A_p, the written form does not enter; kompile writes A_p into an [owise] axiom's premise alone). The edit is at the labelled rule t12-hook-eq-ranked (kore.k, section 9, hbRanked). native/controls/c1994-kdrankbool-hook-eq-ranked kills it: f(true, Y) = Y [priority 40] and f(X, Y) = false, false of BOOL.and only at (true, true), the run go => c(f(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t12-hook-eq-ranked]: hbRanked(R, At, Sy, Rho, Rk) => hbBelowBy(R, hbBelowAt(At, Sy, Rho, Rk)) [owise]'''
+  replace = '''rule [t12-hook-eq-ranked]: hbRanked(R, _, _, _, _) => R [owise]'''
+
+[[mutation]]
+id = "hook-eq-equality-rank-blind"
+misunderstanding = "a hooked function's equation axiom held also as an equality of its right side's head (kore.k section 6, equalitiesOf, eqDefines) is judged there as written, with no number, though it is one axiom, an equation axiom of f by its form, and enters the theory restricted by f's number (kk:t12-eq-priority-owise [ruling.kore], the form is the key and the priority restriction of equations). The edit is at ctxBy (kore.k, section 6): the equalities are read beside no equation axioms. native/controls/c1995-kdrankbool-hook-eq-ranked-equality kills it: f(true, Y) = Y [priority 40] and \\implies(\\top, f(X0, X1) = h(X0, X0)) unmarked, f and h BOOL.and, false of the hooks only at (true, false); the run go => c(h(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule ctxBy(St, At, Sy, Ex)
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
+  replace = '''rule ctxBy(St, At, Sy, Ex)
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), .Map, At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
 
 [[mutation]]
 id = "hook-eq-coll-order-ticket-kept"

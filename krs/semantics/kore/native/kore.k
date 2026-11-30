@@ -5021,7 +5021,7 @@ module KORE-NATIVE
   // also an equality of Q's head g where Q applies a function symbol, as before KDEQOFF, so that at
   // a hook g kore.k does not answer g's value where the sentence may leave the text no model: g's
   // application answers its hook's ticket, or nomodel where hbKeep (section 9) decides the sentence
-  // false. Where hbKeep decides it false the text has no model whatever the run applies, and the
+  // false, the axiom read there under f's number as f's equation is (hbRankOf, KDRANKBOOL). Where hbKeep decides it false the text has no model whatever the run applies, and the
   // run answers nomodel(kk:t340-hook-eq-values) before it starts (hbFalseText, rule
   // t340-hook-eq-false-text). Left: such a sentence over hooks hbKeep does not decide (a variable
   // of a sort other than Bool's, Int's among them) is judged at no place but the applications of f
@@ -5124,8 +5124,12 @@ module KORE-NATIVE
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
   // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
-  rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))
+  // hbKeep reads each sentence under its equation axiom's number (KDRANKBOOL), so both lists are
+  // read beside the equation axioms (ctxBy).
+  syntax Ctx ::= ctxBy(List, Map, Map, Map) [function, total, symbol(ctxBy)]   // stated, attributes, symbols, the equation axioms
+  rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map))
+  rule ctxBy(St, At, Sy, Ex)
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -6465,7 +6469,11 @@ module KORE-NATIVE
   // \and(T, \top) T's value (hbTerm); of the premise, \top holds, an \and holds where every conjunct
   // does and fails where one fails, and \in(X, T) and \equals(A, B) hold exactly where the two values
   // are one (hbPred). Where the premise holds, the sentence is true there exactly where the value of
-  // F(T1..Tn) is its right side's.
+  // F(T1..Tn) is its right side's. An equation axiom is read under its number (KDRANKBOOL;
+  // kk:t12-eq-priority-owise [ruling.kore], the priority restriction of equations): where the
+  // written sentence is false or open at a valuation and an equation axiom of the same f of a
+  // smaller number applies there, the sentence states nothing there (hbRanked, rule
+  // t12-hook-eq-ranked); so does the same axiom held as an equality of its right side's head.
   //   - True at every valuation: the sentence states nothing the hook does not, and is dropped from
   //     F's list (rule t193-hook-eq-true-adds-nothing); where every one is, the hook gives F's value
   //     (hookApp), as at a hook no sentence applies.
@@ -6477,7 +6485,8 @@ module KORE-NATIVE
   //     t340-hook-eq-false-text, hookTextBy); hookApp's own answer there (rule
   //     t340-hook-eq-false-no-model) is no longer reached by a run.
   //   - Otherwise (a variable of another sort, Int's among them, or a form the hooks do not read,
-  //     such as an owise premise's \not or a right side's ensures): kept, and hookApp answers F's
+  //     such as an owise premise's \not or a right side's ensures, at a valuation no equation of a
+  //     smaller number covers; or a number t12 leaves open): kept, and hookApp answers F's
   //     eqTicket as before; deciding it needs a symbolic check.
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // F's whole list, where a BOOL hook's own sentence is false of the hook
@@ -6487,22 +6496,24 @@ module KORE-NATIVE
   syntax HbSift ::= hbSifted(List, Bool) [symbol(hbSifted)]   // the sentences kept, one false
   syntax HbVals ::= hbVals(List)  [symbol(hbVals)]
                   | "hbNoVals"    [symbol(hbNoVals)]
-  syntax Map ::= hbKeep(Map, Map, Map)                       [function, total, symbol(hbKeep)]   // f |-> its eqn List, attributes, symbols
-               | hbKeepKeys(Map, Map, Map, List)             [function, total, symbol(hbKeepKeys)]
-               | hbKeepAt(Bool, Map, Map, Map, KoreSymbolId) [function, total, symbol(hbKeepAt)]
-               | hbSet(Map, KoreSymbolId, HbSift)            [function, total, symbol(hbSet)]
+  syntax Map ::= hbKeep(Map, Map, Map, Map)                       [function, total, symbol(hbKeep)]   // f |-> its eqn List, the equation axioms, attributes, symbols
+               | hbKeepKeys(Map, Map, Map, Map, List)             [function, total, symbol(hbKeepKeys)]
+               | hbKeepAt(Bool, Map, Map, Map, Map, KoreSymbolId) [function, total, symbol(hbKeepAt)]
+               | hbSet(Map, KoreSymbolId, HbSift)                 [function, total, symbol(hbSet)]
   syntax Bool ::= boolHookSym(Map, Map, KoreSymbolId) [function, total, symbol(boolHookSym)]   // symbols, attributes
                 | boolHook(String)                    [function, total, symbol(boolHook)]
                 | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
                 | hbVarsOk(Map, List)                 [function, total, symbol(hbVarsOk)]
-  syntax HbSift ::= hbSiftOf(Map, Map, List, List, Bool)              [function, total, symbol(hbSiftOf)]   // attributes, symbols, to read, kept, one false
-                  | hbSiftBy(HbEq, EqAx, Map, Map, List, List, Bool)  [function, total, symbol(hbSiftBy)]
-  syntax HbEq ::= hbEqn(Map, Map, EqAx)                                                          [function, total, symbol(hbEqn)]
-                | hbEqnVs(Map, Map, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List)       [function, total, symbol(hbEqnVs)]   // its variables
-                | hbEqnBy(Bool, Map, Map, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [function, total, symbol(hbEqnBy)]
-                | hbAll(Map, Map, List, KoreSymbolId, KorePatterns, KorePattern, KorePattern, HbEq)   [function, total, symbol(hbAll)]    // the valuations left
-                | hbAt(Map, Map, Map, KoreSymbolId, KorePatterns, KorePattern, KorePattern)           [function, total, symbol(hbAt)]     // one valuation
+  syntax HbSift ::= hbSiftOf(Map, Map, Map, List, List, Bool)              [function, total, symbol(hbSiftOf)]   // attributes, symbols, the equation axioms, to read, kept, one false
+                  | hbSiftBy(HbEq, EqAx, Map, Map, Map, List, List, Bool)  [function, total, symbol(hbSiftBy)]
+  syntax HbEq ::= hbEqn(Map, Map, HbRk, EqAx)                                                          [function, total, symbol(hbEqn)]
+                | hbEqnVs(Map, Map, HbRk, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List)       [function, total, symbol(hbEqnVs)]   // its variables
+                | hbEqnBy(Bool, Map, Map, HbRk, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [function, total, symbol(hbEqnBy)]
+                | hbAll(Map, Map, HbRk, List, KoreSymbolId, KorePatterns, KorePattern, KorePattern, HbEq)   [function, total, symbol(hbAll)]    // the valuations left
+                | hbAt(Map, Map, Map, HbRk, KoreSymbolId, KorePatterns, KorePattern, KorePattern)           [function, total, symbol(hbAt)]     // one valuation
                 | hbAtBy(HVal, HVal, HVal) [function, total, symbol(hbAtBy)]   // the premise, F(T1..Tn), the right side
+                | hbRanked(HbEq, Map, Map, Map, HbRk) [function, total, symbol(hbRanked)]   // the written sentence's verdict at one valuation, attributes, symbols, the valuation
+                | hbBelowBy(HbEq, HVal)              [function, total, symbol(hbBelowBy)]   // the written verdict, whether an equation of a smaller number applies there
                 | hbSame(Bool)             [function, total, symbol(hbSame)]
                 | hbJoin(HbEq, HbEq)       [function, total, symbol(hbJoin)]
   syntax List ::= hbRhos(List)          [function, total, symbol(hbRhos)]   // the variables: every valuation of them at true and false
@@ -6526,27 +6537,28 @@ module KORE-NATIVE
        orBool H ==String "BOOL.xor" orBool H ==String "BOOL.or" orBool H ==String "BOOL.orElse"
        orBool H ==String "BOOL.implies" orBool H ==String "BOOL.eq" orBool H ==String "BOOL.ne"
   rule boolHookSym(Sy, At, F:KoreSymbolId) => boolHook(hookOf(At, F)) andBool h1Sym(Sy, At, F)
-  rule hbKeep(E, At, Sy) => hbKeepKeys(E, At, Sy, keys_list(E))
-  rule hbKeepKeys(E, _, _, .List) => E
-  rule hbKeepKeys(E, At, Sy, ListItem(F:KoreSymbolId) Ks) => hbKeepKeys(hbKeepAt(boolHookSym(Sy, At, F), E, At, Sy, F), At, Sy, Ks)
-  rule hbKeepKeys(E, At, Sy, ListItem(_) Ks) => hbKeepKeys(E, At, Sy, Ks) [owise]
-  rule hbKeepAt(false, E, _, _, _) => E
-  rule [t193-hook-eq-sifted]: hbKeepAt(true, E, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, eqsAt(E, F), .List, false))
+  rule hbKeep(E, Ex, At, Sy) => hbKeepKeys(E, Ex, At, Sy, keys_list(E))
+  rule hbKeepKeys(E, _, _, _, .List) => E
+  rule hbKeepKeys(E, Ex, At, Sy, ListItem(F:KoreSymbolId) Ks) => hbKeepKeys(hbKeepAt(boolHookSym(Sy, At, F), E, Ex, At, Sy, F), Ex, At, Sy, Ks)
+  rule hbKeepKeys(E, Ex, At, Sy, ListItem(_) Ks) => hbKeepKeys(E, Ex, At, Sy, Ks) [owise]
+  rule hbKeepAt(false, E, _, _, _, _) => E
+  rule [t193-hook-eq-sifted]: hbKeepAt(true, E, Ex, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, Ex, eqsAt(E, F), .List, false))
   rule hbSet(E, F:KoreSymbolId, hbSifted(_, true)) => E:Map [ F <- ListItem(hookEqFalse) ]
   rule hbSet(E, F:KoreSymbolId, hbSifted(.List, false)) => removeAll(E, SetItem(F))
   rule hbSet(E, F:KoreSymbolId, hbSifted(K, false)) => E:Map [ F <- K ] requires K =/=K .List
-  rule hbSiftOf(_, _, .List, K, B) => hbSifted(K, B)
-  rule hbSiftOf(At, Sy, ListItem(Q:EqAx) L, K, B) => hbSiftBy(hbEqn(At, Sy, Q), Q, At, Sy, L, K, B)
-  rule hbSiftOf(At, Sy, ListItem(X) L, K, B) => hbSiftOf(At, Sy, L, K ListItem(X), B) [owise]
-  rule [t193-hook-eq-true-adds-nothing]: hbSiftBy(hbHolds, _, At, Sy, L, K, B) => hbSiftOf(At, Sy, L, K, B)
-  rule hbSiftBy(hbFails, _, At, Sy, L, K, _) => hbSiftOf(At, Sy, L, K, true)
-  rule hbSiftBy(hbOpen, Q:EqAx, At, Sy, L, K, B) => hbSiftOf(At, Sy, L, K ListItem(Q), B)
-  rule hbEqn(At, Sy, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
-    => hbEqnVs(At, Sy, F, Ts, P, Q, hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List))
-  rule hbEqn(_, _, _) => hbOpen [owise]
-  rule hbEqnVs(At, Sy, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbEqnBy(hbVarsOk(At, Vs), At, Sy, F, Ts, P, Q, Vs)
-  rule hbEqnBy(false, _, _, _, _, _, _, _) => hbOpen
-  rule hbEqnBy(true, At, Sy, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbAll(At, Sy, hbRhos(Vs), F, Ts, P, Q, hbHolds)
+  rule hbSiftOf(_, _, _, .List, K, B) => hbSifted(K, B)
+  rule hbSiftOf(At, Sy, Ex, ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L, K, B)
+    => hbSiftBy(hbEqn(At, Sy, hbRankOf(Ex, I), eqn(I, F, Ts, P, Q, As)), eqn(I, F, Ts, P, Q, As), At, Sy, Ex, L, K, B)
+  rule hbSiftOf(At, Sy, Ex, ListItem(X) L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(X), B) [owise]
+  rule [t193-hook-eq-true-adds-nothing]: hbSiftBy(hbHolds, _, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K, B)
+  rule hbSiftBy(hbFails, _, At, Sy, Ex, L, K, _) => hbSiftOf(At, Sy, Ex, L, K, true)
+  rule hbSiftBy(hbOpen, Q:EqAx, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(Q), B)
+  rule hbEqn(At, Sy, Rk, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
+    => hbEqnVs(At, Sy, Rk, F, Ts, P, Q, hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List))
+  rule hbEqn(_, _, _, _) => hbOpen [owise]
+  rule hbEqnVs(At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbEqnBy(hbVarsOk(At, Vs), At, Sy, Rk, F, Ts, P, Q, Vs)
+  rule hbEqnBy(false, _, _, _, _, _, _, _, _) => hbOpen
+  rule hbEqnBy(true, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbAll(At, Sy, Rk, hbRhos(Vs), F, Ts, P, Q, hbHolds)
   // The sentence's variables, each once. A binder is listed itself and ends the walk: no valuation
   // of free variables reads it, and hbVarsOk fails at it, as at a set variable.
   rule hbVarsIn(.List, _, Acc) => Acc
@@ -6564,15 +6576,97 @@ module KORE-NATIVE
   rule hbExtend(_, .List) => .List
   rule hbExtend(V, ListItem(M:Map) L) => ListItem(M [ V <- true ]) ListItem(M [ V <- false ]) hbExtend(V, L)
   rule hbExtend(V, ListItem(_) L) => hbExtend(V, L) [owise]
-  rule hbAll(_, _, .List, _, _, _, _, R) => R
-  rule hbAll(At, Sy, ListItem(Rho:Map) L, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, R)
-    => hbAll(At, Sy, L, F, Ts, P, Q, hbJoin(R, hbAt(At, Sy, Rho, F, Ts, P, Q)))
-  rule hbAll(_, _, ListItem(_) _, _, _, _, _, _) => hbOpen [owise]
-  rule hbAt(At, Sy, Rho, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern)
-    => hbAtBy(hbPred(At, Sy, Rho, P), hbTerm(At, Sy, Rho, `kore'App`(F, .KoreSorts, Ts)), hbTerm(At, Sy, Rho, Q))
+  rule hbAll(_, _, _, .List, _, _, _, _, R) => R
+  rule hbAll(At, Sy, Rk, ListItem(Rho:Map) L, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, R)
+    => hbAll(At, Sy, Rk, L, F, Ts, P, Q, hbJoin(R, hbAt(At, Sy, Rho, Rk, F, Ts, P, Q)))
+  rule hbAll(_, _, _, ListItem(_) _, _, _, _, _, _) => hbOpen [owise]
+  rule hbAt(At, Sy, Rho, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern)
+    => hbRanked(hbAtBy(hbPred(At, Sy, Rho, P), hbTerm(At, Sy, Rho, `kore'App`(F, .KoreSorts, Ts)), hbTerm(At, Sy, Rho, Q)), At, Sy, Rho, Rk)
   rule hbAtBy(hBool(false), _, _) => hbHolds   // the premise fails there: the sentence states nothing
   rule hbAtBy(hBool(true), hBool(A), hBool(B)) => hbSame(A ==Bool B)
   rule hbAtBy(_, _, _) => hbOpen [owise]
+  // The sentence under its number (KDRANKBOOL; kk:t12-eq-priority-owise [ruling.kore], the
+  // priority restriction of equations): an equation axiom of number p enters the theory with the
+  // premise \and(P, \not(A_p)), A_p the disjunction over f's equation axioms of a smaller number of
+  // \exists x'. \and(P', \in(T1, T1'), .., \in(Tn, Tn')). The restricted sentence states less than
+  // the written one: where the written one holds there, so does it, and where the written one fails
+  // or is open, it states nothing exactly where A_p holds (hbBelowAt). kompile writes A_p into an
+  // [owise] axiom's premise alone (t12 [text], frontend_difference; a priority axiom's premise is
+  // its requires and argument patterns, with the number only an attribute), so the restriction is
+  // read here from the numbers, for every axiom alike.
+  rule hbRanked(hbHolds, _, _, _, _) => hbHolds
+  rule [t12-hook-eq-ranked]: hbRanked(R, At, Sy, Rho, Rk) => hbBelowBy(R, hbBelowAt(At, Sy, Rho, Rk)) [owise]
+  rule hbBelowBy(_, hBool(true)) => hbHolds   // an equation of a smaller number applies there: the sentence states nothing
+  rule hbBelowBy(R, hBool(false)) => R
+  rule hbBelowBy(_, _) => hbOpen [owise]
+
+  // The restriction of the sentence held at place I, read from the equation axioms Ex (f |-> its
+  // eqn List, eqsOf, section 6). An equation axiom of f at I is restricted by f's equation axioms of
+  // a smaller number (hbBelow, with f's arguments T1..Tn, which A_p's \in reads); that holds also
+  // where the sentence is held as an equality of its right side's head (equalitiesOf, a hooked f):
+  // it is the one axiom. A sentence at no equation axiom's place (a bare or mirrored equality) is
+  // in no order and restricted by nothing (t12 [ruling.kore], its third bullet): hbBelow with no
+  // sibling. A number t12 leaves open (numOpen, kk:t409-priority-not-numeral's form), the axiom's
+  // or a sibling's, leaves open which siblings are smaller: hbRankOpen. The number is the one the
+  // run gives without a reading (eqDecidedNum, section 6); a non-executable equation is numbered as
+  // any (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder), and under
+  // outside-order neither restricts nor is restricted.
+  syntax HbRk ::= "hbRankOpen"              [symbol(hbRankOpen)]
+                | hbBelow(KorePatterns, List) [symbol(hbBelow)]   // f's arguments, f's equation axioms of a smaller number
+                | hbRankOf(Map, Int)                     [function, total, symbol(hbRankOf)]
+                | hbRankKeys(Map, Int, List)             [function, total, symbol(hbRankKeys)]
+                | hbRankIn(List, Int, List, Map, List)   [function, total, symbol(hbRankIn)]   // to search, the place, f's equation axioms, Ex, the keys left
+                | hbRankBy(EqAx, List)                   [function, total, symbol(hbRankBy)]
+                | hbBelowOf(EqAx, List, List)            [function, total, symbol(hbBelowOf)]  // the axiom, to read, smaller
+  rule hbRankOf(Ex, I) => hbRankKeys(Ex, I, keys_list(Ex))
+  rule hbRankKeys(_, _, .List) => hbBelow(.KorePatterns, .List)
+  rule hbRankKeys(Ex, I, ListItem(F:KoreSymbolId) Ks) => hbRankIn(eqsAt(Ex, F), I, eqsAt(Ex, F), Ex, Ks)
+  rule hbRankKeys(Ex, I, ListItem(_) Ks) => hbRankKeys(Ex, I, Ks) [owise]
+  rule hbRankIn(.List, I, _, Ex, Ks) => hbRankKeys(Ex, I, Ks)
+  rule hbRankIn(ListItem(eqn(J, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) _, I, Es, _, _)
+    => hbRankBy(eqn(J, F, Ts, P, Q, As), Es)
+    requires J ==Int I
+  rule hbRankIn(ListItem(_) L, I, Es, Ex, Ks) => hbRankIn(L, I, Es, Ex, Ks) [owise]
+  rule hbRankBy(E:EqAx, Es)
+    => #if numOpen(E) #then hbRankOpen
+       #else #if isNonExec(E) andBool notBool nonExecInOrder() #then hbBelowOf(E, .List, .List)
+       #else hbBelowOf(E, #if nonExecInOrder() #then Es #else execOnly(Es) #fi, .List) #fi #fi
+  rule hbBelowOf(eqn(_, _, Ts:KorePatterns, _, _, _), .List, Acc) => hbBelow(Ts, Acc)
+  rule hbBelowOf(E:EqAx, ListItem(S:EqAx) L, Acc)
+    => #if numOpen(S) #then hbRankOpen
+       #else hbBelowOf(E, L, #if eqDecidedNum(eqNum(S)) <Int eqDecidedNum(eqNum(E)) #then Acc ListItem(S) #else Acc #fi) #fi
+  rule hbBelowOf(E:EqAx, ListItem(_) L, Acc) => hbBelowOf(E, L, Acc) [owise]
+  rule hbBelowOf(_, _, _) => hbRankOpen [owise]   // not reached: hbRankIn passes an eqn
+  // Whether A_p holds at the valuation Rho: some sibling S of a smaller number applies to the
+  // arguments' values there, at some valuation of its own variables (renamed apart: its own Map),
+  // each of Bool's sort as hbVarsOk requires, under which its written premise holds and its argument
+  // patterns denote those values (t12, A_p's bullets: \exists x' over every valuation, the written
+  // premises). hNone where that is not decided.
+  syntax HVal ::= hbBelowAt(Map, Map, Map, HbRk)                        [function, total, symbol(hbBelowAt)]   // attributes, symbols, the valuation, the rank
+                | hbSibs(Map, Map, HbVals, List)                        [function, total, symbol(hbSibs)]      // the arguments' values, the siblings
+                | hbSibVs(Map, Map, HbVals, KorePatterns, KorePattern, List)   [function, total, symbol(hbSibVs)]   // .., the sibling's arguments, premise, variables
+                | hbSib(Map, Map, HbVals, KorePatterns, KorePattern, List)     [function, total, symbol(hbSib)]     // .., its valuations left
+                | hbArgsEq(HbVals, HbVals) [function, total, symbol(hbArgsEq)]
+                | hbOr(HVal, HVal)         [function, total, symbol(hbOr)]
+  rule hbBelowAt(_, _, _, hbRankOpen) => hNone
+  rule hbBelowAt(_, _, _, hbBelow(_, .List)) => hBool(false)
+  rule hbBelowAt(At, Sy, Rho, hbBelow(Ts:KorePatterns, ListItem(S) L)) => hbSibs(At, Sy, hbTerms(At, Sy, Rho, Ts), ListItem(S) L)
+  rule hbBelowAt(_, _, _, _) => hNone [owise]
+  rule hbSibs(_, _, _, .List) => hBool(false)
+  rule hbSibs(At, Sy, Vs, ListItem(eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _)) L)
+    => hbOr(hbSibVs(At, Sy, Vs, Ts, P, hbVarsIn(ListItem(P) patList(Ts), .Set, .List)), hbSibs(At, Sy, Vs, L))
+  rule hbSibs(_, _, _, ListItem(_) _) => hNone [owise]
+  rule hbSibVs(At, Sy, Vs, Ts:KorePatterns, P:KorePattern, Xs) => #if hbVarsOk(At, Xs) #then hbSib(At, Sy, Vs, Ts, P, hbRhos(Xs)) #else hNone #fi
+  rule hbSib(_, _, _, _, _, .List) => hBool(false)
+  rule hbSib(At, Sy, Vs, Ts:KorePatterns, P:KorePattern, ListItem(R:Map) L)
+    => hbOr(hbAnd(hbPred(At, Sy, R, P), hbArgsEq(Vs, hbTerms(At, Sy, R, Ts))), hbSib(At, Sy, Vs, Ts, P, L))
+  rule hbSib(_, _, _, _, _, ListItem(_) _) => hNone [owise]
+  rule hbArgsEq(hbVals(A), hbVals(B)) => hBool(A ==K B)
+  rule hbArgsEq(_, _) => hNone [owise]
+  rule hbOr(hBool(true), _) => hBool(true)
+  rule hbOr(hBool(false), hBool(B)) => hBool(B)
+  rule hbOr(hNone, hBool(true)) => hBool(true)
+  rule hbOr(_, _) => hNone [owise]
   rule hbSame(true) => hbHolds
   rule [t340-hook-eq-false]: hbSame(false) => hbFails
   rule hbJoin(hbHolds, R) => R
