@@ -541,7 +541,9 @@ impl Join<'_, '_> {
     fn refuted_at(&mut self, rule: &RewriteRule, subject: &Term) -> bool {
         // An equation holding a literal whose element the definition leaves open is apart from
         // no subject on that element, so it is never refuted (`crate::literal`).
-        if !rule.computed_attributes.open_literals.is_empty() {
+        // Nor one resting on a reading of its K text, decided under no reading here.
+        if !rule.computed_attributes.open_literals.is_empty() || rule.attributes.rests_on_readings()
+        {
             return false;
         }
         let renamed =
@@ -679,8 +681,10 @@ impl Join<'_, '_> {
         subject: &Term,
         restore: &Substitution,
     ) -> Option<Step> {
-        // Nor does it step: its result is one element's (`crate::literal`).
-        if !rule.computed_attributes.open_literals.is_empty() {
+        // Nor does it step: its result is one element's (`crate::literal`). Nor one resting on a
+        // reading of its K text, whose step would rest on it (`RuleAttributes::frontend_readings`).
+        if !rule.computed_attributes.open_literals.is_empty() || rule.attributes.rests_on_readings()
+        {
             return None;
         }
         if !rule.ensures.is_empty() || !rule.computed_attributes.unbound_result_variables.is_empty()

@@ -1126,7 +1126,8 @@ pub fn differs(reason: &UnjoinedReason) -> bool {
         | UnjoinedReason::ComputedBelowRoot(_)
         | UnjoinedReason::UnsupportedRightHandSide
         | UnjoinedReason::UnmodelledHook(_)
-        | UnjoinedReason::OpenLiteral(_) => false,
+        | UnjoinedReason::OpenLiteral(_)
+        | UnjoinedReason::AxiomReading(_) => false,
     }
 }
 

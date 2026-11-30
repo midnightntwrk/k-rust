@@ -565,10 +565,13 @@ fn rule_probe<'a>(
 /// Whether the run collects the guard of `rule` and an untried entry can be made of it: its
 /// `requires` is not empty and it holds no literal whose element the definition leaves open
 /// (`crate::literal`), whose attempt rests on k-rust's element, which an untried entry cannot
-/// mark.
+/// mark, and it rests on no reading of its K text (`RuleAttributes::rests_on_readings`), where an
+/// outcome of its guard is what the rule states only under that reading, which an untried entry
+/// takes none of and cannot mark either (an attempt of it asks the reading where it applies).
 fn untried_candidate(rule: &RewriteRule) -> bool {
     !rule.requires.is_empty()
         && rule.computed_attributes.open_literals.is_empty()
+        && !rule.attributes.rests_on_readings()
         && crate::coverage::collects_guard_of(&rule.attributes)
 }
 

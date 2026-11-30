@@ -1930,6 +1930,7 @@ fn execute_request(state: Pattern, max_depth: u64) -> ExecuteRequest {
         collect_windows: None,
         // The mode kink's own runs read in, so the walk steps as they do.
         reading_mode: READING_MODE,
+        start_readings: Vec::new(),
         schema_version: BACKEND_SCHEMA_VERSION,
     }
 }

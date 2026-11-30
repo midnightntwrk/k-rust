@@ -434,6 +434,18 @@ impl From<ReadingModeArg> for k_rust_backend::open_point::ReadingMode {
     }
 }
 
+/// A reading of a parameter of KCore's registry that a request's start state rests on (an
+/// element of wire `startReadings`, `ExecuteRequest::start_readings` and
+/// [`SearchRequest::start_readings`]): the parameter's and the reading's registry names, the
+/// shape of a result's `readings` and of the `readings` the napi binding's `kompiledStart`
+/// returns, so those pass through unchanged.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StartReadingArg {
+    pub parameter: String,
+    pub reading: String,
+}
+
 /// Deserializes a KORE JSON pattern field of a host request.
 ///
 /// The field's JSON text is captured without building a generic JSON value: serde_json scans a
@@ -518,6 +530,11 @@ pub struct SearchRequest {
     /// `BackendErrorKind::ReadingNotApplied`).
     #[serde(default)]
     pub readings: Vec<String>,
+    /// The readings the search's start state rests on (wire `startReadings`), as
+    /// `ExecuteRequest::start_readings` states them: absent, the caller wrote the state and krust
+    /// took no reading of its content.
+    #[serde(default)]
+    pub start_readings: Vec<StartReadingArg>,
     #[serde(default = "super::default_backend_schema_version")]
     pub schema_version: u32,
 }
@@ -535,6 +552,7 @@ impl SearchRequest {
             max_simplification_iterations: DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
             reading_mode: ReadingModeArg::Default,
             readings: Vec::new(),
+            start_readings: Vec::new(),
             schema_version: BACKEND_SCHEMA_VERSION,
         }
     }

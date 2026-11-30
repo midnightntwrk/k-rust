@@ -323,6 +323,42 @@ misunderstanding = "kk:t691-assoc-chain (1)(e) is taken only where the head matc
   find = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(F:KoreSymbolId, Ss:KoreSorts), P:KorePattern) => sortOf(Ns, `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)))'''
   replace = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(_, _), P:KorePattern) => unsorted(partial(ticketAssoc()) &&C checkAny(Ns, P))'''
 
+[[mutation]]
+id = "t691-one-operand-alias-head-ticket-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken at a symbol head only: a one-operand chain at an alias declared binary, at sort arguments that match its declaration, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (KDT691K's own choice; against (1)(d), which gives the chain's reading at every binary head, and (3)(a), which treats a symbol and an alias head alike: the fold of one operand has no application of the head, so it does not depend on the head being a symbol). The edit is rule [t691-one-operand-alias-head], which gives noBinHead. c1920-kdt691alias-assoc-one-operand-alias-head (go => r(\\left-assoc{}(pal(b))), r(\\right-assoc{}(pal(b))) => done, pal(S, S) : S an alias: {done} against the ticket), c1921-kdt691alias-assoc-one-operand-alias-unapplied ({b} against the ticket) and c1922-kdt691alias-assoc-one-operand-alias-param-count (pal{S}(b), pal with no sort parameter, judged as the bare application by assocHeadInst: refused naming kk:t412-ill-sorted-application against the ticket) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-head]: assocHeadAt(F:KoreSymbolId, ali(Vs:KoreSortVars, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), R:KoreSort), Ss:KoreSorts, pass)
+    => assocHeadInst(F, Ss, instOf(Vs, Ss, .Map), A1, A2, R)'''
+  replace = '''rule [t691-one-operand-alias-head]: assocHeadAt(_:KoreSymbolId, ali(_:KoreSortVars, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _:KoreSort), _:KoreSorts, pass)
+    => noBinHead'''
+
+[[mutation]]
+id = "t691-one-operand-alias-bare-ticket-taken"
+misunderstanding = "k-rust-a8's ruling (b) on KDT691K is taken at a symbol head only: a one-operand chain at an alias declared binary, written with sort arguments that name an undeclared sort or a sort at another arity, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (against (1)(e) with (1)(d) and (3)(a): the chain is its operand at an alias head as at a symbol head, so the head as written is judged as the bare application F{Ss}(P1) is, whose fault refuses the text). The edit is rule [t691-one-operand-alias-bare], which gives noBinHead. c1923-kdt691alias-assoc-one-operand-alias-undeclared-sort (pal{U}(b), U undeclared: refused naming kk:t417-undeclared-use against the ticket) kills it; sort arguments of another number than the parameters pass sortsKnown and reach rule [t691-one-operand-alias-head] (c1922)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-bare]: assocHeadAt(F:KoreSymbolId, ali(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _), Ss:KoreSorts, C:Check)
+    => bareHead(F, Ss)'''
+  replace = '''rule [t691-one-operand-alias-bare]: assocHeadAt(_:KoreSymbolId, ali(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _), _:KoreSorts, C:Check)
+    => noBinHead'''
+
+[[mutation]]
+id = "t691-one-operand-alias-expansion-stop-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader but not by the alias expansion: a one-operand chain at an alias declared binary is taken for sugar of applications of the alias, which the expansion does not read, so it stops there with KK-WAVE0-S2-ALIAS (against (1)(e): the chain of one operand is P1 and has no application of its head, so no alias is applied there and nothing is left to expand but P1). The edit is rule [t691-one-operand-alias-expand], whose sugarStop holds at every alias head. c1920-kdt691alias-assoc-one-operand-alias-head (the rewrite axioms at the start's sort, so the stop bears: KK-WAVE0-S2-ALIAS against {done}) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool oneAtBinAlias(Ad, F, Ps)'''
+  replace = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, _:KorePatterns) => F in_keys(Ad)'''
+
+[[mutation]]
+id = "t691-one-operand-alias-applied-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader and the expansion but not by the recursion walk: a one-operand chain at an alias declared binary counts as an application of the alias, so where the alias is recursive an axiom or a start holding the chain is taken to apply a recursive alias, and kk:t481-recursive-alias's default undefined refuses the request (against (1)(e): the chain of one operand is P1, so the alias is applied nowhere there, and a recursive alias that no axiom applies does not bear). The edit is rule [t691-one-operand-alias-unapplied], which counts the head. c1921-kdt691alias-assoc-one-operand-alias-unapplied (\\left-assoc{}(rec(c)) => cap(Y) at another sort than the start's, stopped by the capture and lazy, rec recursive: refused naming kk:t481-recursive-alias against {b}) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => .List'''
+  replace = '''rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => aliasHere(Ad, F)'''
+
 # --- the theory of a valid text (t413)-------------------------------------------------------
 
 [[mutation]]
@@ -1472,7 +1508,7 @@ misunderstanding = "kk:t397-functional-attribute-alone's reading stated-laws-onl
 
 [[mutation]]
 id = "t400-at-least-one-taken"
-misunderstanding = "kk:t400-ctor-functional's reading at-least-one is taken: a symbol its reader's test selects ([ruling.kore] (3): a symbol sentence, not hooked, whose result sort is not SortK{} and whose attributes hold none of function{}(), sortInjection{}(), anywhere{}(), macro{}(), macro-rec{}(), alias{}() and alias-rec{}()) has at least one value at arguments that have values, \\ceil(c(K0, ..., Kn-1)), and no upper bound; a written one-value sentence of such a symbol stands for its at-least part, its at-most part an erratum ((1), (4)) (against the registry's decided default one-value, parameter constructor-term-value-count: the one-value sentence at every symbol the test selects, written or not). Three edits: the rule [t400-constructor-term-value-count] of oneValueStated gives the one value only where it is written and the test does not select the symbol, and someIn and valuedAt (the no-model check's existence, NOMODEL) each read a selected symbol's existence as they read totalAtLeastOne's; so at native/controls/c125-kdefaults-t396-unit-one-way, where the reading leaves the theory no model as the default does (kore.k section 3, (d)), the mutant ends nomodel too and c125 does not kill it. A selected symbol that also carries functional{}() keeps its one value by t397's default, oneValueWhy's guard reading oneValueStated as one part; injective{}() gives none under t493's default injectivity-unless-equated (rule t493-unless-equated-no-value). native/controls/c84-kplain-one-value-unstated kills it: d carries no attribute and no sentence of its value, and the test selects it; under the default d is one element, go steps to d and the end is {d}; taken, d's one value is unstated (and go's written one is not read as one value) and kore.k answers KK-WAVE0-L3-UNSTATED. native/controls/c114-kdefaults-t493-injective-value kills it too: k carries injective{}() alone and the test selects it; under the default k(b) is one element, a steps to it and the end is {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED (measured by krust krun of the mutant's definition and answer.ts, kdt396)"
+misunderstanding = "kk:t400-ctor-functional's reading at-least-one is taken: a symbol its reader's test selects ([ruling.kore] (3): a symbol sentence, not hooked, whose result sort is not SortK{} and whose attributes hold none of function{}(), sortInjection{}(), anywhere{}(), macro{}(), macro-rec{}(), alias{}() and alias-rec{}()) has at least one value at arguments that have values, \\ceil(c(K0, ..., Kn-1)), and no upper bound; a written one-value sentence of such a symbol stands for its at-least part, its at-most part an erratum ((1), (4)) (against the registry's decided default one-value, parameter constructor-term-value-count: the one-value sentence at every symbol the test selects, written or not). Three edits: the rule [t400-constructor-term-value-count] of oneValueStated gives the one value only where it is written and the test does not select the symbol, and someIn and valuedAt (the no-model check's existence, NOMODEL) each read a selected symbol's existence as they read totalAtLeastOne's. native/controls/c125-kdefaults-t396-unit-one-way kills it as well: under the decided defaults (t396 at constructors-unless-equated since rel53) its end is the conditioned list of its [default_end], and taken, x's and the c-terms' one values are unstated and kore.k answers KK-WAVE0-L3-UNSTATED, as it does at texts/t423-unstated-fact-conditional-end, whose default_end is its conditioned list (krust krun of the mutant's own kcompile and answer.ts, T423DEF, 2026-11-30). A selected symbol that also carries functional{}() keeps its one value by t397's default, oneValueWhy's guard reading oneValueStated as one part; injective{}() gives none under t493's default injectivity-unless-equated (rule t493-unless-equated-no-value). native/controls/c84-kplain-one-value-unstated kills it: d carries no attribute and no sentence of its value, and the test selects it; under the default d is one element, go steps to d and the end is {d}; taken, d's one value is unstated (and go's written one is not read as one value) and kore.k answers KK-WAVE0-L3-UNSTATED. native/controls/c114-kdefaults-t493-injective-value kills it too: k carries injective{}() alone and the test selects it; under the default k(b) is one element, a steps to it and the end is {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED (measured by krust krun of the mutant's definition and answer.ts, kdt396)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t400-constructor-term-value-count]: oneValueStated(W:Bool, Sy, At, F:KoreSymbolId) => W orBool ctorSelected(Sy, At, F)'''
@@ -2238,6 +2274,22 @@ misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is tak
   file = "kore.k"
   find = '''rule fI2fAt(fldNone, _, _, _) => hNoValue'''
   replace = '''rule fI2fAt(fldNone, _, _, _) => hRest'''
+
+[[mutation]]
+id = "t442-some-value-taken-minvalue"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading some-value is taken at minValueFloat (FLOATHOOK): at a precision or an exponent width not positive minValueFloat has some value, a Float no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edit is at fMinAt's rule for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides. native/controls/c1330-float-minvalue-t442-negative-field kills it: under the default mv(53, -1) has no value and the end is {d}; taken, {c(mv(53, -1)), d} (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMinAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMinAt(fldNone, _, _) => hUnnamed'''
+
+[[mutation]]
+id = "t442-rest-taken-round"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is taken at roundFloat (FLOATHOOK; productions and prose-form leave the value as rest does): at a precision or an exponent width not positive each interpretation gives roundFloat some value or none (the reading's value some-or-none), so the application is a residual of unknown definedness (hRest), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edit is at fRoundAt's rule for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides. native/controls/c1331-float-round-t442-negative-field kills it: under the default rf(1.0, 53, -1) has no value and the end is {d}; taken, the residual c(rf(1.0, 53, -1)) beside d (krust krun of the mutant's own kcompile, answer.ts --expect, 2026-11-30)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fRoundAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fRoundAt(fldNone, _, _, _) => hRest'''
 
 [[mutation]]
 id = "float-literal-tie-host-read"

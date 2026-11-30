@@ -2579,7 +2579,7 @@ character of code point at most 255 the byte of its value, and k-rust evaluates 
 above 255 unevaluated on the run's `unsupportedHooks`, so a run is judged by its own lists; the `KRYPTO`, `HASH` and `SECP256K1` hooks
 k-rust evaluates are determined by that contract but their `outside-domain` values, which a run lists on
 `implementationChosenValues` below; k-rust's own classes, such as `choice`, the order of `keys_list`, `values` or
-`Set2List`, mixed-format Float, a `Float2Int` tie, `Float2String`'s spelling and substitution's renamed variables (`Base2String`'s letter case and a NaN's sign are decided registry readings a run records), are judged per run
+`Set2List`, mixed-format Float, a `Float2Int` tie, `Float2String`'s spelling, the term `String2JSON` and the string `JSON2String` give and substitution's renamed variables (`Base2String`'s letter case and a NaN's sign are decided registry readings a run records), are judged per run
 through `implementationChosenValues` below since kink27 R3-CENSUS-RUNLEVEL; an open hook k-rust cannot
 evaluate in an execute request, a console operation such as `#getc` or `#write` or one without an evaluator such as
 `randInt`, is judged per run through `unsupportedHooks` below instead, so stock SIMPLE's stream cells exclude nothing), or
