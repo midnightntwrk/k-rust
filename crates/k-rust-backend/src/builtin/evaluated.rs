@@ -29,8 +29,6 @@ use crate::{
 /// builtin step exists at them. Each is checked against the dispatch
 /// (`every_hook_of_the_builtin_modules_agrees_with_the_dispatch`).
 const NOT_EVALUATED: &[&str] = &[
-    "BYTES.bytes2hex",
-    "BYTES.memset",
     "FLOAT.acos",
     "FLOAT.asin",
     "FLOAT.atan",
@@ -345,7 +343,7 @@ mod tests {
         for table in [toy_table(), new_table()] {
             assert!(evaluates_with(&table, "INT.add"));
             assert!(evaluates_with(&table, "KEQUAL.ite"));
-            assert!(!evaluates_with(&table, "BYTES.bytes2hex"));
+            assert!(!evaluates_with(&table, "FLOAT.acos"));
             for hook in NOT_EVALUATED {
                 assert!(!evaluates_with(&table, hook), "{hook}");
             }

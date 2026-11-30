@@ -28,6 +28,7 @@ implemented = [
   "BOOL.or",
   "BOOL.orElse",
   "BOOL.xor",
+  "BYTES.bytes2hex",
   "BYTES.bytes2int",
   "BYTES.bytes2string",
   "BYTES.concat",
@@ -39,6 +40,7 @@ implemented = [
   "BYTES.int2bytes",
   "BYTES.length",
   "BYTES.lengthMInt",
+  "BYTES.memset",
   "BYTES.padLeft",
   "BYTES.padLeftMInt",
   "BYTES.padRight",
@@ -263,13 +265,6 @@ structural = [
 [[unsupported]]
 reason = "declared only in STRING-BUFFER-HOOKED, a [concrete] module that --backend rust excludes; STRING-BUFFER resolves to STRING-BUFFER-IN-K, whose equations define StringBuffer over String; no evaluator exists for KORE that keeps the hooked module (kcompile --backend llvm output) or for a user production that declares one of these hooks"
 hooks = ["BUFFER.concat", "BUFFER.empty", "BUFFER.toString"]
-
-[[unsupported]]
-reason = "utility byte operations are not implemented"
-hooks = [
-  "BYTES.bytes2hex",
-  "BYTES.memset",
-]
 
 # FLOAT.root evaluates IEEE 754 rootn of every integer degree for binary32 and
 # binary64, correctly rounded.
