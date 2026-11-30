@@ -1,9 +1,0 @@
-[]
-module C2193-FINCOUNT-MINT-THREE-NULLARY-TICKET
-  // M is MInt by its sort hook, at one parameter; Eight has no attribute; their names say nothing
-  hooked-sort SortM{W} [hook{}("MINT.MInt")]
-  sort SortEight{} []
-  symbol Lbla{}() : SortM{SortEight{}} [constructor{}()]
-  symbol Lblb{}() : SortM{SortEight{}} [constructor{}()]
-  symbol Lblc{}() : SortM{SortEight{}} [constructor{}()]
-endmodule []

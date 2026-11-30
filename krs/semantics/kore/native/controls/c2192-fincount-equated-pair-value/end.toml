@@ -29,7 +29,8 @@ What kore.k reaches. Its count at a finite hooked carrier (section 3, finCountNo
 from neither b nor c (a heads an equation, rule t396-apart), b and c apart: two elements, below
 three. No constructor of T takes an argument. The run reads the start, and answers {c}, as before it
 (kore.k at 35c0a90213, measured). Under t396-constructors-for-sort-taken a, b and c are pairwise
-apart and the count gives nomodel("kk:t405-hook-attribute"), that reading's no model.
+apart and the count gives nomodel("kk:t405-hook-attribute"), that reading's no model (by argument,
+not measured).
 '''
 
 [[end]]
