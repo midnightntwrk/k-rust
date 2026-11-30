@@ -3512,6 +3512,15 @@ misunderstanding = "kk:t795-json2string-non-json-term's reading syntax is taken 
   find = '''rule [t795-t803-json2string-injected-converted]: jsonVal(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns))) => jNon'''
   replace = '''rule [t795-t803-json2string-injected-converted]: jsonVal(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns))) => jNoVal'''
 
+# --- JSONK (kore.k section 11): kk:t795-json2string-non-json-term's reading rest (NOMUT-MISC).
+[[mutation]]
+id = "t795-rest-taken"
+misunderstanding = "kk:t795-json2string-non-json-term's reading rest is taken: the text does not choose between json.md:35-37 and json.md:8-12 at the terms of the unextended JSON sort JSON's syntax has no string for, so in each interpretation JSON2String there is one string or none, and what holds under every interpretation is the application itself, a residual of unknown definedness (hRest, as h2Rest gives a point the registry decides rest; against the registry's decided default converted, kcore/open-points.toml json2string-non-json-term: one string no sentence names, the unnamed application, one element). The edit is at the labelled rule t795-json2string-converted (kore.k section 11, JSONK, jsonValue), which both of t795's sites reach (jNon: the infinite or NaN Float and the entry alone, and the injected term of t803's text). c1531-jsonk-t795-converted does not tell it apart (nothing inspects the residual there). native/controls/c1880-kdjsoninj-injected-converted kills it: under converted j2s(inj{Foo, JSON}(foo())) is one element and c(X) => d gives {d}; taken, c(X) => d drops a residual of unknown definedness (KK-EQ-SILENT, as t803-inherited-constructors-taken answers at c1800)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed'''
+  replace = '''rule [t795-json2string-converted]: jsonValue(jNon) => hRest'''
+
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
 # decided defaults (variable-last, uncovered-no-value since KCore's rel58), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.

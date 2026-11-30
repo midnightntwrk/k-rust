@@ -8233,8 +8233,8 @@ module KORE-NATIVE
   // same value. So both classes give the unnamed application itself, one element (unnamedValue, as
   // kk:t14-total-no-equation's shape gives an uncovered function: hUnnamed, rules
   // [t475-json2string-unnamed] and [t795-json2string-converted]). syntax, t795's text-reading mutant
-  // t795-syntax-taken, gives no value at t795's class (hNoValue). rest (a residual, hRest) is no
-  // mutant: where nothing inspects the application its end is converted's (measured at c1531).
+  // t795-syntax-taken, gives no value at t795's class (hNoValue). rest, t795-rest-taken, is a residual
+  // (hRest): converted's end where nothing inspects it (c1531), told apart where a step drops it (c1880).
   // A text whose only addition to the JSON sort is a subsort production from a sort with a constructor
   // of its own, syntax JSON ::= Foo with syntax Foo ::= foo(), is kk:t803-json-sort-subsort-only's
   // point: a subsort production is no constructor production of result sort JSON (t803 (2)), and the
