@@ -4201,20 +4201,23 @@ module KORE-NATIVE
   //     relation between them (cycleIn), every sort on the path with no sort hook, the two are apart
   //     at every valuation (rules t710-generated-acyclic and t711-injection-inclusion, below; at a
   //     hooked sort the cycle is possible, FINFOLLOW2); any other pair is undecided,
-  //     KK-WAVE0-S2-NONGROUND, as is a left side's application or domain value met at a variable
-  //     (the match is that variable's value, which varies by valuation);
+  //     KK-WAVE0-S2-NONGROUND (split on where it is the one open verdict, rule
+  //     [ng-split-verdict-varies]), as is a left side's application or domain value met at a
+  //     variable (the match is that variable's value, which varies by valuation; not split on);
   //   - the state steps only where no verdict that bears is undecided, no rule of the run's sort
   //     with a requires matches (its requires would be judged at a valuation holding the variable),
   //     a rule matches, and every successor is ground or built as the start is over the start's
   //     variables (ngSteps); such a successor is read as the start is, by the same guards. A state
   //     with a free variable no rule applies to at any valuation, every verdict apart, is a final
   //     holding the start's variables, written with their names (rule ng-final-holds-start-var,
-  //     NONGROUND1). Every other case answers KK-WAVE0-S2-NONGROUND: its end would vary by
-  //     valuation. Such an end is ruled (k-rust-a8's ruling of 2026-11-30, ../SCHEMA.md 2.3, the
-  //     finals row: it is read at each valuation of the start's free variables, a conditioned list
-  //     over them where the step varies), and kore.k does not build it yet: section 5b's split
-  //     admits no verdict undecided by valuation, and a state under conditions is judged without
-  //     ngSteps's guards.
+  //     NONGROUND1). Where the step varies by valuation the end is ruled (k-rust-a8's ruling of
+  //     2026-11-30, ../SCHEMA.md 2.3, the finals row: it is read at each valuation of the start's
+  //     free variables, a conditioned list over them). kore.k builds it where the one open verdict
+  //     is a variable met twice that sameAt leaves undecided: the run splits on it, W2's predicate
+  //     and W1's cut holding the start's variables free (rule [ng-split-verdict-varies],
+  //     NONGROUND2), and each branch, a state under conditions, is read by the same guards (rule
+  //     [ng-cond-state-guarded]). Every other case answers KK-WAVE0-S2-NONGROUND: a left side's
+  //     application at a variable of the state, several open verdicts, a requires at a free state.
   syntax Bool ::= ngStart(Map, Map, KorePattern)   [function, total, symbol(ngStart)]
                 | ngCtor(Map, Map, KorePattern)    [function, total, symbol(ngCtor)]
                 | ngCtors(Map, Map, KorePatterns)  [function, total, symbol(ngCtors)]
@@ -4264,8 +4267,9 @@ module KORE-NATIVE
   // the final is written as the state, the start's variables free and keeping their names
   // (CONDALPHA/ENDNORM: a start variable is one variable across the end's finals, and a final with
   // no binder is renamed nowhere). Its free variables are the start's: the start's own, or a
-  // successor's, which ngSucc admits only so. An undecided verdict, or a matched requires, keeps the
-  // ticket (ngSteps false): the end would vary by valuation, and section 5b's split is not read here.
+  // successor's, which ngSucc admits only so. An undecided verdict, or a matched requires, makes
+  // ngSteps false: the end would vary by valuation, and the state is split where
+  // [ng-split-verdict-varies] takes the verdict (ngJudged), else it answers the ticket.
   syntax Bool ::= ngSteps(Map, Map, Set, List, Least)  [function, total, symbol(ngSteps)]
                 | ngPend(List)                         [function, total, symbol(ngPend)]
                 | ngSuccs(Map, Map, Set, List, Int)    [function, total, symbol(ngSuccs)]
@@ -4299,6 +4303,90 @@ module KORE-NATIVE
   rule sameAtBy(false, Fa, U:KorePattern, W:KorePattern) => cycleVerdict(cycleIn(Fa, U, W) orBool cycleIn(Fa, W, U))
   rule cycleVerdict(true) => apart
   rule cycleVerdict(false) => undecided(unsupported(ticketNonGround()))
+
+  // The split on a verdict that varies by valuation (NONGROUND2, rule [ng-split-verdict-varies]).
+  // Take a state T with the start's free variables, and a left side L with no requires whose verdict
+  // at T is the one open one where its number bears, undecided because L meets a variable twice at
+  // two subterms of T that are not both ground and that cycleIn does not part (sameAt): r1
+  // check(X, X) => found at check(Y, z) (native/controls/c2093-nonground-verdict-varies), or at
+  // check(Y, s(Y)) at a sort with a sort hook (c2094, c2252; through an injection, c2184). At each
+  // valuation of the start's variables T denotes one element (kk:t750-element-variable (2); the
+  // step's one-value facts, kk:t400-ctor-functional's default one-value), and \exists X1 .. Xn. L
+  // (L's variables bound, condBound) the union of L's instances, so at that valuation T is within
+  // that union or shares no element with it: the argument of section 5b (kk:t423-unstated-fact-
+  // conditional-end (6)(ii), (7)) holds at each valuation, where it held in each model at a ground
+  // T. The end is read at each valuation of the start's variables (../SCHEMA.md 2.3, the finals row,
+  // conditioned finals; k-rust-a8's per-valuation ruling of 2026-11-30): the run goes on from T
+  // twice, as rule [t423-condnf-split] makes it, under W2's predicate \ceil(\and(\exists X. L, T))
+  // with T's variables free, and cut by L (W1), the cut carried past a step by another rule as the
+  // \not of that predicate ([t423-condnf-var-cut-steps], ../SCHEMA.md 2.3, "W1's cut, carried past
+  // a step"). The predicate holds at a valuation exactly where the start's element meets L there;
+  // so each branch states the step at the valuations it stands for, and the list, the same at every
+  // valuation and in every model, denotes at each valuation that valuation's finals. Each branch is
+  // read by section 4b's guards again (rule [ng-cond-state-guarded]): under W2 L is matched at the
+  // valuation nobody names ([t14-condnf-decided]), so its right side must hold none of L's
+  // variables (condRhsOk), and under W1 it is apart ([t13-condnf-cut-apart]).
+  // Taken only where the verdict rests on the variable met twice alone: the left side's
+  // applications meet no variable of T (ngCover; a left side's application or domain value at a
+  // variable of T is the other undecided verdict of section 4b, not split here), and the gates of
+  // section 5b's split hold (condTaken, condRhsOk, splitRead, the unread sentences' closure
+  // unreadBearsOn, the state's conditions not deciding it, condKnown). No other verdict where the
+  // number bears is open and no matched rule has a requires (ngPend), as ngSteps reads them.
+  syntax Split ::= ngSplit(Ctx, Map, List, KorePattern, List, Least)                       [function, total, symbol(ngSplit)]
+                 | ngSplitIf(Bool, Ctx, Map, List, KorePattern, Least)                     [function, total, symbol(ngSplitIf)]
+                 | ngSplitAt(Ctx, Map, List, KorePattern, Least)                           [function, total, symbol(ngSplitAt)]
+                 | ngSplitRule(Bool, Ctx, Map, KorePattern, KorePattern, KorePattern)      [function, total, symbol(ngSplitRule)]
+                 | ngSplitWhere(Ctx, Map, KorePattern, KorePattern, KorePattern, Match)    [function, total, symbol(ngSplitWhere)]
+                 | ngSplitTake(Bool, Ctx, Map, KorePattern, KorePattern, Answer)           [function, total, symbol(ngSplitTake)]
+                 | ngSplitBy(CondSort, Map, KorePattern, KorePattern, Answer)              [function, total, symbol(ngSplitBy)]
+                 | ngSplitKnown(Bool, KorePattern, KoreSort, Answer)                       [function, total, symbol(ngSplitKnown)]
+  syntax Bool ::= ngCover(KorePattern, KorePattern)                                        [function, total, symbol(ngCover)]
+                | ngCoverAll(KorePatterns, KorePatterns)                                   [function, total, symbol(ngCoverAll)]
+  rule ngSplit(Cx, Sg, Rs, T:KorePattern, Res, Lo)
+    => ngSplitIf(notBool ngPend(Res) andBool openVerdicts(Res, Lo) ==Int 1 andBool relevantWhy(Res, Lo) ==K why(unsupported(ticketNonGround())),
+                 Cx, Sg, Rs, T, Lo)
+  rule ngSplitIf(true, Cx, Sg, Rs, T:KorePattern, Lo) => ngSplitAt(Cx, Sg, Rs, T, Lo)
+  rule ngSplitIf(false, _, _, _, _, _) => noSplit
+  rule ngSplitAt(_, _, .List, _, _) => noSplit
+  rule ngSplitAt(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern, Lo)
+    => splitOne(ngSplitRule(relevantAt(I, Lo), Cx, Sg, L, R, T), ngSplitAt(Cx, Sg, Rs, T, Lo))
+  rule ngSplitAt(Cx, Sg, ListItem(_) Rs, T:KorePattern, Lo) => ngSplitAt(Cx, Sg, Rs, T, Lo) [owise]   // the rules are rl's: not reached
+  rule ngSplitRule(true, Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => ngSplitWhere(Cx, Sg, L, R, T, match(cxFa(Cx), lhsTerm(L), T))
+  rule ngSplitRule(false, _, _, _, _, _) => noSplit
+  rule ngSplitWhere(_, _, _, _, _, matched(_)) => noSplit
+  rule ngSplitWhere(_, _, _, _, _, matchedAll(_)) => noSplit
+  rule ngSplitWhere(_, _, _, _, _, apart) => noSplit
+  rule [ng-split-verdict-varies]: ngSplitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern, undecided(A:Answer))
+    => ngSplitTake(A ==K unsupported(ticketNonGround())
+                   andBool condTaken(L) andBool condRhsOk(L, R) andBool ngCover(lhsTerm(L), T)
+                   andBool splitRead(Cx, lhsTerm(L), T)
+                   andBool notBool unreadBearsOn(cxSens(Cx), cxSy(Cx), factRel(Cx, lhsTerm(L), T)),
+                   Cx, Sg, lhsTerm(L), T, A)
+  rule ngSplitTake(true, Cx, Sg, L:KorePattern, T:KorePattern, A:Answer) => ngSplitBy(stateSort(cxSy(Cx), T), Sg, L, T, A)
+  rule ngSplitTake(false, _, _, _, _, _) => noSplit
+  rule ngSplitBy(condSortOf(S:KoreSort), Sg, L:KorePattern, T:KorePattern, A:Answer) => ngSplitKnown(condKnown(condsOf(Sg), S, L, T), L, S, A)
+  rule ngSplitBy(noCondSort, _, _, _, _) => noSplit
+  rule ngSplitKnown(false, L:KorePattern, S:KoreSort, A:Answer) => split(L, S, A)
+  rule ngSplitKnown(true, _, _, _) => noSplit
+  // A left side whose applications meet no variable of T: walked with T, a ground subterm of T holds
+  // no variable to meet, and a variable of L covers the subterm it meets; an application of L meets
+  // one of T's head, argument by argument; at a variable of T, or at another head over a variable,
+  // it does not (the latter kept out, not read).
+  syntax Bool ::= ngCoverAt(Bool, KorePattern, KorePattern)                                [function, total, symbol(ngCoverAt)]
+                | ngCoverApp(Bool, KorePatterns, KorePatterns)                             [function, total, symbol(ngCoverApp)]
+  rule ngCover(L:KorePattern, T:KorePattern) => ngCoverAt(freeVars(T, .Set) ==K .Set, L, T)
+  rule ngCoverAt(true, _, _) => true
+  rule ngCoverAt(false, `kore'ElemVar`(_:KoreId, _:KoreSort), _) => true
+  rule ngCoverAt(false, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ts:KorePatterns))
+    => ngCoverApp(F ==K G andBool Ss ==K Gs, Ps, Ts)
+  rule ngCoverAt(false, `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), `kore'ElemVar`(_:KoreId, _:KoreSort)) => false
+  rule ngCoverAt(_, _, _) => false [owise]   // a left side's \dv or connective, or a state's other form, over a variable: not read
+  rule ngCoverApp(true, Ps:KorePatterns, Ts:KorePatterns) => ngCoverAll(Ps, Ts)
+  rule ngCoverApp(false, _, _) => false
+  rule ngCoverAll(.KorePatterns, .KorePatterns) => true
+  rule ngCoverAll(.KorePatterns, `kore'Patterns`(_:KorePattern, _:KorePatterns)) => false
+  rule ngCoverAll(`kore'Patterns`(_:KorePattern, _:KorePatterns), .KorePatterns) => false
+  rule ngCoverAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(T:KorePattern, Ts:KorePatterns)) => ngCover(P, T) andBool ngCoverAll(Ps, Ts)
 
   // cycleIn(Fa, Y, T): Y is a variable that T holds strictly below a path of symbols each of which is
   // a constructor of a family (cycFam) or an injection along the written subsort relation (cycInj),
@@ -4371,8 +4459,8 @@ module KORE-NATIVE
   // s(n) = n + 1 and s the identity meet no junk, s's no confusion and generated (each integer is a
   // domain value, a finite term), and the identity is cyclic. So the cycle is possible there under
   // every reading of t396, t710 and t711, and the verdict stays undecided: KK-WAVE0-S2-NONGROUND,
-  // whose end is the list conditioned on the start's variables that section 4b does not build yet
-  // (native/controls/c2094, c2184, c2252). Not read: a written sentence, no erratum, that makes the
+  // on which section 4b splits (rule [ng-split-verdict-varies]): the end is the list conditioned on
+  // the start's variables (native/controls/c2094, c2184, c2252). Not read: a written sentence, no erratum, that makes the
   // constructor's terms apart from the domain values, which would bring the acyclicity back (the
   // ruling's exception); kore.k keeps the ticket there too. A sort with hasDomainValues{}() and no
   // hook is read as before, and a sort variable as a result or target sort is outside both rules.
@@ -4970,7 +5058,11 @@ module KORE-NATIVE
   rule <k> ngJudged(Cx, Rs, Sg, T:KorePattern, Res, Q, Seen, Fs, FL) => judged(Cx, Rs, Sg, T, Res, leastBound(Res), Q, Seen, Fs, FL) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs> <start> P:KorePattern </start>
     requires ngSteps(Sy, At, freeVars(P, .Set), Res, leastBound(Res))
-  rule <k> ngJudged(_, _, _, _, Res, _, _, _, _) => ended(stopEnd(unsupported(ticketNonGround()))) ... </k>
+  // Else the split of section 4b's [ng-split-verdict-varies] where it is taken (ngSplit), the run
+  // going on under W1's cut and W2's predicate as at a ground state (rule [t423-condnf-split]); where
+  // it is not, the ticket (undecidedAt(noSplit, ..), rule [t423-condnf-ticket]).
+  rule <k> ngJudged(Cx, Rs, Sg, T:KorePattern, Res, Q, Seen, Fs, FL)
+        => undecidedAt(ngSplit(Cx, Sg, Rs, T, Res, leastBound(Res)), unsupported(ticketNonGround()), Cx, Rs, Sg, T, Q, Seen, Fs, FL) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs> <start> P:KorePattern </start>
     requires notBool ngSteps(Sy, At, freeVars(P, .Set), Res, leastBound(Res))
   // The verdicts, the requires judged as far as a number bears (judgeReqs, above), once; then the
@@ -5235,13 +5327,23 @@ module KORE-NATIVE
   // current state's; it is queued, never seen, bare (the states seen are cst's, condSeen).
   rule <k> explore(Cx, Rs, Sg, ListItem(cst(T:KorePattern, C:CondSet)) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg [ pCond <- C ], T, judgeReqs(Cx, Sg [ pCond <- C ], condResults(Cx, Sg [ pCond <- C ], Rs, T)), Q, Seen, Fs, FL) ... </k>
+    requires freeVars(T, .Set) ==K .Set
+  // A state under conditions that holds the start's free variables (section 4b: the split of
+  // [ng-split-verdict-varies], or a successor of one of its branches): its verdicts under its
+  // conditions (condResults), read by section 4b's guards as a bare free state's are (ngJudged,
+  // ngSteps): stepped, or final ([t423-condnf-final], its finals keeping the start's variables'
+  // names, condAlpha), only where its step is the same at every valuation the conditions leave;
+  // split again where [ng-split-verdict-varies] takes the one open verdict; else the ticket.
+  rule [ng-cond-state-guarded]: <k> explore(Cx, Rs, Sg, ListItem(cst(T:KorePattern, C:CondSet)) Q, Seen, Fs, FL)
+        => ngJudged(Cx, Rs, Sg [ pCond <- C ], T, condResults(Cx, Sg [ pCond <- C ], Rs, T), Q, Seen, Fs, FL) ... </k>
+    requires freeVars(T, .Set) =/=K .Set
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => explore(Cx, Rs, Sg, ListItem(cst(T, condsOf(Sg))) Q, Seen, Fs, FL) ... </k>
     requires pCond in_keys(Sg) andBool freeVars(T, .Set) ==K .Set
-  // A queued state that holds a free variable of the start (section 4b: a successor read as the start
-  // is) once a ground state has split the run: its verdicts would be judged without ngSteps's guards
-  // and its finals written with the start's variables renamed as bound ones (condAlpha), so the end,
-  // conditioned both on the split and on the valuation, is not built: KK-WAVE0-S2-NONGROUND.
+  // A bare term that holds a free variable of the start (section 4b) while a run holds conditions (a
+  // fork's term explored again) is not built: KK-WAVE0-S2-NONGROUND. A queued one is made a state
+  // under conditions at the first split (condQueue) and read by section 4b's guards
+  // ([ng-cond-state-guarded]).
   rule <k> explore(_, _, Sg, ListItem(T:KorePattern) _, _, _, _) => ended(stopEnd(unsupported(ticketNonGround()))) ... </k>
     requires pCond in_keys(Sg) andBool freeVars(T, .Set) =/=K .Set
 
