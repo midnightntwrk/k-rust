@@ -117,6 +117,8 @@ t423-condnf-unread-sort-dropped = ["ends"]
 # (rule t423-condnf-closure: L's and T's symbols and sorts alone).
 t423-condnf-unread-closure-dropped = ["ends"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
+# NOMUT-MISC: c11's any-member, t13-any-member-taken's edit at c11's text (its digest twin).
+c11-any-member-taken = ["defaults"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]
 int-value-signed-spelling = ["hooks"]
