@@ -449,6 +449,8 @@ struct Case {
     below: Vec<Vec<bool>>,
     /// The predicates: each sort's membership predicate, then the near misses.
     predicates: Vec<String>,
+    /// Each near miss's name, shape and sorts, for a failure's text.
+    near_misses: Vec<String>,
     /// The result sort of the partial function `pf : S0 -> S(partial)`.
     partial: usize,
 }
@@ -484,6 +486,7 @@ impl Case {
         let constructed = (0..count).map(|_| next(2) == 0).collect::<Vec<_>>();
         let mut body = String::new();
         let mut predicates = Vec::new();
+        let mut near_misses = Vec::new();
         for (index, &has_constructor) in constructed.iter().enumerate() {
             let name = sort_name(index);
             body.push_str(&format!(
@@ -522,6 +525,13 @@ impl Case {
             }
             let other = next(count);
             let name = format!("nm{index}");
+            near_misses.push(format!(
+                "{name}: {miss:?} at {} (other {}, constructed {:?}, below {:?})",
+                sort_name(target),
+                sort_name(other),
+                constructed,
+                below
+            ));
             body.push_str(&near_miss(
                 &name,
                 miss,
@@ -553,6 +563,7 @@ impl Case {
             truth,
             below,
             predicates,
+            near_misses,
             partial,
         }
     }
@@ -895,7 +906,8 @@ pub(crate) fn membership_oracle(cases: usize) -> (Vec<String>, usize) {
                             })
                             .collect::<Vec<_>>();
                         failures.push(format!(
-                            "undecided at {chosen:?} ({atoms:?}): {:?}",
+                            "undecided at {chosen:?} ({atoms:?}; near misses {:?}): {:?}",
+                            case.near_misses,
                             ground.predicate(&case.truth, conjunct)
                         ));
                         holds = false;

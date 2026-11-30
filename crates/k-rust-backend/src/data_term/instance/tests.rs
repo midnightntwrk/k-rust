@@ -253,8 +253,8 @@ fn a_guard_holding_an_open_literal_leaves_the_lower_pair_undecided() {
 }
 
 /// d2: `g(LITERAL) = 5` is the only equation of the partial `g` over `sort`, beside
-/// `k(_) = g(near)` and `k(_) = 5`, `k` total. The pair is genuine only where `g(near)` is
-/// stuck, hence undefined.
+/// `k(_) = g(near)` and `k(_) = 5`, `k` total. Where `g(near)` is stuck, kk:t13's `rest` gives
+/// it no value or one value, which may be `5`, so the pair is never genuine through it.
 fn partial_at(sort: &str, value: &str, near: &str) -> BackendDefinition {
     with_builtins(
         &format!(
@@ -283,16 +283,22 @@ fn partial_at(sort: &str, value: &str, near: &str) -> BackendDefinition {
     )
 }
 
-/// d2 with `1p8`, apart from `255p8` in every model: `g(255p8)` is stuck at a partial symbol,
-/// so `k(0)` reduces to an undefined term and to `5`: the pair is genuine. The Float case,
-/// `1.0e400` beside MAX, is not: whether the above-range term is apart from MAX rests on
-/// float-literal-above-range, whose `rest` lets an interpretation give the literal MAX's value.
-/// Only krust's pick `overflow-to-infinity`, taken in a default-mode run alone, separates them
-/// (`term::head::ReadingPair::FloatAboveRange`); the search, in no scope, takes none and leaves
-/// the pair undecided, which holds in every reading.
+/// d2 with `1p8`, apart from `255p8` in every model: `g(255p8)` is stuck at a partial symbol in
+/// every model, so `k(0)` reduces to `g(255p8)` and to `5`. Re-pinned under ruling a8, case (c):
+/// `g` is a function not declared total where no equation applies, governed by
+/// kk:t13-fn-no-equation (row `function-application-without-equation`, default `rest`): no value
+/// or one value, which may be `5`, so the two results may coincide and the pair stays undecided
+/// (it was genuine, reading `g(255p8)` as `\bottom`; renamed from
+/// `a_partial_application_stuck_in_every_model_leaves_the_pair_genuine`). The Float case,
+/// `1.0e400` beside MAX, is undecided already on its literal: whether the above-range term is
+/// apart from MAX rests on float-literal-above-range, whose `rest` lets an interpretation give
+/// the literal MAX's value. Only krust's pick `overflow-to-infinity`, taken in a default-mode run
+/// alone, separates them (`term::head::ReadingPair::FloatAboveRange`); the search, in no scope,
+/// takes none and leaves the pair undecided, which holds in every reading.
 #[test]
-fn a_partial_application_stuck_in_every_model_leaves_the_pair_genuine() {
-    assert!(pair_finding(&partial_at(MINT, "1p8", NEAR), "k-g").is_genuine());
+fn a_partial_application_stuck_in_every_model_leaves_the_pair_undecided() {
+    let finding = pair_finding(&partial_at(MINT, "1p8", NEAR), "k-g");
+    assert!(!finding.is_genuine(), "kk:t13 rest: {finding}");
     let above_range = pair_finding(&partial_at(FLOAT, "1.0e400", MAX), "k-g");
     assert!(!above_range.is_genuine(), "{above_range}");
 }
