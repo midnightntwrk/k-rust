@@ -118,7 +118,9 @@ module KORE-NATIVE
   rule ticketUnruled() => "KK-WAVE0-L2"
 
   // The entries whose rulings refuse a text, one per class of validity condition.
-  syntax String ::= duplicateDeclaration() [function, total, symbol(duplicateDeclaration)]
+  syntax String ::= rawLiteral()           [function, total, symbol(rawLiteral)]
+                  | rawControlLiteral()    [function, total, symbol(rawControlLiteral)]
+                  | duplicateDeclaration() [function, total, symbol(duplicateDeclaration)]
                   | variableBinding()      [function, total, symbol(variableBinding)]
                   | importOrder()          [function, total, symbol(importOrder)]
                   | undeclaredInScope()    [function, total, symbol(undeclaredInScope)]
@@ -126,6 +128,8 @@ module KORE-NATIVE
                   | illSorted()            [function, total, symbol(illSorted)]
                   | aliasSentence()        [function, total, symbol(aliasSentence)]
                   | assocChain()           [function, total, symbol(assocChain)]
+  rule rawLiteral()           => "kk:t492-raw-non-ascii-literal"
+  rule rawControlLiteral()    => "kk:t807-string-literal-control-character"
   rule duplicateDeclaration() => "kk:t414-duplicate-declaration"
   rule variableBinding()      => "kk:t418-variable-binding"
   rule importOrder()          => "kk:t415-import-order"
@@ -146,6 +150,19 @@ module KORE-NATIVE
   // valid or not in its own module's scope. Whether the text would otherwise have a meaning is
   // each entry's statement, case by case; the refusal is the same either way and carries only the
   // id. Where a text fails several, the answer names the first of
+  //   0. kk:t492-raw-non-ascii-literal: a string literal that holds, as itself, a character at or
+  //      above U+0080, which no <char> is (kore-syntax.md:17-29), in the text or in the start: the
+  //      text does not conform to the grammar of <definition>, or the start to that of <pattern>
+  //      (t492 (1), (4)), and a text is checked against the conditions below only once it
+  //      conforms to the grammar (t492 (5), kore-syntax.md:301);
+  //   0b. kk:t807-string-literal-control-character: a string literal that holds, as itself, a C0
+  //      control (U+0000 to U+001F, TAB, LF and CR included) or DEL (U+007F), which no <char> is
+  //      either, in the text or in the start: a fault of the same production, and of the grammar
+  //      as 0 is, so it too comes before 1. A text failing both 0 and 0b is refused naming 0,
+  //      wherever its characters stand: the answer names an entry by this rank, never by the place
+  //      of a fault in the text, and neither entry presupposes the other, since each is the same
+  //      condition of the one production for a class of characters disjoint from the other's; 0
+  //      keeps the place t492 (5) gives it, first, and 0b follows it;
   //   1. kk:t414-duplicate-declaration: a name given twice where the text asks for one: a sort
   //      variable twice in a sentence's list (definition condition 1b, and 2a for a symbol or
   //      alias), a sort, symbol or alias declared twice or a name shared between categories (3),
@@ -182,15 +199,27 @@ module KORE-NATIVE
   // an entry a fault of form only never stands in place of one of meaning; the answer is the
   // entry's id either way.
 
-  syntax KItem ::= namesChecked(Bool, KoreModules, KoreId)    [symbol(namesChecked)]
+  syntax KItem ::= rawChecked(Bool, KoreAttrs, KoreModules, KorePattern, KoreId) [symbol(rawChecked)]
+                 | controlChecked(Bool, KoreModules, KoreId)  [symbol(controlChecked)]
+                 | namesChecked(Bool, KoreModules, KoreId)    [symbol(namesChecked)]
                  | bindingsChecked(Bool, KoreModules, KoreId) [symbol(bindingsChecked)]
                  | assocChecked(Bool, KoreModules, KoreId)    [symbol(assocChecked)]
                  | importsChecked(Bool, KoreModules, KoreId)  [symbol(importsChecked)]
                  | modulesChecked(ModCheck, KoreModules, KoreId) [symbol(modulesChecked)]
 
-  rule <k> start(_:KoreAttrs Ms:KoreModules, P:KorePattern, M:KoreId)
-        => namesChecked(declaredTwice(Ms, .Set, .Set), Ms, M) </k>
+  rule <k> start(A:KoreAttrs Ms:KoreModules, P:KorePattern, M:KoreId)
+        => rawChecked(rawInText(nonAsciiChar, A, Ms, P), A, Ms, P, M) </k>
        <start> _ => P </start> <readings> H:KorePattern </readings> requires readingsCheck(H) ==K rdPass   // else section 14's refusal
+
+  rule <k> rawChecked(true, _, _, _, _) => .K </k>
+       <answer> _ => refused(rawLiteral()) </answer>
+  rule <k> rawChecked(false, A:KoreAttrs, Ms:KoreModules, P:KorePattern, M:KoreId)
+        => controlChecked(rawInText(controlChar, A, Ms, P), Ms, M) </k>
+
+  rule <k> controlChecked(true, _, _) => .K </k>
+       <answer> _ => refused(rawControlLiteral()) </answer>
+  rule <k> controlChecked(false, Ms:KoreModules, M:KoreId)
+        => namesChecked(declaredTwice(Ms, .Set, .Set), Ms, M) </k>
 
   rule <k> namesChecked(true, _, _) => .K </k>
        <answer> _ => refused(duplicateDeclaration()) </answer>
@@ -255,6 +284,71 @@ module KORE-NATIVE
     requires T2 ==String ticketUnruled() orBool (T1 =/=String ticketUnruled() andBool notBool T2 <String T1)
   rule partial(T1) &&C partial(T2) => partial(T2)
     requires T2 =/=String ticketUnruled() andBool (T1 ==String ticketUnruled() orBool T2 <String T1)
+
+  // ---------------------------------------------------------------- 0. string literals (kk:t492, kk:t807)
+  //
+  // A <char> of a string literal is an escape sequence or a printable ASCII character, U+0020 to
+  // U+007E, other than '"' and '\' (kore-syntax.md:17-29). kore-syntax.k's KoreString also admits,
+  // written as itself, every other character but '"' and '\': a C0 control U+0000 to U+001F (TAB,
+  // LF and CR included), DEL U+007F, and any character at or above U+0080, so that a text holding
+  // one is read here and refused naming its entry, where the lexer would refuse it naming none. A
+  // literal holding one is no <string-literal>, so the text does not conform to the grammar of
+  // <definition> and is no valid KORE text, whatever it would otherwise mean; the character is not
+  // read as its escape (kk:t492-raw-non-ascii-literal (1)-(3), (5)). The two classes are two
+  // entries: at or above U+0080 kk:t492-raw-non-ascii-literal (check 0), a C0 control or DEL
+  // kk:t807-string-literal-control-character (check 0b), each searched by its own pass (RawKind).
+  // Every literal is searched, wherever it stands (t492 (3)): the definition's attributes, each
+  // module's and each sentence's (an attribute is an application pattern, kore-syntax.md:232-233),
+  // and every pattern of a sentence at any depth, a \dv's literal and a literal as a pattern alike.
+  // The start is searched too: a pattern text holding such a literal is no valid KORE pattern
+  // (t492 (4)). The token's own text is read, quotes and escapes included: every escape is written
+  // in printable ASCII, so a character of that text at or above U+0080, below U+0020 or at U+007F
+  // is one written as itself, and neither "caf\xe9" nor "a\tb" holds one.
+  syntax RawKind ::= "nonAsciiChar" [symbol(nonAsciiChar)]   // at or above U+0080 (check 0)
+                   | "controlChar"  [symbol(controlChar)]    // U+0000 to U+001F, or U+007F (check 0b)
+  syntax Bool ::= rawInText(RawKind, KoreAttrs, KoreModules, KorePattern) [function, total, symbol(rawInText)]
+                | rawInModules(RawKind, KoreModules)     [function, total, symbol(rawInModules)]
+                | rawInSentences(RawKind, KoreSentences) [function, total, symbol(rawInSentences)]
+                | rawInSentence(RawKind, KoreSentence)   [function, total, symbol(rawInSentence)]
+                | rawInAttrs(RawKind, KoreAttrs)         [function, total, symbol(rawInAttrs)]
+                | rawInPat(RawKind, KorePattern)         [function, total, symbol(rawInPat)]
+                | rawInPats(RawKind, List)               [function, total, symbol(rawInPats)]   // a List of KorePattern
+                | rawHere(RawKind, KorePattern)          [function, total, symbol(rawHere)]
+                | rawIn(RawKind, String)                 [function, total, symbol(rawIn)]
+                | rawFrom(String, Int)          [function, total, symbol(rawFrom)]
+                | controlFrom(String, Int)      [function, total, symbol(controlFrom)]
+  rule rawInText(K:RawKind, A:KoreAttrs, Ms:KoreModules, P:KorePattern) => rawInAttrs(K, A) orBool rawInModules(K, Ms) orBool rawInPat(K, P)
+  rule rawInModules(_:RawKind, .KoreModules) => false
+  rule rawInModules(K:RawKind, `kore'Module`(_:KoreId, Ss:KoreSentences, A:KoreAttrs) Ms:KoreModules)
+    => rawInSentences(K, Ss) orBool rawInAttrs(K, A) orBool rawInModules(K, Ms)
+  rule rawInSentences(_:RawKind, .KoreSentences) => false
+  rule rawInSentences(K:RawKind, S:KoreSentence Ss:KoreSentences) => rawInSentence(K, S) orBool rawInSentences(K, Ss)
+  rule rawInSentence(K:RawKind, import _:KoreId A:KoreAttrs) => rawInAttrs(K, A)
+  rule rawInSentence(K:RawKind, sort _:KoreId { _:KoreSortVars } A:KoreAttrs) => rawInAttrs(K, A)
+  rule rawInSentence(K:RawKind, hooked-sort _:KoreId { _:KoreSortVars } A:KoreAttrs) => rawInAttrs(K, A)
+  rule rawInSentence(K:RawKind, symbol _:KoreHead ( _:KoreSorts ) : _:KoreSort A:KoreAttrs) => rawInAttrs(K, A)
+  rule rawInSentence(K:RawKind, hooked-symbol _:KoreHead ( _:KoreSorts ) : _:KoreSort A:KoreAttrs) => rawInAttrs(K, A)
+  rule rawInSentence(K:RawKind, alias _:KoreHead ( _:KoreSorts ) : _:KoreSort where L:KoreApp := P:KorePattern A:KoreAttrs)
+    => rawInPat(K, L) orBool rawInPat(K, P) orBool rawInAttrs(K, A)
+  rule rawInSentence(K:RawKind, axiom { _:KoreSortVars } P:KorePattern A:KoreAttrs) => rawInPat(K, P) orBool rawInAttrs(K, A)
+  rule rawInSentence(K:RawKind, `kore'Claim`(_:KoreSortVars, P:KorePattern, A:KoreAttrs)) => rawInPat(K, P) orBool rawInAttrs(K, A)
+  rule rawInAttrs(K:RawKind, `kore'Attrs`(Al:KoreAppList)) => rawInPats(K, attrList(Al))
+  rule rawInPat(K:RawKind, P:KorePattern) => rawHere(K, P) orBool rawInPats(K, subPatterns(P))
+  rule rawInPats(_:RawKind, .List) => false
+  rule rawInPats(K:RawKind, ListItem(P:KorePattern) L) => rawInPat(K, P) orBool rawInPats(K, L)
+  rule rawHere(K:RawKind, S:KoreString) => rawIn(K, kstring(S))
+  rule rawHere(K:RawKind, \dv { _:KoreSort } ( S:KoreString )) => rawIn(K, kstring(S))
+  rule rawHere(_:RawKind, _:KorePattern) => false [owise]
+  rule rawIn(nonAsciiChar, T:String) => rawFrom(T, 0)
+  rule rawIn(controlChar, T:String) => controlFrom(T, 0)
+  rule rawFrom(T, I) => false requires I >=Int lengthString(T)
+  rule [t492-raw-character-invalid]: rawFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 128 orBool rawFrom(T, I +Int 1)
+    requires I <Int lengthString(T)
+  rule controlFrom(T, I) => false requires I >=Int lengthString(T)
+  rule [t807-control-character-invalid]: controlFrom(T, I) => isControlCode(ordChar(substrString(T, I, I +Int 1))) orBool controlFrom(T, I +Int 1)
+    requires I <Int lengthString(T)
+  syntax Bool ::= isControlCode(Int) [function, total, symbol(isControlCode)]   // a C0 control or DEL
+  rule isControlCode(C:Int) => C <Int 32 orBool C ==Int 127
 
   // ---------------------------------------------------------------- 1. names (kk:t414)
   //
@@ -8341,11 +8435,14 @@ module KORE-NATIVE
                   | "decBad"      [symbol(decBad)]
   syntax DvLit ::= strLit(DecLit) [function, total, symbol(strLit)]
   rule strLit(decOk(T)) => dvLitStr(T)
-  // decBad and dvLitEsc are reachable by no program. kore-syntax.k's KoreString token (line 44)
+  // decBad and dvLitEsc are reachable by no program. kore-syntax.k's KoreString token (line 54)
   // admits exactly KORE's escapes: \t \n \f \r \" \\, \x with two hex digits, \u with four and
   // \U with eight, \u and \U writing no surrogate and \U nothing above U+10FFFF. So every text the
   // lexer reads decodes, and decodeLit gives decOk at every \dv of a lexed text. The two branches
-  // remain only so that decodeLit, strLit and litOf stay total.
+  // remain only so that decodeLit, strLit and litOf stay total. The token also admits, written as
+  // itself, a C0 control, DEL or a character at or above U+0080, but a text or start holding one is
+  // refused before any literal is decoded (section 0: kk:t492-raw-non-ascii-literal,
+  // kk:t807-string-literal-control-character), so decFrom never reads one.
   rule strLit(decBad) => dvLitEsc
 
   // The decoder: the text between the quotes, the index, the decoded prefix.
