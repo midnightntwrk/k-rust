@@ -1,0 +1,28 @@
+[]
+module C2096-KDT469APART-T469-NO-ATTRIBUTE
+  sort SortS{} []
+  sort SortKItem{} []
+  // Range by its KORE name (kk:t798); its constructor carries both marks of K's RangeMap:Range
+  sort SortRange{} []
+  // N is Int's domain by its sort hook; R is RangeMap's by its sort hook, its element elem at (Range, KItem)
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortR{} [concat{}(Lblrcat{}()), element{}(Lblelem{}()), hook{}("RANGEMAP.RangeMap"), unit{}(Lblrunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("RangeMap:Range")]
+  // g and b are constructors
+  symbol Lblg{}(SortR{}, SortR{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rcat, elem and runit are RANGEMAP.concat, RANGEMAP.elementRng and RANGEMAP.unit by their hooks;
+  // their names say nothing; elem carries no injective{}(), unlike K's declaration of r|-> (domains.md:525)
+  hooked-symbol Lblrcat{}(SortR{}, SortR{}) : SortR{} [function{}(), hook{}("RANGEMAP.concat")]
+  hooked-symbol Lblelem{}(SortRange{}, SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng")]
+  hooked-symbol Lblrunit{}() : SortR{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), total{}()]
+  // the one subsort pair N < KItem; no sort is below N
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+  // b and every g-term denote exactly one element, and no element is both b and a g-term
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortR{}, K1:SortR{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblg{}(X0:SortR{}, X1:SortR{}))) [constructor{}()]
+  // g(X, X) steps to b: X met twice, a non-linear left side
+  axiom{} \rewrites{SortS{}} (Lblg{}(X:SortR{}, X:SortR{}), Lblb{}()) []
+endmodule []
