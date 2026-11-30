@@ -46,6 +46,13 @@
 #   said nothing of it; the step then rests on whether k(b) is k(a)'s element, which the equation
 #   decides and kore.k does not derive. Split there, the end would be a conditioned list that cuts the
 #   start by k(a), a fact the theory decides: the claim of a conditioned list the equation decides.
+#   Under 8f18c3c0ae's split gate, which counted an equation no other read sentence shares a symbol
+#   with as read, the mutant made that split and this control told the two apart (krust krun of
+#   READCTOR3's mutant kcompile and answer.ts). Since READCTOR4 the gate counts the equation among the
+#   unread, and it applies k and a of the split's terms (rule [t423-condnf-ctor-combined]), so the
+#   mutant keeps the ticket at the split too and the two answer alike here (krust krun of the
+#   mutant's own kcompile and answer.ts, READCTOR4): this control kills neither, and FLOW.toml's
+#   mutation waiver for the stands mutant stays.
 
 [inputs]
 DEF = { "$file" = "c1286-kreadctor4-t12-ctor-equation-decides-start.kore" }
