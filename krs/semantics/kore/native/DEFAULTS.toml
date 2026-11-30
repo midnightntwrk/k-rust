@@ -1219,13 +1219,24 @@ labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
 # states nothing beyond r|->'s equations, which the hook convention adds at every proper range
 # (kk:t405-hook-attribute [ruling.kore] (2)): the rule's hook operand (hookOf(At, F) ==String "") reads
 # no one-way fact from the attribute at a hooked symbol, r|-> among them, and t493's scope leaves
-# function symbols out. Alternatives: injective-word, t469-injective-attribute-injective-word-taken
-# (FOLLOWC), told apart from kore.k by native/controls/c1784-kdfollowc-t469-rangemap-nonlinear, where a
-# non-linear left side binds one variable at two range maps of one head and asks r|->'s one-way fact:
-# kore.k answers KK-WAVE0-L3-UNSTATED there (it does not read the fact t469 (1) gives at proper
-# ranges), the mutant c1784's settled finals; c1784's expectation is waived and the mutant rests on a
-# mutation waiver (FLOW.toml), a ticket against finals, not two readings parting;
-# injective-gloss adds nothing, as the default does at r|->, so no edit expresses it.
+# function symbols out. What the hook convention's equations give, r|-> one way at proper Int ranges
+# by what an element is (t469 (1), under every reading), the matcher reads at two ground elements
+# there (T469APART, rule t469-element-proper-range-one-way, keyed on the hook, never the attribute;
+# native/controls/c2096-kdt469apart-t469-no-attribute pins that; the fact holds under every reading,
+# so it has no mutant, a8, T469FIX3). Alternatives:
+# injective-word, t469-injective-attribute-injective-word-taken (FOLLOWC), which also reads the
+# attribute at every argument; since T469APART it answers as kore.k does at
+# native/controls/c1784-kdfollowc-t469-rangemap-nonlinear, and at every Int-key text whose values are
+# stated; where the two readings part by meaning (a Range element that is no RangeMap:Range pair,
+# kk:t761 (5))
+# kore.k answers a ticket (T469FIX), so it rests on a mutation waiver (FLOW.toml), its equivalence
+# argument with the owner; injective-gloss adds no sentence, as the default does at r|-> at every
+# signature kk:t405 [ruling.kore] (2) covers, and at one it does not cover under the decided
+# hook-carries (kk:t207-hook-result-sort (7)), where the symbol is RANGEMAP.elementRng at its declared
+# sorts and t469's point governs as at a covered one (a8, 2026-11-30, T469PSIG), so no edit expresses
+# it and it has no mutant. At (Range, N) : R, N hooked INT.Int, kore.k answers KK-WAVE0-S2-HOOK now (TICKETS.toml,
+# KK-HOOK-DECLARED-SORT-UNREAD; native/controls/c2186-kdt469apart-t469-hook-declared-sort;
+# READINGS-BASELINE.toml).
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-element-injective"
@@ -1368,3 +1379,15 @@ entry = "kk:t764-array-sort"
 parameter = "array-value-identity"
 reading = "kk:t764-array-sort#rest"
 labels = ["KORE-NATIVE.t764-rest-pair-open", "KORE-NATIVE.t764-rest-keeps-models"]
+
+# T260 (kore.k section 18, a cell below its collection; t260NoModel, read by cellCollBy after t770's
+# check): a written subsort pair of a cell's sort into its cell collection's sort (instanceSort) is
+# kept in the closed relation as every written pair, so the triangle at C < Y < SortKItem{} relates a
+# cell's injection into KItem to the collection inj{C, Y}(c)'s, and the run goes on. Alternative apart:
+# t260-apart-taken (c2051-kdt260apart-cell-meets-collection, nomodel(kk:t399-inj-coherence-convention)
+# taken against {ok()}).
+[[default]]
+entry = "kk:t260-cell-collection-subsort"
+parameter = "cell-below-its-collection"
+reading = "kk:t260-cell-collection-subsort#one-cell-collection"
+labels = ["KORE-NATIVE.t260-cell-below-its-collection"]

@@ -1392,10 +1392,41 @@ module KORE-NATIVE
        <missing> X:Set </missing>
        <answer> _ => unsupported(T) </answer>
     requires notBool (T ==String ticketUnruled() andBool X =/=K .Set)
-  // A valid text: its axioms, each one-operand chain read as its operand (oneRead, kk:t691-assoc-chain
+  // A valid text, every construct of it read: first its function attributes (fnArgsChecked, below);
+  // then its axioms, each one-operand chain read as its operand (oneRead, kk:t691-assoc-chain
   // (1)(e)), by kind, then the step from the start, read so too.
+  //
+  // KK-FUNCTION-ATTR-ARGS-UNRULED (FNARGS; native/TICKETS.toml). A symbol in $MODULE's scope whose
+  // attributes hold one named function other than function{}() (written with a sort or a pattern
+  // argument, function{}("x"), function{SortS{}}(); function{}() beside it or not): no entry rules
+  // what that attribute means (k-rust-a8's ruling of 2026-11-30: e5 is judging it), whether the
+  // symbol is a function symbol, whether kk:t400-ctor-functional's reader's test leaves it out, and
+  // whether total{}() beside it is kk:t465-total-with-function's case or kk:t464-total-attribute-
+  // alone's. The readers of the attribute read it in two forms: by its name in any form
+  // (symHasNamed: fnSym, fnApp, the equation readers, declGate) and as function{}() alone (symHas:
+  // ctorExcluded, totalAtLeastOne, injFunctionOneWay, the hook readers). So the ticket is answered
+  // here, once, before the step and so before any of them reads such a symbol, whether or not the
+  // step meets it: a reader may ask of any symbol in scope (valuedAt reads every symbol of a sort).
+  // Where an entry rules the meaning, the readers read that one meaning and this gate goes.
   syntax KItem ::= theoryHeld(List) [symbol(theoryHeld)]   // the axioms read
-  rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
+                 | fnArgsChecked(Bool, List) [symbol(fnArgsChecked)]   // a function attribute with arguments in scope; the axioms
+  syntax Bool ::= fnAttrArgsIn(Map, List) [function, total, symbol(fnAttrArgsIn)]   // the attributes, the symbols in scope
+                | fnAttrArgs(List)        [function, total, symbol(fnAttrArgs)]     // a symbol's attributes
+  syntax String ::= ticketFnAttrArgs() [function, total, symbol(ticketFnAttrArgs)]
+  rule ticketFnAttrArgs() => "KK-FUNCTION-ATTR-ARGS-UNRULED"
+  rule fnAttrArgsIn(_, .List) => false
+  rule fnAttrArgsIn(At, ListItem(F:KoreSymbolId) L) => fnAttrArgs({At:Map [ F ]}:>List) orBool fnAttrArgsIn(At, L) requires F in_keys(At)
+  rule fnAttrArgsIn(At, ListItem(_) L) => fnAttrArgsIn(At, L) [owise]   // an alias, or a name with no attributes read
+  rule fnAttrArgs(.List) => false
+  rule fnAttrArgs(ListItem(A:KoreApp) L)
+    => (attrNamed(A, #token("function", "KoreId")) andBool A =/=K `kore'App`(#token("function", "KoreId"), .KoreSorts, .KorePatterns))
+       orBool fnAttrArgs(L)
+  rule <k> verdict(pass, Ax) => fnArgsChecked(fnAttrArgsIn(At, keys_list(Sy)), Ax) </k>
+       <symbols> Sy </symbols>
+       <attrs> At </attrs>
+  rule [fn-attr-args-unruled]: <k> fnArgsChecked(true, _) => .K </k>
+       <answer> _ => unsupported(ticketFnAttrArgs()) </answer>
+  rule <k> fnArgsChecked(false, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
@@ -1556,10 +1587,13 @@ module KORE-NATIVE
   rule idxIn(At, X) => {At:Map [ attrIdx(X) ] orDefault .Map}:>Map
   rule hookPut(Hs, N:KoreSymbolId, L, H) => #if hooksAre(L, H, false) #then Hs:Map [ N <- H ] #else removeAll(Hs, SetItem(N)) #fi
   rule bareNames(.List) => .Set
-  rule bareNames(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns)) L) => SetItem(F) bareNames(L)
+  // A name may be written twice among one sentence's attributes (function{}() beside function{}("x"),
+  // or one attribute twice): the Set holds it once (|Set; a Set concatenation of two sets sharing an
+  // element denotes no set, and before FNARGS such a text ended with no successor here).
+  rule bareNames(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns)) L) => SetItem(F) |Set bareNames(L)
   rule bareNames(ListItem(_) L) => bareNames(L) [owise]
   rule attrNames(.List) => .Set
-  rule attrNames(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L) => SetItem(F) attrNames(L)
+  rule attrNames(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L) => SetItem(F) |Set attrNames(L)
   rule attrNames(ListItem(_) L) => attrNames(L) [owise]
   rule symHas(At, F:KoreSymbolId, N:KoreId) => N in {{At:Map [ attrIdx(bareIdx) ]}:>Map [ F ] orDefault .Set}:>Set
     requires attrIdx(bareIdx) in_keys(At)
@@ -2898,7 +2932,9 @@ module KORE-NATIVE
   // the scope this function reads no one-way fact from the attribute: t801's symbols have their own
   // rule (injFunctionOneWay, below), and at r|-> t469's default
   // states nothing beyond r|->'s equations, which the hook convention adds at every proper range
-  // (kk:t405-hook-attribute [ruling.kore] (2)), so kore.k reads no one-way fact there. Every operand is total
+  // (kk:t405-hook-attribute [ruling.kore] (2)), so kore.k reads no one-way fact from the attribute
+  // there; what those equations give, r|-> one way at proper Int ranges by what an element is, the
+  // matcher reads (section 4, rule [t469-element-proper-range-one-way]). Every operand is total
   // (symHas, `in`), so the value does not hang on whether andBool reads its second operand.
   rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
@@ -3019,7 +3055,8 @@ module KORE-NATIVE
   // kk:t493-injective-attribute-alone's injectivity-unless-equated (equatedOf, above, read through
   // the facts' first Set), and "it states no value at any argument" (so oneValueWhy reads no one
   // value from it). Its symbols: injective{}() and function{}(), no anywhere{}() (t493's row's), and
-  // no hook. r|-> is t469's; at every hooked symbol, _|->_ and SetItem among them, the hook
+  // no hook. r|-> is t469's (its one way at proper Int ranges, by what an element is, is the
+  // matcher's rule [t469-element-proper-range-one-way], section 4); at every hooked symbol, _|->_ and SetItem among them, the hook
   // convention (kk:t405-hook-attribute [ruling.kore] (2)) adds the equations that give its values,
   // so the symbol heads an equation and the attribute states nothing. So a hooked symbol is excluded
   // because the hook convention's equations head it (t405 [ruling.kore] (2)), and a convention's
@@ -3503,6 +3540,24 @@ module KORE-NATIVE
   // has no model in every text importing ARRAY, not at the pair, and is no edit of this rule: it is
   // the mutation t764-maps-taken of rule t764-rest-keeps-models (below, the whole-text check).
   rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]
+  // Two range map elements at proper Int ranges (lane T469APART). R1 r|-> V1 at [I1, J1), I1 < J1,
+  // is the range map binding each key of [I1, J1) to V1 (kk:t469-rangemap-element-choice-writings
+  // (1); the hook gives r|-> that operation, one element, kk:t405-hook-attribute [ruling.kore] (2)),
+  // and a range map binds keys, each to one value (kk:t467-rangemap-inclusion (2)). A proper range
+  // holds a key, so its key set fixes both bounds: two such elements are one range map exactly where
+  // their bounds are one and their values one element. So r|-> is one way at proper Int ranges, by
+  // what an element is and not by its attribute: the registry's default injectivity-unless-equated
+  // (row rangemap-element-injective) says injective{}() states nothing at r|-> beyond the hook
+  // convention's equations, and this fact is one of theirs, under every reading of the point
+  // (injective-word adds it at every argument; t469's default reason, "r|-> is injective at proper
+  // ranges all the same"). The rule reads it where both terms are ground applications of one symbol
+  // hooked RANGEMAP.elementRng at t405 [ruling.kore] (2)'s signature (c1Sym), each read by RMGUARD's
+  // reader (rmShown, section 12) as exactly one proper-range item: an argument pair apart makes the
+  // two apart ([t469-element-apart-argument]); otherwise the verdict is the same-head rule's
+  // (argsDone). Anywhere else (a variable, a bound no Int literal, an empty or reversed range, an
+  // operand no range term) the same-head rule answers as before, where r|->'s one-way fact is
+  // oneWayWhy's: no attribute reading enters the guard, so the rule holds without injective{}().
+  rule [t469-element-proper-range-one-way]: match(Fa, P:KorePattern, T:KorePattern) => rmElemMatch(Fa, P, rmElemArgs(Fa, P, T)) requires rmElemPair(Fa, P, T) [priority(42)]
   // RANGEMAP.choice at a range map binding two or more keys, compared with a term (lane CHOICEKEYS;
   // kk:t716-rangemap-choice-which-key, under its decided default rest and t469's choice-key; section
   // 12 (d), rmChMatch): the unnamed application ch(M) denotes, in each interpretation, one of the keys
@@ -3513,6 +3568,9 @@ module KORE-NATIVE
   // the map from ch(M)'s own argument, a range map term the evaluation wrote (rmShown), and the other
   // side as an Int key (rmKey); any other pair is left to them.
   rule [t716-choice-keys-match]: match(Fa, P:KorePattern, T:KorePattern) => rmChMatch(Fa, rmChSide(Fa, P), rmChSide(Fa, T)) requires rmChPair(Fa, P, T) [priority(42)]
+  // The two rules of priority 42 are apart by their operands' heads: [t469-element-proper-range-one-way]
+  // reads two applications of one symbol hooked RANGEMAP.elementRng, [t716-choice-keys-match] a pair
+  // with an operand headed by a symbol hooked RANGEMAP.choice (rmChHead).
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
@@ -3590,6 +3648,27 @@ module KORE-NATIVE
   rule t764Held(_, _, _) => false [owise]
   rule t764HeldAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(T:KorePattern, Ts:KorePatterns)) => t764Held(Fa, P, T) orBool t764HeldAll(Fa, Ps, Ts)
   rule t764HeldAll(_, _, _) => false [owise]
+  // The two elements' guard and verdict ([t469-element-proper-range-one-way], above). Each operand is
+  // total (c1Sym, hookOf, freeVars, rmShown), so the value does not hang on whether andBool reads its
+  // second operand.
+  syntax Bool  ::= rmElemPair(Facts, KorePattern, KorePattern) [function, total, symbol(rmElemPair)]
+                 | rmElemProper(Facts, KorePattern)            [function, total, symbol(rmElemProper)]
+                 | rmOneItem(Dec)                              [function, total, symbol(rmOneItem)]
+  syntax Acc   ::= rmElemArgs(Facts, KorePattern, KorePattern) [function, total, symbol(rmElemArgs)]
+  syntax Match ::= rmElemMatch(Facts, KorePattern, Acc)        [function, total, symbol(rmElemMatch)]
+  rule rmElemPair(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), `kore'App`(F, .KoreSorts, Ts:KorePatterns))
+    => c1Sym(Sy, At, F) andBool hookOf(At, F) ==String "RANGEMAP.elementRng"
+       andBool rmElemProper(facts(Fu, Di, In, At, Sy), `kore'App`(F, .KoreSorts, Ps))
+       andBool rmElemProper(facts(Fu, Di, In, At, Sy), `kore'App`(F, .KoreSorts, Ts))
+  rule rmElemPair(_, _, _) => false [owise]
+  rule rmElemProper(Fa, P:KorePattern) => freeVars(P, .Set) ==K .Set andBool rmOneItem(rmShown(noWhy, Fa, P))
+  rule rmOneItem(decItems(ListItem(_:RItem))) => true
+  rule rmOneItem(_) => false [owise]
+  rule rmElemArgs(Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
+    => matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))
+  rule rmElemArgs(_, _, _) => acc(.Map, false, false, why(unsupported(ticketUnbuilt()))) [owise]   // rmElemPair reads two applications: none reaches it
+  rule [t469-element-apart-argument]: rmElemMatch(_, _, acc(_, true, _, _)) => apart
+  rule rmElemMatch(Fa, P:KorePattern, A) => argsDone(Fa, P, A) [owise]
   // The whole-text check of kk:t764-array-sort's point (read before any step, arrayMapsBy, section
   // 5). The reading maps makes two arrays one element where they have one length and one value at
   // every index below it, and so leaves no model of any text that holds ARRAY's sentences, wherever
@@ -4088,7 +4167,16 @@ module KORE-NATIVE
   syntax KItem ::= arrayMapsBy(Bool, Ctx, KoreSort, KorePattern) [symbol(arrayMapsBy)]
   rule <k> arrayMapsBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(t764MapsReading()) </answer>
-  rule <k> arrayMapsBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> arrayMapsBy(false, Cx, S:KoreSort, P:KorePattern) => cellCollBy(t260NoModel(cxFa(Cx)), Cx, S, P) </k>
+  // Then a cell below its collection (section 18, "a cell below its collection"), which reads the
+  // facts alone, as the unit law's and t770's checks do: under t260's decided one-cell-collection it
+  // leaves every theory a model, and the run goes on. Each of these checks answers nomodel of a text
+  // that has none, so their order names which reason a text with two of them is answered by, and
+  // changes no other answer.
+  syntax KItem ::= cellCollBy(Bool, Ctx, KoreSort, KorePattern) [symbol(cellCollBy)]
+  rule <k> cellCollBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(t260ClashEntry()) </answer>
+  rule <k> cellCollBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
@@ -4606,14 +4694,18 @@ module KORE-NATIVE
   // symbol the hook convention adds the equations that give
   // its values (kk:t405-hook-attribute [ruling.kore] (2)), from which neither its one-way fact (rule
   // [t801-unless-equated-one-way] excludes every hooked symbol; at r|-> t469 (1) makes it one way at
-  // proper ranges) nor its apart facts are read (section 3). A missing fact there answers the
+  // proper ranges, which the matcher reads at two ground elements there, rule
+  // [t469-element-proper-range-one-way], and nowhere else) nor its apart facts are read (section 3). A missing fact there answers the
   // ticket an unstated fact answers, so the answer cannot tell them apart; the match can: with the
   // hooked symbols' one-way facts, and their apart facts against every other symbol of L and T,
   // supplied (readSupplied), a verdict that rested on one of them changes, and one that did not
   // is the same term ([t423-condnf-read]). The split is taken only where it is the same: then the
   // verdict does not rest on a hooked symbol's one-way or apart fact, and the ticket stands where
-  // it does (c1784: g(X, X) against g(m1, m2), whose two range maps are apart only by r|->'s one-way
-  // fact, which the hook states and kore.k does not read). The supplied facts decide no answer:
+  // it does (g(X, X) against g([0, 1) r|-> 1, .RangeMap), whose two range maps are apart only by
+  // r|->'s apart fact against the unit, which the hook states and kore.k does not read, by the
+  // rules, not measured; at c1784's
+  // g(m1, m2) the matcher reads r|->'s one way since T469APART, [t469-element-proper-range-one-way],
+  // and no split is asked). The supplied facts decide no answer:
   // only the comparison is read. Its limits: it supplies the facts one way only (apart, one way),
   // so a verdict a hook would decide by equating two terms (p(h(a)) against p(h(b)), p with no
   // one-way fact, where h's hook made h(a) and h(b) one element) is the same term under both and
@@ -16915,7 +17007,51 @@ module KORE-NATIVE
   syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
   rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
     => facts(Fu |Set subClosure(supersOf(Ps, .Map)) |Set Ov |Set injItems(Sy, At, injSyms(At, keys_list(Sy)), Fu, Ps)
-             |Set meetItems(supersOf(Ps, .Map)) |Set belowItems(Ps), Di, In, At, Sy)
+             |Set meetItems(supersOf(Ps, .Map)) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps), Di, In, At, Sy)
+
+  // ---- a cell below its collection (T260)
+  //
+  // A kompiled text with a cell collection writes the subsort pair of the instance's sort C into the
+  // collection's sort Y (subsort{C, Y}()), Y a cell collection's sort and C its instance sort by
+  // kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (instanceSort, section 3, "errata"), and
+  // writes both C and Y below SortKItem{} (kk:t260-cell-collection-subsort [ruling.kore]). With the
+  // prelude's triangle at the chain C < Y < SortKItem{}, in the text's theory by
+  // kk:t399-inj-coherence-convention, a cell's injection into KItem is the injection into KItem of the
+  // collection inj{C, Y}(c). Which element of Y that collection is, is t260's open point (3), the
+  // registry's parameter cell-below-its-collection, decided by KCore at the default
+  // one-cell-collection: inj{C, Y}(c) is the collection of the one instance c, as the K text's cell
+  // written where its collection stands is (t260 (1)).
+  // Under one-cell-collection (rule t260-cell-below-its-collection) the subsort sentence and the
+  // triangle hold, and the closure above keeps the pair as every written pair: subPairs reads every
+  // subsort{A, B}() attribute, the cell's into its collection among them, so section 16's match of
+  // inj{Y, KItem}(P) against inj{C, KItem}(v) is P's against inj{C, Y}(v) (matchOther, the triangle at
+  // C < Y < KItem). The reading adds no fact here and no item, and the run goes on (cellCollBy, after
+  // t770's check). What it states beyond the triangle, that inj{C, Y}(c) is Y's element symbol at c,
+  // no rule here reads: where a run turns on it, the match keeps its own answer. Under apart a cell's
+  // injection into KItem is the injection into KItem of no collection, which the subsort sentence and
+  // the triangle at a chain C < Y < SortKItem{} the text writes deny: the theory would have no model,
+  // ruled by the triangle's instance the reading refutes (t260ClashEntry). That reading is the mutation
+  // t260-apart-taken (MUTATIONS.toml), whose right side is t260Chains below. t260Items takes the text,
+  // not the point's value, so the chains are computed only by a reading that reads them: under
+  // one-cell-collection no pair is tested.
+  syntax SubItem ::= "t260Clash" [symbol(t260Clash)]
+  syntax Set ::= t260Items(Map, Map, List)               [function, total, symbol(t260Items)]    // symbols, attributes, the written pairs
+               | t260Chains(Map, Map, List, List, Map)   [function, total, symbol(t260Chains)]   // .., the cell declarations, the written pairs, supersOf
+               | t260At(Bool)                            [function, total, symbol(t260At)]
+  syntax Bool ::= t260NoModel(Facts)                     [function, total, symbol(t260NoModel)]
+  syntax String ::= t260ClashEntry() [function, total, symbol(t260ClashEntry)]
+  rule t260ClashEntry() => "kk:t399-inj-coherence-convention"
+  rule t260NoModel(facts(Fu, _, _, _, _)) => t260Clash in Fu
+  rule [t260-cell-below-its-collection]: t260Items(_:Map, _:Map, _:List) => .Set
+  // A written pair (C, Y), Y a cell collection's sort whose instance sort is C, and SortKItem{} in Y's
+  // cone (coneList, every sort reached from Y upward): the chain C < Y < SortKItem{}.
+  rule t260Chains(_, _, _, .List, _) => .Set
+  rule t260Chains(Sy, At, Cs, ListItem(subPair(C:KoreSort, Y:KoreSort)) L, M)
+    => t260At(instanceSort(Sy, At, Cs, Y) ==K someSort(C) andBool kitemSort() in coneList(M, supersAt(M, Y), SetItem(Y)))
+       |Set t260Chains(Sy, At, Cs, L, M)
+  rule t260Chains(Sy, At, Cs, ListItem(_) L, M) => t260Chains(Sy, At, Cs, L, M) [owise]
+  rule t260At(true) => SetItem(t260Clash)
+  rule t260At(false) => .Set
 
   // The sorts with a sort below them in the closed relation (section 12b's named injections, lane
   // KDCOLL4): each sort B of a written pair (A, B). A chain X < .. < B of the closure ends in a

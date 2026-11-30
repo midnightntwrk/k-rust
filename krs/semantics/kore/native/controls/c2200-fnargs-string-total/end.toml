@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c2200-fnargs-string-total (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C2200-FNARGS-STRING-TOTAL"
+argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): kompileShape reads h's
+function{}("x") as function{}() and adds h's functional{}() mark and one-value axiom, a reading of
+the attribute that no entry rules, the point this control is written at.
+The text: at the one sort SortS{}, constants a, b, d, each one element and no two sharing one; h of
+one argument declared with function{}("x") and total{}(), the function attribute written with a
+string argument; k declared with function{}(), whose one equation axiom states k(X0) = b where X0 is
+a and h(a) = b; the rewrite axiom d => k(a).
+What the text means turns on h's attribute function{}("x"). No entry rules what a function
+attribute written with arguments means (k-rust-a8's ruling of 2026-11-30: e5 is judging it): whether
+h is a function symbol, whether kk:t400-ctor-functional's reader's test leaves h out (it reads
+function{}() in the form its [ruling.kore] (3) writes, and h's attribute is not that form), and so
+whether total{}() beside it is kk:t465-total-with-function's case (exactly one value) or
+kk:t464-total-attribute-alone's (at least one), or h's value is t400's one value. Whether e applies
+at k(a) asks h(a) = b, so d's successor rests on that point, and the catalogue gives no end to
+compute.
+The end, the interim ticket: the point is unruled, so kore.k answers
+unsupported("KK-FUNCTION-ATTR-ARGS-UNRULED") at the verdict on the text, before any reader of the
+attribute (native/TICKETS.toml). It moves when an entry rules the attribute's meaning.
+What this control tells. Before FNARGS kore.k read h as a function symbol by name (fnApp, the
+equation readers) and as a symbol t400's test selects (ctorExcluded reads function{}() alone), and
+answered KK-EQ-SILENT from that mixed reading; a kore.k that drops the gate answers so again.
+'''
+
+[[end]]
+unsupported = "KK-FUNCTION-ATTR-ARGS-UNRULED"
