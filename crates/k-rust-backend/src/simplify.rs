@@ -6677,6 +6677,7 @@ fn match_predicate(
             | UndecidedReason::OpenSorts(..)
             | UndecidedReason::HooklessLiteral
             | UndecidedReason::ReadingPair(_)
+            | UndecidedReason::ConstructorAttribute
             | UndecidedReason::RangeMapWriting(..)
             | UndecidedReason::UnstatedFact(_),
         )

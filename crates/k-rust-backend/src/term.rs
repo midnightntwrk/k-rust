@@ -3810,6 +3810,14 @@ pub(crate) fn rigid_apart_skeleton_walk<'t>(
                 else {
                     unreachable!("an application root is an application");
                 };
+                // Two keys of one skeleton are apart without a call only where no decomposition
+                // on the way rests on `constructor{}()` alone; such a key is decided pairwise,
+                // where the reading is asked
+                // (`head::ConstructorGround::decomposes_on_attribute_alone`).
+                if head::ConstructorGround::decomposes_on_attribute_alone(symbol, arguments) {
+                    pending.clear();
+                    return None;
+                }
                 2_u8.hash(&mut hasher);
                 symbol.name.hash(&mut hasher);
                 sort_arguments.hash(&mut hasher);
@@ -4382,7 +4390,12 @@ pub(crate) fn key_header_walk(key: &Term) -> bool {
             TermKind::Injection { term, .. } => node = term,
             TermKind::Application {
                 symbol, arguments, ..
-            } if symbol.attributes.head_role() == HeadRole::FreeConstructor => {
+            } if symbol.attributes.head_role() == HeadRole::FreeConstructor
+                // A decomposition that rests on `constructor{}()` alone separates two keys of
+                // one skeleton only under a reading the header cannot record
+                // (`head::ConstructorGround::decomposes_on_attribute_alone`).
+                && !head::ConstructorGround::decomposes_on_attribute_alone(symbol, arguments) =>
+            {
                 match arguments.split_first() {
                     Some((first, others)) => {
                         pending.extend(others);

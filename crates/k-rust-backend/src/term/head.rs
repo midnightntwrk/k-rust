@@ -1333,8 +1333,22 @@ impl ConstructorGround {
         weakest
     }
 
+    /// Whether decomposing an application of the free constructor `symbol` at one argument or
+    /// more rests on `constructor{}()`'s reading alone ([`Self::AttributeOnly`]): a shortcut
+    /// that separates two keys by their shared skeleton (`term::has_key_header`,
+    /// `term::rigid_apart_skeleton_hash`) cannot record that reading, so it does not take such a
+    /// key, and the pair goes to a decision that asks it (`definedness::elements_are_apart_read`).
+    pub(crate) fn decomposes_on_attribute_alone(
+        symbol: &super::Symbol,
+        arguments: &[Term],
+    ) -> bool {
+        !arguments.is_empty()
+            && symbol.attributes.head_role() == HeadRole::FreeConstructor
+            && Self::of_decomposition(symbol) == Self::AttributeOnly
+    }
+
     /// The ground of the injectivity of the free constructor `symbol`.
-    fn of_decomposition(symbol: &super::Symbol) -> Self {
+    pub(crate) fn of_decomposition(symbol: &super::Symbol) -> Self {
         if symbol.attributes.stated_facts().one_way() {
             Self::WrittenAxiom
         } else if k_sequence_constructor(symbol) {

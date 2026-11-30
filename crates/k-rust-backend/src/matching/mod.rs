@@ -99,10 +99,10 @@ use crate::{
         HeadRole, Items, ListDefinition, MapDefinition, Name, Sort, SortNode, Sorts, Term,
         TermKind, Variable,
         head::{
-            Fixed, FixedRoot, Head, HeadClash, NormalEvidence, NormalForms, Open, PatternReading,
-            ReadingPair, RecordedPatterns, ReleasedRoots, RigidCycle, RootComparison, Shape,
-            classify_pattern,
-            classify_value, compare_roots, rigid_occurrence,
+            ConstructorGround, Fixed, FixedRoot, Head, HeadClash, NormalEvidence, NormalForms,
+            Open, PatternReading, ReadingPair, RecordedPatterns, ReleasedRoots, RigidCycle,
+            RootComparison, Shape, classify_pattern, classify_value, compare_roots,
+            rigid_occurrence,
         },
     },
 };
@@ -288,6 +288,12 @@ pub enum UndecidedReason {
     /// the work took none: the scope stopped there or withholds the point, or no reading
     /// separates the pair.
     ReadingPair(crate::open_point::OpenPoint),
+    /// The match fails only through the no confusion of a free constructor that
+    /// `constructor{}()` alone states, no written sentence (`head::ConstructorGround::AttributeOnly`:
+    /// a hand-written text without kompile's no-confusion sentences, or a constructor whose
+    /// written one is an erratum), and the work took no reading of kk:t396-ctor-attribute-alone:
+    /// the scope stopped there or withholds the point.
+    ConstructorAttribute,
     /// A range map's writing in the pattern against one in the subject (`.RangeMap`, `R r|-> V`
     /// and their concatenation), not the same ground term, whose maps are neither shown one nor
     /// shown different ([`crate::builtin::same_range_map`]): a writing with a variable, or one
@@ -1789,6 +1795,19 @@ struct Matcher<'a> {
     /// with its route; one a reading may separate is kept over one none does. Matching goes on
     /// past it, as past `hookless_clash`.
     float_clash: Option<(FailReason, ReadingPair)>,
+    /// The first pair the matcher refuted only through the no confusion of a free constructor
+    /// that `constructor{}()` alone states, no written sentence
+    /// (`head::ConstructorGround::AttributeOnly`): a clash at that ground, or any refutation once
+    /// such a constructor was decomposed. It refutes the problem only under
+    /// kk:t396-ctor-attribute-alone's `constructors-unless-equated`, asked when the match
+    /// concludes; matching goes on past it, as past `hookless_clash`.
+    attribute_clash: Option<FailReason>,
+    /// The weakest ground of the free-constructor decompositions the match has made
+    /// ([`ConstructorGround::of_decomposition`]). A refutation below a decomposition rests on that
+    /// constructor's injectivity; the matcher keeps no path per pair, so every refutation after a
+    /// decomposition is taken to rest on the weakest made so far: over-asking, in a text where
+    /// some constructor's injectivity is unwritten, never a refutation without the reading.
+    constructor_decomposed: Option<ConstructorGround>,
     /// The first pair of range map writings that split one binding into ranges differently
     /// ([`crate::builtin::MapComparison::SplitApart`]): matched only under
     /// rangemap-contiguous-split-writing's `merged`, asked when the match concludes, so that a
@@ -1949,6 +1968,8 @@ impl<'a> Matcher<'a> {
             undecided: None,
             hookless_clash: None,
             float_clash: None,
+            attribute_clash: None,
+            constructor_decomposed: None,
             split_writings: None,
             hookless_shared: false,
             constructor_shared: None,
@@ -2097,7 +2118,7 @@ impl<'a> Matcher<'a> {
                 return tentative();
             }
             return match crate::hookless::decides() {
-                Some(_) => (MatchResult::Failed(reason), Bindings::Forced),
+                Some(_) => self.refuted_below_decompositions(reason),
                 None => (
                     MatchResult::Undecided(UndecidedReason::HooklessLiteral),
                     Bindings::Forced,
@@ -2111,11 +2132,26 @@ impl<'a> Matcher<'a> {
                 return tentative();
             }
             return match pair.separates() {
-                Some(_) => (MatchResult::Failed(reason), Bindings::Forced),
+                Some(_) => self.refuted_below_decompositions(reason),
                 None => (
                     MatchResult::Undecided(UndecidedReason::ReadingPair(pair.point())),
                     Bindings::Forced,
                 ),
+            };
+        }
+        // The same of a refutation only through a free constructor's no confusion that
+        // `constructor{}()` alone states (kk:t396-ctor-attribute-alone).
+        if let Some(reason) = self.attribute_clash.take() {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            return if crate::open_point::rests_on_constructors_unless_equated() {
+                (MatchResult::Failed(reason), Bindings::Forced)
+            } else {
+                (
+                    MatchResult::Undecided(UndecidedReason::ConstructorAttribute),
+                    Bindings::Forced,
+                )
             };
         }
         if self.hookless_shared && self.undecided.is_none() && crate::hookless::decides().is_none()
@@ -2210,9 +2246,46 @@ impl<'a> Matcher<'a> {
             .pop_front()
             .or_else(|| self.map_queue.pop_front())
         {
-            self.match_one(pattern, subject)?;
+            if let Err(reason) = self.match_one(pattern, subject) {
+                if self.refutes_on_attribute_alone(&reason) {
+                    self.attribute_clash.get_or_insert(reason);
+                } else {
+                    return Err(reason);
+                }
+            }
         }
         Ok(())
+    }
+
+    /// Whether the refutation `reason` rests on a free constructor's no confusion that only
+    /// `constructor{}()` states (`head::ConstructorGround::AttributeOnly`): a clash of two roots
+    /// at that ground (`ConstructorGround::of_differing_roots`), or any refutation after a
+    /// decomposition at it (`constructor_decomposed`). Written no-confusion sentences, `kseq`
+    /// and `dotk`, and a constructor against an injection read nothing of kk:t396.
+    fn refutes_on_attribute_alone(&self, reason: &FailReason) -> bool {
+        let leaf = match reason {
+            FailReason::DifferentSymbols(clash) => {
+                ConstructorGround::of_differing_roots(clash.left(), clash.right())
+            }
+            _ => None,
+        };
+        leaf.max(self.constructor_decomposed) == Some(ConstructorGround::AttributeOnly)
+    }
+
+    /// The end of a match refuted by `reason` under a reading taken (a hookless clash, a Float
+    /// pair): the refutation rests also on every free-constructor decomposition made, so where
+    /// one rests on `constructor{}()` alone it holds only under kk:t396's
+    /// `constructors-unless-equated` (`constructor_decomposed`), and is otherwise undecided.
+    fn refuted_below_decompositions(&self, reason: FailReason) -> (MatchResult, Bindings) {
+        if self.constructor_decomposed == Some(ConstructorGround::AttributeOnly)
+            && !crate::open_point::rests_on_constructors_unless_equated()
+        {
+            return (
+                MatchResult::Undecided(UndecidedReason::ConstructorAttribute),
+                Bindings::Forced,
+            );
+        }
+        (MatchResult::Failed(reason), Bindings::Forced)
     }
 
     /// A cell's injection `inj{C, Y}(c)` at its collection's sort `Y` against a collection
@@ -2736,6 +2809,17 @@ impl<'a> Matcher<'a> {
     /// injections with the same sorts. `subject` says why the subject's subterms are the ones
     /// to compare. An instance-normal subject passes its normality on to its subterms.
     fn match_subterms(&mut self, pattern_subterms: &[Term], subject: ComparedSubject<'_>) {
+        if let ComparedSubject::Fixed(_) = subject
+            && let TermKind::Application {
+                symbol, arguments, ..
+            } = subject.term().kind()
+            && !arguments.is_empty()
+            && symbol.attributes.head_role() == HeadRole::FreeConstructor
+        {
+            self.constructor_decomposed = self
+                .constructor_decomposed
+                .max(Some(ConstructorGround::of_decomposition(symbol)));
+        }
         let subject = subject.term();
         self.normal_forms.inherit(subject);
         let subject_subterms = match subject.kind() {

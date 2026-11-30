@@ -610,6 +610,11 @@ impl Display for UndecidedReason {
                 "the match fails only at two Float values whose separation rests on {point}, \
                  and no reading of it separating them was taken"
             ),
+            Self::ConstructorAttribute => formatter.write_str(
+                "the match fails only through a free constructor's no confusion that the \
+                 constructor attribute alone states (constructor-attribute-meaning), and no \
+                 reading of it was taken",
+            ),
             Self::RangeMapWriting(pattern, subject) => write!(
                 formatter,
                 "the range map writings {} and {} may denote one map, which was neither shown \
