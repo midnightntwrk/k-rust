@@ -36,8 +36,16 @@
 #   injectivity-unless-equated says the attribute states nothing beyond r|->'s equations, which the hook
 #   convention adds at every proper range (kk:t405-hook-attribute [ruling.kore] (2)), and kore.k does not
 #   read those equations' consequence that r|-> is one way at proper ranges from the hook (as at _|->_
-#   and SetItem, t801 reason (6)). So the fact is missing, and kore.k answers its ticket,
-#   unsupported("KK-WAVE0-L3-UNSTATED") (krust krun of this branch's kore.k and answer.ts).
+#   and SetItem, t801 reason (6)). So the fact is missing to kore.k, though the theory states it, and
+#   kore.k answers its ticket, unsupported("KK-WAVE0-L3-UNSTATED") (krust krun of this branch's kore.k
+#   and answer.ts). The verdict is the one open one, and its left side holds a variable its right side
+#   does not, so kore.k section 5b would split on \exists X. g(X, X) (rule [t423-condnf-var-split]),
+#   as it did from CONDEND2 to SPLITGATE; but t423's split is grounded on a fact the theory does not
+#   decide ((6)(ii)), and this one the hook states: with the one-way fact of the hooked elem supplied
+#   the verdict is apart, not undecided, so the verdict rests on a source kore.k does not read and the
+#   ticket stands (rule [t423-condnf-read], SPLITGATE). Taken, that split ends in a conditioned list
+#   whose one branch, under \ceil of g(m1, m2) met with \exists X. g(X, X), no model holds (mutation
+#   t423-condnf-unread-split-taken; krust krun of the mutant's own kcompile and answer.ts).
 #   What this control tells. Under t469's reading injective-word (mutation
 #   t469-injective-attribute-injective-word-taken: the attribute states r|->'s injectivity whatever
 #   sentences stand) kore.k reads the one-way fact from the attribute, m1 and m2 are apart, and the run
@@ -45,7 +53,11 @@
 #   expectation is waived the control kills nothing: the mutant differs from what kore.k reaches, a ticket
 #   against finals, not two readings parting. The readings of injective-attribute give one end here, and
 #   with the default empty-range-no-value (row rangemap-empty-range-element) at every argument, since r|->
-#   has no value at an empty or reversed range and (1) makes it injective at the proper ones.
+#   has no value at an empty or reversed range and (1) makes it injective at the proper ones. Likewise
+#   t423-condnf-unread-split-taken differs from what kore.k reaches (a conditioned list against the
+#   ticket) and from this end, and so rests on a mutation waiver while_waived c1784 too: wherever
+#   [t423-condnf-read] keeps the ticket kore.k ends in a ticket, which no control's end states, so no
+#   unwaived program can tell the mutant apart.
 
 [inputs]
 DEF = { "$file" = "c1784-kdfollowc-t469-rangemap-nonlinear.kore" }

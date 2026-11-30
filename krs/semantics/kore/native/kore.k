@@ -1257,11 +1257,13 @@ module KORE-NATIVE
   //     ticket now covers differs by fact (apartWhy, oneWayWhy, oneValueWhy below):
   //       apart: kk:t423-unstated-fact-conditional-end rules the end, a finals list whose patterns
   //         carry the missing fact as a condition (the start inside the left side, or outside it);
-  //         this definition does not compute such a list, and every executor answers unsupported
-  //         where a conditioned end is due until its normal form is ruled (../SCHEMA.md 2.3, "The
-  //         patterns"): the interim answer;
-  //       one way: the same split, on whether the symbol is injective, is a proposal no entry
-  //         rules;
+  //         section 5b computes it in CONDNF's normal form (../SCHEMA.md 2.3) where its argument
+  //         holds, and the ticket is the interim answer elsewhere, among it where a symbol of the
+  //         two is hooked and the hook's equations, not read, may state it ([t423-condnf-read]);
+  //       one way: the same end: whether L and T meet is then a fact the theory does not decide,
+  //         \ceil(\and(L, T)), whatever symbol's injectivity it turns on, and section 5b splits on
+  //         it (since KDC26 at a shared head), except where the symbol is hooked, whose hook's
+  //         equations, not read, may state the fact ([t423-condnf-read]);
   //       one value: t423 (7) rules that a text leaving a result's one value unstated has no end of
   //         that kind, and no entry rules what it has: the ticket stands for that point.
   // A term of a sort that no rule has is final whatever its symbols state, so a text with no
@@ -2258,8 +2260,10 @@ module KORE-NATIVE
   // kk:t396-ctor-attribute-alone's default constructors-unless-equated).
   rule oneWayWhy(facts(Fu, _, In, At, Sy), F:KoreSymbolId) => noWhy
     requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(Fu, At, F) orBool injFunctionOneWay(Fu, At, F) orBool ctorOneWay(Fu, At, F)
-  // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
-  // proposal no entry rules.
+  // Injectivity unstated: section 5b splits a verdict resting on it into a conditioned finals list
+  // as on an unstated apart fact (kk:t423-unstated-fact-conditional-end (6)(ii)), except at a
+  // hooked symbol, whose hook convention's equations may state it and are not read here
+  // ([t423-condnf-read]: the ticket stands).
   rule oneWayWhy(facts(Fu, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(Fu, At, F) orBool injFunctionOneWay(Fu, At, F) orBool ctorOneWay(Fu, At, F))
 
@@ -3964,8 +3968,12 @@ module KORE-NATIVE
   // Where an undecided verdict of the step at a term T is a ground left side L against T (several:
   // below), and the verdict rests on which element T is (an unnamed value or a residual
   // inspected, silentAnswer: kk:t13-fn-no-equation's rest, kk:t14-total-no-equation's unnamed
-  // value) or on the apart fact of the two heads no sentence states (kk:t423-unstated-fact-
-  // conditional-end), the theory leaves undecided whether T is in L. T is a state, at most one
+  // value) or on an apart or one-way fact no sentence states (kk:t423-unstated-fact-
+  // conditional-end (6)(ii); the apart fact of two heads, or below a shared head the one-way
+  // fact of a symbol), the theory leaves undecided whether T is in L. That needs the sentences
+  // that could state the fact read: where the verdict rests on a fact of a hooked symbol, whose
+  // hook's equations kore.k does not read for it, the theory may decide it, and the ticket stands
+  // ([t423-condnf-read], below; c1784). T is a state, at most one
   // element (the step's one-value facts; a residual of unknown definedness none or one), and L is
   // ground, so in each model either every element of T is in L or none is: T meets L exactly where
   // \ceil(\and(L, T)) holds, and lies outside it exactly where it does not. So the run goes on
@@ -4011,8 +4019,11 @@ module KORE-NATIVE
   // Kept as the verdict's ticket: another undecided verdict where the number bears beside one that
   // is not split on (openVerdicts, splitCount), or beside W3's, or beside a left side with
   // variables; a left side with variables whose right side names one of them; a requires (but
-  // W3's); and a verdict that rests on another fact (a one-way or a one-value fact, an overload family's
-  // ticket KK-OVL-UNCOVERED). The current state's conditions ride in the readings as pCond, which
+  // W3's); a verdict that rests on a fact of a hooked symbol ([t423-condnf-read]: the hook's
+  // equations, which kore.k does not read for it, may state it; c1784, r|->'s one-way fact);
+  // and a verdict that rests on another fact (a one-value fact, an overload family's ticket
+  // KK-OVL-UNCOVERED). A one-way fact no sentence states is split on as an apart fact is (KDC26,
+  // below a shared head). The current state's conditions ride in the readings as pCond, which
   // only this section reads; a run where no split was made never holds it.
   syntax Param ::= "pCond" [symbol(pCond)]
   syntax CondSet ::= conds(KoreSort, List, List, Answer) [symbol(conds)]   // the end's sort, the predicates (sorted), the left sides T is cut by, the cut verdict's ticket
@@ -4145,7 +4156,55 @@ module KORE-NATIVE
   // the match's valuation is no pattern of the text's symbols alone, and keeps the ticket.
   rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
     requires condTaken(L) andBool condRhsOk(L, R)
+     andBool splitRead(Cx, lhsTerm(L), T)
   rule splitWhere(_, _, _, _, _) => noSplit [owise]
+  // The split's ground is a fact the theory does not decide (kk:t423-unstated-fact-conditional-end
+  // (6)(ii)); a verdict undecided because kore.k does not read a sentence that states the fact is
+  // not that ground, and keeps its ticket. The source kore.k knows it does not read for the
+  // matcher's facts is the hook: at a hooked symbol the hook convention adds the equations that give
+  // its values (kk:t405-hook-attribute [ruling.kore] (2)), from which neither its one-way fact (rule
+  // [t801-unless-equated-one-way] excludes every hooked symbol; at r|-> t469 (1) makes it one way at
+  // proper ranges) nor its apart facts are read (section 3). A missing fact there answers the
+  // ticket an unstated fact answers, so the answer cannot tell them apart; the match can: with the
+  // hooked symbols' one-way facts, and their apart facts against every other symbol of L and T,
+  // supplied (readSupplied), a verdict that rested on one of them changes, and one that did not
+  // is the same term ([t423-condnf-read]). The split is taken only where it is the same: then
+  // whatever the hooks state, the verdict is undecided on a fact no hook bears on, and the
+  // argument above holds. Elsewhere the ticket stands (c1784: g(X, X) against g(m1, m2), whose two
+  // range maps are apart only by r|->'s one-way fact, which the hook states and kore.k does not
+  // read). The supplied facts decide no answer: only the comparison is read. Not read here: a
+  // stated sentence no reader takes (cxUnread, section 6) may state a fact of the symbols it
+  // applies; supplied likewise, the test would keep the ticket wherever such a sentence applies the
+  // symbol, also where it does not bear (c1660's k(c) = a, which states nothing of k at a and b),
+  // so it is left to a reading of those sentences.
+  syntax Bool ::= splitRead(Ctx, KorePattern, KorePattern) [function, total, symbol(splitRead)]
+  syntax Facts ::= readSupplied(Facts, List, List) [function, total, symbol(readSupplied)]   // the unread symbols, the symbols of L and T
+  syntax List ::= symsList(KorePattern)         [function, total, symbol(symsList)]   // the symbols a pattern applies, as symsIn's Set, listed (repeats kept)
+                | symsListAll(List)             [function, total, symbol(symsListAll)]
+                | unreadOf(Ctx, List)           [function, total, symbol(unreadOf)]
+                | apartWith(List, List)         [function, total, symbol(apartWith)]
+                | apartOne(KoreSymbolId, List)  [function, total, symbol(apartOne)]
+  rule [t423-condnf-read]: splitRead(Cx, L:KorePattern, T:KorePattern)
+    => match(readSupplied(cxFa(Cx), unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T)), L, T)
+       ==K match(cxFa(Cx), L, T)
+  rule readSupplied(facts(Fu, Di, In, At, Sy), H, Ls) => facts(Fu, Di |Set listSet(apartWith(H, Ls)), In |Set listSet(H), At, Sy)
+  rule readSupplied(Fa, _, _) => Fa [owise]
+  rule symsList(`kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => ListItem(F) symsListAll(patList(Ps))
+  rule symsList(P:KorePattern) => symsListAll(subPatterns(P)) [owise]
+  rule symsListAll(.List) => .List
+  rule symsListAll(ListItem(P:KorePattern) L) => symsList(P) symsListAll(L)
+  rule symsListAll(ListItem(_) L) => symsListAll(L) [owise]
+  rule unreadOf(_, .List) => .List
+  rule unreadOf(Cx, ListItem(F:KoreSymbolId) L)
+    => #if hookOf(cxAt(Cx), F) =/=String "" #then ListItem(F) #else .List #fi unreadOf(Cx, L)
+  rule unreadOf(Cx, ListItem(_) L) => unreadOf(Cx, L) [owise]
+  rule apartWith(.List, _) => .List
+  rule apartWith(ListItem(F:KoreSymbolId) H, Ls) => apartOne(F, Ls) apartWith(H, Ls)
+  rule apartWith(ListItem(_) H, Ls) => apartWith(H, Ls) [owise]
+  rule apartOne(_, .List) => .List
+  rule apartOne(F:KoreSymbolId, ListItem(G:KoreSymbolId) Ls)
+    => #if G =/=K F #then ListItem(dpair(F, G)) ListItem(dpair(G, F)) #else .List #fi apartOne(F, Ls)
+  rule apartOne(F:KoreSymbolId, ListItem(_) Ls) => apartOne(F, Ls) [owise]
   // Not decided by the state's conditions, and T no residual the readings mark defined (residMatch
   // reads that one): the match rests on the apart fact of two heads alone, or on an unnamed value,
   // at T or below a head T shares with L (c26: g(b) against g(f(c)) asks which element f(c) is),
