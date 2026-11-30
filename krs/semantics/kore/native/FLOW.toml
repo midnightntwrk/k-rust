@@ -772,7 +772,7 @@ reason = "the equation 5 = c() gives c() the one integer 5 in every model, whate
 # unit convention's law hadd(K, e()) = K makes e() the integer 0 in every model, so the end is {k(1)},
 # strict. kore.k reads e() as unnamed only where no stated axiom and no such sentence mentions e, and
 # does not read what the law says of e: it answers a ticket. `reaches` is kore.k's answer by krust
-# krun of kdhours1's kompiled kore.k (KDHOURS4, 2026-12-01), read with answer.ts.
+# krun of kdhours1's kompiled kore.k at 861247871c (mac-worker, 2026-12-01), read with answer.ts.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"
@@ -785,7 +785,8 @@ reason = "the unit law the convention adds at hadd (t100 [ruling.kore] (2)), had
 # (c3635) count by the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1): each
 # mutant answers a value, {k(plus(c(), 1))} or {k(plus(e(), 1))}, that differs by meaning from the
 # control's end, {k(6)} or {k(1)}, where kore.k answers a ticket under the control's expectation
-# waiver (krust krun of each mutant's own kcompile and answer.ts --expect, KDHOURS3 and KDHOURS4).
+# waiver (krust krun of each mutant's own kcompile and answer.ts --expect: KDHOURS3 at c3634, KDHOURS4
+# at c3635 for the unit mutant; the lhs-only mutant at c3635 by the rules, not built).
 # kink-flow counts a waived program towards no kill, so each mutation waiver stands while its
 # controls' expectation waivers do (`while_waived`) and lapses into their kill when they go.
 [[waiver]]
