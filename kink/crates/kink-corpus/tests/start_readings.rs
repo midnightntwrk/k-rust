@@ -2,8 +2,7 @@
 //! a macro expands rests on the reading the macro rule's parse took
 //! (`literal-own-prec-in-rule-view`, `testdata/corpus/macroread.k`), so a default-mode run of it
 //! records that reading on every leaf, a strict run stops at its start taking no reading, and the
-//! control program,
-//! whose macro rule's parse took none, records none.
+//! control program, whose macro rule's parse took none, records none.
 
 use std::{path::PathBuf, time::Duration};
 
