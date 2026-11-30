@@ -19,10 +19,9 @@
 #   start is final (kk:t06-final-configuration): the end is {g(m1, m2)}, settled, as c1784's.
 #   What this control pins. kore.k reads r|->'s one way at two ground elements at proper Int ranges by
 #   the hook and the element's meaning (rule [t469-element-proper-range-one-way]), never by the
-#   attribute, so the end is c1784's with or without injective{}(). Reading the fact only where the
-#   symbol carries the attribute (mutation t469-proper-range-one-way-needs-attribute) leaves it unread here,
-#   and the run answers unsupported("KK-WAVE0-L3-UNSTATED") (krust krun of each definition and
-#   answer.ts, T469APART).
+#   attribute, so the end is c1784's with or without injective{}(). The fact holds under every reading
+#   of t469's point injective-attribute, so no edit of that rule realizes a reading, and this control
+#   kills no mutant (a8, T469FIX3).
 
 [inputs]
 DEF = { "$file" = "c2096-kdt469apart-t469-no-attribute.kore" }
