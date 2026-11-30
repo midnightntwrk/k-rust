@@ -379,19 +379,19 @@ misunderstanding = "an injection inj{From, To}(..) is well sorted only along a s
   find = "=> withCheck(declSort(names(So, Sy), {Sy:Map [ F ]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss))"
   replace = "=> withCheck(declSort(names(So, Sy), {Sy:Map [ F ]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss) &&C #if F ==K #token(\"inj\", \"KoreId\") #then ill #else pass #fi)"
 
-[[mutation]]
-id = "equals-axiom-refused"
-misunderstanding = "an \\equals pattern is a construct this definition does not read, so a text that writes one is unsupported instead of being read as written: a one-value fact (kk:t397-functional-attribute-alone basis), an equation axiom (kk:t12-eq-priority-owise [ruling.kore]) or an equality that is a sentence as written. Restated for KORE-K-EQUATIONS: the step evaluates equation axioms, so the mutant no longer reads as 'the step does not execute an equation'; it reads no \\equals at all. Restated for H0b, the same misunderstanding: KK-WAVE0-S2 is a family of construct tickets and no answer, so the mutant answers the ticket of another form not read, ticketSide(); since KDRENAME2 the ticket of a connective not read, ticketConnective() (KK-WAVE0-S2-SIDE retired)"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''
-rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern ))
-    => sorted(S2, sortKnown(Ns, S1)'''
-  replace = '''
-rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern ))
-    => sorted(S2, partial(ticketConnective()) &&C sortKnown(Ns, S1)'''
+# equals-axiom-refused is retired (KDRENAME4; k-rust-a8's ruling 2 of 2026-11-30). It read an
+#   \equals pattern as a construct this definition does not read, so a text that writes one was
+#   unsupported instead of read as written (its edit: sortOf of \equals answers partial of
+#   ticketConnective(), KK-WAVE0-S2-CONNECTIVE since KDRENAME2). Whatever site such an edit takes,
+#   the misunderstanding is "unsupported where kore.k reads": the mutant answers a ticket where
+#   kore.k answers, or the same answer where an unread construct bears on nothing, so it only ever
+#   changes which answer is a ticket, and a ticket is no kill (a8's OVERASK). It is unkillable by
+#   value by construction, so no control is owed. Reading an \equals as stating nothing, the
+#   value-changing alternative, is another misunderstanding, taken by eq-equality-not-read (a bare
+#   or mirrored equality that is no equation axiom) and t12-ctor-equation-unread-taken (an equation
+#   between constructor terms). Its PREMISES.toml row (t413) went with it.
 
-# --- priorities (t02 (1)) ---------------------------------------------------------------------
+# --- priorities (t02 (1))---------------------------------------------------------------------
 
 [[mutation]]
 id = "priority-compared-as-text"
