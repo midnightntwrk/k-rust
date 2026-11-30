@@ -2219,8 +2219,11 @@ fn kprove_proves_nothing_through_two_spellings_of_one_mint_element() {
 }
 
 /// `FP-A2`'s "failed" rests on the default reading of mint-literal-out-of-range: the default-mode
-/// proof reports that it took the reading `residue`, a decided one it does not warn of, and under
-/// `--strict-readings` the claim is indeterminate, not failed, and takes no reading.
+/// proof reports that it took the reading `residue`, a decided one it does not warn of, beside the
+/// two readings the frontend took in writing the claim, which states neither its modality nor its
+/// counter (`claim-without-path-attribute`, `claim-unmentioned-counter`). Under
+/// `--strict-readings`, granted those two, the claim is indeterminate, not failed: it stops at the
+/// literal, taking no reading of it, and lists only the two granted.
 #[test]
 fn a_failed_proof_resting_on_the_residue_names_the_reading_and_strict_stops() {
     let claim = "claim <k> step(X) => done() ... </k> requires X ==K 511p8";
@@ -2256,12 +2259,34 @@ fn a_failed_proof_resting_on_the_residue_names_the_reading_and_strict_stops() {
     };
     let (verdict, output, readings) = run(&[]);
     assert_eq!(verdict, "failed", "{output}");
-    assert_eq!(readings, ["mint-literal-out-of-range=residue"], "{output}");
+    assert_eq!(
+        readings,
+        [
+            "claim-unmentioned-counter=counter-any",
+            "claim-without-path-attribute=claim-all-path",
+            "mint-literal-out-of-range=residue",
+        ],
+        "{output}"
+    );
     assert!(!output.contains("took the reading"), "{output}");
-    let (verdict, output, readings) = run(&["--strict-readings"]);
+    let (verdict, output, readings) = run(&[
+        "--strict-readings",
+        "--reading",
+        "kk:t230-claim-reading/claim-modality#claim-all-path",
+        "--reading",
+        "kk:t230-claim-reading/unmentioned-counter#counter-any",
+    ]);
     assert_eq!(verdict, "indeterminate", "{output}");
+    assert!(output.contains("mint-literal-out-of-range"), "{output}");
     assert!(!output.contains("took the reading"), "{output}");
-    assert!(readings.is_empty(), "{readings:?}");
+    assert_eq!(
+        readings,
+        [
+            "claim-unmentioned-counter=counter-any",
+            "claim-without-path-attribute=claim-all-path",
+        ],
+        "{readings:?}"
+    );
 }
 
 /// The load-time literals of a sort hooked `INT.Int` under its own name are read by the hook:

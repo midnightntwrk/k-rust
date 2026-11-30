@@ -6265,6 +6265,7 @@ impl RuleAttributes {
     /// default-mode scope, which records them; nowhere else, where the statement is left out,
     /// which only weakens what is known and holds in every reading. The twin of
     /// [`RequiresReads::stated_symbolically`].
+    #[cfg(any(feature = "z3", test))]
     pub(crate) fn readings_stated_symbolically(&self) -> bool {
         self.frontend_readings.iter().all(|reading| {
             crate::open_point::decides_symbolically(
