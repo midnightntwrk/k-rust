@@ -10851,7 +10851,9 @@ module KORE-NATIVE
   //       hbKeep keep it (so under the current readings; errata are left out before, keptAxioms), no
   //       simplification axiom (a claim, kk:t217-simp-ens), not non-executable, with no open number
   //       (numOpen), and f's only equation axiom, so no sibling's number restricts its premise
-  //       (kk:t12-eq-priority-owise [ruling.kore]);
+  //       (kk:t12-eq-priority-owise [ruling.kore]); f a function symbol the evaluation reads (fnSym:
+  //       declared without sort parameters, no hook, whose convention adds equations of its own and
+  //       at which a written equation is refused, eqTicket);
   //   (2) its argument patterns are distinct element variables, so every sort-correct argument
   //       matches them, and its right side is G applied with no sort arguments to exactly those
   //       variables, in that order, read through the \in conjuncts \in(Xi, Vi) that name Vi for Xi
@@ -10884,6 +10886,7 @@ module KORE-NATIVE
     requires notBool hasNamed(As, #token("simplification", "KoreId"))       // (1) a claim is no sentence: kk:t217-simp-ens
      andBool notBool isNonExec(eqn(I, F, Ts, P, Q, As))                      // (1) kore.k evaluates it as stated
      andBool notBool numOpen(eqn(I, F, Ts, P, Q, As))                        // (1) its number decided: kk:t12-eq-priority-owise [ruling.kore], 5th bullet
+     andBool fnSym(Sy, At, F)                                                // (1) a function the evaluation reads by its equations: no hook, whose convention adds equations of its own (kk:t405-hook-attribute [ruling.kore] (2))
      andBool distinctVars(Ts, .Set)                                          // (2) the inverse match total: kk:t11-eq-applies
      andBool symHas(At, F, #token("function", "KoreId"))                     // (4) the bound: kk:t244-eq-many-valued-no-functional [ruling.kore] (5)
      andBool notBool ctorSelected(Sy, At, F)                                 // (4) not t400's: kk:t400-ctor-functional [ruling.kore] (3)
