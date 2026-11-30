@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2056-collhide-t38-cell-ground-pattern-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped as c1985-kdcollset2-t38-cell-set-pattern's (kompileShape's marks, no-confusion and no-junk
+#   axioms, written by hand); the derivation below uses only the hand-written sentences.
+#   The text: I declared with hook{}("INT.Int"); XS with hook{}("SET.Set"), its element symbol xitem
+#   declared at (XCell); the instance cell x : I -> XCell and the collection cell xs : XS -> S, both declared
+#   with cell{}(), as in c1985; xunit, xitem and xconcat by their SET hooks; the constants done and empty of
+#   S, no cells; the one-value axioms of every x-, xs-, done-, empty-, xunit- and xitem-term; the no-confusion
+#   axioms of x and xs; the apart axioms of xs-terms, done and empty, pairwise; the no-junk axioms of XCell
+#   and S; and two rewrite axioms with no variable: xs(xconcat(xitem(x(1)), xitem(x(2)))) => done and
+#   xs(xunit()) => empty. The start is xs(xconcat(xitem(x(2)), xitem(x(1)))).
+#   XS is a cell collection's sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (xs declared
+#   with cell{}() at (XS), xitem declared at (XCell), XCell the result sort of x, declared with cell{}()), and
+#   fails its (2)'s test (xitem is not declared at (SortKItem{})): XS is no library Set sort.
+#   The values. By kk:t405-hook-attribute A and D (kk:t207-hook-result-sort [ruling] (3), every reading's): a
+#   value of XS is a finite set of instances, given by its instances; xunit() is the collection of no
+#   instance; xitem(c) is the collection of the one instance c; xconcat at two collections with no instance
+#   in common is their union. x(1) and x(2) are apart (x's no-confusion axiom, 1 and 2 apart by
+#   kk:t405-hook-attribute [ruling.kore] (3)), so xconcat(xitem(x(1)), xitem(x(2))) and
+#   xconcat(xitem(x(2)), xitem(x(1))) are each the one collection t = {x(1), x(2)}, at every reading of
+#   kk:t207-hook-result-sort, whose open point (5) is an instance in common, which neither holds. The start
+#   is xs(t), one element.
+#   The point. A left side with no variable denotes, at every valuation, the one element its terms give
+#   (an application denotes its symbol's interpretation at its arguments' denotations,
+#   introduction-to-matching-logic.tex:727-729), and by kk:t38-collection-patterns [ruling] reason (2), said
+#   of any left side, a state has a successor by a rule exactly where the left side denotes it. The first
+#   left side is xs(t), which is the start: the first rule gives the successor done. The second is
+#   xs(xunit()), the collection of no instance under xs; t holds two instances, so xunit() and t are two
+#   collections (a collection being given by its instances) and, with xs's no-confusion axiom, xs(xunit())
+#   and xs(t) are apart: the second rule gives the start no successor. Nothing in either turns on the order
+#   in which the start or the left side writes the items: the first left side writes x(1) first and the
+#   start x(2) first, and the match is of values, not of terms (rule t38-cell-ground-pattern-value).
+#   done is apart from every xs-term (its apart axiom), so neither left side holds it, and it is final
+#   (kk:t06-final-configuration). The start is not final.
+#   The end: the one final done. It rests on no open point: t207 (5) is not met, the instances being apart,
+#   and every one-value and no-confusion fact used is written.
+#   kore.k before COLLHIDE left both ground left sides to the gate, whose unit, element and concatenation
+#   answered KK-WAVE0-S2-HOOK-LHS before any step: its gap, not a reading, so no mutant is killed here.
+
+[inputs]
+DEF = { "$file" = "c2056-collhide-t38-cell-ground-pattern-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2056-COLLHIDE-T38-CELL-GROUND-PATTERN-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

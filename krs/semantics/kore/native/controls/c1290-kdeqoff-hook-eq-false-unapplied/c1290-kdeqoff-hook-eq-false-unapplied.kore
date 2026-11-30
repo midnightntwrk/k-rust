@@ -1,0 +1,21 @@
+[]
+module C1290-KDEQOFF-HOOK-EQ-FALSE-UNAPPLIED
+  sort SortS{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // not is BOOL.not and and BOOL.and by their hooks, at the library's signatures
+  hooked-symbol Lblnot{}(SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.not"), functional{}()]
+  hooked-symbol Lbland{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.and"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // a sentence of the text's own equating two hooks: not(X) = and(X, X), false of the hooks at
+  // every X
+  axiom{R} \implies{R} (\top{R}(), \equals{SortB{}, R} (Lblnot{}(X:SortB{}), Lbland{}(X:SortB{}, X:SortB{}))) []
+  // go steps to c(true): the run applies neither hook
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortB{}}("true"))) []
+endmodule []

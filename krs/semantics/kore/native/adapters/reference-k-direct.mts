@@ -170,9 +170,10 @@
 //   5. The finals, each read and printed through the binding, become the answer cell
 //      `done(SetItem(p1) ..)` (finals-answer.mts, the vocabulary every finals leg shares): each is
 //      first read against MODULE at the start's sort (patternViolation), and only then is the end
-//      taken to its normal form (normalizeEndKoreSpelling: each Float in kore.k's spelling, then
-//      normalizeEnd, ../../SCHEMA.md 2.3 CONDNF; the plain normalizeEnd, with a note, where the
-//      binding refuses to respell: koreSpelled) and its shape checked. The evidence line holds the
+//      taken to its normal form of PGM, the start, whose free variables it keeps
+//      (normalizeEndKoreSpelling: each Float in kore.k's spelling, then normalizeEnd, ../../SCHEMA.md
+//      2.3 CONDNF; the plain normalizeEnd, with a note, where the binding refuses to respell:
+//      koreSpelled) and its shape checked. The evidence line holds the
 //      raw finals, `floats` and `float_spelling_refused`.
 //      A final that fails either is a defect of the run, no final of the text (exit 1).
 //
@@ -294,8 +295,8 @@ const repository = path.resolve(native, "../../../..");
 export interface ObjectDefinition {
   patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
   moduleNames(): string[];
-  normalizeEnd(sortJson: string, finalsJson: string[]): string[];
-  normalizeEndKoreSpelling(sortJson: string, finalsJson: string[]): string;
+  normalizeEnd(sortJson: string, finalsJson: string[], startJson: string): string[];
+  normalizeEndKoreSpelling(sortJson: string, finalsJson: string[], startJson: string): string;
 }
 
 export interface Binding extends FinalsBinding {
@@ -545,17 +546,20 @@ function koreSpelled(r: Run, finals: { json: string }[]): ObjectDefinition {
   return {
     patternViolation: (module, json, sort) => r.object.patternViolation(module, json, sort),
     moduleNames: () => r.object.moduleNames(),
-    normalizeEnd: (sortJson, finalsJson) => {
+    normalizeEnd: (sortJson, finalsJson, startJson) => {
       try {
-        const out = JSON.parse(r.object.normalizeEndKoreSpelling(sortJson, finalsJson)) as { finals: string[]; floats: unknown[] };
+        const out = JSON.parse(r.object.normalizeEndKoreSpelling(sortJson, finalsJson, startJson)) as { finals: string[]; floats: unknown[] };
         r.spelling?.({ raw, floats: out.floats, refused: null });
         return out.finals;
       } catch (e) {
+        // The plain normal form first: a refusal it shares (a final with a free variable the start
+        // lacks, an unbound name) is no refusal to respell, and is not recorded as one.
+        const plain = r.object.normalizeEnd(sortJson, finalsJson, startJson);
         r.spelling?.({ raw, floats: [], refused: e instanceof Error ? e.message : String(e) });
-        return r.object.normalizeEnd(sortJson, finalsJson);
+        return plain;
       }
     },
-    normalizeEndKoreSpelling: (s, f) => r.object.normalizeEndKoreSpelling(s, f),
+    normalizeEndKoreSpelling: (s, f, start) => r.object.normalizeEndKoreSpelling(s, f, start),
   };
 }
 
@@ -806,10 +810,12 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
   }
 
   // Step 5: the finals read against MODULE at the start's sort, then the end's normal form, each
-  // Float in kore.k's spelling (koreSpelled).
+  // Float in kore.k's spelling (koreSpelled). The end is PGM's (init), the start kore.k and every
+  // other leg run and the written end is stated of, so its free variables are the ones the normal
+  // form keeps; the reference's simplify of it (begun) is only how this leg reaches the search.
   try {
     const spelled = koreSpelled(r, finals);
-    const done = doneAnswer(r.binding, r.koreK(), spelled, { module: r.module, sort: JSON.stringify(sort) }, finals);
+    const done = doneAnswer(r.binding, r.koreK(), spelled, { module: r.module, sort: JSON.stringify(sort), start: init.json }, finals);
     return { end: "final", cells: { answer: done.text }, readings: [], metrics: { [FINALS_UNDER_PREDICATE]: finals.filter((f) => f.constrained).length } };
   } catch (e) {
     if (e instanceof FinalUnread) fail(1, e.message);

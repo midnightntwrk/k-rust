@@ -1253,14 +1253,19 @@ parameter = "rangemap-adjacent-keys-and-size"
 reading = "kk:t736-rangemap-keys-size#merged"
 labels = ["KORE-NATIVE.t736-merged"]
 
-# RANGE5: choice at a map binding two or more keys is the decided rest, a defined residual over the
-# bound keys, not built: KK-WAVE0-S2-RANGE-REST (kore.k section 12 (d), rmChoiceBy). Alternative
-# least-first: t716-least-first-taken (native/controls/c1415-range5-t716-choice-rest).
+# RANGE5: choice at a map binding two or more keys is the decided rest; since KDT332T716T766 the rule
+# gives the unnamed application ch(M), one bound key in every interpretation that the text names none
+# of (kore.k section 12 (d), rmChoiceBy; ../SCHEMA.md 2.3). Alternative least-first:
+# t716-least-first-taken (native/controls/c1415-range5-t716-choice-rest). Since lane CHOICEKEYS the
+# matcher reads that ch(M) is one of M's keys (rmChMatch), and at two maps binding the same keys to
+# different values leaves the two choices unrelated, rest's consequence there (rule
+# t716-choice-same-keys-rest); alternative value-order: t716-value-order-taken
+# (native/controls/c2132-choicekeys-t716-same-keys-two-maps).
 [[default]]
 entry = "kk:t716-rangemap-choice-which-key"
 parameter = "rangemap-choice-which-key"
 reading = "kk:t716-rangemap-choice-which-key#rest"
-labels = ["KORE-NATIVE.t716-choice-rest"]
+labels = ["KORE-NATIVE.t716-choice-rest", "KORE-NATIVE.t716-choice-same-keys-rest"]
 
 [[default]]
 entry = "kk:t476-substitution-capture-aware"
