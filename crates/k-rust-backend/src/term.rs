@@ -6324,7 +6324,9 @@ mod tests {
     /// without a rest and without a repeat is `ceil_free`, read from the items' summary: key
     /// cells `id(1)`, `id(2)`, alone, injected, or nested in another constructor. Keys of two
     /// constructors, of one constructor over two sorts, under an equation head (`anywhere`), or
-    /// holding a variable share none.
+    /// holding a variable share none. Each constructor's injectivity is written (form F3, as
+    /// kompile writes it); keys of a constructor whose injectivity rests on `constructor{}()`'s
+    /// reading alone share none either, so their pairs go to a decision that records it.
     #[test]
     fn keys_of_one_free_constructor_skeleton_share_a_header() {
         let map_definition = Arc::new(MapDefinition {
@@ -6339,16 +6341,24 @@ mod tests {
             list_sort: "Set".into(),
             set_kind: crate::term::SetSortKind::Library,
         });
-        let symbol = |name: &str, anywhere: bool| {
+        let unwritten = |name: &str| {
             let mut symbol = Symbol::constructor(name, vec![], Sort::simple("Key"));
-            symbol.attributes = SymbolAttributes::constructor().with_anywhere(anywhere);
+            symbol.attributes = SymbolAttributes::constructor();
             Arc::new(symbol)
         };
-        let (id, jd, pair, tag) = (
+        let symbol = |name: &str, anywhere: bool| {
+            let mut symbol = Symbol::constructor(name, vec![], Sort::simple("Key"));
+            symbol.attributes = SymbolAttributes::constructor()
+                .with_anywhere(anywhere)
+                .with_stated_facts(StatedSymbolFacts::new(false, true, BTreeSet::new()));
+            Arc::new(symbol)
+        };
+        let (id, jd, pair, tag, kd) = (
             symbol("id", false),
             symbol("jd", false),
             symbol("pair", false),
             symbol("tag", true),
+            unwritten("kd"),
         );
         let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
             Term::application(symbol.clone(), vec![], arguments)
@@ -6387,6 +6397,10 @@ mod tests {
             ),
             (
                 vec![apply(&tag, vec![int("1")]), apply(&tag, vec![int("2")])],
+                false,
+            ),
+            (
+                vec![apply(&kd, vec![int("1")]), apply(&kd, vec![int("2")])],
                 false,
             ),
             (
