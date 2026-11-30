@@ -4807,7 +4807,7 @@ module KORE-NATIVE
   syntax KorePattern ::= condMeet(KoreSort, KorePattern, KorePattern) [function, total, symbol(condMeet)]
                        | condAnd(KoreSort, List)                       [function, total, symbol(condAnd)]
                        | condAndOf(KoreSort, Ops, List)                [function, total, symbol(condAndOf)]
-                       | condFinal(Map, Map, CondSet, KorePattern)     [function, total, symbol(condFinal)]
+                       | condFinal(Set, Map, Map, CondSet, KorePattern) [function, total, symbol(condFinal)]
                        | canonState(Canon, KorePattern)                [function, total, symbol(canonState)]
   syntax KorePatterns ::= condPats(List) [function, total, symbol(condPats)]
   syntax List ::= condAdd(KorePattern, List)       [function, total, symbol(condAdd)]
@@ -4861,9 +4861,12 @@ module KORE-NATIVE
   rule condNots(S:KoreSort, ListItem(_) Ns) => condNots(S, Ns) [owise]
 
   // The final of a state under conditions ([t423-condnf-final]): the state in the canonical form
-  // (section 13), cut by each left side it is cut by (W1), under its predicates (W2).
-  rule condFinal(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAlpha(condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) condAbsorbed(T, Ps)))
-  rule condFinal(_, _, _, T:KorePattern) => T [owise]
+  // (section 13), cut by each left side it is cut by (W1), under its predicates (W2) less those it
+  // absorbs (condAbsorbed) (condBody), its local variables renamed (condAlpha). Xs: the names of the
+  // start's free variables.
+  rule condFinal(Xs, Sy, At, C, T:KorePattern) => condAlpha(Xs, condBody(Sy, At, C, T))
+  rule condBody(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) condAbsorbed(T, Ps))
+  rule condBody(_, _, _, T:KorePattern) => T [owise]
   // Absorption (../SCHEMA.md 2.3, CONDNF, law 5): a predicate \ceil(R) that a dropped residual left
   // ([t13-rest-dropped]) is not written beside a state that holds R again under applications, where
   // the state already denotes nothing wherever R does; so the written final stays a fixed point of
@@ -4873,54 +4876,102 @@ module KORE-NATIVE
   rule condAbsorbed(T:KorePattern, ListItem(\ceil { _:KoreSort , _:KoreSort } ( R:KorePattern )) Ps) => condAbsorbed(T, Ps)
     requires heldIn(R, T)
   rule condAbsorbed(T:KorePattern, ListItem(P) Ps) => ListItem(P) condAbsorbed(T, Ps) [owise]
-  // The variables of a conditioned final, named in the end normal form's way (k-rust-kore's
-  // normalizeEnd, crates/k-rust-napi/README.md: each final's variables renamed on its own; SCHEMA
-  // 2.3 rules the laws, not the names): VarAlpha0, VarAlpha1, .. in order of first occurrence, the
-  // pattern walked in preorder and a binder before its body, one new name per name and sort. A final's variables are those condBound binds (it has no free one), so the renaming
-  // changes no denotation; a ground final is left as it is.
-  syntax KorePattern ::= condAlpha(KorePattern)            [function, total, symbol(condAlpha)]
-                       | alphaApply(Map, KorePattern)      [function, total, symbol(alphaApply)]
-  syntax KorePatterns ::= alphaApplyAll(Map, KorePatterns) [function, total, symbol(alphaApplyAll)]
-  syntax List ::= alphaVars(KorePattern, List)             [function, total, symbol(alphaVars)]
-                | alphaVarsAll(KorePatterns, List)         [function, total, symbol(alphaVarsAll)]
-  syntax Map ::= alphaNames(List, Int, Map)                [function, total, symbol(alphaNames)]
-  rule condAlpha(P:KorePattern) => alphaApply(alphaNames(alphaVars(P, .List), 0, .Map), P)
-  rule alphaNames(.List, _, M) => M
-  rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M)
-    => alphaNames(Vs, N +Int 1, M [ `kore'ElemVar`(X, V) <- `kore'ElemVar`(koreIdOf("VarAlpha" +String Int2String(N)), V) ])
-  rule alphaNames(ListItem(_) Vs, N:Int, M) => alphaNames(Vs, N, M) [owise]
-  rule alphaVars(`kore'ElemVar`(X:KoreId, V:KoreSort), Vs) => Vs requires listHas(Vs, `kore'ElemVar`(X, V))
-  rule alphaVars(`kore'ElemVar`(X:KoreId, V:KoreSort), Vs) => Vs ListItem(`kore'ElemVar`(X, V)) requires notBool listHas(Vs, `kore'ElemVar`(X, V))
-  rule alphaVars(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), Vs) => alphaVarsAll(Ps, Vs)
-  rule alphaVars(\and { _:KoreSort } ( Ps:KorePatterns ), Vs) => alphaVarsAll(Ps, Vs)
-  rule alphaVars(\not { _:KoreSort } ( P:KorePattern ), Vs) => alphaVars(P, Vs)
-  rule alphaVars(\ceil { _:KoreSort , _:KoreSort } ( P:KorePattern ), Vs) => alphaVars(P, Vs)
-  rule alphaVars(\equals { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ), Vs) => alphaVars(Q, alphaVars(P, Vs))
-  rule alphaVars(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ), Vs) => alphaVars(P, alphaVars(`kore'ElemVar`(X, V), Vs))
-  rule alphaVars(_, Vs) => Vs [owise]
-  rule alphaVarsAll(.KorePatterns, Vs) => Vs
-  rule alphaVarsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs) => alphaVarsAll(Ps, alphaVars(P, Vs))
-  rule alphaApply(M, `kore'ElemVar`(X:KoreId, V:KoreSort)) => `kore'ElemVar`(alphaId(M [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V)
-  rule alphaApply(M, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, alphaApplyAll(M, Ps))
-  rule alphaApply(M, \and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( alphaApplyAll(M, Ps) )
-  rule alphaApply(M, \not { S:KoreSort } ( P:KorePattern )) => \not { S } ( alphaApply(M, P) )
-  rule alphaApply(M, \ceil { S1:KoreSort , S2:KoreSort } ( P:KorePattern )) => \ceil { S1 , S2 } ( alphaApply(M, P) )
-  rule alphaApply(M, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern )) => \equals { S1 , S2 } ( alphaApply(M, P) , alphaApply(M, Q) )
-  rule alphaApply(M, \exists { S:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ))
-    => \exists { S } ( `kore'ElemVar`(alphaId(M [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V) , alphaApply(M, P) )
-  rule alphaApply(_, P:KorePattern) => P [owise]
-  rule alphaApplyAll(_, .KorePatterns) => .KorePatterns
-  rule alphaApplyAll(M, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(alphaApply(M, P), alphaApplyAll(M, Ps))
-  // The new name of a binder's variable, the map's value (alphaVars named every one), else its own.
+  // The variables of a conditioned final, renamed where the renaming keeps what the end denotes
+  // (k-rust-a8's ruling of 2026-11-30, NONGROUND/CONDALPHA). An end of a start with free variables
+  // is read at each valuation of them (../SCHEMA.md 2.3, the finals row): a free variable of the
+  // start is one variable across all of the end's finals, fixed by the one valuation of the start,
+  // so renaming it in one final and not in another would change what the list denotes. A variable
+  // local to one final, bound in it, may be renamed in that final alone: the renaming is
+  // alpha-equivalence there. So only bound variables are renamed, and only inside their binders:
+  //   - the binders' variables, each (name, sort) once, in order of first occurrence, the pattern
+  //     walked in preorder and a binder before its body (alphaBound), take VarAlpha0, VarAlpha1, ..
+  //     one number counted per new name; a number whose VarAlpha<n> is the name of a free variable
+  //     of the start is passed over (alphaNames), so no new name is a start variable's;
+  //   - a binder's new name is applied at the binder and in its body (alphaApply's scope, the
+  //     second Map), never to a free occurrence outside it, so a free start variable that shares a
+  //     name and sort with a binder of the final keeps its name.
+  // A final has no other free variable: a variable a rule's right side introduces is bound within
+  // its final, so a final's free variables are among the start's ([t423-condnf-final-unbound]
+  // refuses one that is not). condBound's binders' bodies are left sides, which hold no start
+  // variable, so no renamed binder captures one. A final of a ground start, every variable of which
+  // condBound binds, is renamed as before the ruling; a final with no binder is left as it is.
+  syntax KorePattern ::= condAlpha(Set, KorePattern)            [function, total, symbol(condAlpha)]
+                       | condBody(Map, Map, CondSet, KorePattern) [function, total, symbol(condBody)]
+                       | alphaApply(Map, Map, KorePattern)      [function, total, symbol(alphaApply)]
+  syntax KorePatterns ::= alphaApplyAll(Map, Map, KorePatterns) [function, total, symbol(alphaApplyAll)]
+  syntax List ::= alphaBound(KorePattern, List)                 [function, total, symbol(alphaBound)]
+                | alphaBoundAll(KorePatterns, List)             [function, total, symbol(alphaBoundAll)]
+  syntax Map ::= alphaNames(List, Int, Map, Set)                [function, total, symbol(alphaNames)]
+  rule condAlpha(Xs, P:KorePattern) => alphaApply(alphaNames(alphaBound(P, .List), 0, .Map, Xs), .Map, P)
+  rule alphaNames(.List, _, M, _) => M
+  rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M, Xs)
+    => alphaNames(Vs, N +Int 1, M [ `kore'ElemVar`(X, V) <- `kore'ElemVar`(koreIdOf("VarAlpha" +String Int2String(N)), V) ], Xs)
+    requires notBool koreIdOf("VarAlpha" +String Int2String(N)) in Xs
+  rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M, Xs)
+    => alphaNames(ListItem(`kore'ElemVar`(X, V)) Vs, N +Int 1, M, Xs)
+    requires koreIdOf("VarAlpha" +String Int2String(N)) in Xs
+  rule alphaNames(ListItem(_) Vs, N:Int, M, Xs) => alphaNames(Vs, N, M, Xs) [owise]
+  // A binder's variable, collected at the binder; a free occurrence is not.
+  rule alphaBound(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), Vs) => alphaBoundAll(Ps, Vs)
+  rule alphaBound(\and { _:KoreSort } ( Ps:KorePatterns ), Vs) => alphaBoundAll(Ps, Vs)
+  rule alphaBound(\not { _:KoreSort } ( P:KorePattern ), Vs) => alphaBound(P, Vs)
+  rule alphaBound(\ceil { _:KoreSort , _:KoreSort } ( P:KorePattern ), Vs) => alphaBound(P, Vs)
+  rule alphaBound(\equals { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ), Vs) => alphaBound(Q, alphaBound(P, Vs))
+  rule alphaBound(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ), Vs) => alphaBound(P, Vs)
+    requires listHas(Vs, `kore'ElemVar`(X, V))
+  rule alphaBound(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ), Vs) => alphaBound(P, Vs ListItem(`kore'ElemVar`(X, V)))
+    requires notBool listHas(Vs, `kore'ElemVar`(X, V))
+  rule alphaBound(_, Vs) => Vs [owise]
+  rule alphaBoundAll(.KorePatterns, Vs) => Vs
+  rule alphaBoundAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs) => alphaBoundAll(Ps, alphaBound(P, Vs))
+  // alphaApply(G, M, P): G the new names of the final's binders' variables, M those of the binders
+  // P is under (the scope); a variable takes its new name only in M.
+  rule alphaApply(_, M, `kore'ElemVar`(X:KoreId, V:KoreSort)) => `kore'ElemVar`(alphaId(M [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V)
+  rule alphaApply(G, M, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, alphaApplyAll(G, M, Ps))
+  rule alphaApply(G, M, \and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( alphaApplyAll(G, M, Ps) )
+  rule alphaApply(G, M, \not { S:KoreSort } ( P:KorePattern )) => \not { S } ( alphaApply(G, M, P) )
+  rule alphaApply(G, M, \ceil { S1:KoreSort , S2:KoreSort } ( P:KorePattern )) => \ceil { S1 , S2 } ( alphaApply(G, M, P) )
+  rule alphaApply(G, M, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern )) => \equals { S1 , S2 } ( alphaApply(G, M, P) , alphaApply(G, M, Q) )
+  rule alphaApply(G, M, \exists { S:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ))
+    => \exists { S } ( `kore'ElemVar`(alphaId(G [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V) ,
+                       alphaApply(G, M [ `kore'ElemVar`(X, V) <- G [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V) ], P) )
+  rule alphaApply(_, _, P:KorePattern) => P [owise]
+  rule alphaApplyAll(_, _, .KorePatterns) => .KorePatterns
+  rule alphaApplyAll(G, M, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(alphaApply(G, M, P), alphaApplyAll(G, M, Ps))
+  // The names of a pattern's free variables (freeVars's walk, the names alone).
+  syntax Set ::= freeNames(KorePattern, Set)          [function, total, symbol(freeNames)]
+               | freeNamesAt(VarAt, KorePattern, Set) [function, total, symbol(freeNamesAt)]
+               | freeNamesAll(List, Set)              [function, total, symbol(freeNamesAll)]
+  rule freeNames(P:KorePattern, B) => freeNamesAt(varAt(P), P, B)
+  rule freeNamesAt(isVar(X:KItem, _), _, B) => SetItem(X) requires notBool X in B
+  rule freeNamesAt(isVar(X:KItem, _), _, B) => .Set requires X in B
+  rule freeNamesAt(bindsVar(X:KItem, _), P:KorePattern, B) => freeNamesAll(subPatterns(P), B |Set SetItem(X))
+  rule freeNamesAt(notVar, P:KorePattern, B) => freeNamesAll(subPatterns(P), B)
+  rule freeNamesAll(.List, _) => .Set
+  rule freeNamesAll(ListItem(P:KorePattern) L, B) => freeNames(P, B) |Set freeNamesAll(L, B)
+  // The new name of a variable, the map's value, else its own.
   syntax KoreId ::= alphaId(KItem, KoreId) [function, total, symbol(alphaId)]
   rule alphaId(`kore'ElemVar`(Y:KoreId, _:KoreSort), _) => Y
   rule alphaId(_, X:KoreId) => X [owise]
   rule canonState(canonOk(P:KorePattern), _) => P
   rule canonState(_, T:KorePattern) => T [owise]
   rule [t423-condnf-final]: <k> judged(Cx, Rs, Sg, St:KorePattern, Res, noLeast, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(Sy, At, condsOf(Sg), St))) ... </k>
-       <symbols> Sy </symbols> <attrs> At </attrs>
+        => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>
+       <symbols> Sy </symbols> <attrs> At </attrs> <start> P0:KorePattern </start>
     requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool pCond in_keys(Sg)
+     andBool freeVars(condBody(Sy, At, condsOf(Sg), St), .Set) <=Set freeVars(P0, .Set)
+  // A final whose free variables are not among the start's (k-rust-a8's ruling of 2026-11-30,
+  // NONGROUND/CONDALPHA): a variable a rule's right side introduces is bound within its final, so
+  // a free one outside the start's is an unbound name, of no valuation the end is read at
+  // (../SCHEMA.md 2.3, the finals row). No such end is written: the run answers the ticket
+  // KK-END-UNBOUND-NAME, which names the guard (TICKETS.toml). No decided input reaches it: a start
+  // with a free variable is the gate's ticket (KK-WAVE0-S2-NONGROUND) and a right side's variable
+  // its left side lacks is the rules gate's (KK-WAVE0-S2-RHS-VAR), so every state is ground.
+  rule [t423-condnf-final-unbound]: <k> judged(_, _, Sg, St:KorePattern, Res, noLeast, _, _, _, _)
+        => ended(stopEnd(unsupported(ticketUnboundName()))) ... </k>
+       <symbols> Sy </symbols> <attrs> At </attrs> <start> P0:KorePattern </start>
+    requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool pCond in_keys(Sg)
+     andBool notBool freeVars(condBody(Sy, At, condsOf(Sg), St), .Set) <=Set freeVars(P0, .Set)
 
   // The successors of a state under conditions carry its predicates ([t13-condnf-successors]); a
   // cut state's carry each of its cuts as the predicate \not{S}(\ceil{S, S}(\and{S}(L, T))) beside
@@ -7094,6 +7145,7 @@ module KORE-NATIVE
                   | ticketAddEq()     [function, total, symbol(ticketAddEq)]      // INT.add applied by a sentence of the text
                   | ticketDvMatch()   [function, total, symbol(ticketDvMatch)]    // a \dv matched against an application
                   | ticketUnbuilt()   [function, total, symbol(ticketUnbuilt)]    // a case no rule builds
+                  | ticketUnboundName() [function, total, symbol(ticketUnboundName)] // a final's free variable the start lacks
   rule ticketFixpoint()  => "KK-WAVE0-S2-FIXPOINT"
   rule ticketAssoc()     => "KK-WAVE0-S2-ASSOC"
   rule ticketString()    => "KK-WAVE0-S2-STRING"
@@ -7128,6 +7180,7 @@ module KORE-NATIVE
   rule ticketAddEq()     => "KK-WAVE0-S2-ADD-EQ"
   rule ticketDvMatch()   => "KK-WAVE0-S2-DV-MATCH"
   rule ticketUnbuilt()   => "KK-WAVE0-S2-UNBUILT"
+  rule ticketUnboundName() => "KK-END-UNBOUND-NAME"
   // SUBSTSLICE (section 16): a SUBSTITUTION hook's argument holding a value the substitution walk does
   // not read (an unnamed or residual application, a collection term, a binder of fewer than two
   // arguments or with no KVar \dv first), or a KVar it cannot decide.
