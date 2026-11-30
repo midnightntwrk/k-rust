@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c1265-str2tok-t529-off-literal-unstated (README.md,
+# "Controls"; STR2TOK2): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C1265-STR2TOK-T529-OFF-LITERAL-UNSTATED"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N declared with
+hasDomainValues{}() and hook{}("INT.Int"), a token sort with a hook (kk:t529-string2token-hooked-sort
+(1)); s2n declared with hook{}("STRING.string2token") at (T) : N and function{}() alone, carrying
+neither total{}(), functional{}() nor injective{}(), and no sentence written about how many values it
+has; constants go and c of one argument N; the one-value axioms of go and of every c-term, the apart
+axiom \not(\and(go, c(X0))); and the rewrite axiom go => c(s2n(\dv{T}("abc"))). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The hook. kk:t405-hook-attribute (A) gives STRING.string2token at any token sort, a sort with a hook
+among them (t529 (2)): the token of the sort whose text is the string, with no parsing or validation
+(user_manual.md:634-635; kk:t528-string2token (2), (3)).
+The string. abc is no string of Int's token syntax r"[\+\-]?[0-9]+" (domains.md:1215), so no
+literal of N writes the token of that text, and t529 (3) gives no element. What s2n("abc") is is
+t529 (4)'s point, of a production written total: K's string2token is declared total
+(domains.md:2295-2296), and kompile writes the one-value axiom of a symbol declared total, which
+c1261 writes. This text states no value count of s2n: neither that axiom nor an attribute the
+entries read as stating one (kk:t397-functional-attribute-alone, kk:t493-injective-attribute-alone
+and kk:t464-total-attribute-alone are not met; s2n carries no constructor{}(), so
+kk:t400-ctor-functional's test leaves it out). So t529's registry row
+(string-to-token-no-element, default unnamed-element, one element of N that no sentence names) is
+not met: it speaks of a production the text states one value of. How many elements s2n("abc")
+denotes, none, one or several, is a fact no sentence written states, and the step at go needs it:
+c(s2n("abc")) is a successor only as far as it denotes exactly one element
+(kk:t02-step-successors [ruling.kore] (3), the result restriction), and c's one-value axiom gives
+that only at an argument that is one element. kk:t423-unstated-fact-conditional-end (7) rules that a
+text leaving a result's one value unstated has no end of the conditioned kind; no entry rules what
+it has.
+The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a fact a step needs is left
+unstated (README.md, "The step", Matching, "one value"), as at c135-kd400-one-value-unselected.
+What this control tells. It is kore.k's branch tokOff(false) (section 17): at a literal the value
+needs no one-value fact (the same text with "07" in place of "abc" ends at {c(\dv{N}("7"))}, krust
+krun at STR2TOK2), so the ticket here is the off-literal string's, not the step's. A reading of
+t529's default at a production not stated total, the unnamed element, would end at
+{c(s2n(\dv{T}("abc")))}; writing s2n's one-value axiom, in the form go's is written, makes that the
+end, as at c1261.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-L3-UNSTATED"

@@ -1,0 +1,10 @@
+[]
+module C2192-FINCOUNT-EQUATED-PAIR-VALUE
+  // T is Bool's domain by its sort hook: two elements
+  hooked-sort SortT{} [hook{}("BOOL.Bool")]
+  symbol Lbla{}() : SortT{} [constructor{}()]
+  symbol Lblb{}() : SortT{} [constructor{}()]
+  symbol Lblc{}() : SortT{} [constructor{}()]
+  // a is b
+  axiom{R} \equals{SortT{}, R} (Lbla{}(), Lblb{}()) []
+endmodule []

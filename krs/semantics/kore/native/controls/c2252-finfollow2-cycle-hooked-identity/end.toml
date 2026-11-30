@@ -1,0 +1,64 @@
+# The end the native kore.k must give the control c2252-finfollow2-cycle-hooked-identity (README.md,
+# "Controls"; FINFOLLOW2, k-rust-a8's ruling Q2 of 2026-11-30): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C2252-FINFOLLOW2-CYCLE-HOOKED-IDENTITY"
+argument = '''
+The text: native/controls/c2094-nonground-cycle-hooked-sort's without z. T is declared by a
+hooked-sort sentence with hook{}("INT.Int"), and s(T) : T, carrying constructor{}(), is its one
+symbol; check(T, T), found and other of P carry constructor{}(); each symbol is stated by a written
+sentence to have one value at every argument; r1 check(X, X) => found of priority 40, r2
+check(X, Z) => other of priority 50. No sentence is an equation. The start is check(Y, s(Y)), Y an
+element variable of T: at each valuation one element where s(y) is one (kk:t750-element-variable (2)).
+The point. r2 matches the start at every valuation; r1 holds the start's element at a valuation
+exactly where y = s(y) for y the variable's value (check one way under kk:t396-ctor-attribute-alone's
+constructors property, its default constructors-unless-equated, check heading no equation).
+The cycle is possible (k-rust-a8's ruling Q2, 2026-11-30, on t396 (13)). kk:t405-hook-attribute's D
+gives T the integers, each a domain value of T, and at a sort with a sort hook the domain values are
+generators: no junk reads as every element being a constructor term or a domain value (t396 (13)).
+Two interpretations of s over D's integers:
+  - s(n) = n + 1: one to one, so s's no confusion with itself holds; every element is a domain
+    value, so no junk holds, and every element is a finite term of the generators (a domain value
+    is a leaf), so kk:t710-ctor-terms-finite's generated holds, as does its one-step's pattern;
+    no y is s(y);
+  - s the identity: one to one and onto, the same three facts hold, and every y is s(y).
+No other symbol of T carries constructor{}(), so no apart fact of s is stated, and no sentence
+makes s's terms apart from the domain values. P is interpreted by its constructor terms in both. So
+both are models under every reading of t396, t710 and kk:t711-ctor-cycle-through-inj (no injection
+here): no reading excludes the identity, and none forces it. check is one way, and found and other
+are apart from check's terms, under every reading of t396 (each states a constructor's no confusion
+where no sentence heads an equation with it).
+The end under one value (kk:t400-ctor-functional's one-value: s(y) one element). At a valuation the
+start is one element; it steps to found where it meets r1's left side and to other where it does not
+(kk:t02-step-successors (1), r1 tried first), and found and other are final (no left side holds them,
+kk:t06-final-configuration). The end is read at each valuation of the start's free variable
+(../SCHEMA.md 2.3, the finals row, k-rust-a8's per-valuation ruling of 2026-11-30): the list of two
+finals, found under W2's predicate that the start meets \exists X. check(X, X), and other under W1's
+cut carried past r2's step, the \not of that same predicate; Y keeps its name in both, the rule's X is
+bound. That list is the same in every model of the text and at every valuation; only what it denotes
+varies (the identity: {found} at every y; the shift: {other} at every y; an s with a fixed point at
+one integer only: {found} there, {other} elsewhere). So no reading of t396, t710 or t711 parts it.
+kk:t400-ctor-functional parts it (the single-point test, ../SCHEMA.md 2.3, "Where a point bears").
+Under at-least-one the at-most part of s's written one-value axiom is an erratum and s(y) may be several
+elements: s(1) = {1, 0}, s(n) = n for n >= 2 and s(n) = n - 1 for n <= 0 keep the images apart, a
+model of the text under that reading and the defaults of t396 and t710. At y = 1 the start is the two
+elements check(1, 1) and check(1, 0): the first steps to found, the second to other, so the finals
+there are {found, other}, while the list above denotes {found} (its predicate holds, so the cut's \not
+denotes nothing). The list is not the end under at-least-one, so the strict end is open on t400 (as at
+native/controls/c1990-cutvar-var-cut-steps), and the [default_end] is the list, under t400's decided
+default one-value.
+What this control tells. A reader that refutes y = s(y) at a hooked sort by t710's acyclicity, as
+kore.k did before FINFOLLOW2 (at ea56b28f88 rule t710-generated-acyclic read a sort with a sort hook
+as any other, and c2094's text answered {other}), gives {other} here, an end the identity model
+denies; one that takes y and s(y) for one element gives {found}, which the shift model denies.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = [
+  '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))''',
+  '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))''',
+]

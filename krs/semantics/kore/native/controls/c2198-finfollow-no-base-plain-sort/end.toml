@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c2198-finfollow-no-base-plain-sort (README.md,
+# "Controls"; FINFOLLOW, k-rust-a8's ruling (b) of 2026-11-30): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C2198-FINFOLLOW-NO-BASE-PLAIN-SORT"
+argument = '''
+The text: a sort T declared with no attribute (no hook, no hasDomainValues), whose one symbol is
+s(T) : T, carrying constructor{}(); a sort P with go of no argument, carrying constructor{}(). No
+sentence is an axiom, so no sort lies below T and no domain value is of T. The start is go.
+The carrier. Every carrier is non-empty (introduction-to-matching-logic.tex:704-707;
+kk:t192-sort-no-constructor (1), settled): T has an element in every model.
+Where the readings part.
+  - kk:t396-ctor-attribute-alone. Under every reading s is one way and has at least one value at
+    every argument (reasons (4), (5)); constructors-for-sort and constructors-unless-equated (the
+    registry's default) also state no junk: every element of T is built by s, the one symbol of T
+    that carries the attribute.
+  - kk:t710-ctor-terms-finite, where no junk is stated. Under generated (the registry's default)
+    every element of T is the value of a finite term of the family's constructors, whose leaves are
+    elements of argument sorts outside the family. T's generators are s alone (no domain value, no
+    injection into T), and s takes T: every term at T has a proper subterm at T, so no finite term
+    is at T, and T would have no element, against its non-empty carrier: the theory has no model.
+    Under one-step no junk is the pattern, every element of T in the image of s: T = {e} with
+    s(e) = e meets it, s's no confusion with itself and its value, a model, where go is final
+    (no rewrite axiom; kk:t06-final-configuration).
+  - Under t396's no-confusion and stated-laws-only no no junk is stated (t710 (5)): T = {e},
+    s(e) = e again, go final.
+So the readings part, two points bearing (../SCHEMA.md 2.3, "Where a point bears"): the end is
+open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"). Under the decided defaults
+(constructors-unless-equated, generated) the theory has no model, the meeting of t710's generated
+statement with a non-empty carrier: nomodel("kk:t710-ctor-terms-finite").
+What kore.k reaches. Its check of a sort with no hook and no domain values all of whose
+constructors take it (section 3, finNoBase, rule t710-generated-no-base, read at modelOf before any
+step): nomodel("kk:t710-ctor-terms-finite"). Before FINFOLLOW (kore.k at b5afb1654a, measured) the
+rule read only sorts hooked BOOL.Bool or MINT.MInt, and the run answered go's finals, an end of
+one-step's models. Under t710-one-step-taken (its second edit, the rule false) it answers go's
+finals again: a value, which differs from the default's no model by meaning, so this control kills
+that mutant.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+nomodel = "kk:t710-ctor-terms-finite"
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }

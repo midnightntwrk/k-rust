@@ -22,11 +22,16 @@
 #   k(b) is not k(a)'s element, so it is final and the end is the conditioned list of k(b) cut by k(a)
 #   beside c under \ceil(\and(k(a), k(b))). So d1 = d2 decides the fact although it applies none of k,
 #   a and b and is written at D, a sort of none of their terms.
-#   What this control kills. kore.k reads p's equalities (equalitiesOf, each an equality of p) and no reader takes d1 = d2 (no
-#   equation, equality or fact section 3 reads: neither side applies a function symbol). Rule
-#   [t423-condnf-closure] closes the split's set over the read sentences: p(d1) = k(a) applies k and
-#   a, so it brings in p, d1 and D, and d1 = d2 then meets the set ([t423-condnf-unread]) and the
-#   ticket stands: kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's waiver).
+#   What this control kills. kore.k reads p's equalities (equalitiesOf, each an equality of p) and,
+#   since READCTOR, d1 = d2 as an equality of d1 (rule [t12-ctor-equation-read]), used only for the
+#   value of d1's application; it derives nothing from d1 = d2 together with p's equalities, so its
+#   split gate counts d1 = d2 among the sentences it does not read (rule
+#   [t423-condnf-ctor-combined]; k-rust-a8's rulings of 2026-11-30, READCTOR3 and READCTOR4: the gate
+#   is about what kore.k uses to decide the split's fact, not what it parses). Rule [t423-condnf-closure] closes
+#   the split's set over the read sentences: p(d1) = k(a) applies k and a, so it brings in p, d1 and
+#   D, and d1 = d2 then meets the set ([t423-condnf-unread]) and the ticket stands: kore.k answers the
+#   interim unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's waiver). From READCTOR to READCTOR3 the
+#   gate held d1 = d2 read, the split was taken, and kore.k answered the conditioned list above.
 #   The mutation t423-condnf-unread-closure-dropped (MUTATIONS.toml) gives the set as L's and T's
 #   symbols and sorts alone: d1 = d2 meets neither, the split on whether k(b) is k(a)'s element is
 #   taken, which the read sentences leave undecided, and the answer is the conditioned list above, not

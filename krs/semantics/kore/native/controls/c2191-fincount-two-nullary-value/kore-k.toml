@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2191-fincount-two-nullary-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c2190-fincount-three-nullary-nomodel's with c left out: a sort T declared with
+#   hook{}("BOOL.Bool"), and two symbols a and b of no argument and result sort T, each carrying
+#   constructor{}() and nothing else. No sentence is an axiom. The start is a. It is the boundary of
+#   c2190's count.
+#   The carrier. kk:t405-hook-attribute's D (settled): T is the two values true and false, distinct, and
+#   no other.
+#   The facts. Under every reading of kk:t396-ctor-attribute-alone a and b are apart and each has at
+#   least one element (reasons (4), (5)), as at c2190. The readings part on no junk (constructors-for-sort
+#   and constructors-unless-equated state that every element of T is an a or a b; no-confusion and
+#   stated-laws-only state none), and kk:t400-ctor-functional's readings on whether a and b have at most
+#   one element. A model under each: a is true and b is false. It meets the apart and value facts, no
+#   junk (true is a's, false is b's), one value at each, and the carrier; t396 states no apartness of a
+#   constructor from a domain value (reason (6)), so a being the element of \dv{SortT{}}("true") is
+#   stated against by no reading. So the theory has a model under every reading, and the facts do not
+#   fix which of the two a is.
+#   The end. No rewrite axiom is written, so no rule applies to a in any model: the start is final, and
+#   the end is {a} under every reading, a strict end.
+#   What kore.k reaches. Its count at a finite hooked carrier (section 3, finCountNoModel) finds two
+#   pairwise apart valued heads, below three, and no constructor of T takes an argument (finOpen): the
+#   run reads the start, and answers {a}, as before it (kore.k at 35c0a90213, measured).
+
+[inputs]
+DEF = { "$file" = "c2191-fincount-two-nullary-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2191-FINCOUNT-TWO-NULLARY-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
