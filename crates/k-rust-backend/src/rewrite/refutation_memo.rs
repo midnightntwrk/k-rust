@@ -422,7 +422,15 @@ mod tests {
     use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
     use super::*;
-    use crate::{fresh::RequestNames, smt::NoSolver};
+    use crate::{fresh::RequestNames, smt::NoSolver, tests::kompiled::with_constructor_axioms};
+
+    /// [`DEFINITION`] loaded with kompile's no-confusion and injectivity sentences for its
+    /// constructors ([`with_constructor_axioms`]), as the K text it stands for carries them.
+    fn definition() -> BackendDefinition {
+        let syntax = parse_definition(DEFINITION).expect("definition should parse");
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("definition should internalize")
+    }
 
     /// Rules over a three-cell configuration `cfg(head, count, other)`: one refuted at its match
     /// (`at-a`), one whose `requires` reads two cells (`below`), one whose `requires` reads one
@@ -526,9 +534,7 @@ endmodule []"#;
     /// has an effect.
     #[test]
     fn a_stored_refutation_answers_only_where_a_fresh_attempt_is_refuted() {
-        let syntax = parse_definition(DEFINITION).expect("definition should parse");
-        let definition =
-            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+        let definition = definition();
         let _apart = crate::rule::ApartScope::enter();
         let _domain = crate::term::domain::DomainScope::enter(&definition);
         let _hook_values = crate::deferred::HookValueScope::enter(&definition);
@@ -617,9 +623,7 @@ endmodule []"#;
     /// refutation on it is not stored.
     #[test]
     fn a_symbolic_or_constrained_subject_is_not_remembered() {
-        let syntax = parse_definition(DEFINITION).expect("definition should parse");
-        let definition =
-            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+        let definition = definition();
         let _apart = crate::rule::ApartScope::enter();
         let _domain = crate::term::domain::DomainScope::enter(&definition);
         let _hook_values = crate::deferred::HookValueScope::enter(&definition);

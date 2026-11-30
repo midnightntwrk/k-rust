@@ -1614,21 +1614,26 @@ fn claim_dependent_with(rigid: bool) -> Definition {
         .equation(app("f", vec![var("VarX", "A")]), cons("c2"))
 }
 
-/// A refutation with a claim that another pair withdraws: `f(X) = hv(1) requires isD(g(2))`
-/// beside `f(X) = hv(2)`, where the total `isD` is `true` on `d` and `false` otherwise
-/// (`owise`), and `g(1) = d` beside `g(1) = g(2)`. Refuting `f`'s pair needs `g(2)` to be a value
-/// other than `d`, a claim about `g` that `g`'s own pair withdraws: every model has
-/// `g(2) = g(1) = d`, so `isD(g(2))` holds, `f(X)` is both `hv(1)` and `hv(2)`, and `hv(1) =
-/// hv(2)`. So `hv` must keep no claim. Here `g` and `hv` are value productions, plain
-/// `anywhere{}()` heads (kk:t490-anywhere-symbol-attribute): `g(2)` is not known apart from `d`,
-/// so no check refutes `f`'s pair, with claims or without.
+/// A refutation with a claim that another pair withdraws: `f(X) = hv(1) requires isG3(g(2))`
+/// beside `f(X) = hv(2)`, where the total `isG3` is `true` on `g(3)` and `false` otherwise
+/// (`owise`), and `g(1) = g(3)` beside `g(1) = g(2)`. Refuting `f`'s pair needs `g(2)` to be a
+/// value other than `g(3)`, a claim about `g` that `g`'s own pair withdraws: every model has
+/// `g(2) = g(1) = g(3)`, so `isG3(g(2))` holds, `f(X)` is both `hv(1)` and `hv(2)`, and
+/// `hv(1) = hv(2)`. So `hv` must keep no claim. Here `g` and `hv` are value productions, plain
+/// `anywhere{}()` heads (kk:t490-anywhere-symbol-attribute): `g(2)` is not known apart from
+/// `g(3)`, so no check refutes `f`'s pair, with claims or without.
 /// [`withdrawn_claim_refutation_at_rigid_heads`] is the contrast.
+///
+/// The claim is about two applications of `g` itself, not `g(2)` against a constructor: a
+/// constructor against an `anywhere{}()` application at which no equation applies is apart by
+/// no sentence and no claim (ruling a8, KK-KRUST-L3-UNSTATED-APARTNESS), so the matcher withholds
+/// it with claims or without, and a mutation of the claim switches would go unseen there.
 pub(super) fn withdrawn_claim_refutation() -> Definition {
     withdrawn_claim_refutation_with(false)
 }
 
 /// [`withdrawn_claim_refutation`] with `g` and `hv` rigid heads ([`Definition::rigid_head`]):
-/// `g(2)` is a value other than `d` unless `g`'s own pair withdraws the claim. Not part of any
+/// `g(2)` is a value other than `g(3)` unless `g`'s own pair withdraws the claim. Not part of any
 /// corpus.
 pub(super) fn withdrawn_claim_refutation_at_rigid_heads() -> Definition {
     withdrawn_claim_refutation_with(true)
@@ -1648,22 +1653,22 @@ fn withdrawn_claim_refutation_with(rigid: bool) -> Definition {
             .head("hv", &["Int"], "S")
     };
     definition
-        .total_function("isD", &["A"], "Bool")
-        .equation(app("isD", vec![cons("d")]), boolean(true))
+        .total_function("isG3", &["A"], "Bool")
+        .equation(app("isG3", vec![app("g", vec![int(3)])]), boolean(true))
         .full(
-            app("isD", vec![var("VarY", "A")]),
+            app("isG3", vec![var("VarY", "A")]),
             boolean(false),
             None,
             None,
             OWISE_PRIORITY,
         )
-        .equation(app("g", vec![int(1)]), cons("d"))
+        .equation(app("g", vec![int(1)]), app("g", vec![int(3)]))
         .equation(app("g", vec![int(1)]), app("g", vec![int(2)]))
         .function("f", &["B"], "S")
         .conditional(
             app("f", vec![var("VarX", "B")]),
             app("hv", vec![int(1)]),
-            Some(app("isD", vec![app("g", vec![int(2)])])),
+            Some(app("isG3", vec![app("g", vec![int(2)])])),
         )
         .equation(app("f", vec![var("VarX", "B")]), app("hv", vec![int(2)]))
 }

@@ -2505,6 +2505,7 @@ mod tests {
             leaf,
             facts: crate::execution::RunFacts::default(),
             stack_stops: 0,
+            analysis_cut: None,
         };
         for (state, feasibility) in [
             (GROUND, U),

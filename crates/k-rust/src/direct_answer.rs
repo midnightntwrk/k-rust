@@ -150,6 +150,14 @@ pub mod tickets {
     /// one that states none, a final is the start, and denotes exactly its states, whatever its
     /// definedness).
     pub const UNDECIDED: &str = "KK-KRUST-L3-UNDECIDED";
+    /// A match met a free constructor against an `anywhere{}()` symbol's application at which
+    /// no equation applies, outside kk:t818-kore-anywhere-apart's scope (the symbol heads no
+    /// equation carrying the axiom attribute `anywhere{}()` without a requires clause): the
+    /// declaration's attribute adds nothing (kk:t490), and no sentence states the two apart,
+    /// so krust withholds the pair (ruling a8 on rigid heads, case (d)). Within that scope the
+    /// row `kore-anywhere-apart` decides the pair, so a default run refutes it and a strict one
+    /// stops at the row ([`STRICT_STOP`]).
+    pub const UNSTATED_APARTNESS: &str = "KK-KRUST-L3-UNSTATED-APARTNESS";
     /// A hook the backend does not evaluate, or one that failed, so an application stays
     /// unevaluated.
     pub const HOOK: &str = "KK-KRUST-L3-HOOK";
@@ -201,7 +209,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 20] = [
+    pub const ALL: [&str; 21] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -212,6 +220,7 @@ pub mod tickets {
         DECLARATION,
         LOAD,
         UNDECIDED,
+        UNSTATED_APARTNESS,
         HOOK,
         CYCLE,
         CHOSEN_VALUE,
@@ -539,6 +548,9 @@ pub fn failure_reason<K>(failure: &SearchFailureOutput<K>) -> Reason {
         // the wire does not tell apart from the build's reservation.
         SearchFailureOutput::StackExhausted => Reason::HostDependent,
         SearchFailureOutput::EvaluationCycle { .. } => Reason::Unsupported(tickets::CYCLE),
+        SearchFailureOutput::UnstatedApartness { entry, .. } => {
+            Reason::Unsupported(apartness_ticket(entry))
+        }
         // A value beyond a resource bound of the build exists; the run stopped at a resource
         // limit, not at a lack of meaning (ruling a8).
         SearchFailureOutput::UnsupportedHook {
@@ -560,6 +572,23 @@ pub fn failure_reason<K>(failure: &SearchFailureOutput<K>) -> Reason {
         | SearchFailureOutput::Concreteness { .. }
         | SearchFailureOutput::Remainder { .. }
         | SearchFailureOutput::UndecidedPremise { .. } => Reason::Unsupported(tickets::UNDECIDED),
+    }
+}
+
+/// The ticket of a match withheld because no sentence states a constructor apart from an
+/// unvalued head (ruling a8 on rigid heads), by the entry that governs the head's value there
+/// (`term::head::UnvaluedHead::entry`): an `anywhere{}()` head outside kk:t818-kore-anywhere-
+/// apart's scope names [`tickets::UNSTATED_APARTNESS`] (within it the row decides the pair, and
+/// no such withhold arises). Under kk:t14-total-no-equation,
+/// kk:t296-total-silent-hook and kk:t13-fn-no-equation's row
+/// `function-application-without-equation` the head has a value the text does not name, or may
+/// have none, so the step is one krust does not decide ([`tickets::UNDECIDED`]).
+fn apartness_ticket(entry: &str) -> &'static str {
+    use k_rust_backend::term::head::UnvaluedHead;
+    if entry == UnvaluedHead::UnstatedAnywhereApartness.entry() {
+        tickets::UNSTATED_APARTNESS
+    } else {
+        tickets::UNDECIDED
     }
 }
 
@@ -981,6 +1010,15 @@ fn failure_cause<K>(failure: &SearchFailureOutput<K>) -> String {
             format!("predicate-iteration-limit {limit}")
         }
         SearchFailureOutput::EvaluationCycle { steps, .. } => format!("evaluation-cycle {steps}"),
+        SearchFailureOutput::UnstatedApartness {
+            head,
+            constructor,
+            entry,
+            ..
+        } => format!(
+            "unstated-apartness of an application of {head} and of the constructor \
+             {constructor} ({entry})"
+        ),
         SearchFailureOutput::UnstatedDefinedness { .. }
         | SearchFailureOutput::StackExhausted
         | SearchFailureOutput::SurvivingMacroOrAlias { .. }
@@ -1015,6 +1053,7 @@ fn failure_kind<K>(failure: &SearchFailureOutput<K>) -> &'static str {
         SearchFailureOutput::InvalidBuiltinResultSymbol { .. } => "invalid-builtin-result-symbol",
         SearchFailureOutput::UnsupportedHook { .. } => "unsupported-hook",
         SearchFailureOutput::Match { .. } => "match",
+        SearchFailureOutput::UnstatedApartness { .. } => "unstated-apartness",
         SearchFailureOutput::Instantiation { .. } => "instantiation",
         SearchFailureOutput::Requires { .. } => "requires",
         SearchFailureOutput::Concreteness { .. } => "concreteness",
@@ -1898,7 +1937,11 @@ mod tests {
                     reason: reason.to_string(),
                     resource_bound: reason.is_resource_bound(),
                 };
-            assert_eq!(diagnostic_reason(&diagnostic), Reason::Exhausted, "{hook}");
+            assert_eq!(
+                diagnostic_reason(&diagnostic),
+                Some(Reason::Exhausted),
+                "{hook}"
+            );
             let failure = SearchFailureOutput::<serde_json::Value>::UnsupportedHook {
                 hook: hook.to_owned(),
                 reason: reason.to_string(),
@@ -1916,12 +1959,15 @@ mod tests {
         };
         assert_eq!(
             diagnostic_reason(&diagnostic),
-            Reason::Unsupported(tickets::HOOK)
+            Some(Reason::Unsupported(tickets::HOOK))
         );
         let start = BackendError::of_kind(BackendErrorKind::DomainValueTooLarge, "beyond");
         assert_eq!(search_error_reason(&start), Reason::Exhausted);
         let unread = BackendError::of_kind(BackendErrorKind::StateNotInternalized, "unread");
-        assert_eq!(search_error_reason(&unread), Reason::Unsupported(tickets::START));
+        assert_eq!(
+            search_error_reason(&unread),
+            Reason::Unsupported(tickets::START)
+        );
     }
 
     /// A reading of a registry parameter of an entry of one point is `kk:<entry>#<reading>`; a

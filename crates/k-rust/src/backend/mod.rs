@@ -6236,6 +6236,8 @@ mod tests {
         }
     }
 
+    /// The free constructors `a`, `b` and `c` of `SortS` carry the no-confusion sentences (F2)
+    /// kompile writes beside them, so they are apart by written sentences.
     const DEFINITION: &str = r#"[]
         module MAIN
             sort SortS{} []
@@ -6245,6 +6247,9 @@ mod tests {
             symbol c{}() : SortS{} [constructor{}()]
             symbol t{}() : SortT{} [constructor{}()]
             symbol macroValue{}() : SortS{} [constructor{}(), macro{}()]
+            axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), b{}())) [constructor{}()]
+            axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), c{}())) [constructor{}()]
+            axiom{} \not{SortS{}}(\and{SortS{}}(b{}(), c{}())) [constructor{}()]
             alias weakExistsFinally{S}(S) : S
                 where weakExistsFinally{S}(@X:S) := @X:S []
             axiom{} \rewrites{SortS{}}(
