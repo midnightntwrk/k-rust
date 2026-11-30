@@ -39,6 +39,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// A `time_ms` that no run reaches (kink/README.md): nextest stops a test after ten minutes.
+const NO_CLOCK_MS: i64 = 600_000;
+
 /// A private copy of `testdata/k/overload` for one test.
 fn fixture(test: &str) -> PathBuf {
     let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/overload");
@@ -236,11 +239,25 @@ mod kink_tier {
     /// `value-production`, executable plain equations), and neither of its rules matches an
     /// application whose receiver is an `Id` (`Id` is not below `Val`), so `a[i]`, `m[1][2]` and
     /// `m[2, 3]` are normal forms in every context and values: all eleven are comparable.
+    ///
+    /// A class here is a property of each program's end, so the clock decides no passing run
+    /// (kink/README.md, "a kink-tier test whose expected outcome comes from a deterministic
+    /// bound"): the private copy's `time_ms` is `NO_CLOCK_MS`, not the trial's 10 s. Every program
+    /// ends on its own; alone on a loaded host the slowest baseline, `locks` (1.02 M polls), takes
+    /// 2.2 s (`fact` 1.3 s, `arith` 1.6 s; a 1.5 s clock reports `fact` and `locks` `timeout`),
+    /// and the kink tier's contention, about tenfold at load 100 on 32 CPUs, carried a run past
+    /// 10 s (the tier sweep of 2026-11-30 failed here; its report was not kept).
     #[test]
     #[ignore = "kink"]
     fn the_trial2_corpus_programs_are_comparable() {
         let dir = fixture("corpus");
-        let document = classes(&dir.join("FLOW-corpus.toml"));
+        let manifest = dir.join("FLOW-corpus.toml");
+        let mut flow: toml::Table = fs::read_to_string(&manifest).unwrap().parse().unwrap();
+        let budget = flow["budget"].as_table_mut().unwrap();
+        assert_eq!(budget["time_ms"].as_integer(), Some(10_000));
+        budget.insert("time_ms".to_owned(), toml::Value::Integer(NO_CLOCK_MS));
+        fs::write(&manifest, toml::to_string(&flow).unwrap()).unwrap();
+        let document = classes(&manifest);
         let expected = [
             ("arith", "comparable"),
             ("cmp", "comparable"),

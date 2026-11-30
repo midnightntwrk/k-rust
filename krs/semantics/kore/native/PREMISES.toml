@@ -195,8 +195,10 @@ t174-some-value-taken = ["defaults"]
 t174-rest-taken = ["defaults"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
-# t466-base2string-letter-case-uppercase-taken: removed on kdhostrev with its mutant (Base2String
-# answers KK-WAVE0-S2-HOST-CHOSEN-WAIT, a8 2026-11-28 route (c)); the branch kdhostdec restores it.
+t466-base2string-letter-case-uppercase-taken = ["defaults"]
+# t466's probe at base2string-radix-off-range ((10): some value where (6) settles none) breaks
+# kore.k's reading of a hook at the domain its text states, as t539's probes do.
+t466-base2string-radix-some-value-taken = ["hooks"]
 # The substr points KCore's rows decide (KDSTR3): their -taken mutants edit a labelled rule of a
 # decided default, as t174's and t175's do, and are `defaults`.
 t170-rest-taken = ["defaults"]
