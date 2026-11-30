@@ -14501,8 +14501,15 @@ module KORE-NATIVE
   // (hexadecimal, C99 style), at a nonzero number whose absolute value is a power of two 2^K: the
   // number is exact in an mpfr_t of every precision, so no reading of
   // kk:t472-floatformat-mpfr-precision's input precision bears and no rounding mode either
-  // (kk:t797-floatformat-hex-binary (3)); a zero, any other number (exact at some precisions only),
-  // and every other format stay not read (t797 (9)), ticketFloatPointUnread. There the manual gives the
+  // (kk:t797-floatformat-hex-binary (3)); any other number (exact at some precisions only) and every
+  // other format stay not read (t797 (9)), ticketFloatPointUnread. A zero is exact at every precision
+  // too, but it is another point, not this one: t797's open point and each of its readings, rest
+  // among them, are stated at a nonzero real value only ((5): four exponents make the first digit
+  // nonzero, which no exponent does at 0, where C's paragraph fixes the exponent at zero and leaves the
+  // digit of a value not normalized unspecified), the registry's rest is "one of the four at each
+  // nonzero real value", and (9) lists a zero as not ruled. No entry of the catalogue rules
+  // Float2String at a zero under a or A, so a zero keeps ticketFloatPointUnread (fE2 gives the least
+  // K there, and 0 is no 2^K). There the manual gives the
   // Float one string ((2), function: exactly one), its layout C's [-]0xh.hhhhp±d with no point and no
   // digit after it, the precision chosen for an exact representation with no trailing zeros ((4)), and
   // the leading digit h is t797's open point (5): digit-1, digit-2, digit-4, digit-8 (the exponent K,
