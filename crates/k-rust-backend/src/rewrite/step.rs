@@ -1500,7 +1500,67 @@ pub(super) fn rewrite_step_all(
     let result = with_blocking_reading(result, blocking);
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
-    with_order_readings(definition, pattern, result)
+    let result = with_order_readings(definition, pattern, result);
+    with_successor_count(pattern, result)
+}
+
+/// `result`, a step from `pattern`, once its answer is settled, with the count of each
+/// candidate's successor asked where the candidate's right side as written applies symbols
+/// kk:t400-ctor-functional's reader's test selects (`AppliedRule::written_count`).
+///
+/// A rewrite axiom states that each element of its left side has a successor among the elements
+/// of its right side, not that every one of them is: such an application denotes exactly one
+/// element at each match under `one-value` and may denote several under `at-least-one`, so the
+/// successor built, read as every element it denotes, is the step's under `one-value` alone (a8's
+/// parting test 3(a)). A variable of the right side adds no count of its own: at each match it
+/// denotes one element of the term bound to it. Where each such application is of a symbol also
+/// written `functional{}()`, kk:t397's `functional-axiom` fixes the count as well, and is asked
+/// first (`open_point::written_successor_count_stop`).
+///
+/// Asked here, after every attempt of the step, its refusals, its stops and its blocking test,
+/// and only of a step that gives candidates (`Finished`, `Branch`): a step refused for an
+/// unsupported hook, stopped at another point, left undecided, or with no defined candidate
+/// gives no successor, so nothing rests on the count, and it records nothing and stops nowhere
+/// at it. A default-mode run records the reading where the step is taken, on its paths (the
+/// reading is also put on each candidate it rests on, as its own work's readings are); a strict
+/// run with no named reading stops here, before the step, naming the candidate's rule. That the
+/// rule applies, and that each successor is an element of the built term, hold in every reading,
+/// so work no run answers with (no scope, or a withholding one) takes the step as built: the
+/// term states where every successor lies, the weaker statement, and only the claim that each
+/// of its elements is reached rests on the reading.
+fn with_successor_count(
+    pattern: &Pattern,
+    mut result: Stoppable<RewriteResult>,
+) -> Stoppable<RewriteResult> {
+    let candidates = match &mut result {
+        Ok(RewriteResult::Finished(applied)) => std::slice::from_mut(applied),
+        Ok(RewriteResult::Branch { branches, .. }) => branches.as_mut_slice(),
+        _ => return result,
+    };
+    for applied in candidates {
+        let Some(count) = applied.written_count else {
+            continue;
+        };
+        let (stopped, facts) = crate::path_facts::owned(|| {
+            crate::open_point::written_successor_count_stop(
+                count == crate::term::WrittenSelectedCount::FunctionalAttribute,
+            )
+        });
+        if let Some(point) = stopped {
+            return Ok(RewriteResult::Indeterminate {
+                pattern: pattern.clone(),
+                reason: IndeterminateReason::OpenPoint {
+                    rule_id: applied.unique_id.clone(),
+                    point,
+                },
+            });
+        }
+        extend_distinct(
+            &mut applied.diagnostics,
+            &crate::path_facts::diagnostics(&facts),
+        );
+    }
+    result
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2259,7 +2319,8 @@ pub(super) fn rewrite_step_any(
     let result = with_blocking_reading(result, blocking);
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
-    with_order_readings(definition, pattern, result)
+    let result = with_order_readings(definition, pattern, result);
+    with_successor_count(pattern, result)
 }
 
 /// How the sequential step answers `rule-blocks-with-undefined-result` as it ends the priority

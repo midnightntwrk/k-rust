@@ -3242,34 +3242,13 @@ fn apply_rhs_alternative(
         ),
         None => DefinedSubcase::whole(applicability),
     };
-    // The step gives a successor here. A rewrite axiom states that each element of its left side
-    // has a successor among the elements of its right side, not that every one of them is: where
-    // the right side as written applies a symbol kk:t400-ctor-functional's reader's test selects,
-    // that application denotes exactly one element at each match under `one-value` and may denote
-    // several under `at-least-one`, so the successor built, read as every element it denotes, is
-    // the step's under `one-value` alone (a8's parting test 3(a)). A variable of the right side
-    // adds no count of its own: at each match it denotes one element of the term bound to it.
-    // Asked here, once the successor exists, so that a step that applies to nothing asks
-    // nothing: a default-mode run records the reading on this alternative's paths, a strict run
-    // stops here. That the rule applies, and that each successor is an element of the built
-    // term, hold in every reading, so work no run answers with (no scope, or a withholding one)
-    // takes the step as built: the term states where every successor lies, the weaker
-    // statement, and only the claim that each of its elements is reached rests on the reading.
-    // Where each such application is of a symbol also written `functional{}()`, kk:t397's
-    // `functional-axiom` fixes the count as well, and is asked first
-    // (`open_point::written_successor_count_stop`).
-    if let Some(count) = rhs_term.written_selected_count()
-        && let Some(point) = crate::open_point::written_successor_count_stop(
-            count == crate::term::WrittenSelectedCount::FunctionalAttribute,
-        )
-    {
-        return Ok(RhsAlternativeAttempt::Indeterminate(
-            IndeterminateReason::OpenPoint {
-                rule_id: rule.attributes.unique_id.clone(),
-                point,
-            },
-        ));
-    }
+    // The step gives a successor here. Whether it reaches every element the built term denotes
+    // rests on the count of the applications the right side as written makes of symbols
+    // kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`), which is
+    // read here, asking nothing, and asked only where the step's answer is settled
+    // (`step::with_successor_count`): an attempt refused or stopped after this point, or a step
+    // that another rule leaves undecided, gives no successor, so nothing rests on the count.
+    let written_count = rhs_term.written_selected_count();
     let mut constraints = pattern.constraints.clone();
     extend_unique(&mut constraints, rule_predicates.iter().cloned());
     crate::coverage::note_applied(&rule.attributes.unique_id);
@@ -3311,6 +3290,7 @@ fn apply_rhs_alternative(
             // The attempt marks its candidates where its match took one instance
             // (`mark_instance`).
             instance_head: None,
+            written_count,
         },
         remainder,
         defined,

@@ -2900,8 +2900,9 @@ pub(crate) fn constructor_one_value_answer(functional: bool) -> Answer {
 }
 
 /// How a rewrite step whose right side as written applies symbols kk:t400-ctor-functional's
-/// reader's test selects answers the count of its successor (`rewrite::apply`): `None` where it
-/// takes the successor as built, the point it stops at where it does not. `functional` says
+/// reader's test selects answers the count of its successor, asked once the step's answer is
+/// settled (`rewrite::step::with_successor_count`): `None` where it takes the successor as
+/// built, the point it stops at where it does not. `functional` says
 /// each such application is of a symbol also written `functional{}()`
 /// (`term::WrittenSelectedCount::FunctionalAttribute`).
 ///

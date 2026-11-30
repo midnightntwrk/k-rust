@@ -231,6 +231,11 @@ pub struct AppliedRule {
     /// instances may match the same subject, so the step's successors through it are not shown
     /// complete (`step::with_instance_alternative`). `None` for a match whose bindings are forced.
     pub(crate) instance_head: Option<crate::term::Name>,
+    /// What fixes the count of the applications the rule's right side as written makes of
+    /// symbols kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`),
+    /// `None` where it makes none: the step asks it once its answer is settled
+    /// (`step::with_successor_count`). `Debug` leaves it out: it is read of the rule alone.
+    pub(crate) written_count: Option<crate::term::WrittenSelectedCount>,
 }
 
 impl AppliedRule {
