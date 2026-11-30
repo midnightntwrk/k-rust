@@ -8240,10 +8240,9 @@ module KORE-NATIVE
   rule ticketParam()     => "KK-WAVE0-S2-PARAM"
   // FFI.free where section 11's KKWORLD does not read it: a declaration with sort parameters, or one
   // without function{}() (worldDecl, worldSym; the gate's symGate gives hookTicket where it names a
-  // hooked symbol); and, where KKWORLD reads it, the value .K due at one argument of a sort at or below
-  // SortKItem{} and the result sort SortK{} in a text that declares no dotk{}() : SortK{}, which no
-  // symbol of the text writes (freeArgs at fsNoDotk, section 11). Every other signature is read
-  // (section 11, KKWORLD, freeSig, under kk:t207-hook-result-sort's registry row hook-at-declared-sort).
+  // hooked symbol). Every other declaration is read (section 11, KKWORLD, freeSig, under
+  // kk:t207-hook-result-sort's registry row hook-at-declared-sort); where the value .K is due and the
+  // text declares no dotk{}() : SortK{}, the end is unwritable, not this ticket (freeArgs at fsNoDotk).
   syntax String ::= ticketFreeSig()             [function, total, symbol(ticketFreeSig)]
                   | hookTicket(Map, KoreSymbolId) [function, total, symbol(hookTicket)]
   rule ticketFreeSig() => "KK-T207-FFI-FREE-SIG"
@@ -10064,8 +10063,8 @@ module KORE-NATIVE
   //   R SortK{} and A below SortKItem{} in the closed subsort relation (subBelow, section 18): fsUnit,
   //     .K, rule [t207-free-below-kitem-unit];
   //   R SortK{} and A neither: fsNone, no value, rule [t207-free-not-kitem-no-value];
-  //   fsUnit due where the text declares no dotk{}() : SortK{}: fsNoDotk, kore.k's writer limit, the
-  //     value stated and no symbol of the text to write it (its ticket, KK-T207-FFI-FREE-SIG);
+  //   fsUnit due where the text declares no dotk{}() : SortK{}: fsNoDotk, the value stated and no
+  //     symbol of the text to write it, the end unwritable (SCHEMA 2.3; freeArgs at fsNoDotk);
   // at another number of arguments: fsArity, t405 B's third kind, rule [t405-free-arity-third-kind].
   // The rows are the registry row hook-at-declared-sort's (decided hook-carries), quoted above.
   syntax FreeSig ::= "fsUnit"   [symbol(fsUnit)]
@@ -10097,8 +10096,13 @@ module KORE-NATIVE
   // value, since K's text states the operation's value, kk:t778-ffi-hooks-ffitype (2)). The
   // alternative, taken: t207-free-not-kitem-rest-taken, a residual where not total.
   rule [t207-free-not-kitem-no-value]: freeOne(true, faNot, _) => fsNone
+  // The value .K due as at fsUnit, where the text declares no dotk{}() : SortK{} (fsNoDotk,
+  // freeArgs below). At K's signature, (SortKItem{}) : SortK{}, kk:t778-ffi-hooks-ffitype (2) states
+  // it. Below SortKItem{} it is hook-carries' at kk:t207-hook-result-sort (7), the registry's decided
+  // default, as at [t207-free-below-kitem-unit]; the alternative, taken in the same mutant
+  // (t207-free-below-kitem-rest-taken), a residual where not total.
   rule freeOne(true, faKItem, false) => fsNoDotk
-  rule freeOne(true, faBelow, false) => fsNoDotk
+  rule [t207-free-below-kitem-unwritable]: freeOne(true, faBelow, false) => fsNoDotk
   syntax HArgs ::= "hargsFreeNone"           [symbol(hargsFreeNone)]    // FFI.free's arguments, each one element, where its graph holds no pair
                  | "hargsFreeThird"          [symbol(hargsFreeThird)]   // FFI.free's arguments at another arity, each one element
                  | "hargsFreeThirdOne"       [symbol(hargsFreeThirdOne)]    // those, and the symbol's one value stated
@@ -10106,10 +10110,20 @@ module KORE-NATIVE
                  | freeArgs(Facts, FreeSig, KorePatterns) [function, total, symbol(freeArgs)]
                  | freeNoneArgs(Why)         [function, total, symbol(freeNoneArgs)]
                  | freeThirdArgs(Why)        [function, total, symbol(freeThirdArgs)]
+                 | freeDotkArgs(Why)         [function, total, symbol(freeDotkArgs)]
   rule freeArgs(Fa, fsUnit, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs))
   rule freeArgs(Fa, fsResOff, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs))
   rule freeArgs(Fa, fsNone, Vs:KorePatterns) => freeNoneArgs(valuesInAll(Fa, Vs))
-  rule freeArgs(_, fsNoDotk, _) => hargsStop(unsupported(ticketFreeSig()))
+  // fsNoDotk: the value is .K, the empty sequence, an element of SortK{} (kk:t104-kseq-attributes),
+  // the same in every model (kk:t778-ffi-hooks-ffitype (2); below SortKItem{} under the decided
+  // default, above), and the text declares no dotk{}() : SortK{}, its one writing. No reading parts
+  // the value, and no term of the text's own symbols denotes it: the end unwritable at SortK{} and
+  // t778 (k-rust-a8's ruling of 2026-11-30; ../SCHEMA.md 2.3, unwritable), the run's terminal end,
+  // never a ticket. The arguments' answers come first: an argument with no value, or a ticket in
+  // one, is the application's answer (freeDotkArgs at why(A)), as at fsUnit's worldArgs.
+  rule freeArgs(Fa, fsNoDotk, Vs:KorePatterns) => freeDotkArgs(valuesInAll(Fa, Vs))
+  rule freeDotkArgs(noWhy) => hargsStop(unwritable(sortText(`kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)), "kk:t778-ffi-hooks-ffitype"))
+  rule freeDotkArgs(why(A:Answer)) => hargsStop(A)
   // kk:t207-hook-result-sort's registry row hook-at-declared-sort: at another arity hook-carries
   // carries nothing, kk:t405-hook-attribute's signature test (2) fails, and FFI.free there is of t405
   // B's third kind; by kk:t405-hook-attribute (14) the unnamed application where a one-value fact is
