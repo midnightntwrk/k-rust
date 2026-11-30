@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c2162-hookpins-t33-string-compare (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It pins in-domain values of STRING.eq and STRING.lt at the points of
+# kk:t33-string-bool-compare (lane HOOKPINS: no control pinned one).
+module = "C2162-HOOKPINS-T33-STRING-COMPARE"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and the one
+values of same and before, which the stated values are; none names another value.
+The text: a sort T declared with hook{}("STRING.String") and a sort B with hook{}("BOOL.Bool");
+symbols same and before declared with hook{}("STRING.eq") and hook{}("STRING.lt") at (T, T) : B;
+constants go and c of six arguments at B; the one-value axioms of go and of every c-term; the apart
+axiom \not(\and(go, c(X0, .., X5))); and the rewrite axiom go => c(same("a", "a"), same("a", "b"),
+before("a", "b"), before("b", "a"), before("a", "ab"), before("a", "a")), each argument a \dv{T}. No
+name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signatures. K's text states STRING.eq and STRING.lt at (String, String) : Bool (domains.md:1865,
+1869); the argument sorts are declared with STRING.String's sort hook and the result sort with
+BOOL.Bool's, so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test, and the theory holds the
+hook's value, one element, at every argument (t405 [ruling.kore] (2)).
+The strings. Each \dv{T} holds its string literal decoded by KORE's escapes, here none
+(kk:t405-hook-attribute (12)): "a", "b" and "ab", strings of Basic Latin characters.
+The values, by kk:t33-string-bool-compare, settled, its points: "a" ==String "a" = true, "a" ==String
+"b" = false, "a" <String "b" = true, "b" <String "a" = false, "a" <String "ab" = true (a proper
+prefix) and "a" <String "a" = false (the order is strict). Each value is the element its Bool
+literal denotes (t405 [ruling] (D); domains.md:1084, 1093-1094).
+The step. go steps to c(true, false, true, false, true, false), one element by c's one-value axiom,
+and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the
+apart axiom, so it is final (kk:t06-final-configuration).
+The end: that finals pattern, each value its Bool literal. No unsettled entry bears: the end is the
+same in every model, and no ticket is answered, both hooks being total and stated at every two
+strings.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"))''']
