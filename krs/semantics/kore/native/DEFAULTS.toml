@@ -388,14 +388,6 @@ parameter = "recursive-alias-application"
 reading = "kk:t481-recursive-alias#undefined"
 labels = ["KORE-NATIVE.t481-undefined"]
 
-# kore.k section 11, STRSLICE, chrDom and ordDom. Alternatives: some-value, t174-some-value-taken;
-# rest, t174-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
-[[default]]
-entry = "kk:t174-chr-off-range"
-parameter = "chr-ord-off-range"
-reading = "kk:t174-chr-off-range#no-value"
-labels = ["KORE-NATIVE.t174-chr-no-value", "KORE-NATIVE.t174-ord-no-value"]
-
 # KDDEFCITE, chrDom: chrChar at a surrogate's number (55296 to 57343), decided no-value since a8's
 # ruling on KCore's rel51 (2026-11-29; rest before, the KK-WAVE0-S2-STR-SURROGATE ticket before that,
 # retired). Alternatives: rest, t712-rest-taken, and the probe t712-fffd-substitution, killed by

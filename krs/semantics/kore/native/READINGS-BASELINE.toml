@@ -97,9 +97,6 @@ strict = false
 "kk:t171-substr-empty-range#empty-range" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t171-substr-empty-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t171-substr-empty-range#prose-holds" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t174-chr-off-range#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t174-chr-off-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t174-chr-off-range#some-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t175-replace-negative-count#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t175-replace-negative-count#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t175-replace-negative-count#some-value" = { status = "uncovered", waits_on = "MUTCOV" }

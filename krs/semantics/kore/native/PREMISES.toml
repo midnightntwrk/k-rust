@@ -188,14 +188,17 @@ t801-injective-word-taken = ["defaults"]
 # t396-constructors-for-sort-taken).
 t397-stated-laws-only-taken = ["defaults"]
 t400-at-least-one-taken = ["defaults"]
-t174-some-value-taken = ["defaults"]
-t174-rest-taken = ["defaults"]
+# kk:t174-chr-off-range is settled by the text, no value off the code points and off one code point
+# (its reason (4) and (5); re-read at a8's request, 2026-11-30): its probes break a STRING hook's
+# settled value, as t184's do, so `hooks`.
+t174-some-value-taken = ["hooks"]
+t174-rest-taken = ["hooks"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
 # t466-base2string-letter-case-uppercase-taken: removed on kdhostrev with its mutant (Base2String
 # answers KK-WAVE0-S2-HOST-CHOSEN-WAIT, a8 2026-11-28 route (c)); the branch kdhostdec restores it.
 # The substr points KCore's rows decide (KDSTR3): their -taken mutants edit a labelled rule of a
-# decided default, as t174's and t175's do, and are `defaults`.
+# decided default, as t175's do, and are `defaults`.
 t170-rest-taken = ["defaults"]
 t171-prose-holds-taken = ["defaults"]
 t171-rest-taken = ["defaults"]
@@ -223,7 +226,7 @@ t186-rest-taken = ["defaults"]
 t186-equation-taken = ["defaults"]
 t186-not-past-length-taken = ["defaults"]
 # The STRING points KCore's rows decide (KDSTRLAG): rfind-direction and rfind-below-zero; their
-# -taken mutants edit a labelled rule of a decided default, as t174's and t175's do, and are
+# -taken mutants edit a labelled rule of a decided default, as t175's do, and are
 # `defaults`; t494-below-zero-bound-at-or-after-taken edits the two rules that reach t494's labelled
 # rule, which takes no argument, and takes a reading of the same decided point, so it is `defaults`
 # too. t184's point and t245's length point are settled by the text, with no row (a8's ruling on
