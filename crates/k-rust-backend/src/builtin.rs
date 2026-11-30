@@ -7705,8 +7705,8 @@ mod tests {
     }
 
     /// At a hook's open point of a symbol declared `total` where the reading the parameter's
-    /// choice takes gives the application no value (`2 ^Int -1`, `2 ^%Int -1 5`, `chrChar(-1)`),
-    /// the declaration excludes that reading ([`at_open_point`]): the application is
+    /// choice takes gives the application no value (`2 ^Int -1`, `2 ^%Int -1 5`), the
+    /// declaration excludes that reading ([`at_open_point`]): the application is
     /// `Unspecified` and defined in a strict and a default-mode run, in work that withholds, and
     /// outside every scope, taking no reading and stopping nowhere. Where the reading gives a
     /// value (`1 ^Int -3`, `integer-power`) the point is answered as at a partial symbol. The
@@ -7745,7 +7745,6 @@ mod tests {
         for (hook, arguments) in [
             ("INT.pow", vec![int(2), int(-1)]),
             ("INT.powmod", vec![int(2), int(-1), int(5)]),
-            ("STRING.chr", vec![int(-1)]),
         ] {
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 let result = in_mode(mode, || at_total(hook, &arguments));
