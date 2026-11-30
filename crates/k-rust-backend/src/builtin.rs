@@ -304,6 +304,15 @@ pub enum UnsupportedHookReason {
     },
 }
 
+impl UnsupportedHookReason {
+    /// Whether the application has a value the backend declines to build only because a
+    /// resource bound of the build is below it ([`Self::ResultTooLarge`]): the value exists, so
+    /// a run that meets it was stopped by a resource limit, not by a lack of meaning (ruling a8).
+    pub fn is_resource_bound(&self) -> bool {
+        matches!(self, Self::ResultTooLarge { .. })
+    }
+}
+
 impl fmt::Display for UnsupportedHookReason {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

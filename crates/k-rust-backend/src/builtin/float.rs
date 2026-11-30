@@ -43,8 +43,14 @@ enum Operand<'a> {
     Generic { body: &'a str, value: FloatValue },
     /// A value the backend does not read: of a format with a field of 1, or whose text is beyond
     /// `MAX_FLOAT_CANONICAL_BITS`. The token's body in FLOAT-SYNTAX (a sign and a magnitude, or
-    /// `NaN`) and its format.
-    Uncomputed { body: &'a str, format: FloatFormat },
+    /// `NaN`) and its format. `oversized` tells the two apart: a text beyond the bound is a value
+    /// the build declines to read for its size, so a hook that needs its magnitude stops at a
+    /// resource bound ([`beyond_bound`]); a format with a field of 1 is not read at any size.
+    Uncomputed {
+        body: &'a str,
+        format: FloatFormat,
+        oversized: bool,
+    },
 }
 
 impl Operand<'_> {
@@ -64,6 +70,33 @@ impl Operand<'_> {
             Self::Uncomputed { .. } => None,
         }
     }
+}
+
+/// The resource stop of `hook` at the first of `operands` whose text is beyond the bound, if
+/// any: a hook that needs the magnitude of such an operand meets the bound. `None` where another
+/// operand is of a format with a field of 1, which no build reads at any size: the application
+/// is then unsupported whatever the bound.
+fn oversized_operand(hook: &str, operands: &[&Operand<'_>]) -> Option<BuiltinResult> {
+    let unread_format = operands.iter().any(|operand| {
+        matches!(
+            operand,
+            Operand::Uncomputed {
+                oversized: false,
+                ..
+            }
+        )
+    });
+    if unread_format {
+        return None;
+    }
+    operands.iter().find_map(|operand| match operand {
+        Operand::Uncomputed {
+            format,
+            oversized: true,
+            ..
+        } => Some(beyond_bound(hook, format)),
+        _ => None,
+    })
 }
 
 /// A Float value the evaluator computes with: a binary32 or binary64 [`KFloat`], or a
@@ -574,7 +607,11 @@ impl KFloat {
             return Ok(Some(match read_float_value(token) {
                 Ok(Some(value)) => Operand::Generic { body, value },
                 Ok(None) => return Ok(None),
-                Err(_) => Operand::Uncomputed { body, format },
+                Err(refusal) => Operand::Uncomputed {
+                    body,
+                    format,
+                    oversized: matches!(refusal, FloatTextRefusal::BeyondBound { .. }),
+                },
             }));
         };
         match value {
@@ -943,7 +980,7 @@ fn float_sign(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let nan = match &operand {
         Some(Operand::Computed(value)) => value.is_nan(),
         Some(Operand::Generic { value, .. }) => value.is_nan(),
-        Some(Operand::Uncomputed { body, format }) => {
+        Some(Operand::Uncomputed { body, format, .. }) => {
             !format.has_a_field_of_one() && *body == "NaN"
         }
         None => false,
@@ -960,7 +997,7 @@ fn float_sign(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     }
     let zero = match operand {
         Some(Operand::Computed(_) | Operand::Generic { .. }) => zero_token(&arguments[0]),
-        Some(Operand::Uncomputed { body, format }) => {
+        Some(Operand::Uncomputed { body, format, .. }) => {
             !format.has_a_field_of_one() && zero_body(body)
         }
         None => false,
@@ -1016,6 +1053,11 @@ fn unary(
             })
         }
         Operand::Generic { value, .. } => Ok(uncomputed_operands(hook, &[&value.format])),
+        Operand::Uncomputed {
+            format,
+            oversized: true,
+            ..
+        } => Ok(beyond_bound(hook, &format)),
         Operand::Uncomputed { format, .. } => Ok(uncomputed_operands(hook, &[&format])),
     }
 }
@@ -1403,6 +1445,11 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
                 &value.format,
             ));
         }
+        Operand::Uncomputed {
+            format,
+            oversized: true,
+            ..
+        } => return Ok(beyond_bound(hook, &format)),
         Operand::Uncomputed { format, .. } => return Ok(uncomputed_operands(hook, &[&format])),
     };
     // The other zero's root is compared by the description's values, not by a model's pick: one
@@ -1486,6 +1533,9 @@ fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         );
     }
     let Some(exact) = value.exact() else {
+        if let Some(stop) = oversized_operand(hook, &[&value]) {
+            return Ok(stop);
+        }
         return Ok(uncomputed_operands(hook, &[&value.format()]));
     };
     if format.has_a_field_of_one() {
@@ -1562,6 +1612,11 @@ fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
             return no_nearest_integer();
         }
         Operand::Generic { value, .. } => return generic_to_int(&value, &arguments[0]),
+        Operand::Uncomputed {
+            format,
+            oversized: true,
+            ..
+        } => return Ok(beyond_bound(hook, &format)),
         Operand::Uncomputed { format, .. } => return Ok(uncomputed_operands(hook, &[&format])),
     };
     let Some(integer) = value.round_to_integer() else {
@@ -1806,7 +1861,16 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
                 &right.format(),
             ));
         }
-        return Ok(uncomputed_pair(hook, &left.format(), &right.format()));
+        let (left_format, right_format) = (left.format(), right.format());
+        // Where neither format contains the other no build gives the result a format, so the
+        // pair is unsupported whatever the operands' size.
+        let comparable = left_format == right_format
+            || left_format.contains(&right_format)
+            || right_format.contains(&left_format);
+        if comparable && let Some(stop) = oversized_operand(hook, &[&left, &right]) {
+            return Ok(stop);
+        }
+        return Ok(uncomputed_pair(hook, &left_format, &right_format));
     };
     let (left, right) = (*left, *right);
     let operands = [(left, &arguments[0]), (right, &arguments[1])];
@@ -1856,6 +1920,9 @@ fn compare(hook: &str, arguments: &[Term], comparison: Comparison) -> HookResult
     let (Operand::Computed(left), Operand::Computed(right)) = (&left, &right) else {
         // A value of any other format is compared exactly, as a real number.
         let (Some(left), Some(right)) = (left.exact(), right.exact()) else {
+            if let Some(stop) = oversized_operand(hook, &[&left, &right]) {
+                return Ok(stop);
+            }
             return Ok(uncomputed_operands_of(
                 hook,
                 &left.format(),
@@ -1921,7 +1988,7 @@ fn is_nan(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let infinite = match read_float(hook, &arguments[0])? {
         Some(Operand::Computed(value)) => value.as_f64().is_infinite(),
         Some(Operand::Generic { value, .. }) => value.is_infinite(),
-        Some(Operand::Uncomputed { body, format }) => {
+        Some(Operand::Uncomputed { body, format, .. }) => {
             !format.has_a_field_of_one()
                 && body.strip_prefix(['+', '-']).unwrap_or(body) == "Infinity"
         }
@@ -1973,6 +2040,11 @@ fn inspect(
     match value {
         Operand::Computed(value) => Ok(BuiltinResult::Value(operation(value))),
         Operand::Generic { value, .. } => Ok(uncomputed_operands(hook, &[&value.format])),
+        Operand::Uncomputed {
+            format,
+            oversized: true,
+            ..
+        } => Ok(beyond_bound(hook, &format)),
         Operand::Uncomputed { format, .. } => Ok(uncomputed_operands(hook, &[&format])),
     }
 }
@@ -1999,7 +2071,9 @@ fn from_token(
                  fields are at least 2"
         )),
         Operand::Generic { body, value } => BuiltinResult::Value(uncomputed(body, &value.format)),
-        Operand::Uncomputed { body, format } => BuiltinResult::Value(uncomputed(body, &format)),
+        Operand::Uncomputed { body, format, .. } => {
+            BuiltinResult::Value(uncomputed(body, &format))
+        }
     })
 }
 
@@ -2075,6 +2149,11 @@ fn float_to_string(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> 
     let text = match operand {
         Operand::Computed(value) => value.token(),
         Operand::Generic { value, .. } => value.text(),
+        Operand::Uncomputed {
+            format,
+            oversized: true,
+            ..
+        } => return Ok(beyond_bound(hook, &format)),
         Operand::Uncomputed { format, .. } => return Ok(uncomputed_operands(hook, &[&format])),
     };
     let answer = BuiltinResult::Value(Term::string(text));

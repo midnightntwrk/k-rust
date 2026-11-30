@@ -960,23 +960,33 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
         Err(TextRejection::HooklessParametricSort) => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
+        // A format with a field of 1 is no size bound: the backend reads no value of it, as every
+        // Float hook at it is refused (`builtin::float`), so the application is unsupported.
+        Err(TextRejection::BeyondBound(DomainValueBound::FloatFormat)) => Ok(
+            BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+                detail: format!(
+                    "String2Token of {} at {}: the backend does not compute a Float format whose \
+                     precision or exponent-bits field is 1",
+                    described_text(text),
+                    externalize::sort(result_sort),
+                ),
+            }),
+        ),
         Err(TextRejection::BeyondBound(bound)) => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::ResultTooLarge {
                 detail: format!(
-                    "String2Token of {}: the value it names at {} is beyond a bound of the \
-                     backend: {}",
+                    "String2Token of {}: the value it names at {} is beyond a resource bound of \
+                     the build: {}",
                     described_text(text),
                     externalize::sort(result_sort),
                     match bound {
                         DomainValueBound::MIntResidue { .. } =>
                             "its canonical text is beyond the bound on the integers the backend \
                              computes",
-                        DomainValueBound::FloatCanonicalText { .. } =>
+                        DomainValueBound::FloatCanonicalText { .. }
+                        | DomainValueBound::FloatFormat =>
                             "its canonical text, the exact decimal of the Float value it rounds \
                              to, is beyond MAX_FLOAT_CANONICAL_BITS",
-                        DomainValueBound::FloatFormat =>
-                            "the backend does not compute a Float format whose precision or \
-                             exponent-bits field is 1",
                     }
                 ),
             },

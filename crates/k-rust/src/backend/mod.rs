@@ -1712,6 +1712,10 @@ fn is_zero_u64(value: &u64) -> bool {
 pub struct UnevaluatedHookOutput {
     pub hook: String,
     pub reason: String,
+    /// Whether the application has a value beyond a resource bound of the build
+    /// (`UnsupportedHookReason::is_resource_bound`); omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub resource_bound: bool,
     pub observed_in: wire::ObservedInOutput,
 }
 
@@ -1720,6 +1724,7 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
         Self {
             hook: unevaluated.hook.clone(),
             reason: unevaluated.reason.to_string(),
+            resource_bound: unevaluated.reason.is_resource_bound(),
             observed_in: unevaluated.observed_in.into(),
         }
     }
@@ -3147,6 +3152,10 @@ pub enum BackendErrorKind {
     InvalidState,
     /// The request's state is executable but could not be internalized in the definition.
     StateNotInternalized,
+    /// The request's state holds a domain value whose canonical text is beyond a resource bound
+    /// of the build (`DefinitionError::DomainValueTooLarge`): the literal names an element, and
+    /// the build declines to compute it.
+    DomainValueTooLarge,
     /// The request's patterns are nested deeper than the largest stack the backend provides for
     /// one operation: the depth exceeds a reservation the build fixes, so the refusal is a
     /// function of the request (`DefinitionError::InsufficientStack`).
@@ -3909,9 +3918,8 @@ impl Backend {
                 .admit_unverified(&syntax, &[])
                 .for_execution(&literals)
                 .internalize_pattern()
-                .map_err(kinded(
+                .map_err(state_not_internalized(
                     "could not internalize execution state",
-                    BackendErrorKind::StateNotInternalized,
                 ))?;
             // The target is internalized as `search_pattern_kore` internalizes its pattern. It is
             // not added to the run's request names: the matcher matches only states without
@@ -4086,10 +4094,7 @@ impl Backend {
                 .admit_unverified(&syntax, &[])
                 .for_execution(&literals)
                 .internalize_pattern()
-                .map_err(kinded(
-                    "could not internalize search state",
-                    BackendErrorKind::StateNotInternalized,
-                ))?;
+                .map_err(state_not_internalized("could not internalize search state"))?;
             let options = SearchOptions {
                 request_literals: literals.to_vec(),
                 ..options
@@ -4168,9 +4173,8 @@ impl Backend {
                 .admit_unverified(&syntax, &[])
                 .for_execution(&literals)
                 .internalize_pattern()
-                .map_err(kinded(
+                .map_err(state_not_internalized(
                     "could not internalize path-search state",
-                    BackendErrorKind::StateNotInternalized,
                 ))?;
             let options = SearchOptions {
                 request_literals: literals.to_vec(),
@@ -4256,9 +4260,8 @@ impl Backend {
                 .admit_unverified(&initial_syntax, &[])
                 .for_execution(&literals)
                 .internalize_pattern()
-                .map_err(kinded(
+                .map_err(state_not_internalized(
                     "could not internalize pattern-search state",
-                    BackendErrorKind::StateNotInternalized,
                 ))?;
             let target = definition
                 .admit_unverified(&target_syntax, &[])
@@ -4346,9 +4349,8 @@ impl Backend {
                 .admit_unverified(&initial_syntax, &[])
                 .for_execution(&literals)
                 .internalize_pattern()
-                .map_err(kinded(
+                .map_err(state_not_internalized(
                     "could not internalize path-pattern-search state",
-                    BackendErrorKind::StateNotInternalized,
                 ))?;
             let target = definition
                 .admit_unverified(&target_syntax, &[])
@@ -5386,6 +5388,21 @@ fn kinded<E: fmt::Display>(
     kind: BackendErrorKind,
 ) -> impl FnOnce(E) -> BackendError {
     move |cause| BackendError::of_kind(kind, format!("{context}: {cause}"))
+}
+
+/// [`kinded`] for a request state the definition could not internalize: `DomainValueTooLarge`
+/// where the state holds a literal beyond a resource bound of the build, `StateNotInternalized`
+/// otherwise.
+fn state_not_internalized(context: &'static str) -> impl FnOnce(DefinitionError) -> BackendError {
+    move |cause| {
+        let kind = match &cause {
+            DefinitionError::DomainValueTooLarge { bound, .. } if bound.is_resource_bound() => {
+                BackendErrorKind::DomainValueTooLarge
+            }
+            _ => BackendErrorKind::StateNotInternalized,
+        };
+        kinded(context, kind)(cause)
+    }
 }
 
 #[cfg(test)]
