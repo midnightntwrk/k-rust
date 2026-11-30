@@ -8201,6 +8201,12 @@ mod kink_tier {
     /// state and its `run(X) -> done(1)` whole-transition slot are Unknown, never a Distinguish
     /// against the baseline's `halt` and Match. Ground, identical in both profiles; Full and
     /// FirstKill alike.
+    ///
+    /// FLOATBATCH (k-rust krust-floatbatch-2): the mutant's `1.0f` sum is the decided point
+    /// `float-arith-mixed-formats` (`some-value`), so its leaves record that reading and carry no
+    /// mark (kink-native `bridge.rs` `audit_so_rule_condition_failed_leaf_is_never_complete` pins
+    /// its incomplete paths). This test is unaffected: the input gate refuses the test-written Float before
+    /// either side runs.
     #[test]
     #[ignore = "kink"]
     fn audit_so_rule_condition_failed_mutant_is_not_killed() {
