@@ -2406,6 +2406,18 @@ misunderstanding = "A probe, no reading (k-rust-a8's rulings (a) and (b) of 2026
   replace = '''rule [t296-add-one-unnamed]: unnValue(H) => hNoValue requires H ==String "INT.add"'''
 
 [[mutation]]
+id = "t405-int-ctor-lhs-only-taken"
+misunderstanding = "A probe, no reading: rule [t405-int-ctor-unnamed]'s test that no sentence names c's value is read as c heading no equation's left side (equatedSym, kore.k before KDHOURS3), against k-rust-a8's soundness ruling of 2026-11-30: c() counts as unnamed only where no sentence of the theory mentions c apart from its declaration and its one-value sentence, since a sentence that applies c elsewhere (on an equation's right side, inside a predicate, under an injection) may fix which integer c() is. The edit is rule [t405-int-ctor-unnamed], whose mention test becomes notBool equatedSym(G) in Fu. native/controls/c3634-kdhours3-t405-int-ctor-rhs-named is its control: 5 = c() and go => k(plus(c(), 1)), the end {k(6)}; taken, c() is read as the unnamed integer and the end is {k(plus(c(), 1))} (MEASURE) [premise: silent]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t405-int-ctor-unnamed]: intCtorUnn(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => ctorSelected(Sy, At, G) andBool domainSort(At, resultOf({Sy:Map [ G ]}:>SymDecl), "INT.Int")
+       andBool unmentionedSym(G) in Fu andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy'''
+  replace = '''rule [t405-int-ctor-unnamed]: intCtorUnn(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => ctorSelected(Sy, At, G) andBool domainSort(At, resultOf({Sy:Map [ G ]}:>SymDecl), "INT.Int")
+       andBool notBool equatedSym(G) in Fu andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy'''
+
+[[mutation]]
 id = "t143-abs-zero-rest-taken"
 misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed, KDFLOAT7), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros, 0.0p53x11 and 0.0p24x8, in the c-term; taken, the unnamed application is no \\dv, and a hook c321 applies to an abs result answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile). The point's other reading, keeps-zero, parts from the default at a negative zero only: mutation t143-abs-zero-keeps-zero-taken, killed by c512-floatslice-t143-neg-zero"
   [[mutation.edit]]
@@ -4675,9 +4687,9 @@ misunderstanding = "a hooked function's equation axiom held also as an equality 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule ctxWith(St, At, Sy, Ex, E)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(keys_list(Sy), mentionedOf(St)) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
   replace = '''rule ctxWith(St, At, Sy, Ex, E)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), .Map, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(keys_list(Sy), mentionedOf(St)) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), .Map, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))'''
 
 [[mutation]]
 id = "hook-eq-coll-order-ticket-kept"

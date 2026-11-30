@@ -6365,13 +6365,14 @@ module KORE-NATIVE
   // read beside the equation axioms as written (ctxBy, Ex).
   // It holds too the items of the function's bound at an equated term (fnBoundOf, section 12, lane
   // T244STEP), read from the equation axioms as kept here (ctxWith, E), so from the one reading the
-  // evaluation takes.
+  // evaluation takes, and the symbols no stated axiom mentions (unmentionedOf, KDHOURS3, beside
+  // rule [t405-int-ctor-unnamed], whose test it is).
   syntax Ctx ::= ctxBy(List, Map, Map, Map)        [function, total, symbol(ctxBy)]     // stated, attributes, symbols, the equation axioms
                | ctxWith(List, Map, Map, Map, Map) [function, total, symbol(ctxWith)]   // .., the equation axioms, the kept ones
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map))
   rule ctxBy(St, At, Sy, Ex) => ctxWith(St, At, Sy, Ex, ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy))
   rule ctxWith(St, At, Sy, Ex, E)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(keys_list(Sy), mentionedOf(St)) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -9488,9 +9489,10 @@ module KORE-NATIVE
   // sentence names. It is exactly one by kk:t400-ctor-functional's upper bound (t396 (5) routes the
   // count there): read through oneValueWhy, whose rule [t400-constructor-term-value-count] gives it
   // under the decided default one-value, so t400's at-least-one (mutation t400-at-least-one-taken)
-  // takes the reading away and the ticket stands. A constructor that heads an equation
-  // (equatedSym) is not read: a sentence may name its value there. c(args) is not read: the
-  // rulings speak of c() (KK-WAVE0-S2-ADD-ARG stays there).
+  // takes the reading away and the ticket stands. A constructor that a sentence of the theory
+  // mentions is not read (unmentionedSym, below; k-rust-a8's soundness ruling of 2026-11-30): a
+  // sentence may name its value wherever it applies c, not only where c heads an equation's left
+  // side. c(args) is not read: the rulings speak of c() (KK-WAVE0-S2-ADD-ARG stays there).
   //   (b) an unnamed value of an H1 hook (unnamedArg), as unnArgs reads it.
   // With exactly one argument unnamed and the other a literal, INT.add joins the hooks
   // unnamedThrough reads: x |-> x + n is injective, so a sentence naming the sum would name x, which
@@ -9522,9 +9524,47 @@ module KORE-NATIVE
   rule addCount(N) => hargsNoDv requires N <Int 1   // none reaches it: hargsUnnamed and hargsNoDv each hold a non-literal argument
   rule [t405-int-ctor-unnamed]: intCtorUnn(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns))
     => ctorSelected(Sy, At, G) andBool domainSort(At, resultOf({Sy:Map [ G ]}:>SymDecl), "INT.Int")
-       andBool notBool equatedSym(G) in Fu andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy
+       andBool unmentionedSym(G) in Fu andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy
     requires G in_keys(Sy)
   rule intCtorUnn(_, _) => false [owise]
+  //   "No sentence names c's value" (k-rust-a8's ruling of 2026-11-30, the soundness fix of
+  // [t405-int-ctor-unnamed]): c() counts as unnamed only where no sentence of the theory mentions c,
+  // apart from c's own declaration and its one-value sentence. Until then the test was equatedSym, c
+  // heading an equation's left side (section 3, equatedOf), which misses a sentence that names c's
+  // value with c elsewhere: \equals(5, c()) (c on the right side), \in(c(), 5) or an equation under a
+  // premise that applies c (c inside a predicate), inj{N, M}(c()) = .. (c under an injection). Each
+  // of those may fix which integer c() is, and then the sum is that integer plus n, a value the text
+  // names, not the unnamed application. kore.k does not read what each such sentence says of c, so
+  // where any sentence mentions c the reading is not taken and the ticket stands (the sound side).
+  //   The test (mentionedOf, read once over the theory in ctxWith): every symbol that a
+  // stated axiom applies anywhere in its pattern (symsIn: below every connective, quantifier,
+  // predicate and injection), simplification axioms among them, is mentioned. Only c's own one-value
+  // sentence is set aside: the symbols factOf reads a one-value fact of from the sentence (its
+  // functional axiom \exists(V, \equals(V, c())), section 3), which states that c() is one element
+  // and fixes no pattern that element equals (section 3, "the decided defaults", the criterion's
+  // last paragraph); its arguments, distinct variables, apply nothing. The declaration is no axiom.
+  //   What the theory is here: its stated axioms (<stated>: every axiom but a rewrite, errata left
+  // out, aliases expanded). A rewrite axiom is no sentence that names a value: it is a rule of the
+  // step (section "axiom kinds", kk:t02-step-successors [ruling.kore] (2)), and a step whose right
+  // side has no value blocks (kk:t03-applied-rule-blocks's decided default applied-blocks), so the
+  // rule constrains no model's c. A claim is no axiom (kk:t692-claim-sentence (2)). So a run whose
+  // own rule applies c, as go => k(plus(c(), 1)) does, leaves c unmentioned.
+  //   The facts carry the complement (unmentionedSym(F) for each declared F no stated axiom
+  // mentions), so a Facts built anywhere without these items reads every constant as mentioned: the
+  // ticket, never an unnamed value by omission.
+  syntax EqItem ::= unmentionedSym(KoreSymbolId) [symbol(unmentionedSym)]
+  syntax Set ::= unmentionedOf(List, Set)   [function, total, symbol(unmentionedOf)]   // the symbols to visit, the mentioned ones
+               | mentionedOf(List)          [function, total, symbol(mentionedOf)]     // stated
+               | mentionedBy(KorePattern)   [function, total, symbol(mentionedBy)]
+               | oneValueFu(Facts)          [function, total, symbol(oneValueFu)]
+  rule unmentionedOf(.List, _) => .Set
+  rule unmentionedOf(ListItem(F:KoreSymbolId) L, M) => #if F in M #then .Set #else SetItem(unmentionedSym(F)) #fi |Set unmentionedOf(L, M)
+  rule unmentionedOf(ListItem(_) L, M) => unmentionedOf(L, M) [owise]
+  rule mentionedOf(.List) => .Set
+  rule mentionedOf(ListItem(stated(_, P:KorePattern, _)) L) => mentionedBy(P) |Set mentionedOf(L)
+  rule mentionedOf(ListItem(_) L) => mentionedOf(L) [owise]
+  rule [t405-int-ctor-mentioned]: mentionedBy(P:KorePattern) => symsIn(P) -Set oneValueFu(factOf(noFacts(), P))
+  rule oneValueFu(facts(Fu, _, _, _, _)) => Fu
   rule unnTotal(false, hargsUnnTwo) => hargsNoDv   // INT.add's one value not stated: ADD-ARG, as at one
   rule hookBy(true, _, _, hargsUnnTwo) => evStop(unsupported(ticketAddTwoUnn()))
   rule keqUnnBy(true, noWhy, undecided(A:Answer)) => hargsUnnKeq(A) requires unnLeafAnswer(A)
