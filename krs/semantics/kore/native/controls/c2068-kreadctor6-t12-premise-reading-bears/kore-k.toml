@@ -51,14 +51,22 @@
 #   \equals(X, f()) (rule [t12-ctor-equation-read], its \forall form). At the start the match of k(X)
 #   against k(b) binds X to b, and the premise asks for f()'s value: f has no equation, no fact and no
 #   unread sentence, so the value is t13's rest, a residual whose definedness no reading fixes (rule
-#   [t13-rest]; residual), a request for a reading of pResid(f()) (read from those rules and apply's
-#   guard, not measured apart). The mutation t12-ctor-equation-undecided-stops-taken answers
-#   unsupported("KK-WAVE0-L3-UNSTATED") here as kore.k does, and so also on this text without its
-#   rewrite axiom, where no split is reached and kore.k ends {k(b)} (krust krun of both kcompiles and
-#   answer.ts, READCTOR6); that it stops on the request and forks on it, f() then the residual itself
-#   (apply) and the premise b = f() undecided, is argued from those rules, not measured: a premise
-#   undecided from the start would answer the same. So k(b) stands (rule
-#   [t12-ctor-equation-undecided]), and the step rests on whether k(b) is k(a)'s element, on which the
+#   [t13-rest]; residual), a request for a reading of pResid(f()). That the premise's answer reaching the
+#   stand is that request is measured (READCTOR7, k-rust-a8's ruling (a) of 2026-11-30): in a scratch
+#   copy of kore.k whose rule [t12-ctor-equation-undecided] answers the marker
+#   unsupported("KK-PROBE-ISNEEDS") where its reason is a request (isNeeds) and whose rule
+#   [t423-condnf-unread] passes over every unread sentence, one kcompile, krust krun and answer.ts
+#   --expect give the marker here, and at native/controls/c2066-kreadctor6-t12-premise-unevaluated-decides
+#   and native/controls/c2067-kreadctor6-t12-premise-ticket-decides, whose premises stop otherwise on the
+#   same symbols, the two-final list holding k(b), which answer.ts --expect finds equal to this control's
+#   [default_end]: where the gate passes, the term standing gives the list below. The probe was not
+#   committed. kore.k's stand takes the request as it takes a stop, so kore.k does not fork on it here.
+#   The mutation t12-ctor-equation-undecided-stops-taken answers unsupported("KK-WAVE0-L3-UNSTATED")
+#   here as kore.k does, and so also on this text without its rewrite axiom, where no split is reached and
+#   kore.k ends {k(b)} (krust krun of both kcompiles and answer.ts, READCTOR6); that it forks on the
+#   request it passes up, f() then the residual itself (apply) and the premise b = f() undecided, is
+#   argued from those rules, not measured: a premise undecided from the start would answer the same. So
+#   k(b) stands (rule [t12-ctor-equation-undecided]), and the step rests on whether k(b) is k(a)'s element, on which the
 #   equation bears and which kore.k does not derive. The split gate counts the equation among the
 #   unread, and it applies k and a of the split's left side (rules [t423-condnf-ctor-combined] and
 #   [t423-condnf-unread]), so kore.k keeps the ticket there: unsupported("KK-WAVE0-L3-UNSTATED"), which

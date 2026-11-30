@@ -402,7 +402,13 @@ reason = "k(a) = e makes the start e k(a)'s element, so it steps to c, and wheth
 # t12-ctor-equation-undecided-stops-taken answers the stop's own reason, KK-EQ-S1, at c2066 and c2067
 # instead, and KK-WAVE0-L3-UNSTATED at c2068 as kore.k does (krust krun of both kcompiles and
 # answer.ts, READCTOR6); that it forks there on the request, f() then the residual itself and the
-# premise undecided, is argued from rules t13-rest, residual and apply, not measured.
+# premise undecided, is argued from rules t13-rest, residual and apply, not measured. That the answer
+# reaching kore.k's stand at c2068 is the request is measured (READCTOR7: a probe kcompile whose stand
+# answers a marker at a request and whose gate passes over unread sentences answers the marker at
+# c2068, and at c2066 and c2067 the list equal to c2068's default end; c2068's end.toml). READCTOR7
+# (k-rust-a8's ruling (b)): a premise whose evaluation finds no model is no stop, and the no model is
+# the answer (rule t12-ctor-equation-no-model); c2069, no rewrite axiom, so no split and no waiver,
+# kills t12-ctor-equation-no-model-stands-taken ({k(b)} against nomodel).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c2066-kreadctor6-t12-premise-unevaluated-decides/kore-k.toml"
