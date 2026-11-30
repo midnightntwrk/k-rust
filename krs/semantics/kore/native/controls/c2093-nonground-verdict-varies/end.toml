@@ -41,9 +41,10 @@ native/controls/c2094-nonground-cycle-hooked-sort and c1990-cutvar-var-cut-steps
 [default_end] is the list, under t400's decided default one-value.
 What this control tells. A reader that refutes every pair of different non-ground subterms gives
 {other}, an end the valuation y = z denies; one that matches them gives {found}, which every other
-valuation denies. kore.k does not build an end whose verdict varies by valuation (native/kore.k
-section 4b) and answers the ticket of the non-ground start, KK-WAVE0-S2-NONGROUND, under FLOW.toml's
-expectation waiver, not the ruled end.
+valuation denies. Before NONGROUND2 kore.k built no end whose verdict varies by valuation and
+answered the ticket of the non-ground start, KK-WAVE0-S2-NONGROUND (under FLOW.toml's expectation
+waiver, SMALL4); since then it splits on r1's verdict (native/kore.k section 4b, rule
+ng-split-verdict-varies) and answers the list.
 '''
 
 [[end]]

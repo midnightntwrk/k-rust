@@ -4235,7 +4235,7 @@ module KORE-NATIVE
                | selfVals(KorePattern, Map)      [function, total, symbol(selfVals)]
                | selfValsAll(KorePatterns, Map)  [function, total, symbol(selfValsAll)]
   rule startVals(P:KorePattern) => selfVals(P, .Map)
-  rule selfVals(`kore'ElemVar`(X:KoreId, S:KoreSort), M) => M [ `kore'ElemVar`(X, S) <- `kore'ElemVar`(X, S) ]
+  rule selfVals(`kore'ElemVar`(X:KoreId, S:KoreSort), M) => M:Map [ `kore'ElemVar`(X, S) <- `kore'ElemVar`(X, S) ]
   rule selfVals(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), M) => selfValsAll(Ps, M)
   rule selfVals(_, M) => M [owise]   // ngStart admits no other form that holds a variable
   rule selfValsAll(.KorePatterns, M) => M
