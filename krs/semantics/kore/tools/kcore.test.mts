@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { respond } from "./kcore.mts";
+import { NoAnswer, respond } from "./kcore.mts";
 
 const protocol = "kink-implementation/6";
 const request = { protocol, inputs: {
@@ -48,9 +49,34 @@ if (JSON.stringify(args) === '["oracle","--readings"]') {
 `);
 }
 
-test("final forwards the oracle's readings and passes all four native inputs verbatim by path", async () => {
-  oracle({ oracle: true });
-  expect(await respond(request, options)).toEqual({ end: "final", readings });
+// An accepting run needs the binding for its answer cell, so on a host without one it is
+// unavailable; that it is, and not could-not-apply, shows the four inputs arrived verbatim.
+test("an accepting run passes all four native inputs verbatim by path and needs the binding", async () => {
+  oracle({ oracle: true, N: [], U: [] });
+  expect(await respond(request, { ...options, binding: join(dir, "no-binding.node") })).toMatchObject({
+    end: "unavailable", reason: expect.stringContaining("KORE_K_BINDING"), readings: mode,
+  });
+});
+
+for (const [label, fields] of Object.entries({ "no N": { U: [] }, "an N of no texts": { N: [1], U: [] }, "no U": { N: [] } })) {
+  test(`an accepting run with ${label} gives no answer cell`, async () => {
+    oracle({ oracle: true, ...fields });
+    expect(await respond(request, options)).toMatchObject({ end: "could-not-apply", readings: mode });
+  });
+}
+
+test("a blocked configuration without applied-blocks leaves the end unshown, before any binding", async () => {
+  oracle({ oracle: true, N: [], U: ["blocked configuration"] });
+  expect(await respond(request, { ...options, binding: join(dir, "no-binding.node") })).toMatchObject({
+    end: "could-not-apply", reason: expect.stringContaining("kk:t03-applied-rule-blocks#applied-blocks"), readings: mode,
+  });
+});
+
+test("a refusal needs no binding", async () => {
+  oracle({ refusal: "illSortedApplication", refusal_kind: "no-meaning" });
+  expect(await respond(request, { ...options, binding: join(dir, "no-binding.node") })).toEqual({
+    end: "rejected", refused: { end: "answerRefused" }, message: "KCore: reader diagnostic", readings,
+  });
 });
 
 for (const [refusal, kind] of [
@@ -153,7 +179,10 @@ if (!hasOracle) {
   console.warn(`Skipping live oracle tests: ${reason}`);
 }
 for (const [document, expected] of [
-  ["texts/t410-two-priority-attributes/kore-k.toml", { refusal: "preludeDiffers", refusal_kind: "unsupported", ticket: '"kcore:preludeDiffers"' }],
+  // KCore reads an import-free single-module text through its own declarations (KREADSCOPE1, 28bf862e53),
+  // so t410 is no longer refused for its prelude but for its scoped axiom attribute.
+  ["texts/t410-two-priority-attributes/kore-k.toml", { refusal: "unaccounted", refusal_kind: "unsupported",
+    detail: expect.stringContaining("scoped axiom attributes"), ticket: '"kcore:unaccounted"' }],
   ["texts/t412-ill-sorted-application/kore-k.toml", { refusal: "illSortedApplication", refusal_kind: "no-meaning" }],
   ["native/controls/c82-mainmod-t462-module-absent/kore-k.toml", { reason: expect.stringContaining("requested T462-NO-SUCH-MODULE") }],
   ["native/controls/c75-dd-t03-applied-blocks/kore-k.t03-applied-rule-blocks.applied-blocks.toml", { reason: expect.stringContaining("READINGS") }],
@@ -174,6 +203,91 @@ for (const [document, expected] of [
     if (!("ticket" in expected)) expect(record).not.toHaveProperty("ticket");
   }, 60_000); // These cases run the real Lean oracle.
 }
+
+// The answer cell of an accepting run, from a fixture of KCore's output: kcore.fixtures/c29-oracle.json
+// is `kcore oracle --native` of native/controls/c29-h0-int-add (KCore 445f630d51), whose one final
+// kore.k's document states. The request is c29's; each other N is made of whole texts of the
+// fixture and of c29's or c470's start, passed through unread. Needs KORE_K_BINDING and
+// KORE_K_KRUST_DEFINITION, as the adapter does; every comparison is the binding's.
+const bindingPath = process.env.KORE_K_BINDING && resolve(process.env.KORE_K_BINDING);
+const koreK = process.env.KORE_K_KRUST_DEFINITION && resolve(process.env.KORE_K_KRUST_DEFINITION);
+const hasBinding = Boolean(bindingPath && existsSync(bindingPath) && koreK && existsSync(join(koreK, "definition.kore")));
+if (!hasBinding) console.warn("Skipping the answer-cell fixture tests: set KORE_K_BINDING and KORE_K_KRUST_DEFINITION");
+const controls = resolve(import.meta.dir, "../native/controls");
+const c29Dir = join(controls, "c29-h0-int-add");
+const c29Doc = Bun.TOML.parse(readFileSync(join(c29Dir, "kore-k.toml"), "utf8")) as {
+  inputs: { DEF: { $file: string }; PGM: { $file: string }; MODULE: string; READINGS: string };
+  expect: { ends: { cells: { answer: string } }[] };
+};
+const c29Request = { protocol, inputs: {
+  DEF: { $text: readFileSync(join(c29Dir, c29Doc.inputs.DEF.$file), "utf8") },
+  PGM: { $text: readFileSync(join(c29Dir, c29Doc.inputs.PGM.$file), "utf8") },
+  MODULE: { $text: c29Doc.inputs.MODULE }, READINGS: { $text: c29Doc.inputs.READINGS },
+} };
+const fixture = JSON.parse(readFileSync(join(import.meta.dir, "kcore.fixtures/c29-oracle.json"), "utf8")) as Record<string, unknown> & { N: string[]; readings: string[] };
+const [c29Final] = fixture.N;
+const c29Start = c29Request.inputs.PGM.$text;
+const c470Start = readFileSync(join(controls, "c470-inj-same-sort-not-identity/start.kore"), "utf8");
+
+// A KCore that answers every native request with `record`, its definition the staged DEF.
+function recorded(record: Record<string, unknown>) {
+  writeFileSync(join(dir, "record.json"), JSON.stringify(record));
+  executable(`#!/usr/bin/env bun
+const args = process.argv.slice(2);
+if (JSON.stringify(args) === '["oracle","--readings"]') {
+  console.log(JSON.stringify(${JSON.stringify({ readings: mode })}));
+} else {
+  const record = await Bun.file(${JSON.stringify(join(dir, "record.json"))}).json();
+  console.log(JSON.stringify({ ...record, definition: args[2] }));
+}
+`);
+}
+
+function answerCell(record: Record<string, unknown>) {
+  recorded(record);
+  return respond(c29Request, options).then((answer) => {
+    expect(answer).toMatchObject({ end: "final", readings: record.readings });
+    return (answer as { cells: { answer: string } }).cells.answer;
+  });
+}
+
+describe.skipIf(!hasBinding)("the answer cell of an accepting run", () => {
+  const binding = hasBinding ? createRequire(import.meta.url)(bindingPath!) as {
+    parseKastNative(source: string): { json: string };
+    kastApplyNative(label: string, args: string[]): string;
+    kastFirstDifferenceNative(left: string, right: string): number[] | null;
+  } : undefined!;
+  const same = (left: string, right: string) =>
+    binding.kastFirstDifferenceNative(binding.parseKastNative(left).json, binding.parseKastNative(right).json) === null;
+
+  test("KCore's finals are the answer cell kore.k's document states", async () => {
+    expect(same(await answerCell(fixture), c29Doc.expect.ends[0].cells.answer)).toBe(true);
+  }, 30_000);
+
+  test("several finals are one Set, in either order, and a final reached twice is held once", async () => {
+    const one = await answerCell(fixture);
+    const two = await answerCell({ ...fixture, N: [c29Final, c29Start] });
+    expect(same(two, await answerCell({ ...fixture, N: [c29Start, c29Final] }))).toBe(true);
+    expect(same(two, one)).toBe(false);
+    expect(same(await answerCell({ ...fixture, N: [c29Final, c29Final] }), one)).toBe(true);
+  }, 30_000);
+
+  test("an accepted start with no value has no final", async () => {
+    const empty = await answerCell({ ...fixture, N: [], input_value: false, reached: 0, configurations: [] });
+    const done = binding.kastApplyNative("done", [binding.kastApplyNative(".Set", [])]);
+    expect(binding.kastFirstDifferenceNative(binding.parseKastNative(empty).json, done)).toBeNull();
+  }, 30_000);
+
+  test("under applied-blocks a blocked configuration is no final", async () => {
+    const blocked = { ...fixture, U: [c29Start], readings: [...fixture.readings, "kk:t03-applied-rule-blocks#applied-blocks"].sort() };
+    expect(same(await answerCell(blocked), c29Doc.expect.ends[0].cells.answer)).toBe(true);
+  }, 30_000);
+
+  test("a final that does not read against MODULE is no answer", async () => {
+    recorded({ ...fixture, N: [c470Start] });
+    await expect(respond(c29Request, options)).rejects.toThrow(NoAnswer);
+  }, 30_000);
+});
 
 test.skipIf(!hasOracle)("oracle --readings covers the registry and names catalogue readings", async () => {
   const proc = Bun.spawn([configuredOracle!, "oracle", "--readings"], { stdout: "pipe" });

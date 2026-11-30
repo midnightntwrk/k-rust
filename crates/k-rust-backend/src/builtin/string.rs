@@ -902,12 +902,12 @@ fn token_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// that `"07"` at a sort hooked `INT.Int` is the integer 7. The payload is stored in the encoding
 /// of the sort's KORE name, as every KORE reader stores it (`LiteralEncoding::of_domain_value`).
 ///
-/// A text that names no element of the sort has no value the definition gives: the application
-/// of a `total` declaration has a value the definition does not determine (`Unspecified`), and
-/// that of a partial one is undefined (`\bottom`). A text that names an element whose canonical
-/// text is beyond a bound of k-rust is the resource refusal whatever the declaration's
-/// totality, never `\bottom`. Without the declarations of a definition, or at a sort without
-/// domain values, the result sort has no kind, and the application is not evaluated.
+/// A text that names no element of the sort is the open point string-to-token-no-element
+/// (kk:t529-string2token-hooked-sort), read at [`names_no_element`]. A text that names an
+/// element whose canonical text is beyond a bound of k-rust is the resource refusal whatever the
+/// declaration's totality, never `\bottom`. Without the declarations of a definition, or at a
+/// sort without domain values, the result sort has no kind, and the application is not
+/// evaluated.
 fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResult<BuiltinResult> {
     expect_arity("STRING.string2token", arguments, 1)?;
     let Some(text) = read_string(&arguments[0]) else {
@@ -916,32 +916,7 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
     let (Some(result_sort), Some(facts)) = (declaration.result_sort, declaration.facts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let names_no_element = || {
-        Ok(if declaration.total {
-            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                detail: format!(
-                    "String2Token of {}: the text names no element of {}",
-                    described_text(text),
-                    externalize::sort(result_sort)
-                ),
-                // The declaration is `total`: the application has a value of the result sort in
-                // every model of the definition, which only leaves open which one, so its
-                // `\ceil` holds. Its one argument is a literal here (`read_string` above), so
-                // every argument is defined: no residual argument reaches this site.
-                defined: true,
-                defined_at_defined_arguments: true,
-                point: None,
-            })
-        } else {
-            // Scoped (GAP K2): the text describes the conversion only at `Id` ("Convert a
-            // `String` to an `Id` with the specified name", `domains.md`, "Program identifiers")
-            // and `KVar`, sorts whose tokens are every text, so it reads a text that names an
-            // element of the sort; a text that names none, at a sort whose kind restricts its
-            // texts, is an input the description does not cover, and nothing there excludes a
-            // value.
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
-        })
-    };
+    let names_no_element = || names_no_element(&arguments[0], declaration.total);
     let Some(kind) = facts.domain_kind(result_sort) else {
         // A closed sort with domain values and no kind is a sort hooked `MINT.MInt` that names no
         // width, so no text is a literal of it. A sort whose argument is still a sort variable
@@ -1002,6 +977,50 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
             },
         )),
     }
+}
+
+/// `String2Token(S)` where `S` (held by `at`) names no element of the application's result
+/// sort: the open point string-to-token-no-element (kk:t529-string2token-hooked-sort). The sort
+/// has a hook here: at a sort with no hook every text is a token of it
+/// (kk:t443-hookless-token-beyond-regex), so no text reaches this site there. The sites are a
+/// text off the literals of the kind the sort's hook gives (`"abc"` at a sort hooked `INT.Int`),
+/// a code point above U+00FF at a sort hooked `BYTES.Bytes`, and any text at a closed sort hooked
+/// `MINT.MInt` that names no width, which has no literal (whether such a sort has elements at all
+/// is mint-sort-without-width's, a row not read here).
+///
+/// The default `unnamed-element` states that the application of a `total` declaration is one
+/// element of the sort that no sentence names, and no rule may assume which: krust computes none,
+/// so its answer is the application left unevaluated, defined, naming the point
+/// ([`Stated::Nothing`], whose outcome is defined exactly where the symbol is declared `total`
+/// and every argument is, `super::at_open_point`; the one argument is a literal here). A text
+/// that names an element (`"07"` at `INT.Int`, which is 7) never reaches this site, so the
+/// reading changes no value krust computes.
+///
+/// What the reading does not cover: it rests on the declaration's `total` (the entry's three
+/// sentences meet only there), and a partial declaration states no value. There no sentence
+/// excludes `\bottom` or any element, and the reading names neither, so the application is left
+/// unevaluated with its definedness unknown, as a proof route left it before the row (an
+/// execution then took k-rust's `\bottom`, an `outside-domain` value, which no reading names
+/// now). The point is still asked there, since the readings differ there too: `no-model`'s token
+/// is no element, so the application has no value, while `unnamed-element` leaves it open.
+///
+/// A default-mode run takes `unnamed-element` and records it; a strict run stops there; work
+/// that must hold in every reading leaves the application unevaluated, taking no reading. The
+/// answer is settled before the point is asked (every refusal of [`string_to_token`] is decided
+/// first), so nothing asked here is undone. Under `no-model` or `rest`, named for a run, krust
+/// computes nothing here (`None`).
+fn names_no_element(at: &Term, total: bool) -> HookResult<BuiltinResult> {
+    use crate::open_point::{OpenPoint, UNNAMED_ELEMENT, chosen_reading};
+    debug_assert_eq!(
+        total,
+        super::declared_total(),
+        "String2Token's declaration is the application's"
+    );
+    let point = OpenPoint::STRING_TO_TOKEN_NO_ELEMENT;
+    let reading = chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == UNNAMED_ELEMENT).then_some(Stated::Nothing)
+    })
 }
 
 /// A string operand as a message shows it: quoted when it is short, otherwise by its length.

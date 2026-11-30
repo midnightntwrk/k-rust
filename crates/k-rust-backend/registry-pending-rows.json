@@ -8,10 +8,6 @@
     "point": "String2Base and Base2String at a radix outside 2..36, or digits off the radix's syntax"
   },
   {
-    "name": "string-to-token-no-element",
-    "point": "String2Token of a text that names no element of the sort"
-  },
-  {
     "name": "decode-bytes-undecodable",
     "point": "decodeBytes of a byte sequence its encoding does not decode"
   },

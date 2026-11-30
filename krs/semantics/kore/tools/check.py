@@ -56,9 +56,8 @@ Beside the four causes, every run reports the coverage of the readings (k-rust-a
 from TOML alone. A default reading (its point's [default] reading; a policy default's picks are no
 one reading's default) is covered-by-default iff (i) a row of native/DEFAULTS.toml, the kore.k
 choice rule that implements it, cites it: its entry, parameter, point and reading id, agreeing with
-the registry's decided row and the entry's [default], or the registry row alone where it departs
-from a settled entry's text (PREMCHECK; native/tools/defaults.ts checks through the napi binding
-that the row's rule labels are kore.k's), and (ii) every other reading of
+the registry's decided row and the entry's [default] (PREMCHECK; native/tools/defaults.ts checks
+through the napi binding that the row's rule labels are kore.k's), and (ii) every other reading of
 its point has a mutant of native/MUTATIONS.toml that takes it and that native/kink.lock records
 killed, with a killer. A policy default (a8, graph v79) covers its picks together iff a policy row
 of DEFAULTS.toml cites it (its policy and picks the registry row's and the entry's [default]'s),
@@ -114,9 +113,7 @@ apart, covered iff killed. A READINGS.toml row covers nothing. A reading alias (
 2026-11-28) keeps its own id, and its status is exactly its target's, passed through from the
 report; no record or behind-ticket row is of an alias.
   premcheck  a DEFAULTS.toml row of the wrong form, disagreeing with the registry or the entry, or
-             naming a control directory that does not exist, fails the run (at a settled entry
-             whose decided registry row departs from its text, the entry has no [default] and the
-             row agrees with the registry row alone); a decided registry row
+             naming a control directory that does not exist, fails the run; a decided registry row
              (of a default or a policy) that no row cites is reported. A row whose parameter no
              registry row has and krust's PENDING_ROWS lists (read from the registry cause's source
              below) is reported as pending: not a fault, and no citation, so its default stays
@@ -210,7 +207,6 @@ import sys
 import tempfile
 import time
 import tomllib
-from collections.abc import Mapping
 
 PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -314,6 +310,11 @@ READING_VALUES = ('some', 'none', 'some-or-none', 'not-a-value', 'nomodel')
 # a [[reading]]'s kore holds end alone, [reading.kore.end]: the end of the written KORE under the
 # reading, of the forms of [ruling.kore].end (SCHEMA.md, section 2.3, "The end under a reading")
 READING_KORE_KEYS = {'end'}
+# beside an open [reading.kore.end], a reading's kore may also hold default_end: the end under the
+# reading and the decided defaults of the ids its end leaves open, of [ruling.kore.default_end]'s
+# form, read against the reading's open end (SCHEMA.md 2.3, "The default-mode end under a reading";
+# k-rust-a8's ruling, 2026-11-30). A case alias's kore stays end alone (alias_nomodel_end).
+READING_KORE_DEFAULT_KEYS = READING_KORE_KEYS | {'default_end'}
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
 END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
@@ -349,17 +350,14 @@ PENDING_ROWS = os.path.join('crates', 'k-rust-backend', 'registry-pending-rows.j
 PENDING_SOURCE = "krust's PENDING_ROWS"
 # the status of a registry row: only a decided one has a default or a policy
 OPEN_POINT_STATUSES = ('decided', 'undecided')
-# a departure row (kind = "depart", a8, 2026-11-28): the decision departs from the text, and rest,
-# the decision's reserved outcome, may be its default or a pick with no [[reading]] of that name.
-# Its columns are the registry's form, checked by KCore's kkids (reg-columns, reg-source,
-# reg-relation, reg-mutant and the rest), not here. At a settled entry the decided row stands with
-# no [default] (a8, 2026-11-28): the row carries the decision, and its text column cites the
-# entry's settled [ruling]; that the column's evidence is this entry's entry.toml is checked here
-# (settled_depart_faults), what its line holds by no tool.
+# a departure row (kind = "depart", a8, 2026-11-28): the decision departs from the text. Its default
+# or picks are readings of the entry as at any row, rest included (READNAME, a8, 2026-11-30,
+# registry_reading_faults). Its columns are the registry's form, checked by KCore's kkids
+# (reg-columns, reg-source, reg-relation, reg-mutant and the rest), not here. A departure decides
+# an unsettled entry only, as every row does: a settled entry is the judgement that its construct
+# has one meaning, and a row departing from it would be the decision contradicting itself (a8,
+# 2026-11-30, which removed the settled departure of 2026-11-28).
 DEPART = 'depart'
-REST = 'rest'
-TEXT_SOURCE = 'text'
-ENTRY_FILE = 'entry.toml'
 
 
 def sha(path):
@@ -429,12 +427,10 @@ def basis_faults(basis, where):
     return out
 
 
-def schema_faults(entry, directory, index, parameters=None, family_required=False, departs=frozenset()):
+def schema_faults(entry, directory, index, parameters=None, family_required=False):
     """The schema faults of a parsed entry.toml; `index` gives the status of every entry by id,
-    `parameters`, where given, the ids of the entries whose [default] names each parameter,
-    `family_required` whether a missing `family` is a fault (families_required), and `departs` the
-    names a default may give with no [[reading]] by the pairing key of each of the entry's departure
-    rows (depart_names), or those keys alone (depart_keys), at each of which rest is such a name."""
+    `parameters`, where given, the ids of the entries whose [default] names each parameter, and
+    `family_required` whether a missing `family` is a fault (families_required)."""
     out = []
     cid = os.path.basename(directory)
     kind = entry.get('kind')
@@ -508,14 +504,14 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
         return out + ['reading and disposition are arrays of tables']
     names = [r.get('name') for r in readings]
     if 'default' in entry:
-        out += defaults_faults(entry['default'], names, status, departs)
+        out += defaults_faults(entry['default'], names, status)
         for default in defaults_of(entry):
             parameter = default.get('parameter')
             others = [i for i in (parameters or {}).get(parameter, []) if i != cid]
             if others:
                 out.append(f'default.parameter {parameter} is also the parameter of '
                            + ', '.join(f'kk:{i}' for i in sorted(set(others))) + ': a parameter names one entry')
-    out += points_faults(entry, departs)
+    out += points_faults(entry)
 
     seen = set()
     for i, d in enumerate(dispositions):
@@ -1003,15 +999,13 @@ def alias_registry_faults(entry, rows):
     return out
 
 
-def points_faults(entry, departs=frozenset()):
+def points_faults(entry):
     """The faults of the entry's [[reading]] points against the entry alone (SCHEMA.md, section 2.4,
     "Several points"): at an entry of several points every reading has points (k-rust-a8,
     2026-11-28), and each points a non-empty list of descriptive names, each once; none beside a
     [default], the form of an entry of one point; and each [[default]] table's reading, or each of
-    its picks, a reading of the table's point, one whose points name it. At a point of `departs`
-    (depart_names, or depart_keys) rest is the decision's reserved outcome and needs no reading
-    there, so such a point may be one no reading names (a8, 2026-11-28; departure_allows). That each
-    name of points is a point a [[default]] table or a registry row of the entry declares is
+    its picks, a reading of the table's point, one whose points name it, rest included (READNAME,
+    a8, 2026-11-30). That each name of points is a point a [[default]] table or a registry row of the entry declares is
     open_point_faults'."""
     readings = entry.get('reading')
     if not isinstance(readings, list):
@@ -1047,31 +1041,26 @@ def points_faults(entry, departs=frozenset()):
                 named = [default['reading']]
             else:
                 named = default['picks'] if is_texts(default.get('picks')) else []
-            allowed = departure_allows(departs, point)
             for name in named:
-                if name not in own and name not in allowed:
+                if name not in own:
                     out.append(f'default[{i}]: {name!r} is no reading of point {point}, whose readings '
                                f'are those whose {POINTS} name it: {own!r}')
     return out
 
 
-def defaults_faults(value, names, status, departs=frozenset()):
+def defaults_faults(value, names, status):
     """The faults of the entry's default, of either form (SCHEMA.md, section 2.4): one [default]
     table with no point, or [[default]], a non-empty array of tables, each with a point, no two of
-    one point or of one parameter. A table whose pairing key (its point, none at [default]) is one
-    of `departs` (depart_names, or depart_keys) may give rest there with no [[reading]] of it."""
+    one point or of one parameter."""
     if isinstance(value, dict):
-        return default_faults(value, names, status, 'default', DEFAULT_KEYS,
-                              departure_of(departs, None))
+        return default_faults(value, names, status, 'default', DEFAULT_KEYS)
     if not isinstance(value, list) or not value:
         return ['default is a table, [default], or a non-empty array of tables, [[default]]']
     out = []
     points, parameters = {}, {}
     for i, default in enumerate(value):
         where = f'default[{i}]'
-        key = default.get(POINT) if isinstance(default, dict) and is_text(default.get(POINT)) else None
-        depart = departure_of(departs, key) if key is not None else None
-        out += default_faults(default, names, status, where, POINT_DEFAULT_KEYS, depart)
+        out += default_faults(default, names, status, where, POINT_DEFAULT_KEYS)
         if not isinstance(default, dict):
             continue
         point = default.get(POINT)
@@ -1092,26 +1081,16 @@ def defaults_faults(value, names, status, departs=frozenset()):
     return out
 
 
-def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS, depart=None):
+def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS):
     """The faults of [default], or of one table of [[default]] at `where` (SCHEMA.md, section 2.4),
     against the entry alone: its fields, exactly one of reading and policy, picks with a policy
-    only, every name it gives one of the entry's [[reading]] names, and an unsettled entry. Where
-    `depart` is not None, the table pairs with a departure row of the registry, and `depart` is the
-    names it may give with no [[reading]] (departure_of): rest alone, the decision's reserved outcome
-    (a8, 2026-11-28; KCore's rel61, 2026-11-30, removed the implementation's alternative); True
-    stands for rest too. Agreement with KCore's registry is
-    open_point_faults'. A [[default]] table's point is defaults_faults'."""
+    only, every name it gives one of the entry's [[reading]] names, and an unsettled entry. On a
+    departure row as on any other, rest included (READNAME, a8, 2026-11-30, which withdrew the
+    departure's rest with no reading of 2026-11-28). Agreement with KCore's registry is
+    open_point_faults', and the registry's own names registry_reading_faults'. A [[default]]
+    table's point is defaults_faults'."""
     if not isinstance(default, dict):
         return [f'{where} is not a table']
-    if depart is True:
-        depart = frozenset({REST})
-    elif depart is False:
-        depart = None
-    readings = set(names)
-    if depart is not None:
-        names = list(names) + sorted(set(depart) - readings)
-    # why a name that is no [[reading]] is refused on a departure, where some such names pass
-    unread = '' if depart is None else ', and not rest'
     out = [f'unknown field {where}.{k}' for k in sorted(set(default) - keys)]
     if status != 'unsettled':
         out.append(f'{where} stands at an unsettled entry only: a settled entry leaves no point open')
@@ -1122,8 +1101,7 @@ def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS, d
         out.append(f'{where} has exactly one of reading and policy')
     if 'reading' in default:
         if not is_text(default['reading']) or default['reading'] not in names:
-            out.append(f'{where}.reading {default["reading"]!r} is no [[reading]] of the entry'
-                       + unread)
+            out.append(f'{where}.reading {default["reading"]!r} is no [[reading]] of the entry')
         if 'picks' in default:
             out.append(f'{where}.picks stands with policy only')
     if 'policy' in default:
@@ -1135,7 +1113,7 @@ def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS, d
         else:
             for p in picks:
                 if p not in names:
-                    out.append(f'{where}.picks: {p!r} is no [[reading]] of the entry' + unread)
+                    out.append(f'{where}.picks: {p!r} is no [[reading]] of the entry')
     if default.get('decided_by') != DECIDED_BY:
         out.append(f'{where}.decided_by is "{DECIDED_BY}", who decides a default')
     if not is_text(default.get('reason')):
@@ -1280,9 +1258,7 @@ def open_point_faults(entry, rows, pending=None):
     a [[default]] table is paired with the row of this entry whose point is the table's. A row
     paired so gives the parameter's name, its point, its default (the reading) or its policy and
     picks; only a decided row gives a default, and every decided row of this entry is paired with
-    a table of the entry, but a departure row at a settled entry with no default: there the row
-    carries the decision, departing from the settled text, which its text column cites
-    (settled_depart_faults; a8, 2026-11-28). A table that no row pairs with is no fault where its
+    a table of the entry, a departure row as any other. A table that no row pairs with is no fault where its
     parameter waits on a pending row (pending_parameters; `pending` is krust's PENDING_ROWS names,
     None where not read)."""
     own = f'kk:{entry.get("id")}'
@@ -1307,8 +1283,6 @@ def open_point_faults(entry, rows, pending=None):
         return f'[[default]] table of point {key}' if key is not None else '[default]'
 
     out = []
-    ruling = entry.get('ruling')
-    settled = isinstance(ruling, dict) and ruling.get('status') == 'settled'
     waiting = set(pending_parameters(entry, rows, pending))
     names = {r.get('name') for r in rows if is_text(r.get('name'))}
     keys_of_tables = []
@@ -1340,9 +1314,7 @@ def open_point_faults(entry, rows, pending=None):
         row = at[0]
         if row.get('status') != 'decided' or key in keys_of_tables:
             continue
-        if not tables and row.get('kind') == DEPART and settled:
-            out += settled_depart_faults(entry, row)
-        elif not tables:
+        if not tables:
             out.append(f'the registry decides parameter {row.get("name")}{of(key)} of this entry, '
                        'which has no default')
         elif several and key is None:
@@ -1369,37 +1341,6 @@ def open_point_faults(entry, rows, pending=None):
     return out
 
 
-def settled_depart_faults(entry, row):
-    """The faults of a decided departure row at a settled entry with no default (a8, 2026-11-28):
-    the row carries the decision, which departs from the entry's settled [ruling], and its text
-    column cites that ruling, so the evidence of its column of source "text" is this entry's
-    entry.toml (`<id>/entry.toml`, a :line aside). What the cited line holds, the settled statement,
-    no tool checks; the columns' form is kkids'."""
-    columns = row.get('columns')
-    texts = [c for c in (columns if isinstance(columns, list) else [])
-             if isinstance(c, dict) and c.get('source') == TEXT_SOURCE]
-    own = f'{entry.get("id")}/{ENTRY_FILE}'
-    for column in texts:
-        evidence = column.get('evidence')
-        path = evidence.split(':', 1)[0] if is_text(evidence) else ''
-        if path == own or path.endswith('/' + own):
-            return []
-    return [f'the registry\'s departure {row.get("name")} decides this settled entry with no default, '
-            f'and its {TEXT_SOURCE} column cites no settled ruling of it: the evidence of a column of '
-            f'source {TEXT_SOURCE!r} is this entry\'s {own}']
-
-
-def settled_departure(entry, row):
-    """Whether the registry row `row` decides the entry as a departure from its settled text, the
-    form open_point_faults admits with no default: the entry is settled and has no [default] or
-    [[default]], and the row is decided, of kind "depart", with its text column citing this entry
-    (settled_depart_faults). PREMCHECK then reads the decision off the row alone (a8, 2026-11-28)."""
-    ruling = entry.get('ruling')
-    return (isinstance(ruling, dict) and ruling.get('status') == 'settled' and 'default' not in entry
-            and row.get('status') == 'decided' and row.get('kind') == DEPART
-            and not settled_depart_faults(entry, row))
-
-
 def default_end_registry_faults(entry, rows, pending=None):
     """The disagreements of [ruling.kore.default_end]'s readings with KCore's registry rows: each
     parameter is a decided row's name, and its reading the row's default, a pick of its policy, or
@@ -1410,17 +1351,32 @@ def default_end_registry_faults(entry, rows, pending=None):
     the entry."""
     kore = (entry.get('ruling') or {}).get('kore')
     value = kore.get('default_end') if isinstance(kore, dict) else None
-    readings = value.get(READINGS) if isinstance(value, dict) else None
-    if not isinstance(readings, dict):
-        return []
+    tables = [('default_end', value)]
+    # each [reading.kore.default_end] too (SCHEMA.md 2.3, "The default-mode end under a reading")
+    own_readings = entry.get('reading')
+    for r in own_readings if isinstance(own_readings, list) else []:
+        rkore = r.get('kore') if isinstance(r, dict) else None
+        if isinstance(rkore, dict) and 'default_end' in rkore:
+            tables.append((f'reading {r.get("name")}.kore.default_end', rkore['default_end']))
     named = {r.get('name'): r for r in rows}
+    out = []
+    for where, value in tables:
+        readings = value.get(READINGS) if isinstance(value, dict) else None
+        if isinstance(readings, dict):
+            out += registry_readings_faults(readings, named, pending, where)
+    return out
+
+
+def registry_readings_faults(readings, named, pending, where):
+    """The disagreements of one default-mode end's `readings` table, at `where`, with the registry
+    rows `named` by name (default_end_registry_faults)."""
     out = []
     for parameter, reading in sorted(readings.items()):
         row = named.get(parameter)
         if row is None and pending and parameter in pending:
             continue
         if row is None or row.get('status') != 'decided':
-            out.append(f'default_end.{READINGS}: the registry decides no parameter {parameter}'
+            out.append(f'{where}.{READINGS}: the registry decides no parameter {parameter}'
                        + (f', which is not in the registry and not pending ({PENDING_SOURCE})'
                           if row is None and pending is not None else ''))
             continue
@@ -1428,7 +1384,7 @@ def default_end_registry_faults(entry, rows, pending=None):
         allowed = [theirs] if theirs is not None else (row.get('picks') if is_texts(row.get('picks')) else [])
         policy = open_point_text(row, 'policy') if theirs is None and allowed else None
         if reading not in allowed and reading != policy:
-            out.append(f'default_end.{READINGS}: {parameter} = {reading!r}, where the registry\'s '
+            out.append(f'{where}.{READINGS}: {parameter} = {reading!r}, where the registry\'s '
                        + (f'default is {theirs!r}' if theirs is not None else f'picks are {allowed!r}')
                        + (f' and its policy {policy!r}' if policy is not None else ''))
     return out
@@ -1441,44 +1397,35 @@ def registry_paired(entry, rows):
     return any(r.get('entry') == own for r in rows)
 
 
-def depart_keys(entry, rows):
-    """The pairing keys of the entry's departure rows (DEPART): for each row whose entry is kk:<id>
-    and whose kind is "depart", its point, None where it has none (the key a [default], or a
-    [[default]] table of that point, pairs by in open_point_faults). Empty where there is no
-    registry, so that without one a default of rest needs a rest reading as any other name does."""
-    if rows is None:
-        return frozenset()
+def registry_reading_faults(entry, rows):
+    """The registry's names that are no reading of the entry (READNAME, a8, 2026-11-30): every
+    registry row whose entry is kk:<id>, of any kind and status, gives as its default, and as each
+    of its picks, one of the entry's [[reading]] names, an alias's included. A default names a
+    meaning the entry writes down, or kore.k would implement one nobody wrote; a departure row
+    (kind = "depart") is no exception, rest included, which the entry defines as a reading as it
+    defines any other (t13-fn-no-equation's rest). The entry's own [default] is default_faults'.
+    A settled entry has no reading, so no row's name is one of its readings. At an entry of several
+    points a row of a point names a reading of that point (readings_of_point; an alias stands at an
+    entry of one point only, alias_faults), as a [[default]] table does (points_faults)."""
     own = f'kk:{entry.get("id")}'
-    return frozenset(r.get(POINT) if is_text(r.get(POINT)) else None
-                     for r in rows if r.get('entry') == own and r.get('kind') == DEPART)
-
-
-def depart_names(entry, rows):
-    """The names a default may give with no [[reading]] of the entry, by the pairing key of each of
-    the entry's departure rows (depart_keys): rest alone, the decision's reserved outcome. No
-    alternative an implementation shows is admitted (KCore's rel61, a8, 2026-11-30: a default or a
-    pick is one of the entry's [[reading]] names, or, on a departure, rest). Empty where there is
-    no registry."""
-    if rows is None:
-        return {}
-    return {key: frozenset({REST}) for key in depart_keys(entry, rows)}
-
-
-def departure_of(departs, key):
-    """What default_faults is given as `depart` for a table of pairing key `key`: the names
-    `departs` lets it give with no [[reading]] (departure_allows) where a departure row pairs with
-    it, None where none does."""
-    if isinstance(departs, Mapping):
-        return departs[key] if key in departs else None
-    return frozenset({REST}) if key in departs else None
-
-
-def departure_allows(departs, key):
-    """The names `departs` lets a default of pairing key `key` give with no [[reading]]: a mapping
-    (depart_names) gives its own; a set of keys (depart_keys) gives rest at each of its keys."""
-    if isinstance(departs, Mapping):
-        return departs.get(key, frozenset())
-    return frozenset({REST}) if key in departs else frozenset()
+    readings = entry.get('reading')
+    names = {r.get('name') for r in (readings if isinstance(readings, list) else [])
+             if isinstance(r, dict) and is_text(r.get('name'))}
+    several = several_points(entry)
+    out = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get('entry') != own:
+            continue
+        point = row.get(POINT) if several and is_text(row.get(POINT)) else None
+        own_names = names if point is None else set(readings_of_point(entry, point))
+        given = ([('default', row['default'])] if is_text(row.get('default')) else []) \
+            + ([('picks', p) for p in row['picks']] if is_texts(row.get('picks')) else [])
+        for field, name in given:
+            if name not in own_names:
+                out.append(f'the registry\'s parameter {row.get("name")} gives {field} {name!r}, '
+                           + ('no [[reading]] of this entry' if point is None else
+                              f'no [[reading]] of this entry\'s point {point}'))
+    return out
 
 
 def readings_without_value(entry):
@@ -1779,11 +1726,21 @@ def default_end_faults(entry, directory, index):
     if not strict:
         return [f'{where} stands beside an open ruling.kore.end only: where the end is exact, '
                 'the default-mode end is that end and is not repeated']
+    return default_end_table_faults(entry, directory, index, value, where, strict, 'ruling.kore.end',
+                                    own_admitted=True)
+
+
+def default_end_table_faults(entry, directory, index, value, where, strict, strict_where, own_admitted):
+    """The faults of one default-mode end table `value` at `where` beside the open end at
+    `strict_where`, whose ids are `strict`: the entry level's (default_end_faults, `own_admitted`, the
+    entry's own default admitted) and a reading's (reading_default_end_faults: the reading fixes the
+    entry's own point, so the entry's own default is no parameter there)."""
     rests = entry.get('rests_on', [])
     rests = set(rests) if is_texts(rests) else set()
+    own = f'kk:{entry.get("id")}'
     # parameter -> (the entry, its [default]), over the entries the end may be read under
     defaults = {}
-    for one in sorted(strict | rests | {f'kk:{entry.get("id")}'}):
+    for one in sorted((strict | rests | ({own} if own_admitted else set())) - (set() if own_admitted else {own})):
         for default in defaults_of_id(entry, directory, index, one):
             defaults[default['parameter']] = (one, default)
     out = []
@@ -1791,7 +1748,12 @@ def default_end_faults(entry, directory, index):
     if not isinstance(readings, dict) or not readings or not all(is_text(r) for r in readings.values()):
         out.append(f'{where}.{READINGS} is a non-empty table of parameter = reading')
         readings = {}
+    mine = set() if own_admitted else {d['parameter'] for d in defaults_of_id(entry, directory, index, own)}
     for parameter, reading in sorted(readings.items()):
+        if parameter in mine:
+            out.append(f'{where}.{READINGS}: {parameter} is the entry\'s own default, whose point the '
+                       'reading fixes')
+            continue
         if parameter not in defaults:
             out.append(f'{where}.{READINGS}: {parameter} is the [default] parameter of no entry the end '
                        'names or the entry rests on')
@@ -1807,19 +1769,40 @@ def default_end_faults(entry, directory, index):
     read = {defaults[p][0] for p in readings if p in defaults}
     with_default = {one for one, _ in defaults.values()}
     for one in sorted((strict & with_default) - read):
-        out.append(f'{where}.{READINGS} names no reading for {one}, which ruling.kore.end names and '
+        out.append(f'{where}.{READINGS} names no reading for {one}, which {strict_where} names and '
                    'whose [default] decides one')
     end = {k: v for k, v in value.items() if k != READINGS}
     return out + end_form_faults(entry, directory, index, end, where, open_at=strict - with_default,
-                                 refuse_at=strict & with_default)
+                                 refuse_at=strict & with_default,
+                                 open_rule=f'an id of {strict_where} whose entry decides no default')
+
+
+def reading_default_end_faults(entry, directory, index, value, where, reading_end):
+    """The faults of a [reading.kore.default_end] (SCHEMA.md, section 2.3, "The default-mode end under
+    a reading"): the entry-level rule one level down. It stands beside an open [reading.kore.end]
+    only, `reading_end`, and has the form and the constraints of [ruling.kore.default_end] read
+    against that end's ids (default_end_table_faults), the entry's own default no parameter of it,
+    since the reading fixes that point. Which end it is, is the entry's claim: expect.ts compares it
+    with the entry's default_end (DEFAULT_END_RESTATES), never here."""
+    if not isinstance(value, dict):
+        return [f'{where} is not a table']
+    ids = open_ids_of({'end': reading_end})
+    if not ids:
+        return [f'{where} stands beside an open [reading.kore.end] only: where the reading\'s end is '
+                'exact, it is the end in default mode as well, and is not repeated']
+    return default_end_table_faults(entry, directory, index, value, where, ids,
+                                    where.rsplit('.', 1)[0] + '.end', own_admitted=False)
 
 
 def restated_readings(entry):
-    """The names of the readings [ruling.kore.default_end] restates, as native/tools/expect.ts's
-    DEFAULT_END_RESTATES reads it: where the entry has its own [default] (or [[default]]) and
+    """The names of the readings whose [reading.kore.end] [ruling.kore.default_end] restates, as
+    native/tools/expect.ts's DEFAULT_END_RESTATES reads it: where the entry has its own [default]
+    (or [[default]]) and
     default_end is under exactly one parameter, one of that default's, the reading readings names
-    there; else none (no default, no default_end, a restatement under several readings, which
-    no one reading's end restates, or one under a policy's own name, k-rust-a8, 2026-11-30: the
+    there; else none (no default, no default_end, a restatement under several readings, where the
+    comparand is no reading's [reading.kore.end]: expect.ts compares it with the reading's
+    [reading.kore.default_end] where that reading carries one (DEFAULT_END_UNDER_A_READING), and
+    carrying none is no fault here, or one under a policy's own name, k-rust-a8, 2026-11-30: the
     end under the policy is the decided default's, which no one pick's end restates where its
     instances pick differently)."""
     kore = entry.get('ruling', {}).get('kore') if isinstance(entry.get('ruling'), dict) else None
@@ -1843,7 +1826,9 @@ def reading_end_faults(entry, directory, index):
     entry, its one end key of the forms of ruling.kore.end, answered under the reading (so finals
     and nomodel stand at an unsettled entry), an open naming only the strict end's other ids. A case
     alias's end is nomodel naming its target entry, beside a strict end open on that entry
-    (alias_nomodel; k-rust-a8, 2026-11-29). And
+    (alias_nomodel; k-rust-a8, 2026-11-29). Beside an open reading end, kore may also hold
+    default_end (reading_default_end_faults; SCHEMA.md 2.3, "The default-mode end under a reading",
+    k-rust-a8, 2026-11-30); carrying none is no fault. And
     the reading default_end restates (restated_readings) carries one: without it expect.ts's
     DEFAULT_END_RESTATES leaves the restatement unchecked. Which end it is, is the entry's claim,
     compared with default_end by meaning in expect.ts, never here."""
@@ -1874,8 +1859,8 @@ def reading_end_faults(entry, directory, index):
             out += end_form_faults(entry, directory, index, value['end'], f'{where}.end',
                                    open_at=strict - {target}, alias_nomodel=target)
             continue
-        if not isinstance(value, dict) or set(value) != READING_KORE_KEYS:
-            out.append(f'{where} is a table holding end alone')
+        if not isinstance(value, dict) or set(value) not in (READING_KORE_KEYS, READING_KORE_DEFAULT_KEYS):
+            out.append(f'{where} is a table holding end alone, or end and default_end')
             continue
         if own not in strict:
             out.append(f'{where}.end stands beside an open ruling.kore.end that names the entry only')
@@ -1883,6 +1868,9 @@ def reading_end_faults(entry, directory, index):
         out += end_form_faults(entry, directory, index, value['end'], f'{where}.end',
                                open_at=strict - {own},
                                open_rule='an id of ruling.kore.end other than the entry, whose point the reading fixes')
+        if 'default_end' in value:
+            out += reading_default_end_faults(entry, directory, index, value['default_end'],
+                                              f'{where}.default_end', value['end'])
     by_name = {r.get('name'): r for r in readings}
     for name in restated_readings(entry):
         if name in by_name and 'kore' not in by_name[name]:
@@ -1926,7 +1914,7 @@ def mutation_ids(package):
 # The rule (k-rust-a8, graph v75). A default reading (its point's [default] reading) is
 # covered-by-default iff (i) a row of native/DEFAULTS.toml cites it (PREMCHECK: the row names its
 # entry, parameter, point and reading id, and agrees with the registry's decided row and the entry's
-# [default], or with the registry row alone at a settled entry it departs from) and (ii) every
+# [default]) and (ii) every
 # other reading of its point has mutants that take it, each of which kink.lock records killed. A
 # default is never covered by a mutant of its own. Any other reading id
 # is covered-by-mutant where it has mutants and every one is killed (a8, KDINTEG Q1: "any killed"
@@ -2736,11 +2724,7 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset(), pendin
     present exactly at an entry of several points and one of its [[default]] points; the registry's
     one row of that parameter, of that entry and point, decided, with a default; and the reading id,
     composed from the entry, the point and the default (the registry's, and the entry's [default] at
-    the point), equal to the row's `reading`. At a settled entry whose registry row is a departure
-    (settled_departure) the entry has no [default], the registry row carrying the decision, and the
-    reading is compared with the registry's default alone; without a registry, or where the row
-    waits on a pending one, nothing carries that decision and the entry's [default] is required as
-    elsewhere. A policy row (`policy` in place of `reading`) has
+    the point), equal to the row's `reading`. A policy row (`policy` in place of `reading`) has
     instead its policy and picks equal to the registry row's and the entry's [default] at the point
     (picks compared as sets), and each directory its `controls` names one of `control_dirs`. A row
     that waits on a pending registry row (row_waits; `pending`, krust's PENDING_ROWS names, None
@@ -2775,7 +2759,6 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset(), pendin
     eid = entry['id']
     if policy:
         return policy_agreement_faults(row, entry, point, registry, pending)
-    departs = False
     if registry is not None:
         own = [r for r in registry if r.get('name') == row['parameter']]
         if len(own) != 1:
@@ -2786,15 +2769,9 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset(), pendin
                 faults.append(f'registry parameter {row["parameter"]} is of another entry or point')
             elif r.get('status') != 'decided' or not is_text(r.get('default')):
                 faults.append(f'registry parameter {row["parameter"]} decides no one reading')
-            else:
-                departs = settled_departure(entry, r)
-                if reading_id(eid, r['default'], point) != row['reading']:
-                    faults.append(f'reading {row["reading"]} is not the registry default '
-                                  f'{reading_id(eid, r["default"], point)}')
-    if departs:
-        # the registry row carries the decision and the entry states the text's value: there is no
-        # [default] to agree with, and the reading is the registry's, compared above
-        return faults
+            elif reading_id(eid, r['default'], point) != row['reading']:
+                faults.append(f'reading {row["reading"]} is not the registry default '
+                              f'{reading_id(eid, r["default"], point)}')
     mine = default_reading(entry, point)
     if mine is None:
         faults.append(f'{row["entry"]} has no [default] reading' + (f' at point {point}' if point else ''))
@@ -3318,13 +3295,10 @@ def reading_coverage(package, registry=None):
 #   (b) a control that kills a decided parameter's alternative mutant lists the parameter, unless it
 #       marks that kill spurious, with a reason.
 # A decided parameter is one an entry's [default] (or [[default]] table) names: its point, and its
-# default reading or its policy's picks; or, at a settled entry with no default, a decided departure
-# row (settled_departure), its reading the row's default. Its alternative mutants, against a
+# default reading or its policy's picks. Its alternative mutants, against a
 # reading R it lists, are the mutants that take another reading than R at its point (reading_coverage's
 # takers, by name or by prose), waived mutants out (a waived mutant kills nothing), and at each point
-# that takes its row (row_takers: the family entries at kk:t468-rand-uuid-results's row). At a
-# settled point (settled_point) no reading is there to take: the alternatives are the mutants of the
-# departure row's column mutants (DEPART_ALTERNATIVES, departure_takers). A policy's alternatives, for (b)
+# that takes its row (row_takers: the family entries at kk:t468-rand-uuid-results's row). A policy's alternatives, for (b)
 # and against its own name in (a), are the mutants of every reading at its point, each pick's own
 # among them: taking one pick at every instance parts from the policy wherever it picks the other.
 # The kill evidence is native/kink.lock, TOML read as plumbing: kink-flow records one killer per
@@ -3397,13 +3371,10 @@ def decided_parameters(loaded, registry=None):
     """parameter -> {'entry', 'point' (reading_ids' whole point name), 'points' (that point and the
     points of the entries that take its row, row_takers), 'readings' (the default's reading, or the
     policy's picks), 'policy' (bool), POLICY_NAME (at a policy only: the policy's own name, which a
-    control's `defaults` may name, END_DEFAULTS), 'departures' (DEPART_ALTERNATIVES' column mutants,
-    at a settled point only)}, from each entry's [default] tables and, at a settled entry with no
-    default, from the registry's decided departure row alone (settled_departure). `registry` is the
-    registry's rows (None: no row is read, and no point takes another's row)."""
+    control's `defaults` may name, END_DEFAULTS)}, from each entry's [default] tables. `registry` is
+    the registry's rows (None: no row is read, and no point takes another's row)."""
     rows = registry or []
     takers = row_takers(loaded, rows)
-    by_id = {e['id']: e for e in loaded}
     out = {}
     for entry in loaded:
         several = several_points(entry)
@@ -3415,31 +3386,12 @@ def decided_parameters(loaded, registry=None):
             points = [point] + ([] if several else takers.get(entry['id'], []))
             if is_text(d.get('reading')):
                 out[p] = {'entry': entry['id'], 'point': point, 'points': points, 'readings': [d['reading']],
-                          'policy': False, 'departures': []}
+                          'policy': False}
             elif is_texts(d.get('picks')):
                 out[p] = {'entry': entry['id'], 'point': point, 'points': points, 'readings': list(d['picks']),
-                          'policy': True, 'departures': []}
+                          'policy': True}
                 if is_text(d.get('policy')):
                     out[p][POLICY_NAME] = d['policy']
-    for row in rows:
-        name, entry = row.get('name'), by_id.get(str(row.get('entry'))[3:])
-        if entry is None or not is_text(name) or not settled_point(entry, row):
-            continue
-        departures = depart_mutants(row)
-        if name in out:
-            out[name]['departures'] = departures
-            continue
-        if not settled_departure(entry, row):
-            continue
-        reading, picks = open_point_text(row, 'default'), row.get('picks')
-        if reading is None and not is_texts(picks):
-            continue
-        point = entry['id'] + (f'/{row[POINT]}' if is_text(row.get(POINT)) else '')
-        out[name] = {'entry': entry['id'], 'point': point, 'points': [point],
-                     'readings': [reading] if reading is not None else list(picks),
-                     'policy': reading is None, 'departures': departures}
-        if reading is None and open_point_text(row, 'policy') is not None:
-            out[name][POLICY_NAME] = open_point_text(row, 'policy')
     return out
 
 
@@ -3478,42 +3430,6 @@ def row_takers(loaded, registry):
                  and r[3:] in by_id and not several_points(by_id[r[3:]]) and names(by_id[r[3:]]) == names(e)]
         if len(found) == 1:
             out.setdefault(found[0], []).append(e['id'])
-    return out
-
-
-# --- a departure at a settled point (TOOLS2, k-rust-a8, 2026-11-29) --------------------------------
-# A decided departure row (DEPART) whose point is settled, a settled entry's or a point of an entry
-# of several that no [[reading]] names (kk:t796-binder-middle-nonterminals/middle-scope), has no
-# reading to take there: the text's value and each implementation's that the decision departs from
-# are the alternatives, and the row names each one's mutant, a column's `mutant`. Its mutant id is
-# the name rule's (mutant_name) with that name for the reading, <tNNN>[-<point>]-<mutant>-taken (as
-# t96-text-value-taken at a settled kk:t96 in test_check_end_defaults.py; since KCore's rel61 no
-# registry row is a departure at a settled point).
-DEPART_ALTERNATIVES = 'mutant'
-
-
-def settled_point(entry, row):
-    """Whether the registry row is a decided departure (DEPART) at a settled point of the entry: the
-    entry settled, or of several points with no [[reading]] whose points name the row's point."""
-    if row.get('status') != 'decided' or row.get('kind') != DEPART:
-        return False
-    ruling = entry.get('ruling')
-    if isinstance(ruling, dict) and ruling.get('status') == 'settled':
-        return True
-    point = row.get(POINT)
-    return is_text(point) and several_points(entry) and not readings_of_point(entry, point)
-
-
-def depart_mutants(row):
-    """The column mutants a departure row names (DEPART_ALTERNATIVES), each once, the row's own
-    default and picks out, in the columns' order."""
-    columns = row.get('columns') if isinstance(row.get('columns'), list) else []
-    decided = {open_point_text(row, 'default')} | set(row.get('picks') if is_texts(row.get('picks')) else [])
-    out = []
-    for c in columns:
-        m = c.get(DEPART_ALTERNATIVES) if isinstance(c, dict) else None
-        if is_text(m) and m not in decided and m not in out:
-            out.append(m)
     return out
 
 
@@ -3608,21 +3524,6 @@ def end_defaults_check(controls, decided, takers_at, lock, known, mutants, waiti
     return {'rows': rows, 'faults': faults}
 
 
-def departure_takers(decided, mutants, waived=()):
-    """{(point, mutant name): [mutant]} of each decided parameter's departures at a settled point
-    (DEPART_ALTERNATIVES): the mutants, waived ones out, that take <tNNN>[-<point>]-<name>-taken at
-    each of its points (mutant_name, takes), in `mutants`' order."""
-    out = {}
-    for d in decided.values():
-        for point in d.get('points') or [d['point']]:
-            eid, _, at = point.partition('/')
-            for dep in d.get('departures', []):
-                name = mutant_name(eid, dep, at or None)
-                found = out.setdefault((point, dep), [])
-                found.extend(m for m in mutants if takes(m, name) and m not in waived and m not in found)
-    return out
-
-
 def end_defaults_report(package, report):
     """end_defaults_check over the package's files and the readings report's takers."""
     waived = mutation_waivers(package)
@@ -3633,8 +3534,6 @@ def end_defaults_report(package, report):
     registry, _ = load_open_points(open_points_path(package))
     decided = decided_parameters(loaded_entries(package), registry)
     mutants = [m for m, _ in native_mutations(package)]
-    for key, ms in departure_takers(decided, mutants, waived).items():
-        takers_at.setdefault(key, []).extend(m for m in ms if m not in takers_at[key])
     lock, known = lock_evidence(package)
     return end_defaults_check(control_end_defaults(package), decided, takers_at, lock, known, set(mutants),
                               expectation_waived_controls(package))
@@ -4098,8 +3997,7 @@ def check_entry(directory, index, live=None, open_points=None, parameters=None, 
     entry, fault = load(directory)
     if entry is None:
         return False, f'{cid}: FAIL schema: {fault}', None, []
-    faults = schema_faults(entry, directory, index, parameters, family_required,
-                           depart_names(entry, open_points))
+    faults = schema_faults(entry, directory, index, parameters, family_required)
     if faults:
         return False, f'{cid}: FAIL schema: ' + '; '.join(faults), None, []
     status = entry['ruling']['status']
@@ -4107,7 +4005,8 @@ def check_entry(directory, index, live=None, open_points=None, parameters=None, 
         disagreements = (open_point_faults(entry, open_points, pending)
                          + default_end_registry_faults(entry, open_points, pending)
                          + alias_registry_faults(entry, open_points)
-                         + reading_value_faults(entry, open_points))
+                         + reading_value_faults(entry, open_points)
+                         + registry_reading_faults(entry, open_points))
         if disagreements:
             return False, f'{cid}: FAIL registry: ' + '; '.join(disagreements), status, []
     ev = evidence_of(directory)

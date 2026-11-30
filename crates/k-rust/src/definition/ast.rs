@@ -464,7 +464,8 @@ impl Attributes {
             | K::SentenceEndOffset
             | K::GeneratedRuleSyntax
             | K::BisonParsingOnlySubsort
-            | K::LambdaRefutation => self.entry(key),
+            | K::LambdaRefutation
+            | K::ClaimUnmentionedCounter => self.entry(key),
         }
     }
 

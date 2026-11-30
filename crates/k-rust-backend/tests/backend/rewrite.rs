@@ -155,6 +155,11 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `by-id`): the keywords a BYTES constant's two marks part on. Its unset
                         // line is left out: these pins' definitions declare no BYTES constant.
                         | "parted_constant_keywords: None,"
+                        // `RuleAttributes::frontend_readings`, added later
+                        // (`hookless-token-beyond-regex`): the readings an axiom's KORE lists.
+                        // Its empty line is left out: no axiom of these pins' definitions lists
+                        // one.
+                        | "frontend_readings: [],"
                 )
         })
         .collect::<Vec<_>>()

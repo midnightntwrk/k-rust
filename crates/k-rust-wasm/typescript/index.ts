@@ -258,6 +258,8 @@ export interface BackendCapabilities {
   stopCount: boolean
   /** `execute`, every search and `prove` take `readingMode` and report `readings`. */
   readingModes: boolean
+  /** `execute`, `search` and `searchPaths` take `startReadings`, the readings their start state rests on. */
+  startReadings: boolean
   /** The SHA-256 (64 lowercase hex digits) of the UTF-8 bytes of krust's canonical open-parameter registry text, compiled into the build (one `name=...` line per parameter, each ending in a newline); not the bytes of KCore's `kcore/open-points.toml`. With the reading mode, the identity a stored result resting on readings is keyed on. */
   registrySha256: string
 }
@@ -425,6 +427,16 @@ export interface ExecuteOptions {
   collectWindows?: number
   /** How the run reads the parameters of KCore's registry (default 'default'). */
   readingMode?: ReadingMode
+  /**
+   * The readings of KCore's registry the start state's own content rests on, each named as the
+   * registry names it; absent, none. Whoever builds the start state takes its reading: a state
+   * built by krust's start of a kompiled definition carries krust's choice, and a run of it
+   * passes that start's readings here unchanged; a state the caller wrote whole is the caller's
+   * choice, and krust takes no reading of it, so absent means krust took none. A default-mode
+   * run records each on every path; a strict run stops at the start, at `open(<parameter>)`. A
+   * pair naming no reading of a registry parameter is refused before the run.
+   */
+  startReadings?: ParameterReading[]
   schemaVersion?: number
 }
 
@@ -1290,6 +1302,11 @@ export interface SearchOptions {
   maxSimplificationIterations?: number
   /** How the search reads the parameters of KCore's registry (default 'default'). */
   readingMode?: ReadingMode
+  /**
+   * The readings the start state's own content rests on, as `ExecuteOptions.startReadings`
+   * states them. Only `search` and `searchPaths` read it.
+   */
+  startReadings?: ParameterReading[]
   schemaVersion?: number
 }
 

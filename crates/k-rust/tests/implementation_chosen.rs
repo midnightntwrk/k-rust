@@ -821,11 +821,10 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
         &outside("BYTES.decodeBytes"),
     );
     assert_marked(OUTSIDE_BOTTOM, r#"dec(b"a")"#, &[]);
-    assert_marked(
-        OUTSIDE_BOTTOM,
-        r#"tok("x")"#,
-        &outside("STRING.string2token"),
-    );
+    // Moved: a partial `String2Token` of a text naming no element of its hooked sort is the open
+    // point string-to-token-no-element (kk:t529-string2token-hooked-sort), a reading, no longer
+    // an `outside-domain` mark (`a_string_to_token_of_no_element_is_a_reading_not_a_mark`).
+    assert_marked(OUTSIDE_BOTTOM, r#"tok("x")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"tok("7")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, "skip(5)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "skip(0)", &[]);
@@ -2391,6 +2390,54 @@ fn the_registered_hook_points_are_readings_not_marks() {
             "{program}: {strict:#}"
         );
         assert!(readings(leaf).is_empty(), "{program}: {strict:#}");
+    }
+}
+
+/// kk:t529-string2token-hooked-sort: `String2PInt("x")`, a partial function hooked
+/// `STRING.string2token` at `Int`, of a text naming no integer, is the open point
+/// string-to-token-no-element. A default-mode run takes its default `unnamed-element` and records
+/// it on every leaf, with no mark; the reading rests on a `total` declaration, so at this partial
+/// one the application is left unevaluated with its definedness unknown, and the step splits on
+/// it. A strict run stops
+/// there, taking no reading. `tok("7")` names 7 and reads nothing. (Moved: an `outside-domain`
+/// mark on k-rust's `\bottom`.)
+#[test]
+fn a_string_to_token_of_no_element_is_a_reading_not_a_mark() {
+    let parameter = "string-to-token-no-element";
+    let (kore, initial) = compile(OUTSIDE_BOTTOM, r#"tok("x")"#);
+    let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+    // Two leaves: the step under the application's definedness, stuck at `done(String2PInt("x"))`,
+    // and the start kept under its negation (`trivial`), where the rule applies with an undefined
+    // result, which takes rule-blocks-with-undefined-result's `applied-blocks`.
+    assert_eq!(leaves(&default).len(), 2, "{default:#}");
+    for leaf in leaves(&default) {
+        assert_eq!(
+            readings(leaf),
+            [
+                applied_blocks(),
+                (parameter.to_owned(), "unnamed-element".to_owned())
+            ],
+            "{default:#}"
+        );
+        assert!(marks(leaf).is_empty(), "{default:#}");
+    }
+    let strict = execute_edited(
+        &kore,
+        &initial,
+        ResultModalityOutput::PathSet,
+        ExecutionStrategy::All,
+        |request| request.reading_mode = ReadingModeArg::Strict,
+    );
+    let [leaf] = leaves(&strict).as_slice() else {
+        panic!("one leaf: {strict:#}");
+    };
+    assert!(leaf.to_string().contains(parameter), "{strict:#}");
+    assert!(readings(leaf).is_empty(), "{strict:#}");
+    let (kore, initial) = compile(OUTSIDE_BOTTOM, r#"tok("7")"#);
+    let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+    for leaf in leaves(&default) {
+        assert!(readings(leaf).is_empty(), "{default:#}");
+        assert!(marks(leaf).is_empty(), "{default:#}");
     }
 }
 

@@ -1110,6 +1110,10 @@ pub enum StartRefusal {
     MapUnderConnective { symbol: String },
     /// An initializer reached with the map is applied at sort parameters.
     SortParameters { symbol: String },
+    /// An initializer's one equation rests on a reading of its K text (`kRustAxiomReadings`):
+    /// its right side is the initializer's value only under that reading, which the unfolding
+    /// asks no scope for.
+    InitializerReading { symbol: String },
 }
 
 impl fmt::Display for StartRefusal {
@@ -1157,6 +1161,11 @@ impl fmt::Display for StartRefusal {
             Self::SortParameters { symbol } => write!(
                 f,
                 "the initializer `{symbol}` is applied at sort parameters"
+            ),
+            Self::InitializerReading { symbol } => write!(
+                f,
+                "the equation of the initializer `{symbol}` states its value only under a reading \
+                 of its K text (kRustAxiomReadings), which building the start takes none of"
             ),
         }
     }
@@ -1545,21 +1554,31 @@ struct Unfolder<'d> {
 }
 
 impl<'d> Unfolder<'d> {
-    /// The equations whose left side applies `symbol`, each as its parts.
-    fn equations(&self, symbol: &str) -> Vec<(&'d [Pattern], &'d Pattern, &'d Pattern)> {
+    /// The equations whose left side applies `symbol`, each as its parts, with whether the axiom
+    /// rests on a reading of its K text (`PendingAxiom::rests_on_readings`).
+    fn equations(&self, symbol: &str) -> Vec<(&'d [Pattern], &'d Pattern, &'d Pattern, bool)> {
         let definition: &'d BackendDefinition = self.definition;
         definition
             .axioms()
             .iter()
-            .filter_map(|axiom| equation_parts(&axiom.pattern))
-            .filter(|(head, ..)| head.name == symbol)
-            .map(|(_, arguments, premise, right)| (arguments, premise, right))
+            .filter_map(|axiom| {
+                equation_parts(&axiom.pattern).map(|parts| (parts, axiom.rests_on_readings()))
+            })
+            .filter(|((head, ..), _)| head.name == symbol)
+            .map(|((_, arguments, premise, right), rests)| (arguments, premise, right, rests))
             .collect()
     }
 
     /// Whether a nullary application of `symbol` is unfolded where it is met: a function symbol
     /// with no hook, no sort parameter and one equation, of form (a) with no argument, that is
     /// not being unfolded already.
+    ///
+    /// An equation resting on a reading of its K text (`kRustAxiomReadings`, as for a function
+    /// whose rule holds a `#token` of a hookless sort beyond that sort's token productions) is
+    /// not unfolded: its right side is the application's value only under that reading, which the
+    /// unfolding asks no scope for and could not record. The application stays for the run's
+    /// first simplification, whose application of the equation asks the reading where it
+    /// applies: a default-mode run takes and records it, a strict run stops there.
     fn unfolds_nullary(&self, symbol: &Symbol) -> bool {
         if !symbol.sort_parameters.is_empty() || self.stack.contains(&symbol.name) {
             return false;
@@ -1571,11 +1590,12 @@ impl<'d> Unfolder<'d> {
             return false;
         }
         matches!(self.equations(&symbol.name).as_slice(),
-            [(arguments, premise, right)] if form_a(arguments, premise, right, false).is_some())
+            [(arguments, premise, right, false)] if form_a(arguments, premise, right, false).is_some())
     }
 
     /// The right side of the one equation of `symbol`, of form (a), with the map's uses
-    /// replaced.
+    /// replaced. An equation resting on a reading of its K text is refused
+    /// ([`StartRefusal::InitializerReading`]), as [`Self::unfolds_nullary`] says.
     fn unfold(&mut self, symbol: &Symbol, takes_map: bool) -> Result<Pattern, StartRefusal> {
         let name = || symbol.name.clone();
         if !symbol.sort_parameters.is_empty() {
@@ -1585,12 +1605,15 @@ impl<'d> Unfolder<'d> {
             return Err(StartRefusal::RecursiveInitializer { symbol: name() });
         }
         let equations = self.equations(&symbol.name);
-        let [(arguments, premise, right)] = equations.as_slice() else {
+        let [(arguments, premise, right, rests)] = equations.as_slice() else {
             return Err(StartRefusal::InitializerEquations {
                 symbol: name(),
                 equations: equations.len(),
             });
         };
+        if *rests {
+            return Err(StartRefusal::InitializerReading { symbol: name() });
+        }
         let (map, right) = form_a(arguments, premise, right, takes_map)
             .ok_or_else(|| StartRefusal::InitializerCondition { symbol: name() })?;
         self.stack.push(symbol.name.clone());

@@ -378,6 +378,12 @@ fn transform_sentence_counting(
             // `<generatedCounter> _GenN => ?_GenM </generatedCounter>`. Leaving the cell to the
             // configuration's frame would instead claim that no `!` variable is instantiated.
             // Without the counter cell there is no counter to say anything about.
+            //
+            // That the right side's counter is any value is the reading `counter-any` of
+            // `claim-unmentioned-counter` (kk:t230-claim-reading, point unmentioned-counter): the
+            // claim's text says nothing of the cell, and the sentence written here states it under
+            // that reading only. The mark records it, and the claim's KORE lists it
+            // (`module_to_kore::equations`), so its proof rests on it.
             let cell_labels = cell_labels.get_or_init(|| cell_labels_of(productions));
             if counter_cell
                 && mentions_label(body, |name| cell_labels.contains(name))
@@ -387,11 +393,13 @@ fn transform_sentence_counting(
                     super::super::fresh_names::FreshNames::for_terms([body, requires, ensures]);
                 let before = names.mint("_Gen");
                 let after = names.mint("?_Gen");
+                let mut attributes = attributes.clone();
+                attributes.mark(AttributeKey::ClaimUnmentionedCounter);
                 Ok(Some(Sentence::Claim {
                     body: add_claim_counter_cell(body.clone(), before, after),
                     requires: requires.clone(),
                     ensures: ensures.clone(),
-                    attributes: attributes.clone(),
+                    attributes,
                 }))
             } else {
                 Ok(None)

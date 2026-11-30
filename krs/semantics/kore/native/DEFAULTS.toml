@@ -33,8 +33,7 @@
 #
 # tools/check.py reads this file as TOML alone (PREMCHECK): the reading must be the reading id the
 # entry, the point and the registry row's default compose, and the entry's [default] there (for a
-# policy row, the policy and picks the registry row's and the entry's [default]'s); at a settled
-# entry whose registry row is a departure, which has no [default], the registry row's alone. A row
+# policy row, the policy and picks the registry row's and the entry's [default]'s). A row
 # of the wrong form, or one that disagrees, fails the run. A row cites its default for condition (i) of
 # the coverage rule (check.py, "the readings"); a decided registry row (of a default or a policy)
 # that no row cites is reported, and its default stays uncovered.
@@ -890,8 +889,10 @@ labels = ["KORE-NATIVE.t90-out-of-range-overflow-to-infinity", "KORE-NATIVE.t90-
 # FLOATSLICE, increment 2 (kore.k, FLOATSLICE, fField): maxValueFloat and Int2Float at a precision or
 # an exponent width not positive have no value. Alternatives: some-value, t442-some-value-taken; rest
 # (and productions and prose-form, each "as rest leaves it"), t442-rest-taken; both killed by
-# native/controls/c325-floatslice-t442-nonpositive-field. minValueFloat and roundFloat, the point's
-# other sites, are not read yet.
+# native/controls/c325-floatslice-t442-nonpositive-field. FLOATHOOK (2026-11-30): minValueFloat and
+# roundFloat, the point's other two sites, read through the same fField (fMinAt, fRoundAt); mutants
+# t442-some-value-taken-minvalue (killed by c1330-float-minvalue-t442-negative-field) and
+# t442-rest-taken-round (killed by c1331-float-round-t442-negative-field).
 [[default]]
 entry = "kk:t442-float-nonpositive-format-field"
 parameter = "float-format-nonpositive-field"

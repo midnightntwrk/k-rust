@@ -103,10 +103,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
         point: "String2Base and Base2String at a radix outside 2..36, or digits off the radix's syntax",
     },
     PendingRow {
-        name: STRING_TO_TOKEN_NO_ELEMENT,
-        point: "String2Token of a text that names no element of the sort",
-    },
-    PendingRow {
         name: DECODE_BYTES_UNDECODABLE,
         point: "decodeBytes of a byte sequence its encoding does not decode",
     },
@@ -212,7 +208,6 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
     Some(match hook {
         "STRING.string2int" => STRING_TO_INT_OFF_SYNTAX,
         "STRING.string2base" | "STRING.base2string" => RADIX_CONVERSION_OFF_DOMAIN,
-        "STRING.string2token" => STRING_TO_TOKEN_NO_ELEMENT,
         "BYTES.decodeBytes" => DECODE_BYTES_UNDECODABLE,
         "FLOAT.root" => FLOAT_ROOT_OFF_DOMAIN,
         "KRYPTO.ecdsaPubKey" | "KRYPTO.ecdsaRecover" | "SECP256K1.ecdsaRecover" => ECDSA_OFF_DOMAIN,
@@ -398,11 +393,18 @@ mod tests {
         // registry rows rfind-below-zero and rfind-direction, no class.
         assert_eq!(chosen_row("STRING.find", ChosenClass::OutsideDomain), None);
         assert_eq!(chosen_row("STRING.rfind", ChosenClass::OutsideDomain), None);
+        // Moved: STRING.string2token is classified outside-domain nowhere since a text that names
+        // no element of its sort became the registry row string-to-token-no-element
+        // (kk:t529-string2token-hooked-sort), read as a parameter at its evaluator, no class.
+        assert_eq!(
+            chosen_row("STRING.string2token", ChosenClass::OutsideDomain),
+            None
+        );
+        assert!(is_known_row(STRING_TO_TOKEN_NO_ELEMENT));
         for (hook, expected) in [
             ("STRING.string2int", STRING_TO_INT_OFF_SYNTAX),
             ("STRING.string2base", RADIX_CONVERSION_OFF_DOMAIN),
             ("STRING.base2string", RADIX_CONVERSION_OFF_DOMAIN),
-            ("STRING.string2token", STRING_TO_TOKEN_NO_ELEMENT),
             ("BYTES.decodeBytes", DECODE_BYTES_UNDECODABLE),
             ("FLOAT.root", FLOAT_ROOT_OFF_DOMAIN),
         ] {

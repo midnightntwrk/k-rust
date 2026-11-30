@@ -2232,7 +2232,7 @@ Each text is quoted as Rust's `{:?}` prints it, which a TOML basic string holds 
 A search longer than 16 million cells (characters of `find` times characters searched) is not made, and the detail says so.
 The detail is the document's free text: a lock and the `verdicts` rendering keep the reason alone, so neither changes with it.
 
-## `kink-flow run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts]`
+## `kink-flow run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run FLOW.toml [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR]`
 
 Runs the kill search: for each mutation of the list (in file order; with `--only`, only the named ones),
 is there a program of the corpus whose result the mutation changes?
@@ -2338,6 +2338,24 @@ Both need `--full` (they select cells of the kill matrix), and neither takes `--
 - A mutation some selected program kills is `killed`, `killed_by` naming the selected killers. One none of them kills is `not-killed-on-selection`, never `survived`, since a program left out may kill it, in its status and under each listed projection; its kill check is not run (exit 0) and its expectation is not checked. Where no selected program is comparable but the corpus has comparable programs, a row is `not-killed-on-selection` with reason `no-selected-comparable-program`. A `timeout` or `unknown` that rests on the mutant's runs of the selected programs (its `executed` lists some) is `undecided-on-selection` for the same reason, with `selected_status` naming the status those runs give and its reason kept: its kill check is not run (exit 0) and its expectation is not checked. A `timeout` or `unknown` decided before any program runs (a mutant-scope failure such as `baseline-findings`) is the mutation's own and keeps its status.
 - The lock is read (each row's `recorded_killer`, and the killer where that program is selected and kills) and left unwritten, uncompared: its verdicts are of the whole corpus (`lock: {status: "not-written", reason: "programs"}`). `--lock` itself is accepted, since a front end names it by default (`krs kink run`).
 - The document names the selection (`programs_selected: {programs, from}`, the ids in corpus order and the summary read), counts `not-killed-on-selection` and `undecided-on-selection` in `counts`, and its `matrix` lists the selected programs alone, each member of the selection.
+
+### The baselines alone: `--baselines-only`
+
+`run --baselines-only` is step 1 alone: every program's expectation verdict (the definition's own baseline run judged against the program's stated expectation: `expect`, the flow's `expect_for`, or a statement that the program is rejected before it runs, waivers of expectations included) with no mutation list judged.
+It needs no `MUTATIONS` operand (`kink-flow run FLOW.toml --baselines-only`), and one given (as a front end's layout gives it, `krs kink run`) is never read, so a list that does not exist or does not decode changes nothing.
+- The specification is admitted and each baseline is run or read from the result cache, and judged, by the code a run of a list uses, under the same keys, so a later run of a list reads those records and runs no baseline again for its result update (each program row `cached`).
+  The run then returns: no tier-1 store is opened, no mutation is resolved, compiled or run, and no outcome, mutant ends or resolution memo record is written.
+- Nothing a mutation list decides is checked, and the document says so rather than reporting it as passed: `scope: "baselines-only"`; `mutations`, `counts`, `survivors`, `expectations`, `untargeted_rules`, `outcome_cache`, `matrix` and `schedule` null (never empty or zero); and `not_checked`, naming the list (`mutations`), each `[[waiver]] check = "mutation"` of the flow (`mutation_waivers.waivers`, which no list was read to check against, so a waiver naming a mutation of no list is not refused, as a run of a list refuses it: "the waiver would accept nothing"), and, given a lock, its mutation rows (`lock_mutation_rows`).
+  Every program row, its class and its expectation are the ones a run of a list gives.
+  stderr gets one line, whatever the output: `kink-flow: baselines only: N baselines judged, M against a stated expectation (...); no mutation list was judged, ...`.
+- The lock is never written, since no list was judged. Without `--locked` it is read and left alone (`lock: {status: "not-written", reason: "baselines-only"}`); `--lock` is accepted because `krs kink run` names the corpus's lock by default.
+  `--locked` compares the `[run]` section's `[[run.program]]` expectation rows with the program rows, and nothing else: `stale` (exit 1) where a verdict moved (`program_changes`, one stderr line each, as a run of a list names it), `undecided` where a recorded verdict rests on a baseline the clock stopped (the recorded verdict is kept, as under a run of a list), else `unchanged`, with `reason` `baselines-only`.
+  The mutation rows and the section's header (the solver build and `work_factor` the mutation verdicts were decided under) are not compared; a full `run --locked` still owes them.
+- It stores no `report.json`: the cache's last run report stays the last run of a list, which `report` prints and `fuzz --kill` reads.
+- The exit status is a run's (`run_status`) over a document with no mutation row: the join of each program's baseline row, `--locked`'s lock status, and 2 for a refused specification.
+  Under `run` both a program's baseline class and its expectation verdict are measured, not asserted (`reference/checks.toml`, checks `baseline` and `expectation`): a `timeout` or `unknown` baseline and an expectation that does not hold move the exit status of neither run; they are in the document, and `coverage` asserts them.
+  So without `--locked` it exits 0, or 2 for a program refused or in error, a record it could not write or a refused specification; `--locked` adds 1 for a `stale` expectation row and 3 for an `undecided` one.
+- `--only`, `--full`, `--program`, `--programs-from`, `--verify` and `--output verdicts` (the lock section a run of a list writes) are refused with it (exit 2); `--jobs`, `--memory-reserve`, `--no-memo`, `--progress` and `--cache` work as in any run.
 
 ### Kills under each projection
 
@@ -2579,7 +2597,7 @@ character of code point at most 255 the byte of its value, and k-rust evaluates 
 above 255 unevaluated on the run's `unsupportedHooks`, so a run is judged by its own lists; the `KRYPTO`, `HASH` and `SECP256K1` hooks
 k-rust evaluates are determined by that contract but their `outside-domain` values, which a run lists on
 `implementationChosenValues` below; k-rust's own classes, such as `choice`, the order of `keys_list`, `values` or
-`Set2List`, mixed-format Float, a `Float2Int` tie, `Float2String`'s spelling and substitution's renamed variables (`Base2String`'s letter case and a NaN's sign are decided registry readings a run records), are judged per run
+`Set2List`, mixed-format Float, a `Float2Int` tie, `Float2String`'s spelling, the term `String2JSON` and the string `JSON2String` give and substitution's renamed variables (`Base2String`'s letter case and a NaN's sign are decided registry readings a run records), are judged per run
 through `implementationChosenValues` below since kink27 R3-CENSUS-RUNLEVEL; an open hook k-rust cannot
 evaluate in an execute request, a console operation such as `#getc` or `#write` or one without an evaluator such as
 `randInt`, is judged per run through `unsupportedHooks` below instead, so stock SIMPLE's stream cells exclude nothing), or
