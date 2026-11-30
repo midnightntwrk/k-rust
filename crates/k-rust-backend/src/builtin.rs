@@ -819,10 +819,11 @@ pub enum HookOutcome<'a> {
 ///   the rest); and the evaluator's `\bottom` at a site where the description covers only some
 ///   arguments ([`Undefinedness::Undescribed`]): `decodeBytes` of a sequence the encoding does
 ///   not decode, `String2Int` and `String2Base` of a text off the radix's syntax, `String2Base`
-///   and `Base2String` in a radix outside `2..36` (the `LIST` operations off their range,
-///   `ordChar` of a string that is not one code point and `chrChar` of a number that is no code
-///   point are no class: they are the parameters list-off-range and chr-ord-off-range,
-///   `list::off_range` and `string::off_the_characters`; `String2Token` of a text that names no
+///   and `Base2String` in a radix outside `2..36` (the `LIST` operations off their range are no
+///   class: they are the parameter list-off-range, `list::off_range`; `ordChar` of a string
+///   that is not one code point and `chrChar` of a number that is no code point are no class
+///   either: their `\bottom` is stated, kk:t174-chr-off-range settled,
+///   `string::off_the_characters`; `String2Token` of a text that names no
 ///   element of its sort, partial or `total`, is no class: it is the parameter
 ///   string-to-token-no-element, `string::names_no_element`; `substrString` off the valid
 ///   indices, `findString` and
@@ -3513,8 +3514,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::LIST_OFF_RANGE,
         OpenPoint::LIST_MINT_VARIANTS_OFF_RANGE,
         OpenPoint::MINT_DIVISION_BY_ZERO,
-        OpenPoint::CHR_ORD_OFF_RANGE,
-        OpenPoint::CHRCHAR_SURROGATE_NUMBER,
+        OpenPoint::STRING_SURROGATE_CODE_POINTS,
         OpenPoint::STRING_TO_TOKEN_NO_ELEMENT,
         OpenPoint::COLLECTION_ORDER_AND_CHOICE,
         OpenPoint::COLLECTION_MEMBER_ORDER,
@@ -8857,8 +8857,8 @@ mod tests {
     #[test]
     fn an_undescribed_bottom_is_outside_domain_and_a_stated_one_is_no_class() {
         let undescribed = HookOutcome::Bottom(Undefinedness::Undescribed);
-        // Moved: `ordChar` off a single code point is the parameter chr-ord-off-range
-        // (kk:t174-chr-off-range), and `replaceAtBytes` no longer answers an undescribed
+        // Moved: `ordChar` off a single code point was a registry row of kk:t174-chr-off-range,
+        // and is a stated `\bottom` since that entry is settled (cause: CHRROWS); `replaceAtBytes` no longer answers an undescribed
         // `\bottom` (kk:t177-bytes-valid-index, kk:t178-replaceat-end-bound). Moved: a partial
         // `String2Token` of a text that names no element of its sort is the parameter
         // string-to-token-no-element (kk:t529-string2token-hooked-sort), read at its evaluator
@@ -8886,6 +8886,17 @@ mod tests {
             assert_eq!(
                 evaluate_hook(hook, &arguments),
                 Ok(Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))),
+                "{hook}"
+            );
+        }
+        // kk:t174-chr-off-range, settled: off the characters the text states no value.
+        for (hook, arguments) in [
+            ("STRING.ord", vec![Term::string("ab")]),
+            ("STRING.chr", vec![Term::int(-1)]),
+        ] {
+            assert_eq!(
+                evaluate_hook(hook, &arguments),
+                Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated))),
                 "{hook}"
             );
         }

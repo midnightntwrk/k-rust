@@ -168,10 +168,6 @@ open_points! {
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
 
-    /// kk:t174-chr-off-range: `chrChar` at a number that is no code point, and `ordChar` at a
-    /// string that is not one code point (`builtin::string`).
-    pub const CHR_ORD_OFF_RANGE: Self = Self::at("chr-ord-off-range");
-
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
     /// letters `Base2String` writes at a radix in `11..=36`, read where its result holds a digit
     /// from 10 up (`builtin::string`). A result of the digits 0 to 9 alone reads the same in
@@ -532,10 +528,13 @@ open_points! {
     /// `rfindChar` reaches it through its equations (`builtin::string`).
     pub const RFIND_BELOW_ZERO: Self = Self::at("rfind-below-zero");
 
-    /// kk:t712-chrchar-surrogate: `chrChar(N)` at a surrogate's number, `0xD800 <= N <= 0xDFFF`
-    /// (`builtin::string`). Its default is `no-value`; at a symbol not declared `total` (the
-    /// library's `chrChar`) a default-mode run takes it and records it.
-    pub const CHRCHAR_SURROGATE_NUMBER: Self = Self::at("chrchar-surrogate-number");
+    /// kk:t802-string-surrogate-characters: whether the surrogate code points U+D800 to U+DFFF
+    /// are characters of a String. krust reads it at `chrChar(N)` of a surrogate's number,
+    /// `0xD800 <= N <= 0xDFFF` (`builtin::string`), kk:t712-chrchar-surrogate, whose readings
+    /// are this entry's (same_as). Its default is `scalar-values-only`, under which no character
+    /// has that number; at a symbol not declared `total` (the library's `chrChar`) a
+    /// default-mode run takes it and records it.
+    pub const STRING_SURROGATE_CODE_POINTS: Self = Self::at("string-surrogate-code-points");
 
     /// kk:t407-overload-uncovered: whether an application of a production of an overload family
     /// of constructor productions shares an element with a term of another root (another
@@ -1156,10 +1155,14 @@ pub(crate) const CAN_EVALUATE_TO_TRUE: &str = "can-evaluate-to-true";
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t356-list-off-range, kk:t456-list-mint-variants-off-range, kk:t441-mint-division-by-zero,
-/// kk:t174-chr-off-range,
 /// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start and
 /// kk:t525-float-bounds-no-positive-datum: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
+/// kk:t802-string-surrogate-characters' reading `scalar-values-only`: a String is a sequence of
+/// Unicode scalar values, so no String holds a surrogate code point, and `chrChar` at a
+/// surrogate's number names no character (kk:t712-chrchar-surrogate's `no-value`, an alias of
+/// this reading).
+pub(crate) const SCALAR_VALUES_ONLY: &str = "scalar-values-only";
 /// kk:t795-json2string-non-json-term's reading `converted`: `JSON2String` has one string, no
 /// sentence naming it, at every term of the unextended JSON sort.
 pub(crate) const CONVERTED: &str = "converted";
@@ -1181,9 +1184,9 @@ pub(crate) const REST: &str = "rest";
 /// application left unevaluated, defined at defined arguments, a value no reading names. It is
 /// no reading of the row's entry ([`Parameter::records`]), and no registry choice admits it: a krust pick ([`Parameter::krust_pick`]), recorded by this
 /// name so that an explanation names the row: float-to-int-non-finite (`builtin::float`).
-/// Moved: replaceat-empty-off-range and chrchar-surrogate-number at a `total` symbol
-/// (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's rel44a
-/// and rel51).
+/// Moved: replaceat-empty-off-range and kk:t712-chrchar-surrogate's former row at a `total`
+/// symbol (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's
+/// rel44a and rel51; the latter is no row since CHRROWS, t712 reading as t802).
 pub(crate) const UNSPECIFIED: &str = "unspecified";
 /// krust's own pick at float-nan-sign-after-negation (kk:t143-float-special-operands, point
 /// nan-sign-after-negation), whose choice is `rest`: krust computes one NaN per format, so
@@ -4414,10 +4417,13 @@ mod tests {
     /// admitted by the row's choice, and so taken in default mode as krust's own value, not the
     /// registry's; `rest` itself and a decided default are no pick.
     ///
-    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, chrchar-surrogate-number,
+    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, kk:t712's former row,
     /// replace-empty-needle and float-literal-above-range were rows decided `rest` with krust's
     /// pick; each value krust computed there is now the row's default, admitted and no pick, and
-    /// find-negative-index is no row (cause: KCore's rel51). Moved: replaceat-empty-off-range,
+    /// find-negative-index is no row (cause: KCore's rel51). Moved: kk:t712's row is gone, its
+    /// readings t802's, so krust's no value at `chrChar` of a surrogate's number is
+    /// string-surrogate-code-points' default `scalar-values-only`, admitted and no pick (cause:
+    /// CHRROWS). Moved: replaceat-empty-off-range,
     /// decided `rest` with krust's picks `letter` and `unspecified`, is decided `description`
     /// and has no pick (cause: KCore's rel44a). Moved: string-count-overlapping-occurrences,
     /// decided `rest` with krust's pick `left-to-right`, is decided `left-to-right`, admitted
@@ -4434,7 +4440,7 @@ mod tests {
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),
             ("count-empty-needle", DESCRIPTION),
-            ("chrchar-surrogate-number", NO_VALUE),
+            ("string-surrogate-code-points", SCALAR_VALUES_ONLY),
             ("replace-empty-needle", DESCRIPTION),
             ("float-literal-above-range", OVERFLOW_TO_INFINITY),
             ("string-count-overlapping-occurrences", "left-to-right"),
@@ -4499,9 +4505,10 @@ mod tests {
             reading("replaceat-empty-off-range", DESCRIPTION),
             // krust's pick there while the row was decided `rest`, no pick since rel44a.
             reading("replaceat-empty-off-range", "letter"),
-            reading("chrchar-surrogate-number", REST),
-            // Moved: krust's pick here before KCore's rel51 made it the row's default.
-            reading("chrchar-surrogate-number", NO_VALUE),
+            reading("string-surrogate-code-points", REST),
+            // Moved: krust's pick at kk:t712's former row before KCore's rel51 made it that
+            // row's default, which is this row's default since CHRROWS.
+            reading("string-surrogate-code-points", SCALAR_VALUES_ONLY),
             // Moved: krust's pick here before KCore's rel64 made it the row's default.
             reading("string-count-overlapping-occurrences", "left-to-right"),
             reading("mint-literal-out-of-range", "residue"),

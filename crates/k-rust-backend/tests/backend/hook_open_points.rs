@@ -2053,58 +2053,73 @@ fn a_machine_integer_division_by_zero_is_the_point_mint_division_by_zero() {
     }
 }
 
-/// kk:t174-chr-off-range's instances: `chrChar(1114112)`, `chrChar(-1)` and `ordChar("ab")`
-/// (and `ordChar("")`), each the open point chr-ord-off-range, whose default `no-value` a
-/// default-mode run takes; a strict run stops there.
+/// kk:t174-chr-off-range's instances, settled: `chrChar(1114112)`, `chrChar(-1)` and
+/// `ordChar("ab")` (and `ordChar("")`) have no value, which the hook gives with no reading in
+/// either mode. The step's rule then applies with no value on its right-hand side, which is
+/// rule-blocks-with-undefined-result's point and no other: a default-mode run records its
+/// `applied-blocks` alone, and a strict run stops there, at that row, not at the hook. Moved: a
+/// default-mode run recorded `no-value` at kk:t174's registry row and a strict run stopped at
+/// that row (cause: CHRROWS, kk:t174 settled). The same holds at the `total` `totalChrChar`
+/// and `totalOrdChar`: the declaration contradicts the text there, and the application is
+/// `\bottom` as the text states. Moved: there the application was left unevaluated, defined,
+/// reading nothing, the declaration excluding the row's `no-value` (cause: CHRROWS).
 #[test]
-fn a_conversion_off_the_code_points_is_the_point_chr_ord_off_range() {
-    let point = OpenPoint::CHR_ORD_OFF_RANGE;
-    for number in [1_114_112, -1] {
-        assert_reads_beside(
-            SCALARS,
-            "doneS",
-            &format!("chrChar{{}}({})", int(number)),
-            point,
-            "no-value",
-            Pick::NoValue,
+fn a_conversion_off_the_code_points_has_no_value_and_reads_nothing() {
+    let applications = [1_114_112, -1]
+        .map(|number| ("doneS", format!("{{}}({})", int(number))))
+        .into_iter()
+        .chain(["ab", ""].map(|text| {
+            (
+                "doneI",
+                format!(r#"{{}}(\dv{{SortString{{}}}}("{text}"))"#),
+            )
+        }))
+        .flat_map(|(wrap, arguments)| {
+            let (partial, total) = if wrap == "doneS" {
+                ("chrChar", "totalChrChar")
+            } else {
+                ("ordChar", "totalOrdChar")
+            };
+            [partial, total].map(|symbol| (wrap, format!("{symbol}{arguments}")))
+        });
+    for (wrap, application) in applications {
+        let definition = totals_definition(wrap, &application);
+        let start = format!("{:?}", internal_term(&definition, "go{}()"));
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+            [(start.clone(), vec![APPLIED_BLOCKS], None)],
+            "{application}: default"
         );
-    }
-    for text in ["ab", ""] {
-        assert_reads_beside(
-            SCALARS,
-            "doneI",
-            &format!(r#"ordChar{{}}(\dv{{SortString{{}}}}("{text}"))"#),
-            point,
-            "no-value",
-            Pick::NoValue,
-        );
+        assert_stops_at_blocking(&definition, "go{}()");
     }
 }
 
 /// kk:t712-chrchar-surrogate's instances: `chrChar(55296)` and `chrChar(57343)`, a surrogate's
-/// number, each the open point chrchar-surrogate-number, whose default is `no-value`. At the
-/// partial `chrChar` a default-mode run takes the default, records it, and the step has no
-/// successor; a strict run stops there. Moved: `no-value` was krust's own pick at a row decided
-/// `rest`, and is now the row's default, the same value (cause: KCore's rel51). At
-/// the `total` `totalChrChar` the declaration excludes `no-value`: the step applies, and a run
-/// in either mode leaves the application unevaluated, a value the declaration states and the
-/// definition does not determine, taking no reading and stopping nowhere, as at every decided
-/// reading a `total` declaration excludes (`builtin::at_open_point`). Moved: at
-/// `totalChrChar` a default-mode run recorded the pick `unspecified` and a strict run stopped;
-/// before that the default-mode run recorded nothing (cause: KCore's rel51 makes `no-value` the
-/// row's default, which is no pick).
+/// number, each the open point string-surrogate-code-points (kk:t802-string-surrogate-characters,
+/// whose readings t712's are), default `scalar-values-only`, under which no character has the
+/// number. At the partial `chrChar` a default-mode run takes the default, records it, and the
+/// step has no successor; a strict run stops there. Moved: the point was kk:t712's own row,
+/// default `no-value`, now an alias of `scalar-values-only`, the same value (cause: CHRROWS).
+/// Moved: `no-value` was krust's own pick at a row decided `rest` before (cause: KCore's
+/// rel51). At the `total` `totalChrChar` the declaration excludes the default's no value: the
+/// step applies, and a run in either mode leaves the application unevaluated, a value the
+/// declaration states and the definition does not determine, taking no reading and stopping
+/// nowhere, as at every decided reading a `total` declaration excludes
+/// (`builtin::at_open_point`). Moved: at `totalChrChar` a default-mode run recorded the pick
+/// `unspecified` and a strict run stopped; before that the default-mode run recorded nothing
+/// (cause: KCore's rel51).
 #[test]
-fn a_surrogate_number_is_the_point_chrchar_surrogate_number_where_krust_picks_no_value() {
-    let point = OpenPoint::CHRCHAR_SURROGATE_NUMBER;
-    assert!(point.parameter().choice.admits("no-value"));
-    assert!(!point.parameter().krust_pick("no-value"));
+fn a_surrogate_number_is_the_point_string_surrogate_code_points() {
+    let point = OpenPoint::STRING_SURROGATE_CODE_POINTS;
+    assert!(point.parameter().choice.admits("scalar-values-only"));
+    assert!(!point.parameter().krust_pick("scalar-values-only"));
     for number in [0xd800, 0xdfff] {
         assert_reads_beside(
             SCALARS,
             "doneS",
             &format!("chrChar{{}}({})", int(number)),
             point,
-            "no-value",
+            "scalar-values-only",
             Pick::NoValue,
         );
         let application = format!("totalChrChar{{}}({})", int(number));
@@ -3979,7 +3994,7 @@ fn float(text: &str) -> String {
 /// float-nan-sign-after-negation (`sign-kept`) and rangemap-choice-which-key (`least-first`).
 ///
 /// Moved: the sites were also those of find-negative-index, rfind-below-zero,
-/// search-at-length, count-empty-needle, replace-empty-needle, chrchar-surrogate-number and
+/// search-at-length, count-empty-needle, replace-empty-needle, kk:t712's former row and
 /// replaceat-empty-off-range, rows decided `rest` with krust's pick; none gives `rest` now, so
 /// none is a site of this test (cause: KCore's rel51, which drops find-negative-index and makes
 /// krust's value each other row's default, and KCore's rel44a, which decides
@@ -4817,10 +4832,9 @@ fn a_total_declaration_excludes_a_chosen_reading_that_gives_no_value() {
     let pair = list(&[1, 2]);
     let one = r#"\dv{SortFloat{}}("1.0")"#;
     let quotient = format!("{}, {}", mint("7p8"), mint("0p8"));
-    let ab = r#"\dv{SortString{}}("ab")"#;
     // (wrap, the application at the total symbol, at the partial one, the point, the reading
     // the partial symbol's run records)
-    let cases: [(&str, String, String, OpenPoint, &str); 9] = [
+    let cases: [(&str, String, String, OpenPoint, &str); 8] = [
         (
             "doneK",
             format!("totalGet{{}}({pair}, {})", int(2)),
@@ -4871,19 +4885,15 @@ fn a_total_declaration_excludes_a_chosen_reading_that_gives_no_value() {
             OpenPoint::COLLECTION_ORDER_AND_CHOICE,
             "empty-no-value",
         ),
+        // Moved: `chrChar(-1)` and `ordChar("ab")` were sites, kk:t174's registry row giving
+        // `no-value`; settled, they read nothing and have no value at the `total` symbols too
+        // (`a_conversion_off_the_code_points_has_no_value_and_reads_nothing`; cause: CHRROWS).
         (
             "doneS",
-            format!("totalChrChar{{}}({})", int(-1)),
-            format!("chrChar{{}}({})", int(-1)),
-            OpenPoint::CHR_ORD_OFF_RANGE,
-            "no-value",
-        ),
-        (
-            "doneI",
-            format!("totalOrdChar{{}}({ab})"),
-            format!("ordChar{{}}({ab})"),
-            OpenPoint::CHR_ORD_OFF_RANGE,
-            "no-value",
+            format!("totalChrChar{{}}({})", int(0xd800)),
+            format!("chrChar{{}}({})", int(0xd800)),
+            OpenPoint::STRING_SURROGATE_CODE_POINTS,
+            "scalar-values-only",
         ),
     ];
     let declarations = format!("{SCALARS}\n{TOTALS}");

@@ -944,8 +944,8 @@ endmodule []"#,
     );
 }
 
-/// GAP K2: partial and `total` symbols hooked at a scoped site (`String2Int`), at the open point
-/// chr-ord-off-range (`ordChar`, `chrChar`), and `replaceAtBytes`.
+/// GAP K2: partial and `total` symbols hooked at a scoped site (`String2Int`), at the settled
+/// no value of kk:t174-chr-off-range (`ordChar`, `chrChar`), and `replaceAtBytes`.
 const OUTSIDE_BOTTOMS: &str = r#"[]
 module MAIN
   sort SortK{} []
@@ -956,6 +956,8 @@ module MAIN
   hooked-symbol totalOrd{}(SortString{}) : SortInt{}
     [function{}(), total{}(), hook{}("STRING.ord")]
   hooked-symbol s2i{}(SortString{}) : SortInt{} [function{}(), hook{}("STRING.string2int")]
+  hooked-symbol totalS2i{}(SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.string2int")]
   hooked-symbol chr{}(SortInt{}) : SortString{} [function{}(), hook{}("STRING.chr")]
   hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
   hooked-symbol rep{}(SortBytes{}, SortInt{}, SortBytes{}) : SortBytes{}
@@ -968,11 +970,15 @@ endmodule []"#;
 /// the application is defined on every route: `\bottom` is no model there. Before K2 every route
 /// took the `\bottom`.
 ///
-/// Moved: `ordChar("ab")` and `chrChar(-1)` are the open point chr-ord-off-range
-/// (kk:t174-chr-off-range), and `replaceAtBytes` at the end of its `Bytes` the open point
+/// `ordChar("ab")` and `chrChar(-1)` have no value (kk:t174-chr-off-range, settled), so their
+/// `\ceil` is false on every route, at the `total` `totalOrd` too, whose declaration the text
+/// contradicts there. Moved: they were kk:t174's registry row, whose `\ceil` outside a run's
+/// reading scope was neither true nor false, and `totalOrd("ab")` stood for the defined
+/// `total` application at a scoped site, which `totalS2i("x")` stands for now (cause:
+/// CHRROWS). `replaceAtBytes` at the end of its `Bytes` is the open point
 /// replaceat-end-bound (kk:t178-replaceat-end-bound): outside a run's reading scope, as here,
-/// they take no reading, and their `\ceil` is neither true nor false in either evaluation mode
-/// (`chrChar(-1)` was false, the end bound true by AM-7). `replaceAtBytes` at a negative index
+/// it takes no reading, and its `\ceil` is neither true nor false in either evaluation mode
+/// (the end bound was true by AM-7). `replaceAtBytes` at a negative index
 /// whose end is an index is the open point bytes-negative-start
 /// (kk:t447-replaceat-memset-negative-start), no longer an `outside-domain` `\bottom`: it was
 /// refused while the entry had no registry row; its parameter is now named (default `no-value`,
@@ -1005,10 +1011,18 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
     }
     for source in [
         format!("ord{{}}({})", string("ab")),
+        format!("totalOrd{{}}({})", string("ab")),
         r#"chr{}(\dv{SortInt{}}("-1"))"#.to_owned(),
-        rep(1),
-        rep(-1),
     ] {
+        for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+            assert_eq!(
+                definedness(&definition, &source, mode),
+                Predicate::False,
+                "{source} {mode:?}"
+            );
+        }
+    }
+    for source in [rep(1), rep(-1)] {
         for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
             let unknown = definedness(&definition, &source, mode);
             assert!(
@@ -1030,7 +1044,7 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
             "{source}"
         );
     }
-    let total = format!("totalOrd{{}}({})", string("ab"));
+    let total = format!("totalS2i{{}}({})", string("x"));
     for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
         assert_eq!(
             definedness(&definition, &total, mode),
