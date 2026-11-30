@@ -2055,6 +2055,30 @@ misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (7), FFI
   replace = '''rule [t207-free-off-sort-no-value]: encodeH(R:KoreSort, hDotK) => evHookRest'''
 
 [[mutation]]
+id = "t207-free-below-kitem-rest-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (7), FFI.free at one argument of a sort N declared below SortKItem{} and the result sort SortK{}: K's text states no value of the hooked symbol at sorts where it does not state the hook, so the application is a residual of unknown definedness where not total (against the registry's decided default hook-carries, parameter hook-at-declared-sort, its reason at FFI.free with e5, 2026-11-30: the library operation's graph at the declared sorts, and where N is below SortKItem an element of N is a KItem, which the operation takes to .K). The edit is at the labelled rule t207-free-below-kitem-unit (kore.k section 11, KKWORLD, freeOne), whose class becomes fsArity, the answers of a hook K's text describes nowhere (the unnamed value where total, else a residual). native/controls/c3579-ffifree-t207-free-below-kitem-unit kills it: go => c(fr(a)) at fr : (N) : K, N below KItem, not total; under the default {c(dotk())}; taken, {c(fr(a))}, the residual"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-free-below-kitem-unit]: freeOne(true, faBelow, true) => fsUnit'''
+  replace = '''rule [t207-free-below-kitem-unit]: freeOne(true, faBelow, true) => fsArity'''
+
+[[mutation]]
+id = "t207-free-not-kitem-rest-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (7), FFI.free at one argument of a sort N not below SortKItem{} and the result sort SortK{}: K's text states no value of the hooked symbol there, each interpretation giving an element of K or none, so the application is a residual of unknown definedness where not total (against the registry's decided default hook-carries, parameter hook-at-declared-sort, its reason at FFI.free with e5, 2026-11-30: where the text does not declare N below SortKItem an element of N is no argument of the operation, the graph holds no pair, and the application has no value). The edit is at the labelled rule t207-free-not-kitem-no-value (kore.k section 11, KKWORLD, freeOne), whose class becomes fsArity. native/controls/c3580-ffifree-t207-free-not-kitem-none kills it: go => c(fr(a)) at fr : (N) : K, N not below KItem, not total; under the default fr(a) has no value and go has no final (t03's decided default applied-blocks), {}; taken, {c(fr(a))}, the residual"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-free-not-kitem-no-value]: freeOne(true, faNot, _) => fsNone'''
+  replace = '''rule [t207-free-not-kitem-no-value]: freeOne(true, faNot, _) => fsArity'''
+
+[[mutation]]
+id = "t405-free-arity-carries-taken"
+misunderstanding = "FFI.free declared at another number of arguments than one is read as the library operation, its value .K carried to every arity: against the registry row hook-at-declared-sort's reason (with e5, 2026-11-30): at another arity hook-carries carries nothing, since FFI.free is described as an operation of one argument (kk:t778-ffi-hooks-ffitype (2)) and a declaration of two names no operation of K's text; kk:t405-hook-attribute's signature test (2) fails there, the symbol is of t405 B's third kind, and by t405 (14) it has one unnamed value where declared total (kk:t296-total-silent-hook) and otherwise takes kk:t468-rand-uuid-results's point, decided rest. A departure from the settled kk:t405-hook-attribute (14), no reading claimed. The edit is at the labelled rule t405-free-arity-third-kind (kore.k section 11, KKWORLD, freeArgs at fsArity), which then reads the arguments as at K's signature (worldArgs), so the value is .K at the result sort SortK{}. native/controls/c3581-ffifree-t405-free-arity-total-unnamed kills it: go => c(fr(a, a)) at fr : (KItem, KItem) : K, total; {c(fr(a, a))}, the unnamed value; taken, {c(dotk())}. c3582-ffifree-t405-free-arity-rest as well: the residual c(fr(a, a)) under the default; taken, {c(dotk())}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t405-free-arity-third-kind]: freeArgs(Fa, fsArity, Vs:KorePatterns) => freeThirdArgs(valuesInAll(Fa, Vs))'''
+  replace = '''rule [t405-free-arity-third-kind]: freeArgs(Fa, fsArity, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs))'''
+
+[[mutation]]
 id = "t356-from-back-update-taken"
 misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken at (4): L[I <- V] reads a negative index from the end, as L[I] does, so at -size(L) <= I < 0 it replaces the item at size(L) + I (against the registry's decided default no-value, parameter list-off-range: no value there). The edit is at updAt's rule for that index (rule t356-list-update-from-back, kore.k section 12): it gives the list term with that item replaced in place of no value. native/controls/c244-collslice-t356-update-from-back kills it: under the default the start r(upd(cat(el(k(1)), el(k(2))), -1, k(9)), k(0), 0) has no value, done of the empty set; taken, upd's value is k(1), k(9), and the run ends with a final where none is due"
   [[mutation.edit]]
