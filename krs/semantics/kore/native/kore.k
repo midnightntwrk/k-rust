@@ -15208,8 +15208,26 @@ module KORE-NATIVE
   // The facts at sort arguments. At none, a symbol's own facts (section 3). An injection at a
   // written pair has one value (its written sentence) and is one way (one-to-one, the convention);
   // along the closure it is one way at each pair and of one value at the pairs injValued names; off
-  // the relation its facts are its written sentences alone (injUnread). Any other instance has one
-  // value where its sentence is written (unstated otherwise), and its one way is unstated.
+  // the relation its facts are its written sentences alone (injUnread), and its declaration's
+  // functional{}() where it carries one (below). Any other instance has one value where its
+  // sentence is written or where its declaration carries functional{}() (below, rule
+  // [t397-functional-instance]; unstated otherwise), and its one way is unstated.
+  // The attribute at an instance: a declaration with sort parameters is one operation for each
+  // assignment of sorts to its parameters (kk:t454-sort-parametric-hook-signature (1)), and an
+  // attribute sits on the declaration, that is, on the whole family. functional{}() stands for the
+  // symbol's functional axiom (kk:t397-functional-attribute-alone (1), under its default
+  // functional-axiom, registry row t397, parameter functional-attribute-meaning), which for a
+  // parametric symbol is itself sort-parametric, for all x there is y with f{Ss}(x) = y at every
+  // Ss, so it states one value at every instance, as section 3's rule
+  // [t397-functional-attribute-meaning] states it at a symbol with none. Under stated-laws-only it
+  // states nothing at any instance, as at a plain symbol. The three rules at a nonempty Ss read one
+  // guard G, inst(..) in Fu orBool injValAt(..): the first holds where G holds, the other two where
+  // it does not, the second where the symbol carries functional{}() and the third where it does
+  // not, so exactly one rule applies at each instance, and so under the mutation
+  // t397-functional-instance-unread too, which edits the second rule's right side and no guard.
+  // The fact reaches every reader of oneValueAt: headValueAt's and someAt's [owise] rules, the
+  // MINT hooks' unnamed value (mintParamAt's unnTotal, as hookApp's reads oneValueWhy at a plain
+  // symbol), and the substitution's substHead (below).
   syntax Why ::= oneWayAt(Facts, KoreSymbolId, KoreSorts)                   [function, total, symbol(oneWayAt)]
                | oneValueAt(Facts, KoreSymbolId, KoreSorts)                 [function, total, symbol(oneValueAt)]
                | headValueAt(Facts, KoreSymbolId, KoreSorts, KorePatterns)  [function, total, symbol(headValueAt)]
@@ -15222,8 +15240,12 @@ module KORE-NATIVE
   rule oneValueAt(Fa, F:KoreSymbolId, .KoreSorts) => oneValueWhy(Fa, F)
   rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
     requires inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss))
+  rule [t397-functional-instance]: oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
+    requires notBool (inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
+             andBool symHas(At, F, #token("functional", "KoreId"))
   rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(facts(Fu, Di, In, At, Sy), F)
     requires notBool (inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
+             andBool notBool symHas(At, F, #token("functional", "KoreId"))
   syntax Why ::= unreadAt(Bool) [function, total, symbol(unreadAt)]
   rule unreadAt(true) => why(unsupported(ticketInj()))
   rule unreadAt(false) => why(unsupported(ticketUnstated()))
